@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -58,6 +59,25 @@ public class ActionRegistry {
 		}
 		for (Action action : HistoryActions.all()) {
 			ret.register(action);
+		}
+		ret.register(new Batch(ret));
+		return ret;
+	}
+
+	/**
+	 * A registry with every core action except {@code removed}, and a {@code batch} bound to it,
+	 * so no call, not even one inside a batch, can reach a removed action (#749). The web
+	 * service removes the file and undo actions this way. Names that are not core actions are
+	 * ignored; {@code batch} itself cannot be removed.
+	 *
+	 * @param removed the names of the actions to leave out
+	 */
+	public static ActionRegistry standardWithout(Set<String> removed) {
+		ActionRegistry ret = new ActionRegistry();
+		for (Action action : standard().getActions()) {
+			if (!"batch".equals(action.getName()) && !removed.contains(action.getName())) {
+				ret.register(action);
+			}
 		}
 		ret.register(new Batch(ret));
 		return ret;

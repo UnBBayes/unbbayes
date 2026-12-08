@@ -1,0 +1,250 @@
+package unbbayes.web.rest;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
+
+import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import unbbayes.actions.ActionException;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpResult;
+
+/**
+ * The REST API over the network service (design D5, issue #747): create, import, read, export and
+ * query networks. Editing goes over the WebSocket (slice 5); every call here is read-only except
+ * create and import.
+ */
+@RestController
+@RequestMapping("/api/networks")
+@Tag(name = "Networks", description = "Create, import, read, export and query Bayesian networks")
+@ApiResponse(responseCode = "400", description = "Bad arguments: unknown node or state, bad evidence, unsupported format",
+		content = @Content(schema = @Schema(implementation = ApiError.class)))
+@ApiResponse(responseCode = "503", description = "The network's queue is full (code busy); try again shortly",
+		content = @Content(schema = @Schema(implementation = ApiError.class)))
+public class NetworkController {
+
+	/** The name of a network created without one. */
+	static final String DEFAULT_NAME = "Untitled";
+
+	/** Who REST calls act as until there is a login (phase 3). */
+	static final String AUTHOR = "anonymous";
+
+	private static final MediaType XML = MediaType.APPLICATION_XML;
+	private static final MediaType NET = new MediaType("text", "plain", StandardCharsets.UTF_8);
+
+	private final NetworkService networks;
+	private final long timeoutSeconds;
+
+	public NetworkController(NetworkService networks,
+			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+		this.networks = networks;
+		this.timeoutSeconds = timeoutSeconds;
+	}
+
+	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Create an empty network", description = "Starts a new, empty network and returns it.")
+	@ApiResponse(responseCode = "201", description = "Created; Location is the network's URL")
+	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request) {
+		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
+		String id = call(networks::create);
+		run(id, null, "new_network", new JSONObject().put("name", name), false);
+		return created(id, run(id, null, "describe_network", new JSONObject(), true));
+	}
+
+	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+			produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Import a network from a file",
+			description = "Reads a .net (Hugin) or .xml (XMLBIF) file into a new network and returns it, with any "
+					+ "warnings from reading the file under data.warnings.")
+	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
+	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public ResponseEntity<NetworkView> importNetwork(
+			@Parameter(description = "A .net or .xml file") @RequestPart("file") MultipartFile file) throws IOException {
+		String fileName = file.getOriginalFilename();
+		if (fileName == null || fileName.isBlank()) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "the file has no name",
+					"Send a file named *.net or *.xml.");
+		}
+		byte[] content = file.getBytes();
+		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content)));
+		return created(result.networkId(), view(result.networkId(), result));
+	}
+
+	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Read a network",
+			description = "Describes the network (nodes, states, parents, evidence, default tables) as "
+					+ "describe_network does, at the current version or at an earlier one.")
+	@ApiResponse(responseCode = "200", description = "The network at the version in the answer")
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView read(@PathVariable String id,
+			@Parameter(description = "An earlier version to read; the current one when omitted")
+			@RequestParam(required = false) Long version) {
+		return run(id, version, "describe_network", new JSONObject(), true);
+	}
+
+	@PostMapping(path = "/{id}/query", consumes = MediaType.APPLICATION_JSON_VALUE,
+			produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Query posterior probabilities",
+			description = "Exact inference (junction tree) given the network's evidence plus any evidence sent "
+					+ "here for this query only, at the current version or at an earlier one. Nothing is kept.")
+	@ApiResponse(responseCode = "200", description = "The posteriors under data.posteriors")
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "422", description = "The evidence is impossible, or the network does not compile",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView query(@PathVariable String id,
+			@Parameter(description = "An earlier version to query; the current one when omitted")
+			@RequestParam(required = false) Long version,
+			@RequestBody(required = false) QueryRequest request) {
+		JSONObject args = new JSONObject();
+		if (request != null && request.targets() != null) {
+			args.put("targets", request.targets());
+		}
+		if (request != null && request.evidence() != null) {
+			args.put("evidence", new JSONObject(request.evidence()));
+		}
+		return run(id, version, "query", args, true);
+	}
+
+	@GetMapping(path = "/{id}/export", produces = { MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_XML_VALUE,
+			MediaType.APPLICATION_JSON_VALUE })
+	@Operation(summary = "Export a network as a file",
+			description = "The current version as .net (Hugin, the UnBBayes default) or .xml (XMLBIF). Evidence is "
+					+ "not exported. The X-Network-Version header tells which version the file is.")
+	@ApiResponse(responseCode = "200", description = "The file, as an attachment")
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public ResponseEntity<byte[]> export(@PathVariable String id,
+			@Parameter(description = "net or xml", schema = @Schema(allowableValues = { "net", "xml" }))
+			@RequestParam(defaultValue = "net") String format) {
+		String lower = format.toLowerCase(Locale.ROOT);
+		if (!lower.equals("net") && !lower.equals("xml")) {
+			throw ApiException.of(ActionException.UNSUPPORTED_FORMAT, "cannot export as " + format,
+					"Use format=net or format=xml.");
+		}
+		NetworkView export = view(id, await(call(() -> networks.exportNetwork(id, lower))));
+		String fileName = (String) export.data().get("fileName");
+		byte[] content = Base64.getDecoder().decode((String) export.data().get("content"));
+		return ResponseEntity.ok().contentType(lower.equals("xml") ? XML : NET)
+				.header("Content-Disposition",
+						ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
+				.header("X-Network-Version", Long.toString(export.version())).body(content);
+	}
+
+	/** Runs one action on a network at the current version (version null) or replays to an earlier one. */
+	private NetworkView run(String id, Long version, String action, JSONObject args, boolean readOnly) {
+		OpResult result;
+		if (version == null) {
+			result = await(call(() -> networks.submit(id, new Op(AUTHOR, readOnly ? null : UUID.randomUUID()
+					.toString(), readOnly ? 0 : networks.version(id), action, args))));
+		} else {
+			if (version < 0) {
+				throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null);
+			}
+			result = await(call(() -> networks.readAt(id, version, action, args)));
+		}
+		return view(id, result);
+	}
+
+	/** The answer for an op result, or the error it carries. */
+	static NetworkView view(String id, OpResult result) {
+		if (result.status() == OpResult.Status.BUSY) {
+			throw ApiException.of(ErrorCodes.BUSY, "network " + id + " is busy", "Try again in a moment.");
+		}
+		if (result.status() == OpResult.Status.REJECTED) {
+			throw ApiException.of(result.code(), result.message(), result.hint());
+		}
+		JSONObject json = result.result() == null ? new JSONObject() : result.result();
+		if (!json.optBoolean("ok", true)) {
+			JSONObject error = json.optJSONObject("error");
+			throw error == null ? ApiException.of(ActionException.INTERNAL, "the action failed", null)
+					: ApiException.of(error.optString("code", null), error.optString("message", null),
+							error.optString("hint", null));
+		}
+		JSONObject data = json.optJSONObject("data");
+		Map<String, Object> map = data == null ? Map.of() : data.toMap();
+		return new NetworkView(id, result.version(), json.optString("summary", null), map);
+	}
+
+	private static ResponseEntity<NetworkView> created(String id, NetworkView view) {
+		return ResponseEntity.status(HttpStatus.CREATED).location(URI.create("/api/networks/" + id)).body(view);
+	}
+
+	/** Calls the network service, mapping what it throws. */
+	private static <T> T call(Supplier<T> call) {
+		try {
+			return call.get();
+		} catch (RuntimeException e) {
+			throw translate(e);
+		}
+	}
+
+	private <T> T await(CompletableFuture<T> future) {
+		try {
+			return future.get(timeoutSeconds, TimeUnit.SECONDS);
+		} catch (ExecutionException e) {
+			throw translate(e.getCause());
+		} catch (TimeoutException e) {
+			throw ApiException.of(ErrorCodes.TIMEOUT, "the network took more than " + timeoutSeconds
+					+ " s to answer", "Try a smaller query, or try again later.");
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw ApiException.of(ErrorCodes.BUSY, "interrupted", "Try again in a moment.");
+		}
+	}
+
+	/** An error of the network service as an API error. */
+	static RuntimeException translate(Throwable e) {
+		if (e instanceof CompletionException && e.getCause() != null) {
+			return translate(e.getCause());
+		}
+		if (e instanceof ApiException api) {
+			return api;
+		}
+		if (e instanceof ActionException action) {
+			return ApiException.of(action.getCode(), action.getMessage(), action.getHint());
+		}
+		if (e instanceof RejectedExecutionException) {
+			return ApiException.of(ErrorCodes.BUSY, "the network is busy", "Try again in a moment.");
+		}
+		if (e instanceof RuntimeException runtime) {
+			return runtime;
+		}
+		return new IllegalStateException(e);
+	}
+}

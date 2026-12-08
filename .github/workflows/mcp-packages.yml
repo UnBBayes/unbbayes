@@ -1,0 +1,145 @@
+# Builds the MCP server's downloads (issue #739, design #730 §6.6) and checks each one as an MCP
+# client uses it: the zip that needs Java 17+, and one zip per platform with its own Java runtime
+# (jlink). On main and workflow_dispatch the zips are kept as workflow artifacts for 14 days;
+# other runs build and check them without keeping them. Publishing them on a release is done from
+# the Mac (tools/release/mcp/package.sh), not here.
+name: MCP packages
+
+on:
+  push:
+    paths:
+      - 'mcp/**'
+      - 'tools/release/mcp/**'
+      - '.github/workflows/mcp-packages.yml'
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - 'tools/release/mcp/**'
+      - '.github/workflows/mcp-packages.yml'
+  workflow_dispatch:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Everything is built on Linux: jlink makes a runtime for another platform from that platform's
+  # jmods, when its own JDK is the same Temurin release. fetch-jdk.sh downloads the JDKs pinned,
+  # with their SHA-256, in tools/release/mcp/jdks.txt.
+  package:
+    # as in build.yml: PRs from this repository are already built by their push
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the server
+        run: |
+          mvn -B -q -DskipTests install
+          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          mvn -B -q -f mcp/pom.xml -DskipTests -Dunbbayes.version="$core" package
+
+      - name: Zip (needs Java 17+)
+        run: |
+          tools/release/mcp/package.sh zip
+          mkdir -p "$RUNNER_TEMP/zip"
+          unzip -q target/mcp-release/unbbayes-mcp-*.zip -d "$RUNNER_TEMP/zip"
+          tools/release/mcp/smoke-test.sh "$RUNNER_TEMP"/zip/unbbayes-mcp-*
+
+      - name: Zips with their own Java (jlink)
+        run: |
+          jdks="$RUNNER_TEMP/jdks"
+          mkdir -p "$jdks"
+          host=$(tools/release/mcp/fetch-jdk.sh linux x64 "$jdks")
+          export JAVA_HOME="$host"
+          tools/release/mcp/package.sh jlink linux-x64 "$host"
+          for target in "mac aarch64 macos-aarch64" "mac x64 macos-x64" "windows x64 windows-x64"; do
+            set -- $target
+            jdk=$(tools/release/mcp/fetch-jdk.sh "$1" "$2" "$jdks")
+            tools/release/mcp/package.sh jlink "$3" "$jdk"
+            rm -rf "$jdks/$1-$2"
+          done
+          ls -l target/mcp-release/*.zip
+
+      - name: Check the Linux one without a system Java
+        run: |
+          mkdir -p "$RUNNER_TEMP/linux"
+          unzip -q target/mcp-release/unbbayes-mcp-*-linux-x64.zip -d "$RUNNER_TEMP/linux"
+          tools/release/mcp/smoke-test.sh "$RUNNER_TEMP"/linux/unbbayes-mcp-* --no-system-java
+
+      # The check job needs the zips on every run, so they always go up, but runs other than main
+      # and workflow_dispatch keep them for one day only (about 225 MB per run).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-packages
+          path: target/mcp-release/*.zip
+          if-no-files-found: error
+          retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
+
+  # Each platform's zip unpacked and started on that platform, without a system Java; and the
+  # plain zip with Java from setup-java (the .cmd launcher on Windows).
+  check:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-aarch64
+          - os: macos-15-intel
+            platform: macos-x64
+    runs-on: ${{ matrix.os }}
+    # Hosted macOS runners were often not available in Dec 2026 (see build.yml, launchers).
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release/mcp
+            examples/bn/net
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcp-packages
+          path: packages
+
+      - name: Check the ${{ matrix.platform }} zip without a system Java
+        run: |
+          # relative folders: Git Bash on Windows can't glob in RUNNER_TEMP (D:\a\_temp)
+          mkdir bundle
+          unzip -q packages/unbbayes-mcp-*-${{ matrix.platform }}.zip -d bundle
+          tools/release/mcp/smoke-test.sh bundle/unbbayes-mcp-* --no-system-java
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check the zip that needs Java, with Java 17
+        run: |
+          mkdir plain
+          zip=$(ls packages/unbbayes-mcp-*.zip | grep -Ev -- '-(linux|macos|windows)-')
+          unzip -q "$zip" -d plain
+          tools/release/mcp/smoke-test.sh plain/unbbayes-mcp-*

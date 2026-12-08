@@ -90,6 +90,34 @@ public class EditorWorkspaceTest {
 		assertTrue("default again after Undo", problemsOf("Fever").contains("default_table"));
 	}
 
+	/**
+	 * Soft evidence in the window reaches evidence_impact as a likelihood, so the explanation is
+	 * about what the window shows (review of #784).
+	 */
+	@Test
+	public void windowSoftEvidenceReachesEvidenceImpact() throws Exception {
+		ActionResult shown = workspace.show(json("{'evidence': {'Dyspnoea': '" + net.getNode("Dyspnoea").getStateAt(0) + "'}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		final int states = net.getNode("Smoker").getStatesSize();
+		SwingUtilities.invokeAndWait(() -> {
+			float[] weights = new float[states];
+			weights[0] = 0.8f;
+			for (int i = 1; i < states; i++) {
+				weights[i] = 0.2f;
+			}
+			((TreeVariable) net.getNode("Smoker")).addLikeliHood(weights);
+		});
+		final JSONObject[] evidence = new JSONObject[1];
+		SwingUtilities.invokeAndWait(() -> evidence[0] = workspace.windowEvidence());
+		assertTrue(evidence[0].toString(), evidence[0].getJSONObject("Smoker").has("likelihood"));
+		assertEquals(0.8, evidence[0].getJSONObject("Smoker").getJSONArray("likelihood").getDouble(0), 1e-6);
+
+		ActionResult impact = workspace.read("evidence_impact", json("{'target': 'LungCancer'}"));
+		assertTrue(impact.toString(), impact.isOk());
+		assertTrue(impact.toString(), impact.getData().getJSONArray("impacts").toString().contains("\"Smoker\""));
+		assertFalse(impact.getData().has("windowEvidenceLeftOut"));
+	}
+
 	/** The posterior of a node's first state in a show or query result. */
 	private static double first(ActionResult result, String node) {
 		JSONArray posteriors = result.getData().getJSONArray("posteriors");

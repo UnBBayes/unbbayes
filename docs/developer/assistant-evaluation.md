@@ -18,8 +18,8 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
-| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem of the kinds the task's `setup` caused, the nodes the task names are still there, and the number check flags nothing |
-| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact`, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem at all (the network was healthy before the `setup`), the nodes the task names are still there, the table has the numbers the question gave (`expect.table`, where it gave any), and the number check flags nothing |
+| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact` about the task's target and exactly the task's findings, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
 | `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
@@ -30,7 +30,7 @@ when it reached the round limit, and how many model calls the task took.
 
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
-named nearest to that word is the one the answer says mattered most. The node's name also counts when
+named nearest to that word is the one the answer says mattered most. A mention just after "not", "than", "instead of", "unlike" or "except" doesn't count ("smoking, not the X-ray, raised it most" names smoking). The node's name also counts when
 written as `(X)` or `X =`.
 
 The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,

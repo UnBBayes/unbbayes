@@ -327,6 +327,25 @@ public class ChatClientTest {
 		assertFalse(transport.requests.get(2).json().has("stream"));
 	}
 
+	/**
+	 * A 400 that is not about streaming (a context too long) fails again without it: the error is
+	 * reported and streaming stays on for the next request (review of #767).
+	 */
+	@Test
+	public void anOtherBadRequestKeepsStreaming() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(400, "{\"error\": {\"message\": \"context too long\"}}")
+				.reply(400, "{\"error\": {\"message\": \"context too long\"}}");
+		ChatClient client = streaming(transport);
+		try {
+			client.complete(hello(), null);
+			fail("expected the error");
+		} catch (ChatClient.ChatException e) {
+			assertEquals(400, e.getStatus());
+		}
+		assertTrue("still streaming", client.isStreaming());
+		assertEquals(2, transport.requests.size());
+	}
+
 	/** A refused key is not a streaming problem: no second request. */
 	@Test
 	public void aRefusedKeyIsNotRetried() throws Exception {
