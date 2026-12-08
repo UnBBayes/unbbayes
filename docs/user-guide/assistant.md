@@ -29,6 +29,9 @@ one is for doing the work in UnBBayes.
   assistant then lists its changes, and nothing happens until you click **Apply**.
 - **It cites the docs.** Answers about UnBBayes link to the pages of this site that it used.
 
+New to it? The tutorial [Build and learn with the assistant](../tutorials/assistant.md) walks
+through each of these in twenty minutes.
+
 ## Open it
 
 Click the sparkle button next to Help in the toolbar, or choose **Help > UnBBayes
