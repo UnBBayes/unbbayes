@@ -191,6 +191,8 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - Assistant evaluation: developer/assistant-evaluation.md
+      - Learning benchmark: developer/learning-benchmark.md
+      - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md

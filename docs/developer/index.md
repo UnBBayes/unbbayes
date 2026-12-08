@@ -16,6 +16,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 - [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop and other MCP clients.
 - [Assistant evaluation](assistant-evaluation.md): graded tasks that measure how well a model answers
   through the UnBBayes Assistant, and the latest results.
+- [Learning benchmark](learning-benchmark.md): structure learning measured on known networks against
+  pgmpy, with the [latest results](learning-benchmark-results.md).
 
 ## Plug-ins
 
