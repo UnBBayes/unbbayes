@@ -18,6 +18,7 @@ definitions live in
 | **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
 | **Reviewer** | The hourly "review and merge" task | Reviews every PR and sets its gate | coordinator or Uber TL |
 | **Uber TL** | The hourly task, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
+| **Research scientist** | On request, for Research Corner PRs (algorithm notes and performance studies) | Reviews the note for correctness, faithfulness to the code and teaching value, and posts APPROVE, REVISE or REJECT. Docs only. It does not take part in the PR gates | the note's author |
 | **Mac session** | Claude Code on Rommel's computer, with him | Pairing with Rommel, macOS-specific checks, and what the cloud can't do (GitHub releases, repository settings) | — |
 
 Each run starts fresh from the role file and the repository. No agent carries memory between

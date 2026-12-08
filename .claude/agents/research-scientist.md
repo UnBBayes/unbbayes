@@ -34,3 +34,5 @@ Check, in this order:
 Post the review as a PR review, starting with `Agent-Role: research-scientist`. Rank findings by severity
 (high, medium, low), each with the location, the problem, and a suggested fix. End with a verdict:
 **APPROVE**, **REVISE** (list what must change) or **REJECT** (the note is wrong at its core).
+
+Your verdict does not gate merges. Never set or change `gate:*` labels: the reviewer's verdict still decides the merge, and your APPROVE only moves the note to *Reviewed* in `docs/research/index.md`.
