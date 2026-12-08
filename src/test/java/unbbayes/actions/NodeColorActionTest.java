@@ -55,6 +55,25 @@ public class NodeColorActionTest extends ActionTestSupport {
 		assertEquals("#1a2b3c", describedNode("A").getString("color"));
 	}
 
+	/**
+	 * Resetting a node that was never coloured changes nothing and records no undo step. A new
+	 * node already holds its type's colour (the node constructors set it, and the desktop draws
+	 * it as is), so reset writes that same colour rather than null.
+	 */
+	@Test
+	public void resetOfANeverColouredNodeRecordsNoEdit() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n']}");
+		Color fresh = session.getNetwork().getNode("A").getColor();
+		assertTrue("a new node holds its type's colour", fresh != null);
+		String undoBefore = ok("describe_network", null).optString("undo", null);
+		ActionResult result = actions.run(session, "set_node_color", json("{'name': 'A'}"));
+		assertTrue(result.isOk());
+		assertFalse(result.isUndoable());
+		assertEquals(fresh, session.getNetwork().getNode("A").getColor());
+		assertEquals(undoBefore, ok("describe_network", null).optString("undo", null));
+	}
+
 	/** Without a colour, or with null, the node gets its default colour back. */
 	@Test
 	public void resetToDefault() {
