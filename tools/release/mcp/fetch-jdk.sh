@@ -1,32 +1,24 @@
 #!/bin/sh
-# Downloads a Temurin JDK for another platform, for package.sh jlink (issue #739).
+# Downloads the pinned Temurin JDK for a platform, for package.sh jlink (issue #739).
 #
-#   tools/release/mcp/fetch-jdk.sh <os> <arch> <dest> [<release>]
+#   tools/release/mcp/fetch-jdk.sh <os> <arch> <dest>
 #
-# <os> and <arch> as Adoptium names them: linux x64, mac aarch64, mac x64, windows x64.
-# <release> is a Temurin release name such as jdk-21.0.13.1+2 (default: the latest Java 21).
-# jlink needs the host JDK and the target's jmods at exactly the same release, so a build for
-# several platforms fetches one release for all of them. The download is checked against
-# Adoptium's SHA-256, unpacked into <dest>/<os>-<arch>, and the JDK's home folder (the one with
-# jmods/) is printed on stdout. Needs curl, jq, sha256sum or shasum, tar and unzip.
+# <os> and <arch> name a row of jdks.txt (linux x64, mac aarch64, mac x64, windows x64), which
+# holds the release's URL and SHA-256. Pinning them in the repository makes the bundles
+# reproducible, and the trust root is a reviewed commit rather than an API answer. The download
+# is checked against that SHA-256, unpacked into <dest>/<os>-<arch>, and the JDK's home folder
+# (the one with jmods/) is printed on stdout. Needs curl, sha256sum or shasum, tar and unzip.
 set -eu
 
-[ $# -ge 3 ] || { echo "usage: fetch-jdk.sh <os> <arch> <dest> [<release>]" >&2; exit 2; }
-os=$1 arch=$2 dest=$3 release=${4:-}
-api=https://api.adoptium.net/v3
+[ $# -eq 3 ] || { echo "usage: fetch-jdk.sh <os> <arch> <dest>" >&2; exit 2; }
+os=$1 arch=$2 dest=$3
+HERE=$(cd "$(dirname "$0")" && pwd)
 
-if [ -n "$release" ]; then
-	# '+' in the release name must be escaped in the URL path
-	url="$api/assets/release_name/eclipse/$(echo "$release" | sed 's/+/%2B/g')?os=$os&architecture=$arch&image_type=jdk"
-	asset=$(curl -fsSL "$url" | jq -c '.binaries[0].package')
-else
-	url="$api/assets/latest/21/hotspot?os=$os&architecture=$arch&image_type=jdk&vendor=eclipse"
-	asset=$(curl -fsSL "$url" | jq -c '.[0].binary.package')
-fi
-link=$(echo "$asset" | jq -r .link)
-sum=$(echo "$asset" | jq -r .checksum)
-name=$(echo "$asset" | jq -r .name)
-[ -n "$link" ] && [ "$link" != null ] || { echo "fetch-jdk.sh: no JDK for $os $arch ${release:-21}" >&2; exit 1; }
+row=$(awk -v os="$os" -v arch="$arch" '$1 == os && $2 == arch { print $3, $4 }' "$HERE/jdks.txt")
+[ -n "$row" ] || { echo "fetch-jdk.sh: no JDK for $os $arch in jdks.txt" >&2; exit 1; }
+sum=${row%% *}
+link=${row#* }
+name=$(basename "$link")
 
 out="$dest/$os-$arch"
 rm -rf "$out"

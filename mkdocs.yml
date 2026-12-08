@@ -127,7 +127,7 @@ nav:
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
           - O Assistente UnBBayes: pt/assistente.md
-          - Usar o UnBBayes a partir de um LLM: pt/servidor-mcp.md
+          - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Novidades: pt/novidades.md
   - Tutorials:
       - tutorials/index.md
@@ -190,6 +190,7 @@ nav:
       - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
+      - Assistant evaluation: developer/assistant-evaluation.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md

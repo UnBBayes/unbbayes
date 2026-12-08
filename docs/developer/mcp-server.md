@@ -139,8 +139,8 @@ Some things to try:
 
 - "1% of people have the disease. The test detects it 90% of the time and gives a false positive 5%
   of the time. I tested positive: what is the chance I have it? Build the network in UnBBayes."
-  The model calls `new_network`, `add_node`, `add_edge`, `set_cpt` and `query`, and should answer
-  about 15.4%, the number UnBBayes returns.
+  The model calls `create_network` (or `new_network`, `add_node`, `add_edge` and `set_cpt`) and
+  `query`, and should answer about 15.4%, the number UnBBayes returns.
 - "Open asia.net. What is the probability of tuberculosis for someone who visited Asia?" (5%)
 - "In car_buyer.net, which test should I do first?" (`expected_utilities`: transmission, 42.8)
 - "Are smoking and a visit to Asia independent in asia.net? And if we know the X-ray result?"
@@ -151,11 +151,58 @@ The model sees each tool's description, which tells it to use the numbers UnBBay
 ask you for probabilities it doesn't have. A table it had to leave at its default is flagged in
 every result ("still defaults"), so you can tell when numbers are not yet yours.
 
+## Build a whole network in one call
+
+A model that knows the domain can draw a whole network at once. `create_network` takes it as one
+spec, so the model doesn't need dozens of `add_node`, `add_edge` and `set_cpt` calls:
+
+```json
+{"name": "DiseaseTest", "nodes": [
+  {"name": "Disease", "states": ["yes", "no"], "cpt": [{"probabilities": [0.01, 0.99]}]},
+  {"name": "Test", "states": ["positive", "negative"], "parents": ["Disease"],
+   "description": "Result of the screening test",
+   "cpt": [{"given": {"Disease": "yes"}, "probabilities": [0.9, 0.1]},
+           {"given": {"Disease": "no"},  "probabilities": [0.05, 0.95]}]}]}
+```
+
+- It starts a new network and returns its id as `network`, like `new_network`.
+- Nodes, arcs and tables are made by the same actions as one call at a time, so they are checked
+  the same way. If something in the spec is wrong (a parent that isn't a node, a row that doesn't
+  sum to 1, a state the node doesn't have), nothing is created and the error names the node, e.g.
+  `nodes[1] (Test): the row given Disease=no sums to 0.95, not 1`. Add `"normalize": true` to have
+  each row divided by its sum instead.
+- Some things are reported rather than refused, so the model knows what to fix:
+  - `refusedArcs`: arcs that would make a cycle. The child's table is left at its default.
+  - `defaultTables`: nodes without a `cpt`. Their tables stay uniform.
+  - `defaultRows`: tables where some rows were left out. Those rows are uniform, and they are
+    listed.
+- The result ends with a `check_network` report on the new network (`check`).
+- `undo` takes the whole build back in one step.
+
+`check_network` can be called at any time. It changes nothing and lists problems, each with a
+suggested fix:
+
+| Kind | Means |
+|---|---|
+| `default_table` | a node with parents whose table was never filled in (or only in part) |
+| `uniform_table` | every row of a table with parents is uniform, so the parents do nothing |
+| `rows_not_summing` | rows with a negative value or a sum other than 1 |
+| `duplicate_rows` | a parent that makes no difference: its states all give the same rows, as `add_edge` leaves them |
+| `extreme_probability` | probabilities within 0.001 of 0 or 1 (exact 0 and 1 are taken as deliberate) |
+| `unnamed_state` | states named "state0", "State 1" and the like |
+| `isolated_node` | a node with no arcs |
+| `large_table` | five or more parents, or more than 64 rows |
+| `unreachable_nodes` | a group of nodes cut off from the rest, so evidence on one side never changes the other |
+| `does_not_compile` | the network doesn't compile, for a reason not listed above |
+| `large_clique` | the compiled network has a clique of more than 100,000 entries, so queries are slow |
+
+The UnBBayes Assistant runs the same check (#720).
+
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
-`network` argument (the id that `new_network` and `open_network` return; without it, the network
-used last). See the action layer page for the arguments, and the
+`network` argument (the id that `new_network`, `create_network` and `open_network` return; without
+it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
 
@@ -186,14 +233,14 @@ tools/release/mcp/smoke-test.sh target/mcp-release/unbbayes-mcp-<version>-macos-
 
 The zips land in `target/mcp-release/`. `jlink` copies only the Java modules the server needs:
 those `jdeps` finds in the jar and `lib/` (`java.base`, `java.desktop`, `java.management`,
-`java.naming`, `java.prefs`, `java.rmi`, `java.sql`, `jdk.xml.dom`), plus locale data for English
-and Portuguese, extra charsets, `jdk.zipfs`, `jdk.httpserver` (for `--http`) and `jdk.crypto.ec`.
-The runtime is about 50 MB. To build for another system, give that system's JDK as a third
-argument, of exactly the same release as the JDK that runs `jlink`; `fetch-jdk.sh` downloads one
-from Adoptium and checks its SHA-256:
+`java.naming`, `java.prefs`, `java.rmi`, `java.sql`, `jdk.xml.dom`), plus `jdk.localedata` for
+English and Portuguese formats. The runtime is about 50 MB. To build for another system, give that
+system's JDK as a third argument, of exactly the same release as the JDK that runs `jlink`.
+`fetch-jdk.sh` downloads one of the JDKs pinned in `tools/release/mcp/jdks.txt` (Temurin
+release, URL and SHA-256 per platform) and checks its SHA-256:
 
 ```sh
-jdk=$(tools/release/mcp/fetch-jdk.sh windows x64 /tmp/jdks jdk-21.0.13.1+2)
+jdk=$(tools/release/mcp/fetch-jdk.sh windows x64 /tmp/jdks)
 tools/release/mcp/package.sh jlink windows-x64 "$jdk"
 ```
 
@@ -201,15 +248,16 @@ tools/release/mcp/package.sh jlink windows-x64 "$jdk"
 `initialize`, `tools/list`, `open_network` (asia.net) and `query` over stdin, and checks the
 answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
-on Linux and runs the smoke test on Linux, Windows and macOS; its zips are kept as workflow
+on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
+on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
 artifacts. Releases attach the zips by hand, from the Mac.
 
-`tools/release/mcp/server.json` is a draft entry for the
-[MCP registry](https://github.com/modelcontextprotocol/registry), not submitted yet. For a server
-like this one the registry accepts only the `.mcpb` extension, hosted on a GitHub release, with
-its SHA-256 (`registryType: mcpb`), not the zips. Before submitting, set `identifier` to the
-release's `.mcpb` URL, `fileSha256` to `shasum -a 256` of that file (the draft has zeros), and
-`version` to the extension's version; then publish with the registry's `mcp-publisher` tool, which
-signs in as the UnBBayes GitHub organization.
+**MCP registry.** Not listed yet. For a server like this one the
+[MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`
+extension hosted on a GitHub release (`registryType: mcpb`, with its `fileSha256`), not the zips.
+The entry (`server.json`, schema `2025-12-11`) is written at the release that publishes the
+`.mcpb`, with its real URL and `shasum -a 256`, and submitted with the registry's `mcp-publisher`
+tool signed in as the UnBBayes GitHub organization. No draft is kept in the repository, so a
+placeholder can't be submitted by mistake.
 
-A Portuguese version of the install steps is [Usar o UnBBayes a partir de um LLM](../pt/servidor-mcp.md).
+A Portuguese version of the install steps is [Usar o UnBBayes a partir de um chat com IA](../pt/servidor-mcp.md).

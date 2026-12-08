@@ -1,7 +1,8 @@
 # Builds the MCP server's downloads (issue #739, design #730 §6.6) and checks each one as an MCP
 # client uses it: the zip that needs Java 17+, and one zip per platform with its own Java runtime
-# (jlink). The files are kept as workflow artifacts for 14 days; publishing them on a release is
-# done from the Mac (tools/release/mcp/package.sh), not here.
+# (jlink). On main and workflow_dispatch the zips are kept as workflow artifacts for 14 days;
+# other runs build and check them without keeping them. Publishing them on a release is done from
+# the Mac (tools/release/mcp/package.sh), not here.
 name: MCP packages
 
 on:
@@ -27,7 +28,8 @@ concurrency:
 
 jobs:
   # Everything is built on Linux: jlink makes a runtime for another platform from that platform's
-  # jmods, when its own JDK is the same Temurin release (fetch-jdk.sh downloads them all).
+  # jmods, when its own JDK is the same Temurin release. fetch-jdk.sh downloads the JDKs pinned,
+  # with their SHA-256, in tools/release/mcp/jdks.txt.
   package:
     # as in build.yml: PRs from this repository are already built by their push
     if: >-
@@ -64,13 +66,11 @@ jobs:
           jdks="$RUNNER_TEMP/jdks"
           mkdir -p "$jdks"
           host=$(tools/release/mcp/fetch-jdk.sh linux x64 "$jdks")
-          release=$(basename "$host")   # e.g. jdk-21.0.13.1+2: every target uses this one
-          echo "Temurin $release"
           export JAVA_HOME="$host"
           tools/release/mcp/package.sh jlink linux-x64 "$host"
           for target in "mac aarch64 macos-aarch64" "mac x64 macos-x64" "windows x64 windows-x64"; do
             set -- $target
-            jdk=$(tools/release/mcp/fetch-jdk.sh "$1" "$2" "$jdks" "$release")
+            jdk=$(tools/release/mcp/fetch-jdk.sh "$1" "$2" "$jdks")
             tools/release/mcp/package.sh jlink "$3" "$jdk"
             rm -rf "$jdks/$1-$2"
           done
@@ -82,12 +82,14 @@ jobs:
           unzip -q target/mcp-release/unbbayes-mcp-*-linux-x64.zip -d "$RUNNER_TEMP/linux"
           tools/release/mcp/smoke-test.sh "$RUNNER_TEMP"/linux/unbbayes-mcp-* --no-system-java
 
+      # The check job needs the zips on every run, so they always go up, but runs other than main
+      # and workflow_dispatch keep them for one day only (about 225 MB per run).
       - uses: actions/upload-artifact@v7
         with:
           name: mcp-packages
           path: target/mcp-release/*.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
 
   # Each platform's zip unpacked and started on that platform, without a system Java; and the
   # plain zip with Java from setup-java (the .cmd launcher on Windows).
@@ -118,7 +120,7 @@ jobs:
             tools/release/mcp
             examples/bn/net
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: mcp-packages
           path: packages

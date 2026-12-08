@@ -102,9 +102,32 @@ public class AssistantTest {
 		assertTrue(first.getJSONArray("tools").length() > 5);
 	}
 
+	/**
+	 * check_network (#720) is a read tool: it runs at once, even when edits are proposed, never
+	 * changes the network, and the prompt says when to call it.
+	 */
+	@Test
+	public void checksTheNetworkAtOnce() throws Exception {
+		assertTrue(Assistant.READ_TOOLS.contains("check_network"));
+		assertTrue(Assistant.systemPrompt(Locale.ENGLISH).contains("call check_network"));
+		run("add_node", "{'name': 'Noise', 'states': ['yes', 'no']}");
+		model.calls(null, "check_network", "{}").text("Noise is not connected to anything.");
+		Assistant.Turn turn = assistant.ask("Check my network.");
+
+		assertNull(turn.getProposal());
+		assertEquals(1, turn.getSteps().size());
+		assertEquals("check_network", turn.getSteps().get(0).getTool());
+		assertTrue(turn.getSteps().get(0).isOk());
+		JSONObject result = new JSONObject(toolMessage("call_0_1").getString("content"));
+		assertEquals("isolated_node", result.getJSONObject("data").getJSONArray("problems").getJSONObject(0)
+				.getString("kind"));
+		assertNotNull(session.getNetwork().getNode("Noise"));
+	}
+
 	@Test
 	public void flagsANumberNoToolProduced() throws Exception {
-		model.text("It is about 0.9, since the test is 90% accurate.");
+		// sent back once (#711), then the second guess is shown and flagged
+		model.text("It is about 0.9.").text("It is about 0.9, since the test is 90% accurate.");
 		Assistant.Turn turn = assistant.ask("If the test is positive, how likely is the disease?");
 		// 90% is not in any tool result or user message yet: both are flagged
 		assertEquals(java.util.Arrays.asList("0.9", "90%"), turn.getUnsupportedNumbers());
@@ -202,6 +225,81 @@ public class AssistantTest {
 		assertTrue(toolMessage("call_0_2").getString("content").contains("unknown_node"));
 	}
 
+	/**
+	 * A text-only answer with numbers no tool gave is not shown: the model is sent back to the
+	 * tools once, with the numbers named (#711, a local model wrote a whole network as text).
+	 */
+	@Test
+	public void aTextOnlyAnswerWithGuessedNumbersGoesBackToTheTools() throws Exception {
+		model.text("Rain has P = 0.22 and the sprinkler 0.18.")
+				.calls(null, "describe_network", "{}")
+				.text("Done in your window.");
+		Assistant.Turn turn = assistant.ask("Build me a more complex network.");
+		assertEquals("Done in your window.", turn.getText());
+		assertTrue(turn.getUnsupportedNumbers().isEmpty());
+		assertEquals(3, model.requests.size());
+		org.json.JSONArray second = model.requests.get(1).json().getJSONArray("messages");
+		String note = second.getJSONObject(second.length() - 1).getString("content");
+		assertTrue(note, note.startsWith("(UnBBayes: your reply was not shown"));
+		assertTrue(note, note.contains("0.22, 0.18"));
+		assertTrue("tools are still offered", model.requests.get(1).json().has("tools"));
+	}
+
+	/** Only once per message: a second guess is shown, with its numbers flagged. */
+	@Test
+	public void theModelIsSentBackOnlyOnce() throws Exception {
+		model.text("It is 0.22.").text("Still 0.22.");
+		Assistant.Turn turn = assistant.ask("How likely is rain?");
+		assertEquals("Still 0.22.", turn.getText());
+		assertEquals(java.util.Arrays.asList("0.22"), turn.getUnsupportedNumbers());
+		assertEquals(2, model.requests.size());
+	}
+
+	/** An answer without numbers, or with numbers a tool gave, is shown at once. */
+	@Test
+	public void aPlainAnswerIsNotSentBack() throws Exception {
+		model.text("Arrows point from cause to effect.");
+		assertEquals("Arrows point from cause to effect.", assistant.ask("Why that direction?").getText());
+		assertEquals(1, model.requests.size());
+	}
+
+	/**
+	 * On an empty network, a long text answer with no tools is a network described, not built:
+	 * it goes back to the tools once (#719). A short reply is let through.
+	 */
+	@Test
+	public void anEmptyNetworkDescribedNotBuiltGoesBackToTheTools() throws Exception {
+		NetworkSession empty = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("NewBN"),
+				new javax.swing.undo.UndoManager(), null);
+		FakeTransport m = new FakeTransport();
+		Assistant a = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), m),
+				new SessionWorkspace(empty, registry), registry, null, Locale.ENGLISH, false);
+		StringBuilder essay = new StringBuilder("Here is a small network: Disease causes Symptom.");
+		while (essay.length() < Assistant.NO_TOOLS_MIN_LENGTH) {
+			essay.append(" It shows how a cause raises the chance of its effect.");
+		}
+		// a read first, as qwen3.5:9b did ("the user will ask me to proceed"): still sent back
+		m.calls(null, "describe_network", "{}").text(essay.toString()).calls(null, "add_node", "{'name': 'Disease', 'states': ['yes', 'no']}").text("Built.");
+		assertEquals("Built.", a.ask("Build a small network with me.").getText());
+		JSONArray second = m.requests.get(2).json().getJSONArray("messages");
+		assertEquals(Assistant.NO_TOOLS_NOTE, second.getJSONObject(second.length() - 1).getString("content"));
+
+		m.text("Hi! I help with UnBBayes.");
+		assertEquals("Hi! I help with UnBBayes.", a.ask("Hello").getText()); // short: shown
+	}
+
+	/** On a network that has nodes, a text answer without tools is shown (an explanation). */
+	@Test
+	public void aTextAnswerOnALoadedNetworkIsShown() throws Exception {
+		StringBuilder essay = new StringBuilder("Arrows point from cause to effect.");
+		while (essay.length() < Assistant.NO_TOOLS_MIN_LENGTH) {
+			essay.append(" That is the usual way to draw them.");
+		}
+		model.text(essay.toString());
+		assertEquals(essay.toString(), assistant.ask("Why that direction?").getText());
+		assertEquals(1, model.requests.size());
+	}
+
 	@Test
 	public void stopsAfterMaxRounds() throws Exception {
 		for (int i = 0; i < Assistant.MAX_ROUNDS; i++) {
@@ -213,20 +311,96 @@ public class AssistantTest {
 		assertEquals(Assistant.MAX_ROUNDS, turn.getSteps().size());
 		assertEquals(Assistant.MAX_ROUNDS + 1, model.requests.size());
 		assertFalse("the last call has no tools", model.requests.get(Assistant.MAX_ROUNDS).json().has("tools"));
+		// and it is told not to work numbers out without tools (#711)
+		org.json.JSONArray last = model.requests.get(Assistant.MAX_ROUNDS).json().getJSONArray("messages");
+		assertEquals(Assistant.LIMIT_NOTE, last.getJSONObject(last.length() - 1).getString("content"));
 	}
 
+	/**
+	 * A question that names no node is about UnBBayes itself: the docs are searched before the
+	 * model is asked, and the results reach it with the question (#661: small models
+	 * answered such questions from memory).
+	 */
 	@Test
-	public void docsSearchResultsAreSourcesOfTheTurn() throws Exception {
-		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+	public void docsAreSearchedFirstForQuestionsAboutUnBBayes() throws Exception {
 		model.reply(200, DocsSearchTest.INDEX);
 		model.text("See the learning page.");
 		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
 				new SessionWorkspace(session, registry), registry,
 				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
 		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		assertEquals("https://example.org/docs/plugins/learning/", turn.getSources().get(0));
+		assertEquals(Assistant.SEARCH_DOCS, turn.getSteps().get(0).getTool());
+		assertTrue(turn.getSteps().get(0).isOk());
+		// the model got the sections with the question, as plain text every provider accepts
+		JSONArray sent = model.lastMessages();
+		String question = sent.getJSONObject(sent.length() - 1).getString("content");
+		assertTrue(question, question.startsWith("How do I learn a network from data?\n\n" + Assistant.DOCS_NOTE));
+		assertTrue(question, question.contains("plugins/learning/"));
+		assertFalse(sent.toString(), sent.toString().contains("tool_calls"));
+		assertEquals(2, model.requests.size()); // the index, then one model call
+	}
+
+	/** A question about the network (it names node Test) goes to the model, which may still search. */
+	@Test
+	public void questionsAboutTheNetworkAreNotSearchedFirst() throws Exception {
+		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+		model.reply(200, DocsSearchTest.INDEX);
+		model.text("See the learning page.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Could I learn the Test table from data?");
 		assertEquals(Collections.singletonList("https://example.org/docs/plugins/learning/"),
 				turn.getSources().subList(0, 1));
 		assertTrue(turn.getSteps().get(0).isOk());
+	}
+
+	/** If the docs cannot be reached (offline), the question goes to the model unchanged. */
+	@Test
+	public void unreachableDocsAreSkipped() throws Exception {
+		model.reply(503, "");
+		model.text("I could not check the docs.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		assertTrue(turn.getSteps().isEmpty());
+		assertEquals("I could not check the docs.", turn.getText());
+	}
+
+	/** Names, descriptions and one-letter names; "A" at the start of a question is an article. */
+	@Test
+	public void mentionsOfTheNetwork() {
+		run("add_node", "{'name': 'S', 'description': 'Smoker?', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'L', 'description': 'Has lung cancer', 'states': ['yes', 'no']}");
+		assertTrue(assistant.mentionsNetwork("What is P(Disease | positive)?"));
+		assertTrue(assistant.mentionsNetwork("how likely is lung cancer for a smoker?"));
+		assertTrue(assistant.mentionsNetwork("Are A and S independent?"));
+		assertTrue(assistant.mentionsNetwork("Add an edge to (L)."));
+		assertFalse(assistant.mentionsNetwork("What is a noisy-MAX node?"));
+		assertFalse(assistant.mentionsNetwork("A noisy-MAX node: what is it?"));
+		assertFalse(assistant.mentionsNetwork("Which file formats can UnBBayes open?"));
+	}
+
+	/** The system prompt asks to keep a name the user gives (#661: Haiku named "Cough" as "C"). */
+	@Test
+	public void promptKeepsTheUsersNames() {
+		assertTrue(Assistant.systemPrompt(Locale.ENGLISH).contains("When the user names a new node, use exactly that name."));
+	}
+
+	/**
+	 * The system prompt asks for the user's numbers one question at a time and offers noisy-OR for
+	 * many parents (#721), and the noisy-OR action is one of the edit tools.
+	 */
+	@Test
+	public void promptElicitsTablesOneQuestionAtATime() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("ask one plain question at a time"));
+		assertTrue(prompt, prompt.contains("3 or more parents"));
+		assertTrue(prompt, prompt.contains("set_cpt_noisy_or"));
+		assertTrue(prompt, prompt.contains("illustrative")); // example networks keep illustrative numbers
+		assertTrue(Assistant.EDIT_TOOLS.contains("set_cpt_noisy_or"));
 	}
 
 	@Test
@@ -237,5 +411,12 @@ public class AssistantTest {
 		assertNull(assistant.getPending());
 		assertEquals(1, assistant.getMessages().size());
 		assertTrue(Assistant.systemPrompt(new Locale("pt", "BR")).contains("Portuguese"));
+		// issue #664: query for probabilities; ask only for tables listed as defaults
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH);
+		assertTrue(prompt, prompt.contains("call query"));
+		// issue #711: hands-on, evidence questions are shown in the window
+		assertTrue(prompt, prompt.contains("call show_in_window"));
+		assertTrue(prompt, prompt.contains("not a general chatbot"));
+		assertTrue(prompt, prompt.contains("defaultTables"));
 	}
 }

@@ -29,12 +29,11 @@ TARGET="$MCP/target"
 OUT=${OUT:-"$ROOT/target/mcp-release"}
 
 # Modules the server needs beyond what jdeps finds in the jar and lib/ (see modules() below):
-#   jdk.localedata    number and date formats in Portuguese (--include-locales en,pt)
-#   jdk.charsets      network files saved in other encodings (windows-1252, ...)
-#   jdk.zipfs         plug-in and zip files opened as file systems
-#   jdk.httpserver    the --http transport (#725)
-#   jdk.crypto.ec     TLS, should a later transport need it
-EXTRA_MODULES="jdk.localedata,jdk.charsets,jdk.zipfs,jdk.httpserver,jdk.crypto.ec"
+#   jdk.localedata    number and date formats for the Portuguese locale (--include-locales en,pt);
+#                     java.base alone has only English
+# Charsets: the core reads UTF-8, ISO-8859-1 and windows-1252 (DneIO), all in java.base. Add a
+# module here only with the feature that needs it (jdk.httpserver comes with --http, #725).
+EXTRA_MODULES="jdk.localedata"
 
 die() {
 	echo "package.sh: $*" >&2
