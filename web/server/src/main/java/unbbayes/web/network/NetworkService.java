@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -317,6 +318,49 @@ public class NetworkService {
 				return OpResult.rejected(net.id, net.version, null, e.getCode(), e.getMessage(), e.getHint());
 			}
 		});
+	}
+
+	/**
+	 * A network as the home page lists it (#904).
+	 *
+	 * @param id         the network's id
+	 * @param name       its name, from the op that started it (new_network or an import)
+	 * @param version    its latest version: how many edits it has had
+	 * @param created    when it was created
+	 * @param lastChange when it last changed
+	 */
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	}
+
+	/**
+	 * The networks, the most recently changed first, at most {@code limit}. Read from the log
+	 * alone, so no network is opened. Every network is listed while there is no login (D10).
+	 */
+	public List<Listed> list(int limit) {
+		List<Listed> listed = new ArrayList<>();
+		for (OpLog.Entry e : oplog.list(limit)) {
+			listed.add(new Listed(e.networkId(), nameOf(e.first()), e.version(), e.created(), e.lastChange()));
+		}
+		return listed;
+	}
+
+	/** The name a network's first op gave it; null if it has none. */
+	static String nameOf(OpRecord first) {
+		if (first == null) {
+			return null;
+		}
+		try {
+			if (IMPORT.equals(first.action()) && first.result() != null) {
+				JSONObject data = new JSONObject(first.result()).optJSONObject("data");
+				return data == null ? null : data.optString("name", null);
+			}
+			if (first.args() != null) {
+				return new JSONObject(first.args()).optString("name", null);
+			}
+		} catch (RuntimeException e) {
+			log.debug("network {}: no name in its first op", first.networkId(), e);
+		}
+		return null;
 	}
 
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */

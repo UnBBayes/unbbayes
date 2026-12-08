@@ -1,7 +1,8 @@
 // A node on the canvas (issues #795, #798, #899), drawn as the desktop draws it (NodeStyle and
 // CanvasPalette): a card with the type dot and the name, then one row per state with its belief
 // and a bar on the desktop's azul→verde ramp. Evidence is the desktop's green ring, check and row
-// tint. Clicking a state enters it as evidence; clicking the observed state clears it. In the
+// tint. Clicking a state enters it as evidence; clicking the observed state clears it; Alt-click
+// rules a state out (#900). In the
 // Compact view (#899) a node is the desktop's small edit-mode pill: the dot and the name.
 
 import { Handle, Position, type NodeProps } from '@xyflow/react';
@@ -100,10 +101,10 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                     className="belief-state-button nodrag"
                     aria-pressed={mark === 'observed'}
                     aria-label={label ?? undefined}
-                    title={label ?? undefined}
+                    title={label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
-                      evidence.onState(data.name, bar.state);
+                      evidence.onState(data.name, bar.state, event.altKey);
                     }}
                     onDoubleClick={(event) => event.stopPropagation()}
                   >

@@ -72,6 +72,26 @@ export async function createNetwork(name: string, fetcher: typeof fetch = fetch)
   );
 }
 
+/** A network as GET /api/networks lists it (NetworkService.Listed, #904). */
+export interface ListedNetwork {
+  id: string;
+  name: string | null;
+  /** How many edits it has had. */
+  version: number;
+  created: string;
+  lastChange: string;
+}
+
+/** The networks on the service, the most recently changed first. */
+export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): Promise<ListedNetwork[]> {
+  const response = await fetcher(`/api/networks?limit=${limit}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`GET /api/networks answered ${response.status}`);
+  }
+  const list: unknown = await response.json();
+  return Array.isArray(list) ? (list as ListedNetwork[]) : [];
+}
+
 /** Reads a .net, .dne or .xml file into a new network. */
 export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
   const form = new FormData();
