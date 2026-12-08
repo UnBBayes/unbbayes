@@ -5,6 +5,10 @@ issue #525). Phase 1, the service, is tracked in #715.
 
 - `server/`: the service, Spring Boot on Java 21. It depends on the core only through its
   Maven coordinates (decision D12), so it can move to its own repository later.
+  - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
+    open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
+    next version, resends answered from the log, `busy` when a network's queue is full
+    (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
 
 ## Build and run
 
