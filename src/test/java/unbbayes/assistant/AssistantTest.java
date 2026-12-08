@@ -389,6 +389,20 @@ public class AssistantTest {
 		assertTrue(Assistant.systemPrompt(Locale.ENGLISH).contains("When the user names a new node, use exactly that name."));
 	}
 
+	/**
+	 * The system prompt asks for the user's numbers one question at a time and offers noisy-OR for
+	 * many parents (#721), and the noisy-OR action is one of the edit tools.
+	 */
+	@Test
+	public void promptElicitsTablesOneQuestionAtATime() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("ask one plain question at a time"));
+		assertTrue(prompt, prompt.contains("3 or more parents"));
+		assertTrue(prompt, prompt.contains("set_cpt_noisy_or"));
+		assertTrue(prompt, prompt.contains("illustrative")); // example networks keep illustrative numbers
+		assertTrue(Assistant.EDIT_TOOLS.contains("set_cpt_noisy_or"));
+	}
+
 	@Test
 	public void resetForgetsTheConversationAndSystemPromptFollowsTheLanguage() throws Exception {
 		model.calls(null, "remove_node", "{'name': 'Test'}");

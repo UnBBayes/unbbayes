@@ -20,8 +20,9 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
 | `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem of the kinds the task's `setup` caused, the nodes the task names are still there, and the number check flags nothing |
 | `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact`, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
-The `show`, `build`, `fix` and `explain` kinds are hands-on (issues #719, #720 and #722). They grade the work the assistant does in the
+The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
 afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
@@ -32,11 +33,17 @@ first sentence with a word such as "most", "biggest" or "main" that names a find
 named nearest to that word is the one the answer says mattered most. The node's name also counts when
 written as `(X)` or `X =`.
 
-There are 36 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
-3 builds, 3 fixes and 3 explanations. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
+The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
+with every table set except the target's. The model gets the question, then each of the task's `replies`
+in turn (the user's numbers, then "Yes, go ahead."), until the table is filled in. The expected table
+comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
+copy. The tools column shows where each reply came in (`reply 1:`).
+
+There are 39 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds, 3 fixes, 3 explanations and 3 elicitations. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
 own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
 "state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
+ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
 ## Run it
@@ -173,3 +180,28 @@ The three `explain` tasks, three runs each, locally on Ollama on 2026-12-06:
   hands-explain-1, then named smoking instead of the X-ray. It writes "X‑ray" with a
   non-breaking hyphen. A first run graded that as naming no finding, so the grader now reads
   every dash as "-"; the results above are with that fix.
+
+### Elicitation (#721)
+
+The three `elicit` tasks, 3 runs each, on 2026-12-06, on an Apple-silicon Mac (Ollama, shared with other
+evaluations running at the same time, so the times are only rough). A first set of 3 runs, before the
+report named the edits, gave qwen3.5:9b 6 / 9 and nemotron 7 / 9.
+
+| Model | elicit-1 (2 rows) | elicit-2 (noisy-OR) | elicit-3 (usual row and exceptions) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 2 / 3 | 3 / 3 | 2 / 3 | **7 / 9** | 30 s |
+| nemotron-3.5-lightning:30b | 2 / 3 | 3 / 3 | 1 / 3 | **6 / 9** | 53 s |
+
+What the runs show:
+
+- **Noisy-OR works.** Both models passed the three-cause task in every run of the final set: they asked
+  for the numbers, then called `set_cpt_noisy_or` with the user's four numbers. Nemotron sometimes sent
+  `causes` as a JSON string, was told so, and called it again correctly.
+- **Writing before asking.** qwen3.5:9b once wrote WetGrass's table in its first reply, before the user
+  gave a number (in the first set, it did so on the alarm task in every run). The grader fails it even
+  though the user's numbers replace the table later.
+- **Rows mixed up.** Nemotron twice put the burglary number (0.95) in the row for an earthquake alone.
+  It listed the rows by position and misread which parent varies fastest. Rows written with their
+  parents' states (`rows` with `given`) avoid this.
+- **Numbers no tool gave.** Some failures are the number check: an example ("e.g. 0.3") in a question, or
+  a combined value the model worked out itself.

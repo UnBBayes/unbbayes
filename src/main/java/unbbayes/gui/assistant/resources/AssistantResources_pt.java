@@ -111,5 +111,6 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "next", "Próximo" },
 			{ "nextHint", "Continuar com o próximo passo" },
 			{ "writing", "Escrevendo..." },
+			{ "did.set_cpt_noisy_or", "Tabela de {0} preenchida com noisy-OR" },
 	};
 }

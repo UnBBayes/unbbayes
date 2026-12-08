@@ -57,7 +57,8 @@ public class Assistant {
 					"check_network", "evidence_impact")));
 	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
 	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
-			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt")));
+			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt",
+					"set_cpt_noisy_or")));
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/**
@@ -581,7 +582,12 @@ public class Assistant {
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
 				+ "describe_network lists in defaultTables, never invent them, unless the user asked you to "
-				+ "build the network for them (see below).\n"
+				+ "build the network for them (see below). To fill in a table of the user's own model, ask one "
+				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
+				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
+				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
+				+ "of the effect with only that cause, plus a leak for none of them; set_cpt_noisy_or), or a usual "
+				+ "row plus the exceptions.\n"
 				+ (askFirst
 						? "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "

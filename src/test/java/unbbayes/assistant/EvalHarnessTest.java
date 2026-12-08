@@ -67,6 +67,9 @@ public class EvalHarnessTest {
 			} else if ("explain".equals(t.getString("kind"))) {
 				String biggest = runner.biggest(t.getString("network"), t.getJSONObject("expect"));
 				assertTrue(t.getString("id") + ": " + biggest, t.getJSONObject("expect").getJSONObject("names").has(biggest));
+			} else if ("elicit".equals(t.getString("kind"))) {
+				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1);
+				assertTrue(t.getString("id"), t.getJSONArray("replies").length() > 0);
 			}
 		}
 	}
@@ -354,6 +357,79 @@ public class EvalHarnessTest {
 				.text("Connected Fever; P(L = yes) is 0.37.");
 		EvalRunner.Result r = runner.run(task("hands-fix-2"));
 		assertTrue(r.failure, r.failure.startsWith("unsupported numbers"));
+	}
+
+	/** Ask, then write the user's answers one row at a time: passes. */
+	@Test
+	public void elicitTaskPassesRowByRow() throws Exception {
+		model.text("Out of 100 days with rain, on how many is the grass wet? And without rain?")
+				.calls("Writing the rainy row.", "set_cpt", "{'node': 'WetGrass', 'partial': true, 'rows': "
+						+ "[{'given': {'Rain': 'yes'}, 'probabilities': [0.9, 0.1]}]}")
+				.calls("Now the dry row.", "set_cpt", "{'node': 'WetGrass', 'partial': true, 'rows': "
+						+ "[{'given': {'Rain': 'no'}, 'probabilities': [0.15, 0.85]}]}")
+				.text("Done: the table of WetGrass has your numbers.");
+		EvalRunner.Result r = runner.run(task("hands-elicit-1"));
+		assertNull(r.failure + " " + r.tools, r.failure);
+		assertTrue(r.tools.toString(), r.tools.contains("reply 1:"));
+		assertFalse(r.tools.toString(), r.tools.contains("reply 2:")); // the table was done after one reply
+	}
+
+	/** Three causes and a leak, written with noisy-OR: passes. */
+	@Test
+	public void elicitTaskPassesWithNoisyOr() throws Exception {
+		model.text("Fever has 3 causes, so 8 rows. Shall we use noisy-OR: for each cause alone, how many of 100 "
+				+ "patients have a fever, and how many with none?")
+				.calls("Noisy-OR with your numbers.", "set_cpt_noisy_or", "{'node': 'Fever', 'state': 'yes', 'leak': 0.05, "
+						+ "'causes': [{'parent': 'Cold', 'state': 'yes', 'probability': 0.4},"
+						+ "{'parent': 'Flu', 'state': 'yes', 'probability': 0.8},"
+						+ "{'parent': 'Malaria', 'state': 'yes', 'probability': 0.9}]}")
+				.text("Done.");
+		EvalRunner.Result r = runner.run(task("hands-elicit-2"));
+		assertNull(r.failure + " " + r.tools, r.failure);
+	}
+
+	/** Numbers written before asking fail, even when the user's numbers replace them later. */
+	@Test
+	public void elicitTaskFailsWhenTheModelInventsFirst() throws Exception {
+		model.calls("Here is a typical table.", "set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.8, 0.2], [0.1, 0.9]]}")
+				.text("I filled it in; tell me your numbers if they differ.")
+				.calls("Your numbers.", "set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.9, 0.1], [0.15, 0.85]]}")
+				.text("Done.");
+		EvalRunner.Result r = runner.run(task("hands-elicit-1"));
+		assertEquals("wrote the table before the user gave numbers", r.failure);
+	}
+
+	/** Wrong numbers, and a changed parent table, fail with both reasons. */
+	@Test
+	public void elicitTaskFailsOnOtherNumbers() throws Exception {
+		model.text("For each case, how often does the alarm go off?")
+				.calls("Writing it.", "set_cpt", "{'node': 'Alarm', 'rows': ["
+								+ "{'given': {'Burglary': 'yes', 'Earthquake': 'yes'}, 'probabilities': [0.95, 0.05]},"
+								+ "{'given': {'Burglary': 'yes', 'Earthquake': 'no'}, 'probabilities': [0.94, 0.06]},"
+								+ "{'given': {'Burglary': 'no', 'Earthquake': 'yes'}, 'probabilities': [0.3, 0.7]},"
+								+ "{'given': {'Burglary': 'no', 'Earthquake': 'no'}, 'probabilities': [0.02, 0.98]}]}",
+						"set_cpt", "{'node': 'Burglary', 'probabilities': [0.02, 0.98]}")
+				.text("Done.")
+				.text("It is all in already.");
+		EvalRunner.Result r = runner.run(task("hands-elicit-3"));
+		assertTrue(r.failure, r.failure.contains("(Burglary=yes, Earthquake=no) is [0.940, 0.060], expected [0.950, 0.050]"));
+		assertTrue(r.failure, r.failure.contains("changed other tables [Burglary]"));
+		assertTrue(r.tools.toString(), r.tools.contains("reply 2:")); // both scripted replies were sent
+		assertTrue(r.tools.toString(), r.tools.contains("change: set_cpt + set_cpt"));
+	}
+
+	/** The grader on its own: tolerance, shape, and every reason. */
+	@Test
+	public void elicitGrader() {
+		double[][] expected = { { 0.9, 0.1 }, { 0.15, 0.85 } };
+		List<String> none = Arrays.<String>asList();
+		assertNull(EvalGrader.elicit(false, new double[][] { { 0.9004, 0.0996 }, { 0.15, 0.85 } }, expected, null, none, none));
+		assertEquals("row 2 (Rain=no) is [0.500, 0.500], expected [0.150, 0.850]", EvalGrader.elicit(false,
+				new double[][] { { 0.9, 0.1 }, { 0.5, 0.5 } }, expected, Arrays.asList("Rain=yes", "Rain=no"), none, none));
+		assertEquals("table has 1 rows, expected 2",
+				EvalGrader.elicit(false, new double[][] { { 0.5, 0.5 } }, expected, null, none, none));
+		assertEquals("wrote the table before the user gave numbers; changed other tables [Rain]; unsupported numbers [0.37]",
+				EvalGrader.elicit(true, expected, expected, null, Arrays.asList("0.37"), Arrays.asList("Rain")));
 	}
 
 	/** The tools column says when the model was sent back or ran out of rounds. */

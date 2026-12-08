@@ -105,7 +105,8 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize` | Sets the whole table. Rows must sum to 1 unless `normalize`. | yes |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. | yes |
+| `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
@@ -124,7 +125,17 @@ names are any text up to 64 characters without double quotes.
 **Tables.** A table has one row per combination of the parents' states. `get_cpt` lists the
 parents so that the **last listed parent varies fastest**, the order of Hugin `.net` files.
 `set_cpt` accepts the same order (`probabilities`: one list per row; a flat list for a node
-without parents) or rows keyed by the parents' states (`rows`), in any order.
+without parents) or rows keyed by the parents' states (`rows`), in any order. With `partial: true`,
+`rows` may give only some rows and the others keep their values, so a table can be filled one row at a
+time; it stays flagged as a default while a row not yet given is still uniform (#721).
+
+**Noisy-OR** (`set_cpt_noisy_or`, #721) fills a big table from a few numbers. `state` is the node's state
+that means the effect is present. Each cause is `{"parent": "Flu", "state": "yes", "probability": 0.8}`:
+the chance of the effect when that is the only cause present. `leak` is the chance with no cause
+(default 0). With `q = (1 - probability) / (1 - leak)` for each cause, a row with causes `C` present gets
+`1 - (1 - leak) * product of q over C`, so the row with only one cause present gets exactly that cause's
+number (Henrion's form). A parent may list several states, but must keep one state that is not a cause.
+For effects with more than two states, use the Noisy-MAX plug-in ([tutorial](../tutorials/noisy-max.md)).
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).

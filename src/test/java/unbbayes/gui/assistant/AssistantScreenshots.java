@@ -58,6 +58,9 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			explain(theme, new File(out, "assistant-explain-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -331,6 +334,74 @@ public class AssistantScreenshots {
 	}
 
 	/**
+	 * Filling in a table with the user's numbers (issue #721): Fever has three causes and a
+	 * default table; the assistant offers noisy-OR and asks for one number per cause and a leak,
+	 * the user answers, and set_cpt_noisy_or fills in all eight rows. The combined value it quotes
+	 * is read from the table the action wrote.
+	 */
+	private static void elicit(Theme theme, File file) throws Exception {
+		final ActionRegistry registry = ActionRegistry.standard();
+		final NetworkSession built = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("Fever"),
+				new javax.swing.undo.UndoManager(), null);
+		registry.run(built, "batch", new JSONObject("{'actions': ["
+				+ "{'action': 'add_node', 'args': {'name': 'Cold', 'states': ['yes', 'no'], 'x': 90, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Flu', 'states': ['yes', 'no'], 'x': 260, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Malaria', 'states': ['yes', 'no'], 'x': 430, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no'], 'x': 260, 'y': 250}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Cold', 'probabilities': [0.3, 0.7]}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Flu', 'probabilities': [0.1, 0.9]}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Malaria', 'probabilities': [0.01, 0.99]}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Cold', 'to': 'Fever'}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Flu', 'to': 'Fever'}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Malaria', 'to': 'Fever'}}]}"));
+		String noisyOr = "{'node': 'Fever', 'state': 'yes', 'leak': 0.05, 'causes': ["
+				+ "{'parent': 'Cold', 'state': 'yes', 'probability': 0.4},"
+				+ "{'parent': 'Flu', 'state': 'yes', 'probability': 0.8},"
+				+ "{'parent': 'Malaria', 'state': 'yes', 'probability': 0.9}]}";
+		// the value to quote, from the action itself on a copy
+		NetworkSession copy = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("copy"), new javax.swing.undo.UndoManager(), null);
+		registry.run(copy, "batch", new JSONObject().put("actions", new JSONArray()
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Cold', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Flu', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Malaria', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Cold', 'to': 'Fever'}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Flu', 'to': 'Fever'}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Malaria', 'to': 'Fever'}}"))
+				.put(new JSONObject().put("action", "set_cpt_noisy_or").put("args", new JSONObject(noisyOr)))));
+		JSONArray rows = registry.run(copy, "get_cpt", new JSONObject().put("node", "Fever")).getData().getJSONArray("rows");
+		double fluAndMalaria = 0;
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject given = rows.getJSONObject(r).getJSONObject("given");
+			if ("no".equals(given.getString("Cold")) && "yes".equals(given.getString("Flu"))
+					&& "yes".equals(given.getString("Malaria"))) {
+				fluAndMalaria = rows.getJSONObject(r).getJSONArray("probabilities").getDouble(0);
+			}
+		}
+		ScriptedTransport model = new ScriptedTransport();
+		model.text("Fever has three causes, so its table has 8 rows. Instead of 8 questions, shall we use "
+				+ "**noisy-OR**? Each cause acts on its own, so I only need four numbers:\n\n"
+				+ "1. Out of 100 patients with only a cold, how many have a fever?\n"
+				+ "2. And with only flu?\n3. With only malaria?\n"
+				+ "4. Out of 100 patients with none of them, how many still have a fever?");
+		model.calls("Thanks. I'll fill in the table of Fever with noisy-OR from your four numbers.",
+				"set_cpt_noisy_or", noisyOr);
+		model.text(String.format(Locale.ROOT, "Done: all 8 rows of **Fever** come from your numbers. With only flu "
+				+ "it says 80 in 100, as you said; with flu and malaria together, **%.1f%%**. Check any row in the "
+				+ "table editor, and tell me if one should be different.", fluAndMalaria * 100));
+		Object[] opened = open(theme, Locale.ENGLISH, model, built.getNetwork());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), "Help me fill in the table of Fever.");
+		ask(assistant.getPanel(), "With only a cold, 40 of 100; only flu, 80; only malaria, 90. With none, 5 of 100.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
+	}
+
+	/**
 	 * Why a probability changed (issue #722): after a walkthrough of a smoker with an abnormal
 	 * X-ray and dyspnoea, the user asks why lung cancer rose; the assistant calls
 	 * evidence_impact, names the biggest mover and its path, and the path's nodes are selected
@@ -420,6 +491,13 @@ public class AssistantScreenshots {
 
 	/** Opens the main window with asia maximized and the assistant docked; returns {frame, assistant}. */
 	private static Object[] openAsia(Theme theme, Locale locale, ScriptedTransport model) throws Exception {
+		return open(theme, locale, model,
+				(unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO().load(new File("examples/bn/net/asia.net")));
+	}
+
+	/** Opens the main window with {@code net} maximized and the assistant docked; returns {frame, assistant}. */
+	private static Object[] open(Theme theme, Locale locale, ScriptedTransport model,
+			unbbayes.prs.bn.ProbabilisticNetwork net) throws Exception {
 		File home = Files.createTempDirectory("assistant-shots").toFile();
 		System.setProperty("user.home", home.getPath());
 		File settings = new File(home, ".unbbayes");
@@ -434,8 +512,7 @@ public class AssistantScreenshots {
 			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 			frame[0].setExtendedState(JFrame.NORMAL);
 			try {
-				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(
-						(unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO().load(new File("examples/bn/net/asia.net")));
+				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(net);
 				frame[0].addWindow(window);
 				window.setVisible(true);
 				window.setSelected(true);
