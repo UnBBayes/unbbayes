@@ -15,7 +15,8 @@ import unbbayes.prs.bn.TreeVariable;
 
 /**
  * Inference actions (issue #486): {@code compile}, {@code set_evidence},
- * {@code clear_evidence} and {@code query}. Every number they return comes from the junction
+ * {@code clear_evidence}, {@code query} and {@code evidence_impact} ({@link EvidenceImpact},
+ * issue #722). Every number they return comes from the junction
  * tree algorithm (principle 1 of the LLM plan). Evidence is not an undoable edit, as in the
  * editor.
  */
@@ -34,6 +35,7 @@ public final class InferenceActions {
 		ret.add(new SetEvidence());
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
+		ret.add(new EvidenceImpact());
 		return ret;
 	}
 
@@ -163,10 +165,12 @@ public final class InferenceActions {
 				cleared.addAll(session.getEvidence().keySet());
 				session.clearEvidence();
 			} else {
+				// resolve labels to names first, so a bad name changes nothing
+				List<String> names = new ArrayList<String>();
 				for (String name : nodes) {
-					session.node(name);
+					names.add(session.node(name).getName());
 				}
-				for (String name : nodes) {
+				for (String name : names) {
 					if (session.removeEvidence(name)) {
 						cleared.add(name);
 					}

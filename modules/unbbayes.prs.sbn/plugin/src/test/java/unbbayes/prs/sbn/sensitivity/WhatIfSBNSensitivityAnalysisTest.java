@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm;
 
 /**
  * JUnit test for {@link WhatIfSBNSensitivityAnalysis}
@@ -23,6 +24,20 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  *
  */
 class WhatIfSBNSensitivityAnalysisTest {
+
+	/** Seed of the CPT sampling, so that the statistics checked below are the same on every run (#791). */
+	private static final int SEED = 561;
+
+	/**
+	 * @return a {@link WhatIfSBNSensitivityAnalysis} whose algorithm samples with {@link #SEED}.
+	 *         {@link WhatIfSBNSensitivityAnalysis#getInstance()} uses an unseeded algorithm, so its
+	 *         min/max statistics change between runs (#791).
+	 */
+	private static ISBNSensitivityAnalysis newSeededAnalysis() {
+		IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+		algorithm.setSeed(SEED);
+		return WhatIfSBNSensitivityAnalysis.getInstance(algorithm);
+	}
 
 	/**
 	 * @throws java.lang.Exception
@@ -63,7 +78,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 		File netFile = new File(getClass().getResource("/DEF.net").toURI());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 
-		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+		ISBNSensitivityAnalysis analysis = newSeededAnalysis();
 
 		Map<String, StatisticalSummary> results = analysis.run(net, "D", "0");
 
@@ -92,7 +107,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 		File netFile = new File(getClass().getResource("/DEF.net").toURI());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 
-		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+		ISBNSensitivityAnalysis analysis = newSeededAnalysis();
 
 		// query the uncertainty state "2"
 		Map<String, StatisticalSummary> results = analysis.run(net, "D", "2");
@@ -122,7 +137,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 		File netFile = new File(getClass().getResource("/DEF.net").toURI());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 
-		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+		ISBNSensitivityAnalysis analysis = newSeededAnalysis();
 
 		// query the expression "belief + a*uncertainty", with a = 1/2.
 		Map<String, StatisticalSummary> results = analysis.run(net, "D", "b + 0.5u");
@@ -151,7 +166,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 		File netFile = new File(getClass().getResource("/DEF.net").toURI());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 
-		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+		ISBNSensitivityAnalysis analysis = newSeededAnalysis();
 
 		// query the expression "1 - belief - disbelief"
 		Map<String, StatisticalSummary> results = analysis.run(net, "D", "1 - (b0 + b1)");

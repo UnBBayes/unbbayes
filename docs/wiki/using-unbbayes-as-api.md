@@ -4,9 +4,12 @@
 > **Source:** [Using UnBBayes as API](https://sourceforge.net/p/unbbayes/wiki/Using%20UnBBayes%20as%20API/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-15  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    On a fresh `git clone` (`main` at 2aa972a71, core 4.22.19-SNAPSHOT), Java 21 (Temurin 21.0.13), Maven 3.10.2, macOS: ran both Maven commands of [Building JAR files](#building-jar-files-from-the-newest-source-code), then compiled a copy of `SimpleTextMode.java` and a save/load program (`NetIO`, `XMLBIFIO`, `DneIO`) against `unbbayes-<version>.jar` and `lib/*` of the zip, and ran them. `TextModeRunnerTest` passes in `modules/unbbayes.prs.mebn` (PR #161). Not checked: the PR-OWL 2 sample, because that plug-in does not build from source yet ([#156](https://github.com/UnBBayes/unbbayes/issues/156)).
 
 # Using UnBBayes as API
 
@@ -45,7 +48,7 @@ Please, also note that:
     * UnBBayes-MEBN is NOT required if you only intend to use classic discrete Bayesian networks and influence diagrams.
 
 3. The PR-OWL 2 plug-in (UnBBayes-PR-OWL2) adds support for Probabilistic Web Ontology Language version 2. 
-    * UnBBayes-PR-OWL2 requires UnBBayes core AND UnBBayes-MEBN (i.e., **all** JAR files of UnBBayes core, UnBBayes-MEBN, and UnBBayes-PR-OWL2 are required to access the API functionalities of UnBBayes-MEBN). [\[1\]](#footnote1)
+    * UnBBayes-PR-OWL2 requires UnBBayes core AND UnBBayes-MEBN (i.e., **all** JAR files of UnBBayes core, UnBBayes-MEBN, and UnBBayes-PR-OWL2 are required to access the API functionalities of UnBBayes-PR-OWL2; its `pom.xml` depends on `unbbayes.prs.mebn`, and its `plugin.xml` imports the `unbbayes.prs.mebn` plug-in). [\[1\]](#footnote1)
     *  UnBBayes-PR-OWL2 is NOT required if you only intend to use classic discrete Bayesian networks and influence diagrams.
     *  UnBBayes-PR-OWL2 is NOT required if you only intend to use Multi-Entity Bayesian networks and Probabilistic Web Ontology Language version 1, **without** the advanced OWL2 and Description Logic integration features of PR-OWL 2.
 
@@ -92,7 +95,14 @@ The general procedure would be to:
 
 2. Build the project with [Apache Maven](https://maven.apache.org/) (UnBBayes and its plug-ins are Maven projects). For the core, `mvn -DskipTests package assembly:single` writes `target/unbbayes-<version>-dist.zip`, with the same layout as the released zip (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)). `mvn -DskipTests install` also puts the core in your local Maven repository, which the plug-ins need to build.
 
-3. Include all generated JAR files, and the libraries in the zip's `lib/` folder, into your project's classpath.
+3. Include all generated JAR files, and the libraries in the zip's `lib/` folder, into your project's classpath. For the core alone, from the unzipped folder (on Windows, use `;` instead of `:`):
+
+    ```sh
+    javac -cp "unbbayes-<version>.jar:lib/*" -d classes MyApp.java
+    java -cp "unbbayes-<version>.jar:lib/*:classes" MyApp
+    ```
+
+The plug-ins build the same way from their folders under `modules/`, with the core installed first (see [Building a plug-in](building-a-plug-in-with-eclipse.md)). The PR-OWL 2 plug-in (`modules/unbbayes.gui.mebn.ontology.protege`) does not build from source yet, because the Protégé 4.1 beta jars it needs are missing ([#156](https://github.com/UnBBayes/unbbayes/issues/156)); use its released zip.
 
 Please, refer to the wiki page [Building a plug-in](building-a-plug-in-with-eclipse.md) for more details about how to build a plug-in project.
 
@@ -173,7 +183,7 @@ The [unbbayes.io](../../src/main/java/unbbayes/io/) package contains some useful
 
 * [XMLBIF](../../src/main/java/unbbayes/io/XMLBIFIO.java): supports the XML **B**ayesian Network **I**nterchange **F**ormat (BIF) specification (".xml" extension).
 
-* [DneIO](../../src/main/java/unbbayes/io/DneIO.java): supports the [Netica](https://www.norsys.com/netica.html) DNE specification  (".dne" extension) -- current version can only **import** DNE files (no support for saving; see [Netica DNE](../reference/file-formats.md#netica-dne) for what is read).
+* [DneIO](../../src/main/java/unbbayes/io/DneIO.java): supports the [Netica](https://www.norsys.com/netica.html) DNE specification  (".dne" extension). From the API, `save` writes DNE files as well as `load` reading them (on `main` since PRs #89 and #90; `asia.net` saved as `.dne` and loaded back gave the same marginals). `DneIO` does not list `.dne` among the formats it saves (`getSupportedFileExtensions(false)` returns `null`), so the GUI offers it only for opening. See [Netica DNE](../reference/file-formats.md#netica-dne) for what is read.
  
 * [GZIPNetIO](../../src/main/java/unbbayes/io/GZIPNetIO.java): supports a GZIP-compressed [Hugin](https://www.hugin.com/) NET specification files  (".gz" extension).
 

@@ -6,23 +6,43 @@
     UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
     produced, the panel flags it in red.
 
-The assistant is a tutor that sits beside the editor. Ask it about the network that's open
-("How likely is lung cancer if the X-ray is abnormal?", "Why are these two nodes
-independent?") or about UnBBayes itself ("How do I learn a network from data?").
+The assistant is a hands-on helper that sits beside the editor and works in your window. It
+builds or fixes your network, fills in tables, and shows how evidence changes the
+probabilities, one step at a time, explaining each step as it does it. Ask "If the X-ray is
+abnormal, how likely is lung cancer? Show me." and it sets the evidence in your window,
+propagates, and tells you what moved. General questions belong in your usual chat tool; this
+one is for doing the work in UnBBayes.
 
 - **Numbers come from UnBBayes.** To answer, it runs the same operations you would: queries,
   conditional probability tables, d-separation and expected utilities. Under each answer it
   lists what it ran.
-- **You approve every change.** When it suggests adding a node, an arc or a table, it lists
-  the changes, and nothing happens until you click **Apply**. The changes are then one step:
-  **Edit > Undo** takes them all back. **Reject** leaves the network as it was.
+- **It shows, not just tells.** To show the effect of evidence, it compiles the network, sets
+  the evidence in your window and propagates, so you watch the bars move. A blue card says
+  what it set, and **Clear** on the card puts the network back to its prior probabilities.
+- **Changes happen in your network, and one click takes them back.** When you ask for a
+  change, the assistant makes it right away. A card in the chat says what changed, in plain
+  words ("Added node Fever", "Linked B → Fever"), and the changed nodes are selected in the
+  graph. **Undo** on the card takes the change back (and **Redo** puts it back). The change is
+  one step of the editor's own history, so **Edit > Undo** does the same. A card that removed
+  something is red, so a deleted node is hard to miss.
+- **Prefer to approve first?** Tick **Ask before changing my network** in **Settings**. The
+  assistant then lists its changes, and nothing happens until you click **Apply**.
 - **It cites the docs.** Answers about UnBBayes link to the pages of this site that it used.
 
 ## Open it
 
-Choose **Help > UnBBayes Assistant...**. The assistant works on whichever network window is
-selected when you send a message. It handles Bayesian networks and influence diagrams for now.
-To apply changes, the network must be in edit mode, not compiled.
+Click the sparkle button next to Help in the toolbar, or choose **Help > UnBBayes
+Assistant...**. It opens as a panel on the right of the main window;
+drag its edge to resize it. **Float** in its header moves it to a window of its own, and
+**Dock** puts it back. UnBBayes remembers your choice.
+
+The assistant works on whichever network window is selected when you send a message. It
+handles Bayesian networks and influence diagrams for now. To change the network, it must be in
+edit mode; if it's compiled, the assistant switches it back to edit mode first.
+
+If no network is open, the assistant starts a new one when you send a message, so you can ask
+it to build one with you. The note it shows has an **Open a file...** link if you meant to work
+on a saved network.
 
 The assistant is in development builds only for now: released versions don't show the menu item
 yet. To try it in a release, start UnBBayes with `-Dunbbayes.assistant=true`.
@@ -35,11 +55,15 @@ The first time, pick the model service:
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
 | **Google Gemini** | free key from Google AI Studio | Google |
-| **GitHub Models** | free with a GitHub token, rate-limited | GitHub |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull llama3.2` in a terminal. Without a model, Gemini is selected; click **Get a key**
+`ollama pull qwen3.5:9b` in a terminal (about 7 GB; it runs on a 16 GB Mac). In our
+[evaluation](../developer/assistant-evaluation.md) it showed results in the window and built
+networks well, at about 10 seconds per task. If you have the memory for it,
+nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
+If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
+qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a model, Gemini is selected; click **Get a key**
 to get a free one.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
@@ -48,21 +72,114 @@ can read that file. UnBBayes ships with no key and sends nothing until you send 
 ![Setting up the assistant](../assets/user-guide/assistant-setup-light.png#only-light)
 ![Setting up the assistant](../assets/user-guide/assistant-setup-dark.png#only-dark)
 
-## Ask and apply
+## Watch it in your window
 
-In the example below, the assistant answered from a query on `asia.net`, then proposed a new
-node. The network doesn't change until **Apply**.
+Ask it to show you something, for example "If the X-ray is abnormal, how likely is lung cancer?
+Show me." The assistant says what it's about to do, sets the evidence in your window and
+propagates. The blue card lists the evidence it set; **Clear** removes it. Then it explains
+what changed, with numbers from UnBBayes.
 
-![A conversation about asia.net with a proposed change](../assets/user-guide/assistant-chat-light.png#only-light)
-![A conversation about asia.net with a proposed change](../assets/user-guide/assistant-chat-dark.png#only-dark)
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-light.png#only-light)
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-dark.png#only-dark)
+
+## Ask why
+
+After a walkthrough, ask why, for example "Why did lung cancer go up so much?" The assistant
+asks UnBBayes what each finding did: the probability with all the evidence, without that one
+finding, and the difference. It names the finding that moved it most and the path it acts
+along, such as X <- E <- L (an abnormal X-ray points to "tuberculosis or cancer", and through
+it to cancer). The nodes on that path are selected in your window. Your evidence stays as it was.
+
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L, selected on the canvas](../assets/user-guide/assistant-explain-light.png#only-light)
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L, selected on the canvas](../assets/user-guide/assistant-explain-dark.png#only-dark)
+
+## Ask and change
+
+In the example below, the assistant answered from two queries on `asia.net`, with a table,
+then added a node when asked. The card lists the change, with **Undo**.
+
+![A conversation about asia.net with a change and its Undo link](../assets/user-guide/assistant-chat-light.png#only-light)
+![A conversation about asia.net with a change and its Undo link](../assets/user-guide/assistant-chat-dark.png#only-dark)
 
 *These screenshots use scripted model replies, made by `AssistantScreenshots` in the tests.
 The numbers in them come from a real UnBBayes query.*
 
+## Check your network and fix it
+
+Ask "Check my network and fix it." The assistant runs a check that changes nothing and lists
+what it found: tables of nodes with parents that were never filled in or are the same in every
+row, rows that don't sum to 1, states without real names (such as "State 0"), nodes with no
+arcs, tables too large to fill in by hand, and whether the network compiles. It explains each
+problem in plain words, then fixes them in your window one at a time, each with its own
+**Undo** card. When a fix needs numbers, such as a table nobody filled in, it asks you for them.
+
+## Build a network with it
+
+Ask for a network to learn from, for example "Create a moderate network and teach me how to
+build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
+tables. Before each step it explains why, and how you would do the same by hand. Each step has
+its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are
+illustrative; change them in the table editor.
+
+![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-dark.png#only-dark)
+
+## Fill in a table with your numbers
+
+For your own model, the assistant doesn't make up numbers: it asks you. Say "Help me fill in the
+table of WetGrass" and it asks one plain question at a time, for example "Out of 100 days with
+rain, on how many is the grass wet?". It writes each answer into the table at once, so you see
+the row fill in, then asks about the next row.
+
+A node with many parents has many rows: three yes/no causes already make eight. For a node with
+three or more parents, the assistant offers a shortcut first:
+
+- **Noisy-OR**: one number per cause, "out of 100 cases with only this cause, how many have the
+  effect?", and one for none of them (the *leak*). UnBBayes works out every other row: the
+  causes act independently, so two causes together make the effect more likely than either
+  alone.
+- **A usual row plus exceptions**: "usually 2 in 100; with a burglary, 95 in 100", and the
+  assistant writes every row from that.
+
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-light.png#only-light)
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-dark.png#only-dark)
+
+Either way, the numbers in the table are yours, and you can change any of them in the table
+editor. For effects with more than two states, use the
+[Noisy-MAX plug-in](../tutorials/noisy-max.md).
+
+The message box grows as you type, up to ten lines. **Enter** sends; **Shift+Enter** adds a
+line.
+
+## Go at your own speed
+
+The assistant's text appears as it writes it, in grey until the reply is complete; then the
+panel checks its numbers and shows it in full.
+
+**Step by step**, under the message box, makes the assistant pause after each change it makes
+and each result it shows in your window. Look at the window, read the explanation, then click
+**Next** to go on. You can also type a question instead: the assistant answers it and carries
+on from there. UnBBayes remembers the box; it's off at first.
+
+![The assistant added a Fever node and paused; the Next button waits](../assets/user-guide/assistant-step-by-step-light.png#only-light)
+![The assistant added a Fever node and paused; the Next button waits](../assets/user-guide/assistant-step-by-step-dark.png#only-dark)
+
+While the assistant works, the send button becomes **Stop** (a square). It stops after the
+step that is running: the changes made so far stay, each with its **Undo**, and the panel says
+it stopped. A reply still being written is dropped. Your next message tells the assistant it
+was stopped, so it doesn't pick the work back up unless you ask.
+
+![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-light.png#only-light)
+![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-dark.png#only-dark)
+
 ## Good to know
 
-- Queries run on a copy of the network. Asking a question never compiles, resets or clears
-  the evidence in your window.
+- The card's **Undo** takes back only its own change. If you edited the network after it,
+  the card says so: use **Edit > Undo** to step back through your edits first.
+- Answers can include tables, lists and headings.
+- When it shows evidence, the assistant compiles your network and changes the evidence in
+  your window; that's the point. When it only needs a number for itself, it queries a copy,
+  which leaves your window alone.
 - **New chat** forgets the conversation. **Settings** changes the service, model or key.
 - Developers: the assistant's engine is GUI-free (`unbbayes.assistant`). It is built on the
   [action layer](../developer/action-layer.md), which the MCP server (in review) uses too.

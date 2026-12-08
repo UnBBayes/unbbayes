@@ -16,8 +16,8 @@ definitions live in
 | **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
 | **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
 | **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
-| **Reviewer** | The hourly "review and merge" task | Reviews every PR and sets its gate | coordinator or Uber TL |
-| **Uber TL** | The hourly task, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
+| **Reviewer** | The hourly "review and merge" task, or a run started on demand when a PR is ready | Reviews every PR and sets its gate | coordinator or Uber TL |
+| **Uber TL** | The same task, hourly or on demand, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
 | **Mac session** | Claude Code on Rommel's computer, with him | Pairing with Rommel, macOS-specific checks, and what the cloud can't do (GitHub releases, repository settings) | — |
 
 Each run starts fresh from the role file and the repository. No agent carries memory between
@@ -40,6 +40,24 @@ digest at 18:07, and the hours will be extended towards 24/7 once the numbers su
 | Digest | Daily, 18:07 | The coordinator posts the day's summary on #590, with the weekly metrics on Mondays |
 
 No run starts between 06:00 and 09:00 Pacific, when scheduled runs are often delayed.
+
+### Review on demand
+
+The hourly slot is the fallback, not the only way in (AGENTS.md rule 11). As soon as a PR is
+ready (CI green, body complete with `## Revisit`, nothing left to push), its author or the
+session coordinating it may start the "review and merge" task right away instead of waiting
+for the next :23. The run is the same as a scheduled one: a fresh cloud session in which the
+reviewer reviews new or updated PRs and the Uber TL reviews the `gate:tl` ones, so the author
+never reviews its own work.
+
+- Post a comment on the PR first: `Review run requested — <session>` (e.g. `mac`, `cloud`).
+- Don't start a run while one is already going, or within 15 minutes of the next hourly slot.
+- If several PRs become ready around the same time, wait until they are all ready and start one
+  run for all of them.
+- Merging still follows the gates, and the Mac still merges PRs owned by `claude-mac`: a review
+  run started on demand doesn't change who may merge.
+- The 06:00–09:00 Pacific quiet window applies only to the schedule: an on-demand run may start
+  then, but expect it to be slow.
 
 The hunt rotates through these areas, one per night: inference (junction tree), file I/O
 (`.net` and `.xmlbif`), then evidence and propagation edge cases. Plug-in modules join after
@@ -103,7 +121,6 @@ the test, and don't count them against a PR.
 | Where | What | Tracked in |
 |---|---|---|
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
-| MEDG | `PROWL2DecisionIOTest`: 1 error | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 

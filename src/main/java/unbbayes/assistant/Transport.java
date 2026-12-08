@@ -1,8 +1,10 @@
 package unbbayes.assistant;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -47,16 +49,46 @@ public interface Transport {
 	Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 			throws IOException;
 
+	/** Receives a streamed response's lines (issue #723). */
+	interface Lines {
+		/**
+		 * One line of the body, without its line break.
+		 *
+		 * @throws IOException to stop reading; the connection is closed and the exception thrown
+		 *                     on from {@link Transport#stream}
+		 */
+		void line(String line) throws IOException;
+	}
+
+	/**
+	 * Sends a request whose answer may be streamed as server-sent events (issue #723). If the
+	 * answer is {@code text/event-stream} and not an error, its lines go to {@code lines} as they
+	 * arrive and the response's body is null. Otherwise, the body is read whole, as by
+	 * {@link #send}. This default does not stream: it calls {@link #send}, so test transports
+	 * that only implement {@code send} keep working.
+	 */
+	default Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+			Lines lines) throws IOException {
+		return send(method, url, headers, body, timeoutMs);
+	}
+
 	/** The default transport, over {@link HttpURLConnection}. */
 	Transport DEFAULT = new Transport() {
 		public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 				throws IOException {
+			return stream(method, url, headers, body, timeoutMs, null);
+		}
+
+		@Override
+		public Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+				Lines lines) throws IOException {
 			HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
 			try {
 				connection.setRequestMethod(method);
 				connection.setConnectTimeout(timeoutMs);
 				connection.setReadTimeout(timeoutMs);
-				connection.setRequestProperty("Accept", "application/json");
+				connection.setRequestProperty("Accept", lines == null ? "application/json"
+						: "application/json, text/event-stream");
 				for (Map.Entry<String, String> header : headers.entrySet()) {
 					connection.setRequestProperty(header.getKey(), header.getValue());
 				}
@@ -71,6 +103,21 @@ public interface Transport {
 					}
 				}
 				int status = connection.getResponseCode();
+				String type = connection.getContentType();
+				if (lines != null && status < 400 && type != null && type.startsWith("text/event-stream")) {
+					// the read time limit applies between lines, so a long answer is not cut off
+					BufferedReader reader = new BufferedReader(
+							new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
+					try {
+						String line;
+						while ((line = reader.readLine()) != null) {
+							lines.line(line);
+						}
+					} finally {
+						reader.close();
+					}
+					return new Response(status, null);
+				}
 				InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
 				return new Response(status, in == null ? "" : read(in));
 			} finally {

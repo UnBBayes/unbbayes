@@ -14,6 +14,7 @@ import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.apache.log4j.Logger;
 
 import cc.mallet.types.Dirichlet;
+import cc.mallet.util.Randoms;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -69,6 +70,12 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	private boolean isToPropagateOriginalTableAfterSecondOrderPropagation = true;
 
 	private float virtualCountMultiplier = 1f;
+
+	/** Seed of the CPT sampling; null means a non-reproducible, clock-based seed. */
+	private Integer seed = null;
+
+	/** Random generator of the current propagation; null when {@link #seed} is null. */
+	private Randoms randoms = null;
 
 	/**
 	 * True while {@link #propagate(boolean)} runs. {@link #run()} and
@@ -312,6 +319,9 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * @see #propagate(boolean)
 	 */
 	private void doPropagate(boolean resampleCPT) {
+
+		// with a seed, every propagation draws the same sequence of samples
+		randoms = (seed != null) ? new Randoms(seed.intValue()) : null;
 
 		// initialize maps of objects that calculate statistics associated with
 		// each node
@@ -563,8 +573,9 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 						// respective dirichlet dist
 						Dirichlet dirichlet = dirichletByParentState
 								.get(dirichletListIndex);
-						double[] sampleConditionalProb = dirichlet
-								.nextDistribution();
+						double[] sampleConditionalProb = (randoms != null)
+								? dirichlet.randomVector(randoms)
+								: dirichlet.nextDistribution();
 
 						// corresponding cell in table is the base cell
 						// index (see code below) + offset
@@ -941,6 +952,25 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 */
 	public void setVirtualCountMultiplier(float virtualCountMultiplier) {
 		this.virtualCountMultiplier = virtualCountMultiplier;
+	}
+
+	/**
+	 * @return seed of the random generator that samples the CPTs, or null (the
+	 *         default) if the sampling is not reproducible.
+	 */
+	public Integer getSeed() {
+		return seed;
+	}
+
+	/**
+	 * @param seed
+	 *            : if not null, each call to {@link #propagate(boolean)} samples
+	 *            the CPTs from a generator initialized with this seed, so the
+	 *            same net and evidence give the same result. If null (the
+	 *            default), the generator is seeded from the clock.
+	 */
+	public void setSeed(Integer seed) {
+		this.seed = seed;
 	}
 
 }
