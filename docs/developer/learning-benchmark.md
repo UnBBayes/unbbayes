@@ -43,7 +43,7 @@ network file (which is usually topological and would help order-based learners).
 | UnBBayes K2 (MDL; true order) | K2 given a topological order of the true network: an upper bound, since no user has that order |
 | UnBBayes B (MDL) | algorithm B (greedy arc additions, no order) |
 | UnBBayes HC (BDeu 10) | hill climbing with add, delete and reverse moves, BDeu with equivalent sample size 10 ([#377](https://github.com/UnBBayes/unbbayes/issues/377)) |
-| UnBBayes Tabu (BIC), bootstrap 50 > 0.5 | the averaged network of tabu search with BIC over 50 bootstrap resamples: the connections found in more than half of them ([#833](https://github.com/UnBBayes/unbbayes/issues/833); see [below](#bootstrap-arc-strength)) |
+| UnBBayes Tabu (BIC); bootstrap 50 > 0.5 | the averaged network of tabu search with BIC over 50 bootstrap resamples: the connections found in more than half of them ([#833](https://github.com/UnBBayes/unbbayes/issues/833); see [below](#bootstrap-arc-strength)) |
 | UnBBayes CBL-A (0.01) / CBL-B (0.01) | Cheng, Bell and Liu's mutual-information algorithms, threshold 0.01; CBL-A uses the (random) order, CBL-B leaves some edges undirected |
 | pgmpy HC (BIC) | pgmpy 1.1.2 `HillClimbSearch`, score `bic-d`, its defaults (a tabu list of 100) |
 | pgmpy PC-stable (chi2 0.01) | pgmpy `PC`, variant `stable`, chi-square tests at 0.01, up to 5 conditioning variables |
@@ -146,3 +146,76 @@ its thread running (Java cannot stop it), so later times in the same run may be 
 inflated; the machine had 18 cores and the learners are single-threaded. pgmpy's time excludes
 its import and the CSV parsing. R bnlearn was not installed on the machine of this run, so its
 rows are absent; `baselines_bnlearn.R` is in place but has not been run yet.
+
+## Bootstrap arc strength
+
+[#833](https://github.com/UnBBayes/unbbayes/issues/833) adds `unbbayes.learning.bootstrap`: any learner is run
+on bootstrap resamples of the data, and each pair of variables gets a *strength* (the share of the networks that
+connect them) and a *direction* (the share that point the arc each way, counted on each network's equivalence
+class), as bnlearn's `boot.strength`. The user side is in
+[How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength). Two questions
+for the benchmark: is the averaged network better than one run, and can a strength be read as a probability?
+
+**Averaged network against one run (2026-12-08).** Tabu search with BIC, alone and averaged over 50 resamples
+(connections with strength above 0.5). "Direction > 0.75" orients an arc only if more than 75% of the networks
+that have it agree on its direction, and leaves it undirected otherwise; bnlearn's rule, the plain entry, orients
+it by the majority. CPDAG SHD, mean ± standard deviation over 3 seeds; run with
+`run.sh --learners tabu-bic,boot-tabu-bic,boot-tabu-bic-d75`.
+
+| Network | Cases | Tabu (BIC) | Averaged | Averaged, direction > 0.75 |
+|---|---:|---:|---:|---:|
+| Asia | 1,000 | 3.7 ± 1.9 | 5.3 ± 1.7 | 3.3 ± 1.7 |
+| Asia | 10,000 | 5.7 ± 2.4 | 2.7 ± 0.5 | **0.7 ± 0.5** |
+| Sachs | 1,000 | 9.7 ± 6.1 | 11.3 ± 3.8 | 14.0 ± 0.0 |
+| Sachs | 10,000 | 0.0 | 0.0 | 0.0 |
+| Child | 1,000 | 10.7 ± 2.1 | 9.0 ± 2.8 | 11.3 ± 4.5 |
+| Child | 10,000 | **0.0** | 7.3 ± 5.2 | 1.3 ± 1.9 |
+| Insurance | 1,000 | 42.7 ± 4.6 | 38.3 ± 4.7 | 40.0 ± 2.2 |
+| Insurance | 10,000 | 38.0 ± 5.9 | 31.7 ± 2.9 | **25.3 ± 2.1** |
+| Alarm | 1,000 | 35.0 ± 0.8 | 27.0 ± 1.6 | 26.7 ± 6.2 |
+| Alarm | 10,000 | 25.3 ± 3.8 | 20.3 ± 1.7 | **18.0 ± 0.8** |
+
+What it says:
+
+1. **Averaging removes wrong arcs.** Skeleton precision goes up almost everywhere (Alarm at 10,000 cases: 0.86
+   to 0.91; Child at 100: 0.81 to 0.97) at about the same recall, and the seed-to-seed spread shrinks
+   (Insurance ± 5.9 to ± 2.9). On the two largest networks the averaged network beats the single run at 1,000
+   and 10,000 cases; Alarm at 10,000 cases (18.0) is now close to pgmpy PC-stable (15.0) in the first results.
+2. **Bnlearn's direction rule adds false v-structures.** With 10,000 cases tabu finds Child's equivalence class
+   exactly, but the averaged network has SHD 7.3: edges the data cannot orient (Disease–Sick, Disease–Age, ...)
+   come out at directions of 0.47 to 0.57, not exactly 0.5, and orienting them by the majority creates v-structures
+   at Disease. Leaving edges below 0.75 undirected fixes most of it (1.3) and gives the best results at 10,000
+   cases. At 1,000 cases it does not help (Sachs and Child get worse), so it is an option
+   (`averagedNetwork(threshold, directionThreshold)`), not the default; 0.75 was chosen after looking at Child,
+   so treat it as a lead, not a tuned value.
+3. **The held-out log-likelihood is a little lower** for both averaged networks (Alarm at 10,000 cases: -10.53
+   for tabu, -10.79 averaged, -11.58 with direction > 0.75): they keep fewer arcs, and their undirected edges are
+   oriented afterwards by the scoring (Dor and Tarsi), which can put many parents on one node. The averaged
+   network is for reading the structure, not for prediction.
+4. **It costs about 50 runs.** 38 s on Alarm with 10,000 cases, against 0.7 s for one tabu run.
+
+**Calibration.** `BootstrapCalibration` counts, for every pair of variables of the five networks, its strength
+from tabu (BIC) over 50 resamples, and whether the true network connects the pair (3 seeds):
+
+| Strength | 100 cases | 1,000 cases | 10,000 cases |
+|---|---:|---:|---:|
+| 0 (never) | 4% of 2,558 | 2% of 2,900 | 1% of 2,976 |
+| (0, 0.2] | 10% of 978 | 7% of 545 | 2% of 416 |
+| (0.2, 0.5] | 45% of 139 | 41% of 71 | 22% of 59 |
+| (0.5, 0.8] | 79% of 71 | 75% of 56 | 54% of 37 |
+| (0.8, 1) | 85% of 55 | 93% of 84 | 87% of 30 |
+| 1 (always) | 93% of 69 | 98% of 214 | 100% of 352 |
+
+A strength of 1 is right 93% to 100% of the time and a strength of 0 is wrong only 1% to 4% of the time, so the
+extremes can be trusted. The middle is overconfident with much data: at 10,000 cases, pairs with strength between
+0.5 and 0.8 are connected only 54% of the time, because the misses of a greedy search repeat from resample to
+resample (they are a property of the search, not of the sample). A tool that tells an LLM or a user how sure the
+data are should report the strength as evidence, not as a probability, and say that strengths below 1 are
+uncertain.
+
+Reproduce the calibration (after `run.sh` has downloaded the networks):
+
+```sh
+java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
+    unbbayes.learning.bench.BootstrapCalibration --cache modules/unbbayes.learning/bench/work/networks
+```

@@ -113,6 +113,11 @@ public class BootstrapArcStrengthTest {
 		// strength above 0.5: only A-B, oriented A->B; above 0.2: also B->C and A->C
 		assertEquals("[A->B]", s.averagedNetwork(0.5).toString());
 		assertEquals("[A->B, A->C, B->C]", s.averagedNetwork(0.2).toString());
+		// A->B has direction 0.75: oriented only below a direction threshold of 0.75
+		assertEquals("[A->B]", s.averagedNetwork(0.5, 0.7).toString());
+		Dag cautious = s.averagedNetwork(0.5, 0.75);
+		assertTrue(cautious.hasEdge(0, 1));
+		assertEquals(2, cautious.arcCount());
 	}
 
 	/** With the default (equivalence classes), a lone arc has no direction: half each way. */
@@ -230,7 +235,9 @@ public class BootstrapArcStrengthTest {
 	public void averagedNetworkLearnerReturnsTheAveragedNetwork() throws Exception {
 		Scripted base = new Scripted(new String[] { "A>B" }, new String[] { "A>B" }, new String[] { "B>C" });
 		AveragedNetworkLearner learner = new AveragedNetworkLearner(base, 3, 0.5);
-		assertEquals("Scripted, bootstrap 3 > 0.5", learner.getName());
+		assertEquals("Scripted; bootstrap 3 > 0.5", learner.getName());
+		assertEquals("Scripted; bootstrap 3 > 0.5; direction > 0.75",
+				new AveragedNetworkLearner(base, 3, 0.5, 0.75).getName());
 		Dataset data = binary(3, 20);
 		Dag dag = learner.learn(new LearningTask("t", data, 4, new int[] { 0, 1, 2 }, new int[] { 2, 1, 0 }));
 		assertTrue(dag.hasEdge(0, 1)); // A-B in 2 of 3, its direction undecided (CPDAG)

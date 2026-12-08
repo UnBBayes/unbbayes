@@ -494,6 +494,8 @@ Options: `setReplicates` (default 200), `setSeed` (default 1; the same seed give
 arcs as the learner returns them. Any learner works: `UnBBayesLearner.b()`, `tabuBic()`, `hillClimbingBdeu()`, or
 your own `StructureLearner`. `averagedNetwork(t)` keeps the connections with strength above `t`, in their more
 frequent direction; if those directions would close a cycle, the weakest arc of the cycle is left undirected.
+`averagedNetwork(t, 0.75)` orients only the arcs whose direction is above 0.75 and leaves the others undirected,
+which avoids v-structures the data do not show (see the benchmark page).
 `writeCsv` writes the whole table. The data must be complete: a missing value stops `Dataset.fromLearningData`.
 How well the strengths match the truth on the benchmark networks is on the
 [learning benchmark](../developer/learning-benchmark.md#bootstrap-arc-strength) page.

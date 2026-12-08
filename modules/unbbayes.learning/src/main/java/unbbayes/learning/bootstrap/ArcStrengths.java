@@ -140,19 +140,41 @@ public final class ArcStrengths {
 	/**
 	 * Builds the averaged network, as bnlearn's {@code averaged.network}: two variables are connected
 	 * if their strength is above {@code threshold}, by an arc in the direction seen in more than half
-	 * of those networks, or by an undirected edge if both directions are seen equally often.
+	 * of those networks, or by an undirected edge if both directions are seen equally often. Same as
+	 * {@link #averagedNetwork(double, double) averagedNetwork(threshold, 0.5)}.
+	 * 
+	 * @param threshold a strength in [0, 1); 0.5 keeps the connections found in more than half of the
+	 *                  networks.
+	 * @return the averaged graph; an undirected edge is two opposite arcs, as in {@link Dag}.
+	 */
+	public Dag averagedNetwork(double threshold) {
+		return averagedNetwork(threshold, 0.5);
+	}
+
+	/**
+	 * Builds the averaged network: two variables are connected if their strength is above
+	 * {@code threshold}; the connection is an arc if one direction's frequency is above
+	 * {@code directionThreshold}, and an undirected edge otherwise.
+	 * <p>
+	 * With {@code directionThreshold} 0.5 this is bnlearn's rule. A higher value (e.g. 0.75) leaves
+	 * undirected the edges whose direction the data do not decide: counted on equivalence classes,
+	 * such an edge comes out near 0.5 but rarely at exactly 0.5, and orienting it by the majority can
+	 * add v-structures the data do not show (issue #833, Child in the learning benchmark).
 	 * <p>
 	 * The arcs chosen this way can form a directed cycle. They are added from the strongest down
 	 * (strength, then direction), and an arc that would close a cycle is added as an undirected edge
 	 * instead, so the result keeps every connection above the threshold and its directed part is
 	 * acyclic.
 	 * 
-	 * @param threshold a strength in [0, 1); 0.5 keeps the connections found in more than half of the
-	 *                  networks.
+	 * @param threshold          a strength in [0, 1).
+	 * @param directionThreshold a direction in [0.5, 1).
 	 * @return the averaged graph; an undirected edge is two opposite arcs, as in {@link Dag}. Use
 	 *         {@link unbbayes.learning.bench.StructureMetrics#extend(Dag)} to orient them.
 	 */
-	public Dag averagedNetwork(double threshold) {
+	public Dag averagedNetwork(double threshold, double directionThreshold) {
+		if (!(directionThreshold >= 0.5 && directionThreshold < 1)) {
+			throw new IllegalArgumentException("the direction threshold must be in [0.5, 1), not " + directionThreshold);
+		}
 		if (!(threshold >= 0 && threshold < 1)) {
 			throw new IllegalArgumentException("the threshold must be in [0, 1), not " + threshold);
 		}
@@ -166,7 +188,7 @@ public final class ArcStrengths {
 					continue;
 				}
 				double d = getDirection(a, b);
-				if (Math.abs(d - 0.5) < TIE) {
+				if (Math.max(d, 1 - d) <= directionThreshold + TIE) { // a tie at 0.5 included
 					ret.addEdge(a, b);
 				} else if (d > 0.5) {
 					arcs.add(new int[] { a, b });
