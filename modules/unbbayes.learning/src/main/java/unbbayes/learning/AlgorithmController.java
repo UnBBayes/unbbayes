@@ -20,7 +20,14 @@ public class AlgorithmController{
 	/** Available values in pamp array at algorithm position (1) */
 	public enum SCORING_ALGORITHMS {K2,B,HillClimbing,
 		/** Tabu search with add, delete and reverse moves (#829); see {@link LocalSearchToolkit}. */
-		Tabu};
+		Tabu,
+		/**
+		 * Greedy equivalence search (#830): returns the equivalence class, with undirected edges as
+		 * mutual parents as in CBL-B; see {@link GesToolkit}.
+		 */
+		GES,
+		/** Greedy equivalence search (#830), with the class extended to one DAG; see {@link GesToolkit}. */
+		GES_DAG};
 	/** Available values in pamp array at metric position (2) */
 	public enum METRICS {MDL,GH, GHS,
 		/** Bayesian Dirichlet equivalent uniform; "BDEU:10" sets the equivalent sample size (#377). */
@@ -55,8 +62,8 @@ public class AlgorithmController{
 	/**
 	 * Runs a structure search under background knowledge (issue #737).
 	 *
-	 * @param constraints required and forbidden arcs and an order. Only K2, hill climbing and tabu use
-	 *        them; null or empty constraints are accepted by every algorithm.
+	 * @param constraints required and forbidden arcs and an order. Only K2, hill climbing, tabu and GES
+	 *        use them; null or empty constraints are accepted by every algorithm.
 	 * @throws IllegalArgumentException if constraints are given to another algorithm, or are
 	 *         invalid (see {@link StructureConstraints#check}).
 	 * @see #AlgorithmController(List, int[][], int[], long, String[], boolean)
@@ -64,7 +71,7 @@ public class AlgorithmController{
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints){
 	        if (constraints != null && !constraints.isEmpty() && !supportsConstraints(pamp)) {
-	        	throw new IllegalArgumentException("Structure constraints are used by Tabu, K2 and HillClimbing only, not by "
+	        	throw new IllegalArgumentException("Structure constraints are used by Tabu, GES, GES_DAG, K2 and HillClimbing only, not by "
 	        			+ pamp[0] + " " + pamp[1]);
 	        }
 	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
@@ -79,6 +86,10 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())){
 	        		new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
+	        	}
+	        	else if(isGes(pamp)){
+	        		new GesToolkit(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES_DAG.name()), variables, matrix, vector,
+	        				caseNumber, pamp[2], pamp[3], compacted, constraints);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
@@ -96,13 +107,24 @@ public class AlgorithmController{
 	
 	/**
 	 * @param pamp paradigm, algorithm, metric and parameter.
-	 * @return whether the algorithm applies {@link StructureConstraints}: K2, hill climbing and tabu.
+	 * @return whether the algorithm applies {@link StructureConstraints}: K2, hill climbing, tabu and GES.
 	 */
 	public static boolean supportsConstraints(String[] pamp) {
 		return pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())
 				&& (pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())
 						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())
-						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name()));
+						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())
+						|| isGes(pamp));
+	}
+
+	/**
+	 * @param pamp paradigm, algorithm, metric and parameter.
+	 * @return whether the algorithm is greedy equivalence search, GES or GES_DAG (#830).
+	 */
+	public static boolean isGes(String[] pamp) {
+		return pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())
+				&& (pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES.name())
+						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES_DAG.name()));
 	}
 
 	/**
@@ -142,6 +164,10 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())){
 	        		new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, null);
+	        	}
+	        	else if(isGes(pamp)){
+	        		new GesToolkit(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES_DAG.name()), variables, matrix, vector,
+	        				caseNumber, pamp[2], pamp[3], compacted, null);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
