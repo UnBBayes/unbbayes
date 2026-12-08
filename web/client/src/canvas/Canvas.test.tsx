@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { messagesFor } from '../i18n';
@@ -141,6 +142,39 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  it('lays the network out as one step with the Auto layout button and L (#903)', async () => {
+    const layouter = vi.fn(async (nodes: { name: string }[], _edges: unknown) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 500 }])));
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    const button = screen.getByRole('button', { name: 'Auto layout (L)' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    join();
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(button);
+    await waitFor(() => expect(socket.ops()).toHaveLength(1));
+    const [op] = socket.ops();
+    expect(op.action).toBe('batch');
+    expect(op.args).toMatchObject({ name: 'Auto layout' });
+    const moves = (op.args as { actions: { action: string; args: { name: string; y: number } }[] }).actions;
+    expect(moves.length).toBeGreaterThan(0);
+    expect(moves.every((m) => m.action === 'move_node' && m.args.y === 500)).toBe(true);
+    expect(layouter.mock.calls[0][1]).toEqual(garden.edges);
+
+    fireEvent.keyDown(window, { key: 'l' });
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
+  });
+
+  it('says why when the layout fails', async () => {
+    const layouter = vi.fn(async () => {
+      throw new Error('ELK broke');
+    });
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    join();
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The layout failed: ELK broke');
+    expect(socket.ops()).toHaveLength(0);
+  });
+
   it('names and fills new nodes in Portuguese', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('pt')} />);
     join();
@@ -202,7 +236,7 @@ describe('Canvas', () => {
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Storm' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(socket.ops()).toEqual([expect.objectContaining({ action: 'rename_node', args: { name: 'Rain', new_name: 'Storm' } })]);
     expect(screen.getByRole('complementary', { name: 'Node Storm' })).toBeTruthy();
   });

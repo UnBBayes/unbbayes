@@ -1,5 +1,29 @@
-import type { NetworkNode } from '../protocol/types';
-import { cellValue, changed, draftOf, format, normalizeRow, parseCell, renameOp, rowOk, rowSum, setCell, setCptOp, setStatesOp, statesProblem, validName } from './nodeEdit';
+import type { NetworkDoc, NetworkNode } from '../protocol/types';
+import {
+  cellValue,
+  changed,
+  draftOf,
+  draftStatesOf,
+  fillZerosRow,
+  format,
+  isReorder,
+  moveState,
+  normalizeRow,
+  parentHeaders,
+  parseCell,
+  renameOp,
+  rowOk,
+  rowSum,
+  rowValues,
+  setCell,
+  setCptOp,
+  setStatesOp,
+  statesOps,
+  statesProblem,
+  uniformTable,
+  validName,
+  type DraftRow,
+} from './nodeEdit';
 
 const table = {
   defaultTable: false,
@@ -152,5 +176,61 @@ describe('states and names', () => {
   it('builds the set_states and rename_node ops', () => {
     expect(setStatesOp(wet, ['wet', 'dry', 'muddy'])).toEqual({ action: 'set_states', args: { name: 'WetGrass', states: ['wet', 'dry', 'muddy'] } });
     expect(renameOp(wet, 'Grass')).toEqual({ action: 'rename_node', args: { name: 'WetGrass', new_name: 'Grass' } });
+  });
+});
+
+describe('table functions (#901)', () => {
+  const row = (cells: string[]): DraftRow => ({ given: {}, cells, exact: cells.map(() => null) });
+
+  it('fills zero cells with what the row lacks, as the desktop does', () => {
+    expect(fillZerosRow(row(['0.5', '0', '0'])).exact).toEqual([0.5, 0.25, 0.25]);
+    expect(fillZerosRow(row(['0.6', '0.4'])).exact).toEqual([null, null]); // no zero cell
+    expect(fillZerosRow(row(['0.9', '0.3', '0'])).exact).toEqual([null, null, null]); // already over 1
+    expect(fillZerosRow(row(['x', '0'])).exact).toEqual([null, null]);
+  });
+
+  it('makes every row uniform', () => {
+    expect(uniformTable([row(['1', '0', '0'])])[0].exact).toEqual([1 / 3, 1 / 3, 1 / 3]);
+  });
+
+  it('sends a typed row divided by its sum, and an untouched row as it was', () => {
+    expect(rowValues(row(['0.99995', '0']))).toEqual([1, 0]);
+    const exact: DraftRow = { given: {}, cells: ['0.3', '0.7'], exact: [0.30001, 0.69998] };
+    expect(rowValues(exact)).toEqual([0.30001, 0.69998]);
+  });
+
+  it('merges header cells for the parents in the desktop layout', () => {
+    const rows = ['a1b1', 'a1b2', 'a2b1', 'a2b2'].map((k) => ({ given: { A: k.slice(0, 2), B: k.slice(2) }, cells: [], exact: [] }));
+    expect(parentHeaders(['A', 'B'], rows)).toEqual([
+      { parent: 'A', cells: [{ state: 'a1', span: 2 }, { state: 'a2', span: 2 }] },
+      { parent: 'B', cells: [{ state: 'b1', span: 1 }, { state: 'b2', span: 1 }, { state: 'b1', span: 1 }, { state: 'b2', span: 1 }] },
+    ]);
+  });
+});
+
+describe('statesOps (#901)', () => {
+  const doc: NetworkDoc = {
+    networkId: 'n', version: 1, name: 'N', evidence: {}, defaultTables: [],
+    edges: [{ from: 'D', to: 'U' }],
+    nodes: [
+      { name: 'D', type: 'decision', states: ['go', 'stay'], parents: [], children: ['U'], x: 0, y: 0 },
+      { name: 'U', type: 'utility', states: [], parents: ['D'], children: [], x: 0, y: 0 },
+    ],
+  };
+
+  it('moves states within the list', () => {
+    const draft = draftStatesOf(['a', 'b', 'c']);
+    expect(moveState(draft, 2, 0).map((s) => s.name)).toEqual(['c', 'a', 'b']);
+    expect(moveState(draft, 0, -1)).toBe(draft);
+  });
+
+  it('sends a plain set_states when states are only renamed, added or removed', () => {
+    const draft = [{ name: 'leave', from: 0 }, { name: 'stay', from: 1 }];
+    expect(statesOps(doc, doc.nodes[0], draft)).toEqual({ action: 'set_states', args: { name: 'D', states: ['leave', 'stay'] } });
+    expect(isReorder([...draft, { name: 'x', from: null }], 2)).toBe(false);
+  });
+
+  it('refuses a reorder whose child table it cannot set', () => {
+    expect(statesOps(doc, doc.nodes[0], moveState(draftStatesOf(['go', 'stay']), 0, 1))).toBeNull();
   });
 });

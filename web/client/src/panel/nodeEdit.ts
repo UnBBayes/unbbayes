@@ -2,8 +2,8 @@
 // into, its checks, and the ops that apply a table, states or a new name. The rules mirror the
 // action layer (NetworkActions.NAME_PATTERN, StructureActions.checkStates, CptLayout.SUM_TOLERANCE).
 
-import type { NetworkNode, NodeTable } from '../protocol/types';
-import type { CanvasOp } from '../canvas/graph';
+import type { NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
+import { asOne, type CanvasOp } from '../canvas/graph';
 
 /** How far a row's sum may be from 1; the action layer's CptLayout.SUM_TOLERANCE. */
 export const SUM_TOLERANCE = 1e-4;
@@ -107,6 +107,56 @@ export function changed(draft: DraftRow[], table: NodeTable): boolean {
   return draft.some((row, i) => row.cells.some((_, j) => cellValue(row, j) !== table.rows[i]?.probabilities[j]));
 }
 
+/** Every row uniform, as the desktop's "Uniform" table function. */
+export function uniformTable(draft: DraftRow[]): DraftRow[] {
+  return draft.map((row) => {
+    const values = row.cells.map(() => 1 / row.cells.length);
+    return { ...row, cells: values.map(format), exact: values };
+  });
+}
+
+/** Every row divided by its sum, as the desktop's "Normalize" table function. */
+export function normalizeTable(draft: DraftRow[]): DraftRow[] {
+  return draft.map(normalizeRow);
+}
+
+/**
+ * The row with what it lacks to sum to 1 shared equally among its zero cells, as the desktop's
+ * FillUniformTableFunction ("zeros → uniform"). Unchanged if a cell is not a probability, there
+ * is no zero cell, or the other cells already sum to more than 1.
+ */
+export function fillZerosRow(row: DraftRow): DraftRow {
+  const values = row.cells.map((_, j) => cellValue(row, j));
+  if (values.some((v) => v === null)) {
+    return row;
+  }
+  const zeros = values.filter((v) => v === 0).length;
+  const rest = 1 - (values as number[]).reduce((a, b) => a + b, 0);
+  if (zeros === 0 || rest < 0) {
+    return row;
+  }
+  const filled = (values as number[]).map((v) => (v === 0 ? rest / zeros : v));
+  return { ...row, cells: filled.map(format), exact: filled };
+}
+
+export function fillZerosTable(draft: DraftRow[]): DraftRow[] {
+  return draft.map(fillZerosRow);
+}
+
+/**
+ * A row's values as set_cpt gets them. A row with a typed cell that sums to 1 within the
+ * tolerance is divided by its sum, so the service stores a row that sums to exactly 1; a row
+ * the user did not type in goes exactly as it was.
+ */
+export function rowValues(row: DraftRow): number[] {
+  const values = row.cells.map((_, j) => cellValue(row, j)!);
+  if (row.exact.every((e) => e !== null)) {
+    return values;
+  }
+  const sum = values.reduce((a, b) => a + b, 0);
+  return sum > 0 && sum !== 1 ? values.map((v) => v / sum) : values;
+}
+
 /**
  * The set_cpt op for a draft whose rows all sum to 1, rows keyed by their parents' states.
  * Untouched cells go with their exact values, so only what was typed changes.
@@ -114,8 +164,30 @@ export function changed(draft: DraftRow[], table: NodeTable): boolean {
 export function setCptOp(node: string, draft: DraftRow[]): CanvasOp {
   return {
     action: 'set_cpt',
-    args: { node, rows: draft.map((r) => ({ given: r.given, probabilities: r.cells.map((_, j) => cellValue(r, j)!) })) },
+    args: { node, rows: draft.map((r) => ({ given: r.given, probabilities: rowValues(r) })) },
   };
+}
+
+/**
+ * The table's columns in the desktop's layout: one column per combination of the parents'
+ * states, and for each parent the header cells, where neighbours that share the same states
+ * of this parent and the parents above it are merged into one cell.
+ */
+export function parentHeaders(parents: string[], draft: DraftRow[]): { parent: string; cells: { state: string; span: number }[] }[] {
+  return parents.map((parent, k) => {
+    const cells: { state: string; span: number }[] = [];
+    let last = '';
+    draft.forEach((row) => {
+      const key = JSON.stringify(parents.slice(0, k + 1).map((p) => row.given[p]));
+      if (cells.length > 0 && key === last) {
+        cells[cells.length - 1].span++;
+      } else {
+        cells.push({ state: row.given[parent], span: 1 });
+      }
+      last = key;
+    });
+    return { parent, cells };
+  });
 }
 
 /** Why a list of states would be refused, or null if it is fine. */
@@ -146,6 +218,85 @@ export function validName(name: string): boolean {
   return NAME.test(name);
 }
 
-export function renameOp(node: NetworkNode, newName: string): CanvasOp {
-  return { action: 'rename_node', args: { name: node.name, new_name: newName } };
+/** A node's description as the panel shows it: empty when it is just the name. */
+export function descriptionOf(node: NetworkNode): string {
+  return node.description === undefined || node.description === node.name ? '' : node.description;
+}
+
+/**
+ * The rename_node op for a new name and description. The description goes only if it changed;
+ * an emptied one becomes the new name again, which is what the desktop shows for "none".
+ */
+export function renameOp(node: NetworkNode, newName: string, description?: string): CanvasOp {
+  const args: Record<string, unknown> = { name: node.name, new_name: newName };
+  if (description !== undefined && description !== descriptionOf(node)) {
+    args.description = description === '' ? newName : description;
+  }
+  return { action: 'rename_node', args };
+}
+
+/** A state in the list being edited: its name, and the position it had in the node (null if new). */
+export interface DraftState {
+  name: string;
+  from: number | null;
+}
+
+export function draftStatesOf(states: string[]): DraftState[] {
+  return states.map((name, i) => ({ name, from: i }));
+}
+
+/** The list with the state at {@code from} moved to {@code to}. */
+export function moveState(draft: DraftState[], from: number, to: number): DraftState[] {
+  if (from === to || to < 0 || to >= draft.length) {
+    return draft;
+  }
+  const next = [...draft];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+/** True if the draft keeps every state of the node but in another order (renames allowed). */
+export function isReorder(draft: DraftState[], count: number): boolean {
+  return draft.length === count && draft.every((s) => s.from !== null) && draft.some((s, i) => s.from !== i);
+}
+
+/**
+ * The ops that apply a list of states. set_states matches states by position, so a new order
+ * alone would rename states and leave the probabilities where they were. A reorder therefore
+ * goes as one batch: set_states, then this node's table with its columns moved and each child's
+ * table with its rows relabelled, so every probability stays with its state. Null if a table it
+ * needs is not loaded or a child has a table this editor can't set (a utility or decision node).
+ */
+export function statesOps(doc: NetworkDoc, node: NetworkNode, draft: DraftState[]): CanvasOp | null {
+  const names = draft.map((s) => s.name);
+  const set = setStatesOp(node, names);
+  if (!isReorder(draft, node.states.length)) {
+    return set;
+  }
+  const ops: CanvasOp[] = [set];
+  if (node.type === 'chance') {
+    if (!node.table) {
+      return null;
+    }
+    ops.push({
+      action: 'set_cpt',
+      args: { node: node.name, rows: node.table.rows.map((r) => ({ given: r.given, probabilities: draft.map((s) => r.probabilities[s.from!]) })) },
+    });
+  }
+  const renamed = new Map(draft.map((s) => [node.states[s.from!], s.name]));
+  for (const childName of node.children) {
+    const child = doc.nodes.find((n) => n.name === childName);
+    if (!child || child.type !== 'chance' || !child.table) {
+      return null;
+    }
+    ops.push({
+      action: 'set_cpt',
+      args: {
+        node: child.name,
+        rows: child.table.rows.map((r) => ({ given: { ...r.given, [node.name]: renamed.get(r.given[node.name])! }, probabilities: r.probabilities })),
+      },
+    });
+  }
+  return asOne(ops);
 }
