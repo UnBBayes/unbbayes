@@ -38,6 +38,8 @@ import { CommandPalette } from '../palette/CommandPalette';
 import { ShortcutsDialog } from '../palette/ShortcutsDialog';
 import { keys, type Command } from '../palette/commands';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
+import { ALIGNMENTS, DISTRIBUTIONS, arrangeOps, minimumFor, type Arrangement } from './align';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import {
   asOne,
   clearAllOp,
@@ -374,6 +376,30 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
+  /** Aligns or distributes the selected nodes as one step (#964). */
+  const arrangeSelection = useCallback(
+    (arrangement: Arrangement) => {
+      if (!doc) {
+        return;
+      }
+      const boxes = flow
+        .getNodes()
+        .filter((n) => n.selected)
+        .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0 }));
+      send(asOne(arrangeOps(doc, boxes, arrangement), messages.arrangeStep));
+    },
+    [doc, flow, messages, send],
+  );
+  const arrangeLabels = useMemo<Record<Arrangement, string>>(() => ({
+    left: messages.alignLeft,
+    center: messages.alignCenter,
+    right: messages.alignRight,
+    top: messages.alignTop,
+    middle: messages.alignMiddle,
+    bottom: messages.alignBottom,
+    distributeHorizontally: messages.distributeHorizontally,
+    distributeVertically: messages.distributeVertically,
+  }), [messages]);
   const onRenamed = useCallback((name: string) => {
     renamed.current = name;
   }, []);
@@ -447,6 +473,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       }
     };
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
+    for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
+      add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
+    }
     add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
     add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
     add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
@@ -478,7 +507,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send]);
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
@@ -525,6 +554,28 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             >
               <Icon name="undo-2" />
             </button>
+            <Menu.Root>
+              <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2} title={messages.arrangeHint}>
+                <Icon name="align-start-vertical" />
+                {messages.arrangeMenu}
+                <span className="ub-caret" aria-hidden="true" />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+                  {ALIGNMENTS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="ub-menu-separator" />
+                  {DISTRIBUTIONS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" disabled={selected.length < minimumFor(a)} onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
             <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
               <Icon name="bn-reset-evidence" />
               {messages.clearEvidence}

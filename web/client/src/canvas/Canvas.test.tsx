@@ -266,6 +266,22 @@ describe('Canvas', () => {
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', sizes.pop()!);
     });
 
+    it('aligns the selection by its edges as one step (#964)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const arrange = screen.getByRole('button', { name: 'Arrange' }) as HTMLButtonElement;
+      expect(arrange.disabled).toBe(true);
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      expect(arrange.disabled).toBe(false);
+      fireEvent.keyDown(arrange, { key: 'Enter' });
+      // two nodes: aligning works, distributing needs three
+      expect(screen.getByRole('menuitem', { name: 'Distribute horizontally' }).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Align top' }));
+      // Rain's top edge is 80 - 40 = 40, so WetGrass's centre moves up to 80; Rain stays
+      expect(socket.ops()).toHaveLength(1);
+      expect(socket.ops()[0]).toMatchObject({ action: 'move_node', args: { name: 'WetGrass', x: 100, y: 80 } });
+    });
+
     it("places a node by its centre, as the core stores it", () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();
