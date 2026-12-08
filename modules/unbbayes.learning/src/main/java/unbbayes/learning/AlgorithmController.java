@@ -20,7 +20,12 @@ public class AlgorithmController{
 	/** Available values in pamp array at algorithm position (1) */
 	public enum SCORING_ALGORITHMS {K2,B,HillClimbing,
 		/** Tabu search with add, delete and reverse moves (#829); see {@link LocalSearchToolkit}. */
-		Tabu};
+		Tabu,
+		/**
+		 * Max-min hill climbing (#832): a skeleton from independence tests, then hill climbing (or
+		 * tabu) limited to it; see {@link LocalSearchToolkit#mmhc}.
+		 */
+		MMHC};
 	/** Available values in pamp array at metric position (2) */
 	public enum METRICS {MDL,GH, GHS,
 		/** Bayesian Dirichlet equivalent uniform; "BDEU:10" sets the equivalent sample size (#377). */
@@ -55,7 +60,7 @@ public class AlgorithmController{
 	/**
 	 * Runs a structure search under background knowledge (issue #737).
 	 *
-	 * @param constraints required and forbidden arcs and an order. Only K2, hill climbing and tabu use
+	 * @param constraints required and forbidden arcs and an order. Only K2, hill climbing, tabu and MMHC use
 	 *        them; null or empty constraints are accepted by every algorithm.
 	 * @throws IllegalArgumentException if constraints are given to another algorithm, or are
 	 *         invalid (see {@link StructureConstraints#check}).
@@ -64,7 +69,7 @@ public class AlgorithmController{
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints){
 	        if (constraints != null && !constraints.isEmpty() && !supportsConstraints(pamp)) {
-	        	throw new IllegalArgumentException("Structure constraints are used by Tabu, K2 and HillClimbing only, not by "
+	        	throw new IllegalArgumentException("Structure constraints are used by MMHC, Tabu, K2 and HillClimbing only, not by "
 	        			+ pamp[0] + " " + pamp[1]);
 	        }
 	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
@@ -79,6 +84,9 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())){
 	        		new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
+	        	}
+	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.MMHC.name())){
+	        		LocalSearchToolkit.mmhc(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
@@ -96,13 +104,14 @@ public class AlgorithmController{
 	
 	/**
 	 * @param pamp paradigm, algorithm, metric and parameter.
-	 * @return whether the algorithm applies {@link StructureConstraints}: K2, hill climbing and tabu.
+	 * @return whether the algorithm applies {@link StructureConstraints}: K2, hill climbing, tabu and MMHC.
 	 */
 	public static boolean supportsConstraints(String[] pamp) {
 		return pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())
 				&& (pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())
 						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())
-						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name()));
+						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())
+						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.MMHC.name()));
 	}
 
 	/**
@@ -142,6 +151,9 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())){
 	        		new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, null);
+	        	}
+	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.MMHC.name())){
+	        		LocalSearchToolkit.mmhc(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, null);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){

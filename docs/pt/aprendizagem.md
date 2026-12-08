@@ -89,7 +89,9 @@ A janela seguinte define como a estrutura é aprendida.
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
   melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
   apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
-  para, aceitando alguns passos piores para achar uma rede melhor.
+  para, aceitando alguns passos piores para achar uma rede melhor. O *MMHC* primeiro descobre, com testes
+  de independência, quais variáveis estão ligadas, e depois faz o hill climbing só entre essas ligações
+  (veja [MMHC](#mmhc) abaixo).
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
   penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
   *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
@@ -182,6 +184,21 @@ você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos 
 classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
 neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
 à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
+
+## MMHC
+
+O *MMHC* (max-min hill climbing, paradigma *Scoring*) junta as duas abordagens. Primeiro, para cada
+variável, testes G-quadrado acham seus vizinhos candidatos: as variáveis que continuam dependentes dela
+qualquer que seja o subconjunto das outras mantido fixo. Duas variáveis só podem ser ligadas se cada uma é
+candidata da outra. Depois o hill climbing com a **Metric** escolhida acrescenta, apaga e inverte arcos,
+mas só entre variáveis ligadas. A busca fica muito menor e, com poucos dados, em geral mais precisa: com
+2.000 casos da rede Alarm, de 37 variáveis, ela acha uma estrutura a 22 mudanças de arco da verdadeira com
+BDEU, enquanto o hill climbing sobre todos os arcos fica a 63 mudanças. Os arcos exigidos e proibidos
+(**Relations**) continuam valendo; um arco exigido é mantido mesmo se os testes não ligaram suas variáveis.
+
+A caixa **Parameter** recebe opções separadas por vírgulas: `alpha=0.01` define o nível de significância
+dos testes (0.05 por padrão; menor mantém menos ligações), `maxCond=3` limita quantas variáveis um teste pode
+manter fixas, e `tabu=10` usa a busca tabu em vez do hill climbing. Deixe-a vazia para os padrões.
 
 ## Problemas conhecidos
 
