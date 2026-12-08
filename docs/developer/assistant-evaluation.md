@@ -147,6 +147,36 @@ is. Hands-on tasks (15) and edit tasks (4), 3 runs each, before (main, same day)
   move. The build grader then fails it for uniform tables. Whether a build task should ask for the
   numbers or pick them is a question for the task text, not for this send-back.
 
+### Suggested tables when building (#919, 2026-12-08)
+
+A build now ends its first reply with the tables as **suggestions**: the model calls the read-only
+`suggest_cpt`, the panel shows the numbers as "suggested, not set yet", and the model asks the user to
+accept them or give their own. It writes them with `set_cpt` only after the user agrees. The build
+tasks were changed to match (`expect.suggest`): the first turn must suggest and leave the tables
+unfilled, then the scripted user says "Yes, use those." Hands-on tasks (15), 3 runs each:
+
+| | qwen3.5:9b, #857 | qwen3.5:9b, #919 | nemotron, #857 | nemotron, #919 |
+|---|---|---|---|---|
+| Hands-on, passed of 45 | 39 | 37 | 35 | 34 |
+| Builds, passed of 9 | — | 5 | — | 7 |
+| Median time per task (run 1) | | 10 s | | 17 s |
+
+The build rows before #919 aren't comparable: the grader then failed a build that asked for numbers,
+and now fails one that doesn't. What the runs show:
+
+- **Every passing build took the new path**: suggest, ask, then set the agreed tables and show the
+  network working. In the detailed qwen run all three builds passed this way.
+- **qwen3.5:9b still sometimes fills the tables first** ("filled tables before the user agreed",
+  two runs) or asks for numbers without suggesting any (one run). These are the cases the change is
+  meant to prevent; the grader catches them.
+- **Builds that stop after the user agrees**: in some failed runs the tables stayed uniform and nothing
+  was shown, so the model didn't act on "Yes, use those."
+- **Elsewhere, run-to-run noise and old failures.** qwen's two fewer passes are in show tasks, which
+  #919 didn't touch (one answered without showing, one stated a number no tool gave). Nemotron again
+  left the 5% leak out of hands-elicit-2 (0.988 for 0.987), and was flagged for an example number
+  (0.8, 85%) in two elicit questions. In hands-show-3 it entered `Asia` and `Dyspnoea`, the node
+  labels, which the show grader doesn't accept for `A` and `D`.
+
 ### Earlier per-feature runs
 
 The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
