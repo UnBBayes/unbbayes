@@ -123,6 +123,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
+| `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
 | `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |

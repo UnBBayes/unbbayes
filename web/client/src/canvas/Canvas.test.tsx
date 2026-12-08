@@ -617,6 +617,19 @@ describe('Canvas', () => {
       expect(panel().getByText('Likelihood of the evidence = 1.4')).toBeTruthy();
     });
 
+    it('loads an evidence file in the desktop format and saves the observed states (#962)', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(true);
+      const file = new File(['Rain: yes\nMoon: full\n'], 'case.txt');
+      await act(async () => {
+        fireEvent.change(panel().getByLabelText('Load evidence…'), { target: { files: [file] } });
+      });
+      await waitFor(() => expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } }));
+      expect(screen.getByText('Loaded 1 finding. Skipped: Moon.')).toBeTruthy();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
     it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {
       const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

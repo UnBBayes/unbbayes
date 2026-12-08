@@ -160,4 +160,48 @@ describe('AnalysisPanel (#907)', () => {
     setup({ ...garden, evidence: { Rain: 'yes', Sprinkler: 'on', WetGrass: 'wet' } });
     expect(screen.getByText('Every chance node has evidence, so there is nothing to explain.')).toBeTruthy();
   });
+
+  it('runs CSV scenarios with query_scenarios and offers the results as a CSV (#962)', async () => {
+    const { socket, reply } = setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Scenarios' }));
+    expect((panel.getByRole('button', { name: 'Run scenarios' }) as HTMLButtonElement).disabled).toBe(true);
+    const csv = new File(['rain\twetgrass\nyes\t?\n?\tDRY\n'], 'cases.csv', { type: 'text/csv' });
+    await act(async () => {
+      fireEvent.change(panel.getByLabelText('Load CSV…'), { target: { files: [csv] } });
+    });
+    expect(await panel.findByText('cases.csv: 2 scenarios')).toBeTruthy();
+    // the node the file has no column for is chosen
+    expect((panel.getByLabelText('Sprinkler') as HTMLInputElement).checked).toBe(true);
+    expect((panel.getByLabelText('Rain') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(panel.getByRole('button', { name: 'Run scenarios' }));
+    expect(socket().ops().at(-1)).toMatchObject({
+      action: 'query_scenarios',
+      args: { scenarios: [{ Rain: 'yes' }, { WetGrass: 'dry' }], targets: ['Sprinkler'] },
+    });
+    await act(async () =>
+      reply({
+        targets: [{ node: 'Sprinkler', states: ['on', 'off'] }],
+        scenarios: [{ posteriors: [{ node: 'Sprinkler', probabilities: [0.25, 0.75] }], probabilityOfEvidence: 0.2 }, { error: 'impossible' }],
+      }),
+    );
+    expect(panel.getByRole('columnheader', { name: 'P(Sprinkler=on)' })).toBeTruthy();
+    expect(panel.getByText('25.0%')).toBeTruthy();
+    expect(panel.getByText('impossible')).toBeTruthy();
+    expect((panel.getByRole('button', { name: 'Download results' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('names the columns and states a scenario file gets wrong', async () => {
+    setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Scenarios' }));
+    const csv = new File(['Rain,Moon\nmaybe,full\n'], 'bad.csv');
+    await act(async () => {
+      fireEvent.change(panel.getByLabelText('Load CSV…'), { target: { files: [csv] } });
+    });
+    const alert = await panel.findByRole('alert');
+    expect(alert.textContent).toContain('The column “Moon” is not a chance or decision node of this network.');
+    expect(alert.textContent).toContain('Row 1: Rain has no state “maybe”.');
+    expect((panel.getByRole('button', { name: 'Run scenarios' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

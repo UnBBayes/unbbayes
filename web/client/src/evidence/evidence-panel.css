@@ -40,6 +40,12 @@
   font: inherit;
 }
 
+.evidence-files {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 4px;
+}
+
 .evidence-summary {
   display: flex;
   align-items: center;

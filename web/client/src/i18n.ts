@@ -149,6 +149,22 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  scenariosTab: string;
+  scenariosHint: string;
+  scenariosLoad: string;
+  scenariosLoaded: (file: string, rows: number) => string;
+  scenariosTargets: string;
+  scenariosRun: string;
+  scenariosDownload: string;
+  scenariosImpossible: string;
+  scenariosNoRows: string;
+  scenariosUnknownColumn: (column: string) => string;
+  scenariosUnknownState: (row: number, node: string, value: string) => string;
+  scenariosMoreProblems: (n: number) => string;
+  evidenceLoad: string;
+  evidenceSave: string;
+  evidenceLoaded: (n: number, skipped: string[]) => string;
+  evidenceSaved: (skipped: string[]) => string;
   analysisRunning: string;
   analysisFailed: (error: string) => string;
   analysisOutdated: string;
@@ -411,6 +427,22 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    scenariosTab: 'Scenarios',
+    scenariosHint: 'Load a CSV of cases (a header of node names, one state per cell, ? for unknown; tab, comma or semicolon separated). Each row runs on its own, without the evidence on the network.',
+    scenariosLoad: 'Load CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'scenario' : 'scenarios'}`,
+    scenariosTargets: 'Show the probabilities of',
+    scenariosRun: 'Run scenarios',
+    scenariosDownload: 'Download results',
+    scenariosImpossible: 'impossible',
+    scenariosNoRows: 'The file needs a header row and at least one scenario.',
+    scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    evidenceLoad: 'Load evidence…',
+    evidenceSave: 'Save evidence',
+    evidenceLoaded: (n: number, skipped: string[]) => `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
     analysisRunning: 'Working…',
     analysisFailed: (error: string) => `The service could not answer: ${error}`,
     analysisOutdated: 'The network changed since this ran.',
@@ -656,6 +688,22 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    scenariosTab: 'Cenários',
+    scenariosHint: 'Carregue um CSV de casos (cabeçalho com os nomes dos nós, um estado por célula, ? para desconhecido; separado por tabulação, vírgula ou ponto e vírgula). Cada linha roda sozinha, sem a evidência da rede.',
+    scenariosLoad: 'Carregar CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'cenário' : 'cenários'}`,
+    scenariosTargets: 'Mostrar as probabilidades de',
+    scenariosRun: 'Rodar cenários',
+    scenariosDownload: 'Baixar resultados',
+    scenariosImpossible: 'impossível',
+    scenariosNoRows: 'O arquivo precisa de uma linha de cabeçalho e de pelo menos um cenário.',
+    scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    evidenceLoad: 'Carregar evidências…',
+    evidenceSave: 'Salvar evidências',
+    evidenceLoaded: (n: number, skipped: string[]) => `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
     analysisRunning: 'Calculando…',
     analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
     analysisOutdated: 'A rede mudou depois desta análise.',

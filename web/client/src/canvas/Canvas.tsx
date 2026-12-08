@@ -25,6 +25,7 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
+import { evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
 import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
@@ -392,6 +393,32 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
+  /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
+  const loadEvidence = useCallback(
+    async (file: File) => {
+      if (!doc) {
+        return;
+      }
+      const parsed = parseEvidenceFile(await file.text(), doc);
+      const count = Object.keys(parsed.evidence).length;
+      if (count > 0) {
+        send({ action: 'set_evidence', args: { evidence: parsed.evidence } });
+      }
+      setNotice(messages.evidenceLoaded(count, [...parsed.unknownNodes, ...parsed.unknownStates]));
+    },
+    [doc, messages, send],
+  );
+  /** Saves the observed states as an evidence file the desktop can load (#962). */
+  const saveEvidence = useCallback(() => {
+    if (!doc) {
+      return;
+    }
+    const { text, skipped } = evidenceFileText(doc);
+    download(new Blob([text], { type: 'text/plain' }), `${doc.name ?? 'network'}-evidence.txt`);
+    if (skipped.length > 0) {
+      setNotice(messages.evidenceSaved(skipped));
+    }
+  }, [doc, messages]);
   const onRenamed = useCallback((name: string) => {
     renamed.current = name;
   }, []);
@@ -688,6 +715,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             messages={messages}
             pEvidence={pEvidence}
             onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
+            onLoadEvidence={status !== 'closed' ? (file) => void loadEvidence(file) : null}
+            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
             onFind={findNode}
             onClose={toggleLeftPanel}
           />
