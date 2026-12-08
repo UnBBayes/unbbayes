@@ -1,6 +1,6 @@
 # Web editor: a modern look in the UnBBayes palette, and the gap with desktop
 
-**Status:** In review — **Issue:** #895 — **Updated:** 2026-12-08
+**Status:** Approved (2026-12-08, Rommel: look first, then P0) — **Issue:** #895 — **Updated:** 2026-12-08
 
 ## Problem
 
