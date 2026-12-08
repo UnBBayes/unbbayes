@@ -92,6 +92,32 @@ The file names and the site navigation were kept, so links to these pages keep w
 
 ## Changes made here
 
+### #311: every page checked on current code
+
+Each page was followed or checked on 2026-12-04 with the core 4.22.19-SNAPSHOT (`main`), the plug-ins of
+[PR #161](https://github.com/UnBBayes/unbbayes/pull/161) (`build/148-modules-aggregator`), Java 21 and macOS.
+Each page now starts with a "Checked on" box that says what was run and what was only checked in code. The
+open questions for the MEBN maintainers were answered from the code (Rommel's request in #311).
+
+| Page | What was checked and changed |
+|---|---|
+| [Home](home.md) | Feature list compared with the core and `modules/`; the core's API list no longer includes learning (only plug-ins learn). Links answer, except the ACM paper (bot check). |
+| [License](license.md) | `LICENSE.txt` is LGPL v3; links answer. The commercial-licensing contact needs a SourceForge sign-in. |
+| [Using UnBBayes as API](using-unbbayes-as-api.md) | Build commands run on a fresh clone; `SimpleTextMode` and a save/load program compiled and run against the jar; `TextModeRunnerTest` passes. Item 3 now says PR-OWL 2 (its `pom.xml` and `plugin.xml` depend on UnBBayes-MEBN). `DneIO` saves through the API (#89, #90). |
+| [Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md) | Every command run; the launchers pass `-d` and read `JAVA_OPTS`; a working `log4j.properties` example. |
+| [Building a plug-in with Eclipse](building-a-plug-in-with-eclipse.md) | Followed end to end. On Maven 3.10.2, `lib/install_repository.sh` must run before `modules/pom.xml`; the page says so. |
+| [My First Plug-In](my-first-plug-in.md) | A plug-in built from scratch as the page says; it loads from source and from its zip. Minimal `pom.xml` and `dist.xml` added. |
+| [Compatibility issue of OpenJDK and JPF](compatibility-issue-of-openjdk-and-jpf.md) | Resolved: the fix is in the core and in the bundled JPF jar since April 2021; nine plug-ins load on Java 21. Jar name in `lib/` corrected. |
+| [Dependency to JUnit in old protege jars](dependency-to-junit-in-old-protege-jars.md) | macOS command run; JUnit 4.12 matches `pom.xml` and Maven Central. |
+| [UnBBayes-Learning](unbbayes-learning.md) | Built and run: K2/MDL, B/GHS and CBL-A learn networks from the example files. Menu is Tools &gt; Learning; label "Scoring"; conditional independence; build, zip and install steps. |
+| [A tutorial on how to create Monte Carlo samples](a-tutorial-on-how-to-create-monte-carlo-samples.md) | Built and run: 5,000 samples of `asia.net`, which Learning reads back. What Sampling &gt; Logic Sampling does and writes. |
+| [Installation Instruction of UnBBayes-MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) | Rewritten around building from source, which was run (build, install, launch, plug-in loaded). SourceForge downloads kept as "Older releases". |
+| [Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md) | The PR-OWL 1 example rebuilt through the API: a 3-node SSBN with the probabilities the script implies. PR-OWL 2 steps not checked (#156). |
+| [Batch insertion of findings in MEBN](batch-insertion-of-findings-in-mebn.md) | Tests run; `owl:` and `xsd:` prefixes declared and the sample loaded; the snippet says Turtle, not KIF. |
+| [The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md) | Built and installed; all its extensions load. I/O option label corrected. |
+| [Typed entities in UnBBayes-MEBN](typed-entities-in-unbbayes-mebn.md) | Checked in code; new resident nodes start with Boolean states. |
+| [UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md) | Grammar updated to the 1.19.15 parser; every script on the page parsed by a test; parentheses required for chained operators; the `i` after a comma quirk. |
+
 ### #150: updated for GitHub, git and Maven
 
 Commands and claims were checked against `main` (the core) and against the modules tree of
@@ -131,10 +157,10 @@ Applied by the importer from `tools/wiki-import/fixes.json` before the pages wer
 ## Review notes
 
 In #145 each page was read against `main` (the core) and the plug-ins of PR #144 (under `modules/`). These are the
-notes from that review, with their status after [#150](https://github.com/UnBBayes/unbbayes/issues/150).
-**Done** means fixed on the page; **Open** means it still needs a decision or a check by a maintainer. Pages about
-MEBN and PR-OWL only got mechanical fixes (links, SVN, versions); what is substantive there is left for the
-MEBN maintainers.
+notes from that review, with their status after [#150](https://github.com/UnBBayes/unbbayes/issues/150) and
+[#311](https://github.com/UnBBayes/unbbayes/issues/311).
+**Done** means fixed on the page; **Open** means it still needs a decision or a check by a maintainer. In #311 the
+questions left for the MEBN maintainers were answered from the code.
 
 Common to most pages:
 
@@ -164,12 +190,11 @@ Per page:
     match on `main`. `TextModeRunnerTest` methods are named instead of line anchors (`setUp` is line 55,
     `testCallLaskeyAlgorithm*` lines 194/226 in #144). "JUnit4" corrected to JUnit 3 style. Javadoc and Eclipse
     links replaced. Typo "Al the jars".
-  - **Open.** DneIO is described as import-only, which is right on `main` (`getSupportedFileExtensions(false)`
-    returns `null`; see [Netica DNE](../reference/file-formats.md#netica-dne)). PRs #89 and #85 rework `.dne`
-    saving; update this line when they are merged.
+  - **Done (#311).** `DneIO` saves through the API since #89 and #90; the GUI still offers `.dne` only for
+    opening (`getSupportedFileExtensions(false)` returns `null`; see [Netica DNE](../reference/file-formats.md#netica-dne)).
   - `LibDAIFactorGraphIO.load` still throws "not implemented", so the page is right about that.
-  - **Open (MEBN maintainers).** In item 3 of the introduction, "required to access the API functionalities of
-    UnBBayes-MEBN" probably means UnBBayes-PR-OWL2. Not changed.
+  - **Done (#311).** Item 3 now says UnBBayes-PR-OWL2: `modules/unbbayes.gui.mebn.ontology.protege` depends on
+    and imports the UnBBayes-MEBN plug-in.
 - **[Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md)**
   - **Done.** Jar name with `<version>`; the launchers' flags (`src/assembly/unbbayes.sh`/`.bat`); Log4j (from
     `README.txt`). `-d` is still handled in `src/main/java/unbbayes/Main.java`.
@@ -190,10 +215,9 @@ Per page:
   - **Open.** JPF extension points are only pointed to (the comments in `plugins/unbbayes.core/plugin.xml`).
     A full plug-in guide is planned in #151.
 - **[Compatibility issue of OpenJDK and JPF](compatibility-issue-of-openjdk-and-jpf.md)**
-  - **Open.** The fix is a patched `jpf-1.5.jar` downloaded from SourceForge. The core depends on
-    `net.sf.jpf:jpf:1.5-SNAPSHOT` from `lib/repository/` (a 2021-11-06 snapshot). Not checked: whether that jar
-    already contains the fix, and whether the problem still occurs on current JDKs (the SourceForge download
-    could not be fetched here to compare). The page has a "Needs review" note.
+  - **Done (#311).** The fix is in the core (a patched `StandardPluginClassLoader`, commit 43f6cdc56) and in the
+    bundled JPF jar (2021-04-16); nine plug-ins, including a plug-in of a plug-in, load on Java 21. The page
+    says the workaround is only for older releases.
 - **[Dependency to JUnit in old protege jars](dependency-to-junit-in-old-protege-jars.md)**
   - **Done.** Jar name, classpath separator, licence (LGPL v3). JUnit 4.12 kept because the core's `pom.xml`
     uses it (4.13.2 is the latest 4.x).
@@ -207,8 +231,8 @@ Per page:
   - **Done.** Pointer to building from source. The #145 note said the core also ships `unbbayes.io.LibDAIFactorGraphIO`
     and `ProbabilisticNodePluginStub`: they are in the repository's `plugins/`, but `src/assembly/dist.xml` packages
     only `unbbayes.core`, `NetIO`, `XMLBIFIO`, `DneIO` and `GZIPNetIO`. The page now says that.
-  - **Open (MEBN maintainers).** Download steps follow the SourceForge file tree, and PR-OWL 2 comes from
-    "unofficial_versions". The MEBN tutorial PDF is from the 1.14.X folder.
+  - **Done (#311).** The page now leads with building from source (run: build, install, launch); the SourceForge
+    downloads, including PR-OWL 2 from "unofficial_versions" and the 1.14.X tutorial, are under "Older releases".
 - **[Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md)**
   - **Done.** GUI walk-through with 2024 screenshots. The "Is Ordenable" option still exists (`isOrdenable` in
     `EntityEditionPane`, #144). Only links changed.
@@ -216,10 +240,9 @@ Per page:
   - **Done.** The API calls were checked against #144 and exist: `PowerLoomKB.getNewInstanceKB`,
     `createGenerativeKnowledgeBase`, `insertEntityInstance`, `insertRandomVariableFinding`, `saveFindings`;
     `unbbayes.io.mebn.prowl2.UbfIO2Simple`; `PROWL2KnowledgeBaseBuilder#buildKB`. SVN links replaced.
-  - **Open (MEBN maintainers).** The Turtle samples use `owl:` and `xsd:` without declaring those prefixes, as
-    `ManualFindingsTest` does. Whether the OWL API accepts it was not checked. The Java snippet's first comment
-    ("Save the findings as a text file in KIF syntax") is copied from `ManualFindingsTest.java` line 105; fix it
-    there too. The page has a "Needs review" note.
+  - **Done (#311).** The samples declare `owl:` and `xsd:` and were loaded (`PROWL2KnowledgeBase#loadModule`).
+    The OWL API also accepts them undeclared, other Turtle parsers may not. The snippet comment says Turtle.
+  - **Open.** Fix `ManualFindingsTest.java` the same way (the "KIF" comment on line 105 and the two prefixes).
 - **[The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md)**
   - **Done.** The two plug-ins are `modules/unbbayes.gui.mebn.ontology.protege` and
     `modules/unbbayes.prs.mebn.ontology.prowl2.textmode` (#144). With PR #161 the text-mode plug-in builds; the
@@ -228,10 +251,8 @@ Per page:
 - **[Typed entities in UnBBayes-MEBN](typed-entities-in-unbbayes-mebn.md)**
   - Conceptual; nothing outdated found.
 - **[UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md)**
-  - **Open (MEBN maintainers).** Describes version 1.14.13. The parser
-    (`modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/compiler/Compiler.java`, #144) also accepts
-    `UNIFORM()` and user-defined functions contributed by plug-ins (`IUserDefinedFunctionBuilder`). Its Javadoc
-    grammar also lists `,` as a MIN/MAX separator, an optional CARDINALITY argument, quoted strings and parent
-    arguments in `b_factor` (some marked TODO). The grammar on the page should be compared with the parser. The
-    page has a "Needs review" note.
+  - **Done (#311).** The grammar now matches the 1.19.15 parser (`Compiler.java`): `UNIFORM()`, `,` or `;`
+    between MIN/MAX arguments, `CARDINALITY()` with or without a varset, parent arguments in conditions.
+    Quoted strings are only arguments of user-defined functions, and no plug-in provides one. Every script on
+    the page was parsed by a test.
   - **Open.** The soft/likelihood evidence guide is a `.doc` on SourceForge files.
