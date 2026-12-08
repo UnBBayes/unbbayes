@@ -28,15 +28,13 @@
   min-width: 0;
 }
 
+/* The UnBBayes mark: the desktop app's icon (src/main/resources/icons/unbbayes.png). */
 .ub-logo {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 7px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--ub-bar-low), var(--ub-bar-high));
+  object-fit: contain;
 }
 
 .ub-title {

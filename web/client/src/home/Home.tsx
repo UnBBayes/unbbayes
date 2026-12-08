@@ -18,6 +18,7 @@ import {
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
+import logo from '../assets/unbbayes-logo.png';
 import { EXAMPLES, type Example } from './examples';
 import './home.css';
 
@@ -115,8 +116,13 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     >
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
-        <h2 className="home-heading">{messages.homeHeading}</h2>
-        <p className="home-lead">{messages.homeLead}</p>
+        <div className="home-hero">
+          <img className="home-logo" src={logo} alt="UnBBayes" width={112} height={112} />
+          <div>
+            <h2 className="home-heading">{messages.homeHeading}</h2>
+            <p className="home-lead">{messages.homeLead}</p>
+          </div>
+        </div>
         <ServiceStatus messages={messages} fetcher={fetcher} />
 
         <div className="home-cards">

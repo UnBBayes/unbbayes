@@ -38,7 +38,7 @@ final class NetworkState {
 			Node node = session.getNetwork().getNode(entry.getString("name"));
 			Point2D.Double position = node.getPosition();
 			entry.put("x", position.getX()).put("y", position.getY());
-			if ("chance".equals(entry.getString("type"))) {
+			if ("chance".equals(entry.getString("type")) || "utility".equals(entry.getString("type"))) {
 				JSONObject table = read(actions, session, "get_cpt", new JSONObject().put("node", node.getName()));
 				entry.put("table", new JSONObject().put("rows", table.get("rows")).put("defaultTable",
 						table.getBoolean("defaultTable")));

@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import unbbayes.learning.bootstrap.AveragedNetworkLearner;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -38,7 +39,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * LearningBenchmark run    --work DIR [options]   run the learners, score them and the external
  *                                                 results in DIR/external, write CSV and Markdown
  * options: --networks asia,sachs,child,insurance,alarm  --sizes 100,1000,10000  --seeds 1,2,3
- *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,cbl-a,cbl-b  --timeout 600 (seconds per run)
+ *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,ges-bdeu,ges-bic,mmhc-bdeu,mmhc-bic,cbl-a,cbl-b,boot-tabu-bic,boot-tabu-bic-d75  --timeout 600 (seconds per run)
  *          --cache DIR (downloaded networks; default DIR/networks)
  *          --csv FILE  --markdown FILE (default DIR/results.csv, DIR/results.md)
  * </pre>
@@ -116,12 +117,15 @@ public class LearningBenchmark {
 				+ "skeleton_precision,skeleton_recall,test_loglik_per_case,bic_per_case,message";
 
 		String toCsv() {
-			return network + "," + size + "," + seed + "," + learner + "," + status + "," + number(seconds, 3) + ","
+			return network + "," + size + "," + seed + "," + learner.replace(',', ';') + "," + status + "," + number(seconds, 3) + ","
 					+ (arcs < 0 ? "" : arcs) + "," + (shd < 0 ? "" : shd) + "," + (shdCpdag < 0 ? "" : shdCpdag) + ","
 					+ number(precision, 4) + "," + number(recall, 4) + "," + number(testLogLikelihood, 5) + ","
 					+ number(bicPerCase, 5) + "," + message.replace(',', ';').replace('\n', ' ');
 		}
 	}
+
+	/** The number of resamples of the bootstrap entry ({@code boot-tabu-bic}, #833). */
+	public static final int BOOTSTRAP_REPLICATES = 50;
 
 	/** @return the learners of the plug-in that the benchmark runs by default, by command-line key. */
 	public static Map<String, StructureLearner> defaultLearners() {
@@ -134,8 +138,15 @@ public class LearningBenchmark {
 		ret.put("tabu-bic", UnBBayesLearner.tabuBic());
 		ret.put("ges-bdeu", UnBBayesLearner.gesBdeu());
 		ret.put("ges-bic", UnBBayesLearner.gesBic());
+		ret.put("mmhc-bdeu", UnBBayesLearner.mmhcBdeu());
+		ret.put("mmhc-bic", UnBBayesLearner.mmhcBic());
 		ret.put("cbl-a", UnBBayesLearner.cblA());
 		ret.put("cbl-b", UnBBayesLearner.cblB());
+		// bootstrap model averaging (#833): tabu (BIC) on BOOTSTRAP_REPLICATES resamples, arcs in more than half
+		ret.put("boot-tabu-bic", new AveragedNetworkLearner(UnBBayesLearner.tabuBic(), BOOTSTRAP_REPLICATES, 0.5));
+		// the same, orienting only arcs with a direction above 0.75 (the others stay undirected)
+		ret.put("boot-tabu-bic-d75",
+				new AveragedNetworkLearner(UnBBayesLearner.tabuBic(), BOOTSTRAP_REPLICATES, 0.5, 0.75));
 		return ret;
 	}
 
