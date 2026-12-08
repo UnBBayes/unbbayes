@@ -429,6 +429,27 @@ public class AssistantPanelTest {
 	}
 
 	/**
+	 * A show with a target draws its probability as a bar with UnBBayes's number (issue #718);
+	 * the evidence node itself gets no bar.
+	 */
+	@Test
+	public void shownCardDrawsTargetsAsBars() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		run("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		run("add_edge", "{'from': 'Flu', 'to': 'Fever'}");
+		run("set_cpt", "{'node': 'Fever', 'probabilities': [[0.8, 0.2], [0.1, 0.9]]}");
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}, 'targets': ['Fever']}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("class='bars'"));
+		assertTrue(html, html.contains("Fever = yes"));
+		assertTrue(html, html.contains("80.0%"));
+		assertTrue(html, html.contains("<td width='80%'"));
+		assertFalse("no bar for the evidence", html.contains("Flu = yes</td>"));
+	}
+
+	/**
 	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
 	 * card still comes before the answer.
 	 */
@@ -500,11 +521,56 @@ public class AssistantPanelTest {
 	@Test
 	public void markdownTables() {
 		String html = AssistantPanel.markdown("| Lung cancer | Before |\n|---|---:|\n| yes | 5.5% |");
-		assertTrue(html, html.startsWith("<table class='md' cellspacing='0' cellpadding='3'>"));
+		assertTrue(html, html.startsWith("<table class='md' width='100%' cellspacing='0' cellpadding='5'"));
 		assertTrue(html, html.contains("<th>Lung cancer</th>"));
 		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
 		assertFalse(html, html.contains("thead"));
 		assertFalse(html, html.contains("tbody"));
+	}
+
+	/**
+	 * Tables (issue #718): a shaded header row, then striped rows; a cell holding only a number
+	 * is aligned right even when the Markdown didn't say so.
+	 */
+	@Test
+	public void markdownTablesAreStripedWithNumbersRight() {
+		String html = AssistantPanel.markdown("| Disease | Before |\n|---|---|\n| Lung cancer | 5.5% |\n"
+				+ "| Tuberculosis | 0.0104 |\n| Bronchitis | 45% |");
+		java.util.List<String> colours = new java.util.ArrayList<String>();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<tr bgcolor='([^']+)'>").matcher(html);
+		while (m.find()) {
+			colours.add(m.group(1));
+		}
+		assertEquals(html, 4, colours.size());
+		assertFalse("header differs from rows", colours.get(0).equals(colours.get(1)));
+		assertFalse("stripes alternate", colours.get(1).equals(colours.get(2)));
+		assertEquals("and come back", colours.get(1), colours.get(3));
+		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
+		assertTrue(html, html.contains("<td align='right'>0.0104</td>"));
+		assertTrue(html, html.contains("<td>Lung cancer</td>"));
+	}
+
+	/** Fenced code becomes a shaded box with its language above it; the code stays escaped. */
+	@Test
+	public void markdownCodeBlocks() {
+		String html = AssistantPanel.markdown("```java\nint x = a < b ? 1 : 2;\n```");
+		assertTrue(html, html.startsWith("<table class='code' width='100%'"));
+		assertTrue(html, html.contains("<div class='lang'>java</div>"));
+		assertTrue(html, html.contains("<pre>int x = a &lt; b ? 1 : 2;\n</pre>"));
+		String plain = AssistantPanel.markdown("```\nplain\n```");
+		assertTrue(plain, plain.contains("<pre>plain\n</pre>"));
+		assertFalse(plain, plain.contains("class='lang'"));
+	}
+
+	/** Undo and Clear are framed like small buttons, and a flagged number sits in a tinted box. */
+	@Test
+	public void pillsAndFlagBox() {
+		String pill = AssistantPanel.pill(AssistantPanel.LINK + "undo/3", "Undo", java.awt.Color.WHITE);
+		assertTrue(pill, pill.startsWith("<table class='pill'"));
+		assertTrue(pill, pill.contains("<a href='" + AssistantPanel.LINK + "undo/3'>Undo</a>"));
+		String flag = AssistantPanel.flagBox("Not from UnBBayes: 0.37 <b>");
+		assertTrue(flag, flag.startsWith("<table class='flag' width='100%'"));
+		assertTrue(flag, flag.contains("0.37 &lt;b&gt;"));
 	}
 
 	@Test

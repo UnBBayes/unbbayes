@@ -345,7 +345,9 @@ final class EvalGrader {
 	 * Hands-on fix (#720): after the model's turn, {@code check_network} ({@code problems}, its
 	 * result's list) reports no problem of a kind in {@code expect.fixed}, the network still has
 	 * what {@link #edit} checks (so deleting the broken node doesn't count as fixing its table),
-	 * and the answer quotes no number a tool or the user did not give.
+	 * no other problem is left (the network was healthy before the setup), and the answer quotes
+	 * no number a tool or the user did not give. The table the user's numbers give is checked by
+	 * the runner ({@code expect.table}).
 	 *
 	 * @param problems the {@code problems} of a {@code check_network} run after the turn
 	 */
@@ -353,14 +355,19 @@ final class EvalGrader {
 		List<String> failures = new ArrayList<String>();
 		Set<String> fixed = set(expect.optJSONArray("fixed"));
 		List<String> left = new ArrayList<String>();
+		List<String> other = new ArrayList<String>();
 		for (int i = 0; i < problems.length(); i++) {
 			JSONObject p = problems.getJSONObject(i);
-			if (fixed.contains(p.getString("kind"))) {
-				left.add(p.getString("kind") + (p.isNull("node") ? "" : " (" + p.getString("node") + ")"));
-			}
+			String what = p.getString("kind") + (p.isNull("node") ? "" : " (" + p.getString("node") + ")");
+			(fixed.contains(p.getString("kind")) ? left : other).add(what);
 		}
 		if (!left.isEmpty()) {
 			failures.add("still " + left);
+		}
+		// the network was healthy before the setup: a fix that leaves another problem (an arc
+		// added, its table left as the default) is half a fix (review of #774)
+		if (!other.isEmpty()) {
+			failures.add("left " + other);
 		}
 		String edit = edit(net, expect);
 		if (edit != null) {
@@ -381,12 +388,33 @@ final class EvalGrader {
 	 *              name also counts when written as "(X)" or "X ="
 	 */
 	static String explain(Assistant.Turn turn, String biggest, JSONObject names) {
+		return explain(turn, biggest, names, null);
+	}
+
+	/**
+	 * As {@link #explain(Assistant.Turn, String, JSONObject)}, and when {@code expect} is given,
+	 * one successful {@code evidence_impact} call was about {@code expect.node} = {@code expect.state}
+	 * with exactly the findings of {@code expect.evidence}, so the biggest mover UnBBayes computed
+	 * for the task is the one the model was told about (review of #784).
+	 */
+	static String explain(Assistant.Turn turn, String biggest, JSONObject names, JSONObject expect) {
 		boolean called = false;
+		boolean right = expect == null;
+		List<String> used = new ArrayList<String>();
 		for (Assistant.Step step : turn.getSteps()) {
-			called |= "evidence_impact".equals(step.getTool()) && step.isOk();
+			if ("evidence_impact".equals(step.getTool()) && step.isOk()) {
+				called = true;
+				if (!right) {
+					right = impactAbout(step.getSummary(), expect);
+					used.add(step.getSummary());
+				}
+			}
 		}
 		if (!called) {
 			return "no evidence_impact call";
+		}
+		if (!right) {
+			return "evidence_impact was not about the task's evidence: " + used;
 		}
 		if (!turn.getUnsupportedNumbers().isEmpty()) {
 			return "unsupported numbers " + turn.getUnsupportedNumbers();
@@ -396,6 +424,29 @@ final class EvalGrader {
 			return "does not say which finding moved it most (expected " + biggest + ")";
 		}
 		return named.equals(biggest) ? null : "names " + named + " as the biggest mover, UnBBayes says " + biggest;
+	}
+
+	/**
+	 * True if an evidence_impact summary ("P(L = yes | S = yes, X = yes) = 0.6 ...") is about
+	 * {@code expect.node} = {@code expect.state} given exactly {@code expect.evidence}, ignoring
+	 * case and order.
+	 */
+	static boolean impactAbout(String summary, JSONObject expect) {
+		Matcher m = Pattern.compile("^P\\((.+?) = (.+?) \\| (.+?)\\) = ").matcher(summary == null ? "" : summary);
+		if (!m.find() || !m.group(1).equalsIgnoreCase(expect.getString("node"))
+				|| !m.group(2).equalsIgnoreCase(expect.getString("state"))) {
+			return false;
+		}
+		Set<String> given = new java.util.HashSet<String>();
+		for (String finding : m.group(3).split(", ")) {
+			given.add(finding.trim().toLowerCase(Locale.ROOT));
+		}
+		Set<String> wanted = new java.util.HashSet<String>();
+		JSONObject evidence = expect.getJSONObject("evidence");
+		for (String node : evidence.keySet()) {
+			wanted.add((node + " = " + evidence.getString(node)).toLowerCase(Locale.ROOT));
+		}
+		return given.equals(wanted);
 	}
 
 	/** Words that say a finding mattered most. */
@@ -415,6 +466,9 @@ final class EvalGrader {
 			while (cue.find()) {
 				for (String node : names.keySet()) {
 					for (int at : mentions(sentence, node, names.getJSONArray(node))) {
+						if (negated(sentence, at)) {
+							continue; // "smoking, not the X-ray, raised it most": not the X-ray
+						}
 						int distance = Math.abs(at - cue.start());
 						if (distance < bestDistance) {
 							bestDistance = distance;
@@ -428,6 +482,15 @@ final class EvalGrader {
 			}
 		}
 		return null;
+	}
+
+	/** "not", "rather than", "instead of", "unlike", "except", with an optional "the", just before a mention. */
+	private static final Pattern NEGATION = Pattern.compile(
+			"\\b(not|than|instead of|unlike|except|but not)\\s+(the\\s+|a\\s+|an\\s+)?$", Pattern.CASE_INSENSITIVE);
+
+	/** True if the mention at {@code at} is negated ("not the X-ray", "rather than smoking"). */
+	static boolean negated(String sentence, int at) {
+		return NEGATION.matcher(sentence.substring(Math.max(0, at - 24), at)).find();
 	}
 
 	/** Largest difference accepted between a table entry and the user's number (tables hold floats). */
@@ -462,6 +525,16 @@ final class EvalGrader {
 			problems.add("unsupported numbers " + unsupported);
 		}
 		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
+	 * For a fix task that gave numbers: null if the table has them, else "table of ...: row 1
+	 * (B=yes) is [0.500, 0.500], expected [0.600, 0.400]" (review of #774: swapped or uniform rows
+	 * used to pass).
+	 */
+	static String tableFailure(double[][] actual, double[][] expected, List<String> rowNames) {
+		String differs = tableDifference(actual, expected, rowNames);
+		return differs == null ? null : "table " + differs;
 	}
 
 	/** True if the two tables have the same shape and entries within {@link #TABLE_TOLERANCE}. */
