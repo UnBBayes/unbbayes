@@ -215,6 +215,7 @@ nav:
       - Strategy: design/strategy.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+      - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
