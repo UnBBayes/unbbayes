@@ -275,14 +275,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		getNext(st);
 		if (st.sval.equals("net")) {
-			this.loadNetHeader(st, net);
+			try {
+				this.loadNetHeader(st, net);
+			} catch (NumberFormatException e) {
+				throw new LoadException(ERROR_NET + " l." + st.lineno() + ": " + e.getMessage());
+			}
 		} else {
 			throw new LoadException(
 				ERROR_NET + resource.getString("LoadException"));
 		}
 
 		// start treating body
-		while (getNext(st) != StreamTokenizer.TT_EOF) {
+		while (getNextOrEof(st) != StreamTokenizer.TT_EOF) {
 			
 			// if declaration is "node" type, treat it
 			this.loadNodeDeclaration(st, net, networkBuilder);
@@ -382,7 +386,21 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		}
 	}
 
+	/**
+	 * Reads the next word or quoted string.
+	 * @throws LoadException if the stream ends, since the caller expects more content.
+	 */
 	protected int getNext(StreamTokenizer st) throws IOException {
+		int type = getNextOrEof(st);
+		if (type == StreamTokenizer.TT_EOF) {
+			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+					+ resource.getString("netUnexpectedEof"));
+		}
+		return type;
+	}
+
+	/** Same as {@link #getNext(StreamTokenizer)}, but returns {@link StreamTokenizer#TT_EOF} at the end of the stream. */
+	protected int getNextOrEof(StreamTokenizer st) throws IOException {
 		do {
 			st.nextToken();
 			if (st.ttype == StreamTokenizer.TT_EOL) {
@@ -886,6 +904,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			Edge auxArco;
 			while (!st.sval.startsWith("{")) {
 				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
+				if (auxNo2 == null || auxNode1 == null) {
+					throw new LoadException(ERROR_NET + " l." + st.lineno() + ": unknown node " + st.sval);
+				}
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
 					net.addEdge(auxArco);
