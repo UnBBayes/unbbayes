@@ -301,7 +301,7 @@ const messages: Record<Locale, Messages> = {
     arrangeHint: 'Align or distribute the selected nodes (select two or more)',
     arrangeStep: 'Arrange nodes',
     alignLeft: 'Align left',
-    alignCenter: 'Align centres',
+    alignCenter: 'Align centers',
     alignRight: 'Align right',
     alignTop: 'Align top',
     alignMiddle: 'Align middles',
