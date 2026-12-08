@@ -191,6 +191,7 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
+      - Assistant evaluation: developer/assistant-evaluation.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md

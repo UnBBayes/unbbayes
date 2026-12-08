@@ -53,8 +53,9 @@ public class McpServer {
 	private static final String INSTRUCTIONS = "UnBBayes builds and queries Bayesian networks with exact"
 			+ " inference. Use it whenever a question needs a probability: diagnosis, base rates, explaining away,"
 			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
-			+ " open_network, or build one: new_network, add_node, add_edge, set_cpt (ask the user for numbers you"
-			+ " do not have; never invent them), then query with evidence. describe_network shows what is there;"
+			+ " open_network, or build one: create_network builds a whole network in one call (or step by step:"
+			+ " new_network, add_node, add_edge, set_cpt). Ask the user for numbers you do not have; never invent"
+			+ " them. Then run check_network and query with evidence. describe_network shows what is there;"
 			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
 			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 
