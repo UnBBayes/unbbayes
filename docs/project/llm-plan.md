@@ -261,7 +261,7 @@ regressions show up.
 |---|---|---|---|
 | 1 | Who is the first user? | **Two first users, one per direction.** Inside UnBBayes: **learners** (students and self-learners). Inside LLMs: **LLM users** in chat and coding tools (ChatGPT, Claude, Claude Code) who may never open the GUI. Modelers and agent builders come later. | 2026-12-04 |
 | 2 | What first? | **Straight to an LLM tutor** inside UnBBayes; no LLM-free stage of guided tutorials first. How users get a model with the least friction is open (question 3, section 9.1). | 2026-12-04 |
-| 3 | Which providers, and how does a learner set one up? | A setup screen: Ollama if running, else a free Gemini key, else GitHub Models or a paid key. The MCP route stays in direction B and isn't offered here. | 2026-12-04 |
+| 3 | Which providers, and how does a learner set one up? | A setup screen: Ollama if running, else a free Gemini key, else a paid key (GitHub Models was in the first version; it was retired in July 2026 and removed in #658). The MCP route stays in direction B and isn't offered here. | 2026-12-04 |
 | 4 | A fine-tuned "UnBBayes model"? | **Ship a general model + UnBBayes docs first** if the evaluation shows it is good enough. Fine-tuning comes afterwards, as a learning project (Rommel wants hands-on fine-tuning experience) and to fill any measured gap, using approved tool traces and the tutorials as data. | 2026-12-04 |
 | 5 | The old built-in help | **Remove it in 4.23.0.** Help opens the docs site in the user's language; JavaHelp, its 57 pages and the library go. Topics only the old help covered get docs issues first. | 2026-12-04 |
 | 6 | What can Build mode build? | **Small Bayesian networks first** (textbook size: a handful of nodes, a few states each). MEBN models come later, once the build-from-text evaluation passes on small networks. | 2026-12-04 |
@@ -294,7 +294,7 @@ user's setup time, which varies:
 |---|---|---|---|
 | **Ollama, if running** | nothing (UnBBayes finds `localhost:11434`) | low | install and a ~2 GB model download; small models tutor less well |
 | **Free Gemini API key** | sign in with Google, copy a key (~2 min) | low | free-tier caps are set per project and shown only in AI Studio; free-tier data terms to check |
-| **GitHub Models** | use a GitHub token | low | free but rate-limited; meant for prototyping |
+| ~~**GitHub Models**~~ | ~~use a GitHub token~~ | — | retired by GitHub on 2026-07-30; removed in #658 |
 | **OpenRouter free models** | create an account, copy a key | low | 50 requests a day without a purchase, which is too few for a tutor |
 | **Any paid key** (Claude, OpenAI, …) | paste a key | low | paid by the user |
 | **Model inside the JVM** (Jlama, llama.cpp bindings) | nothing but a first-run download | high | slow on older laptops; weak small models |
