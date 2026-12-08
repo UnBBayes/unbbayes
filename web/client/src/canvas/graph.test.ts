@@ -1,5 +1,18 @@
 import type { NetworkDoc } from '../protocol/types';
-import { asOne, deleteOps, edgeId, freeName, moveOps, toFlowEdges, toFlowNodes, wouldCycle, type BeliefFlowNode } from './graph';
+import {
+  asOne,
+  clearAllOp,
+  deleteOps,
+  edgeId,
+  evidenceOp,
+  freeName,
+  moveOps,
+  stateMarks,
+  toFlowEdges,
+  toFlowNodes,
+  wouldCycle,
+  type BeliefFlowNode,
+} from './graph';
 
 const table = { rows: [], defaultTable: true };
 
@@ -127,5 +140,44 @@ describe('ops', () => {
 
   it('names an edge by its ends', () => {
     expect(edgeId({ from: 'A', to: 'B' })).toBe('A->B');
+  });
+});
+
+describe('evidence', () => {
+  it('observes a clicked state, replacing another finding on the node', () => {
+    expect(evidenceOp(garden, 'WetGrass', 'no')).toEqual({ action: 'set_evidence', args: { evidence: { WetGrass: 'no' } } });
+    expect(evidenceOp(garden, 'Rain', 'no')).toEqual({ action: 'set_evidence', args: { evidence: { Rain: 'no' } } });
+  });
+
+  it('clears the node when its observed state is clicked again', () => {
+    expect(evidenceOp(garden, 'Rain', 'yes')).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+  });
+
+  it('observes a ruled-out state or a node with soft evidence instead of clearing it', () => {
+    const doc = { ...garden, evidence: { Rain: { not: 'yes' }, WetGrass: { likelihood: [0.8, 0.2] } } };
+    expect(evidenceOp(doc, 'Rain', 'yes')).toEqual({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } });
+    expect(evidenceOp(doc, 'WetGrass', 'yes')).toEqual({ action: 'set_evidence', args: { evidence: { WetGrass: 'yes' } } });
+  });
+
+  it('sends nothing for an unknown node or state, or a utility node', () => {
+    const doc = {
+      ...garden,
+      nodes: [...garden.nodes, { name: 'Cost', type: 'utility', states: ['u'], parents: [], children: [], x: 0, y: 0 }],
+    };
+    expect(evidenceOp(doc, 'Nope', 'yes')).toBeNull();
+    expect(evidenceOp(doc, 'Rain', 'maybe')).toBeNull();
+    expect(evidenceOp(doc, 'Cost', 'u')).toBeNull();
+  });
+
+  it('clears all evidence in one op, and sends nothing when there is none', () => {
+    expect(clearAllOp(garden)).toEqual({ action: 'clear_evidence', args: {} });
+    expect(clearAllOp({ ...garden, evidence: {} })).toBeNull();
+  });
+
+  it('marks the observed state, a ruled-out state, and nothing for soft evidence', () => {
+    expect(stateMarks(['yes', 'no'], 'no')).toEqual([null, 'observed']);
+    expect(stateMarks(['yes', 'no'], { not: 'yes' })).toEqual(['ruledOut', null]);
+    expect(stateMarks(['yes', 'no'], { likelihood: [0.5, 0.5] })).toEqual([null, null]);
+    expect(stateMarks(['yes', 'no'], null)).toEqual([null, null]);
   });
 });

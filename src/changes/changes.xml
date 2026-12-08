@@ -8,6 +8,15 @@
 	</properties>
 	<body>
 	
+		<release version="4.38.66" date="unreleased" description="Bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="245">
+				The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network". (245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="242">
+				Menus that plug-ins add for their own categories came after Help; Help is now always the last menu. (242)
+			</action>
+		</release>
+
 		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
