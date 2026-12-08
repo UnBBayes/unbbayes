@@ -947,7 +947,6 @@ public class NetworkSession {
 		return Math.round(value * 1e6) / 1e6;
 	}
 
-	/** The exception's message, or its class name. */
 	/**
 	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
 	 * needs a directed path through every decision, and otherwise fails with a message in the
@@ -977,6 +976,10 @@ public class NetworkSession {
 		}
 	}
 
+	/**
+	 * The exception's message, or its class name; a wrapper whose message is only its cause's
+	 * toString() gives the cause's message instead.
+	 */
 	static String describe(Throwable e) {
 		// a wrapper whose message is just its cause (new RuntimeException(cause)) says nothing more
 		Throwable t = e;

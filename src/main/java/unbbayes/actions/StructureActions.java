@@ -211,7 +211,7 @@ public final class StructureActions {
 			}
 			if (!"decision".equals(type)) {
 				// the table's first variable is the node itself
-				PotentialTable table = (PotentialTable) ((unbbayes.prs.bn.IRandomVariable) node).getProbabilityFunction();
+				PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
 				table.addVariable(node);
 			}
 			double[] position = position(net, args);
@@ -372,14 +372,12 @@ public final class StructureActions {
 			NodeEdit.State before = NodeEdit.capture(net, node);
 			// add or drop states at the end, as the editor's + and - buttons do, so the
 			// tables resize the same way; then rename in place
-			List<Object[]> detached = detachFromChildTables(node, old.size() != states.size());
 			while (node.getStatesSize() > states.size()) {
 				node.removeLastState();
 			}
 			while (node.getStatesSize() < states.size()) {
 				node.appendState(states.get(node.getStatesSize()));
 			}
-			reattach(detached);
 			for (int i = 0; i < states.size(); i++) {
 				node.setStateAt(states.get(i), i);
 			}
@@ -390,7 +388,12 @@ public final class StructureActions {
 				owners.addAll(node.getChildren());
 				for (Node owner : owners) {
 					if (hasTable(owner)) {
-						new CptLayout(owner).repairRows();
+						CptLayout layout = new CptLayout(owner);
+						if (layout.isUtility()) {
+							layout.setUniform(); // the resized cells are copies: start again from 0
+						} else {
+							layout.repairRows();
+						}
 						session.markDefaultTable(owner);
 						review.add(owner.getName());
 					}
@@ -405,52 +408,6 @@ public final class StructureActions {
 			return ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
 					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
-		}
-	}
-
-	/**
-	 * A chance node resizes its children's tables itself when it gains or loses a state; a
-	 * decision node does not (#908). For a decision, takes it and the variables after it out of
-	 * each child's table, to be put back by {@link #reattach(List)} once the states have changed,
-	 * as ProbabilisticNode does for itself. The values are lost: the tables are repaired and
-	 * flagged as defaults afterwards anyway.
-	 *
-	 * @return for each child table, the table and the variables taken out, in order
-	 */
-	private static List<Object[]> detachFromChildTables(Node node, boolean resizing) {
-		List<Object[]> ret = new ArrayList<Object[]>();
-		if (!resizing || node instanceof ProbabilisticNode) {
-			return ret;
-		}
-		for (Node child : node.getChildren()) {
-			if (!hasTable(child)) {
-				continue;
-			}
-			PotentialTable table = (PotentialTable) ((IRandomVariable) child).getProbabilityFunction();
-			int index = table.indexOfVariable(node);
-			if (index < 0) {
-				continue;
-			}
-			List<Node> removed = new ArrayList<Node>();
-			for (int i = index; i < table.getVariablesSize(); i++) {
-				removed.add((Node) table.getVariableAt(i));
-			}
-			for (int i = removed.size() - 1; i >= 0; i--) {
-				table.removeVariable(removed.get(i), true);
-			}
-			ret.add(new Object[] { table, removed });
-		}
-		return ret;
-	}
-
-	/** Puts back what {@link #detachFromChildTables(Node, boolean)} took out. */
-	@SuppressWarnings("unchecked")
-	private static void reattach(List<Object[]> detached) {
-		for (Object[] entry : detached) {
-			PotentialTable table = (PotentialTable) entry[0];
-			for (Node variable : (List<Node>) entry[1]) {
-				table.addVariable(variable);
-			}
 		}
 	}
 

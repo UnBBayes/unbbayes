@@ -1,5 +1,6 @@
 package unbbayes.actions;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -145,6 +146,91 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertTrue(error.getHint(), error.getHint().contains("informational arc"));
 		ok("add_edge", "{'from': 'A', 'to': 'B'}");
 		ok("expected_utilities", null);
+	}
+
+	/** The size of a node's table: the product of the state counts when it is in step. */
+	private int tableSize(String node) {
+		return ((unbbayes.prs.bn.PotentialTable) ((unbbayes.prs.bn.IRandomVariable) session.getNetwork().getNode(node))
+				.getProbabilityFunction()).tableSize();
+	}
+
+	private double[] utilities(String node) {
+		JSONArray rows = ok("get_cpt", "{'node': '" + node + "'}").getJSONArray("rows");
+		double[] ret = new double[rows.length()];
+		for (int i = 0; i < ret.length; i++) {
+			ret[i] = rows.getJSONObject(i).getJSONArray("probabilities").getDouble(0);
+		}
+		return ret;
+	}
+
+	/**
+	 * Undo and redo of a decision's options, one step at a time (#954 review): the tables of its
+	 * utility child and of a chance child that has it as a middle parent are resized with it and
+	 * get their values back, and the expected utilities stay right.
+	 */
+	@Test
+	public void undoAndRedoOfDecisionOptions() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'B', 'states': ['b1', 'b2']}");
+		ok("add_node", "{'name': 'D', 'type': 'decision', 'states': ['go', 'stay']}");
+		ok("add_node", "{'name': 'A', 'states': ['a1', 'a2']}");
+		ok("add_node", "{'name': 'C', 'states': ['c1', 'c2']}");
+		ok("add_node", "{'name': 'U', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'B', 'to': 'C'}");
+		ok("add_edge", "{'from': 'D', 'to': 'C'}");
+		ok("add_edge", "{'from': 'A', 'to': 'C'}");
+		ok("add_edge", "{'from': 'D', 'to': 'U'}");
+		ok("set_cpt", "{'node': 'U', 'probabilities': [5, 7]}");
+		ok("set_cpt", "{'node': 'C', 'probabilities': [[0.1, 0.9], [0.2, 0.8], [0.3, 0.7], [0.4, 0.6],"
+				+ " [0.5, 0.5], [0.6, 0.4], [0.7, 0.3], [0.8, 0.2]]}");
+		String cBefore = ok("get_cpt", "{'node': 'C'}").getJSONArray("rows").toString();
+		assertEquals("stay", decisionBest("D"));
+
+		// add an option: both tables grow; the utility rows start again from 0
+		ok("set_states", "{'name': 'D', 'states': ['go', 'stay', 'wait']}");
+		assertEquals(3, tableSize("U"));
+		assertEquals(2 * 3 * 2 * 2, tableSize("C"));
+		assertEquals(12, ok("get_cpt", "{'node': 'C'}").getJSONArray("rows").length());
+		assertArrayEquals(new double[] { 0, 0, 0 }, utilities("U"), 0);
+		ok("expected_utilities", null);
+
+		// one undo: sizes and values back
+		ok("undo", null);
+		assertEquals(2, tableSize("U"));
+		assertEquals(2 * 2 * 2 * 2, tableSize("C"));
+		assertArrayEquals(new double[] { 5, 7 }, utilities("U"), 1e-6);
+		assertEquals(cBefore, ok("get_cpt", "{'node': 'C'}").getJSONArray("rows").toString());
+		assertEquals("stay", decisionBest("D"));
+
+		// one redo: the three options again
+		ok("redo", null);
+		assertEquals(3, tableSize("U"));
+		assertEquals(24, tableSize("C"));
+		ok("set_cpt", "{'node': 'U', 'probabilities': [1, 2, 3]}");
+		assertEquals("wait", decisionBest("D"));
+
+		// remove an option, then undo it
+		ok("set_states", "{'name': 'D', 'states': ['go', 'stay']}");
+		assertEquals(2, tableSize("U"));
+		ok("expected_utilities", null);
+		ok("undo", null);
+		assertEquals(3, tableSize("U"));
+		assertArrayEquals(new double[] { 1, 2, 3 }, utilities("U"), 1e-6);
+		assertEquals("wait", decisionBest("D"));
+		ok("redo", null);
+		assertEquals(2, tableSize("U"));
+		ok("get_cpt", "{'node': 'C'}");
+		ok("expected_utilities", null);
+	}
+
+	private String decisionBest(String decision) {
+		JSONArray decisions = ok("expected_utilities", null).getJSONArray("decisions");
+		for (int i = 0; i < decisions.length(); i++) {
+			if (decisions.getJSONObject(i).getString("node").equals(decision)) {
+				return decisions.getJSONObject(i).getString("best");
+			}
+		}
+		throw new AssertionError(decision);
 	}
 
 	/** Undo takes back a utility node, its arcs and its table. */
