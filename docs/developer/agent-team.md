@@ -102,7 +102,7 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| — | none at the moment (the MarkovEngine and canvas zoom flakes were fixed in #703, #707, #824, #462 and #591) | — |
+| MarkovEngine | `testUnderflows` (sum tolerance 0.0001 sits inside the float error) and `testExportImport2000Vars` (clock seed; lossy export, #842) are flaky; the test changes wait for a decision in their own PR | #703, #707 |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 
