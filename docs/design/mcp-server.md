@@ -1,6 +1,6 @@
 # The UnBBayes MCP server: why it is useful, and how it grows
 
-**Status:** Approved by Rommel (2026-12-06) · **Issue:** #730 · **Updated:** 2026-12-05
+**Status:** Approved by Rommel (2026-12-06) · **Issue:** #730 · **Updated:** 2026-12-07 (§5 results, #742)
 
 Builds on what exists: the stdio server in `mcp/` (#139, #186, #487), the
 [action layer](../developer/action-layer.md) behind it, the Claude Desktop extension (#679),
@@ -11,25 +11,30 @@ and the HTTP transport (#724). The full literature review is on its own page,
 ## Executive summary
 
 **Can an LLM use UnBBayes to build the right Bayesian network on the fly, and do it well
-today?** Partly, and the evidence says where.
+today?** Partly, and the evidence says where. Every Claude result below held over three runs, on
+ten networks (#742); §5.7 ranks the claims by the strength of the evidence.
 
 - **Structure: yes.** Given only variable names and one-line descriptions, Claude Sonnet 5.5
-  drew graphs within 0–3 arcs of the truth on networks of 8 to 37 nodes, far better than
-  UnBBayes's own structure learning even with 10,000 rows (§5.2).
-- **Numbers from the model's knowledge: only where common sense pins them.** On a famous network
-  it is perfect because it remembers it; redraw the numbers and it still answers from memory
-  (error 0.26). Exact inference does not fix wrong inputs.
-- **Hybrid works well today.** The model's structure plus data for the numbers reaches the
-  true-structure ceiling from about 1,000 rows, on every network tested. With data spread over
-  "business tables" and a read-only SQL tool, the agent built better networks than its knowledge
-  alone on two of three networks, with 5–10 queries.
-- **When is calling the tool better than computing directly?** Not for one small textbook
-  question to a frontier model: Sonnet and Haiku computed every given network correctly on
-  their own, up to 50 nodes. The tool wins clearly with **local models**: gpt-oss:20b and
-  qwen3:8b got 25–45% right alone and 95–100% with UnBBayes. It also wins when the network must
-  come from data, when there are many questions on one model (2.5–4 times cheaper and 3–5 times
-  faster per question), and when the result must be saved, audited and traced to its sources
-  (§5.4).
+  drew graphs within 0–8 arcs of the truth on ten networks of 8 to 37 nodes, in every run,
+  including two networks written for this evaluation. UnBBayes's own structure learning was 9–67
+  arcs off even with 10,000 rows (§5.2). Haiku's graphs are weaker.
+- **Numbers from the model's knowledge: only where common sense pins them.** On Asia it is exact
+  because it remembers it. Redraw every table at random (four "perturbed twins") and both Claude
+  models are off by 0.25–0.38, whether they answer in text or build a network. Exact inference
+  does not fix wrong inputs.
+- **Hybrid works well today.** The model's structure plus data for the numbers comes within 0.01
+  of the true-structure ceiling from 1,000 rows on 7 of 10 networks, and never worse than 0.04.
+  With data spread over "business tables" and a read-only SQL tool, Sonnet's networks beat its
+  knowledge alone on all 7 networks tested (Haiku on 6). The earlier exception, Ads, was
+  run-to-run variance; the arcs the agent loses there follow the layout of the tables (§5.2).
+- **When is calling the tool better than computing directly?** Not for one textbook question to
+  a frontier model: Sonnet got all 180 given-network questions right on its own, up to 50 nodes,
+  and Haiku 178. The tool wins clearly with **local models**: gpt-oss:20b and qwen3:8b got 25–45%
+  right alone and 95–100% with UnBBayes. For Claude it is 2–4 times cheaper and faster per
+  question. Over a long what-if conversation it keeps the answers coherent where a mid-size model
+  drifts (Haiku: 2 of 6 conversations coherent alone, 6 of 6 with the tool; Sonnet was coherent
+  either way, §5.3). And it wins when the network must come from data, or be saved, audited and
+  traced to its sources (§5.5).
 
 So the server's value is **building networks from knowledge plus messy data, with every number
 traceable**, more than doing arithmetic the model could do. The next work follows from that
@@ -50,8 +55,9 @@ OpenAI's **Secure MCP Tunnel**: its client runs on the user's machine and starts
 with no public address (where the workspace offers it). Otherwise `--http` behind a tunnel, or a
 hosted server later (#715).
 
-**Caveats:** small samples (one run per cell), synthetic data, and the build experiment mostly
-with one frontier model (#742).
+**Caveats:** small samples (8–20 questions per cell; three runs per Claude cell, one per local
+model), synthetic data, messy tables of our own design, and data-only baselines limited to
+UnBBayes's learners (#742).
 
 ## 1. Problem
 
@@ -332,13 +338,15 @@ The harness is in [`mcp/eval/`](../../mcp/eval/README.md): `EvalKit.java` (sampl
 queries, learning, SHD, through UnBBayes itself), `run_eval.py` (the model arms, standard library
 only) and `report.py`. Every number below is in `mcp/eval/results/*.jsonl` and
 [`summary.md`](../../mcp/eval/results/summary.md), and rerunning the commands in the README
-reproduces them (sampling seeds are fixed; model answers vary a little from run to run).
+reproduces the tasks exactly (networks, queries and data are seeded; model answers vary from run
+to run).
 
-**Models.** Claude Sonnet 5.5 through Claude Code (`claude -p`, no built-in tools, no settings,
-only the MCP servers named per arm), and two local models through Ollama (gpt-oss:20b, qwen3:8b;
-temperature 0, 32k context), and Claude Haiku (the `haiku` alias). All runs are complete: 20
-questions per arm on networks from 2 to 50 nodes (two random networks of 35 and 50 nodes were
-added to the five below).
+**Models and runs.** Claude Sonnet 5.5 and Claude Haiku through Claude Code (`claude -p`, no
+built-in tools, no settings, only the MCP servers named per arm), and two local models through
+Ollama (gpt-oss:20b, qwen3:8b; temperature 0, fixed seed, 32k context, at most 12,000 output
+tokens per reply). `claude -p` has no temperature setting, so **every Claude cell ran three
+times**; tables give the mean and, where it matters, the range over the three runs. The local
+models ran once, since temperature 0 gives the same answer again.
 
 ### 5.1 Experiment 1: computing on a given network
 
@@ -346,16 +354,17 @@ The model gets the full network (structure and every CPT, as text) and one quest
 evidence. Three arms: **direct** (answer in text), **code** (write Python, which the harness
 runs, one repair round), **tool** (the UnBBayes MCP server with the network already open).
 Correct means every state within 0.01 of UnBBayes's exact posterior. Networks: the disease
-example (2 nodes), Asia (8), random networks of 10, 20, 35 and 50 nodes, Alarm (37).
+example (2 nodes), Asia (8), random networks of 10, 20, 35 and 50 nodes, Alarm (37); 20
+questions per run.
 
 | Model | Arm | Correct | Mean error | Seconds | Tool calls | Cost (USD) |
 |---|---|---|---|---|---|---|
-| Sonnet 5.5 | direct | 20/20 | 0.000 | 21.2 | 0 | 0.057 |
-| Sonnet 5.5 | code | 20/20 | 0.000 | 16.9 | 0 | 0.053 |
-| Sonnet 5.5 | tool | 20/20 | 0.000 | 6.7 | 2.0 | 0.023 |
-| Haiku | direct | 20/20 | 0.000 | 34.4 | 0 | 0.0057 |
-| Haiku | code | 20/20 | 0.000 | 53.2 | 0 | 0.0088 |
-| Haiku | tool | 20/20 | 0.000 | 6.7 | 2.1 | 0.0014 |
+| Sonnet 5.5 | direct | 60/60 | 0.000 | 18.8 | 0 | 0.050 |
+| Sonnet 5.5 | code | 60/60 | 0.000 | 16.4 | 0 | 0.047 |
+| Sonnet 5.5 | tool | 60/60 | 0.000 | 9.2 | 2.0 | 0.023 |
+| Haiku | direct | 58/60 | 0.019 | 36.8 | 0 | 0.0055 |
+| Haiku | code | 60/60 | 0.000 | 52.3 | 0 | 0.0081 |
+| Haiku | tool | 60/60 | 0.000 | 8.1 | 2.0 | 0.0013 |
 | gpt-oss:20b (local) | direct | 9/20 | 0.426 | 133 | 0 | local |
 | gpt-oss:20b (local) | code | 9/20 | 0.411 | 224 | 0 | local |
 | gpt-oss:20b (local) | tool | **19/20** | 0.022 | 14 | 2.2 | local |
@@ -363,15 +372,22 @@ example (2 nodes), Asia (8), random networks of 10, 20, 35 and 50 nodes, Alarm (
 | qwen3:8b (local) | code | 5/20 | 0.750 | 327 | 0 | local |
 | qwen3:8b (local) | tool | **20/20** | 0.000 | 27 | 4.6 | local |
 
+Claude: three runs of 20 questions; local models: one run. Seconds are per question, with four
+Claude runs going at a time.
+
 What this says:
 
 - **A frontier model computes small and medium networks correctly on its own**, in text or in
-  code, up to 50 nodes (Sonnet and Haiku alike). On accuracy alone the tool adds nothing here. That is the honest
-  headline, and it matches the literature only partly: BLInD and QUITE found large drops with
-  network size, but on older models.
-- **The tool is cheaper and faster**: with Sonnet 2.5 times cheaper and 3 times faster per
-  question, with Haiku 4 times cheaper and 5 times faster, because the model writes a query
-  instead of a page of arithmetic (about 300 output tokens against 2,500–8,000). Its input is larger (31k tokens, mostly the tool definitions, which are cached).
+  code, up to 50 nodes. Sonnet got all 180 answers right across the three arms and three runs.
+  Haiku missed 2 of 60 in text: one answer was off by 0.11 (an Asia query), and one was right but
+  written in LaTeX, so it did not parse. On accuracy alone the tool adds little for these
+  models. This matches the literature only partly: BLInD and QUITE found large drops with network
+  size, but on older models.
+- **The tool is cheaper and faster, and the gap is stable across runs**: with Sonnet about 2
+  times cheaper and 2 times faster per question, with Haiku 4 times cheaper and 4.5 times faster,
+  because the model writes a query instead of a page of arithmetic (about 300 output tokens
+  against 2,000–14,000). Its input is larger (33–36k tokens, mostly the tool definitions, which
+  are cached). The first run alone suggested 3 times faster for Sonnet; with three runs it is 2.
 - **Small local models are where accuracy differs, by a wide margin.** On their own, gpt-oss:20b
   and qwen3:8b got 25–45% of the questions right; with the tool, 95–100%, and 5–20 times faster.
   Writing code did not help them (worse for qwen3). gpt-oss:20b's one tool failure was not a wrong
@@ -403,64 +419,140 @@ Arms:
 Networks:
 
 - **Asia** (8 nodes) and **Alarm** (37), as famous as networks get, so likely memorized;
-- **Asia-perturbed**: Asia's graph and names with every CPT redrawn (seed 7), so memory is now
-  wrong;
-- **Ads** (11 nodes): a new synthetic network (§2, scenario A) that no model has seen.
+- **Child** (20 nodes, 25 arcs) and **Insurance** (27 nodes, 52 arcs) from the bnlearn
+  repository: less famous, but public;
+- **Ads** (11 nodes, §2 scenario A) and **Incident** (13 nodes: an online store's on-call engineer
+  is paged), two synthetic networks written for this evaluation that no model has seen;
+- **perturbed twins** of Asia, Child, Insurance and Incident: the same graph, names and
+  descriptions, with every table redrawn at random, so no model can know the numbers.
 
-Mean error (lower is better; the full table with SHD, precision and recall is in `summary.md`):
+Mean error for Sonnet, mean of three runs (lower is better; Haiku and every column per run are in
+`summary.md`):
 
-| Arm | Asia | Asia-perturbed | Alarm | Ads |
-|---|---|---|---|---|
-| direct (text) | 0.000 | 0.263 | 0.082 | 0.045 |
-| knowledge | 0.000 | 0.262 | 0.039 | 0.032 |
-| messy-data (SQL) | – | 0.041 | **0.022** | 0.080 |
-| data, best learner, 100 rows | 0.140 | 0.057 | 0.061 | 0.088 |
-| data, best learner, 1,000 rows | 0.041 | 0.010 | 0.039 | 0.016 |
-| data, best learner, 10,000 rows | 0.007 | 0.004 | 0.015 | 0.001 |
-| hybrid-fit, 100 rows | 0.036 | 0.092 | 0.053 | 0.023 |
-| hybrid-fit, 1,000 rows | 0.013 | 0.011 | 0.024 | 0.009 |
-| hybrid-fit, 10,000 rows | 0.003 | 0.003 | 0.008 | 0.003 |
-| true structure, CPTs learned, 1,000 rows | 0.014 | 0.008 | 0.024 | 0.008 |
+| Network | Direct | Knowledge | Messy (SQL) | Hybrid, 100 rows | Data only, 100 | Hybrid, 1,000 | Data only, 1,000 | True structure, 1,000 | Knowledge SHD (true arcs) |
+|---|---|---|---|---|---|---|---|---|---|
+| Asia | 0.000 | 0.000 | – | 0.036 | 0.140 | 0.013 | 0.041 | 0.014 | 0 (8) |
+| Asia, perturbed | 0.262 | 0.262 | 0.019 | 0.092 | 0.057 | 0.011 | 0.010 | 0.008 | 0 |
+| Child | 0.118 | 0.056 | – | 0.050 | 0.148 | 0.018 | 0.021 | 0.018 | 0 (25) |
+| Child, perturbed | 0.249 | 0.248 | 0.024 | 0.081 | 0.069 | 0.026 | 0.025 | 0.023 | 0 |
+| Insurance | 0.155 | 0.132 | – | 0.088 | 0.136 | 0.038 | 0.081 | 0.028 | 4.7 (52) |
+| Insurance, perturbed | 0.326 | 0.332 | 0.030 | 0.128 | 0.053 | 0.036 | 0.017 | 0.020 | 4.0 |
+| Alarm | 0.101 | 0.057 | 0.016 | 0.047 | 0.061 | 0.020 | 0.039 | 0.024 | 1.7 (46) |
+| Ads | 0.056 | 0.054 | 0.046 | 0.040 | 0.088 | 0.018 | 0.016 | 0.008 | 5.7 (13) |
+| Incident | 0.086 | 0.090 | 0.035 | 0.054 | 0.060 | 0.020 | 0.021 | 0.023 | 3.0 (17) |
+| Incident, perturbed | 0.392 | 0.381 | 0.099 | 0.086 | 0.057 | 0.025 | 0.013 | 0.013 | 3.0 |
 
-Structure (SHD; 0 is perfect): the model's own graphs scored 0 (Asia, Asia-perturbed), 2 (Alarm,
-46 arcs) and 3 (Ads). Learning from data alone scored 5–16 on Asia, 47–100 on Alarm and 10–15 on
-Ads, even at 10,000 rows.
+"Data only" is the better of K2 (random column order, mean of three orders) and hill climbing,
+picked after the fact, which flatters it. Messy data was not run on the famous originals whose
+perturbed twin is the test (their numbers could come from memory). For structure, UnBBayes's
+learners with 10,000 rows scored SHD 9–26 on Child, 36–58 on Insurance, 47–67 on Alarm, 10–15 on
+Ads and 20–28 on Incident.
 
 What this says:
 
-1. **Memorization is real, and it hides the problem.** On Asia every arm is perfect. Redraw the
-   numbers and the same model, given the same names, still answers from memory: error 0.26, the
-   same in text and as a network. A famous network tells us nothing about building "whatever
-   network the person needs".
-2. **The model is good at structure, poor at numbers it cannot know.** Its graphs beat
-   UnBBayes's structure learning by a wide margin at every data size. Its CPTs are fine where
-   common sense pins them (Ads, 0.03) and wrong where they are arbitrary (Asia-perturbed).
-3. **Hybrid is the robust choice.** The model's structure plus the data's numbers is at or near
-   the true-structure ceiling from 1,000 rows on, on every network, memorized or not. At 100 rows
-   it helps when the prior is roughly right (Ads, Asia) and hurts when it is wrong
-   (Asia-perturbed, 0.092 against 0.057 for data alone): the prior weight should come from the
-   model's stated confidence, not a constant.
-4. **Messy data works when the tables cover what the network needs.** On Alarm and
-   Asia-perturbed the agent found the counts it needed through SQL and beat its own knowledge
-   (0.022 against 0.039; 0.041 against 0.262), with 5–10 queries. On Ads it did worse than its
-   knowledge (0.080 against 0.032): its graph lost three true arcs that its knowledge-only graph
-   had (SHD 6 against 3), and we have not yet traced why (one run; see §5.5). The gain depends on the data; the provenance
-   tools of §4 would at least show which numbers came from where.
-5. **UnBBayes's structure learning is the weak part.** K2 depends on a good variable order and
+1. **The model is good at structure, and this holds across runs.** Sonnet's graphs were within
+   0–6 arcs of the truth on every network, with little spread over three runs (0 on Child's 25
+   arcs every time, 4–5 of Insurance's 52, 1–2 of Alarm's 46, 3 on Incident, 3–8 on Ads).
+   UnBBayes's own structure learning with 10,000 rows scored 9–67 on the same networks. Child,
+   Insurance and Alarm are public, so their graphs may be partly recalled, but Incident and Ads are
+   new and still came out within 3–8 arcs. Haiku is clearly weaker and less stable (SHD 0–13 on Child,
+   12–20 on Insurance, 1–3 on Incident).
+2. **Numbers from the model are only as good as common sense.** On all four perturbed twins the
+   knowledge error is 0.25–0.38 for both Claude models, the same as answering in text. The gap
+   also appears on Incident, which no model has seen (0.09 on the original, 0.38 on its twin),
+   so the twins measure "numbers that defy common sense" as much as memorization. Memorization
+   proper is clear only on Asia (exactly right). Exact inference does not fix wrong inputs.
+3. **Hybrid is the robust choice, provided the graph is good.** With Sonnet's graph, 1,000 rows
+   reach within 0.01 of the true-structure ceiling on 7 of 10 networks (the others: Ads 0.018,
+   Incident-perturbed 0.025 and Insurance-perturbed 0.036, against 0.008–0.020). Hybrid clearly
+   beats data alone where structure learning struggles (Asia, Insurance, Alarm: 0.013–0.038
+   against 0.039–0.081) and ties it elsewhere. At 100 rows the fixed prior weight helps on all six
+   networks whose numbers follow common sense and hurts on all four twins (0.08–0.13 against
+   0.05–0.07 for data alone): the prior weight should come from the model's stated confidence, not
+   a constant. And the graph must be right: with Haiku's Insurance graph (SHD 15), hybrid stalls
+   at 0.050 even with 10,000 rows, against a ceiling of 0.010.
+4. **Messy data beats knowledge, on average.** Sonnet's network from the SQL tables beat its
+   knowledge-only network on all 7 networks where the arm ran, by a wide margin on the twins
+   (0.02–0.10 against 0.25–0.38). Haiku's did on 6 of 7 (not on Ads).
+5. **The Ads anomaly was mostly run-to-run variance, and the arcs it lost are explained.** The
+   first run (messy 0.080 against knowledge 0.032) did not repeat: over three runs Sonnet's
+   messy network averaged 0.046 (0.021–0.080) and its knowledge network 0.054 (0.032–0.069). For
+   Sonnet, Ads has the largest run-to-run spread of any network. The arcs the agent drops are systematic,
+   though, and the stored queries and arcs show why: **the agent lets the table layout shape the
+   graph where the data is thin.** In Ads, TrueCTR, ReportedCTR, Revenue and TrackingBug are not
+   in the case records; each appears only in one pair-count table, and TrackingBug's partner
+   there (Impressions) is not even its neighbour. So TrueCTR gets only the parent its pair shows
+   (CreativeFatigue): `DemandDrop → TrueCTR` was lost in every Sonnet and Haiku run. For
+   ReportedConversions, whose true causes TrueCTR and TrackingBug cannot be cross-tabulated with
+   it, Haiku substituted observed root causes as parents, and Sonnet (in its knowledge graphs too)
+   routed conversions through Revenue. Across all Claude messy runs, 82% of the missed true arcs
+   (160 of 194) touch a variable that is not in the case records, against 60% of true arcs overall.
+   A provenance-aware `create_network` (#734, #735) should flag "this family was never observed
+   together" instead of letting the table shape decide silently.
+6. **UnBBayes's structure learning is the weak part.** K2 depends on a good variable order and
    hill climbing over-fits small samples. This is why the learning audit (§6.9) puts
-   constraint-aware learning first.
-6. **Coherence was not a problem for this model.** Asked P(x), P(y), P(x|y) and P(y|x) in one
-   reply, Sonnet's answers broke Bayes' rule by at most 0.5% (relative). The network's guarantee
-   of coherence matters more over a long conversation with many what-ifs, and for weaker models;
-   this experiment does not show it.
+   constraint-aware learning first. One more defect turned up: the Learning plug-in's data
+   reader splits a value that starts with a digit (`5to12` becomes `5` and `to12`), so K2 fails on
+   Child's original state names; the harness renames them.
 
-**Local models building networks.** On Ads, the local models drew weaker graphs than Sonnet
-(SHD 7–10 against 3) and their tables were further off (knowledge error 0.08–0.20). Their messy
-SQL runs were poor (0.23–0.27). But their variable order was good: K2 with their order reached
-0.018 at 1,000 rows and 0.001 at 10,000, the same as with Sonnet's order. So for small models the
-useful division of labour is narrower: the model orders the variables, UnBBayes learns the rest.
+**Local models building networks.** Neither local model could write a network of 20 or more
+nodes in one reply: every knowledge run on Child, Insurance and Alarm (and their twins) hit the
+12,000-token output cap before the JSON closed, and qwen3:8b also returned no usable network for
+Incident. On the small networks their graphs were weaker than Claude's (SHD 6–13 on Asia and its
+twin, 7–10 on Ads, 12 on Incident) and their numbers further off (knowledge error 0.08–0.29).
+With the SQL tables gpt-oss:20b did well on the twins (0.030–0.097 on Asia-, Insurance- and
+Incident-perturbed) and badly on Ads and Incident (0.19–0.23); qwen3's messy runs were 0.21–0.27,
+or failed. Their variable order stays useful: K2 in their order matched Sonnet's on Ads. So for
+small models the division of labour is narrower: build the network a piece at a time through
+the tools (#734) rather than in one long reply, and let UnBBayes learn the numbers.
 
-### 5.3 The medical demo
+### 5.3 Experiment 3: one long what-if conversation
+
+Four answers in one reply hardly test coherence. Asked P(x), P(y), P(x|y) and P(y|x) in one
+reply, Sonnet broke Bayes' rule by at most 2.6% (relative) on any network, Haiku by up to 15%
+(Alarm), gpt-oss:20b by up to 89% (Child). The stronger test is a conversation: one situation, then
+twelve what-if questions in turn ("suppose we also know ...; what is the probability that ...?").
+Five identities link the answers and hold in any single joint distribution: total probability
+over two findings, Bayes' rule, total probability given a finding, and the first question asked
+again at the end. Two situations: Ads (reported conversions dropped; is it a tracking bug?) and
+Incident (the pager fired; is it a release bug?). Two settings: **given** (the network is in the
+prompt, or open in UnBBayes for the tool arm) and **knowledge** (only the variables; without the
+tool the model answers from judgment, with it the model may build a network in UnBBayes first).
+Claude runs in one Claude Code process per conversation, so the MCP server and its network live
+across turns, as in a chat app. A run is **coherent** when all five identities hold within 0.02.
+
+| Model | Setting | Arm | Ads: coherent runs | Ads: worst residual | Ads: error | Incident: coherent runs | Incident: worst residual | Incident: error |
+|---|---|---|---|---|---|---|---|---|
+| Sonnet 5.5 | given | direct | 3/3 | 0.000 | 0.000 | 3/3 | 0.000 | 0.000 |
+| Sonnet 5.5 | given | tool | 3/3 | 0.000 | 0.000 | 3/3 | 0.000 | 0.000 |
+| Sonnet 5.5 | knowledge | direct | 3/3 | 0.004 | 0.135 | 3/3 | 0.018 | 0.054 |
+| Sonnet 5.5 | knowledge | tool | 3/3 | 0.003 | 0.145 | 3/3 | 0.000 | 0.084 |
+| Haiku | given | direct | 3/3 | 0.000 | 0.000 | 3/3 | 0.001 | 0.000 |
+| Haiku | given | tool | 3/3 | 0.000 | 0.000 | 3/3 | 0.000 | 0.000 |
+| Haiku | knowledge | direct | 2/3 | 0.054 | 0.148 | **0/3** | 0.116 | 0.134 |
+| Haiku | knowledge | tool | 3/3 | 0.000 | 0.077 | 3/3 | 0.000 | 0.092 |
+{{LOCAL_CONVERSE_ROWS}}
+
+Worst residual = the largest violation of any identity in any run; error = mean absolute error of
+the twelve answers against the true network, mean of the runs.
+
+What this says:
+
+- **With the network on the page, nothing drifts.** Both Claude models stayed exact and coherent
+  for twelve turns, with or without the tool. The tool's gain there is cost and speed, as in §5.1.
+- **From judgment alone, coherence depends on the model.** Sonnet kept its answers almost
+  consistent (worst residual 0.018). Haiku did not: on Incident none of its three conversations
+  was coherent, and its total-probability identities were off by 0.02–0.03 on average, up to 0.12.
+  With the tool, every conversation of every Claude model was coherent, by construction.
+{{LOCAL_CONVERSE_TEXT}}
+- **Coherent is not the same as right.** Building the network did not make Sonnet's answers more
+  accurate (Ads 0.145 against 0.135; Incident 0.084 against 0.054); it made Haiku's better (0.077
+  against 0.148; 0.092 against 0.134). The network fixes contradictions, not wrong beliefs; for
+  that it needs data (§5.2).
+- **Cost:** 12–18 tool calls per conversation (one build, then about one query per question), and
+  about the same time as answering in text (45–84 s against 52–103 s for twelve questions).
+
+### 5.4 The medical demo
 
 [`demo-medical.md`](../../mcp/eval/results/demo-medical.md) runs scenario B with and without the
 server: Eddy's numbers, a second positive test, and two other base rates. Both runs gave the same
@@ -468,7 +560,7 @@ numbers (7.8%, then 41%, then 4.0% and 14.5%), both showed their working, both a
 clinician. With the server: 9 turns, USD 0.054; without: USD 0.027. Here the tool's value is that
 each number is traceable to a saved network, not that the numbers differ.
 
-### 5.4 When the tool beats computing directly (the crossover)
+### 5.5 When the tool beats computing directly (the crossover)
 
 From these results and the literature, calling UnBBayes beats letting the model compute when at
 least one of these holds:
@@ -476,27 +568,70 @@ least one of these holds:
 | Condition | Why | Evidence |
 |---|---|---|
 | The model is small or local | arithmetic and bookkeeping fail first in small models | local models: 25–45% alone, 95–100% with the tool (§5.1); BLInD, QUITE |
-| The network must be built from data | the model cannot know arbitrary numbers; learning and refitting are the tool's job | Asia-perturbed: 0.26 → 0.01 with 1,000 rows |
-| The data is in tables, not in the prompt | the agent queries aggregates and assembles CPTs | messy arm on Alarm and Asia-perturbed |
-| Many queries on the same model | the tool is 2–3 times cheaper and faster per question | Experiment 1 |
+| The network must be built from data | the model cannot know arbitrary numbers; learning and refitting are the tool's job | the four perturbed twins: 0.25–0.38 from knowledge, 0.011–0.036 with 1,000 rows (§5.2) |
+| The data is in tables, not in the prompt | the agent queries aggregates and assembles CPTs | messy arm beat knowledge on 7 of 7 networks for Sonnet, 6 of 7 for Haiku (§5.2) |
+| Many queries on the same model | the tool is 2–4 times cheaper and faster per question | Experiment 1, three runs |
+| A long what-if conversation without a given network, with a mid-size model | answers from judgment drift apart | Haiku: 2 of 6 conversations coherent alone, 6 of 6 with the tool (§5.3) |
 | The model must persist or be audited | a saved network, with provenance, can be opened, shared and refitted | §4, scenario B |
 | The network is large | exact inference cost grows with treewidth, model accuracy falls | BLInD (on older models); Sonnet was still exact at 50 nodes, so the size where it breaks is above that |
 
 And computing directly is fine when the network is small, given in full, asked once, and the
 model is a frontier model. Said plainly: for a single textbook question, the gain is small.
 
-### 5.5 Threats to validity
+### 5.6 Threats to validity
 
-- **Small samples:** 14 compute questions and 8 build queries per network, one model run per
-  cell. Differences of a few hundredths are noise; the large effects (memorization, hybrid,
-  structure) are not.
-- **Few models.** Two Claude models and two local models; the build experiment has Sonnet on four
-  networks and the local models on Ads only.
+- **Small samples:** 20 compute questions and 8 build queries per network; three runs per Claude
+  cell, one per local model. Three runs show the spread, not a confidence interval. Differences of
+  a few hundredths are noise; the large effects (local models with the tool, structure, numbers on
+  the twins, hybrid) repeat on every run and network.
+- **Few models.** Two Claude models and two local models. The local models built every network once, and could not write
+  networks of 20 or more nodes in one reply.
 - **Synthetic data:** sampled from the true network, so it fits the network's assumptions
   exactly. Real tables have selection bias and drift.
-- **The messy-data tables are our invention**, not a real company's schema.
-- **Memorization controls are partial:** Asia-perturbed keeps famous names and graph; only Ads is
+- **The messy-data tables are our invention**, not a real company's schema, and §5.2 shows the
+  agent's graph follows their layout.
+- **Memorization controls are partial.** The twins keep the names and the graph, so they control
+  for remembered numbers, not for remembered structure; and their random tables are less
+  plausible than any real domain, so they are a worst case for knowledge, not a typical one.
+  Child and Insurance are less famous than Asia and Alarm, but public. Only Ads and Incident are
   fully new.
+- **Weak baselines for learning.** Data-only structure learning is UnBBayes's K2 and hill
+  climbing; stronger learners (PC, GES, pgmpy) are not compared yet (#742).
+
+### 5.7 What is worth calling out
+
+Ranked by the strength of the evidence, with the caveat that goes with each.
+
+1. **A local model plus UnBBayes answers like a frontier model.** gpt-oss:20b and qwen3:8b:
+   25–45% right alone, 95–100% with the tool, and much faster (§5.1). The effect is 50 points or
+   more on both models. *Caveat:* 20 questions per arm, one run each, given networks; the remaining
+   failure is the model not calling the tool.
+2. **An LLM draws far better graphs than UnBBayes's structure learning.** Sonnet: SHD 0–8 on
+   all ten networks in every run, against 9–67 for K2 and hill climbing with 10,000 rows (§5.2).
+   *Caveat:* public graphs may be partly recalled (on the new Ads and Incident, 3–8); the learning
+   baselines are UnBBayes's own, not the best available; Haiku's graphs are clearly worse.
+3. **Hybrid (the model's graph, the data's numbers) reaches the ceiling from about 1,000 rows.**
+   Within 0.01 of the true-structure fit on 7 of 10 networks, never worse than 0.04 (§5.2).
+   *Caveat:* data sampled from the true network; it needs a good graph (Haiku on Insurance stalls),
+   and at 100 rows a fixed prior weight hurts whenever the model's numbers are wrong.
+4. **Numbers from the model's knowledge are not reliable on their own.** On every perturbed twin,
+   both Claude models were off by 0.25–0.38 whether they answered in text or built a network
+   (§5.2). *Caveat:* the twins' random tables are a worst case; on networks whose numbers follow
+   common sense the error was 0.05–0.13.
+5. **The tool is 2–4 times cheaper and faster per question for Claude, with no loss of
+   accuracy** (§5.1, three runs, 60 answers per arm). *Caveat:* a frontier model is also exact
+   without it on these networks, so this is a cost argument, not an accuracy one.
+6. **An agent with SQL access to messy tables beats its own knowledge** (Sonnet 7 of 7 networks,
+   Haiku 6 of 7). *Caveat:* tables of our design; the agent's graph follows the table layout
+   where data is thin (the Ads trace), so provenance matters.
+7. **Over a long what-if conversation, the tool guarantees coherence; that matters for mid-size
+   models, not for Sonnet.** Haiku from judgment: 2 of 6 conversations coherent; with the tool,
+   6 of 6. Sonnet was coherent either way (§5.3). *Caveat:* two situations, three runs, and
+   coherence did not make Sonnet's answers more accurate.
+
+Not worth calling out: the first-run Ads result (it was variance), "3–5 times faster" for Sonnet
+(it is about 2 with three runs), and memorization on Child or Insurance (not separable from good
+common sense with these controls).
 
 ## 6. Design
 
@@ -769,7 +904,7 @@ bnlearn and causal-learn stay outside the product, as baselines in the benchmark
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| Frontier models already compute small networks correctly (§5.1) | the tool looks redundant for textbook questions | position it for building from data, persistence, provenance, many queries and local models, where the evidence favours it (§5.4); say plainly where the gain is small |
+| Frontier models already compute small networks correctly (§5.1) | the tool looks redundant for textbook questions | position it for building from data, persistence, provenance, many queries and local models, where the evidence favours it (§5.5); say plainly where the gain is small |
 | The model's elicited numbers are wrong and exact inference makes them look authoritative | confident wrong answers | provenance on every number (#735), ranges and sensitivity (#738), hybrid refitting when data exists (#736) |
 | Memorized benchmarks overstate quality | wrong conclusions about "build on the fly" | always include perturbed or new networks (§5.2); keep Ads-style synthetic networks |
 | Small models skip the tool and invent numbers | the tool's value is lost exactly where it is largest | clear server instructions; evaluate tool-use rate per model (#742) |

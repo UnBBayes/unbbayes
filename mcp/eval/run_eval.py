@@ -1314,6 +1314,8 @@ def cmd_converse(args):
     jobs = []
     for model in args.models.split(","):
         for name in SITUATIONS:
+            if args.nets and name not in args.nets.split(","):
+                continue
             for setting in ("given", "knowledge"):
                 for arm in ("direct", "tool"):
                     for rep in model_reps(model, args):
