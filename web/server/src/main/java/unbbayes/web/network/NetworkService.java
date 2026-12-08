@@ -14,9 +14,11 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -92,9 +94,11 @@ public class NetworkService {
 	private final SnapshotStore snapshots;
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
-	private final ActionRegistry actions = ActionRegistry.standard();
+	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
+	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
 	private final int queueCapacity;
 	private final FileAccess noFiles;
+	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 
@@ -238,6 +242,35 @@ public class NetworkService {
 		return oplog.latestVersion(networkId);
 	}
 
+	/** True if a network with this id was created. */
+	public boolean exists(String networkId) {
+		return networkId != null && oplog.exists(networkId);
+	}
+
+	/**
+	 * Adds a listener told of every accepted, logged op, whichever API sent it. It runs on the
+	 * network's executor right after the op is committed, so a network's ops reach it one at a
+	 * time and in version order. It must return quickly and never block; an exception it
+	 * throws is logged and ignored.
+	 */
+	public void addListener(Consumer<OpRecord> listener) {
+		listeners.add(listener);
+	}
+
+	/**
+	 * Runs {@code work} on the network's executor, between two ops, with the network's current
+	 * version. Nothing is accepted on the network while it runs, so work that reads the log up
+	 * to that version and then starts listening misses no op and sees none twice. It must be
+	 * quick and never block. Busy, unknown and closing networks come back as the {@link OpResult}
+	 * of a rejected or busy op; otherwise an accepted, unlogged result with the version.
+	 */
+	public CompletableFuture<OpResult> atCurrentVersion(String networkId, java.util.function.LongConsumer work) {
+		return onExecutor(networkId, null, net -> {
+			work.accept(net.version);
+			return OpResult.accepted(net.id, net.version, null, false, null);
+		});
+	}
+
 	/** True if the network is open (loaded in memory). */
 	public boolean isOpen(String networkId) {
 		return open.containsKey(networkId);
@@ -332,6 +365,11 @@ public class NetworkService {
 		}
 	}
 
+	/** For tests: the actions ops can run. */
+	ActionRegistry actions() {
+		return actions;
+	}
+
 	/** For tests: runs {@code work} on the network's executor, as an op would. */
 	CompletableFuture<Void> runOnExecutor(String networkId, Runnable work) {
 		OpenNetwork net = open.computeIfAbsent(networkId, this::openOrNull);
@@ -347,6 +385,8 @@ public class NetworkService {
 	private NetworkSession newSession() {
 		NetworkSession session = new NetworkSession();
 		session.setFileAccess(noFiles);
+		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
+		session.setExactNodeNames(true);
 		return session;
 	}
 
@@ -472,6 +512,13 @@ public class NetworkService {
 					"the op could not be saved, so it was not applied", "Send the op again.");
 		}
 		net.version = version;
+		for (Consumer<OpRecord> listener : listeners) {
+			try {
+				listener.accept(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: a listener failed on op {}", net.id, version, e);
+			}
+		}
 		if (snapshotEvery > 0 && version % snapshotEvery == 0) {
 			takeSnapshot(net);
 		}
