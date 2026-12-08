@@ -1,6 +1,7 @@
 @echo off
 rem Starts the UnBBayes MCP server on Windows (issue #679); see unbbayes-mcp for the details.
-rem Java is looked for in UNBBAYES_JAVA, then JAVA_HOME, then the PATH. It must be 17 or later;
+rem Java is looked for in UNBBAYES_JAVA, then runtime\bin\java.exe next to this script (the runtime
+rem bundled in the release zips that carry their own Java, issue #739), then JAVA_HOME, then the PATH. It must be 17 or later;
 rem an older one stops with "UnsupportedClassVersionError" on stderr.
 rem stdout is the MCP protocol stream: this script writes only to stderr.
 setlocal
@@ -9,6 +10,8 @@ set "JAR=%DIR%unbbayes-mcp.jar"
 set "JAVA="
 if defined UNBBAYES_JAVA (
 	set "JAVA=%UNBBAYES_JAVA%"
+) else if exist "%DIR%runtime\bin\java.exe" (
+	set "JAVA=%DIR%runtime\bin\java.exe"
 ) else if defined JAVA_HOME (
 	if exist "%JAVA_HOME%\bin\java.exe" set "JAVA=%JAVA_HOME%\bin\java.exe"
 )

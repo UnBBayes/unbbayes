@@ -23,8 +23,8 @@ import org.json.JSONObject;
  * With {@link #setStreaming streaming} on (issue #723), replies are requested with
  * {@code "stream": true} and read as server-sent events: the text goes to a {@link Progress} as
  * it is written, tool calls are put together from their pieces, and the result is the same
- * {@link Reply} as without streaming. A server that refuses streaming (an error 400 to 422) is
- * asked again without it, and this client stops asking it to stream.
+ * {@link Reply} as without streaming. After an error 400 to 422 the request is sent again without
+ * streaming; if that works, the server refused streaming and this client stops asking it to.
  */
 public class ChatClient {
 
@@ -187,8 +187,12 @@ public class ChatClient {
 						|| e.getStatus() == 404) {
 					throw e;
 				}
-				// a bad request: perhaps no streaming with tools here; ask again, and from now on, without
+				// a bad request: perhaps no streaming with tools here. Ask again without; only if that
+				// works was streaming the cause, so only then stop streaming for this chat. A 400 for
+				// another reason (a context too long) fails again, and streaming stays on (review of #767).
+				Reply plain = send(messages, tools, progress, false);
 				streaming = false;
+				return plain;
 			}
 		}
 		return send(messages, tools, progress, false);
