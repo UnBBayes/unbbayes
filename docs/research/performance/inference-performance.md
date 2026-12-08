@@ -22,29 +22,42 @@ PyTorch on the Apple GPU (MPS) as a proxy for a GPU port.
 The data say:
 
 1. **The CPU code leaves most of the machine unused.** The same Hugin propagation on primitive arrays
-   with precomputed index maps is **2.7–8.8× faster on one core** than `JunctionTree` and gives the
-   same marginals (max difference 3.5·10⁻⁵ up to 860,000 cells). Run on 18 cores over a batch of
-   evidence cases, it is **34–106× faster** than UnBBayes on one core.
+   with precomputed index maps is **2.7–8.8× faster on one core** than `JunctionTree` (an upper
+   bound: the prototype skips the plug-in extension points) and gives the same marginals. Run on
+   18 cores over a batch of evidence cases, it is **34–106× faster** than UnBBayes on one core:
+   kernel × threads, that is 2.7–8.8× from the kernel times 8.4–13× from 18 threads on an idle
+   machine. In 5 separate JVMs on a loaded machine the product was 28–33× (kernel 4.2–5.6×, threads
+   5.1–7.0×) for Alarm, Pathfinder and a 1.8-million-cell network.
 2. **Sampling is dominated by bookkeeping, not arithmetic.** The likelihood-weighting sampler looks
    up each node's parents by name on every sample; a sampler with precomputed parent strides is
-   **11–55× faster on one core** and **140–675× faster on 18 cores**.
-3. **Two algorithms redo work they do not need.** The exact evaluation recompiles the network three
-   times per row of its table (440 µs per row on AirID); the second-order algorithm recompiles the
-   network at each of its iterations (about half of each iteration on Alarm).
-4. **Propagation is not safe to run in parallel today**
-   ([#816](https://github.com/UnBBayes/unbbayes/issues/816)): with the static temporary tables on,
-   8 threads gave wrong marginals and hundreds of thousands of exceptions. With them off it is
-   correct, about 6.5× faster on 8 threads, and costs 8–16 % on one thread. A related static buffer makes
-   Alarm **228× slower** once any table of 2²⁴ cells has been marginalised in the same JVM.
-5. **On this Mac, the GPU proxy never beat the multi-threaded CPU prototype.** Batched junction-tree
-   propagation on MPS beat one CPU core by 1.8–2.5× from 256–1,024 cases per batch on networks of
-   37,000 cells or more, but lost to 18 cores by 4–29×. Batched likelihood weighting on MPS lost to
-   18 cores by 2–2.6×. For single queries the GPU loses everywhere.
+   **11–55× faster on one core** and **140–675× faster on 18 cores**
+   ([#839](https://github.com/UnBBayes/unbbayes/issues/839)).
+3. **Two algorithms redo work they do not need**
+   ([#840](https://github.com/UnBBayes/unbbayes/issues/840)). The exact evaluation recompiles the
+   network three times per row of its table (440 µs per row on AirID); the second-order algorithm
+   recompiles the network at each of its iterations (about half of each iteration on Alarm).
+4. **A static buffer makes every later propagation slow, and the statics make threads unsafe.**
+   Alarm is **228× slower** once any table of 2²⁴ cells has been marginalised in the same JVM
+   ([#838](https://github.com/UnBBayes/unbbayes/issues/838)). With the static temporary tables on,
+   8 threads gave wrong marginals and hundreds of thousands of exceptions
+   ([#816](https://github.com/UnBBayes/unbbayes/issues/816)); with them off propagation is correct
+   and about 6.5× faster on 8 threads, at a single-thread cost of +21 % on Alarm (5 JVMs, IQR
+   +21–36 %) and an effect within noise on Pathfinder.
+5. **The GPU proxy caught up with 18 CPU cores only on a loaded machine.** Batched propagation on
+   MPS levels off at 1.1–1.3 µs per case on Alarm (from 65,536 cases per batch), ~320 µs on
+   Pathfinder (from 4,096) and ~42 µs on a 37,000-cell network (from 16,384): 3.4–5.4× faster than
+   one flat CPU core. Against the 18-core prototype on an idle machine (one run) it stayed 1.6–3.9×
+   slower on all four networks at every batch size that fit in memory. Against the same prototype
+   on the machine loaded by other work (load average 7–12 of 18; three networks, 5 JVMs) it was
+   within noise on two and 1.2–1.4× faster on Alarm (indicative). Batched sampling on MPS lost to
+   18 idle cores by 2–2.6×. For single queries and small batches the GPU loses everywhere.
+6. **The 0.034 difference on the largest network is UnBBayes' rounding.** An all-double reference
+   agrees with the flat `float` prototype to 1.2·10⁻⁶; UnBBayes is 0.034 away from it.
 
-So the order of work is: fix the CPU kernels and the redundant work, make propagation thread-safe,
-then use threads (batches of evidence cases, samples, second-order iterations). A GPU port is not
-worth its cost on Apple silicon; it stays a question for very large batches on discrete GPUs, which
-we could not measure. The ranked list is in [Candidates, ranked](#candidates-ranked).
+So the order of work is: #838 (a few lines), #840, #816, #839, then the flat kernels as an opt-in
+subclass, then threads (batches of evidence cases, samples, second-order iterations). A GPU port is
+not worth its cost on Apple silicon; it stays a question for very large batches on discrete GPUs,
+which we could not measure. The ranked list is in [Candidates, ranked](#candidates-ranked).
 
 ## The problem
 
@@ -101,17 +114,29 @@ This section takes the place of the worked example of the algorithm-note templat
   one). The core targets Java 8 but was measured on JDK 21 only.
 - **Python:** 3.12, PyTorch 2.15.0, NumPy 2.5.5 through `uv`.
 - **Method:** each workload warms up for at least 1 s; calls shorter than 20 ms are repeated inside
-  a sample; the tables give the **median** of 3–7 samples, and the CSV files hold min and max. Runs
-  were sequential on an otherwise idle machine. Repeating a run moved medians by up to ~25 % for the
-  largest networks (for example `syn-n200-k3-p3-w8-s1`: 37.0 ms per case in `jt.csv`, 46.7 ms in a
-  later run in `other.csv`), so treat differences under 1.3× as noise.
+  a sample; a run reports the **median** of 3–7 samples (the CSV files hold min and max). The first
+  round of runs (`jt.csv`, `other.csv`, `gpu-*.csv` without the `2`) used one JVM per configuration
+  on a machine we believed idle, but the load average was not recorded. The second round
+  (`forks.csv`, `gpu-jt2.csv`) recorded the 1-minute load average before each JVM; other work on
+  the machine kept it at 7–12 (of 18 cores) throughout. Power mode: normal (`pmset` low power mode
+  off).
+- **Noise.** The headline rows and the statics comparison were repeated in **5 separate JVMs**
+  (`sweep-forks.sh`, interleaved across networks; summary in `forks-summary.csv`). On the loaded
+  machine the absolute time of one configuration varied by 1.3–2.1× (max/min over the 5 JVMs), but
+  ratios taken inside one JVM were steadier: their interquartile range was within ±20 % of the
+  median for every ratio except the statics comparison on Pathfinder. We therefore treat **ratios
+  under 1.3× as indicative only, and absolute times as ±2× between runs on a loaded machine**. Single-run
+  numbers from the first round (most tables below) carry the same caveat; the conclusions rest on
+  effects of 3× or more.
 - **Commands:** everything comes from [`tools/bench/sweep-jt.sh`](../../../tools/bench/sweep-jt.sh),
   [`sweep-other.sh`](../../../tools/bench/sweep-other.sh),
   [`sweep-statics.sh`](../../../tools/bench/sweep-statics.sh), the JFR commands and
   `VectorBench`/`gpu_proxy.py` commands in [`tools/bench/README.md`](../../../tools/bench/README.md).
+  [`sweep-forks.sh`](../../../tools/bench/sweep-forks.sh) (second round).
   The raw results are in [`data/`](data/jt.csv) next to this page: `jt.csv`, `other.csv`,
-  `vector.csv`, `gpu-kernel.csv`, `gpu-jt.csv`, `gpu-lw.csv`, the `*-notes.txt` files (structure and
-  correctness checks) and `profile-*.txt` (JFR).
+  `forks.csv`, `forks-summary.csv`, `vector.csv`, `gpu-kernel.csv`, `gpu-jt.csv`, `gpu-jt2.csv`,
+  `gpu-lw.csv`, the `*-notes.txt` files (structure, load and correctness checks) and
+  `profile-*.txt` (JFR).
 
 ### Workloads
 
@@ -182,14 +207,41 @@ Microseconds per case. Command: `tools/bench/sweep-jt.sh` (`batch-seq`, `batch-f
 
 Threads scale 8.4–13× on 18 cores (6 performance + 12 efficiency cores) once a batch has enough
 cases; `asia` is too small to scale. The marginal step is 20–40 % of the flat time on small networks
-(it allocates per node), so it is worth optimising too.
+(it allocates per node), so it is worth optimising too. The table is one run per configuration.
+
+**Repeated in 5 JVMs** (`sweep-forks.sh`, load average 6.9–8.2 of 18; `forks-summary.csv`). Ratios
+are computed inside each JVM, then summarised as median [interquartile range]:
+
+| Network | UnBBayes, µs/case | Flat 1 thread vs UnBBayes | **Kernel only**: `reset+consistency` vs flat without marginals | 18 threads vs flat 1 thread | 18 threads vs UnBBayes |
+|---|---:|---:|---:|---:|---:|
+| `alarm` (N = 2,000) | 57.6 [56.6–72.4] | 5.6× [5.5–6.3] | 6.1× [5.6–6.4] | 5.6× [5.6–5.8] | 33× [30–35] |
+| `Pathfinder` (N = 200) | 9,861 [9,066–10,840] | 4.8× [4.2–6.1] | 7.0× [6.9–7.1] | 5.1× [5.1–5.7] | 28× [21–33] |
+| `syn-n200-k3-p3-w8` (N = 20) | 62,410 [61,240–80,220] | 4.2× [4.0–4.2] | 4.5× [4.5–5.1] | 7.0× [6.0–7.7] | 29× [29–30] |
+
+The kernel-to-kernel column compares one `reset()` plus `JunctionTree.consistency()` (no findings,
+no marginals) with the flat kernel's restore, findings and collect/distribute (no marginals): it
+separates the propagation kernel from the API around it (listeners, evidence bookkeeping, marginal
+update). The kernel alone accounts for 4.5–7× of the difference. Absolute times are 1.6–1.7×
+higher than in the single-run table above, and 18-thread scaling is 5–7× instead of 9–11×, because
+other work was using the machine; the single-thread ratios agree with the first round within the
+noise threshold.
 
 **Correctness.** The flat marginals were compared with UnBBayes' on the first 50 cases (fewer for
 the three largest networks): max absolute difference 2.4·10⁻⁷ (Asia) to 3.5·10⁻⁵ (860,000 cells),
-2.1·10⁻⁴ at 6.2 million cells, and **0.034 at 100 million cells** (`data/jt-notes.txt`). Both sides
-use `float`; UnBBayes' `PotentialTable.normalize()` and the flat scatter both accumulate in `float`,
-so with 14 million cells per clique the rounding of long sums is the likely cause. We did not check
-which side is closer to the exact value; a double-precision reference would settle it.
+2.1·10⁻⁴ at 6.2 million cells, and **0.034 at 100 million cells** (`data/jt-notes.txt`). The flat
+prototype keeps its tables and separators in `float` and its separator sums (the scatter) in
+`float`, but normalises and sums the marginals in `double`; UnBBayes does all of it in `float`.
+To settle which side is off, `run.sh precision` runs the same propagation entirely in `double`
+(`FlatJT.runDouble`) on the same cases (`forks-notes.txt`):
+
+| Network | UnBBayes vs double | Flat (`float`) vs double |
+|---|---:|---:|
+| `syn-n400-k2-p3-w12` (5 cases) | 2.6·10⁻⁶ | 1.1·10⁻⁷ |
+| `syn-n200-k3-p3-w10` (3 cases) | 1.2·10⁻⁴ | 1.2·10⁻⁷ |
+| `syn-n200-k3-p3-w12` (2 cases) | **0.034** | 1.2·10⁻⁶ |
+
+The error is UnBBayes'. The likely cause is the `float` accumulator in `PotentialTable.normalize()`
+over cliques of up to 14 million cells (not isolated further).
 
 **Parallel cliques.** `FlatJT.workOverSpan()` bounds the speedup of running cliques at the same depth
 at once: 1.25–3.75 for all networks except Pathfinder (33). Most junction trees here are long
@@ -210,48 +262,33 @@ three static temporaries used by propagation:
 |---|---|---:|---:|---|
 | `alarm` | on | 8 | (1.19) | **wrong**: max difference 6.95, 815,367 exceptions over the warm-up and timed runs |
 | `alarm` | off | 8 | 5.36 | identical (difference 0) |
-| `alarm` | on | 1 | 32.7 | — |
-| `alarm` | off | 1 | 38.0 | +16 % |
+| `alarm` | on | 1 | 32.7 (5 JVMs: 55.6) | — |
+| `alarm` | off | 1 | 38.0 (5 JVMs: 67.2) | +16 % (5 JVMs: +21 % [+21–36 %], all five above +13 %) |
 | `Pathfinder` | on | 8 | (433) | **wrong**: max difference 0.96, 3,744 exceptions over the same runs |
 | `Pathfinder` | off | 8 | 910 | identical |
-| `Pathfinder` | on | 1 | 6,047 | — |
-| `Pathfinder` | off | 1 | 6,818 | +13 % |
-| `syn-n200-k3-p3-w8` | on / off | 1 | 46,730 / 50,588 | +8 % |
+| `Pathfinder` | on | 1 | 6,047 (5 JVMs: 8,637) | — |
+| `Pathfinder` | off | 1 | 6,818 (5 JVMs: 10,060) | +13 % (5 JVMs: +16 % [−3 to +46 %]: within noise) |
+| `syn-n200-k3-p3-w8` | on / off | 1 | 46,730 / 50,588 | +8 % (one run: indicative) |
 
 With the statics on, threads corrupt each other's tables (a "difference" above 1 means values that
 are not probabilities); the timings in brackets are meaningless because failed cases stop early.
-With them off, UnBBayes is correct on 8 threads and 6.5× faster than one thread; turning them off
-costs 8–16 % on one thread because each absorption then allocates its temporary tables.
+With them off, UnBBayes is correct on 8 threads and 6.5× faster than one thread. Turning them off
+costs about a fifth on Alarm on one thread, because each absorption then allocates its temporary
+tables; on the larger networks the cost is within run-to-run noise. The 5-JVM rows ran on the
+loaded machine, hence the higher absolute times.
 
 **The static marginalisation buffer only grows.** `PotentialTable.sum()` clears its static
 `boolean[]` over its whole length at every call. `run.sh pollute examples/bn/net/alarm.net 2000 24`
 times Alarm before and after marginalising one table of 2²⁴ cells in the same JVM:
-**32.8 → 7,467 µs per case (228× slower)**. Any session that once compiled a large network pays this
+**32.8 → 7,467 µs per case (228× slower)**
+([#838](https://github.com/UnBBayes/unbbayes/issues/838); a reviewer reproduced 227× on a busy
+machine). Any session that once compiled a large network pays this
 on every later propagation, of every network, until the JVM exits.
 
 ### Where the time goes (profiles)
 
-JFR with `settings=profile`, then `jfr view hot-methods` and `jfr view allocation-by-class`.
-Commands in [`tools/bench/README.md`](../../../tools/bench/README.md); output in `data/profile-*.txt`.
-Share of execution samples:
-
-| Workload | `fastOpTabProd` | `sumAux` | `sum` | `getValue(int)` | collections (`ArrayList`, `HashMap`) | other |
-|---|---:|---:|---:|---:|---:|---:|
-| Alarm, batch of cases | 27 % | 25 % | 10 % | — | ~15 % | 23 % |
-| Pathfinder, batch of cases | 41 % | 36 % | 8 % | 10 % | <1 % | 5 % |
-| `syn-n200-k3-p3-w8`, batch | 53 % | 35 % | 6 % | 1 % | <1 % | 5 % |
-| AirID, exact evaluation | 31 % | 38 % | 4 % | 13 % | ~3 % | 11 % |
-
-Allocation: on Alarm 46 % of allocated bytes are `Object[]` (array lists copied in `absorb` and in
-the temporary clones), on the larger networks 50–86 % are `float[]` (table copies).
-
-For likelihood weighting the profile (`profile-alarm-lw.txt`) mixes UnBBayes and the flat prototype,
-which runs in the same command; among UnBBayes frames
-`AMonteCarloSampling.getParentsIndexesInQueue` leads, then `getProbabilityMassFunction`,
-`getCumulativeDistributionFunction` and `getState`, and the allocation is `double[]`, `int[]`,
-`double[][]` and `ArrayList` created per node per sample. The second-order profile
-(`profile-alarm-so.txt`) shows the propagation kernels plus compilation (`ArrayList.indexOf`,
-`associateCliques`, `addVariable`) and the Dirichlet sampling (`cc.mallet...nextGamma`).
+JFR hot-method and allocation profiles are in
+[Appendix A](#appendix-a-profiles-where-the-time-goes).
 
 ### Likelihood weighting
 
@@ -273,6 +310,10 @@ The UnBBayes cost per node grows with the network (0.08 µs per node per sample 
 400-node network) because finding a parent's position is a linear search by name. The flat sampler is
 11–55× faster on one core and scales 12–15× on 18 cores. The MPS proxy beats one flat core about 6× at
 10⁶–10⁷ samples (2.2× at 10⁵ on Alarm), but the 18-core CPU sampler is 2–2.6× faster than MPS.
+The sample counts differ between columns (Java at 10⁶, Python at 10⁷ unless noted), which favours
+MPS: its cost per sample still falls between 10⁶ and 10⁷, while the Java costs are flat from 10⁵ on.
+PyTorch CPU here ran with its default thread count (6 on this machine; not set in this first
+round).
 
 **Correctness.** The flat sampler's estimates (2·10⁵ samples) are within 0.0009–0.0050 of the exact
 marginals; the Python samplers within 0.0019–0.0033 (`other-notes.txt`, `gpu-notes.txt`). That is
@@ -319,30 +360,19 @@ propagation per configuration. These two estimates were not run.
 
 ### SIMD: the Java Vector API
 
-`java --add-modules jdk.incubator.vector tools/bench/VectorBench.java`, data in `vector.csv`.
-On this machine the preferred species is 128 bits (4 floats, NEON). Nanoseconds per cell, tables of
-2²⁰ cells:
-
-| Kernel | Scalar | Vector API | 18 threads |
-|---|---:|---:|---:|
-| gather-multiply (`clique[i] *= ratio[map[i]]`) | 0.71 | 5.29 (7× slower) | 0.27 |
-| scatter-sum (`sep[map[i]] += clique[i]`) | 0.84 | — | — |
-| block-sum (separator = slowest variables, contiguous) | 0.90 | 0.15 (6× faster) | — |
-| broadcast-multiply (separator = slowest variables) | 0.17 | 0.19 (same) | — |
-
-The Vector API helps only where the access is contiguous and the scalar loop cannot be vectorised
-by the JIT (a float sum, which the JIT may not reorder). The general index-map gather has no
-hardware gather on NEON and is much slower through the API. Threads on one table break even at about
-2¹⁷ cells and reach 4.8× at 2²³ cells (0.15 vs 0.73 ns per cell). The API is still incubating in
-JDK 21 and cannot be used from code that must run on Java 8 without a multi-release JAR.
+Measured ceilings for 128-bit NEON vectors and intra-table threads are in
+[Appendix B](#appendix-b-simd-the-java-vector-api).
 
 ### GPU proxy: PyTorch on MPS
 
 `gpu_proxy.py kernel` times one batched absorb (scatter-add through an index map, divide, gather-
 multiply) on tables of *T* cells and batches of *B*; `gpu_proxy.py jt` runs a whole batched
-propagation, collect and distribute, on the exported junction trees, with all marginals copied back
-to the host. Data in `gpu-kernel.csv` and `gpu-jt.csv`. The batched results match UnBBayes' marginals
-to 8.4·10⁻⁷–8.8·10⁻⁶ on 20 cases per network (`gpu-notes.txt`).
+propagation, collect and distribute, on the exported junction trees. Data in `gpu-kernel.csv`,
+`gpu-jt.csv` (first round) and `gpu-jt2.csv` (second round). The batched results match UnBBayes'
+marginals to 8.4·10⁻⁷–8.8·10⁻⁶ on 20 cases per network (`gpu-notes.txt`, `gpu-notes2.txt`).
+The first round's PyTorch CPU used its default 6 threads; the first-round `jt` timing also included a
+per-case Python loop that built the evidence and copied back one sum per node rather than every
+marginal. Both are fixed in the second round below.
 
 One absorb, nanoseconds per cell (MPS with data already on the GPU; "+copy" includes sending both
 tables and fetching the result):
@@ -360,19 +390,32 @@ core, and the gather 0.15–0.27 ns per cell on 18 cores. MPS has a floor of abo
 kernel launch, so it needs about 10⁵ cells per launch to break even with the CPU, and the copy costs
 more than the kernel unless the data stay on the GPU.
 
-Whole batched propagation, microseconds per case at the best batch size measured:
+**Whole batched propagation, second round** (`gpu-jt2.csv`, `gpu-notes2.txt`). Changes from the
+first round (`gpu-jt.csv`), after review: evidence is built with array operations and timed apart
+from propagation (*setup*); every marginal of every case is copied back to the host inside the timed
+region; batches grow until the cost per case levels off or the batch no longer fits under 3·10⁹
+table cells (cases beyond the 4,096 exported ones repeat them, each still computed independently);
+PyTorch CPU runs on 18 threads. Load average 8–12 during these runs. Microseconds per case:
 
-| Network | MPS (batch) | PyTorch CPU (batch) | Flat Java, 1 thread | Flat Java, 18 threads | UnBBayes |
-|---|---:|---:|---:|---:|---:|
-| `alarm` | 19.5 (4,096) | 18.8 (4,096) | 6.1 | 0.68 | 34.6 |
-| `syn-n200-k2-p3-w8` | 80 (4,096) | 164 (4,096) | 141 | 10.9 | 1,055 |
-| `Pathfinder` | 474 (1,024) | 1,437 (256) | 1,167 | 107 | 6,018 |
-| `syn-n200-k3-p3-w8` | 4,077 (64) | 5,205 (64) | 8,844 | 850 | 36,956 |
+| Network | MPS, by batch size | MPS plateau | Setup at plateau | PyTorch CPU, 18 threads (best) | Flat Java, 18 threads: idle (1 run) / loaded (5 JVMs) | Flat Java, 1 thread (idle) |
+|---|---|---:|---:|---:|---:|---:|
+| `alarm` | 1: 8,202 · 1,024: 13.4 · 4,096: 5.07 · 16,384: 4.16 · 65,536: 1.12 · 262,144: 1.33 · 1,048,576: 1.28 | **1.1–1.3** | 1.0 | 13.3 (4,096) | 0.68 / 1.6 [1.5–2.4] | 6.1 |
+| `syn-n200-k2-p3-w8` | 1: 46,425 · 1,024: 124 · 4,096: 63 · 16,384: 45.6 · 65,536: 42.0 | **42–46** | 5.6 | 192 (4,096) | 10.9 / — | 141 |
+| `Pathfinder` | 1: 50,666 · 256: 477 · 1,024: 354 · 4,096: 324 · 16,384: 319 | **~320** | 6.1 | 924 (1,024) | 107 / 335 [330–421] | 1,167 |
+| `syn-n200-k3-p3-w8` | 1: 79,903 · 64: 3,325 · 256: 2,262 · 1,024: 2,043 (memory cap) | **≥ 2,043** | 91 | 4,752 (1,024) | 850 / 2,093 [2,090–2,503] | 8,844 |
 
-MPS beats one flat CPU core from about 256 cases per batch on Pathfinder (754 vs 1,167 µs) and about
-1,024 on `syn-n200-k2-p3-w8`; on Alarm it never does. It never beats the flat prototype on 18 cores.
-A single case on MPS costs 12 ms (Alarm) to 67 ms (`syn-n200-k3-p3-w8`), because each propagation
-launches several kernels per separator.
+So the 18-core claim of the first draft ("never beat 18 cores") **does not survive as stated**. On an
+idle machine the 18-core prototype stays ahead (1.6× on Alarm, 3.0× Pathfinder, 3.9×
+`syn-n200-k2-p3-w8`, 2.4× `syn-n200-k3-p3-w8`), but that comparison uses one CPU run against GPU runs
+on a loaded machine. On the loaded machine, where both were measured under similar load, MPS ties the
+18-core prototype on Pathfinder and `syn-n200-k3-p3-w8` and is 1.2–1.4× ahead on Alarm (under our
+1.3× threshold at one end: indicative). A clean answer needs both sides on an idle machine in the
+same session, which we could not get. What does survive: the GPU needs 10⁴–10⁵ cases per batch to
+reach its plateau, a single case costs 8–80 ms on it, and its best is within a small factor of 18 CPU
+cores either way. A single case is slow because each propagation launches several kernels per
+separator. Evidence setup, now outside the timed region, is about as costly per case as the
+propagation itself on Alarm at the plateau; built per case in Python (first round), it was a large
+part of the first-round MPS times.
 
 This is a proxy, and it favours the CPU in one way: PyTorch launches one kernel per operation,
 while a hand-written Metal or CUDA kernel could fuse the whole message (or the whole collect pass)
@@ -432,32 +475,41 @@ the clique, not one pass per removed variable; and nothing is allocated during p
 - **Memory is the hard limit.** The 100-million-cell network needs about 400 MB per copy of its
   clique tables, and UnBBayes keeps the tables, a backup copy and temporaries; batches multiply this
   by the batch size. A GPU batch of *B* cases needs *B* copies, which is why the GPU runs above stop at
-  64 cases for `syn-n200-k3-p3-w8`.
+  1,024 cases for `syn-n200-k3-p3-w8` (cap of 3·10⁹ cells per batch).
 - **Break-even sizes measured here.** Threads over cells of one table: about 2¹⁷ cells. MPS over
   one CPU core for one absorb: about 10⁵ cells per launch with data resident. MPS over one CPU core
-  for a batched propagation: 256–1,024 cases on networks of 37,000–180,000 cells. MPS over 18 cores:
-  not reached in any run.
+  for a batched propagation: 256–1,024 cases on networks of 37,000–180,000 cells. MPS reaches its
+  per-case plateau at 10⁴–10⁵ cases on small networks; against 18 cores it is 1.6–3.9× slower when
+  the CPU is idle, and ties or is up to 1.4× ahead when both run on the loaded machine (indicative).
 
 ## Candidates, ranked
 
 Ranked by (expected speedup × how often users hit the workload) / (effort + risk). Speedups are
-measured on the prototypes unless marked *estimate*.
+measured on the prototypes unless marked *estimate*. The order of work this suggests is
+#838 → #840 → #816 → #839 → flat kernels as an opt-in subclass.
 
 | # | Change | Where it pays | Speedup | Break-even | Effort | Risks | Check that would prove it |
 |---|---|---|---|---|---|---|---|
-| 1 | **Flat junction-tree kernels**: precomputed cell-to-separator index maps, one-pass marginalisation, no temporaries or list copies, in `JunctionTree`/`PotentialTable` | Every propagation: editor, text mode, server, and every algorithm built on the junction tree | 2.7–8.8× (one thread) | none: faster from Asia up | Medium | Plug-ins that override `absorb`, `sum` or `ISumOperation` (max-product, assets in the Markov engine), utility tables and decision nodes, virtual nodes for soft evidence; memory for index maps (one `int` per clique cell) | Marginals within the tolerance below on all core tests, all example networks and random networks; plug-in tests; `sweep-jt.sh` before and after |
-| 2 | **Thread-safe propagation** (#816): per-tree temporaries instead of statics; fix the static marginalisation buffer | Any server or tool running two networks at once; prerequisite for 5–7 | Correctness; 228× on the polluted case; 6.5× on 8 threads | — | Low | 8–16 % single-thread cost if the statics are simply turned off (measured); none if buffers are per tree | `par` with statics off is identical to one thread (done here); a JUnit test with two threads |
-| 3 | **Monte Carlo samplers with precomputed parents and strides** (`AMonteCarloSampling` and subclasses), then threads over samples | Evaluation in the editor (likelihood weighting), sampling from Java, Gibbs plug-in shares the base | 11–55× (one thread); 140–675× (18 threads) | 10⁴ samples for threads | Low–medium | The random stream changes, so seeded tests (WetGrass, AirID with seed 47) need new expected values from the exact evaluation, not from the old sampler; per-thread `Random` seeds | Estimates within a few standard errors of exact marginals over many seeds; the AirID PCC test |
-| 4 | **Exact evaluation: one propagation per evidence configuration, no recompilation** | **Evaluate network** from Java, AirID-type studies | ~50× *estimate* (1.4 s → ~30 ms on the 3-evidence AirID run); then batch + threads | — | Low | The confusion matrix must not change | `AirIDExactEvaluationTest` (exact values) and the new run time |
-| 5 | **Second order: compile once, re-initialise tables per iteration**, then iterations on threads | Second-order networks (count tables), sensitivity | ~2× *estimate* from the compile share; × threads | — | Medium | Virtual nodes and evidence re-entered after each recompilation; statistics per thread | Same means and standard deviations for a fixed seed (single thread); statistical agreement with threads |
-| 6 | **Batch-of-cases API on threads** (each thread its own tree copy) | Evaluation, sensitivity, server batch queries, MCP tools, learning with missing data | 8.4–13× on 18 cores over the flat kernel; 6.5× on 8 threads with today's code (statics off) | ~100 cases | Medium | Memory: one copy of the tables per thread | `par`/`batch-flat-par` identical to sequential |
+| 1 | **Clear only the used part of the static marginalisation buffer** ([#838](https://github.com/UnBBayes/unbbayes/issues/838)): `Arrays.fill(buf, 0, dataPT.size, false)` in `PotentialTable.sum()` | Every long-running host after one large table: the editor, the MCP server, a web back end | 228× on the polluted case; nothing otherwise | — | Very low (a few lines) | None: bit-identical marginals, no API change; the static array still stays reachable for the JVM's life (a release hook as in #53) | `pollute` before and after; a test that marginalises a 2²⁰-cell table and then checks Alarm's marginals (no timing asserts) |
+| 2 | **Exact evaluation: one propagation per evidence configuration, no recompilation; second order: compile once** ([#840](https://github.com/UnBBayes/unbbayes/issues/840)) | **Evaluate network** from Java, AirID-type studies; second-order networks | Evaluation ~50× *estimate* (1.4 s → ~30 ms on the 3-evidence AirID run); second order ~2× *estimate* from the compile share | — | Low (evaluation), medium (second order) | The confusion matrix must not change; second order re-enters evidence and virtual nodes after each recompilation today | `AirIDExactEvaluationTest` (exact values); same means and standard deviations for a fixed seed |
+| 3 | **Thread-safe propagation** ([#816](https://github.com/UnBBayes/unbbayes/issues/816)): per-tree temporaries instead of statics | Any host running two propagations at once; prerequisite for 5–7 | Correctness; 6.5× on 8 threads with today's code | — | Medium: a public-API design change (the static setters are public and used by the incremental-junction-tree and `OptimizerUtils` modules) | 8–16 % single-thread cost if the statics are simply turned off (measured, indicative); "none if the buffers are per tree" is an *estimate* | `par` with statics off is identical to one thread (done here); a JUnit test with two threads |
+| 4 | **Monte Carlo samplers with precomputed parents and strides** ([#839](https://github.com/UnBBayes/unbbayes/issues/839)), then threads over samples | Evaluation in the editor (likelihood weighting), sampling from Java; the Gibbs plug-in shares the base class | 11–55× (one thread); 140–675× (18 threads) | 10⁴ samples for threads | Low–medium | The random stream changes, so seeded tests (WetGrass, AirID with seed 47) need new expected values from the exact evaluation; per-thread `Random` seeds | Estimates within a few standard errors of exact marginals over many seeds; the AirID PCC test |
+| 5 | **Flat junction-tree kernels** as an opt-in subclass: precomputed cell-to-separator index maps, one-pass marginalisation, no temporaries; first step: one-pass marginalisation through `ISumOperation` | Every propagation, once it covers what the plug-ins need | **Upper bound** 2.7–8.8× (one thread; the prototype handles no `ISumOperation`, utility tables, decisions or soft evidence) | none: faster from Asia up | **High** | Plug-ins that subclass or override the kernels: `AssetPropagationInferenceAlgorithm` overrides `sum(int)`; `MaxProductJunctionTree` and `LogarithmicMinProductJunctionTree` customise propagation; `AssetTable`, `UtilityTable` and `ProbabilisticTableProxy` subclass the tables; virtual nodes for soft evidence; memory for index maps (one `int` per clique cell) | Marginals within the tolerance below on all core tests, all example networks and random networks; plug-in tests; `sweep-jt.sh` before and after |
+| 6 | **Batch-of-cases API on threads** (each thread its own tree copy) | Evaluation, sensitivity, learning with missing data; for MCP or web users the benefit is **hypothetical**: no batch-query action exists today | 8.4–13× on 18 cores over the flat kernel (idle machine, indicative); 6.5× on 8 threads with today's code (statics off) | ~100 cases | Medium | Memory: one copy of the tables per thread | `par`/`batch-flat-par` identical to sequential |
 | 7 | **Threads inside one large table** and parallel cliques | Networks with cliques of 10⁵+ cells | up to 4.8× per table (2²³ cells); clique-level bound 1.25–3.75 (33 on Pathfinder) | ~2¹⁷ cells | Medium–high | Scatter needs per-thread partial sums; nondeterministic float sums unless the split is fixed | Same marginals with a fixed split; `VectorBench` |
 | 8 | **SIMD (Vector API)** for contiguous reductions | Marginalisation when the summed variables are the fastest | 6× on block-sum; gather 7× slower | — | Medium | Incubating API, Java 8 target (needs a multi-release JAR), no hardware gather on NEON | `VectorBench` on x86 and ARM |
-| 9 | **GPU** (batched propagation, batched sampling) | Very large batches of cases or samples | Proxy: beats 1 core 1.8–2.5× (≥256 cases, ≥37,000 cells) and about 6× for sampling; loses to 18 cores 2–29× | Not reached against 18 cores | High | Native code or a heavy dependency (licences must be LGPL-compatible), Java 8, float differences, device memory; Java routes on Apple silicon unverified (below) | A fused kernel beating #6 on the same batch, on the same machine, with the same marginals |
+| 9 | **GPU** (batched propagation, batched sampling) | Very large batches of cases or samples | Proxy: plateau 3.4–5.4× faster than 1 core; vs 18 cores 1.6–3.9× slower (idle CPU) to 1.4× faster (both loaded, indicative); sampling about 6× vs 1 core, 2–2.6× slower than 18 cores | 10⁴–10⁵ cases per batch to reach the plateau; no robust win over 18 cores | High | Native code or a heavy dependency (licences must be LGPL-compatible), Java 8, float differences, device memory; Java routes on Apple silicon unverified (below) | A fused kernel beating #6 on the same batch, on the same machine, with the same marginals |
+
+**Not measured, possibly more important for editor and assistant users** (out of scope here):
+the full recompilation after every edit, layout-only moves included
+([#633](https://github.com/UnBBayes/unbbayes/issues/633)), and the assistant reading a network by
+saving, loading and compiling a `.net` copy for each read. Both are a compile per user action; the
+compile times above (0.09 ms for Alarm to 50 ms for `syn-n200-k3-p3-w8`, after warm-up) bound their
+CPU cost, but not the I/O or the cold-JVM cost, which we did not time.
 
 Learning (counting and scoring), the Gibbs plug-in, the incremental junction tree and the Markov
 engine were not measured (see below); by their structure, counting over data rows is the same
-embarrassingly parallel shape as #3 and #6.
+embarrassingly parallel shape as #4 and #6.
 
 ### Java routes to a GPU (unverified)
 
@@ -481,8 +533,8 @@ checking.
 - **Exact algorithms** (junction tree and anything built on it): every node's marginal within
   **10⁻⁵ absolute** of the current code for tables up to about 10⁶ cells, which the prototype met
   (worst 3.5·10⁻⁵ at 860,000 cells, so 10⁻⁵ is a target, 10⁻⁴ a hard limit). Larger tables need
-  `double` accumulation, and the reference should then be a double-precision run, because the current
-  `float` code may itself be off (the 0.034 above).
+  `double` accumulation, and the reference should be a double-precision run (`run.sh precision`),
+  because the current `float` code is itself off by up to 0.034 on the largest network.
 - **How to test:** run the existing core tests; compare all example networks and a few hundred
   random synthetic networks against the current code on random consistent evidence (forward-sampled
   findings, as `InferenceBench.cases` does); include hard, negative and soft evidence, influence
@@ -496,23 +548,27 @@ checking.
 
 ## Quick wins found on the CPU side (not fixed here)
 
-1. Static temporaries in propagation make concurrent use wrong
+1. `PotentialTable.sum()` clears its static `boolean[]` over its full, ever-growing length at every
+   call: 228× slower Alarm after one 2²⁴-cell table
+   ([#838](https://github.com/UnBBayes/unbbayes/issues/838)).
+2. Static temporaries in propagation make concurrent use wrong
    ([#816](https://github.com/UnBBayes/unbbayes/issues/816)); measured above.
-2. `PotentialTable.sum()` clears its static `boolean[]` over its full, ever-growing length at every
-   call: 228× slower Alarm after one 2²⁴-cell table.
-3. `AMonteCarloSampling` looks parents up by name per node per sample, allocates four arrays and a
-   list per node per sample, and builds a cumulative table to draw one state.
-   `addToSamplingOrderQueue` also prints every node to `System.out` (currently unused).
-4. `ExactEvaluation` compiles the network three times per row and recomputes P(e) for each target
-   state.
-5. `IterativeSecondOrderJunctionTreeAlgorithm` recompiles the network at every iteration.
-6. `JunctionTree.absorb` and `ProbabilisticNode.marginal` marginalise one variable at a time with a
+3. `ExactEvaluation` compiles the network three times per row and recomputes P(e) for each target
+   state; `IterativeSecondOrderJunctionTreeAlgorithm` recompiles the network at every iteration
+   ([#840](https://github.com/UnBBayes/unbbayes/issues/840)).
+4. `AMonteCarloSampling` looks parents up by name per node per sample, allocates four arrays and a
+   list per node per sample, and builds a cumulative table to draw one state
+   ([#839](https://github.com/UnBBayes/unbbayes/issues/839)). `addToSamplingOrderQueue` also prints
+   every node to `System.out`, but its only call site is commented out.
+5. `JunctionTree.absorb` and `ProbabilisticNode.marginal` marginalise one variable at a time with a
    full copy and compaction per variable.
-7. `PotentialTable.normalize()` accumulates in `float`; on the 100-million-cell network the flat
-   prototype and UnBBayes differ by 0.034. Worth a double-precision check.
-8. In `JunctionTree.absorb`, the branch taken when `isUsingSafeOrdering` is true (the default) is the
-   one whose comment says it is the *unsafe* fast copy. The results matched in every run here, so
-   the variable orders agree in practice, but the name or the comment is inverted.
+6. `PotentialTable.normalize()` accumulates in `float`: on the 100-million-cell network UnBBayes is
+   0.034 away from an all-double reference, while the `float` prototype with `double` normalisation
+   is within 1.2·10⁻⁶. Accumulating sums in `double` would fix it at no measurable cost.
+7. In `JunctionTree.absorb`, `isUsingSafeOrdering == true` (the default) means "cliques and
+   separators share one variable order, so a plain copy is safe" (see the setter's Javadoc); the
+   inline comment on that branch reads as if the copy were unsafe. Nothing is inverted; the comment
+   could be clearer.
 
 ## What we could not measure
 
@@ -524,7 +580,8 @@ checking.
   proxy only.
 - **Java 8 runtimes**: everything ran on JDK 21.
 - **Garbage collection and memory** beyond the allocation profiles; energy use.
-- Which side is right in the 0.034 difference on the largest network.
+- Both sides of the GPU-versus-18-cores comparison on an idle machine in the same session: the
+  machine was loaded by other work during the second round.
 - The two evaluation estimates (one propagation per configuration) were computed from measured
   parts, not run.
 
@@ -553,6 +610,49 @@ checking.
    wrong?
 5. Rewrite `ExactEvaluation.computeCM` on paper with one propagation per evidence configuration.
    Which quantities come from the normalisation constant? *Hint:* `JunctionTree.getN()`.
+
+## Appendix A: profiles (where the time goes)
+
+JFR with `settings=profile`, then `jfr view hot-methods` and `jfr view allocation-by-class`.
+Commands in [`tools/bench/README.md`](../../../tools/bench/README.md); output in `data/profile-*.txt`.
+Share of execution samples:
+
+| Workload | `fastOpTabProd` | `sumAux` | `sum` | `getValue(int)` | collections (`ArrayList`, `HashMap`) | other |
+|---|---:|---:|---:|---:|---:|---:|
+| Alarm, batch of cases | 27 % | 25 % | 10 % | — | ~15 % | 23 % |
+| Pathfinder, batch of cases | 41 % | 36 % | 8 % | 10 % | <1 % | 5 % |
+| `syn-n200-k3-p3-w8`, batch | 53 % | 35 % | 6 % | 1 % | <1 % | 5 % |
+| AirID, exact evaluation | 31 % | 38 % | 4 % | 13 % | ~3 % | 11 % |
+
+Allocation: on Alarm 46 % of allocated bytes are `Object[]` (array lists copied in `absorb` and in
+the temporary clones), on the larger networks 50–86 % are `float[]` (table copies).
+
+For likelihood weighting the profile (`profile-alarm-lw.txt`) mixes UnBBayes and the flat prototype,
+which runs in the same command; among UnBBayes frames
+`AMonteCarloSampling.getParentsIndexesInQueue` leads, then `getProbabilityMassFunction`,
+`getCumulativeDistributionFunction` and `getState`, and the allocation is `double[]`, `int[]`,
+`double[][]` and `ArrayList` created per node per sample. The second-order profile
+(`profile-alarm-so.txt`) shows the propagation kernels plus compilation (`ArrayList.indexOf`,
+`associateCliques`, `addVariable`) and the Dirichlet sampling (`cc.mallet...nextGamma`).
+
+## Appendix B: SIMD, the Java Vector API
+
+`java --add-modules jdk.incubator.vector tools/bench/VectorBench.java`, data in `vector.csv`.
+On this machine the preferred species is 128 bits (4 floats, NEON). Nanoseconds per cell, tables of
+2²⁰ cells:
+
+| Kernel | Scalar | Vector API | 18 threads |
+|---|---:|---:|---:|
+| gather-multiply (`clique[i] *= ratio[map[i]]`) | 0.71 | 5.29 (7× slower) | 0.27 |
+| scatter-sum (`sep[map[i]] += clique[i]`) | 0.84 | — | — |
+| block-sum (separator = slowest variables, contiguous) | 0.90 | 0.15 (6× faster) | — |
+| broadcast-multiply (separator = slowest variables) | 0.17 | 0.19 (same) | — |
+
+The Vector API helps only where the access is contiguous and the scalar loop cannot be vectorised
+by the JIT (a float sum, which the JIT may not reorder). The general index-map gather has no
+hardware gather on NEON and is much slower through the API. Threads on one table break even at about
+2¹⁷ cells and reach 4.8× at 2²³ cells (0.15 vs 0.73 ns per cell). The API is still incubating in
+JDK 21 and cannot be used from code that must run on Java 8 without a multi-release JAR.
 
 ## Further reading
 

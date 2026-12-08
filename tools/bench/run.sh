@@ -4,7 +4,8 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CPFILE="$ROOT/target/bench-classpath.txt"
-if [ ! -f "$CPFILE" ]; then
+# rebuild the cached class path when the POM is newer than the cache
+if [ ! -f "$CPFILE" ] || [ "$ROOT/pom.xml" -nt "$CPFILE" ]; then
   (cd "$ROOT" && mvn -q dependency:build-classpath -Dmdep.outputFile="$CPFILE" >/dev/null)
 fi
 JVM_OPTS=""

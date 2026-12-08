@@ -414,6 +414,7 @@ public class InferenceBench {
     /** Single-thread batch with the three static temporaries on or off: the cost of turning them off (#816). */
     static void cmdSeq(String spec, int batch, boolean singletons) throws Exception {
         String name = shortName(spec);
+        String load = String.format(Locale.ROOT, ";load=%.1f", load1());
         ProbabilisticTable.setToUseSingletonInstanceAsTemporaryClone(singletons);
         JunctionTree.setToUseSingletonListsInAbsorb(singletons);
         PotentialTable.setToUseSingletonArrayOfRemovedCellInDataPT(singletons);
@@ -422,7 +423,7 @@ public class InferenceBench {
         List<Node> nodes = new ArrayList<>(net.getNodes());
         int[][] cs = cases(net, batch, 3, 11);
         long[] t = time(1, repeats, () -> { for (int[] c : cs) runCase(alg, nodes, c, false); });
-        report(name, "batch-seq-singletons", "singletons=" + singletons + ";N=" + batch, t, batch, "us/case");
+        report(name, "batch-seq-singletons", "singletons=" + singletons + ";N=" + batch + load, t, batch, "us/case");
     }
 
     /**
@@ -448,6 +449,72 @@ public class InferenceBench {
         big.removeVariable(vs.get(0));
         t = time(1, 5, () -> { for (int[] c : cs) runCase(alg, nodes, c, false); });
         report(name, "batch-seq-after-big-table", "N=" + batch + ";bigCells=2^" + bits, t, batch, "us/case");
+    }
+
+    /** Float rounding: UnBBayes and the float flat kernel against the all-double flat kernel. */
+    static void cmdPrecision(String spec, int nCases) throws Exception {
+        String name = shortName(spec);
+        ProbabilisticNetwork net = load(spec);
+        JunctionTreeAlgorithm alg = compile(net);
+        FlatJT f = new FlatJT(net);
+        List<Node> nodes = new ArrayList<>(net.getNodes());
+        int[][] cs = cases(net, nCases, 3, 11);
+        FlatJT.Work w = f.newWork();
+        double uVsD = 0, fVsD = 0, uVsF = 0;
+        for (int[] c : cs) {
+            float[][] u = runCase(alg, nodes, c, true);
+            float[][] fl = f.run(w, c);
+            double[][] d = f.runDouble(c);
+            for (int i = 0; i < d.length; i++) for (int s = 0; s < d[i].length; s++) {
+                uVsD = Math.max(uVsD, Math.abs(u[i][s] - d[i][s]));
+                fVsD = Math.max(fVsD, Math.abs(fl[i][s] - d[i][s]));
+                uVsF = Math.max(uVsF, Math.abs(u[i][s] - fl[i][s]));
+            }
+        }
+        System.out.printf(Locale.ROOT, "# %s precision on %d cases: max|UnBBayes - double| = %.3g, max|flat float - double| = %.3g, max|UnBBayes - flat float| = %.3g%n",
+                name, nCases, uVsD, fVsD, uVsF);
+    }
+
+    static double load1() {
+        return java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
+    }
+
+    /**
+     * One fork of the headline comparison: UnBBayes batch (1 thread), flat kernel batch
+     * (1 thread), flat kernel batch (all cores). Run it in several JVMs; the 1-minute load average
+     * at the start is recorded in the param column.
+     */
+    static void cmdHeadline(String spec, int batch, int fork) throws Exception {
+        String name = shortName(spec);
+        String tag = String.format(Locale.ROOT, "fork=%d;load=%.1f;N=%d", fork, load1(), batch);
+        ProbabilisticNetwork net = load(spec);
+        JunctionTreeAlgorithm alg = compile(net);
+        List<Node> nodes = new ArrayList<>(net.getNodes());
+        int[][] cs = cases(net, batch, 3, 11);
+        long[] t = time(1, 5, () -> { for (int[] c : cs) runCase(alg, nodes, c, false); });
+        report(name, "h-unbbayes-1t", tag, t, batch, "us/case");
+        FlatJT f = new FlatJT(net);
+        FlatJT.Work w = f.newWork();
+        t = time(2, 5, () -> { for (int[] c : cs) f.run(w, c); });
+        report(name, "h-flat-1t", tag, t, batch, "us/case");
+        t = time(2, 5, () -> { for (int[] c : cs) f.propagateOnly(w, c); });
+        report(name, "h-flat-1t-nomarg", tag, t, batch, "us/case");
+        t = time(5, 5, () -> { alg.reset(); ((JunctionTree) net.getJunctionTree()).consistency(); });
+        report(name, "h-unbbayes-reset+consistency", tag, t, 0, "");
+        int th = Runtime.getRuntime().availableProcessors();
+        ExecutorService ex = Executors.newFixedThreadPool(th);
+        FlatJT.Work[] ws = new FlatJT.Work[th];
+        for (int i = 0; i < th; i++) ws[i] = f.newWork();
+        t = time(2, 5, () -> {
+            List<Future<?>> fs = new ArrayList<>();
+            for (int k = 0; k < th; k++) {
+                final int tid = k;
+                fs.add(ex.submit(() -> { for (int i = tid; i < batch; i += th) f.run(ws[tid], cs[i]); }));
+            }
+            for (Future<?> fu : fs) fu.get();
+        });
+        ex.shutdown();
+        report(name, "h-flat-" + th + "t", tag, t, batch, "us/case");
     }
 
     /** Exports structure, calibrated tables, CPTs, cases and the expected marginals as JSON for the Python proxies. */
@@ -787,6 +854,57 @@ public class InferenceBench {
             return m;
         }
 
+        /** The same propagation entirely in double (tables, separators, sums): a reference for float rounding. */
+        double[][] runDouble(int[] ev) {
+            double[][] tab = new double[nc][], sep = new double[nc][];
+            for (int c = 0; c < nc; c++) {
+                tab[c] = new double[init[c].length];
+                for (int i = 0; i < tab[c].length; i++) tab[c][i] = init[c][i];
+                if (sepInit[c] != null) { sep[c] = new double[sepInit[c].length]; for (int i = 0; i < sep[c].length; i++) sep[c][i] = sepInit[c][i]; }
+            }
+            for (int e = 0; e < ev.length; e += 2) {
+                int[] hm = homeMap[ev[e]];
+                double[] t = tab[homeClique[ev[e]]];
+                for (int i = 0; i < t.length; i++) if (hm[i] != ev[e + 1]) t[i] = 0;
+            }
+            for (int k = nc - 1; k >= 0; k--) {
+                int d = order[k];
+                if (parent[d] < 0) continue;
+                normalizeD(tab[d]);
+                messageD(tab[d], mapSelf[d], sep[d], tab[parent[d]], mapParent[d]);
+            }
+            for (int k = 0; k < nc; k++) if (parent[order[k]] < 0) normalizeD(tab[order[k]]);
+            for (int k = 0; k < nc; k++) {
+                int d = order[k];
+                if (parent[d] >= 0) messageD(tab[parent[d]], mapParent[d], sep[d], tab[d], mapSelf[d]);
+            }
+            double[][] m = new double[nNodes][];
+            for (int i = 0; i < nNodes; i++) {
+                double[] t = tab[homeClique[i]];
+                int[] hm = homeMap[i];
+                m[i] = new double[card[i]];
+                double sum = 0;
+                for (int c = 0; c < t.length; c++) { m[i][hm[c]] += t[c]; sum += t[c]; }
+                for (int s2 = 0; s2 < card[i]; s2++) m[i][s2] /= sum;
+            }
+            return m;
+        }
+
+        static void normalizeD(double[] t) {
+            double sum = 0;
+            for (double v : t) sum += v;
+            if (sum == 0) return;
+            for (int i = 0; i < t.length; i++) t[i] /= sum;
+        }
+
+        /** Hugin message from table {@code from} (map fm) through separator s into table {@code to} (map tm). */
+        static void messageD(double[] from, int[] fm, double[] s, double[] to, int[] tm) {
+            double[] ns = new double[s.length];
+            for (int i = 0; i < from.length; i++) ns[fm[i]] += from[i];
+            for (int j = 0; j < ns.length; j++) { double o = s[j], nv = ns[j]; ns[j] = o != 0 ? nv / o : 0; s[j] = nv; }
+            for (int i = 0; i < to.length; i++) to[i] *= ns[tm[i]];
+        }
+
         /**
          * Total absorb work (cells touched) over the work on the critical path when every clique
          * at the same depth could run at once: an upper bound on the speedup of parallel cliques.
@@ -834,6 +952,8 @@ public class InferenceBench {
             case "eval": cmdEval(args.get(1), args.get(2), args.get(3).split(","), Integer.parseInt(args.get(4))); break;
             case "flat": cmdFlat(args.get(1), Integer.parseInt(args.get(2)), Integer.parseInt(args.get(3))); break;
             case "seq": cmdSeq(args.get(1), Integer.parseInt(args.get(2)), Boolean.parseBoolean(args.get(3))); break;
+            case "precision": cmdPrecision(args.get(1), Integer.parseInt(args.get(2))); break;
+            case "headline": cmdHeadline(args.get(1), Integer.parseInt(args.get(2)), Integer.parseInt(args.get(3))); break;
             case "pollute": cmdPollute(args.get(1), Integer.parseInt(args.get(2)), Integer.parseInt(args.get(3))); break;
             case "export": cmdExport(args.get(1), args.get(2), Integer.parseInt(args.get(3)), Integer.parseInt(args.get(4))); break;
             default: throw new IllegalArgumentException(cmd);

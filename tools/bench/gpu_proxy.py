@@ -8,9 +8,12 @@ marginals UnBBayes computed for the first cases, used as the correctness check).
 
 Run (from the repository root):
 
-    uv run --with torch --with numpy python tools/bench/gpu_proxy.py kernel  --csv OUT.csv
-    uv run --with torch --with numpy python tools/bench/gpu_proxy.py jt  FILE.json --csv OUT.csv
-    uv run --with torch --with numpy python tools/bench/gpu_proxy.py lw  FILE.json --csv OUT.csv
+    uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py kernel  --csv OUT.csv
+    uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py jt  FILE.json --csv OUT.csv
+    uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py lw  FILE.json --csv OUT.csv
+
+The results in docs/research/performance/data/ were taken with torch 2.15.0 and numpy 2.5.5.
+``--threads N`` sets PyTorch's CPU thread count (torch.set_num_threads); it is printed.
 """
 
 import argparse
@@ -175,23 +178,28 @@ class BatchedJT:
             self.home.append(best)
             self.home_map.append(torch.from_numpy(index_map(cl[best]["vars"], [i], card)).to(dev))
 
-    def run(self, cases, marginals=True):
+    def prepare(self, cases):
+        """Evidence as one likelihood matrix [B, card] per observed node, built with array operations
+        (no per-case Python loop) and moved to the device. Timed separately from propagation."""
+        arr = np.asarray(cases, dtype=np.int64)          # [B, 2k]
+        B = arr.shape[0]
+        nodes, states = arr[:, 0::2], arr[:, 1::2]
+        out = []
+        for node in np.unique(nodes):
+            rows, cols = np.nonzero(nodes == node)
+            L = np.ones((B, self.card[node]), dtype=np.float32)
+            L[rows] = 0
+            L[rows, states[rows, cols]] = 1
+            out.append((int(node), torch.from_numpy(L).to(self.dev)))
+        return B, out
+
+    def run(self, cases, marginals=True, prepared=None):
         """cases: list of [node, state, node, state, ...]; returns list over nodes of [B, card] tensors."""
-        B = len(cases)
+        B, ev = prepared if prepared is not None else self.prepare(cases)
         dev = self.dev
-        tab = [t.unsqueeze(0).repeat(B, 1) for t in self.init]
-        sep = [s.unsqueeze(0).repeat(B, 1) if s is not None else None for s in self.sep_init]
-        # evidence: one likelihood matrix per observed node
-        ev = {}
-        for b, c in enumerate(cases):
-            for k in range(0, len(c), 2):
-                ev.setdefault(c[k], []).append((b, c[k + 1]))
-        for node, lst in ev.items():
-            L = torch.ones((B, self.card[node]), dtype=torch.float32)
-            for b, s in lst:
-                L[b].zero_()
-                L[b, s] = 1
-            L = L.to(dev)
+        tab = [t.unsqueeze(0).expand(B, -1) for t in self.init]
+        sep = [s.unsqueeze(0).expand(B, -1) if s is not None else None for s in self.sep_init]
+        for node, L in ev:
             h = self.home[node]
             tab[h] = tab[h] * L[:, self.home_map[node]]
         for k in range(self.nc - 1, -1, -1):          # collect
@@ -234,7 +242,7 @@ def cmd_jt(args):
     cases = model["cases"]
     total_cells = sum(len(c["values"]) for c in model["cliques"])
     for dev, label in [(CPU, "torch-cpu"), (MPS, "torch-mps")]:
-        if dev is None:
+        if dev is None or label not in args.devices:
             continue
         jt = BatchedJT(model, dev)
         # correctness against the marginals UnBBayes printed
@@ -245,19 +253,26 @@ def cmd_jt(args):
             for i in range(len(model["cards"])):
                 worst = max(worst, float(np.max(np.abs(got[i][b].cpu().numpy() - np.array(exp[b][i])))))
         print(f"# {name} {label} batched JT vs UnBBayes on {len(exp)} cases: max |diff| = {worst:.3g}", flush=True)
-        for B in [1, 16, 64, 256, 1024, 4096]:
-            if B > len(cases) or B * total_cells > args.max_cells:
+        for B in args.batches:
+            if B * total_cells > args.max_cells or (dev is CPU and B > args.cpu_max_batch):
                 continue
-            batch = cases[:B]
+            # cases beyond the exported ones repeat them (each case is still computed independently)
+            batch = [cases[i % len(cases)] for i in range(B)]
+            try:
+                setup = timeit(lambda: jt.prepare(batch), dev, reps=5, min_warm=1)
+                prepared = jt.prepare(batch)
 
-            def f():
-                res = jt.run(batch)
-                if dev is MPS:
-                    torch.stack([r.sum() for r in res]).cpu()   # bring results back to the host
-                return res
+                def f():
+                    res = jt.run(batch, prepared=prepared)
+                    torch.cat(res, dim=1).cpu()      # every marginal of every case back on the host
+                    return res
 
-            med, lo, hi = timeit(f, dev, reps=5, min_warm=2)
+                med, lo, hi = timeit(f, dev, reps=5, min_warm=2)
+            except RuntimeError as e:              # device out of memory
+                print(f"# {name} {label} B={B}: stopped: {str(e).splitlines()[0][:120]}", flush=True)
+                break
             out.row(name, f"jt-batched-{label}", f"B={B}", 5, f"{med*1e3:.4f}", f"{lo*1e3:.4f}", f"{hi*1e3:.4f}", f"{med*1e6/B:.4f}", "us/case")
+            out.row(name, f"jt-evidence-setup-{label}", f"B={B}", 5, f"{setup[0]*1e3:.4f}", f"{setup[1]*1e3:.4f}", f"{setup[2]*1e3:.4f}", f"{setup[0]*1e6/B:.4f}", "us/case")
 
 
 # --------------------------------------------------------------------------- 3. batched likelihood weighting
@@ -353,8 +368,16 @@ def main():
     ap.add_argument("file", nargs="?")
     ap.add_argument("--csv")
     ap.add_argument("--max-cells", type=float, default=3e8)
+    ap.add_argument("--batches", type=lambda x: [int(v) for v in x.split(",")],
+                    default=[1, 16, 64, 256, 1024, 4096, 16384, 65536])
+    ap.add_argument("--devices", default="torch-cpu,torch-mps")
+    ap.add_argument("--cpu-max-batch", type=int, default=4096)
+    ap.add_argument("--threads", type=int, default=0, help="PyTorch CPU threads (0 = PyTorch default)")
     args = ap.parse_args()
-    print(f"# python {platform.python_version()} torch {torch.__version__} numpy {np.__version__} mps={MPS is not None} {platform.platform()}", flush=True)
+    if args.threads:
+        torch.set_num_threads(args.threads)
+    print(f"# python {platform.python_version()} torch {torch.__version__} numpy {np.__version__} mps={MPS is not None} "
+          f"torch_cpu_threads={torch.get_num_threads()} {platform.platform()}", flush=True)
     {"kernel": cmd_kernel, "jt": cmd_jt, "lw": cmd_lw}[args.cmd](args)
 
 
