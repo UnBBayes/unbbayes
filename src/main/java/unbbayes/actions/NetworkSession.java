@@ -258,7 +258,8 @@ public class NetworkSession {
 	 * <li>the description, ignoring case, spaces, '_' and '-' (see {@link #normalized(String)});</li>
 	 * <li>the description's last words ("lung cancer" for "Has lung cancer").</li>
 	 * </ol>
-	 * Results and summaries then use the node's real name, so the caller learns it.
+	 * Results and summaries then use the node's real name, so the caller learns it. With
+	 * {@link #isExactNodeNames()} on, only the exact name is tried (#749).
 	 *
 	 * @throws ActionException {@link ActionException#UNKNOWN_NODE}, with the node names in the
 	 *                         hint, or the candidates if {@code name} fits several nodes
@@ -269,7 +270,8 @@ public class NetworkSession {
 		if (node != null && net.getNodes().contains(node)) {
 			return node;
 		}
-		List<Node> candidates = name == null ? Collections.<Node>emptyList() : resolve(net.getNodes(), name);
+		List<Node> candidates = name == null || exactNodeNames ? Collections.<Node>emptyList()
+				: resolve(net.getNodes(), name);
 		if (candidates.size() == 1) {
 			return candidates.get(0);
 		}
