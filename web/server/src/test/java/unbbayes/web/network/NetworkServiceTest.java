@@ -436,6 +436,11 @@ class NetworkServiceTest {
 			public long latestVersion(String networkId) {
 				return store.latestVersion(networkId);
 			}
+
+			@Override
+			public List<Entry> list(int limit) {
+				return store.list(limit);
+			}
 		};
 		NetworkService service = service(flaky, 64);
 		String id = service.create();

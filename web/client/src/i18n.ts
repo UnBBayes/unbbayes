@@ -71,6 +71,24 @@ export interface Messages {
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
   openNetwork: string;
+  /** The home page (#904). */
+  homeHeading: string;
+  homeLead: string;
+  newNetworkHint: string;
+  openFileFormats: string;
+  dropFile: string;
+  dropFileHint: string;
+  examplesHeading: string;
+  /** An example's title and what it is about. */
+  example: (id: 'asia' | 'sprinkler' | 'oil' | 'alarm') => { title: string; about: string };
+  nodeCount: (n: number) => string;
+  networksHeading: string;
+  networksEmpty: string;
+  networksUnavailable: string;
+  untitled: string;
+  editCount: (n: number) => string;
+  /** When something last changed, relative to now. */
+  changedAgo: (when: string, now?: Date) => string;
   exportNet: string;
   exportXml: string;
   exportHint: string;
@@ -94,6 +112,25 @@ export interface Messages {
   viewBeliefs: string;
   viewCompact: string;
   minimapLabel: string;
+}
+
+/** How long ago {@code when} (an ISO time) was, such as "3 minutes ago" or "yesterday". */
+function relativeTime(when: string, now: Date, language: string): string {
+  const seconds = (new Date(when).getTime() - now.getTime()) / 1000;
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 365 * 24 * 3600],
+    ['month', 30 * 24 * 3600],
+    ['day', 24 * 3600],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) {
+      return format.format(Math.round(seconds / size), unit);
+    }
+  }
+  return format.format(0, 'second');
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -163,6 +200,27 @@ const messages: Record<Locale, Messages> = {
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
     openNetwork: 'Open the network',
+    homeHeading: 'Bayesian networks, in the browser',
+    homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
+    newNetworkHint: 'Start from an empty canvas',
+    openFileFormats: '.net (Hugin), .xml (XMLBIF) or .dne (Netica)',
+    dropFile: 'Drop a file here',
+    dropFileHint: 'or anywhere on this page',
+    examplesHeading: 'Examples',
+    example: (id) =>
+      ({
+        asia: { title: 'Chest clinic (Asia)', about: 'diagnosis' },
+        sprinkler: { title: 'Sprinkler', about: 'first steps' },
+        oil: { title: 'Oil wildcatter', about: 'influence diagram' },
+        alarm: { title: 'Alarm', about: 'monitoring' },
+      })[id],
+    nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
+    networksHeading: 'Networks on this server',
+    networksEmpty: 'No networks yet. Start one above, or open an example.',
+    networksUnavailable: 'The list of networks could not be read.',
+    untitled: 'Untitled',
+    editCount: (n: number) => (n === 1 ? '1 edit' : `${n} edits`),
+    changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'en-US'),
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
     exportHint: 'Downloads the network as the service has it, without evidence.',
@@ -245,6 +303,27 @@ const messages: Record<Locale, Messages> = {
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
     openNetwork: 'Abrir a rede',
+    homeHeading: 'Redes bayesianas, no navegador',
+    homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',
+    newNetworkHint: 'Comece com uma tela vazia',
+    openFileFormats: '.net (Hugin), .xml (XMLBIF) ou .dne (Netica)',
+    dropFile: 'Solte um arquivo aqui',
+    dropFileHint: 'ou em qualquer lugar desta página',
+    examplesHeading: 'Exemplos',
+    example: (id) =>
+      ({
+        asia: { title: 'Clínica de tórax (Asia)', about: 'diagnóstico' },
+        sprinkler: { title: 'Irrigador', about: 'primeiros passos' },
+        oil: { title: 'Prospecção de petróleo', about: 'diagrama de influência' },
+        alarm: { title: 'Alarm', about: 'monitoramento' },
+      })[id],
+    nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
+    networksHeading: 'Redes neste servidor',
+    networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    networksUnavailable: 'Não foi possível ler a lista de redes.',
+    untitled: 'Sem título',
+    editCount: (n: number) => (n === 1 ? '1 edição' : `${n} edições`),
+    changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'pt-BR'),
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
