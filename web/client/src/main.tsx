@@ -1,9 +1,16 @@
+import '@fontsource-variable/inter';
+import './theme/tokens.css';
+import './theme/base.css';
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import { tabAuthor } from './Editor';
 import { localeFor, messagesFor } from './i18n';
+import { startTheme } from './theme/theme';
+
+startTheme();
 
 const locale = localeFor(navigator.language);
 document.documentElement.lang = locale;
