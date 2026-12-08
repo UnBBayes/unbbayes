@@ -1,0 +1,417 @@
+// The client side of the editing protocol (docs/design/web-platform.md, "How an edit flows";
+// server: unbbayes.web.editing.EditingHandler). One NetworkStore follows one network over one
+// WebSocket. It holds:
+//   - the confirmed network: the server's `state`, then every accepted op in version order;
+//   - this client's pending ops, shown at once in view() (optimistic apply) and rolled back
+//     when the server rejects them;
+//   - the latest beliefs, with the version they were computed for.
+// It reconnects by itself with the last confirmed version and resends its pending ops with the
+// same clientOpId, which the server answers with their first result instead of applying them
+// twice.
+
+import { applyOp } from './reducers';
+import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
+
+/** The part of WebSocket the store uses, so tests can give it a fake. */
+export interface SocketLike {
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  onopen: ((event: unknown) => void) | null;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  onclose: ((event: { code: number; reason?: string }) => void) | null;
+}
+
+export interface StoreOptions {
+  networkId: string;
+  /** Who edits; shown to other clients and used by the server for resends. */
+  author: string;
+  /** The WebSocket URL for a version; by default ws(s)://<this host>/ws/networks/<id>?since=..&author=.. */
+  url?: (since: number) => string;
+  socketFactory?: (url: string) => SocketLike;
+  /** A new client op id. */
+  newId?: () => string;
+  /** Milliseconds before reconnect attempt n (0, 1, ...). */
+  reconnectDelay?: (attempt: number) => number;
+  /** Milliseconds before an op answered `busy` is sent again. */
+  busyRetryMs?: number;
+}
+
+export interface PendingOp {
+  clientOpId: string;
+  action: string;
+  args: Record<string, unknown> | null;
+  baseVersion: number;
+}
+
+export interface Rejection {
+  clientOpId: string;
+  action: string;
+  error: OpError;
+}
+
+export type StoreStatus = 'connecting' | 'ready' | 'closed';
+
+interface Waiter {
+  resolve: (answer: OpAnswer) => void;
+}
+
+let counter = 0;
+
+function defaultId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `op-${Date.now()}-${++counter}`;
+}
+
+export class NetworkStore {
+  status: StoreStatus = 'connecting';
+  /** The network as the server has it; null until the first `state`. */
+  confirmed: NetworkDoc | null = null;
+  /** This client's ops the server has not answered yet, in the order they were made. */
+  pending: PendingOp[] = [];
+  beliefs: BeliefsMessage | null = null;
+  /** The last op the server rejected, for the UI to show with its hint. */
+  lastRejection: Rejection | null = null;
+
+  private readonly options: Required<Omit<StoreOptions, 'url' | 'socketFactory'>> & Pick<StoreOptions, 'url' | 'socketFactory'>;
+  private socket: SocketLike | null = null;
+  private attempts = 0;
+  private resyncing = false;
+  private readonly waiters = new Map<string, Waiter>();
+  /**
+   * Reads of stale tables sent on the current connection: client op id to node name. A
+   * connection that drops takes its reads with it, so this is emptied then and the tables
+   * are read again on the next `ready`.
+   */
+  private readonly tableReads = new Map<string, string>();
+  /** Reads made with read() and not answered yet; sent again on every `ready`. */
+  private readonly reads = new Map<string, PendingOp>();
+  private readonly listeners = new Set<() => void>();
+  private cachedView: { confirmed: NetworkDoc | null; pending: PendingOp[]; view: NetworkDoc | null } | null = null;
+
+  constructor(options: StoreOptions) {
+    this.options = {
+      newId: defaultId,
+      reconnectDelay: (attempt) => Math.min(10_000, 500 * 2 ** attempt),
+      busyRetryMs: 250,
+      ...options,
+    };
+  }
+
+  // ----------------------------------------------------------------------------------------
+  // API
+
+  /** Opens the connection. */
+  connect(): void {
+    this.open(this.confirmed && !this.resyncing ? this.confirmed.version : 0);
+  }
+
+  /** Closes the connection for good. */
+  close(): void {
+    this.status = 'closed';
+    this.detach()?.close(1000, 'closed by the client');
+    this.tableReads.clear();
+    this.reads.clear();
+    // nothing will answer now: settle every edit and read still waiting
+    const waiting = [...this.waiters.keys()];
+    waiting.forEach((clientOpId) => this.settle(this.closedAnswer(clientOpId)));
+    this.notify();
+  }
+
+  /** Calls {@code listener} after every change; returns a function that removes it. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * The network as this client should show it: the confirmed network with the pending ops
+   * applied. A pending op the reducers cannot apply is left out until the server answers.
+   * The same object is returned until something changes.
+   */
+  view(): NetworkDoc | null {
+    const cached = this.cachedView;
+    if (cached && cached.confirmed === this.confirmed && cached.pending === this.pending) {
+      return cached.view;
+    }
+    let doc = this.confirmed;
+    for (const op of this.pending) {
+      if (doc) {
+        const applied = applyOp(doc, op.action, op.args);
+        if (applied.ok) {
+          doc = applied.doc;
+        }
+      }
+    }
+    this.cachedView = { confirmed: this.confirmed, pending: this.pending, view: doc };
+    return doc;
+  }
+
+  /** True when the beliefs were computed for an older network than the one shown. */
+  beliefsStale(): boolean {
+    return !this.beliefs || !this.confirmed || this.beliefs.version !== this.confirmed.version || this.pending.length > 0;
+  }
+
+  /**
+   * Sends an edit. It shows in view() at once and resolves with the server's answer (accepted
+   * or rejected; busy is retried). While disconnected it waits and is sent on reconnect.
+   */
+  edit(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
+    const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
+    this.pending = [...this.pending, op];
+    const answer = this.wait(op.clientOpId);
+    this.sendOp(op);
+    this.notify();
+    return answer;
+  }
+
+  /** Runs a read-only action (query, get_cpt, ...) and resolves with the answer. */
+  read(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
+    const clientOpId = `read-${this.options.newId()}`;
+    if (this.status === 'closed') {
+      return Promise.resolve(this.closedAnswer(clientOpId));
+    }
+    const op: PendingOp = { clientOpId, action, args, baseVersion: this.confirmed?.version ?? 0 };
+    const answer = this.wait(clientOpId);
+    this.reads.set(clientOpId, op);
+    this.sendOp(op);
+    return answer;
+  }
+
+  // ----------------------------------------------------------------------------------------
+  // connection
+
+  private url(since: number): string {
+    if (this.options.url) {
+      return this.options.url(since);
+    }
+    const { protocol, host } = window.location;
+    const query = new URLSearchParams({ since: String(since), author: this.options.author });
+    return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws/networks/${encodeURIComponent(this.options.networkId)}?${query}`;
+  }
+
+  private open(since: number): void {
+    this.detach()?.close(1000, 'reconnecting');
+    this.tableReads.clear();
+    this.status = 'connecting';
+    const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
+    this.socket = socket;
+    socket.onmessage = (event) => this.receive(event.data);
+    socket.onclose = () => {
+      if (this.socket !== socket || this.status === 'closed') {
+        return;
+      }
+      this.socket = null;
+      this.tableReads.clear();
+      this.status = 'connecting';
+      const delay = this.options.reconnectDelay(this.attempts++);
+      setTimeout(() => {
+        if (this.status !== 'closed' && this.socket === null) {
+          this.connect();
+        }
+      }, delay);
+      this.notify();
+    };
+  }
+
+  /** Stops listening to the current socket and returns it. */
+  private detach(): SocketLike | null {
+    const socket = this.socket;
+    if (socket) {
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onopen = null;
+    }
+    this.socket = null;
+    return socket;
+  }
+
+  /** Starts again from the server's state: after a gap in versions or an op the reducers don't know. */
+  private resync(): void {
+    this.resyncing = true;
+    this.open(0);
+  }
+
+  private sendOp(op: PendingOp): void {
+    if (this.status === 'ready' && this.socket) {
+      this.socket.send(JSON.stringify({ type: 'op', ...op }));
+    }
+  }
+
+  private wait(clientOpId: string): Promise<OpAnswer> {
+    return new Promise((resolve) => this.waiters.set(clientOpId, { resolve }));
+  }
+
+  /** The answer every edit and read still waiting gets when the store is closed. */
+  private closedAnswer(clientOpId: string): OpAnswer {
+    return {
+      type: 'rejected',
+      networkId: this.options.networkId,
+      version: this.confirmed?.version ?? 0,
+      clientOpId,
+      logged: false,
+      duplicate: false,
+      error: { code: 'closed', message: 'The connection was closed before the server answered.', hint: null },
+    };
+  }
+
+  private settle(answer: OpAnswer): void {
+    if (answer.clientOpId) {
+      this.waiters.get(answer.clientOpId)?.resolve(answer);
+      this.waiters.delete(answer.clientOpId);
+    }
+  }
+
+  // ----------------------------------------------------------------------------------------
+  // messages
+
+  private receive(data: unknown): void {
+    let message: ServerMessage;
+    try {
+      message = JSON.parse(String(data)) as ServerMessage;
+    } catch {
+      return;
+    }
+    switch (message.type) {
+      case 'state': {
+        const { type: _type, ...doc } = message;
+        this.confirmed = doc;
+        this.resyncing = false;
+        break;
+      }
+      case 'ready':
+        this.status = 'ready';
+        this.attempts = 0;
+        // resend what the server has not answered; it answers a resend with its first result
+        this.pending.forEach((op) => this.sendOp(op));
+        this.reads.forEach((op) => this.sendOp(op));
+        this.readStaleTables();
+        break;
+      case 'op':
+        this.remoteOp(message);
+        break;
+      case 'accepted':
+      case 'rejected':
+      case 'busy':
+        this.answer(message);
+        break;
+      case 'beliefs':
+        if (!this.beliefs || message.version >= this.beliefs.version) {
+          this.beliefs = message;
+        }
+        break;
+      default:
+        break;
+    }
+    this.notify();
+  }
+
+  /** An accepted op from another client, or one of this client's replayed after a reconnect. */
+  private remoteOp(op: OpMessage): void {
+    if (!this.confirmed || op.version <= this.confirmed.version) {
+      this.dropPending(op);
+      return;
+    }
+    if (op.version !== this.confirmed.version + 1) {
+      this.resync();
+      return;
+    }
+    if (!this.confirm(op.action, op.args, op.version)) {
+      return;
+    }
+    this.dropPending(op);
+  }
+
+  private dropPending(op: OpMessage): void {
+    if (op.author === this.options.author && this.pending.some((p) => p.clientOpId === op.clientOpId)) {
+      this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
+    }
+  }
+
+  /** Applies an accepted op to the confirmed network; resyncs and returns false if it can't. */
+  private confirm(action: string, args: Record<string, unknown> | null, version: number): boolean {
+    const applied = applyOp(this.confirmed!, action, args);
+    if (!applied.ok) {
+      this.resync();
+      return false;
+    }
+    this.confirmed = { ...applied.doc, version };
+    if (applied.stale.length > 0) {
+      this.readStaleTables();
+    }
+    return true;
+  }
+
+  private answer(answer: OpAnswer): void {
+    const id = answer.clientOpId;
+    if (id && this.tableReads.has(id)) {
+      this.tableRead(id, answer);
+      return;
+    }
+    const op = this.pending.find((p) => p.clientOpId === id);
+    if (id) {
+      this.reads.delete(id);
+    }
+    if (answer.type === 'busy') {
+      if (op) {
+        setTimeout(() => this.sendOp(op), this.options.busyRetryMs);
+      } else {
+        this.settle(answer);
+      }
+      return;
+    }
+    if (op) {
+      this.pending = this.pending.filter((p) => p !== op);
+      if (answer.type === 'accepted' && answer.logged && this.confirmed) {
+        if (answer.version === this.confirmed.version + 1) {
+          this.confirm(op.action, op.args, answer.version);
+        } else if (answer.version > this.confirmed.version + 1) {
+          this.resync();
+        }
+        // version <= confirmed: already in, from the state or a replay
+      } else if (answer.type === 'rejected' && answer.error) {
+        this.lastRejection = { clientOpId: op.clientOpId, action: op.action, error: answer.error };
+      }
+    }
+    this.settle(answer);
+  }
+
+  // ----------------------------------------------------------------------------------------
+  // stale tables
+
+  /** Reads the table of every chance node whose table is stale, unless a read is in flight. */
+  private readStaleTables(): void {
+    if (!this.confirmed || this.status !== 'ready') {
+      return;
+    }
+    const inFlight = new Set(this.tableReads.values());
+    for (const n of this.confirmed.nodes) {
+      if (n.type === 'chance' && n.table === null && !inFlight.has(n.name)) {
+        const clientOpId = `table-${this.options.newId()}`;
+        this.tableReads.set(clientOpId, n.name);
+        this.sendOp({ clientOpId, action: 'get_cpt', args: { node: n.name }, baseVersion: this.confirmed.version });
+      }
+    }
+  }
+
+  private tableRead(clientOpId: string, answer: OpAnswer): void {
+    const name = this.tableReads.get(clientOpId)!;
+    this.tableReads.delete(clientOpId);
+    if (answer.type === 'busy') {
+      setTimeout(() => this.readStaleTables(), this.options.busyRetryMs);
+      return;
+    }
+    const data = answer.result?.data as { rows?: TableRow[]; defaultTable?: boolean } | undefined;
+    const confirmed = this.confirmed;
+    // the answer belongs to the version it was computed at; an op since then reads it again
+    if (answer.type === 'accepted' && data?.rows && confirmed && answer.version === confirmed.version) {
+      this.confirmed = {
+        ...confirmed,
+        nodes: confirmed.nodes.map((n) => (n.name === name && n.table === null ? { ...n, table: { rows: data.rows!, defaultTable: !!data.defaultTable } } : n)),
+      };
+    }
+    this.readStaleTables();
+  }
+
+  private notify(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+}

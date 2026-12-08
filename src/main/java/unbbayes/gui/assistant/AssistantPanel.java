@@ -942,9 +942,7 @@ public class AssistantPanel extends JPanel {
 			body.append(markdown(turn.getText()));
 		}
 		if (!turn.getUnsupportedNumbers().isEmpty()) {
-			body.append("<div class='flag'>&#9888; ")
-					.append(escape(text("unsupportedNumbers", String.join(", ", turn.getUnsupportedNumbers()))))
-					.append("</div>");
+			body.append(flagBox(text("unsupportedNumbers", String.join(", ", turn.getUnsupportedNumbers()))));
 		}
 		if (!turn.getSources().isEmpty()) {
 			body.append("<div class='step'>").append(escape(text("sources"))).append(":");
@@ -999,8 +997,7 @@ public class AssistantPanel extends JPanel {
 				.append(escape(text(undone ? "changeUndone" : "changed"))).append("</b></td><td align='right'>");
 		if (change.isUndoable()) {
 			String action = undone ? "redo" : "undo";
-			ret.append("<a href='").append(LINK).append(action).append('/').append(change.getId()).append("'>")
-					.append(escape(text(action))).append("</a>");
+			ret.append(pill(LINK + action + '/' + change.getId(), text(action), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
 				.append("</td></tr></table>");
@@ -1029,12 +1026,77 @@ public class AssistantPanel extends JPanel {
 				+ "cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee")).append("'><tr><td").append(style)
 				.append("><b>&#9673; ").append(escape(text("shown"))).append("</b></td><td align='right'>");
 		if (evidence.length() > 0) {
-			ret.append("<a href='").append(LINK).append("clear/").append(shown.getId()).append("'>")
-					.append(escape(text("clearEvidence"))).append("</a>");
+			ret.append(pill(LINK + "clear/" + shown.getId(), text("clearEvidence"), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
-				.append("</td></tr></table>");
+				.append(bars(shown, colours)).append("</td></tr></table>");
 		return ret.toString();
+	}
+
+	/** Most targets drawn as bars in a shown card; more would crowd it (a show with no targets lists every node). */
+	static final int MAX_BARS = 4;
+
+	/**
+	 * The targets' probabilities after a show, as small bars (issue #718): for each node that is
+	 * not part of the evidence, its first state, e.g. "L = yes" and 48.9%. The numbers are the
+	 * workspace's own posteriors. Empty when there are none, or more than {@link #MAX_BARS}.
+	 */
+	String bars(Assistant.Shown shown, Color[] colours) {
+		JSONArray posteriors = shown.getPosteriors();
+		List<JSONObject> rows = new ArrayList<JSONObject>();
+		for (int i = 0; i < posteriors.length(); i++) {
+			JSONObject p = posteriors.getJSONObject(i);
+			if (!shown.getEvidence().has(p.optString("node")) && p.optJSONArray("probabilities") != null
+					&& p.getJSONArray("probabilities").length() > 0 && p.optJSONArray("states") != null) {
+				rows.add(p);
+			}
+		}
+		if (rows.isEmpty() || rows.size() > MAX_BARS) {
+			return "";
+		}
+		java.text.NumberFormat percent = java.text.NumberFormat.getPercentInstance(locale);
+		percent.setMinimumFractionDigits(1);
+		percent.setMaximumFractionDigits(1);
+		String track = hex(mix(colours[0], UIManager.getColor("Label.foreground"), 0.10), "#dddddd");
+		String fill = hex(mix(colours[1], colours[0], 0.15), "#2f6fd6");
+		StringBuilder ret = new StringBuilder("<table class='bars' width='100%' cellspacing='0' cellpadding='2'>");
+		for (JSONObject p : rows) {
+			double value = Math.max(0, Math.min(1, p.getJSONArray("probabilities").getDouble(0)));
+			int width = (int) Math.round(value * 100);
+			ret.append("<tr><td width='34%'>").append(escape(text("evidenceLine", p.getString("node"),
+					p.getJSONArray("states").getString(0)))).append("</td><td width='50%'>")
+					.append("<table width='100%' cellspacing='0' cellpadding='0' bgcolor='").append(track).append("'><tr>");
+			// Swing draws a cell with width 0% at its content's width: leave it out instead
+			if (width > 0) {
+				ret.append("<td width='").append(width).append("%' bgcolor='").append(fill).append("' class='bar'>&nbsp;</td>");
+			}
+			if (width < 100) {
+				ret.append("<td class='bar'>&nbsp;</td>");
+			}
+			ret.append("</tr></table></td><td align='right' width='16%'>").append(escape(percent.format(value)))
+					.append("</td></tr>");
+		}
+		return ret.append("</table>").toString();
+	}
+
+	/**
+	 * A link drawn as a small button (issue #718): a soft 1-pixel frame around the link, a third
+	 * of the way from the card's colour to the text colour. Swing's HTML view has no rounded corners or CSS borders on links, so the
+	 * frame is a table in a table.
+	 */
+	static String pill(String href, String label, Color background) {
+		Color frame = mix(background, UIManager.getColor("Label.foreground"), 0.3);
+		return "<table class='pill' cellspacing='0' cellpadding='1' bgcolor='" + hex(frame, "#bbbbbb")
+				+ "'><tr><td><table cellspacing='0' cellpadding='2' bgcolor='" + hex(background, "#ffffff")
+				+ "'><tr><td>&nbsp;<a href='" + href + "'>" + escape(label) + "</a>&nbsp;</td></tr></table></td></tr></table>";
+	}
+
+	/** A flagged number (or other warning) in a tinted box, harder to miss than red text (issue #718). */
+	static String flagBox(String message) {
+		Color red = errorColor();
+		Color tint = mix(panelBackground(), red == null ? new Color(0xb0, 0x00, 0x20) : red, 0.12);
+		return "<table class='flag' width='100%' cellspacing='0' cellpadding='6' bgcolor='" + hex(tint, "#fbe9eb")
+				+ "'><tr><td valign='top' width='1%'>&#9888;</td><td>" + escape(message) + "</td></tr></table>";
 	}
 
 	/** A card's background and text colours: green for a change, red for a removal, grey when undone, blue when shown. */
@@ -1326,7 +1388,6 @@ public class AssistantPanel extends JPanel {
 		Color fg = UIManager.getColor("Label.foreground");
 		Color bg = panelBackground();
 		Color muted = UIManager.getColor("Label.disabledForeground");
-		Color line = borderColor();
 		return "body { font-family: '" + family + "'; font-size: " + size + "pt; color: " + hex(fg, "#000000")
 				+ "; background: " + hex(bg, "#ffffff") + "; margin: 4px 6px 4px 2px; }"
 				+ " p { margin-top: 0; margin-bottom: 6px; } ul, ol { margin-top: 0; margin-bottom: 6px; margin-left: 18px; }"
@@ -1336,10 +1397,12 @@ public class AssistantPanel extends JPanel {
 				+ " .examples { margin-bottom: 12px; }"
 				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
 				+ " .draft { color: " + hex(muted, "#777777") + "; margin-bottom: 10px; }"
-				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; }"
+				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; margin-bottom: 6px; }"
 				+ " .card { margin-bottom: 12px; } .cardbody { font-size: " + (size - 1) + "pt; }"
-				+ " table.md { margin-bottom: 6px; } table.md th { text-align: left; font-weight: bold;"
-				+ " border-bottom: 1px solid " + hex(line, "#cccccc") + "; }"
+				+ " table.md { margin-top: 2px; margin-bottom: 8px; } table.md th { text-align: left; font-weight: bold; }"
+				+ " .code { margin-bottom: 8px; } pre { margin-top: 0; margin-bottom: 0; font-family: Monospaced; }"
+				+ " .lang { color: " + hex(muted, "#777777") + "; font-size: " + (size - 2) + "pt; margin-bottom: 4px; }"
+				+ " .bars { margin-top: 4px; } .bar { font-size: " + Math.max(6, size - 6) + "pt; }"
 				+ " a { color: " + hex(linkColor(), "#2962ff") + "; text-decoration: none; }"
 				+ " code { font-family: Monospaced; }";
 	}
@@ -1356,10 +1419,77 @@ public class AssistantPanel extends JPanel {
 	 */
 	static String markdown(String s) {
 		String html = HTML.render(MARKDOWN.parse(s == null ? "" : s));
-		return html.replace("<strong>", "<b>").replace("</strong>", "</b>").replace("<em>", "<i>")
-				.replace("</em>", "</i>").replace("<table>", "<table class='md' cellspacing='0' cellpadding='3'>")
-				.replace("<thead>", "").replace("</thead>", "").replace("<tbody>", "").replace("</tbody>", "")
-				.replaceAll("<(th|td) align=\"(left|right|center)\">", "<$1 align='$2'>").trim();
+		html = html.replace("<strong>", "<b>").replace("</strong>", "</b>").replace("<em>", "<i>")
+				.replace("</em>", "</i>").replace("<thead>", "").replace("</thead>", "").replace("<tbody>", "")
+				.replace("</tbody>", "").replaceAll("<(th|td) align=\"(left|right|center)\">", "<$1 align='$2'>");
+		return codeBlocks(tables(html)).trim();
+	}
+
+	/** A cell that holds only a number, a percentage or a probability ("5.5%", "0.055", "-3"). */
+	private static final java.util.regex.Pattern NUMBER_CELL = java.util.regex.Pattern
+			.compile("<td>\\s*[-+\u2212]?[0-9][0-9.,]*\\s*%?\\s*</td>");
+
+	/**
+	 * Markdown tables as Swing can draw them well (issue #718): full width, with a shaded header
+	 * row (no frame: Swing drops the bottom edge of a framed table), striped rows, padding, and numbers aligned right when the
+	 * Markdown didn't say. All as HTML attributes, which Swing's HTML 3.2 view honours where it
+	 * ignores most CSS on tables.
+	 */
+	static String tables(String html) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<table>(.*?)</table>", java.util.regex.Pattern.DOTALL)
+				.matcher(html);
+		StringBuffer ret = new StringBuffer();
+		Color bg = panelBackground();
+		Color fg = UIManager.getColor("Label.foreground");
+		String header = hex(mix(bg, fg, 0.10), "#e8e8e8");
+		String stripe = hex(mix(bg, fg, 0.04), "#f6f6f6");
+		String plain = hex(bg, "#ffffff");
+		while (m.find()) {
+			StringBuilder rows = new StringBuilder();
+			java.util.regex.Matcher row = java.util.regex.Pattern.compile("<tr>(.*?)</tr>", java.util.regex.Pattern.DOTALL)
+					.matcher(m.group(1));
+			int body = 0;
+			while (row.find()) {
+				String cells = row.group(1);
+				boolean head = cells.contains("<th");
+				String colour = head ? header : body++ % 2 == 1 ? stripe : plain;
+				java.util.regex.Matcher number = NUMBER_CELL.matcher(cells);
+				StringBuffer aligned = new StringBuffer();
+				while (number.find()) {
+					number.appendReplacement(aligned,
+							java.util.regex.Matcher.quoteReplacement(number.group().replaceFirst("<td>", "<td align='right'>")));
+				}
+				number.appendTail(aligned);
+				rows.append("<tr bgcolor='").append(colour).append("'>").append(aligned).append("</tr>\n");
+			}
+			m.appendReplacement(ret, java.util.regex.Matcher.quoteReplacement(
+					"<table class='md' width='100%' cellspacing='0' cellpadding='5' bgcolor='" + plain + "'>\n"
+							+ rows + "</table>"));
+		}
+		m.appendTail(ret);
+		return ret.toString();
+	}
+
+	/**
+	 * Fenced code as a shaded box with its language, if given, above it (issue #718). Long lines
+	 * still don't wrap: HTML 3.2 has no scrolling box.
+	 */
+	static String codeBlocks(String html) {
+		java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("<pre><code(?: class=\"language-([^\"]+)\")?>(.*?)</code></pre>", java.util.regex.Pattern.DOTALL)
+				.matcher(html);
+		StringBuffer ret = new StringBuffer();
+		Color bg = panelBackground();
+		Color fg = UIManager.getColor("Label.foreground");
+		String shade = hex(mix(bg, fg, 0.07), "#f0f0f0");
+		while (m.find()) {
+			String language = m.group(1) == null ? "" : "<div class='lang'>" + m.group(1) + "</div>";
+			m.appendReplacement(ret, java.util.regex.Matcher.quoteReplacement(
+					"<table class='code' width='100%' cellspacing='0' cellpadding='8' bgcolor='" + shade + "'><tr><td>"
+							+ language + "<pre>" + m.group(2) + "</pre></td></tr></table>"));
+		}
+		m.appendTail(ret);
+		return ret.toString();
 	}
 
 	/** HTML escaping for text shown in the conversation. */

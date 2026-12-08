@@ -92,6 +92,13 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
+  # Formulas ($...$, $$...$$) in the Research Corner notes, rendered by MathJax.
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - assets/javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 extra:
   # Branch that the "source" links made by tools/mkdocs/repo_links.py point to.
@@ -211,6 +218,16 @@ nav:
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+  - Research Corner:
+      - research/index.md
+      - Design deep dives:
+          - The action layer: research/design/action-layer.md
+      - "Template: design deep dive": research/template-design.md
+      - "Template: algorithm note": research/template-algorithm.md
+      - Algorithm notes:
+          - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+      - Performance studies:
+          - "Where inference spends its time": research/performance/inference-performance.md
   - Project:
       - project/index.md
       - What's new: project/whats-new.md

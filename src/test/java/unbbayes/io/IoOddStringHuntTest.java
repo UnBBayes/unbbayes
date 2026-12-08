@@ -73,13 +73,13 @@ public class IoOddStringHuntTest {
 	 * Expected: state "yes a<TAB>b" is read back unchanged. Actual: "yes a b" (tab became a
 	 * space), apparently XML attribute/text whitespace normalisation in XMLBIFIO.
 	 */
-	@Ignore("#777") @Test public void xmlbifStateWithTabRoundTrips() throws Exception { one("xmlbif", "N", "a\tb"); }
+	@Test public void xmlbifStateWithTabRoundTrips() throws Exception { one("xmlbif", "N", "a\tb"); }
 
 	/* Expected: state "yes a<LF>b" unchanged. Actual: the line feed becomes a space. */
-	@Ignore("#777") @Test public void xmlbifStateWithNewlineRoundTrips() throws Exception { one("xmlbif", "N", "a\nb"); }
+	@Test public void xmlbifStateWithNewlineRoundTrips() throws Exception { one("xmlbif", "N", "a\nb"); }
 
 	/* Expected: name "N a<TAB>b" unchanged. Actual: the node is not found by that name after loading. */
-	@Ignore("#777") @Test public void xmlbifNodeNameWithTabRoundTrips() throws Exception { one("xmlbif", "N a\tb", ""); }
+	@Test public void xmlbifNodeNameWithTabRoundTrips() throws Exception { one("xmlbif", "N a\tb", ""); }
 
 	/* Control, passes on main: Unicode, ampersand, angle brackets, backslash in states of both formats. */
 	@Test public void controlStatesWithSpecialCharacters() throws Exception {
