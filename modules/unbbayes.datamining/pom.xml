@@ -256,7 +256,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.5.10-SNAPSHOT</version>
+				<version>1.6.10-SNAPSHOT</version>
 			</dependency>
 
 			<!-- The core's tests jar: TutorialPage, which DataMiningPageTest uses to read the tutorial pages (#443, #507) -->

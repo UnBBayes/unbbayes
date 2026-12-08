@@ -25,8 +25,9 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
-afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
-when it reached the round limit, and how many model calls the task took.
+afterwards. The tools column of the report also says when the model was sent back (for guessed numbers,
+for text alone on an empty network, or for a step it announced and did not take), when it reached the
+round limit, and how many model calls the task took.
 
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
@@ -109,8 +110,8 @@ What the failures show:
   next ("Now I'll add the next node, Bronchitis:"; "I'll set the evidence, then ... evidence_impact")
   and ends there without the tool call. All four failures of the run the report details (an edit, a
   show, a build and an explanation) are this; the report doesn't quote the answers of the other runs.
-  The send-back notes don't catch this case, because the reply has no numbers and the network is not
-  empty.
+  The send-back notes didn't catch this case, because the reply has no numbers and the network is not
+  empty. Fixed in #857; see the next section.
 - **nemotron-3.5-lightning:30b asks instead of acting.** In hands-fix-2 it found the isolated node,
   then asked whether to connect it, although the question had said what Fever is and given the
   numbers. In two d-separation failures it reasoned about the graph and called `d_separated` with other
@@ -121,6 +122,30 @@ What the failures show:
   user's 5% leak out. The grader is right to fail it; the report shows only the first wrong row.
 - **Both:** every probability and docs task passed in every run; the hands-on kinds are where the
   models still differ from run to run.
+
+### Announced steps sent back (#857, 2026-12-07)
+
+A text-only reply that ends by saying what the model will do next ("Now I'll add the next node,
+Bronchitis:", "Let me query B ...", "Agora vou ...") now goes back to the tools once per message, with a
+note to take that step or say plainly that the work is done. A reply that ends with a question, or
+hands over to the user ("let me know", "would you like", "please tell me", "se quiser"), is shown as it
+is. Hands-on tasks (15) and edit tasks (4), 3 runs each, before (main, same day) and after:
+
+| | qwen3.5:9b before | qwen3.5:9b after | nemotron before | nemotron after |
+|---|---|---|---|---|
+| Hands-on, passed of 45 | 35 | **39** | 36 | 35 |
+| Edit, passed of 12 | 10 | **12** | 12 | 12 |
+
+- **qwen3.5:9b gains.** In the detailed run it was sent back for an announced step three times
+  (hands-show-1, hands-show-2, hands-explain-2) and passed all three. hands-show-2 and hands-explain-3,
+  two of its failures before, now pass in every run or all but one.
+- **edit-4 passes in every run** (1 of 3 before), the edit task qwen used to stop halfway.
+- **nemotron is unchanged.** It was never sent back for an announced step, so its one task less is
+  run-to-run noise.
+- **What is left for qwen:** in the build tasks it now stops to ask the user for the table numbers
+  ("What is P(Rain=yes)?"), which the detector rightly lets through because the user has the next
+  move. The build grader then fails it for uniform tables. Whether a build task should ask for the
+  numbers or pick them is a question for the task text, not for this send-back.
 
 ### Earlier per-feature runs
 
