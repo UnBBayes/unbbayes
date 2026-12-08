@@ -157,7 +157,7 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES` or `GES_DAG`; `CBL-A`,
+   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES`, `GES_DAG` or `MMHC`; `CBL-A`,
    `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
    parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
    rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
@@ -414,6 +414,136 @@ In `TextModeLearningToolkit` it is the algorithm `GES` (the class, undirected ed
 have are kept as required arcs. On data sampled from Alarm (37 variables, 10,000 cases), GES with BIC
 finds 44 of the 46 edges with 4 extra in about 0.15 seconds, and ends at a higher BIC than hill climbing
 and tabu search.
+
+## MMHC without the toolkit
+
+`MaxMinHillClimbing` (`unbbayes.learning.search`, issue [#832](https://github.com/UnBBayes/unbbayes/issues/832))
+learns a skeleton with max-min parents and children (`MaxMinParentsChildren`, G-squared tests), then runs
+hill climbing or tabu search with any score above, adding arcs only inside the skeleton:
+
+```java
+MaxMinHillClimbing mmhc = new MaxMinHillClimbing(names, arities, rows, null) // null: no row counts
+        .setAlpha(0.05).setScore(Scores.parse("BDEU:10")).setTabu(true)
+        .setConstraints(constraints);
+SearchResult result = mmhc.learn();
+boolean[][] skeleton = mmhc.getSkeleton();   // [x][y]: whether the tests joined x and y
+System.out.println(result + ", " + mmhc.getTestCount() + " tests");
+```
+
+Rows with a missing value are left out of both phases. In `TextModeLearningToolkit` it is the algorithm
+`MMHC`, with options such as `{ "Scoring", "MMHC", "BIC", "alpha=0.01, tabu=10" }` (`maxCond=N` limits the
+conditioning sets). On 2,000 cases of Alarm it scores about 180 families where hill climbing over every
+arc scores over 3,000, and its network is 25 arc changes from Alarm's with BIC instead of 36.
+
+## How sure is each arc? Bootstrap arc strength
+
+One data set gives one learned network, but not how much each arc depends on the particular cases that
+happened to be in the file. The bootstrap answers that ([#833](https://github.com/UnBBayes/unbbayes/issues/833)):
+`BootstrapArcStrength` draws many resamples of the data (as many cases as the file has, with replacement), learns
+a structure from each, and counts how often each pair of variables is connected (the *strength*) and, when it
+is, how often the arc points each way (the *direction*). These are the numbers of R bnlearn's `boot.strength`.
+The connections found in more than half of the networks make the *averaged network*.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=BootstrapArcs args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="BootstrapArcs.java"
+import java.io.File;
+import java.util.Locale;
+
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.bench.Dag;
+import unbbayes.learning.bench.Dataset;
+import unbbayes.learning.bench.UnBBayesLearner;
+import unbbayes.learning.bootstrap.ArcStrength;
+import unbbayes.learning.bootstrap.ArcStrengths;
+import unbbayes.learning.bootstrap.BootstrapArcStrength;
+
+/** How sure are the data about each arc? Learns 200 networks from resamples of Chest_Clinic.txt. */
+public class BootstrapArcs {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Read the data, as in LearnFromData, and keep it as a table of state indexes
+        File file = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt");
+        TextModeConstructionController reader = new TextModeConstructionController(file, null);
+        Dataset data = Dataset.fromLearningData(reader.getVariablesList(), reader.getMatrix(),
+                reader.getRepeatingRows(), reader.isCompacted());
+
+        // 2. Learn with K2 and MDL (in the file's column order) on 200 resamples drawn with seed 1
+        ArcStrengths strengths = new BootstrapArcStrength(UnBBayesLearner.k2(), data)
+                .setReplicates(200).setSeed(1).run();
+
+        // 3. Each connection seen in at least 10% of the networks, in its more frequent direction;
+        //    "--" when both directions are equally frequent
+        System.out.println(String.format("%-26s %8s %10s", "Arc", "Strength", "Direction"));
+        for (ArcStrength arc : strengths.list()) {
+            boolean tie = arc.getDirection() == 0.5;
+            if (arc.getStrength() >= 0.1 && (arc.getDirection() > 0.5 || tie && arc.getFrom().compareTo(arc.getTo()) < 0)) {
+                System.out.println(String.format(Locale.ROOT, "%-26s %8.2f %10.2f",
+                        arc.getFrom() + (tie ? " -- " : " -> ") + arc.getTo(), arc.getStrength(), arc.getDirection()));
+            }
+        }
+
+        // 4. The averaged network: the connections found in more than half of the networks
+        Dag averaged = strengths.averagedNetwork(0.5);
+        System.out.println("Averaged network:");
+        for (int[] arc : averaged.arcs()) {
+            boolean undirected = averaged.hasEdge(arc[0], arc[1]);
+            if (!undirected || arc[0] < arc[1]) {
+                System.out.println("  " + averaged.getName(arc[0]) + (undirected ? " -- " : " -> ")
+                        + averaged.getName(arc[1]));
+            }
+        }
+    }
+}
+```
+
+Compile and run it as `LearnFromData` above, with `BootstrapArcs` in place of `LearnFromData`. It takes under a
+second. The output:
+
+```text title="Output"
+Arc                        Strength  Direction
+Bronquite -> Dispneia          1.00       1.00
+Cance -> TbOrca                1.00       0.99
+TbOrca -> XRay                 1.00       0.99
+Fumante -> Bronquite           1.00       0.51
+Cance -- Fumante               0.99       0.50
+Tuberculose -> TbOrca          0.98       1.00
+Cance -> Dispneia              0.56       1.00
+TbOrca -> Dispneia             0.43       1.00
+Averaged network:
+  Tuberculose -> TbOrca
+  Fumante -- Cance
+  Fumante -> Bronquite
+  Cance -> TbOrca
+  Cance -> Dispneia
+  TbOrca -> XRay
+  Bronquite -> Dispneia
+```
+
+How to read it:
+
+- **Strength 1.00** means every one of the 200 networks has the connection: the data are sure of it.
+- **Asia → Tuberculose is missing**: it is in fewer than 10% of the networks. With 11 visits to Asia in 1,000
+  patients, the data cannot show the link, whatever the search.
+- **Dyspnoea's second parent is uncertain**: `Cance → Dispneia` (0.56) and `TbOrca → Dispneia` (0.43) share the
+  networks between them, because tuberculosis is so rare that "tuberculosis or cancer" is almost "cancer". A
+  single run shows one of the two arcs and hides the doubt; here the doubt shows up as two medium strengths.
+- **Direction** is counted on each network's equivalence class (as bnlearn does), so it says what the *data*
+  decide. `Fumante → Bronquite` comes out of K2 that way every time, because Fumante is earlier in the file, but
+  its direction is 0.51: the data cannot tell it from `Bronquite → Fumante`. A direction near 1, as for
+  `Bronquite → Dispneia`, comes from a v-structure the data do show. `Cance -- Fumante` is undecided (0.50),
+  so the averaged network leaves it undirected.
+
+Options: `setReplicates` (default 200), `setSeed` (default 1; the same seed gives the same result),
+`setSampleSize` (cases per resample), `setOrder` (the variable order for K2) and `setCpdag(false)` to count the
+arcs as the learner returns them. Any learner works: `UnBBayesLearner.b()`, `tabuBic()`, `hillClimbingBdeu()`, or
+your own `StructureLearner`. `averagedNetwork(t)` keeps the connections with strength above `t`, in their more
+frequent direction; if those directions would close a cycle, the weakest arc of the cycle is left undirected.
+`averagedNetwork(t, 0.75)` orients only the arcs whose direction is above 0.75 and leaves the others undirected,
+which avoids v-structures the data do not show (see the benchmark page).
+`writeCsv` writes the whole table. The data must be complete: a missing value stops `Dataset.fromLearningData`.
+How well the strengths match the truth on the benchmark networks is on the
+[learning benchmark](../developer/learning-benchmark.md#bootstrap-arc-strength) page.
 
 ## Next steps
 

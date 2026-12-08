@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.prs.INode;
@@ -96,7 +95,6 @@ public class SoftEvidenceHuntTest {
 	 * DEFAULT_INFERENCE_ALGORITHM_LISTENER.onBeforePropagate, hiding the real cause
 	 * ("No clique was found for the following nodes").
 	 */
-	@Ignore("#922")
 	@Test
 	public void conditionalLikelihoodWithoutCommonCliqueFailsClearly() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("t");
