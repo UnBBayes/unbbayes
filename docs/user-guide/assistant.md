@@ -118,11 +118,13 @@ problem in plain words, then fixes them in your window one at a time, each with 
 Ask for a network to learn from, for example "Create a moderate network and teach me how to
 build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
 tables. Before each step it explains why, and how you would do the same by hand. Each step has
-its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are
-illustrative; change them in the table editor.
+its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are your
+call: the assistant suggests some, from what you told it and what the nodes mean, says why, and
+asks you to accept them or give your own. It writes them only once you agree, and you can change
+any of them later in the table editor.
 
-![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-light.png#only-light)
-![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-dark.png#only-dark)
+![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-dark.png#only-dark)
 
 ## Fill in a table with your numbers
 

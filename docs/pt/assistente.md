@@ -39,7 +39,9 @@ janela principal. **Soltar**, no topo do painel, leva o assistente para uma jane
 Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
 média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
 explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
-**Desfazer**. Os números das tabelas são ilustrativos.
+**Desfazer**. Os números das tabelas são decisão sua: o assistente sugere alguns, a partir do que
+você disse e do que os nós significam, explica por quê e pergunta se você aceita ou prefere dar os
+seus. Ele só os escreve depois que você concorda, e você pode mudar qualquer um no editor de tabelas.
 
 No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
 tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a
