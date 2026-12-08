@@ -200,7 +200,7 @@ describe('Canvas', () => {
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Storm' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(socket.ops()).toEqual([expect.objectContaining({ action: 'rename_node', args: { name: 'Rain', new_name: 'Storm' } })]);
     expect(screen.getByRole('complementary', { name: 'Node Storm' })).toBeTruthy();
   });
