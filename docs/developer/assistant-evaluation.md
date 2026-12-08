@@ -174,8 +174,8 @@ and now fails one that doesn't. What the runs show:
 - **Elsewhere, run-to-run noise and old failures.** qwen's two fewer passes are in show tasks, which
   #919 didn't touch (one answered without showing, one stated a number no tool gave). Nemotron again
   left the 5% leak out of hands-elicit-2 (0.988 for 0.987), and was flagged for an example number
-  (0.8, 85%) in two elicit questions. In hands-show-3 it entered `Asia` and `Dyspnoea`, the node
-  labels, which the show grader doesn't accept for `A` and `D`.
+  (0.8, 85%) in two elicit questions. In one run of hands-show-3 it entered `Asia` and `Dyspnoea`,
+  the node labels, and failed; labels are meant to count (#719), so this grade needs a second look.
 
 ### Earlier per-feature runs
 
