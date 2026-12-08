@@ -38,7 +38,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * LearningBenchmark run    --work DIR [options]   run the learners, score them and the external
  *                                                 results in DIR/external, write CSV and Markdown
  * options: --networks asia,sachs,child,insurance,alarm  --sizes 100,1000,10000  --seeds 1,2,3
- *          --learners k2-random,k2-true,b,hc-bdeu,cbl-a,cbl-b  --timeout 600 (seconds per run)
+ *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,cbl-a,cbl-b  --timeout 600 (seconds per run)
  *          --cache DIR (downloaded networks; default DIR/networks)
  *          --csv FILE  --markdown FILE (default DIR/results.csv, DIR/results.md)
  * </pre>
@@ -130,6 +130,8 @@ public class LearningBenchmark {
 		ret.put("k2-true", UnBBayesLearner.k2TrueOrder());
 		ret.put("b", UnBBayesLearner.b());
 		ret.put("hc-bdeu", UnBBayesLearner.hillClimbingBdeu());
+		ret.put("tabu-bdeu", UnBBayesLearner.tabuBdeu());
+		ret.put("tabu-bic", UnBBayesLearner.tabuBic());
 		ret.put("cbl-a", UnBBayesLearner.cblA());
 		ret.put("cbl-b", UnBBayesLearner.cblB());
 		return ret;

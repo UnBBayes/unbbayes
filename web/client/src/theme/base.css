@@ -42,9 +42,19 @@ a {
   cursor: pointer;
 }
 
-.ub-icon-button:hover {
+.ub-icon-button:hover:not(:disabled) {
   background: var(--ub-hover);
   color: var(--ub-text);
+}
+
+.ub-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* redo is the undo arrow mirrored: the desktop's icon set has no redo */
+.ub-flip svg {
+  transform: scaleX(-1);
 }
 
 /* buttons and fields (#898): every view uses these, so no browser-default control shows */

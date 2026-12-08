@@ -79,6 +79,14 @@ export interface Messages {
   ruledOut: (node: string, state: string) => string;
   softEvidence: string;
   clearEvidence: string;
+  undo: string;
+  redo: string;
+  undoHint: string;
+  redoHint: string;
+  /** Undo or redo was refused because someone else changed this node since. */
+  undoChanged: (node: string) => string;
+  /** The last edit can't be taken back, so undo starts again after it. */
+  undoReset: string;
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
@@ -232,6 +240,12 @@ const messages: Record<Locale, Messages> = {
     ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
     softEvidence: 'soft evidence',
     clearEvidence: 'Clear evidence',
+    undo: 'Undo',
+    redo: 'Redo',
+    undoHint: 'Undo (⌘Z / Ctrl+Z)',
+    redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
+    undoReset: "That edit can't be undone here, so undo starts again after it.",
+    undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
     beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
@@ -357,6 +371,12 @@ const messages: Record<Locale, Messages> = {
     ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,
     softEvidence: 'evidência suave',
     clearEvidence: 'Limpar evidências',
+    undo: 'Desfazer',
+    redo: 'Refazer',
+    undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
+    redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
+    undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
+    undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,

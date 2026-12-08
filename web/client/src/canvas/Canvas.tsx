@@ -93,7 +93,7 @@ export function Canvas(props: CanvasProps) {
 }
 
 function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
-  const { doc, beliefs, stale, status, rejection } = useNetwork(store);
+  const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -225,6 +225,30 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   // the chance tool needs a network and a connection, as its rail button does
   const canPlace = !!doc && status !== 'closed';
 
+  const canEdit = status !== 'closed';
+  const undo = useCallback(
+    (again: boolean) => {
+      if (!canEdit) {
+        return;
+      }
+      setNotice(null);
+      const problem = again ? store.redo() : store.undo();
+      if (problem?.kind === 'changed') {
+        setNotice(messages.undoChanged(problem.node));
+      }
+    },
+    [store, messages, canEdit],
+  );
+
+  // an edit that can't be taken back emptied the undo stack: say so once
+  const resets = useRef(history.resets);
+  useEffect(() => {
+    if (history.resets !== resets.current) {
+      resets.current = history.resets;
+      setNotice(messages.undoReset);
+    }
+  }, [history.resets, messages]);
+
   const [layingOut, setLayingOut] = useState(false);
   /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
   const autoLayout = useCallback(async () => {
@@ -250,14 +274,23 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     }
   }, [doc, flow, layingOut, layouter, messages, send]);
 
-  // V and N pick the tool, Escape goes back to select; not while typing
+  // V and N pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
+  // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (event.metaKey || event.ctrlKey || event.altKey || target?.closest?.('input, textarea, select, [contenteditable="true"]')) {
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) {
         return;
       }
       const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && (key === 'z' || (key === 'y' && event.ctrlKey))) {
+        event.preventDefault();
+        undo(key === 'y' || event.shiftKey);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
       if (key === 'v' || key === 'escape') {
         setTool('select');
       } else if (key === 'n' && canPlace) {
@@ -268,7 +301,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace, autoLayout]);
+  }, [canPlace, undo, autoLayout]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -315,10 +348,32 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             : undefined
         }
         actions={
-          <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
-            <Icon name="bn-reset-evidence" />
-            {messages.clearEvidence}
-          </button>
+          <>
+            <button
+              type="button"
+              className="ub-icon-button"
+              aria-label={messages.undo}
+              title={messages.undoHint}
+              disabled={!canEdit || !history.undoReady}
+              onClick={() => undo(false)}
+            >
+              <Icon name="undo-2" />
+            </button>
+            <button
+              type="button"
+              className="ub-icon-button ub-flip"
+              aria-label={messages.redo}
+              title={messages.redoHint}
+              disabled={!canEdit || !history.redoReady}
+              onClick={() => undo(true)}
+            >
+              <Icon name="undo-2" />
+            </button>
+            <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
+              <Icon name="bn-reset-evidence" />
+              {messages.clearEvidence}
+            </button>
+          </>
         }
       />
       <ToolRail
