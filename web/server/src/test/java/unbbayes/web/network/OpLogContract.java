@@ -1,0 +1,178 @@
+package unbbayes.web.network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * The rules every {@link OpLog} keeps (issue #746). Each implementation's test extends this, so
+ * the PostgreSQL log is held to exactly what the in-memory log does.
+ */
+public abstract class OpLogContract {
+
+	/** The log under test; it may hold other tests' networks, so each test uses fresh ids. */
+	protected abstract OpLog log();
+
+	protected static String newId() {
+		return "net-" + UUID.randomUUID();
+	}
+
+	protected static OpRecord op(String network, long version, String author, String clientOpId) {
+		return new OpRecord(network, version, author, clientOpId, version - 1, "add_node",
+				"{\"name\":\"N" + version + "\",\"states\":[\"a\",\"b\"]}", "{\"ok\":true}",
+				Instant.now().truncatedTo(ChronoUnit.MICROS));
+	}
+
+	@Test
+	void aNewNetworkExistsAtVersionZero() {
+		String id = newId();
+		assertFalse(log().exists(id));
+		log().create(id);
+		assertTrue(log().exists(id));
+		assertEquals(0, log().latestVersion(id));
+		assertEquals(List.of(), log().read(id, 0));
+	}
+
+	@Test
+	void creatingANetworkTwiceFails() {
+		String id = newId();
+		log().create(id);
+		assertThrows(OpLogException.class, () -> log().create(id));
+	}
+
+	@Test
+	void appendedOpsReadBackInOrderAndUnchanged() {
+		String id = newId();
+		log().create(id);
+		List<OpRecord> ops = List.of(op(id, 1, "ana", "c1"), op(id, 2, "bia", "c1"), op(id, 3, "ana", "c2"));
+		for (OpRecord r : ops) {
+			log().append(r);
+		}
+		assertEquals(3, log().latestVersion(id));
+		assertEquals(ops, log().read(id, 0));
+		assertEquals(ops.subList(1, 3), log().read(id, 1));
+		assertEquals(List.of(), log().read(id, 3));
+	}
+
+	@Test
+	void nullArgsAndResultAreKept() {
+		String id = newId();
+		log().create(id);
+		OpRecord r = new OpRecord(id, 1, "ana", "c1", 0, "compile", null, null,
+				Instant.now().truncatedTo(ChronoUnit.MICROS));
+		log().append(r);
+		assertEquals(List.of(r), log().read(id, 0));
+	}
+
+	@Test
+	void findsAnOpByAuthorAndClientOpId() {
+		String id = newId();
+		log().create(id);
+		OpRecord r = op(id, 1, "ana", "c1");
+		log().append(r);
+		assertEquals(r, log().find(id, "ana", "c1").orElseThrow());
+		assertTrue(log().find(id, "bia", "c1").isEmpty());
+		assertTrue(log().find(newId(), "ana", "c1").isEmpty());
+	}
+
+	@Test
+	void refusesAnOpForAnUnknownNetwork() {
+		String id = newId();
+		assertThrows(OpLogException.class, () -> log().append(op(id, 1, "ana", "c1")));
+		assertFalse(log().exists(id));
+	}
+
+	@Test
+	void refusesAGapOrAnOldVersion() {
+		String id = newId();
+		log().create(id);
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "c1")));
+		log().append(op(id, 1, "ana", "c1"));
+		assertThrows(OpLogException.class, () -> log().append(op(id, 1, "ana", "c2")));
+		assertThrows(OpLogException.class, () -> log().append(op(id, 3, "ana", "c2")));
+		assertEquals(1, log().latestVersion(id));
+	}
+
+	@Test
+	void refusesTheSameClientOpIdOfOneAuthorTwice() {
+		String id = newId();
+		log().create(id);
+		OpRecord first = op(id, 1, "ana", "c1");
+		log().append(first);
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "c1")));
+		assertEquals(List.of(first), log().read(id, 0));
+	}
+
+	@Test
+	void networksDoNotShareVersionsOrClientOpIds() {
+		String a = newId();
+		String b = newId();
+		log().create(a);
+		log().create(b);
+		log().append(op(a, 1, "ana", "c1"));
+		log().append(op(b, 1, "ana", "c1"));
+		assertEquals(1, log().latestVersion(a));
+		assertEquals(1, log().latestVersion(b));
+	}
+
+	/**
+	 * Several writers race for each next version, as two server instances owning one network
+	 * would: exactly one append wins each version and the log has no gaps.
+	 */
+	@Test
+	void racingWritersGetOneOpPerVersion() throws Exception {
+		String id = newId();
+		log().create(id);
+		int writers = 4;
+		int versions = 25;
+		ExecutorService pool = Executors.newFixedThreadPool(writers);
+		try {
+			List<String> winners = Collections.synchronizedList(new ArrayList<>());
+			for (long v = 1; v <= versions; v++) {
+				CountDownLatch start = new CountDownLatch(1);
+				List<Future<?>> futures = new ArrayList<>();
+				for (int w = 0; w < writers; w++) {
+					long version = v;
+					String author = "writer" + w;
+					futures.add(pool.submit(() -> {
+						start.await();
+						try {
+							log().append(op(id, version, author, "c" + version));
+							winners.add(author);
+						} catch (OpLogException expected) {
+							// another writer got this version
+						}
+						return null;
+					}));
+				}
+				start.countDown();
+				for (Future<?> f : futures) {
+					f.get(30, TimeUnit.SECONDS);
+				}
+			}
+			assertEquals(versions, winners.size());
+			List<OpRecord> ops = log().read(id, 0);
+			assertEquals(versions, ops.size());
+			for (int i = 0; i < ops.size(); i++) {
+				assertEquals(i + 1, ops.get(i).version());
+			}
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+}

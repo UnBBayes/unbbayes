@@ -62,7 +62,20 @@ public final class NumberCheck {
 		return ret;
 	}
 
+	/**
+	 * Reference points an explanation may name without a tool computing them: "below 50%",
+	 * "0.5 would mean a coin flip", "0%", "100%". (Haiku 5.5 wrote "stays below 50%" in task
+	 * num-1 of the #661 evaluation, and was flagged.)
+	 */
+	static boolean referencePoint(double value, boolean percent) {
+		double asProbability = percent ? value / 100 : value;
+		return asProbability == 0 || asProbability == 0.5 || asProbability == 1;
+	}
+
 	private static boolean supported(double value, int places, boolean percent, List<Double> known) {
+		if (referencePoint(value, percent)) {
+			return true;
+		}
 		// half a unit in the last place written, plus a little for floating point
 		double tolerance = 0.5 * Math.pow(10, -places) + 1e-9;
 		for (double k : known) {

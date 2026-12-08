@@ -70,6 +70,38 @@ public class NetworkActionsTest extends ActionTestSupport {
 		assertTrue(d.getString("dataNotice").contains("data"));
 	}
 
+	/**
+	 * The summary says outright whether the tables are set (issue #664): models read an empty
+	 * defaultTables list as "the tables are defaults" and asked for numbers instead of querying.
+	 */
+	@Test
+	public void summarySaysWhetherTablesAreSet() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n']}");
+		ok("add_node", "{'name': 'B', 'states': ['y', 'n']}");
+		ActionResult r = actions.run(session, "describe_network", null);
+		assertEquals("N has 2 nodes and 0 arcs. 2 tables still have default values: A, B.", r.getSummary());
+		assertFalse(r.getData().getBoolean("allTablesSet"));
+		ok("set_cpt", "{'node': 'A', 'probabilities': [0.3, 0.7]}");
+		r = actions.run(session, "describe_network", null);
+		assertTrue(r.getSummary(), r.getSummary().endsWith("1 table still has default values: B."));
+		ok("set_cpt", "{'node': 'B', 'probabilities': [0.5, 0.5]}");
+		r = actions.run(session, "describe_network", null);
+		assertTrue(r.getSummary(), r.getSummary().endsWith("Every table is set: query gives exact probabilities."));
+		assertTrue(r.getData().getBoolean("allTablesSet"));
+	}
+
+	/** A network loaded from a file has its tables set, and open_network says so. */
+	@Test
+	public void openedNetworkHasItsTablesSet() {
+		ActionResult r = actions.run(session, "open_network",
+				json("{'path': '" + new java.io.File("examples/bn/net/asia.net").getAbsolutePath() + "'}"));
+		assertTrue(r.toString(), r.isOk());
+		assertTrue(r.getSummary(), r.getSummary().endsWith("Every table is set: query gives exact probabilities."));
+		assertTrue(r.getData().getBoolean("allTablesSet"));
+		assertEquals(0, r.getData().getJSONArray("defaultTables").length());
+	}
+
 	/** Errors: no file yet, unknown format, missing file. */
 	@Test
 	public void ioErrors() throws Exception {
