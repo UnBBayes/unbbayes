@@ -35,6 +35,7 @@
   },
   "tools": [
     { "name": "new_network", "description": "Create an empty Bayesian network." },
+    { "name": "create_network", "description": "Build a whole network (nodes, parents, tables) from one spec, with a check report." },
     { "name": "open_network", "description": "Open a network file (.net, .xml, .ubf) from the networks folder." },
     { "name": "save_network", "description": "Save a network to a file in the networks folder." },
     { "name": "describe_network", "description": "List the nodes, states, parents and tables of a network." },
@@ -44,6 +45,7 @@
     { "name": "set_states", "description": "Set the states of a node." },
     { "name": "add_edge", "description": "Add an edge from a parent to a child." },
     { "name": "remove_edge", "description": "Remove an edge." },
+    { "name": "move_node", "description": "Move a node on the canvas." },
     { "name": "get_cpt", "description": "Read a node's probability or utility table." },
     { "name": "set_cpt", "description": "Write a node's probability or utility table." },
     { "name": "compile", "description": "Compile the network into a junction tree." },
@@ -52,6 +54,7 @@
     { "name": "query", "description": "Compute exact posterior probabilities given the evidence." },
     { "name": "d_separated", "description": "Check whether two sets of nodes are d-separated given a third." },
     { "name": "expected_utilities", "description": "Compute the expected utility of each decision option." },
+    { "name": "check_network", "description": "List problems in a network (default tables, extreme probabilities, cut-off nodes, ...) with a fix for each." },
     { "name": "undo", "description": "Undo the last change to a network." },
     { "name": "redo", "description": "Redo the last undone change." },
     { "name": "batch", "description": "Run several actions as one step that undo reverts at once." }
