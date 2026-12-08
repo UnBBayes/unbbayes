@@ -119,4 +119,5 @@ janela, e suas evidências continuam como estavam.
 
 ![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
 
+Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
 Mais detalhes na [página em inglês](../user-guide/assistant.md).
