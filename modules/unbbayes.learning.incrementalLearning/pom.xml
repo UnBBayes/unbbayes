@@ -256,7 +256,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.11.10-SNAPSHOT</version>
+				<version>1.12.10-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->

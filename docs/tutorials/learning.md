@@ -82,7 +82,8 @@ The next dialog sets how the structure is learned.
   best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
   order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
   better network. *GES* and *GES_DAG* search over equivalence classes instead of networks (see
-  [GES](#ges) below).
+  [GES](#ges) below). *MMHC* first finds which variables are linked at all with independence tests, then
+  hill climbs only among those links (see [MMHC](#mmhc) below).
 - **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
   complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
   less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
@@ -186,6 +187,21 @@ after N steps; leave it empty otherwise. The variable order does not matter, and
 required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
 class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
 in a fraction of a second.
+
+## MMHC
+
+*MMHC* (max-min hill climbing, paradigm *Scoring*) combines both approaches. First, for each variable, G-squared
+tests find its candidate neighbours: the variables that stay dependent on it whatever subset of the others
+is held fixed. Two variables can be joined only if each is a candidate of the other. Then hill climbing
+with the chosen **Metric** adds, deletes and reverses arcs, but only between joined variables. The search
+is much smaller, and on small samples usually more accurate: on 2,000 cases of the 37-variable Alarm
+network it finds a structure 22 arc changes from the true one with BDEU, where hill climbing over every
+arc is 63 changes away. Required and forbidden arcs (**Relations**) still hold; a required arc is kept
+even if the tests did not join its variables.
+
+The **Parameter** box takes options separated by commas: `alpha=0.01` sets the tests' significance level
+(0.05 by default; smaller keeps fewer links), `maxCond=3` limits how many variables a test may hold fixed,
+and `tabu=10` runs tabu search instead of hill climbing. Leave it empty for the defaults.
 
 ## Known issues
 

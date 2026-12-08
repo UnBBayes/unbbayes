@@ -2,7 +2,7 @@ package unbbayes.learning.constraint;
 
 /**
  * A test of whether two variables are independent given a set of others, used by constraint-based
- * structure learners such as {@link PCStable} (and, later, MMHC).
+ * structure learners such as {@link PCStable} and {@link MaxMinParentsChildren} (MMHC).
  * <p>
  * Variables are identified by their column index, from 0 to {@link #getVariableCount()} - 1.
  * Implementations must be deterministic: the same call gives the same result, so that the
