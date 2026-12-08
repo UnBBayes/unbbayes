@@ -1,6 +1,7 @@
 package unbbayes.web.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -191,6 +192,32 @@ class NetworkServiceTest {
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "undo", null).code());
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "redo", null).code());
 		assertEquals(4, service.version(id));
+	}
+
+	/** The fence behind the refusals: the service's registry has no refused action, so no batch reaches one (#749). */
+	@Test
+	void theRegistryHasNoRefusedAction() {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		for (String refused : NetworkService.REFUSED) {
+			assertNull(service.actions().get(refused), refused);
+		}
+		assertNotNull(service.actions().get("batch"));
+		assertNotNull(service.actions().get("query"));
+	}
+
+	/** Ops find nodes by exact name only, so a replay under newer code finds the same nodes (#749). */
+	@Test
+	void nodesAreFoundByExactNameOnly() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Clinic\"}"));
+		assertAccepted(edit(service, id, "add_node",
+				"{\"name\":\"L\",\"states\":[\"yes\",\"no\"],\"description\":\"Has lung cancer\"}"));
+
+		assertAccepted(read(service, id, "query", "{\"targets\":[\"L\"]}"));
+		assertEquals("unknown_node", read(service, id, "query", "{\"targets\":[\"Has lung cancer\"]}").code());
+		assertEquals("unknown_node", read(service, id, "query", "{\"targets\":[\"l\"]}").code());
+		assertEquals("unknown_node", await(service.readAt(id, 2, "query", json("{\"targets\":[\"l\"]}"))).code());
 	}
 
 	@Test
