@@ -75,6 +75,25 @@ describe('inverseOf', () => {
     expect(shape(run(after, inverse!))).toEqual(shape(garden));
   });
 
+  it('takes back removing a decision or a utility node, with its type and table (#908)', () => {
+    const id: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { name: 'Go', type: 'decision', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 0, y: 0 },
+        { name: 'Pay', type: 'utility', states: ['Utility'], parents: ['Go'], children: [], x: 0, y: 100, table: { rows: [{ given: { Go: 'yes' }, probabilities: [10] }, { given: { Go: 'no' }, probabilities: [-2] }], defaultTable: false } },
+      ],
+      edges: [{ from: 'Go', to: 'Pay' }],
+      evidence: {},
+      defaultTables: [],
+    };
+    for (const name of ['Go', 'Pay']) {
+      const op: Op = { action: 'remove_node', args: { name } };
+      const inverse = inverseOf(id, op);
+      expect(inverse, name).not.toBeNull();
+      expect(shape(run(run(id, op), inverse!))).toEqual(shape(id));
+    }
+  });
+
   it('puts back the finding of a removed node', () => {
     const inverse = inverseOf(garden, { action: 'remove_node', args: { name: 'WetGrass' } })!;
     const actions = (inverse.args.actions as Op[]).map((a) => a.action);
