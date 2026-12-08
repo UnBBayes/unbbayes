@@ -878,27 +878,11 @@ public class NetworkSession {
 	}
 
 	/**
-	 * After propagation: true if the evidence entered is possible. In a Bayesian network that is
-	 * P(evidence) &gt; 0. In an influence diagram {@code PET()} is not P(evidence) (it is 0 for
-	 * possible findings), so evidence is impossible when a chance node's marginals sum to 0 (as
-	 * in the MCP prototype, #186).
+	 * After propagation: true if the evidence entered is possible, that is P(evidence) &gt; 0.
+	 * In an influence diagram that is the probability over the chance part of the diagram (#193).
 	 */
 	boolean evidenceIsPossible() {
-		if (!isInfluenceDiagram()) {
-			return network.PET() > 0;
-		}
-		for (Node node : network.getNodes()) {
-			if ("chance".equals(typeOf(node))) {
-				float sum = 0;
-				for (int i = 0; i < node.getStatesSize(); i++) {
-					sum += ((unbbayes.prs.bn.TreeVariable) node).getMarginalAt(i);
-				}
-				if (!(sum > 0)) {
-					return false;
-				}
-			}
-		}
-		return true;
+		return network.PET() > 0;
 	}
 
 	/** The error for evidence with probability 0. */

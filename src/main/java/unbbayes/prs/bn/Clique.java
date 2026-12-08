@@ -136,13 +136,17 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 		for (int i = 0; i < decisionNodeIndexes.length; i++) {
 			decisionNodeIndexes[i] = nodes.indexOf(decisoes.get(i));
 		}
-		normalizeID(0, decisoes, fixo, decisionNodeIndexes, new int[nodes.size()]);
-		/** @todo retornar a constante de normalizacao correta */
-		return 0;
+		// acc[0] = sum of the normalisation constants, acc[1] = how many were summed
+		float[] acc = new float[2];
+		normalizeID(0, decisoes, fixo, decisionNodeIndexes, new int[nodes.size()], acc);
+		// The chance part of the clique is normalised once per combination of decisions.
+		// Return the mean constant (P(evidence) over the chance nodes), so that the
+		// product over cliques is not 0 (#193).
+		return acc[1] == 0 ? 0 : acc[0] / acc[1];
 	}
 
 	private void normalizeID(int control, ArrayList<Node> decisoes,
-			boolean[] fixo, int[] index, int[] coord) throws Exception {
+			boolean[] fixo, int[] index, int[] coord, float[] acc) throws Exception {
 
 		if (control == decisoes.size()) {
 			float soma = sum(0, fixo, coord);
@@ -156,6 +160,8 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 				return;
 			}
 			div(0, fixo, coord, soma);
+			acc[0] += soma;
+			acc[1]++;
 			return;
 		}
 
@@ -163,13 +169,13 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 
 		if (node.hasEvidence()) {
 			coord[index[control]] = node.getEvidence();
-			normalizeID(control + 1, decisoes, fixo, index, coord);
+			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
 			return;
 		}
 
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			coord[index[control]] = i;
-			normalizeID(control + 1, decisoes, fixo, index, coord);
+			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
 		}
 	}
 
