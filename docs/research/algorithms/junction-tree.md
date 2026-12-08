@@ -132,7 +132,7 @@ graph LR
 **Math.** For a DAG $G = (V, A)$, the moral graph $G^m = (V, E^m)$ has the edges
 
 $$
-E^m = \bigl\{\{u, v\} : u \to v \in A\bigr\} \;\cup\; \bigl\{\{u, w\} : u, w \in \mathrm{pa}(v),\ u \neq w,\ v \in V\bigr\}
+E^m = \bigl\lbrace \lbrace u, v\rbrace : u \to v \in A\bigr\rbrace \ \cup\  \bigl\lbrace \lbrace u, w\rbrace : u, w \in \mathrm{pa}(v),\ u \neq w,\ v \in V\bigr\rbrace
 $$
 
 **Pseudocode.**
@@ -227,7 +227,7 @@ full order, with every candidate clique, is the table in the [worked example](#s
 of states, eliminating $v$ adds the fill-ins $F(v)$ and creates a table of size $w(v)$:
 
 $$
-F(v) = \bigl\{\{u, u'\} : u, u' \in \mathrm{nb}(v),\ \{u, u'\} \notin E\bigr\},
+F(v) = \bigl\lbrace \lbrace u, u'\rbrace : u, u' \in \mathrm{nb}(v),\ \lbrace u, u'\rbrace \notin E\bigr\rbrace,
 \qquad
 w(v) = |\Omega_v| \prod_{u \in \mathrm{nb}(v)} |\Omega_u|
 $$
@@ -313,9 +313,9 @@ graph LR
 neighbours in the triangulated graph,
 
 $$
-K(v) = \{v\} \cup \{u \in \mathrm{nb}^+(v) : \sigma(u) > \sigma(v)\},
+K(v) = \lbrace v\rbrace \cup \lbrace u \in \mathrm{nb}^+(v) : \sigma(u) > \sigma(v)\rbrace,
 \qquad
-\mathcal{C} = \{K(v) : \text{no } K(u) \supsetneq K(v)\}
+\mathcal{C} = \lbrace K(v) : \text{no } K(u) \supsetneq K(v)\rbrace
 $$
 
 **Pseudocode.**
@@ -470,7 +470,7 @@ graph TD
 **Math.** With $\alpha(v)$ the clique chosen for the CPT of $v$:
 
 $$
-\phi_C = \prod_{v \,:\, \alpha(v) = C} P(v \mid \mathrm{pa}(v)),
+\phi_C = \prod_{v \ :\  \alpha(v) = C} P(v \mid \mathrm{pa}(v)),
 \qquad
 \phi_S = 1,
 \qquad
@@ -612,7 +612,7 @@ graph TD
     class C0 root
 ```
 
-**Picture, Asia: one absorption.** Message 3, C1 absorbs from C3 over $S = \{E\}$, with X = yes. C3 has
+**Picture, Asia: one absorption.** Message 3, C1 absorbs from C3 over $S = \lbrace E\rbrace$, with X = yes. C3 has
 just been normalised (its sum, 0.11029004, is P(e)). First the separator:
 
 | E | old $\phi_S$ | new $\phi_S^\ast = \sum_X \phi_{C3}$ | ratio $\phi_S^\ast / \phi_S$ |
@@ -639,7 +639,7 @@ fastest, then E, then L; "after" is from the probe):
 $$
 \phi_S^\ast = \sum_{C \setminus S} \phi_C,
 \qquad
-\phi_D^\ast = \phi_D \, \frac{\phi_S^\ast}{\phi_S},
+\phi_D^\ast = \phi_D \  \frac{\phi_S^\ast}{\phi_S},
 \qquad
 \phi_S \leftarrow \phi_S^\ast
 $$
@@ -729,7 +729,7 @@ example](#step-8-the-posteriors) lists the others.
 **Math.** For a calibrated table $T \ni X$ and the normalising constants $Z_C$ met during collect:
 
 $$
-P(X = x \mid e) = \frac{\sum_{T \setminus \{X\}} \phi_T(x, \cdot)}{\sum_{T} \phi_T},
+P(X = x \mid e) = \frac{\sum_{T \setminus \lbrace X\rbrace } \phi_T(x, \cdot)}{\sum_{T} \phi_T},
 \qquad
 Z_C = \sum_{C} \phi_C,
 \qquad
