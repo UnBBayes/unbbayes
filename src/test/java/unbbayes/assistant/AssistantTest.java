@@ -102,6 +102,28 @@ public class AssistantTest {
 		assertTrue(first.getJSONArray("tools").length() > 5);
 	}
 
+	/**
+	 * check_network (#720) is a read tool: it runs at once, even when edits are proposed, never
+	 * changes the network, and the prompt says when to call it.
+	 */
+	@Test
+	public void checksTheNetworkAtOnce() throws Exception {
+		assertTrue(Assistant.READ_TOOLS.contains("check_network"));
+		assertTrue(Assistant.systemPrompt(Locale.ENGLISH).contains("call check_network"));
+		run("add_node", "{'name': 'Noise', 'states': ['yes', 'no']}");
+		model.calls(null, "check_network", "{}").text("Noise is not connected to anything.");
+		Assistant.Turn turn = assistant.ask("Check my network.");
+
+		assertNull(turn.getProposal());
+		assertEquals(1, turn.getSteps().size());
+		assertEquals("check_network", turn.getSteps().get(0).getTool());
+		assertTrue(turn.getSteps().get(0).isOk());
+		JSONObject result = new JSONObject(toolMessage("call_0_1").getString("content"));
+		assertEquals("isolated_node", result.getJSONObject("data").getJSONArray("problems").getJSONObject(0)
+				.getString("kind"));
+		assertNotNull(session.getNetwork().getNode("Noise"));
+	}
+
 	@Test
 	public void flagsANumberNoToolProduced() throws Exception {
 		// sent back once (#711), then the second guess is shown and flagged

@@ -18,15 +18,18 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
+| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem of the kinds the task's `setup` caused, the nodes the task names are still there, and the number check flags nothing |
 
-The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
+The `show`, `build` and `fix` kinds are hands-on (issue #719). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
 afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
 when it reached the round limit, and how many model calls the task took.
 
-There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
-3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+There are 33 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds and 3 fixes. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
+own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
+"state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
 ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
@@ -125,3 +128,24 @@ What is left:
 The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
 then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
 
+### Fix tasks (issue #720)
+
+The three `hands-fix` tasks, 3 runs each, on Ollama on an Apple-silicon Mac on 2026-12-06
+(`-Dunbbayes.eval.runs=3`, prefix `hands-fix`). Another evaluation shared the Ollama server at the
+same time, so the times are only a rough guide.
+
+| Model | hands-fix-1 (table never filled in) | hands-fix-2 (forgotten arc) | hands-fix-3 (placeholder states) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 3 / 3 | 3 / 3 | 2 / 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3 / 3 | 1 / 3 | 2 / 3 | **6 / 9** | 28 s |
+
+Both models called `check_network` first in every run, explained the problem and fixed it with one edit
+in the window. What the failures show:
+
+- **Asking instead of fixing.** In the failed runs the model explained the problem correctly, then asked
+  the user a question rather than making the fix: nemotron asked which other nodes Fever should connect
+  to, although the question named bronchitis; both models sometimes asked what S's states mean. A first
+  version of hands-fix-2 (an isolated node called Noise, with nothing said about it) failed 3 of 3 runs
+  with qwen3.5:9b for this reason, and asking was the right answer there, so the task now says what the
+  node is. The `unnamed_state` hint now says to take the names from the node's label when it's clear
+  ("Smoker?" has yes and no); that took qwen3.5:9b on hands-fix-3 from 1 of 3 to 2 of 3.

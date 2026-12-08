@@ -57,6 +57,13 @@ Enquanto o assistente trabalha, o botão de enviar vira **Parar** (um quadrado).
 do passo em andamento: as mudanças feitas até ali ficam, cada uma com seu **Desfazer**, e o
 painel avisa que parou.
 
+Peça "Verifique a minha rede e corrija." O assistente faz uma verificação que não muda nada e
+lista o que achou: tabelas de nós com pais que ninguém preencheu ou iguais em todas as linhas,
+linhas que não somam 1, estados sem nome de verdade (como "Estado 0"), nós sem ligações, tabelas
+grandes demais para preencher à mão, e se a rede compila. Ele explica cada problema em palavras
+simples e corrige um de cada vez na sua janela, cada correção com seu cartão **Desfazer**.
+Quando a correção precisa de números, como uma tabela que ninguém preencheu, ele pergunta a você.
+
 Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
