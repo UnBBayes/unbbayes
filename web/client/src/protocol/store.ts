@@ -64,13 +64,21 @@ interface Step {
 /** How many edits a tab can take back. */
 const UNDO_LIMIT = 200;
 
-/** What undo or redo could not do: nothing to take back, or someone changed a node it touches. */
-export type UndoProblem = { kind: 'nothing' } | { kind: 'changed'; node: string };
+/**
+ * What undo or redo could not do: nothing to take back, the step's edit still waits for the
+ * service's answer, or someone changed a node it touches.
+ */
+export type UndoProblem = { kind: 'nothing' } | { kind: 'pending' } | { kind: 'changed'; node: string };
 
-/** How many steps undo and redo have; a new object whenever either changes. */
+/** The undo and redo stacks as the UI needs them; a new object whenever any of it changes. */
 export interface UndoCounts {
   undo: number;
   redo: number;
+  /** False while the step undo would take back is still waiting for the service. */
+  undoReady: boolean;
+  redoReady: boolean;
+  /** Goes up each time an edit that can't be taken back emptied the undo stack. */
+  resets: number;
 }
 
 interface Waiter {
@@ -91,8 +99,9 @@ export class NetworkStore {
   pending: PendingOp[] = [];
   beliefs: BeliefsMessage | null = null;
   /** The sizes of this tab's undo and redo stacks. */
-  history: UndoCounts = { undo: 0, redo: 0 };
+  history: UndoCounts = { undo: 0, redo: 0, undoReady: false, redoReady: false, resets: 0 };
   private undoSteps: Step[] = [];
+  private resets = 0;
   private redoSteps: Step[] = [];
   /** The last op the server rejected, for the UI to show with its hint. */
   lastRejection: Rejection | null = null;
@@ -188,6 +197,10 @@ export class NetworkStore {
     const inverse = before ? inverseOf(before, op) : null;
     if (before && after && inverse) {
       this.undoSteps = [...this.undoSteps, { op, inverse, print: footprint(before, after), clientOpId }].slice(-UNDO_LIMIT);
+    } else if (before && after !== before && this.undoSteps.length > 0) {
+      // an edit this tab can't take back: undo must not skip over it to an older one
+      this.undoSteps = [];
+      this.resets++;
     }
     this.redoSteps = [];
     this.countSteps();
@@ -204,6 +217,9 @@ export class NetworkStore {
     const now = this.view();
     if (!step || !now) {
       return { kind: 'nothing' };
+    }
+    if (this.isPending(step.clientOpId)) {
+      return { kind: 'pending' };
     }
     this.undoSteps = this.undoSteps.slice(0, -1);
     const node = changedSince(step.print, now);
@@ -227,6 +243,9 @@ export class NetworkStore {
     const now = this.view();
     if (!step || !now) {
       return { kind: 'nothing' };
+    }
+    if (this.isPending(step.clientOpId)) {
+      return { kind: 'pending' };
     }
     this.redoSteps = this.redoSteps.slice(0, -1);
     const node = changedSince(step.print, now);
@@ -255,9 +274,22 @@ export class NetworkStore {
     return { clientOpId: op.clientOpId, answer };
   }
 
+  private isPending(clientOpId: string): boolean {
+    return this.pending.some((p) => p.clientOpId === clientOpId);
+  }
+
   private countSteps(): void {
-    if (this.history.undo !== this.undoSteps.length || this.history.redo !== this.redoSteps.length) {
-      this.history = { undo: this.undoSteps.length, redo: this.redoSteps.length };
+    const top = (steps: Step[]) => steps[steps.length - 1];
+    const next: UndoCounts = {
+      undo: this.undoSteps.length,
+      redo: this.redoSteps.length,
+      undoReady: !!top(this.undoSteps) && !this.isPending(top(this.undoSteps).clientOpId),
+      redoReady: !!top(this.redoSteps) && !this.isPending(top(this.redoSteps).clientOpId),
+      resets: this.resets,
+    };
+    const h = this.history;
+    if (h.undo !== next.undo || h.redo !== next.redo || h.undoReady !== next.undoReady || h.redoReady !== next.redoReady || h.resets !== next.resets) {
+      this.history = next;
     }
   }
 
@@ -514,6 +546,8 @@ export class NetworkStore {
   }
 
   private notify(): void {
+    // a step becomes ready once its edit is answered
+    this.countSteps();
     this.listeners.forEach((listener) => listener());
   }
 }

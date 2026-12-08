@@ -102,17 +102,19 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
 }
 
 /**
- * The ops that set back every table and finding of {@code before}'s nodes that differ in
- * {@code after}; null if a table that changed was not loaded before (so its values are unknown).
+ * The ops that set back every table and finding of {@code before}'s nodes that the edit changed;
+ * null if a table it changed was not loaded before (so its values are unknown). A table that was
+ * stale before and that the edit leaves alone is no reason to give up (#941 review).
  */
-function restoreOps(before: NetworkDoc, after: NetworkDoc): Op[] | null {
+function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op[] | null {
   const ops: Op[] = [];
   for (const node of before.nodes) {
     if (node.type !== 'chance') {
       continue;
     }
     const now = find(after, node.name);
-    if (now && now.table && JSON.stringify(now.table.rows) === JSON.stringify(node.table?.rows)) {
+    const untouched = !!now && !staled.includes(node.name) && JSON.stringify(now.table?.rows ?? null) === JSON.stringify(node.table?.rows ?? null);
+    if (untouched) {
       continue;
     }
     if (!node.table) {
@@ -157,7 +159,7 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
   }
   // a rename moves the tables and findings with the node, and a move touches neither
   const renames = op.action === 'rename_node' || op.action === 'move_node';
-  const restore = renames ? [] : restoreOps(before, applied.doc);
+  const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;
   }
@@ -177,8 +179,13 @@ function fingerprint(doc: NetworkDoc, name: string, withTable: boolean): string 
   if (!node) {
     return '-';
   }
-  const { table, defaultTable: _flag, ...rest } = node;
-  return JSON.stringify([rest, withTable ? (table?.rows ?? null) : null, doc.evidence[name] ?? null]);
+  const { table, defaultTable: _flag, parents, children, ...rest } = node;
+  // arcs and rows as sets: undoing a remove_node puts the arcs back at the end of the lists
+  // (#941 review), which changes their order but not the network
+  const rows = table?.rows
+    .map((r) => JSON.stringify([Object.entries(r.given).sort(([a], [b]) => a.localeCompare(b)), r.probabilities]))
+    .sort();
+  return JSON.stringify([rest, [...parents].sort(), [...children].sort(), withTable ? (rows ?? null) : null, doc.evidence[name] ?? null]);
 }
 
 /** What an edit touched and how those nodes looked right after it. */

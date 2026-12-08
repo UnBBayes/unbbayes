@@ -126,29 +126,30 @@ describe('NetworkStore undo and redo', () => {
   it('sends the inverse as a normal edit, and redo sends the edit again', () => {
     const { store, socket, sent } = setup();
     void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });
-    expect(store.history).toEqual({ undo: 1, redo: 0 });
+    expect(store.history).toMatchObject({ undo: 1, redo: 0 });
     socket().answer('accepted', socket().ops()[0], 5);
 
     act(() => expect(store.undo()).toBeNull());
     expect(sent()[1]).toEqual({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } });
     expect(store.view()!.nodes[0].x).toBe(100);
-    expect(store.history).toEqual({ undo: 0, redo: 1 });
+    expect(store.history).toMatchObject({ undo: 0, redo: 1 });
     socket().answer('accepted', socket().ops()[1], 6);
 
     act(() => expect(store.redo()).toBeNull());
     expect(sent()[2]).toEqual({ action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } });
-    expect(store.history).toEqual({ undo: 1, redo: 0 });
+    expect(store.history).toMatchObject({ undo: 1, redo: 0 });
   });
 
   it('undoes in reverse order and a new edit clears redo', () => {
-    const { store, sent } = setup();
+    const { store, socket, sent } = setup();
     void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });
     void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [0.5, 0.5] }] });
+    socket().ops().forEach((op, i) => socket().answer('accepted', op, 5 + i));
     act(() => void store.undo());
     expect(sent()[2]).toEqual({ action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.2, 0.8] }] } });
-    expect(store.history).toEqual({ undo: 1, redo: 1 });
+    expect(store.history).toMatchObject({ undo: 1, redo: 1 });
     void store.edit('move_node', { name: 'WetGrass', x: 1, y: 1 });
-    expect(store.history).toEqual({ undo: 2, redo: 0 });
+    expect(store.history).toMatchObject({ undo: 2, redo: 0 });
     expect(store.redo()).toEqual({ kind: 'nothing' });
   });
 
@@ -163,7 +164,7 @@ describe('NetworkStore undo and redo', () => {
     });
     expect(problem).toEqual({ kind: 'changed', node: 'Rain' });
     expect(sent()).toHaveLength(1);
-    expect(store.history).toEqual({ undo: 0, redo: 0 });
+    expect(store.history).toMatchObject({ undo: 0, redo: 0 });
   });
 
   it('still undoes when someone else changed only other nodes', () => {
@@ -179,6 +180,79 @@ describe('NetworkStore undo and redo', () => {
     const { store, socket } = setup();
     void store.edit('add_node', { name: 'Sun', states: ['up', 'down'] });
     socket().answer('rejected', socket().ops()[0], 4, { error: { code: 'too_large', message: 'too many nodes', hint: null } });
-    expect(store.history).toEqual({ undo: 0, redo: 0 });
+    expect(store.history).toMatchObject({ undo: 0, redo: 0 });
+  });
+
+  it('keeps undoing the latest edit while an unrelated table is being read again (#941 review)', () => {
+    const { store, socket, sent } = setup();
+    // WetGrass's table goes stale until get_cpt answers
+    void store.edit('set_states', { name: 'Rain', states: ['yes', 'no', 'maybe'] });
+    void store.edit('set_evidence', { evidence: { Rain: 'yes' } });
+    socket().ops().forEach((op, i) => socket().answer('accepted', op, 5 + i));
+    expect(store.view()!.nodes[1].table).toBeNull();
+    expect(store.history).toMatchObject({ undo: 2 });
+    act(() => expect(store.undo()).toBeNull());
+    // the finding just set is what comes back, not the states
+    expect(sent()[sent().length - 1]).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+  });
+
+  it('empties the undo stack, and says so, at an edit it cannot take back', () => {
+    const { store, socket } = setup();
+    void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });
+    // the table it would overwrite is not known, so this set_cpt has no inverse
+    void store.edit('set_states', { name: 'WetGrass', states: ['a', 'b', 'c'] });
+    socket().ops().forEach((op, i) => socket().answer('accepted', op, 5 + i));
+    void store.edit('set_cpt', { node: 'WetGrass', rows: [{ given: { Rain: 'yes' }, probabilities: [0.2, 0.3, 0.5] }, { given: { Rain: 'no' }, probabilities: [0.2, 0.3, 0.5] }] });
+    expect(store.history).toMatchObject({ undo: 0, resets: 1 });
+  });
+
+  it('does not count a different arc order after undoing a remove_node as someone else\'s change (#941 review)', () => {
+    // Rain -> Wet <- Sun, every table known
+    const two: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { ...garden.nodes[0], children: ['Wet'] },
+        { name: 'Sun', type: 'chance', states: ['up', 'down'], parents: [], children: ['Wet'], x: 300, y: 80, table: { rows: [{ given: {}, probabilities: [0.5, 0.5] }], defaultTable: false } },
+        {
+          name: 'Wet', type: 'chance', states: ['w', 'd'], parents: ['Rain', 'Sun'], children: [], x: 200, y: 240,
+          table: {
+            rows: [
+              { given: { Rain: 'yes', Sun: 'up' }, probabilities: [0.9, 0.1] },
+              { given: { Rain: 'yes', Sun: 'down' }, probabilities: [0.8, 0.2] },
+              { given: { Rain: 'no', Sun: 'up' }, probabilities: [0.3, 0.7] },
+              { given: { Rain: 'no', Sun: 'down' }, probabilities: [0.1, 0.9] },
+            ],
+            defaultTable: false,
+          },
+        },
+      ],
+      edges: [{ from: 'Rain', to: 'Wet' }, { from: 'Sun', to: 'Wet' }],
+      evidence: {},
+    };
+    const { store, socket, join } = connectedStore();
+    join(two);
+    let version = 4;
+    const answer = () => socket().answer('accepted', socket().ops()[socket().ops().length - 1], ++version);
+    void store.edit('set_evidence', { evidence: { Wet: 'w' } });
+    answer();
+    void store.edit('remove_node', { name: 'Rain' });
+    answer();
+    act(() => expect(store.undo()).toBeNull());
+    answer();
+    expect(store.view()!.nodes.find((n) => n.name === 'Wet')!.parents).toEqual(['Sun', 'Rain']);
+    act(() => expect(store.undo()).toBeNull());
+    expect(socket().ops()[socket().ops().length - 1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['Wet'] } });
+  });
+
+  it('waits for an edit\'s answer before undoing it, so a refused edit is never taken back (#941 review)', () => {
+    const { store, socket, sent } = setup();
+    void store.edit('add_node', { name: 'Sun', states: ['up', 'down'] });
+    expect(store.history).toMatchObject({ undo: 1, undoReady: false });
+    expect(store.undo()).toEqual({ kind: 'pending' });
+    expect(sent()).toHaveLength(1);
+    socket().answer('rejected', socket().ops()[0], 4, { error: { code: 'duplicate_name', message: 'there is already a node named Sun', hint: null } });
+    expect(store.history).toMatchObject({ undo: 0, redo: 0 });
+    expect(store.undo()).toEqual({ kind: 'nothing' });
+    expect(sent()).toHaveLength(1);
   });
 });

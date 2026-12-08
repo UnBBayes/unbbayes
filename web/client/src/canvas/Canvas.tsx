@@ -237,6 +237,15 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
     [store, messages, canEdit],
   );
 
+  // an edit that can't be taken back emptied the undo stack: say so once
+  const resets = useRef(history.resets);
+  useEffect(() => {
+    if (history.resets !== resets.current) {
+      resets.current = history.resets;
+      setNotice(messages.undoReset);
+    }
+  }, [history.resets, messages]);
+
   // V and N pick the tool, Escape goes back to select; ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo.
   // Not while typing, where the field keeps its own undo.
   useEffect(() => {
@@ -315,7 +324,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               className="ub-icon-button"
               aria-label={messages.undo}
               title={messages.undoHint}
-              disabled={!canEdit || history.undo === 0}
+              disabled={!canEdit || !history.undoReady}
               onClick={() => undo(false)}
             >
               <Icon name="undo-2" />
@@ -325,7 +334,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               className="ub-icon-button ub-flip"
               aria-label={messages.redo}
               title={messages.redoHint}
-              disabled={!canEdit || history.redo === 0}
+              disabled={!canEdit || !history.redoReady}
               onClick={() => undo(true)}
             >
               <Icon name="undo-2" />

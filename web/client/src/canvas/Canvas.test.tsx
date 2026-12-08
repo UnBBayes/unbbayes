@@ -165,21 +165,28 @@ describe('Canvas', () => {
     expect(undo.disabled).toBe(true);
     expect(redo.disabled).toBe(true);
 
+    // each op is answered before the next undo or redo, which waits for it (#941 review)
+    const last = () => socket.answer('accepted', socket.ops()[socket.ops().length - 1], 3 + socket.ops().length);
     act(() => void store.edit('move_node', { name: 'Rain', x: 5, y: 6 }));
+    expect(undo.disabled).toBe(true); // not answered yet
+    last();
     expect(undo.disabled).toBe(false);
     fireEvent.click(undo);
     expect(socket.ops()[1]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } }));
+    last();
     expect(redo.disabled).toBe(false);
 
     fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
     expect(socket.ops()[2]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } }));
+    last();
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(socket.ops()).toHaveLength(4);
+    last();
     fireEvent.keyDown(window, { key: 'Z', metaKey: true, shiftKey: true });
     expect(socket.ops()).toHaveLength(5);
+    last();
 
-    // the service takes our five ops, then someone else moves Rain: undoing our move would overwrite theirs
-    socket.ops().forEach((op, i) => socket.answer('accepted', op, 4 + i));
+    // someone else moves Rain: undoing our move would overwrite theirs
     socket.push({ type: 'op', networkId: 'n1', version: 9, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 7, y: 7 } });
     fireEvent.click(undo);
     expect(socket.ops()).toHaveLength(5);

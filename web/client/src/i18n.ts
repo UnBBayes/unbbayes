@@ -63,6 +63,8 @@ export interface Messages {
   redoHint: string;
   /** Undo or redo was refused because someone else changed this node since. */
   undoChanged: (node: string) => string;
+  /** The last edit can't be taken back, so undo starts again after it. */
+  undoReset: string;
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
@@ -160,6 +162,7 @@ const messages: Record<Locale, Messages> = {
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
     redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
+    undoReset: "That edit can't be undone here, so undo starts again after it.",
     undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
@@ -247,6 +250,7 @@ const messages: Record<Locale, Messages> = {
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
     redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
+    undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
     undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
