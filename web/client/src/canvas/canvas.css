@@ -57,7 +57,8 @@
   padding: 0;
 }
 
-.belief-bar {
+.belief-bar,
+.belief-state-button {
   display: grid;
   grid-template-columns: 4em 1fr 3.5em;
   gap: 4px;
@@ -88,4 +89,53 @@
 
 .belief-node.stale .belief-fill {
   background: #b0b0b0;
+}
+
+/* evidence (#798) */
+.belief-bar:has(.belief-state-button) {
+  display: block;
+}
+
+.belief-state-button {
+  width: 100%;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.belief-state-button:hover,
+.belief-state-button:focus-visible {
+  background: #e8f0fb;
+}
+
+.belief-bar.observed .belief-state {
+  font-weight: 600;
+}
+
+.belief-bar.observed .belief-fill {
+  background: #c64600;
+}
+
+.belief-bar.ruledOut .belief-state {
+  text-decoration: line-through;
+}
+
+.belief-soft {
+  margin-left: 0.5em;
+  font-weight: normal;
+  font-style: italic;
+  color: #666;
+}
+
+.belief-node.stale .belief-bar .belief-fill {
+  background: #b0b0b0;
+}
+
+.belief-node.stale .belief-value {
+  color: #888;
 }
