@@ -51,6 +51,14 @@ public class EditorWorkspace implements Workspace {
 	private final NetworkWindow window;
 	private final ActionRegistry registry;
 	private UndoableEdit lastApplied;
+	/**
+	 * Tables still at the default add_node or add_edge made (principle 4: ask, don't invent), by
+	 * node name, with the values they had then. Each call runs on a new {@link NetworkSession},
+	 * which forgets its marks, so they are kept here and given to the next session for the nodes
+	 * whose table still has those values: a table the user then filled in by hand, or set
+	 * through the assistant, no longer matches, and one put back by Undo matches again.
+	 */
+	private final Map<String, List<Float>> defaultTables = new LinkedHashMap<String, List<Float>>();
 
 	/**
 	 * @param window   the editor window; its network must be a {@link ProbabilisticNetwork}
@@ -114,7 +122,9 @@ public class EditorWorkspace implements Workspace {
 			}
 			args = new JSONObject(args == null ? "{}" : args.toString()).put("evidence", merged);
 		}
-		ActionResult result = registry.run(new NetworkSession(copy, new UndoManager(), null), action, args);
+		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
+		markDefaults(reading);
+		ActionResult result = registry.run(reading, action, args);
 		if (impact && result.isOk()) {
 			JSONArray nodes = result.getData().optJSONArray("pathNodes");
 			Set<String> names = new LinkedHashSet<String>();
@@ -145,15 +155,45 @@ public class EditorWorkspace implements Workspace {
 	}
 
 	/**
+	 * Marks, in a new session on the window's network or a copy of it, the tables that are still
+	 * the defaults {@link #rememberDefaults} saw (same node name, same values).
+	 */
+	void markDefaults(NetworkSession session) {
+		for (Map.Entry<String, List<Float>> e : defaultTables.entrySet()) {
+			Node node = session.getNetwork().getNode(e.getKey());
+			if (node != null && e.getValue().equals(tableValues(node))) {
+				session.markDefaultTable(node);
+			}
+		}
+	}
+
+	/** Saves the default tables of a session that just applied edits, with their values now. */
+	void rememberDefaults(NetworkSession session) {
+		for (String name : session.nodesWithDefaultTables()) {
+			defaultTables.put(name, tableValues(session.getNetwork().getNode(name)));
+		}
+	}
+
+	/** A chance node's table values, or null for other nodes. */
+	static List<Float> tableValues(Node node) {
+		if (!(node instanceof unbbayes.prs.bn.ProbabilisticNode)) {
+			return null;
+		}
+		unbbayes.prs.bn.PotentialTable table = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction();
+		List<Float> ret = new ArrayList<Float>(table.tableSize());
+		for (int i = 0; i < table.tableSize(); i++) {
+			ret.add(table.getValue(i));
+		}
+		return ret;
+	}
+
+	/**
 	 * Selects exactly the named nodes on the canvas, so the user sees a path the assistant is
-	 * explaining (issue #722): the selection is cleared first, and nothing more happens when
-	 * {@code names} is empty. It uses the canvas's own selection, in edit or run mode, and leaves
-	 * the network and its evidence alone.
+	 * explaining (issue #722): the selection is cleared first, so with no names (no finding moved
+	 * the target) an earlier explanation's path doesn't stay selected. It uses the canvas's own
+	 * selection, in edit or run mode, and leaves the network and its evidence alone.
 	 */
 	public void highlight(final Set<String> names) {
-		if (names.isEmpty()) {
-			return;
-		}
 		try {
 			onSwingThread(() -> {
 				window.getNetworkController().unselectAll();
@@ -181,11 +221,15 @@ public class EditorWorkspace implements Workspace {
 					};
 					NetworkSession session = new NetworkSession((ProbabilisticNetwork) window.getNet(),
 							canvas.getUndoManager(), redraw);
+					markDefaults(session);
 					JSONObject args = new JSONObject().put("actions", calls);
 					if (stepName != null) {
 						args.put("name", stepName);
 					}
 					ActionResult result = registry.run(session, "batch", args);
+					if (result.isOk()) {
+						rememberDefaults(session);
+					}
 					lastApplied = result.isOk() ? session.getLastStep() : null;
 					if (result.isOk()) {
 						select(touchedNodes(result));

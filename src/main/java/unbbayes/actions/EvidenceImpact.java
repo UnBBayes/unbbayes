@@ -35,10 +35,12 @@ import unbbayes.util.dseparation.impl.MSeparationUtility;
  * direction, that visits no node twice. It is active (d-connecting) when every node inside it
  * lets influence pass: a node where two arcs meet head to head (a collider, {@code A -> C <- B})
  * passes only if it or one of its descendants has a finding; any other node passes only if it
- * has no finding. Soft and "not" findings count as findings here, as nodes in
- * {@code d_separated}'s {@code z} do. Whether the finding is d-separated from the target at all
- * comes from the core's {@link MSeparationUtility}, as in {@code d_separated}; when it is, the
- * finding cannot move the target and has no paths.
+ * has no hard finding. A soft finding (a likelihood), or a "not" finding on a node with more
+ * than two states, leaves its node uncertain: it acts as an observed child of the node, so it
+ * opens colliders at the node and above it but blocks nothing. When every other finding is hard,
+ * whether the finding is d-separated from the target at all comes from the core's
+ * {@link MSeparationUtility}, as in {@code d_separated}; with a soft one among them, from the
+ * path search itself. When it is, the finding cannot move the target and has no paths.
  */
 final class EvidenceImpact extends AbstractAction {
 
@@ -103,15 +105,23 @@ final class EvidenceImpact extends AbstractAction {
 			double without = session.withFindings(others, read);
 			double difference = NetworkSession.round(with - without);
 			Node node = session.node(finding.getKey());
-			Set<Node> observed = new HashSet<Node>();
-			for (String name : others.keySet()) {
-				observed.add(session.node(name));
+			Set<Node> observed = new HashSet<Node>(); // hard findings: they block chains
+			Set<Node> uncertain = new HashSet<Node>(); // soft findings: they only open colliders
+			for (Map.Entry<String, Finding> other : others.entrySet()) {
+				Node at = session.node(other.getKey());
+				(blocks(at, other.getValue()) ? observed : uncertain).add(at);
 			}
-			boolean separated = dSeparated(net, node, target, observed);
 			List<List<Node>> paths = new ArrayList<List<Node>>();
 			boolean more = false;
-			if (!separated) {
-				more = activePaths(node, target, observed, paths);
+			boolean separated;
+			if (uncertain.isEmpty()) {
+				separated = dSeparated(net, node, target, observed);
+				if (!separated) {
+					more = activePaths(node, target, observed, uncertain, paths);
+				}
+			} else {
+				more = activePaths(node, target, observed, uncertain, paths);
+				separated = paths.isEmpty() && !more;
 			}
 			JSONArray pathsJSON = new JSONArray();
 			for (List<Node> path : paths) {
@@ -189,6 +199,15 @@ final class EvidenceImpact extends AbstractAction {
 		return NetworkSession.stateIndex(node, state); // throws, listing the states
 	}
 
+	/**
+	 * True if a finding fixes its node's state, so the node blocks a chain through it: a state, or
+	 * "not" one of two states. A likelihood, or "not" one of three or more states, does not.
+	 */
+	static boolean blocks(Node node, Finding finding) {
+		return finding.getKind() == Finding.Kind.STATE
+				|| (finding.getKind() == Finding.Kind.NOT_STATE && node.getStatesSize() == 2);
+	}
+
 	/** Whether {@code a} and {@code b} are d-separated given {@code observed}, by the core's test. */
 	static boolean dSeparated(ProbabilisticNetwork net, Node a, Node b, Set<Node> observed) {
 		Set<INode> all = new HashSet<INode>(net.getNodes());
@@ -200,11 +219,16 @@ final class EvidenceImpact extends AbstractAction {
 	 * Collects the shortest active paths from {@code from} to {@code to} given {@code observed}
 	 * into {@code out} (at most {@link #MAX_PATHS}).
 	 *
+	 * @param observed  nodes with a hard finding: they block chains and open colliders
+	 * @param uncertain nodes with a soft finding: they only open colliders
 	 * @return true if there are more active paths than listed (or the search was cut short)
 	 */
-	static boolean activePaths(Node from, Node to, Set<Node> observed, List<List<Node>> out) {
+	static boolean activePaths(Node from, Node to, Set<Node> observed, Set<Node> uncertain, List<List<Node>> out) {
 		Set<Node> opensColliders = new HashSet<Node>(); // a node with a finding, or an ancestor of one
 		for (Node node : observed) {
+			ancestors(node, opensColliders);
+		}
+		for (Node node : uncertain) {
 			ancestors(node, opensColliders);
 		}
 		List<List<Node>> found = new ArrayList<List<Node>>();

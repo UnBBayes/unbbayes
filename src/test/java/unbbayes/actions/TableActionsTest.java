@@ -280,10 +280,26 @@ public class TableActionsTest extends ActionTestSupport {
 	public void noisyOrUndo() {
 		buildFever();
 		ok("set_cpt_noisy_or", "{'node': 'Fever', 'state': 'yes', 'leak': 0.05, " + FEVER_CAUSES + "}");
+		assertFalse(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
 		ok("undo", null);
 		JSONObject cpt = ok("get_cpt", "{'node': 'Fever'}");
 		assertEquals(0.5, cpt.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertTrue("the flag is back (review of #785)", cpt.getBoolean("defaultTable"));
 		ok("redo", null);
 		assertEquals(0.986704, feverYes().get("CFM"), 1e-6);
+		assertFalse(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
+	}
+
+	/** Undo of a partial set_cpt gives the flag back too; redo keeps it while rows are missing. */
+	@Test
+	public void partialSetUndoKeepsTheFlag() {
+		buildFever();
+		ok("set_cpt", "{'node': 'Fever', 'partial': true, 'rows': [{'given': {'Cold': 'yes', 'Flu': 'yes', "
+				+ "'Malaria': 'yes'}, 'probabilities': [0.99, 0.01]}]}");
+		assertTrue("rows still missing", ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
+		ok("undo", null);
+		assertTrue(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
+		ok("redo", null);
+		assertTrue(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
 	}
 }

@@ -966,6 +966,11 @@ public class AssistantPanel extends JPanel {
 			input.setEnabled(false);
 			sendButton.setEnabled(false);
 		}
+		if (turn.isPaused()) {
+			// a paused turn may still carry the turn's sources or a flagged number: Next all the same
+			nextPanel.setVisible(true);
+			nextButton.requestFocusInWindow();
+		}
 		revalidate();
 	}
 

@@ -136,6 +136,32 @@ public class EvidenceImpactTest extends ActionTestSupport {
 		assertEquals(0, r.getJSONArray("pathNodes").length());
 	}
 
+	/**
+	 * Soft evidence on E (a likelihood) does not screen X off from L: X still moves L, so it is
+	 * not d-separated and has its path through E (review of #784). A hard finding on E would block.
+	 */
+	@Test
+	public void softFindingDoesNotBlock() {
+		JSONObject r = ok("evidence_impact", "{'target': 'L', 'evidence': {'X': 'yes', 'E': {'likelihood': [0.8, 0.2]}}}");
+		JSONObject x = impact(r, "X");
+		assertTrue(x.toString(), Math.abs(x.getDouble("difference")) > EvidenceImpact.NO_CHANGE);
+		assertFalse(x.toString(), x.getBoolean("dSeparated"));
+		assertTrue(x.toString(), pathTexts(x).contains("X <- E <- L"));
+
+		JSONObject hard = impact(ok("evidence_impact", "{'target': 'L', 'evidence': {'X': 'yes', 'E': 'yes'}}"), "X");
+		assertTrue(hard.toString(), hard.getBoolean("dSeparated"));
+		assertEquals(0, hard.getJSONArray("paths").length());
+	}
+
+	/** "Not" one of two states blocks like a state; a likelihood does not. */
+	@Test
+	public void whichFindingsBlock() {
+		unbbayes.prs.Node e = session.getNetwork().getNode("E");
+		assertTrue(EvidenceImpact.blocks(e, Finding.state("yes")));
+		assertTrue(EvidenceImpact.blocks(e, Finding.notState("yes")));
+		assertFalse(EvidenceImpact.blocks(e, Finding.likelihood(0.8, 0.2)));
+	}
+
 	/** The session's evidence is used, and neither it nor later queries change. */
 	@Test
 	public void usesAndKeepsSessionEvidence() {
@@ -170,10 +196,12 @@ public class EvidenceImpactTest extends ActionTestSupport {
 		unbbayes.prs.Node l = s.getNetwork().getNode("L");
 		unbbayes.prs.Node x = s.getNetwork().getNode("X");
 		List<List<unbbayes.prs.Node>> paths = new ArrayList<List<unbbayes.prs.Node>>();
-		assertFalse(EvidenceImpact.activePaths(a, l, new java.util.HashSet<unbbayes.prs.Node>(), paths));
+		assertFalse(EvidenceImpact.activePaths(a, l, new java.util.HashSet<unbbayes.prs.Node>(),
+				java.util.Collections.<unbbayes.prs.Node>emptySet(), paths));
 		assertTrue(paths.isEmpty());
 		// X below the collider E opens it
-		EvidenceImpact.activePaths(a, l, java.util.Collections.singleton(x), paths);
+		EvidenceImpact.activePaths(a, l, java.util.Collections.singleton(x),
+				java.util.Collections.<unbbayes.prs.Node>emptySet(), paths);
 		assertEquals("A -> T -> E <- L", EvidenceImpact.describe(paths.get(0)));
 	}
 }

@@ -72,9 +72,60 @@ public final class TableActions {
 				layout.set(r, s, (float) values[r][s]);
 			}
 		}
+		boolean wasDefault = session.hasDefaultTable(node);
 		session.markTableSet(node);
-		session.record(NodeEdit.between(before, StructureActions.RESOURCES.getString("setTableEdit"), null,
-				session.refreshHook()));
+		javax.swing.undo.UndoableEdit edit = NodeEdit.between(before,
+				StructureActions.RESOURCES.getString("setTableEdit"), null, session.refreshHook());
+		session.record(edit == null ? null : new DefaultFlagEdit(edit, session, node, wasDefault));
+	}
+
+	/**
+	 * A table edit whose undo also gives back the node's "default table" flag, and whose redo
+	 * takes it away again (or keeps it, after a partial set_cpt that left rows nobody gave), so
+	 * describe_network and check_network still ask for a table put back by Undo.
+	 */
+	static final class DefaultFlagEdit extends javax.swing.undo.AbstractUndoableEdit {
+		private static final long serialVersionUID = 1L;
+		private final javax.swing.undo.UndoableEdit table;
+		private final transient NetworkSession session;
+		private final transient Node node;
+		private final boolean defaultBefore;
+		private boolean defaultAfter;
+
+		DefaultFlagEdit(javax.swing.undo.UndoableEdit table, NetworkSession session, Node node, boolean defaultBefore) {
+			this.table = table;
+			this.session = session;
+			this.node = node;
+			this.defaultBefore = defaultBefore;
+		}
+
+		@Override
+		public void undo() {
+			super.undo();
+			defaultAfter = session.hasDefaultTable(node); // read now: a partial set_cpt may have kept it
+			table.undo();
+			flag(defaultBefore);
+		}
+
+		@Override
+		public void redo() {
+			super.redo();
+			table.redo();
+			flag(defaultAfter);
+		}
+
+		private void flag(boolean isDefault) {
+			if (isDefault) {
+				session.markDefaultTable(node);
+			} else {
+				session.markTableSet(node);
+			}
+		}
+
+		@Override
+		public String getPresentationName() {
+			return table.getPresentationName();
+		}
 	}
 
 	/** {@code get_cpt}. */

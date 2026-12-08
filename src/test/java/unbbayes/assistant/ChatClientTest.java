@@ -239,6 +239,26 @@ public class ChatClientTest {
 		assertEquals("{\"name\": \"Fever\"}", kept.getJSONObject(0).getJSONObject("function").getString("arguments"));
 	}
 
+	/**
+	 * A server that numbers calls per chunk sends two whole calls, both with index 0: two calls,
+	 * not one merged (review of #767).
+	 */
+	@Test
+	public void keepsWholeCallsApartWhenTheyShareAnIndex() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sse(
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'call_a', 'function': {'name': 'add_node', "
+						+ "'arguments': '{\\'name\\': \\'Fever\\'}'}}]}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'call_b', 'function': {'name': 'add_edge', "
+						+ "'arguments': '{\\'from\\': \\'B\\', \\'to\\': \\'Fever\\'}'}}]}}]}"));
+		ChatClient.Reply reply = streaming(transport).complete(hello(), new JSONArray());
+		assertEquals(2, reply.getToolCalls().size());
+		assertEquals("add_node", reply.getToolCalls().get(0).getName());
+		assertEquals("Fever", reply.getToolCalls().get(0).getArguments().getString("name"));
+		assertEquals("call_b", reply.getToolCalls().get(1).getId());
+		assertEquals("add_edge", reply.getToolCalls().get(1).getName());
+		assertEquals("B", reply.getToolCalls().get(1).getArguments().getString("from"));
+	}
+
 	/** Some servers (Ollama, Gemini) send whole calls, possibly without an index. */
 	@Test
 	public void readsWholeToolCallsWithoutAnIndex() throws Exception {

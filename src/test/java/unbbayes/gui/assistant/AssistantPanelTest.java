@@ -580,6 +580,22 @@ public class AssistantPanelTest {
 		assertTrue(panel.getConversationHtml().contains("Done."));
 	}
 
+	/**
+	 * A paused step whose note has a flagged number (or the turn's sources) still shows Next, so
+	 * the walkthrough doesn't stall (review of #767).
+	 */
+	@Test
+	public void pausedStepWithAFlagStillShowsNext() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> panel.stepBoxForTest().doClick());
+		model.calls("First, the symptom; about 0.37 of patients get it.", "add_node",
+				"{'name': 'Fever', 'states': ['yes', 'no']}").text("Done.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		settle(panel);
+		assertTrue(panel.getConversationHtml(), panel.getConversationHtml().contains("0.37"));
+		assertTrue("Next despite the flag", panel.isNextShown());
+	}
+
 	/** The box's state is read back from the preferences in a new panel. */
 	@Test
 	public void stepByStepIsRemembered() throws Exception {

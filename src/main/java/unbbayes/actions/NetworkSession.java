@@ -367,8 +367,11 @@ public class NetworkSession {
 	// ------------------------------------------------------------------------------------
 	// default tables (principle 4 of the plan: ask, don't invent)
 
-	/** Marks a node's table as a default nobody has set yet. */
-	void markDefaultTable(Node node) {
+	/**
+	 * Marks a node's table as a default nobody has set yet. Public so a workspace that builds a
+	 * new session for each call (the editor's) can carry the marks over from the last one.
+	 */
+	public void markDefaultTable(Node node) {
 		defaultTables.add(node);
 	}
 

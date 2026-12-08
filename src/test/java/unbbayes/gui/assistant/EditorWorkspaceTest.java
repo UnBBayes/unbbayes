@@ -52,6 +52,44 @@ public class EditorWorkspaceTest {
 		assertTrue(workspace.isEditable());
 	}
 
+	/** The kinds check_network reports for {@code node}, read through the workspace. */
+	private java.util.List<String> problemsOf(String node) {
+		ActionResult checked = workspace.read("check_network", null);
+		assertTrue(checked.toString(), checked.isOk());
+		java.util.List<String> ret = new java.util.ArrayList<String>();
+		JSONArray problems = checked.getData().getJSONArray("problems");
+		for (int i = 0; i < problems.length(); i++) {
+			if (problems.getJSONObject(i).toString().contains("\"" + node + "\"")) {
+				ret.add(problems.getJSONObject(i).getString("kind"));
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * A table the assistant added and nobody filled in is a default_table in the editor too,
+	 * although each call there runs on a new session (review of #774); filling it in clears it,
+	 * and Undo brings it back.
+	 */
+	@Test
+	public void defaultTablesAreRememberedAcrossCalls() throws Exception {
+		ActionResult added = workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': 'Bronchitis', 'to': 'Fever'}}")), null);
+		assertTrue(added.toString(), added.isOk());
+		assertTrue(problemsOf("Fever").toString(), problemsOf("Fever").contains("default_table"));
+		ActionResult described = workspace.read("describe_network", null);
+		assertTrue(described.toString(), described.getData().getJSONArray("defaultTables").toString().contains("Fever"));
+
+		ActionResult set = workspace.apply(new JSONArray().put(json("{'action': 'set_cpt', 'args': {'node': 'Fever', "
+				+ "'probabilities': [[0.6, 0.4], [0.3, 0.7], [0.1, 0.9]]}}")), null);
+		assertTrue(set.toString(), set.isOk());
+		assertFalse(problemsOf("Fever").toString(), problemsOf("Fever").contains("default_table"));
+
+		assertTrue(workspace.undo(workspace.lastApplied()));
+		assertTrue("default again after Undo", problemsOf("Fever").contains("default_table"));
+	}
+
 	/** The posterior of a node's first state in a show or query result. */
 	private static double first(ActionResult result, String node) {
 		JSONArray posteriors = result.getData().getJSONArray("posteriors");

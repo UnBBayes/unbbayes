@@ -545,6 +545,7 @@ public class Assistant {
 		if (pending != null) {
 			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
 		}
+		begin();
 		messages.add(new JSONObject().put("role", "user").put("content", undoNotes() + NEXT_NOTE));
 		return run(new ArrayList<Step>(), new LinkedHashSet<String>());
 	}
@@ -669,13 +670,19 @@ public class Assistant {
 		if (pending != null) {
 			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
 		}
-		knownText.add(text);
-		List<Step> steps = new ArrayList<Step>();
-		Set<String> sources = new LinkedHashSet<String>();
-		String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
-		content = undoNotes() + content;
-		messages.add(new JSONObject().put("role", "user").put("content", content));
-		return run(steps, sources);
+		begin();
+		try {
+			knownText.add(text);
+			List<Step> steps = new ArrayList<Step>();
+			Set<String> sources = new LinkedHashSet<String>();
+			// a Stop clicked during the docs search is kept: the loop stops before asking the model
+			String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
+			content = undoNotes() + content;
+			messages.add(new JSONObject().put("role", "user").put("content", content));
+			return run(steps, sources);
+		} finally {
+			end();
+		}
 	}
 
 	/**
@@ -832,7 +839,14 @@ public class Assistant {
 	 */
 	public Turn apply() throws ChatClient.ChatException {
 		Proposal proposal = takePending();
-		ActionResult result = workspace.apply(proposal.toBatch(), null);
+		begin();
+		ActionResult result;
+		try {
+			result = workspace.apply(proposal.toBatch(), null);
+		} catch (RuntimeException e) {
+			end();
+			throw e;
+		}
 		List<Step> steps = new ArrayList<Step>();
 		steps.add(new Step("batch", new JSONObject().put("actions", proposal.toBatch()), result.isOk(),
 				summary(result)));
@@ -849,6 +863,7 @@ public class Assistant {
 	 */
 	public Turn reject(String reason) throws ChatClient.ChatException {
 		Proposal proposal = takePending();
+		begin();
 		answerProposal(proposal, "The user rejected this change; nothing was changed."
 				+ (reason == null || reason.trim().isEmpty() ? "" : " They said: " + reason));
 		if (reason != null) {
@@ -902,9 +917,24 @@ public class Assistant {
 		try {
 			return loop(steps, sources);
 		} finally {
-			running = false;
-			stopRequested = false;
+			end();
 		}
+	}
+
+	/**
+	 * Starts a turn: from here {@link #stop()} is heard, even before the model loop (during the
+	 * docs search or an applied proposal). A stop left over from the end of the last turn, when
+	 * Stop was clicked just as it ended, is dropped so it can't stop this one.
+	 */
+	private void begin() {
+		stopRequested = false;
+		running = true;
+	}
+
+	/** Ends a turn, however it ends: later stops are ignored until the next {@link #begin()}. */
+	private void end() {
+		running = false;
+		stopRequested = false;
 	}
 
 	private Turn loop(List<Step> steps, Set<String> sources) throws ChatClient.ChatException {

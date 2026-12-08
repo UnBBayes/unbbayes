@@ -296,6 +296,11 @@ public class ChatClient {
 		/** The tool calls by index: id, name, and arguments (a string so far, or an object). */
 		private final List<JSONObject> calls = new ArrayList<JSONObject>();
 		private final List<StringBuilder> arguments = new ArrayList<StringBuilder>();
+		/**
+		 * The call each server index now stands for. Usually the same number, but a server that
+		 * numbers calls per chunk may send a second whole call with index 0 and a new id.
+		 */
+		private final java.util.Map<Integer, Integer> slots = new java.util.HashMap<Integer, Integer>();
 		/** An error the server sent in the stream, or null. */
 		String error;
 
@@ -359,7 +364,14 @@ public class ChatClient {
 			String id = piece.optString("id", "");
 			int index;
 			if (piece.has("index")) {
-				index = piece.getInt("index");
+				int server = piece.getInt("index");
+				Integer slot = slots.get(server);
+				if (slot == null || (!id.isEmpty() && !id.equals(calls.get(slot).optString("id", id)))) {
+					// a new call: the first at this index, or one with another id than the call there
+					slot = slot == null && (server >= calls.size() || !calls.get(server).has("id")) ? server : calls.size();
+					slots.put(server, slot);
+				}
+				index = slot;
 			} else if (!id.isEmpty() && !hasId(id)) {
 				index = calls.size(); // a server that sends whole calls without an index
 			} else {

@@ -131,6 +131,52 @@ public class AssistantPacingTest {
 		assertTrue(turn.getChanges().isEmpty());
 	}
 
+	/**
+	 * A Stop clicked while an applied proposal runs, before the model loop starts, is kept: the
+	 * change stays and the model is not asked again (review of #767).
+	 */
+	@Test
+	public void stopBeforeTheLoopStartsIsKept() throws Exception {
+		final SessionWorkspace inner = new SessionWorkspace(session, registry);
+		final Assistant[] holder = new Assistant[1];
+		Workspace stopping = new Workspace() {
+			public ActionResult read(String action, JSONObject args) {
+				return inner.read(action, args);
+			}
+
+			public ActionResult apply(JSONArray calls, String stepName) {
+				holder[0].stop(); // the user clicks Stop while the edit runs
+				return inner.apply(calls, stepName);
+			}
+
+			public javax.swing.undo.UndoableEdit lastApplied() {
+				return inner.lastApplied();
+			}
+
+			public boolean undo(javax.swing.undo.UndoableEdit step) {
+				return inner.undo(step);
+			}
+
+			public boolean redo(javax.swing.undo.UndoableEdit step) {
+				return inner.redo(step);
+			}
+
+			public ActionResult show(JSONObject args) {
+				return inner.show(args);
+			}
+		};
+		holder[0] = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model), stopping,
+				registry, null, Locale.ENGLISH, true);
+		model.calls("I'll add Fever.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Added.");
+		assertNotNull(holder[0].ask("Add Fever.").getProposal());
+		int before = model.requests.size();
+		Assistant.Turn turn = holder[0].apply();
+		assertTrue(turn.isStopped());
+		assertNotNull("the change stays", session.getNetwork().getNode("Fever"));
+		assertEquals("the model was not asked again", before, model.requests.size());
+		assertFalse(holder[0].isStopping());
+	}
+
 	@Test
 	public void stopWhenIdleDoesNothing() throws Exception {
 		assistant.stop();
