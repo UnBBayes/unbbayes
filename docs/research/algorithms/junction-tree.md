@@ -125,7 +125,7 @@ graph LR
     B --- D
     T === L
     B === E
-    classDef married fill:#ffe0a3,stroke:#c77700
+    classDef married fill:#ffe0a3,stroke:#c77700,color:#000000
     class T,L,B,E married
 ```
 
@@ -216,7 +216,7 @@ graph LR
     E --- B
     B --- S
     L -.- B
-    classDef chosen fill:#ffd0d0,stroke:#c00000
+    classDef chosen fill:#ffd0d0,stroke:#c00000,color:#000000
     class E chosen
 ```
 
@@ -386,7 +386,7 @@ graph TD
     C1 ---|"E"| C3
     C1 ---|"B E"| C4
     C2 ---|"T"| C5
-    classDef hasE fill:#d6ecff,stroke:#1f6fb2
+    classDef hasE fill:#d6ecff,stroke:#1f6fb2,color:#000000
     class C1,C2,C3,C4 hasE
 ```
 
@@ -595,7 +595,7 @@ graph BT
     C3["C3: E X"] -->|3| C1
     C4["C4: B D E"] -->|4| C1
     C1 -->|5| C0["C0: B L S, root"]
-    classDef root fill:#d9f2d9,stroke:#2e7d32
+    classDef root fill:#d9f2d9,stroke:#2e7d32,color:#000000
     class C0 root
 ```
 
@@ -608,7 +608,7 @@ graph TD
     C2 -->|8| C5["C5: A T"]
     C1 -->|9| C3["C3: E X"]
     C1 -->|10| C4["C4: B D E"]
-    classDef root fill:#d9f2d9,stroke:#2e7d32
+    classDef root fill:#d9f2d9,stroke:#2e7d32,color:#000000
     class C0 root
 ```
 
