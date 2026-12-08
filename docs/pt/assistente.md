@@ -27,9 +27,9 @@ UnBBayes.
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Ele cita a documentação** deste site.
 
-Por enquanto, o assistente só aparece nas versões de desenvolvimento: as versões lançadas ainda
-não mostram esse item do menu. Para testá-lo numa versão lançada, inicie o UnBBayes com
-`-Dunbbayes.assistant=true`.
+Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
+4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
+inicie o UnBBayes com `-Dunbbayes.assistant=true`.
 
 Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas, ou use
 **Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
