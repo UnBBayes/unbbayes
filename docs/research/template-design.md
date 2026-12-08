@@ -22,8 +22,20 @@ Say which decisions were made when, and by whom if public (for example, the 2008
 
 ## The design
 
-One diagram (Mermaid) and the parts: what each part owns and how they talk. Then a walk through
-one real request, end to end, with the classes it passes through.
+The parts: what each part owns and how they talk, shown before it is told. In Mermaid:
+
+- a **component or layer diagram** of the parts and who calls whom;
+- a **class diagram** of the main types and their relations, with only the fields and methods
+  that matter to the story;
+- a **sequence diagram** of one real request, end to end, with the classes it passes through, and
+  one for a failure path;
+- a **state diagram** where the design has a lifecycle (a cache, a session, a compiled model).
+
+## Design patterns
+
+The patterns the design follows, checked against the code: for each, the name and a standard
+source, where it is (linked class), why it fits here, what it costs, and where the code departs
+from the textbook pattern and why. Name only patterns that are really there.
 
 ## Key decisions
 

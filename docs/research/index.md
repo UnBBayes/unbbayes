@@ -40,12 +40,14 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
    A performance study follows the algorithm template, with *Measurements* in place of the worked example.
 3. **Every number is reproduced.** A probability, a timing or a count in a note comes from a run
    whose command or test is named in the note. Claims about other tools or papers carry a citation.
-4. **Every code reference is a link** to a file on `main`, so a note can be checked against the code
+4. **Show, then tell.** Design deep dives carry class, sequence and component diagrams (Mermaid)
+   and name the design patterns they follow; algorithm notes draw the graphs they discuss.
+5. **Every code reference is a link** to a file on `main`, so a note can be checked against the code
    and goes stale visibly when the code moves.
-5. **Review.** The persona for the series reviews the pull request; its findings and the author's
+6. **Review.** The persona for the series reviews the pull request; its findings and the author's
    answers stay in the PR. A note is *Reviewed* once the persona approves, *Published* once it is in
    a news post.
-6. **Change log.** A note that changes after publication says so at the end, with the date and reason.
+7. **Change log.** A note that changes after publication says so at the end, with the date and reason.
 
 ## Status
 
