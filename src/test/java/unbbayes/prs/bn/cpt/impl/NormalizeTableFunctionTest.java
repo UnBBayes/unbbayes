@@ -127,4 +127,63 @@ public class NormalizeTableFunctionTest {
 		}
 	}
 
+	/** A table with one variable of the given states, holding {@code values}. */
+	private static PotentialTable table(float... values) {
+		PotentialTable ret = (PotentialTable) ProbabilisticTableFactory.getInstance().getProbabilityFunction();
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("D");
+		for (int state = 0; state < values.length; state++) {
+			node.appendState("s" + state);
+		}
+		ret.addVariable(node);
+		for (int cell = 0; cell < values.length; cell++) {
+			ret.setValue(cell, values[cell]);
+		}
+		return ret;
+	}
+
+	/**
+	 * A column that is already a distribution is left bit for bit as it is (#863): 0.39 + 0.41 +
+	 * 0.2 sums to 0.99999994f, and dividing by that used to turn 0.39 into 0.39000002.
+	 */
+	@Test
+	public void leavesADistributionExactlyAsItIs() {
+		float[][] columns = { { 0.39f, 0.41f, 0.2f }, { 0.1f, 0.2f, 0.7f }, { 0.01f, 0.99f },
+				{ 0.05f, 0.15f, 0.25f, 0.35f, 0.2f }, { 1f / 3, 1f / 3, 1f / 3 }, { 0.3f, 0.7f } };
+		NormalizeTableFunction function = new NormalizeTableFunction();
+		for (float[] column : columns) {
+			PotentialTable table = table(column);
+			for (int round = 0; round < 3; round++) {
+				function.applyFunction(table);
+			}
+			for (int cell = 0; cell < column.length; cell++) {
+				assertEquals(java.util.Arrays.toString(column) + " cell " + cell,
+						Float.floatToIntBits(column[cell]), Float.floatToIntBits(table.getValue(cell)));
+			}
+		}
+	}
+
+	/** A column that does not sum to 1 is still normalized, and a column of zeros made uniform. */
+	@Test
+	public void stillNormalizesOtherColumns() {
+		NormalizeTableFunction function = new NormalizeTableFunction();
+		PotentialTable table = table(0.3f, 0.3f);
+		function.applyFunction(table);
+		assertEquals(0.5f, table.getValue(0), 0f);
+		assertEquals(0.5f, table.getValue(1), 0f);
+		table = table(2f, 6f);
+		function.applyFunction(table);
+		assertEquals(0.25f, table.getValue(0), 1e-7f);
+		assertEquals(0.75f, table.getValue(1), 1e-7f);
+		table = table(0f, 0f, 0f, 0f);
+		function.applyFunction(table);
+		for (int cell = 0; cell < 4; cell++) {
+			assertEquals(0.25f, table.getValue(cell), 0f);
+		}
+		// off by more than rounding: normalized
+		table = table(0.5f, 0.5001f);
+		function.applyFunction(table);
+		assertEquals(1f, table.getValue(0) + table.getValue(1), 1e-6f);
+		assertTrue(table.getValue(0) != 0.5f);
+	}
 }
