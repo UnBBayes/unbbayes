@@ -87,6 +87,27 @@ A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
 
 *Captura com respostas de modelo roteirizadas. Os números vêm de consultas reais do UnBBayes.*
 
+## Aprenda com uma lição
+
+**Lições**, no alto do painel, lista lições curtas feitas a partir dos tutoriais: **Sua
+primeira rede**, **Monte você mesmo**, **Tabelas grandes com noisy-OR** e **Conheça o
+assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia do
+exemplo fica em `~/.unbbayes/lessons`, ou uma rede nova) e mostra o primeiro passo. A barra da
+lição, acima da caixa de mensagem, mostra onde você está:
+
+- **Verificar** olha a sua rede e a janela. Se o passo estiver feito, aparece o próximo; se não,
+  diz o que falta, por exemplo "A rede ainda não foi compilada." Passos que só pedem para olhar
+  têm **Próximo**.
+- **Dica** dá uma ajuda para o passo.
+- **Encerrar** termina a lição. A rede e a conversa ficam.
+
+Pergunte o que quiser no caminho: o assistente sabe em que passo você está, explica por que ele
+importa e dá uma dica antes de fazer por você. Quem decide se o passo foi feito é o
+**Verificar**, em código, então a lição funciona igual com qualquer modelo, ou sem nenhum.
+
+![Uma lição: o passo 2 pede para compilar; Verificar diz que a rede ainda não foi compilada, e
+a dica vem em seguida](../assets/user-guide/assistant-lesson-pt-light.png)
+
 ## Pergunte por quê
 
 Depois de o assistente mostrar evidências na sua janela, pergunte por quê, por exemplo: "Por que
