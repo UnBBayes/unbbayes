@@ -489,10 +489,18 @@ public class NetworkSession {
 	// ------------------------------------------------------------------------------------
 	// compilation and inference
 
-	/** Forgets the compiled tree; the next query compiles again. */
+	/**
+	 * Forgets the compiled tree; the next query compiles again. The tree is also taken off the
+	 * network: {@link ProbabilisticNetwork#removeNode(Node)} purges a removed node from the
+	 * network's junction tree, and a tree left from before an edit no longer matches the
+	 * nodes (issue #789: remove_node after set_states failed with an index out of bounds).
+	 */
 	void invalidate() {
 		algorithm = null;
 		compiledFingerprint = null;
+		if (network != null) {
+			network.setJunctionTree(null);
+		}
 	}
 
 	/** True if the network is compiled and unchanged since. */
@@ -575,11 +583,14 @@ public class NetworkSession {
 				if (row >= 0) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							"the table of " + node.getName() + " is not a distribution in "
-									+ layout.describeRow(row) + " (it sums to " + round(layout.rowSum(row)) + ")",
+									+ layout.describeRow(row) + " (" + layout.describeProblem(row) + ")",
 							"Set the table with set_cpt; every row must sum to 1.");
 				}
 			}
 		}
+		// as the desktop does on compile: otherwise the first reset puts back the marginals
+		// saved by the previous compile, which are the wrong size after set_states (#789)
+		net.setFirstInitialization(true);
 		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
 		try {
 			jta.run();
