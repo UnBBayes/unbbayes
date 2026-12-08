@@ -17,7 +17,13 @@ import java.util.Set;
 
 import javax.swing.SwingUtilities;
 
+import java.util.prefs.Preferences;
+
+import javax.swing.JButton;
+
 import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -39,6 +45,22 @@ public class AssistantPanelTest {
 	private final ScriptedTransport model = new ScriptedTransport();
 	private final ActionRegistry registry = ActionRegistry.standard();
 	private final NetworkSession session = new NetworkSession();
+	private Preferences savedPreferences;
+	private Preferences testPreferences;
+
+	/** Each test gets its own preferences, so the user's "Step by step" choice does not leak in. */
+	@Before
+	public void ownPreferences() {
+		savedPreferences = AssistantWindow.preferences;
+		testPreferences = Preferences.userRoot().node("unbbayes-test/assistant-panel-" + System.nanoTime());
+		AssistantWindow.preferences = testPreferences;
+	}
+
+	@After
+	public void restorePreferences() throws Exception {
+		AssistantWindow.preferences = savedPreferences;
+		testPreferences.removeNode();
+	}
 
 	/** A target on a plain session, always editable. */
 	private AssistantPanel.Targets sessionTarget() {
@@ -115,17 +137,17 @@ public class AssistantPanelTest {
 	@Test
 	public void setupSavesSettingsAndThenChats() throws Exception {
 		File settings = folder.newFolder();
-		model.ollamaModels = Arrays.asList("llama3.2:latest");
+		model.ollamaModels = Arrays.asList("llama3.2:latest", "qwen3.5:9b");
 		AssistantPanel panel = panel(settings);
 		assertTrue("no settings yet: the setup screen", panel.getConversationHtml().isEmpty());
 
-		// with a running Ollama that has a model, Ollama and its model are the default
+		// with a running Ollama that has models, Ollama and the best of them are the default (#711)
 		SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
 		AssistantSettings saved = AssistantSettings.load(settings);
 		assertEquals(Provider.OLLAMA, saved.getProvider());
-		assertEquals("llama3.2:latest", saved.getModel());
+		assertEquals("qwen3.5:9b", saved.getModel());
 		assertNull(saved.getApiKey());
-		assertTrue(panel.getConversationHtml().contains("I take every number from UnBBayes"));
+		assertTrue(panel.getConversationHtml().contains("Every number comes from UnBBayes"));
 	}
 
 	@Test
@@ -138,16 +160,24 @@ public class AssistantPanelTest {
 		assertEquals(Provider.GEMINI, panel.selectedProviderForTest());
 	}
 
-	@Test
-	public void answersAndProposalsGoThroughTheEngine() throws Exception {
+	/** A network with one node, Flu, and a panel set up for Ollama; {@code askFirst} as given. */
+	private AssistantPanel fluPanel(boolean askFirst) throws Exception {
 		File settings = folder.newFolder();
-		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setAskFirst(askFirst);
+		saved.save(settings);
 		run("new_network", "{'name': 'Flu'}");
 		run("add_node", "{'name': 'Flu', 'states': ['yes', 'no']}");
 		run("set_cpt", "{'node': 'Flu', 'probabilities': [0.1, 0.9]}");
-		AssistantPanel panel = panel(settings);
+		session.getUndoManager().discardAllEdits();
+		return panel(settings);
+	}
 
-		model.calls(null, "query", "{'targets': ['Flu']}").text("P(Flu = yes) is **0.1**; I made up 0.37.");
+	@Test
+	public void answersShowStepsMarkdownAndFlags() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "query", "{'targets': ['Flu']}").text("I made up 0.37.") // sent back once (#711)
+				.text("P(Flu = yes) is **0.1**; I made up 0.37.");
 		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
 		settle(panel);
 		String html = panel.getConversationHtml();
@@ -155,7 +185,67 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("<b>0.1</b>"));
 		assertTrue(html, html.contains("Ran query"));
 		assertTrue(html, html.contains("Not from UnBBayes: 0.37"));
+	}
 
+	/** Live mode (the default): the change happens at once and shows as a card with Undo (#702). */
+	@Test
+	public void changesHappenAtOnceWithAnUndoLink() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}", "add_edge",
+				"{'from': 'flu', 'to': 'Fever'}").text("Fever added.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add fever."));
+		settle(panel);
+		assertFalse("no Apply step", panel.isProposalShown());
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Changed your network"));
+		assertTrue(html, html.contains("Added node Fever (yes, no)"));
+		assertTrue("real names in the card", html.contains("Linked Flu \u2192 Fever"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "undo/1'"));
+		assertEquals("Assistant change", session.getUndoName());
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNull(session.getNetwork().getNode("Fever"));
+		html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Change undone"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "redo/1'"));
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "redo/1"));
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertTrue(panel.getConversationHtml().contains("Changed your network"));
+	}
+
+	/** An edit of the user's after the change: the link refuses and says why. */
+	@Test
+	public void undoLinkRefusesAfterTheUsersEdit() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Added.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add fever."));
+		settle(panel);
+		run("add_node", "{'name': 'Cough', 'states': ['yes', 'no']}");
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertNotNull(session.getNetwork().getNode("Cough"));
+		assertTrue(panel.getStatusForTest().contains("Edit > Undo"));
+	}
+
+	/** Removals are drawn as a red card, so a deleted node is hard to miss. */
+	@Test
+	public void removalsGetTheRedCard() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "remove_node", "{'name': 'Flu'}").text("Removed.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Remove flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("data-kind='removed'"));
+		assertTrue(html, html.contains("Removed node Flu"));
+	}
+
+	/** "Ask before changing my network": proposals wait for Apply, in plain words. */
+	@Test
+	public void askFirstKeepsApplyAndReject() throws Exception {
+		AssistantPanel panel = fluPanel(true);
+		assertTrue(panel.getConversationHtml().contains("after you click Apply"));
 		model.calls("I'll add Fever.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}", "add_edge",
 				"{'from': 'Flu', 'to': 'Fever'}").text("Fever added.");
 		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add fever."));
@@ -171,10 +261,454 @@ public class AssistantPanelTest {
 		assertTrue(panel.getConversationHtml().contains("Fever added."));
 	}
 
+	/** The setup screen's box is saved, and other saved settings survive a save. */
 	@Test
-	public void markdownIsEscapedFirst() {
-		assertEquals("<b>bold</b> &lt;script&gt; <code>x</code><br>&bull; item<br>",
-				AssistantPanel.markdown("**bold** <script> `x`\n- item"));
+	public void setupSavesAskFirstAndKeepsReasoning() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setReasoningEffort("none");
+		saved.save(settings);
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(settings);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.askFirstBoxForTest().setSelected(true);
+			panel.saveSetupForTest();
+		});
+		AssistantSettings after = AssistantSettings.load(settings);
+		assertTrue(after.isAskFirst());
+		assertEquals("none", after.getReasoningEffort());
+	}
+
+	/** Example questions on the welcome screen send themselves. */
+	@Test
+	public void exampleQuestionsSend() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		assertTrue(panel.getConversationHtml().contains(AssistantPanel.LINK + "ask/1"));
+		model.text("About 49%.").text("About 49%."); // the guess is sent back once (#711)
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "ask/1"));
+		settle(panel);
+		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));
+		assertTrue(panel.getConversationHtml().contains("About 49%."));
+	}
+
+	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */
+	private final class EmptyEditor implements AssistantPanel.Targets {
+		boolean created;
+		int opened;
+		final boolean canCreate;
+
+		EmptyEditor(boolean canCreate) {
+			this.canCreate = canCreate;
+		}
+
+		public AssistantPanel.Target current() {
+			return created ? sessionTarget().current() : null;
+		}
+
+		public AssistantPanel.Target create() {
+			if (!canCreate) {
+				return null;
+			}
+			run("new_network", "{'name': 'Untitled'}");
+			session.getUndoManager().discardAllEdits();
+			created = true;
+			return current();
+		}
+
+		public boolean open() {
+			opened++;
+			return true;
+		}
+	}
+
+	private AssistantPanel emptyPanel(final EmptyEditor editor) throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] ret = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> ret[0] = new AssistantPanel(editor, settings, model, Locale.ENGLISH));
+		return ret[0];
+	}
+
+	/** Nothing open: the assistant starts a new network and builds in it (#711). */
+	@Test
+	public void withNothingOpenItStartsANetworkAndBuilds() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain added.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build me a small network."));
+		settle(panel);
+		assertTrue(editor.created);
+		assertNotNull(session.getNetwork().getNode("Rain"));
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("No network was open, so I started a new one, Flu."));
+		assertTrue("offers a file instead", html.contains("href='" + AssistantPanel.LINK + "open'"));
+		assertFalse("no 'Now working on' for the first network", html.contains("Now working on"));
+		assertTrue(html, html.contains("Added node Rain (yes, no)"));
+	}
+
+	/** A host that cannot create one: the note links to New network and Open a file. */
+	@Test
+	public void withNothingOpenTheNoteOffersNewAndOpen() throws Exception {
+		EmptyEditor editor = new EmptyEditor(false);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Hello"));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "new'"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "open'"));
+		assertFalse("nothing was sent to the model", html.contains("Hello"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "open"));
+		assertEquals(1, editor.opened);
+	}
+
+	/** The New network link starts one without sending anything. */
+	@Test
+	public void newNetworkLinkStartsOne() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "new"));
+		assertTrue(editor.created);
+		assertEquals("New network ready. Ask me to build it.", panel.getStatusForTest());
+	}
+
+	/** The message box is 3 lines when short and grows to 10, then scrolls (#711). */
+	@Test
+	public void messageBoxGrowsWithItsText() throws Exception {
+		final int[] heights = new int[3];
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JTextArea area = new javax.swing.JTextArea();
+			area.setLineWrap(true);
+			area.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+			AssistantPanel.GrowingScroll scroll = new AssistantPanel.GrowingScroll(area);
+			scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+			scroll.setSize(300, 100);
+			scroll.doLayout();
+			scroll.getViewport().doLayout();
+			int line = area.getFontMetrics(area.getFont()).getHeight();
+			heights[0] = scroll.getPreferredSize().height / line;
+			area.setText("one\ntwo\nthree\nfour\nfive");
+			area.setSize(300, area.getHeight());
+			heights[1] = scroll.getPreferredSize().height / line;
+			StringBuilder many = new StringBuilder();
+			for (int i = 0; i < 30; i++) {
+				many.append("line ").append(i).append('\n');
+			}
+			area.setText(many.toString());
+			area.setSize(300, area.getHeight());
+			heights[2] = scroll.getPreferredSize().height / line;
+		});
+		assertEquals("empty: the minimum", AssistantPanel.MIN_INPUT_ROWS, heights[0]);
+		assertEquals("five lines", 5, heights[1]);
+		assertEquals("capped", AssistantPanel.MAX_INPUT_ROWS, heights[2]);
+	}
+
+	/**
+	 * A walkthrough (#711): the note, the blue evidence card and the answer appear in order; the
+	 * card's Clear link takes the evidence out.
+	 */
+	@Test
+	public void evidenceShowsAsACardWithClear() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("Let's say we know it is flu.", "show_in_window", "{'evidence': {'Flu': 'yes'}}")
+				.text("Now Flu is certain.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		int note = html.indexOf("Let's say we know it is flu.");
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("Now Flu is certain.");
+		assertTrue(html, note >= 0 && card > note && answer > card);
+		assertTrue(html, html.contains("Flu = yes"));
+		assertTrue(html, html.contains("data-kind='shown'"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "clear/1'"));
+		assertTrue(session.getEvidence().containsKey("Flu"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "clear/1"));
+		assertTrue(session.getEvidence().isEmpty());
+		assertEquals("Evidence cleared; the window shows the priors.", panel.getStatusForTest());
+	}
+
+	/**
+	 * A show with a target draws its probability as a bar with UnBBayes's number (issue #718);
+	 * the evidence node itself gets no bar.
+	 */
+	@Test
+	public void shownCardDrawsTargetsAsBars() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		run("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		run("add_edge", "{'from': 'Flu', 'to': 'Fever'}");
+		run("set_cpt", "{'node': 'Fever', 'probabilities': [[0.8, 0.2], [0.1, 0.9]]}");
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}, 'targets': ['Fever']}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("class='bars'"));
+		assertTrue(html, html.contains("Fever = yes"));
+		assertTrue(html, html.contains("80.0%"));
+		assertTrue(html, html.contains("<td width='80%'"));
+		assertFalse("no bar for the evidence", html.contains("Flu = yes</td>"));
+	}
+
+	/**
+	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
+	 * card still comes before the answer.
+	 */
+	@Test
+	public void evidenceCardOrderInTheEditor() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final unbbayes.prs.bn.ProbabilisticNetwork net = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		final unbbayes.gui.NetworkWindow[] window = new unbbayes.gui.NetworkWindow[1];
+		SwingUtilities.invokeAndWait(() -> window[0] = new unbbayes.gui.NetworkWindow(net));
+		final AssistantPanel.Target target = AssistantWindow.target(new EditorWorkspace(window[0], registry));
+		final AssistantPanel[] panel = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> panel[0] = new AssistantPanel(() -> target, settings, model, Locale.ENGLISH));
+		String node = net.getNodes().get(0).getName();
+		String state = net.getNodes().get(0).getStateAt(0);
+		model.calls("First the finding.", "query", "{'targets': ['" + node + "']}", "show_in_window",
+				"{'evidence': {'" + node + "': '" + state + "'}}")
+				.text("The answer.");
+		SwingUtilities.invokeAndWait(() -> panel[0].sendForTest("Show me."));
+		settle(panel[0]);
+		String html = panel[0].getConversationHtml();
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("The answer.");
+		assertTrue(html, card >= 0 && answer > card);
+	}
+
+	/** The header's Dock/Float button follows the host; the close button shows only when docked. */
+	@Test
+	public void dockButtonFollowsTheHost() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		final boolean[] docked = { false };
+		final int[] closed = { 0 };
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse("no host, no button", panel.dockButtonForTest().isVisible());
+			panel.setDock(new AssistantPanel.Dock() {
+				public boolean isDocked() {
+					return docked[0];
+				}
+
+				public void toggle() {
+					docked[0] = !docked[0];
+				}
+
+				public void close() {
+					closed[0]++;
+				}
+			});
+			assertEquals("Dock", panel.dockButtonForTest().getText());
+			assertFalse(panel.closeButtonForTest().isVisible());
+			panel.dockButtonForTest().doClick();
+			assertTrue(docked[0]);
+			assertEquals("Float", panel.dockButtonForTest().getText());
+			assertTrue(panel.closeButtonForTest().isVisible());
+			panel.closeButtonForTest().doClick();
+		});
+		assertEquals(1, closed[0]);
+	}
+
+	@Test
+	public void markdownEscapesHtmlAndKeepsTheBasics() {
+		assertEquals("<p><b>bold</b> &lt;script&gt; <code>x</code></p>\n<ul>\n<li>item</li>\n</ul>",
+				AssistantPanel.markdown("**bold** <script> `x`\n\n- item"));
+		assertEquals("<p>a<br>b</p>", AssistantPanel.markdown("a\nb"));
 		assertEquals(Collections.singletonList("a"), Collections.singletonList(AssistantPanel.escape("a")));
+	}
+
+	/** Tables become HTML tables Swing can draw (no thead/tbody, which its HTML 3.2 view ignores). */
+	@Test
+	public void markdownTables() {
+		String html = AssistantPanel.markdown("| Lung cancer | Before |\n|---|---:|\n| yes | 5.5% |");
+		assertTrue(html, html.startsWith("<table class='md' width='100%' cellspacing='0' cellpadding='5'"));
+		assertTrue(html, html.contains("<th>Lung cancer</th>"));
+		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
+		assertFalse(html, html.contains("thead"));
+		assertFalse(html, html.contains("tbody"));
+	}
+
+	/**
+	 * Tables (issue #718): a shaded header row, then striped rows; a cell holding only a number
+	 * is aligned right even when the Markdown didn't say so.
+	 */
+	@Test
+	public void markdownTablesAreStripedWithNumbersRight() {
+		String html = AssistantPanel.markdown("| Disease | Before |\n|---|---|\n| Lung cancer | 5.5% |\n"
+				+ "| Tuberculosis | 0.0104 |\n| Bronchitis | 45% |");
+		java.util.List<String> colours = new java.util.ArrayList<String>();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<tr bgcolor='([^']+)'>").matcher(html);
+		while (m.find()) {
+			colours.add(m.group(1));
+		}
+		assertEquals(html, 4, colours.size());
+		assertFalse("header differs from rows", colours.get(0).equals(colours.get(1)));
+		assertFalse("stripes alternate", colours.get(1).equals(colours.get(2)));
+		assertEquals("and come back", colours.get(1), colours.get(3));
+		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
+		assertTrue(html, html.contains("<td align='right'>0.0104</td>"));
+		assertTrue(html, html.contains("<td>Lung cancer</td>"));
+	}
+
+	/** Fenced code becomes a shaded box with its language above it; the code stays escaped. */
+	@Test
+	public void markdownCodeBlocks() {
+		String html = AssistantPanel.markdown("```java\nint x = a < b ? 1 : 2;\n```");
+		assertTrue(html, html.startsWith("<table class='code' width='100%'"));
+		assertTrue(html, html.contains("<div class='lang'>java</div>"));
+		assertTrue(html, html.contains("<pre>int x = a &lt; b ? 1 : 2;\n</pre>"));
+		String plain = AssistantPanel.markdown("```\nplain\n```");
+		assertTrue(plain, plain.contains("<pre>plain\n</pre>"));
+		assertFalse(plain, plain.contains("class='lang'"));
+	}
+
+	/** Undo and Clear are framed like small buttons, and a flagged number sits in a tinted box. */
+	@Test
+	public void pillsAndFlagBox() {
+		String pill = AssistantPanel.pill(AssistantPanel.LINK + "undo/3", "Undo", java.awt.Color.WHITE);
+		assertTrue(pill, pill.startsWith("<table class='pill'"));
+		assertTrue(pill, pill.contains("<a href='" + AssistantPanel.LINK + "undo/3'>Undo</a>"));
+		String flag = AssistantPanel.flagBox("Not from UnBBayes: 0.37 <b>");
+		assertTrue(flag, flag.startsWith("<table class='flag' width='100%'"));
+		assertTrue(flag, flag.contains("0.37 &lt;b&gt;"));
+	}
+
+	@Test
+	public void mixMovesBetweenColours() {
+		java.awt.Color to = new java.awt.Color(100, 200, 250);
+		assertEquals(new java.awt.Color(50, 100, 125), AssistantPanel.mix(java.awt.Color.BLACK, to, 0.5));
+		assertEquals(to, AssistantPanel.mix(java.awt.Color.BLACK, to, 1));
+		assertEquals(to, AssistantPanel.mix(null, to, 0.3));
+	}
+
+	// ---------------------------------------------------------------------------------------
+	// pacing (issue #723)
+
+	/** Stop, clicked while the model works: the turn ends, the change made stays, the panel says so. */
+	@Test
+	public void stopEndsTheTurnAndKeepsTheChanges() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("First, the symptom.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now the link.", "add_edge", "{'from': 'Flu', 'to': 'Fever'}").text("Done.").holdAt(1);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		model.awaitHold();
+		final JButton button = panel.sendButtonForTest();
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue("the send button is Stop while busy", button.isEnabled());
+			assertEquals("Stop", button.getAccessibleContext().getAccessibleName());
+			button.doClick();
+			assertEquals("Stopping after the current step...", panel.getStatusForTest());
+			assertFalse("one click", button.isEnabled());
+		});
+		model.release.countDown();
+		settle(panel);
+
+		assertNotNull("the change stays", session.getNetwork().getNode("Fever"));
+		assertTrue("the next reply's edit did not run", session.getNetwork().getNode("Fever").getParents().isEmpty());
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Stopped. The changes made so far stay"));
+		assertTrue("with its Undo", html.contains("href='" + AssistantPanel.LINK + "undo/1'"));
+		assertFalse("no answer", html.contains("Done."));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("Send", button.getAccessibleContext().getAccessibleName());
+			assertTrue(button.isEnabled());
+		});
+	}
+
+	/** Step by step: a build pauses after its first change until Next. */
+	@Test
+	public void stepByStepPausesAfterEachChangeUntilNext() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse("off by default", panel.stepBoxForTest().isSelected());
+			panel.stepBoxForTest().doClick();
+		});
+		assertTrue("remembered", AssistantWindow.preferences.getBoolean(AssistantPanel.STEP_BY_STEP_KEY, false));
+		model.calls("First, the symptom.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now the link.", "add_edge", "{'from': 'Flu', 'to': 'Fever'}").text("Done.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		settle(panel);
+
+		assertTrue(panel.isNextShown());
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertTrue("paused before the link", session.getNetwork().getNode("Fever").getParents().isEmpty());
+		assertEquals("one model call so far", 1, model.chats);
+		assertTrue(panel.getConversationHtml().contains("First, the symptom."));
+
+		SwingUtilities.invokeAndWait(() -> panel.next());
+		settle(panel);
+		assertTrue("paused after the link", panel.isNextShown());
+		assertEquals(1, session.getNetwork().getNode("Fever").getParents().size());
+
+		SwingUtilities.invokeAndWait(() -> panel.next());
+		settle(panel);
+		assertFalse(panel.isNextShown());
+		assertTrue(panel.getConversationHtml().contains("Done."));
+	}
+
+	/**
+	 * A paused step whose note has a flagged number (or the turn's sources) still shows Next, so
+	 * the walkthrough doesn't stall (review of #767).
+	 */
+	@Test
+	public void pausedStepWithAFlagStillShowsNext() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> panel.stepBoxForTest().doClick());
+		model.calls("First, the symptom; about 0.37 of patients get it.", "add_node",
+				"{'name': 'Fever', 'states': ['yes', 'no']}").text("Done.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		settle(panel);
+		assertTrue(panel.getConversationHtml(), panel.getConversationHtml().contains("0.37"));
+		assertTrue("Next despite the flag", panel.isNextShown());
+	}
+
+	/** The box's state is read back from the preferences in a new panel. */
+	@Test
+	public void stepByStepIsRemembered() throws Exception {
+		AssistantWindow.preferences.putBoolean(AssistantPanel.STEP_BY_STEP_KEY, true);
+		AssistantPanel panel = fluPanel(false);
+		assertTrue(panel.stepBoxForTest().isSelected());
+	}
+
+	/** A streamed reply shows as a grey draft while it is written, then as the answer. */
+	@Test
+	public void streamedTextShowsAsADraft() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.streamed("Flu is ", "a node with two states.").holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("What is Flu?"));
+		model.awaitHold();
+		String draft = null;
+		for (int i = 0; i < 500 && draft == null; i++) {
+			final String[] seen = new String[1];
+			SwingUtilities.invokeAndWait(() -> seen[0] = panel.getDraftForTest());
+			draft = seen[0];
+			Thread.sleep(5);
+		}
+		assertEquals("Flu is ", draft);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.getConversationHtml(), panel.getConversationHtml().contains("<div class='draft'>"));
+			assertEquals("Writing...", panel.getStatusForTest());
+		});
+		model.release.countDown();
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertFalse(html, html.contains("class='draft'"));
+		assertTrue(html, html.contains("Flu is a node with two states."));
+	}
+
+	/** Stop while a reply is streamed: it is cut off and not shown. */
+	@Test
+	public void stopCutsAStreamedReplyOff() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.streamed("I will now ", "explain everything.").holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Explain."));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> panel.sendButtonForTest().doClick());
+		model.release.countDown();
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Stopped."));
+		assertFalse(html, html.contains("explain everything"));
+		assertFalse(html, html.contains("class='draft'"));
 	}
 }

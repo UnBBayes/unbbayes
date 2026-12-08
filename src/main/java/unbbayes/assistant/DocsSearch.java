@@ -79,7 +79,23 @@ public class DocsSearch {
 	 * @param limit the most sections to return
 	 * @throws IOException if the index cannot be fetched (it is fetched on the first search)
 	 */
-	public synchronized List<Hit> search(String query, int limit) throws IOException {
+	public List<Hit> search(String query, int limit) throws IOException {
+		return search(query, limit, null);
+	}
+
+	/** Portuguese pages live under {@code pt/}; the other pages are in English. */
+	static boolean isPortuguese(String location) {
+		return location.startsWith("pt/");
+	}
+
+	/**
+	 * As {@link #search(String, int)}, but pages in {@code language}'s language come first: the
+	 * score of a page in the other language is halved. The evaluation of #661 found an English
+	 * question answered with the Portuguese copy of the page.
+	 *
+	 * @param language the reader's language; null to rank both alike
+	 */
+	public synchronized List<Hit> search(String query, int limit, Locale language) throws IOException {
 		if (sections == null) {
 			sections = load();
 		}
@@ -107,6 +123,9 @@ public class DocsSearch {
 			}
 			if (score > 0 && !text.isEmpty()) {
 				String location = section.optString("location", "");
+				if (language != null && isPortuguese(location) != "pt".equals(language.getLanguage())) {
+					score /= 2;
+				}
 				hits.add(new Hit(title, site + location,
 						text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) + "…" : text, score));
 			}

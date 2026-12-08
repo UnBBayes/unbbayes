@@ -1,0 +1,86 @@
+# Announcing the release (#406)
+
+Drafts for the first GitHub release. Nothing here is published until Rommel says so.
+
+## The files
+
+**Where things go.** The announcement (the news post, with before and after pictures) is on the home site,
+[unbbayes.github.io/news](https://unbbayes.github.io/news/), in UnBBayes/unbbayes.github.io, which has the
+news list and its RSS feed. The details (every feature, fix and plug-in) are on the documentation site's
+What's new pages, in English and Portuguese, and the post links to them.
+
+The release notes, the what's-new pages and the news post are **rendered from templates**. Every number in
+them (the core version, the feature and bug counts, plug-in versions, the plug-in table) comes from
+`released-versions.txt` in this folder: a copy of `tools/release/versions.txt` as it was when the last release
+was published (#781). `versions.txt` moves on to the next release as soon as a fix lands, but the published
+pages must keep naming the release people can download, so a version bump alone changes no page.
+
+| Template (`templates/`) | Rendered file | Used how |
+|---|---|---|
+| `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
+| `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
+| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
+| `news-home.md` | `src/content/news/2026-12-new-editor.md` in the home-site repo, only with `--site` | the announcement post (English) |
+
+**Edit the template, then render.** A rendered file starts with a comment that names its template.
+
+```sh
+python3 tools/release/announce/render.py           # write the rendered files in this repo
+python3 tools/release/announce/render.py --site "$SITE"   # and the home-site post ($SITE: your checkout of UnBBayes/unbbayes.github.io)
+python3 tools/release/announce/render.py --check   # exit 1 if one is out of date
+python3 -m unittest discover tools/release/announce
+```
+
+The Docs workflow runs `--check` (without `--site`) and the tests, so a change to a template or to
+`released-versions.txt` without a render fails CI. Placeholders are listed at the top of `render.py`: `{{core}}`, `{{plugin:<artifactId>}}`,
+`{{features}}`/`{{feature_first}}`/`{{feature_last}}`, the same for `bugs`, `{{previous}}` and
+`{{plugin_table}}`, whose rows (tier, plug-ins it also needs) are in `plugins.tsv`. An unknown placeholder or
+plug-in fails the render.
+
+Pages outside this list (install, first network, home page, banner, nav) carry no version number on purpose:
+they link to the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). Page and image file
+names carry no version either, so links stay the same.
+
+Merge the PR when the release is published, so the site and the release go live together.
+
+## Before publishing
+
+- [ ] **Pin the versions and render.** After the last version bump, copy `tools/release/versions.txt` to
+      `tools/release/announce/released-versions.txt`, run `render.py`, and commit both (#781). For a release
+      candidate, render with `--versions tools/release/versions.txt` to preview without pinning.
+- [ ] **Text that is not a number.** Fixes found in the last candidate may need a line in the templates
+      ("What's new" lists, plug-in "main changes" tables). Known issues: check the list in the notes against #500 and #681.
+- [ ] **Tutorials.** The notes say every supported plug-in has a tested tutorial (#408). Check
+      `docs/tutorials/index.md` says so before publishing; if not, change that sentence.
+- [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
+- [x] **Dates.** "December 2026" stays (Rommel, 2026-12-05). The home-site post's front-matter `date`
+      is 2026-12-11: set it to the publishing day.
+- [x] **"What's next"** in the news post (learning and language-model work, #444) stays (Rommel, 2026-12-05).
+- [ ] **Assistant left out.** Rommel (2026-12-05): the UnBBayes Assistant is not in this release; it comes
+      when it works well enough. The pages don't mention it. Since #682, **Help → UnBBayes Assistant...** shows only
+      in `-SNAPSHOT` builds (`-Dunbbayes.assistant=true|false` overrides), so release and rc builds hide it.
+      The Help-menu pictures (`05-help-menu.png`) must be retaken from the release commit, after #682 is merged:
+      today's show the item.
+- [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
+      has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
+      and the date in `templates/news-home.md`, render again, and merge that PR with this release.
+- [ ] **Links.** The release notes link to the home-site post and the what's-new pages, which exist only
+      after both PRs are merged and both sites are deployed.
+
+## Screenshots
+
+Every picture in the post is made by `tools/docs-screenshots/NewsPostShots.java`, which runs on both the
+current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/`
+(the What's new and install pages use them) and are copied to the home site; the "before" ones are only on the
+home site. From the repository root, with `$SITE` set to your checkout of UnBBayes/unbbayes.github.io:
+
+```sh
+N=examples/bn/net/asia.net; D=docs/assets/whats-new; S="$SITE/public/news/2026-12-new-editor"
+tools/docs-screenshots/capture.sh NewsPostShots $N $D/after en
+tools/docs-screenshots/capture.sh NewsPostShots $N $D/after-pt pt
+rm -rf $S/after && cp -R $D/after $S/after
+tools/docs-screenshots/capture-before.sh NewsPostShots $N $S/before en   # only if the scenario changes
+```
+
+The "after" pictures should be redone from the release commit. Each run opens UnBBayes windows for about a
+minute; keep them off the main screen (see the dev-display notes, if you have them).

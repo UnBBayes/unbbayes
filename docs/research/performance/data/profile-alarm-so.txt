@@ -1,0 +1,60 @@
+
+   Java Methods that Executes the Most
+
+Method   Samples Percent
+---------- ------- -------
+unbbayes.prs.bn.PotentialTable.fastOpTabProd(int, int, int, int[], PotentialTable)   21  13.73%
+java.util.ArrayList.indexOfRange(Object, int, int)   17  11.11%
+unbbayes.prs.bn.PotentialTable.sumAux(int, int, int, int, boolean[])   13   8.50%
+cc.mallet.types.Dirichlet.randomRawMultinomial(Randoms)   8   5.23%
+cc.mallet.util.Randoms.nextGamma(double, double, double)   7   4.58%
+java.util.Arrays.copyOf(Object[], int)   6   3.92%
+unbbayes.prs.Node.equals(Object)   5   3.27%
+unbbayes.prs.bn.JunctionTreeAlgorithm.associateCliques(ProbabilisticNetwork, IJunctionTree)   4   2.61%
+unbbayes.prs.bn.PotentialTable.sum(int)   3   1.96%
+unbbayes.prs.bn.PotentialTable.normalize()   3   1.96%
+unbbayes.prs.bn.PotentialTable.addVariable(INode)   3   1.96%
+unbbayes.prs.bn.PotentialTable.computeFactors()   3   1.96%
+java.util.ArrayList.clear()   3   1.96%
+unbbayes.prs.bn.PotentialTable.opTab(PotentialTable, int)   3   1.96%
+java.util.HashMap$HashIterator.<init>(HashMap)   3   1.96%
+unbbayes.prs.bn.JunctionTreeAlgorithm$8.doAction(IInferenceAlgorithm, Graph)   2   1.31%
+java.util.HashMap$HashIterator.nextNode()   2   1.31%
+unbbayes.util.SetToolkit.containsExact(List, Object)   2   1.31%
+unbbayes.prs.bn.cpt.impl.NormalizeTableFunction.applyFunction(PotentialTable)   2   1.31%
+unbbayes.util.SetToolkit.containsAllExact(List, Collection)   2   1.31%
+sun.net.www.ParseUtil.firstEncodeIndex(String)   1   0.65%
+java.util.jar.JarFile.getManifest()   1   0.65%
+unbbayes.prs.bn.JunctionTreeAlgorithm.sortCliqueNodes(ProbabilisticNetwork, List, IJunctionTree)   1   0.65%
+unbbayes.prs.bn.JunctionTreeAlgorithm$9.doAction(IInferenceAlgorithm, Graph)   1   0.65%
+com.sun.tools.javac.comp.Attr.visitForeachLoop(JCTree$JCEnhancedForLoop)   1   0.65%
+
+   Allocation by Class
+
+Object Type   Allocation Pressure
+---------- -------------------
+float[]   31.12%
+java.lang.Object[]   21.49%
+java.util.ArrayList   8.81%
+unbbayes.util.FloatCollection   5.40%
+byte[]   5.09%
+unbbayes.prs.id.UtilityTable   4.85%
+java.util.HashMap$Node   3.11%
+int[]   2.97%
+unbbayes.prs.bn.ProbabilisticTable   2.94%
+java.util.HashMap   2.44%
+double[]   2.11%
+java.util.HashMap$Node[]   2.07%
+java.util.concurrent.ConcurrentHashMap$Node   1.37%
+java.util.LinkedHashMap$Entry   0.92%
+unbbayes.prs.bn.Clique   0.92%
+jdk.internal.org.objectweb.asm.SymbolTable$Entry   0.86%
+java.util.HashMap$KeyIterator   0.60%
+com.sun.tools.javac.util.List   0.46%
+java.time.LocalDateTime   0.46%
+com.sun.tools.javac.util.ListBuffer   0.46%
+java.lang.Integer   0.43%
+unbbayes.prs.bn.Separator   0.37%
+boolean[]   0.37%
+char[]   0.37%
+java.lang.Class[]   0.03%
