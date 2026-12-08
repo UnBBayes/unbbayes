@@ -306,7 +306,8 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         const sum = row.probabilities.reduce((a, b) => a + b, 0);
         if (args.normalize === true && sum > 0) {
           row.probabilities = row.probabilities.map((p) => p / sum);
-        } else if (Math.abs(sum - 1) > 1e-6) {
+        } else if (Math.abs(sum - 1) > 1e-4) {
+          // the action layer's CptLayout.SUM_TOLERANCE
           return fail(doc);
         }
       }

@@ -149,6 +149,9 @@ class EditingHandlerTest {
 		String id = service.create();
 		Client ana = connect(id, "author=ana");
 		Client bob = connect(id, "author=bob");
+		JSONObject empty = ana.next("state");
+		assertEquals(0, empty.getLong("version"));
+		assertTrue(empty.isNull("name"));
 		assertEquals(0, ana.next("ready").getLong("version"));
 		assertEquals(0, bob.next("ready").getLong("version"));
 		// no network yet: beliefs come with an error
@@ -209,7 +212,7 @@ class EditingHandlerTest {
 	}
 
 	@Test
-	void aClientJoiningDuringEditsGetsEveryOpOnceAndInOrder() throws Exception {
+	void aClientJoiningDuringEditsGetsTheStateThenEveryLaterOpOnce() throws Exception {
 		String id = service.create();
 		edit(id, "new_network", "{\"name\":\"Busy\"}");
 		int edits = 120;
@@ -224,13 +227,19 @@ class EditingHandlerTest {
 		});
 		Thread.sleep(5);
 		Client client = connect(id, "since=0");
+		// a client starting from scratch gets the state, then every later op once, with no gap
+		JSONObject state = client.next("state");
+		long stateVersion = state.getLong("version");
+		assertEquals(stateVersion - 1, state.getJSONArray("nodes").length());
+		assertEquals(stateVersion, client.next("ready").getLong("version"));
 		writer.get(60, TimeUnit.SECONDS);
 		long last = edits + 1;
-		while (client.opVersions().isEmpty() || client.opVersions().get(client.opVersions().size() - 1) < last) {
+		while (stateVersion < last
+				&& (client.opVersions().isEmpty() || client.opVersions().get(client.opVersions().size() - 1) < last)) {
 			client.next("op");
 		}
 		List<Long> expected = new ArrayList<>();
-		for (long v = 1; v <= last; v++) {
+		for (long v = stateVersion + 1; v <= last; v++) {
 			expected.add(v);
 		}
 		assertEquals(expected, client.opVersions());

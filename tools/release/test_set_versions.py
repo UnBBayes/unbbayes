@@ -52,6 +52,11 @@ class SetVersionsTest(unittest.TestCase):
             "modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml": PLUGIN_XML,
             # a stand-in copy of the core manifest in a module keeps its version
             "modules/mebn/plugins/unbbayes.core/plugin.xml": CORE_XML,
+            # a pom outside the reactor names the core through a property (web/server, #716)
+            "web/server/pom.xml": "<project><artifactId>unbbayes-web-server</artifactId><version>0.1.0</version>"
+                                  "<properties><unbbayes.version>4.22.19-SNAPSHOT</unbbayes.version></properties>"
+                                  "<dependencies><dependency><artifactId>unbbayes</artifactId>"
+                                  "<version>${unbbayes.version}</version></dependency></dependencies></project>",
             # vendored repository poms keep their versions
             "modules/mebn/mvn_lib/unbbayes/pom.xml": CORE_POM,
         }
@@ -92,6 +97,10 @@ class SetVersionsTest(unittest.TestCase):
         self.assertIn('version="4.37.52"\r\n', self.read("plugins/unbbayes.core/plugin.xml"))
         self.assertIn('version="4.22.19"', self.read("modules/mebn/plugins/unbbayes.core/plugin.xml"))
         self.assertEqual(CORE_POM, self.read("modules/mebn/mvn_lib/unbbayes/pom.xml"))
+        web = self.read("web/server/pom.xml")
+        self.assertIn("<unbbayes.version>4.37.52-SNAPSHOT</unbbayes.version>", web)
+        self.assertIn("<version>${unbbayes.version}</version>", web, "the property reference stays")
+        self.assertIn("<version>0.1.0</version>", web, "the service keeps its own version")
         self.assertEqual("name=UnBBayes\r\nversion=4.37.52-SNAPSHOT\r\n",
                          self.read("src/main/resources/application.properties"))
 

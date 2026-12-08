@@ -1,0 +1,4 @@
+# Mon Dec  7 18:43:43 PST 2026 Apple M5 Max lowpowermode=0
+# syn-n400-k2-p3-w12-s1 precision on 5 cases: max|UnBBayes - double| = 2.62e-06, max|flat float - double| = 1.11e-07, max|UnBBayes - flat float| = 2.62e-06
+# syn-n200-k3-p3-w10-s1 precision on 3 cases: max|UnBBayes - double| = 0.000118, max|flat float - double| = 1.17e-07, max|UnBBayes - flat float| = 0.000118
+# syn-n200-k3-p3-w12-s1 precision on 2 cases: max|UnBBayes - double| = 0.0342, max|flat float - double| = 1.20e-06, max|UnBBayes - flat float| = 0.0342
