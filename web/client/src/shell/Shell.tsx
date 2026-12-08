@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { Icon } from './Icon';
+import mark from '../assets/unbbayes-mark.png';
 
 export interface TopBarProps {
   messages: Messages;
@@ -22,9 +23,7 @@ export interface TopBarProps {
 export function TopBar({ messages, title, actions, exports, exportHint }: TopBarProps) {
   return (
     <header className="ub-topbar">
-      <span className="ub-logo" aria-hidden="true">
-        <Icon name="bn-network" size={16} />
-      </span>
+      <img className="ub-logo" src={mark} alt="" width={28} height={28} />
       <h1 className="ub-title">{title}</h1>
       <div className="ub-spacer" />
       {actions}
