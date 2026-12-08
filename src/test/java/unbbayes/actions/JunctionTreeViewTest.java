@@ -28,9 +28,31 @@ public class JunctionTreeViewTest extends ActionTestSupport {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(ASIA);
 		net.setCreateLog(true);
 		new JunctionTreeAlgorithm(net).run();
-		assertEquals(net.getLog(), data.getString("log"));
+		// the desktop finishes its log (cliques, separators) in a background thread
+		String desktop = net.getLog();
+		for (int i = 0; i < 100; i++) {
+			Thread.sleep(50);
+			String now = net.getLog();
+			if (now.equals(desktop) && i > 4) {
+				break;
+			}
+			desktop = now;
+		}
+		assertEquals(desktop, data.getString("log"));
 		assertTrue(data.getString("log").length() > 100);
 		assertFalse(data.getBoolean("logTruncated"));
+		new File(net.getId() + ".txt").delete(); // the desktop path writes its log file; the action must not
+	}
+
+	/** Unlike the desktop, the action writes no log file named after the network. */
+	@Test
+	public void writesNoFile() {
+		buildDiseaseTest();
+		File file = new File(session.getNetwork().getId() + ".txt");
+		file.delete();
+		ok("junction_tree", null);
+		assertFalse(file + " was written", file.exists());
+		assertTrue(session.getNetwork().isWriteLogToDisk());
 	}
 
 	/** Asia's tree: 6 cliques of 2-3 nodes, 5 separators linking them, every node in a clique. */

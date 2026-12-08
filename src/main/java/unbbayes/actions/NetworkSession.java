@@ -793,12 +793,17 @@ public class NetworkSession {
 	public String compileWithLog() throws ActionException {
 		ProbabilisticNetwork net = requireNetwork();
 		boolean before = net.isCreateLog();
+		boolean toDisk = net.isWriteLogToDisk();
 		net.setCreateLog(true);
+		// the desktop also writes "<network>.txt" to the working folder; a server must not
+		net.setWriteLogToDisk(false);
 		try {
 			compile();
+			net.finishLog();
 			return net.getLog();
 		} finally {
 			net.setCreateLog(before);
+			net.setWriteLogToDisk(toDisk);
 		}
 	}
 
