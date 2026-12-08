@@ -157,8 +157,9 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2`, `B` or `HillClimbing`; `CBL-A` or `CBL-B` for IC), the metric
-   (`MDL`, `GH`, `GHS` or `BDEU`) and a parameter (empty for the default). K2 follows the order of the columns.
+   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing` or `Tabu`; `CBL-A` or `CBL-B` for IC), the
+   metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a parameter (empty for the default). K2 follows
+   the order of the columns. See [Choose the score and the search](#choose-the-score-and-the-search).
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
    as the **Rebuild net structure and return to edit mode** button does. Until then every table is uniform.
@@ -335,6 +336,38 @@ What the output shows:
 `ParameterFitter` changes the network's tables in place, and leaves it compiled when EM ran. Its `Report`
 lists the nodes fitted, the columns that matched no node, and any node whose prior fell back to uniform
 because the prior network has other parents or states for it.
+
+## Choose the score and the search
+
+Since issue [#829](https://github.com/UnBBayes/unbbayes/issues/829) the scores and the local searches are also
+classes of their own, for programs that hold their data as arrays of state indexes:
+
+- **Scores** (`unbbayes.learning.score`). `Scores.parse` reads `BIC`, `AIC`, `K2` or `BDEU` (`BDEU:10` sets
+  the equivalent sample size). They are natural logarithms, larger is better, as in bnlearn and pgmpy. A
+  `DataScore` scores a `DiscreteData` table (one column per variable, `-1` for a missing value, optional
+  row weights) and keeps every family's score in a cache, so a search rescores only what a move changes.
+  MDL is BIC and GH is K2 in base-10 logarithms; the old names still work in `setParadigmAlgorithmMetricParam`.
+- **Searches** (`unbbayes.learning.search`). `TabuSearch` applies the best move that is not tabu, even a
+  worse one, and returns the best network it saw; `HillClimbingSearch` climbs and, with `setRestarts`,
+  perturbs the best network with a few random moves and climbs again. Both take the `StructureConstraints`
+  above, a parent limit, a start network and candidate parents. The result has the parents, the score and
+  the score after every move (`getTrace`).
+
+```java
+DiscreteData data = new DiscreteData(names, arities, rows, null); // rows[r][c]: state index, -1 if missing
+DecomposableScore bic = new DataScore(data, Scores.parse("BIC"));
+SearchResult tabu = new TabuSearch(bic).setTabuSize(10).setMaxNoImprovement(10)
+        .setConstraints(constraints).setMaxParents(4).search();
+SearchResult climb = new HillClimbingSearch(bic).setRestarts(10).setPerturbation(3).setSeed(1).search();
+System.out.println(tabu);              // score, arcs and moves
+int[][] parents = tabu.getParents();   // parents[i]: the parents of column i
+```
+
+In `TextModeLearningToolkit` the same searches are the algorithm `Tabu`, and `HillClimbing` with options in
+the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
+`{ "Scoring", "HillClimbing", "BDEU:10", "restarts=10, perturb=3, seed=1" }`. Without options, `HillClimbing`
+runs as before. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
+hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
 
 ## Next steps
 

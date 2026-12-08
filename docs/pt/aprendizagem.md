@@ -86,9 +86,13 @@ A janela seguinte define como a estrutura é aprendida.
 - **Paradigm** (paradigma): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
   independência condicional (algoritmos CBL-A e CBL-B).
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
-  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede.
+  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
+  apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
+  para, aceitando alguns passos piores para achar uma rede melhor.
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
-  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas.
+  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
+  *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
+  redes equivalentes, e *K2* é o GH em logaritmos naturais.
 - **Ordenation** (a lista à esquerda, a ordem das variáveis): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Up** (subir) ou **Down** (descer) para movê-la.
   **Relations** permite exigir arcos.
