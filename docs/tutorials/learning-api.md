@@ -157,10 +157,10 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing` or `Tabu`; `CBL-A` or `CBL-B` for IC), the
-   metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a parameter (empty for the default). K2 follows
-   the order of the columns and keeps a parent only if the score rises by more than 10 to the power of the
-   parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
+   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing` or `Tabu`; `CBL-A`, `CBL-B`,
+   `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
+   parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
+   rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
    threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
@@ -372,6 +372,23 @@ the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
 `{ "Scoring", "HillClimbing", "BDEU:10", "restarts=10, perturb=3, seed=1" }`. Without options, `HillClimbing`
 runs as before. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
 hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
+
+## PC-stable without the toolkit
+
+The PC-stable learner (`unbbayes.learning.constraint`) also works on a plain matrix of state indexes, and
+returns the equivalence class (a CPDAG) instead of changing learning nodes:
+
+```java
+// rows[r][v] is the state index of variable v in row r (-1 if missing); arities[v] its number of states
+ContingencyTest test = new ContingencyTest(rows, arities, null, ContingencyTest.Statistic.G_SQUARED);
+PCStable pc = new PCStable(test, Arrays.asList(names)).setAlpha(0.01);
+Pdag cpdag = pc.learn();
+System.out.println(cpdag.getEdges());        // e.g. [A -- T, B -> D, ...]; "--" is undirected
+Pdag dag = cpdag.toDag().getDag();           // one DAG of the class, every edge directed
+```
+
+`ContingencyTest` is the G-squared or chi-squared test of conditional independence, with the degrees of
+freedom adjusted for empty cells; `pc.getSepset("A", "E")` gives the set that separated two variables.
 
 ## Next steps
 
