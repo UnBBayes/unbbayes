@@ -11,9 +11,11 @@ export interface EvidenceHandler {
    * {@code ruleOut} (Alt-click) rule the state out, or clear it if it is already ruled out.
    */
   onState: (node: string, state: string, ruleOut?: boolean) => void;
+  /** Opens the soft evidence dialog for a node (#906). */
+  onSoft?: (node: string) => void;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'updating'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);

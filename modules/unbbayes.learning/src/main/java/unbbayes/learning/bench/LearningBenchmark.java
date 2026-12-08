@@ -39,7 +39,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * LearningBenchmark run    --work DIR [options]   run the learners, score them and the external
  *                                                 results in DIR/external, write CSV and Markdown
  * options: --networks asia,sachs,child,insurance,alarm  --sizes 100,1000,10000  --seeds 1,2,3
- *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,cbl-a,cbl-b,boot-tabu-bic,boot-tabu-bic-d75  --timeout 600 (seconds per run)
+ *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,ges-bdeu,ges-bic,mmhc-bdeu,mmhc-bic,cbl-a,cbl-b,boot-tabu-bic,boot-tabu-bic-d75  --timeout 600 (seconds per run)
  *          --cache DIR (downloaded networks; default DIR/networks)
  *          --csv FILE  --markdown FILE (default DIR/results.csv, DIR/results.md)
  * </pre>
@@ -138,6 +138,8 @@ public class LearningBenchmark {
 		ret.put("tabu-bic", UnBBayesLearner.tabuBic());
 		ret.put("ges-bdeu", UnBBayesLearner.gesBdeu());
 		ret.put("ges-bic", UnBBayesLearner.gesBic());
+		ret.put("mmhc-bdeu", UnBBayesLearner.mmhcBdeu());
+		ret.put("mmhc-bic", UnBBayesLearner.mmhcBic());
 		ret.put("cbl-a", UnBBayesLearner.cblA());
 		ret.put("cbl-b", UnBBayesLearner.cblB());
 		// bootstrap model averaging (#833): tabu (BIC) on BOOTSTRAP_REPLICATES resamples, arcs in more than half

@@ -17,9 +17,11 @@ export interface TopBarProps {
   /** Export links; no menu while there is nothing to export. */
   exports?: { label: string; href: string }[];
   exportHint?: string;
+  /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
+  onShortcuts?: () => void;
 }
 
-export function TopBar({ messages, title, actions, exports, exportHint }: TopBarProps) {
+export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts }: TopBarProps) {
   return (
     <header className="ub-topbar">
       <span className="ub-logo" aria-hidden="true">
@@ -50,9 +52,30 @@ export function TopBar({ messages, title, actions, exports, exportHint }: TopBar
       )}
       <span className="ub-separator" aria-hidden="true" />
       <ThemeToggle messages={messages} />
-      <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide} title={messages.userGuide}>
-        <Icon name="circle-question-mark" />
-      </a>
+      {onShortcuts ? (
+        <Menu.Root>
+          <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu} title={messages.helpMenu}>
+            <Icon name="circle-question-mark" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              <Menu.Item className="ub-menu-item" asChild>
+                <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
+                  {messages.userGuide}
+                </a>
+              </Menu.Item>
+              <Menu.Item className="ub-menu-item" onSelect={onShortcuts}>
+                {messages.shortcutsTitle}
+                <kbd>?</kbd>
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      ) : (
+        <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide} title={messages.userGuide}>
+          <Icon name="circle-question-mark" />
+        </a>
+      )}
     </header>
   );
 }
