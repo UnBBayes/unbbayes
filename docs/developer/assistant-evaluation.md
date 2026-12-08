@@ -1,0 +1,207 @@
+# Assistant evaluation
+
+How well does a model answer through the [UnBBayes Assistant](../user-guide/assistant.md)? This page
+describes the graded tasks that measure it and keeps the latest results. It implements section 6 of
+the [LLM plan](../project/llm-plan.md) (issue #661).
+
+## The tasks
+
+The tasks are in `src/test/resources/assistant-eval/tasks.json`. Each one is a question about a network
+or about UnBBayes, with a rule that grades the answer. The expected numbers and verdicts are
+**computed by UnBBayes when the evaluation runs**, never written in the task file.
+
+| Kind | What the model must do | Passes when |
+|---|---|---|
+| `number` | Give a probability, such as P(L = yes \| X = yes) on Asia | The answer states the value the `query` action returns, as a decimal or percent within 0.006, and the [number check](../user-guide/assistant.md) finds no number that no tool returned |
+| `dsep` | Say whether two nodes are independent given others | The model called `d_separated` on the right sets, and the answer's verdict matches |
+| `docs` | Answer a question about UnBBayes from the docs | The answer links the expected tutorial page |
+| `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
+| `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
+| `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
+| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem of the kinds the task's `setup` caused, the nodes the task names are still there, and the number check flags nothing |
+| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact`, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
+
+The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
+window, which is its job, not only the final text. Edits run live, as in the app; add
+`-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
+afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
+when it reached the round limit, and how many model calls the task took.
+
+An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
+first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
+named nearest to that word is the one the answer says mattered most. The node's name also counts when
+written as `(X)` or `X =`.
+
+The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
+with every table set except the target's. The model gets the question, then each of the task's `replies`
+in turn (the user's numbers, then "Yes, go ahead."), until the table is filled in. The expected table
+comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
+copy. The tools column shows where each reply came in (`reply 1:`).
+
+There are 39 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds, 3 fixes, 3 explanations and 3 elicitations. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
+own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
+"state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
+tutorials and from other textbook networks.
+
+## Run it
+
+Build the test classes, then run the evaluation against a model. Here it runs against qwen3:8b on Ollama:
+
+```bash
+mvn -q test-compile
+mvn -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+java -cp "target/test-classes:target/classes:$(cat target/cp.txt)" \
+    unbbayes.assistant.EvalRunner qwen3:8b OLLAMA target/eval-qwen3.md
+```
+
+The arguments are the model, the provider (`OLLAMA`, `GEMINI`, `OPENAI`, `ANTHROPIC` or `CUSTOM`), the
+report file, and an optional task-id prefix (`num` runs only the probability tasks). A cloud provider's key
+is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, or else from `~/.unbbayes/eval-keys.properties`,
+one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that file readable by you only
+(`chmod 600`). The key is never printed or written to the report.
+
+Free tiers limit requests per minute (Gemini's free tier allows only a few). A task the provider refuses
+with "too many requests" is run again after 20, 40, 60 and 90 seconds. To stay under the limit from the
+start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
+
+One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
+to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
+passes (for example `18-20 / 24`) and lists the tasks that did not pass every run.
+The report lists every task with its result, time and tools called, and quotes the answers of failed
+tasks so you can check the grading.
+
+`EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
+without a model.
+
+## Results
+
+The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
+fix (#651).
+
+| Model | Probabilities | D-separation | Docs | Edits | All | Median time per task |
+|---|---|---|---|---|---|---|
+| qwen3:8b | 3 / 8 | 6 / 6 | 4 / 6 | 3 / 4 | **16 / 24** | 14 s |
+| llama3.2 (3B) | 4 / 8 | 0 / 6 | 2 / 6 | 2 / 4 | **8 / 24** | 1 s |
+| qwen3:8b with #664 | **8 / 8** | 4 / 6 | 4 / 6 | 3 / 4 | **19 / 24** | 14 s |
+
+What the failures show:
+
+- **qwen3:8b on probabilities.** The grading is right; the model made the mistakes. A rerun of the
+  probability tasks gave 5 of 8. In each failure, the model said the tables were "still defaults" and
+  asked for them, or answered 0.5. It never called `query`. It was reading the empty `defaultTables` list in
+  `describe_network` as "the tables are defaults". Issue #664 makes the summary say outright that every
+  table is set. With that fix, the probability tasks passed 8 of 8 in two runs.
+- **qwen3:8b after #664.** Its remaining failures are its own. It used node labels ("Bronchitis",
+  "Asia") instead of node names ("B", "A"), and it gave one wrong d-separation verdict. One docs answer
+  linked the MEBN modelling page and the Portuguese MEBN page; the task now accepts those pages too.
+- **llama3.2 never called `d_separated`.** It answered the independence questions from the
+  graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
+- Both models sometimes answered a docs question without calling `search_docs`.
+- Results vary from run to run, so compare models and changes over at least two runs.
+
+### Hands-on (issue #719)
+
+The six hands-on tasks (3 shows, 3 builds), 3 runs each, so 18 per model. Ollama on an Apple-silicon Mac,
+6 December 2026.
+
+| Model | First run | After the fixes below | Show (of 9) | Build (of 9) | Median time per task |
+|---|---|---|---|---|---|
+| nemotron-3.5-lightning:30b | 13 | **15-16** | 8 | 7-8 | 16-28 s |
+| qwen3.5:9b | 10 | **14** | 7-8 | 6-7 | 11-15 s |
+| gpt-oss:20b | 9 | 11 | 8 | 3 | 35 s |
+| gemma4:12b | 7 | 7 | 6 | 1 | 40 s (6 two-minute timeouts) |
+
+All 30 tasks with qwen3.5:9b, 3 runs: **26-28 / 30** (probabilities 8/8, d-separation 5-6/6, docs 6/6,
+edits 4/4, shows 2-3/3, builds 0-2/3). The question-answering tasks did not get worse with the hands-on
+changes. nemotron's first run of the 24 question-answering tasks: 23 / 24.
+
+The first run found four problems, fixed in this branch:
+
+- **The grading was too strict.** A 50/50 table on a node without parents can be a real choice, so only
+  uniform tables on nodes with parents fail (or every table uniform). "Small" and "moderate" networks now
+  mean at least 2 and 4 nodes. Evidence written with node labels ("Asia" for A) counts.
+- **Our instructions contradicted each other.** `set_cpt` said "use only numbers the user gave", so
+  nemotron refused to fill in the tables of an example network it was asked to build. Illustrative numbers
+  are now allowed for an example network the user asked for, said as such.
+- **Builds stopped halfway.** The prompt now says to finish a requested build in the same message unless
+  the user asked to wait between steps.
+- **Networks described, not built.** On an empty network, a long answer that built and showed nothing is
+  sent back to the tools once (qwen3.5:9b answered "the user will ask me to proceed").
+
+What is left:
+
+- qwen3.5:9b still stops some builds after one or two nodes. A Next button and an explicit step-by-step mode
+  (#723) should make "with me, step by step" unambiguous.
+- Ollama could not parse some of gpt-oss:20b's `set_cpt` calls (error 500, "error parsing tool call").
+- gemma4:12b timed out (no answer in two minutes) in 6 of 18 tasks.
+
+The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
+then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
+
+### Fix tasks (issue #720)
+
+The three `hands-fix` tasks, 3 runs each, on Ollama on an Apple-silicon Mac on 2026-12-06
+(`-Dunbbayes.eval.runs=3`, prefix `hands-fix`). Another evaluation shared the Ollama server at the
+same time, so the times are only a rough guide.
+
+| Model | hands-fix-1 (table never filled in) | hands-fix-2 (forgotten arc) | hands-fix-3 (placeholder states) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 3 / 3 | 3 / 3 | 2 / 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3 / 3 | 1 / 3 | 2 / 3 | **6 / 9** | 28 s |
+
+Both models called `check_network` first in every run, explained the problem and fixed it with one edit
+in the window. What the failures show:
+
+- **Asking instead of fixing.** In the failed runs the model explained the problem correctly, then asked
+  the user a question rather than making the fix: nemotron asked which other nodes Fever should connect
+  to, although the question named bronchitis; both models sometimes asked what S's states mean. A first
+  version of hands-fix-2 (an isolated node called Noise, with nothing said about it) failed 3 of 3 runs
+  with qwen3.5:9b for this reason, and asking was the right answer there, so the task now says what the
+  node is. The `unnamed_state` hint now says to take the names from the node's label when it's clear
+  ("Smoker?" has yes and no); that took qwen3.5:9b on hands-fix-3 from 1 of 3 to 2 of 3.
+
+### Explanations (#722)
+
+The three `explain` tasks, three runs each, locally on Ollama on 2026-12-06:
+
+| Model | Passed per run | All runs | Median time per task |
+|---|---|---|---|
+| qwen3.5:9b | 3, 2, 3 of 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3, 3, 2 of 3 | **8 / 9** | 48 s |
+
+- Both models called `evidence_impact` after showing the evidence, and quoted its numbers without
+  being flagged.
+- **qwen3.5:9b** once answered hands-explain-3 (tuberculosis; the X-ray just ahead of the Asia
+  visit) without calling `evidence_impact`.
+- **nemotron-3.5-lightning:30b** once rebuilt nodes it did not need before answering
+  hands-explain-1, then named smoking instead of the X-ray. It writes "X‑ray" with a
+  non-breaking hyphen. A first run graded that as naming no finding, so the grader now reads
+  every dash as "-"; the results above are with that fix.
+
+### Elicitation (#721)
+
+The three `elicit` tasks, 3 runs each, on 2026-12-06, on an Apple-silicon Mac (Ollama, shared with other
+evaluations running at the same time, so the times are only rough). A first set of 3 runs, before the
+report named the edits, gave qwen3.5:9b 6 / 9 and nemotron 7 / 9.
+
+| Model | elicit-1 (2 rows) | elicit-2 (noisy-OR) | elicit-3 (usual row and exceptions) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 2 / 3 | 3 / 3 | 2 / 3 | **7 / 9** | 30 s |
+| nemotron-3.5-lightning:30b | 2 / 3 | 3 / 3 | 1 / 3 | **6 / 9** | 53 s |
+
+What the runs show:
+
+- **Noisy-OR works.** Both models passed the three-cause task in every run of the final set: they asked
+  for the numbers, then called `set_cpt_noisy_or` with the user's four numbers. Nemotron sometimes sent
+  `causes` as a JSON string, was told so, and called it again correctly.
+- **Writing before asking.** qwen3.5:9b once wrote WetGrass's table in its first reply, before the user
+  gave a number (in the first set, it did so on the alarm task in every run). The grader fails it even
+  though the user's numbers replace the table later.
+- **Rows mixed up.** Nemotron twice put the burglary number (0.95) in the row for an earthquake alone.
+  It listed the rows by position and misread which parent varies fastest. Rows written with their
+  parents' states (`rows` with `given`) avoid this.
+- **Numbers no tool gave.** Some failures are the number check: an example ("e.g. 0.3") in a question, or
+  a combined value the model worked out itself.

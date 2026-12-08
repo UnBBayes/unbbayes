@@ -797,6 +797,24 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	}
 
 	/**
+	 * @see unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm#getSeed()
+	 * @see #getDelegate()
+	 */
+	@Override
+	public Integer getSeed() {
+		return delegate.getSeed();
+	}
+
+	/**
+	 * @see unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm#setSeed(Integer)
+	 * @see #getDelegate()
+	 */
+	@Override
+	public void setSeed(Integer seed) {
+		delegate.setSeed(seed);
+	}
+
+	/**
 	 * @see unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm#getMaxTimeMillis()
 	 * @see #getDelegate()
 	 */
