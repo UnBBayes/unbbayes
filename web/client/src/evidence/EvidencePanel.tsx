@@ -4,7 +4,7 @@
 
 import { useState, type CSSProperties } from 'react';
 
-import { stateMarks, takesEvidence, type BeliefFlowNode } from '../canvas/graph';
+import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
 import type { EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
@@ -134,7 +134,8 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
               <span className="belief-track">
                 <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
               </span>
-              <span className="evidence-value">{percent(bar.probability)}</span>
+              {/* a decision's option shows its expected utility, not a probability (#908) */}
+              <span className={`evidence-value${bar.best ? ' best' : ''}`}>{bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
             </>
           );
           return (

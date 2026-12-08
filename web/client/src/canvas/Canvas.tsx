@@ -801,7 +801,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          expected.error ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
+          // the beliefs' notice already says why the network doesn't compile
+          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         trailing={<span className="ub-hint">{messages.canvasHint}</span>}

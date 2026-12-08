@@ -204,6 +204,21 @@ describe('Canvas', () => {
       expect(screen.getByTestId('node-Pay').querySelector('.react-flow__handle.source')).toBeNull();
     });
 
+    it('shows the expected utilities in the evidence panel too, not as percentages', async () => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [18.25, -4], best: 'yes', fixedByEvidence: false }] } } }),
+      );
+      const panel = within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+      expect(panel.getByLabelText('Observe Drill = yes').textContent).toContain('18.25');
+      expect(panel.getByLabelText('Observe Drill = no').textContent).toContain('-4');
+      expect(panel.getByLabelText('Observe Drill = no').textContent).not.toContain('%');
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
     it('says why there are no expected utilities when the read fails', async () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       joinOil();
