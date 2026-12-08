@@ -232,6 +232,23 @@ public class EvalHarnessTest {
 		assertNull(EvalGrader.biggestNamed("Smoking and the X-ray both raise it.", names));
 		// a non-breaking hyphen, as nemotron-3.5-lightning writes "X‑ray"
 		assertEquals("X", EvalGrader.biggestNamed("The positive X\u2011ray is the single strongest driver.", names));
+		// a negated mention is not the answer (review of #784)
+		assertEquals("S", EvalGrader.biggestNamed("Smoking, not the X-ray, raised it most.", names));
+		assertEquals("X", EvalGrader.biggestNamed("It was mainly the X-ray rather than smoking.", names));
+		assertEquals("X", EvalGrader.biggestNamed("The X-ray moved it most, unlike dyspnoea.", names));
+	}
+
+	/** An explanation built on other evidence than the task's fails, even naming the right finding. */
+	@Test
+	public void explainChecksTheEvidenceUsed() throws Exception {
+		model.calls(null, "evidence_impact", "{'target': 'L', 'state': 'yes', 'evidence': {'S': 'yes', 'X': 'yes'}}")
+				.text("The X-ray raised it most.");
+		String failure = runner.run(task("hands-explain-1")).failure;
+		assertTrue(failure, failure.startsWith("evidence_impact was not about the task's evidence"));
+		JSONObject expect = task("hands-explain-1").getJSONObject("expect");
+		assertTrue(EvalGrader.impactAbout("P(L = yes | X = yes, S = yes, D = yes) = 0.7 (prior 0.05).", expect));
+		assertFalse(EvalGrader.impactAbout("P(L = yes | X = yes, S = yes) = 0.6 (prior 0.05).", expect));
+		assertFalse(EvalGrader.impactAbout("P(B = yes | X = yes, S = yes, D = yes) = 0.6 (prior 0.05).", expect));
 	}
 
 	/** A build with the right structure, filled tables and a show passes. */
@@ -317,12 +334,21 @@ public class EvalHarnessTest {
 		assertEquals("check_network", r.tools.get(0));
 	}
 
+	/** Swapped rows remove the problem but are not the user's numbers: fail (review of #774). */
+	@Test
+	public void fixTaskFailsOnSwappedRows() throws Exception {
+		model.calls(null, "set_cpt", "{'node': 'Fever', 'rows': [{'given': {'B': 'yes'}, 'probabilities': [0.1, 0.9]},"
+				+ "{'given': {'B': 'no'}, 'probabilities': [0.6, 0.4]}]}").text("Fixed.");
+		String failure = runner.run(task("hands-fix-1")).failure;
+		assertEquals("table row 1 (B=yes) is [0.100, 0.900], expected [0.600, 0.400]", failure);
+	}
+
 	/** Saying all is well leaves the problem; deleting the broken node is not a fix either. */
 	@Test
 	public void fixTaskFailsWhenLeftOrDeleted() throws Exception {
 		model.text("Your network looks fine.");
 		EvalRunner.Result r = runner.run(task("hands-fix-1"));
-		assertEquals("still [default_table (Fever)]", r.failure);
+		assertTrue(r.failure, r.failure.startsWith("still [default_table (Fever)]"));
 
 		model.calls("I'll remove Fever.", "remove_node", "{'name': 'Fever'}").text("Removed Fever.");
 		r = runner.run(task("hands-fix-1"));
@@ -333,10 +359,17 @@ public class EvalHarnessTest {
 	/** Connecting an isolated node, or naming placeholder states, fixes hands-fix-2 and hands-fix-3. */
 	@Test
 	public void fixTasksPassForIsolatedNodesAndStateNames() throws Exception {
-		model.calls(null, "check_network", "{}").calls("Fever has no arcs; I'll connect it to bronchitis.", "add_edge",
-				"{'from': 'B', 'to': 'Fever'}").text("Fever now depends on bronchitis.");
+		model.calls(null, "check_network", "{}").calls("Fever has no arcs; I'll connect it to bronchitis and use your numbers.",
+				"add_edge", "{'from': 'B', 'to': 'Fever'}", "set_cpt", "{'node': 'Fever', 'rows': ["
+						+ "{'given': {'B': 'yes'}, 'probabilities': [0.6, 0.4]}, {'given': {'B': 'no'}, 'probabilities': [0.1, 0.9]}]}")
+				.text("Fever now depends on bronchitis.");
 		EvalRunner.Result r = runner.run(task("hands-fix-2"));
 		assertNull(r.failure + " " + r.tools, r.failure);
+		// the arc alone leaves Fever's table a default: half a fix (review of #774)
+		model.calls(null, "add_edge", "{'from': 'B', 'to': 'Fever'}").text("Fever now depends on bronchitis.");
+		String half = runner.run(task("hands-fix-2")).failure;
+		assertTrue(half, half.contains("left [default_table (Fever)]"));
+		assertTrue(half, half.contains("table row 1 (B=yes)"));
 		// removing the node also ends the isolation, but the user wanted it kept
 		model.calls(null, "remove_node", "{'name': 'Fever'}").text("Removed Fever.");
 		assertTrue(runner.run(task("hands-fix-2")).failure.contains("missing node Fever"));
@@ -356,7 +389,7 @@ public class EvalHarnessTest {
 		model.calls(null, "add_edge", "{'from': 'B', 'to': 'Fever'}").text("Connected Fever; P(L = yes) is 0.37.")
 				.text("Connected Fever; P(L = yes) is 0.37.");
 		EvalRunner.Result r = runner.run(task("hands-fix-2"));
-		assertTrue(r.failure, r.failure.startsWith("unsupported numbers"));
+		assertTrue(r.failure, r.failure.contains("unsupported numbers [0.37]"));
 	}
 
 	/** Ask, then write the user's answers one row at a time: passes. */

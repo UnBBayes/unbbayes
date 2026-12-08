@@ -2,9 +2,11 @@
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for UnBBayes (issues #139, #186,
 #487). MCP clients (Claude Code, Claude Desktop, IDEs, agents) start it as a child process and talk
-to it over stdin/stdout. It lets them **build, open, query and save** Bayesian networks and influence
-diagrams. Every number comes from UnBBayes (exact inference with the junction tree algorithm). The
-server makes no network calls and calls no LLM.
+to it over stdin/stdout; clients that take a URL (ChatGPT, claude.ai, through a tunnel) use the
+Streamable HTTP transport with `--http PORT` (#724).
+It lets them **build, open, query and save** Bayesian networks and influence diagrams. Every
+number comes from UnBBayes (exact inference with the junction tree algorithm). The server makes no
+network calls and calls no LLM.
 
 Its tools are the actions of the core's **action layer** (`unbbayes.actions`, #486): the same
 actions the UnBBayes Assistant uses, documented in
@@ -48,6 +50,14 @@ root pom.
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
 
+## Downloads without Maven
+
+`tools/release/mcp/` makes the release zips (issue #739): `package.sh zip` (jar, `lib/`, the
+launchers, a README; needs Java 17+) and `package.sh jlink <platform>` (the same with a trimmed
+Java runtime in `runtime/`, which the launchers use first). `smoke-test.sh` starts an unzipped
+download and checks `initialize`, `tools/list`, `open_network` and `query`. The **MCP packages**
+workflow builds them all. Details: [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#making-the-downloads).
+
 ## Claude Desktop extension
 
 `extension/` packs the server as a Claude Desktop extension (`.mcpb`, issue #679):
@@ -76,6 +86,11 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--max-clique-entries N` | 20000000 | most entries in all clique tables after compiling |
 | `--max-networks N` | 8 | networks kept open; the least recently used one is closed |
 | `--timeout-seconds N` | 30 | time limit of each tool call |
+| `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
+| `--host HOST` | `127.0.0.1` | address `--http` listens on |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters) |
+| `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host`, and never behind a tunnel |
+| `--allow-origin ORIGIN` | | a browser `Origin` to accept besides loopback ones (repeatable) |
 | `--debug` | off | turns on the core's debug output (on stderr) |
 
 stdout carries only JSON-RPC messages, one per line. Logs, the core's console output and `--debug`
@@ -91,15 +106,22 @@ small Python client on 2026-12-04).
 
 ## Protocol notes
 
-- Written against MCP revision 2025-06-18 (tools with `inputSchema` and `structuredContent`; the
-  stdio transport). An `initialize` asking for 2025-03-26 or 2024-11-05 is answered with that
-  revision; any other request gets 2025-06-18.
+- Written against MCP revision 2025-06-18 (tools with `inputSchema` and `structuredContent`), and
+  supports 2025-11-25 (#724). An `initialize` asking for 2025-11-25, 2025-06-18, 2025-03-26 or
+  2024-11-05 is answered with that revision; any other request gets 2025-11-25. Revision
+  2026-07-28 (stateless) is not supported yet.
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
 - Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
   `resources/templates/list`, `resources/read`; notifications are accepted and ignored. Requests
   are handled one at a time.
-- HTTP (decision 7 of the LLM plan) comes later; stdio first.
+- **Streamable HTTP** (`--http`, issue #724, `HttpTransport`): one endpoint, `POST /mcp`, served
+  by the JDK's `com.sun.net.httpserver`. Each request gets one `application/json` response (no
+  SSE stream: the server sends no requests or notifications); notifications get `202`;
+  `GET`/`DELETE` get `405`. No sessions. Refusals: wrong path `404`, bad `Origin` `403` (checked
+  first), missing token `401`, not JSON `415`, unsupported `MCP-Protocol-Version` `400`, body over
+  4 MiB `413`. Tool calls run one at a time, as on stdio. Design and decisions to revisit:
+  [`docs/developer/mcp-server-design.md`](../docs/developer/mcp-server-design.md).
 
 ## Licence
 

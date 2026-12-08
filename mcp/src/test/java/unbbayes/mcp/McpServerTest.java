@@ -70,7 +70,7 @@ public class McpServerTest {
 			assertEquals(name, !starter, schema.getJSONObject("properties").has("network"));
 			assertEquals(name, name.equals("query") || name.equals("describe_network") || name.equals("get_cpt")
 					|| name.equals("compile") || name.equals("d_separated") || name.equals("expected_utilities")
-					|| name.equals("check_network"),
+					|| name.equals("check_network") || name.equals("evidence_impact"),
 					tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
 		}
 		assertTrue(names.toString(), names.containsAll(java.util.Arrays.asList("open_network", "query", "get_cpt",

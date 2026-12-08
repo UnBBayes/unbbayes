@@ -1,0 +1,16 @@
+// What a node needs to turn a click on a state into evidence (issue #798). Given through
+// context rather than node data, so the nodes React Flow keeps stay plain data.
+
+import { createContext } from 'react';
+
+import type { Messages } from '../i18n';
+
+export interface EvidenceHandler {
+  /** Clicks on a state: observe it, or clear the node if it is already observed. */
+  onState: (node: string, state: string) => void;
+  /** False while the editor cannot send edits (disconnected). */
+  enabled: boolean;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'softEvidence' | 'updating'>;
+}
+
+export const EvidenceContext = createContext<EvidenceHandler | null>(null);

@@ -45,7 +45,7 @@ public class IoTruncationHuntTest {
 	 * from NetIO (st.sval is null at end of stream, e.g. NetIO.java:277, 695-697, 717).
 	 * Prefixes that end right after a closing brace load, which is fine: they look like complete files.
 	 */
-	@Ignore("#776") @Test public void truncatedNetFailsWithCheckedException() throws Exception { sweep("net", "examples/bn/net/ChestClinic.net", true); }
+	@Test public void truncatedNetFailsWithCheckedException() throws Exception { sweep("net", "examples/bn/net/ChestClinic.net", true); }
 
 	/** Passes on main (XMLBIF handles truncation with checked exceptions). Kept as a control. */
 	@Test public void truncatedXmlbifControl() throws Exception { sweep("xmlbif", "examples/bn/xml-bif/AsiaDescricao.xml", true); }
