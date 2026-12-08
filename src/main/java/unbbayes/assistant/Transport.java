@@ -72,17 +72,104 @@ public interface Transport {
 		return send(method, url, headers, body, timeoutMs);
 	}
 
-	/** The default transport, over {@link HttpURLConnection}. */
+	/**
+	 * Lets another thread drop a request in progress (issue #913): Stop in the assistant calls
+	 * {@link #abort()} while the request's own thread waits for the answer. A transport that can
+	 * drop a request registers how with {@link #onAbort}; one that can't ignores it, and the caller
+	 * stops waiting anyway.
+	 */
+	final class Abort {
+		private Runnable action;
+		private boolean aborted;
+
+		/**
+		 * Sets what {@link #abort()} does, such as closing the connection. If the request was
+		 * already aborted, runs it at once.
+		 */
+		public void onAbort(Runnable action) {
+			boolean now;
+			synchronized (this) {
+				this.action = action;
+				now = aborted;
+			}
+			if (now && action != null) {
+				action.run();
+			}
+		}
+
+		/** Drops the request: runs the registered action once; later calls do nothing. */
+		public void abort() {
+			Runnable run;
+			synchronized (this) {
+				if (aborted) {
+					return;
+				}
+				aborted = true;
+				run = action;
+			}
+			if (run != null) {
+				run.run();
+			}
+		}
+
+		/** True once {@link #abort()} was called. */
+		public synchronized boolean isAborted() {
+			return aborted;
+		}
+	}
+
+	/**
+	 * Sends a request that {@code abort} can drop from another thread (issue #913). This default
+	 * can't drop it and calls {@link #send}.
+	 *
+	 * @param abort drops the request when aborted; may be null
+	 */
+	default Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+			Abort abort) throws IOException {
+		return send(method, url, headers, body, timeoutMs);
+	}
+
+	/**
+	 * Streams a request, as {@link #stream(String, String, Map, String, int, Lines)}, that
+	 * {@code abort} can drop from another thread (issue #913). This default can't drop it.
+	 *
+	 * @param abort drops the request when aborted; may be null
+	 */
+	default Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+			Lines lines, Abort abort) throws IOException {
+		return stream(method, url, headers, body, timeoutMs, lines);
+	}
+
+	/**
+	 * The default transport, over {@link HttpURLConnection}. An {@link Abort} closes the
+	 * connection, which also tells the server (a local model) to stop writing the answer.
+	 */
 	Transport DEFAULT = new Transport() {
 		public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 				throws IOException {
-			return stream(method, url, headers, body, timeoutMs, null);
+			return stream(method, url, headers, body, timeoutMs, null, null);
+		}
+
+		@Override
+		public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+				Abort abort) throws IOException {
+			return stream(method, url, headers, body, timeoutMs, null, abort);
 		}
 
 		@Override
 		public Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
 				Lines lines) throws IOException {
-			HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+			return stream(method, url, headers, body, timeoutMs, lines, null);
+		}
+
+		@Override
+		public Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+				Lines lines, Abort abort) throws IOException {
+			final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+			if (abort != null) {
+				// closing the socket from the Stop thread ends a blocked connect, write or read here
+				abort.onAbort(connection::disconnect);
+			}
 			try {
 				connection.setRequestMethod(method);
 				connection.setConnectTimeout(timeoutMs);

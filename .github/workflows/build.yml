@@ -85,6 +85,50 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
+  # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
+  # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
+  # like 21 but warned about APIs marked for removal; see #705.
+  newer-java:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['25', '27']
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.java != '25' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
+      - name: Test on Java ${{ matrix.java }}
+        run: xvfb-run -a mvn -B test
+
+      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+        run: tools/plugin-check/check-plugins.sh
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-java-${{ matrix.java }}
+          path: |
+            target/surefire-reports
+            target/plugin-check/check/*/check.err
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Every module under modules/ (plug-ins and tools), built against this core and tested
   # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
   # Protégé loader is tracked in #650. Report-only for now: some module tests
