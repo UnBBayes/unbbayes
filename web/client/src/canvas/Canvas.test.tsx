@@ -503,6 +503,51 @@ describe('Canvas', () => {
       expect(socket.ops()).toHaveLength(sent);
     });
 
+    it('refuses a paste too large to send, with a notice, and sends nothing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const sent = socket.ops().length;
+      // small enough to read, too large to send: a huge table
+      const probabilities = Array.from({ length: 90_000 }, () => 0.0123456789);
+      const nodes = [{ name: 'Big', states: ['a'], x: 0, y: 0, rows: [{ given: {}, probabilities }] }];
+      const text = JSON.stringify({ kind: 'unbbayes/nodes', nodes, edges: [] });
+      expect(text.length).toBeLessThan(2_000_000);
+      expect(clipboardEvent('paste', text).event.defaultPrevented).toBe(true);
+      expect(socket.ops()).toHaveLength(sent);
+      expect(screen.getByText(messagesFor('en').pasteTooLarge)).toBeTruthy();
+
+      // and a clip too long to read at all says the same
+      const huge = JSON.stringify({ kind: 'unbbayes/nodes', nodes: [{ name: 'A', states: ['a'], x: 0, y: 0, description: 'x'.repeat(2_000_000) }], edges: [] });
+      expect(clipboardEvent('paste', huge).event.defaultPrevented).toBe(true);
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('ignores a malformed clip without throwing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const sent = socket.ops().length;
+      for (const text of ['{"kind":"unbbayes/nodes","nodes":[{"name":"A","states":["a"],"x":0,"y":0,"rows":5}],"edges":[]}', '{"kind":"unbbayes/nodes","nodes":[],"edges":[null]}']) {
+        expect(() => clipboardEvent('paste', text)).not.toThrow();
+      }
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('copies selected page text as text, not as nodes', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      const text = document.createElement('p');
+      text.textContent = 'some text';
+      document.body.appendChild(text);
+      window.getSelection()!.selectAllChildren(text);
+      try {
+        expect(clipboardEvent('copy').event.defaultPrevented).toBe(false);
+      } finally {
+        window.getSelection()!.removeAllRanges();
+        text.remove();
+      }
+    });
+
     it('leaves copy and paste to a field being typed in', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

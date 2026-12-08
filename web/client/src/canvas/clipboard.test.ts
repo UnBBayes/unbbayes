@@ -1,6 +1,6 @@
 import type { NetworkDoc } from '../protocol/types';
-import { copyNodes, parseClip, pasteOps } from './clipboard';
-import { exportFrame, imageFileName } from './exportImage';
+import { MAX_CLIP_CHARS, MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
+import { exportFrame, imageFileName, svgBlob } from './exportImage';
 
 const doc: NetworkDoc = {
   networkId: 'n1',
@@ -61,6 +61,49 @@ describe('clipboard (#909)', () => {
     expect(parseClip('{"kind":"unbbayes/nodes","nodes":[{"name":"A","states":"yes","x":0,"y":0}],"edges":[]}')).toBeNull();
     expect(parseClip(null)).toBeNull();
   });
+
+  it('refuses a clip that is malformed anywhere, so a paste never throws on it', () => {
+    const node = { name: 'A', states: ['yes', 'no'], x: 0, y: 0 };
+    const clip = (nodes: unknown[], edges: unknown[] = []) => JSON.stringify({ kind: 'unbbayes/nodes', nodes, edges });
+    expect(parseClip(clip([node]))).not.toBeNull();
+    for (const bad of [
+      clip([{ ...node, rows: 5 }]),
+      clip([{ ...node, rows: [{}] }]),
+      clip([{ ...node, rows: [{ given: { P: 1 }, probabilities: [0.5, 0.5] }] }]),
+      clip([{ ...node, rows: [{ given: {}, probabilities: [0.5, 'x'] }] }]),
+      clip([{ ...node, rows: [{ given: {}, probabilities: [0.5, null] }] }]),
+      clip([{ ...node, description: 7 }]),
+      clip([node], [null]),
+      clip([node], [{ from: 'A' }]),
+      clip([node], [{ from: 'A', to: 3 }]),
+      clip([node, node]),
+      clip([null]),
+      clip([{ ...node, x: '1' }]),
+      '{"kind":"unbbayes/nodes","nodes":[],"edges":{}}',
+      'null',
+      '[]',
+    ]) {
+      expect(parseClip(bad), bad).toBeNull();
+    }
+    // nothing it accepts makes pasteOps throw
+    const ok = parseClip(clip([{ ...node, description: 'd', rows: [{ given: {}, probabilities: [0.5, 0.5] }] }]))!;
+    expect(() => pasteOps(doc, ok, { x: 0, y: 0 })).not.toThrow();
+  });
+
+  it('does not parse clipboard text over the limit, but knows a huge clip of its own', () => {
+    const node = { name: 'A', states: ['yes', 'no'], x: 0, y: 0, description: 'x'.repeat(MAX_CLIP_CHARS) };
+    const text = JSON.stringify({ kind: 'unbbayes/nodes', nodes: [node], edges: [] });
+    expect(parseClip(text)).toBeNull();
+    expect(isOversizedClip(text)).toBe(true);
+    expect(isOversizedClip('x'.repeat(MAX_CLIP_CHARS + 1))).toBe(false);
+    expect(isOversizedClip(JSON.stringify(copyNodes(doc, ['Rain'])))).toBe(false);
+  });
+
+  it('measures the op as the store sends it', () => {
+    const pasted = pasteOps(doc, copyNodes(doc, ['Rain', 'Wet'])!, { x: 0, y: 0 })!;
+    expect(opChars(pasted.op)).toBe(JSON.stringify({ type: 'op', ...pasted.op }).length);
+    expect(opChars(pasted.op)).toBeLessThan(MAX_OP_CHARS);
+  });
 });
 
 describe('image export (#909)', () => {
@@ -74,5 +117,11 @@ describe('image export (#909)', () => {
     expect(imageFileName('Chest clinic', 'svg')).toBe('Chest clinic.svg');
     expect(imageFileName('a/b:c', 'png')).toBe('a_b_c.png');
     expect(imageFileName('  ', 'png')).toBe('network.png');
+  });
+
+  it('turns html-to-image\'s SVG data URL into a file', async () => {
+    const blob = svgBlob('data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg a="%"/>'));
+    expect(blob.type).toBe('image/svg+xml');
+    expect(await blob.text()).toBe('<svg a="%"/>');
   });
 });

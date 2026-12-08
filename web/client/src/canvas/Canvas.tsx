@@ -52,7 +52,7 @@ import {
   type CanvasOp,
 } from './graph';
 import { useNetwork } from './useNetwork';
-import { copyNodes, parseClip, pasteOps } from './clipboard';
+import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
 
 const nodeTypes = { belief: BeliefNode };
@@ -472,12 +472,21 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
+      if (doc && isOversizedClip(text)) {
+        setNotice(messages.pasteTooLarge);
+        return true;
+      }
       const clip = parseClip(text);
       if (!doc || !clip || status === 'closed') {
         return false;
       }
+      const pasted = pasteOps(doc, clip, { x: 40 * (pastes.current + 1), y: 40 * (pastes.current + 1) }, messages.pasteStep);
+      // the server would close the socket on it, and the store would resend it on every reconnect
+      if (pasted && opChars(pasted.op) > MAX_OP_CHARS) {
+        setNotice(messages.pasteTooLarge);
+        return true;
+      }
       pastes.current += 1;
-      const pasted = pasteOps(doc, clip, { x: 40 * pastes.current, y: 40 * pastes.current }, messages.pasteStep);
       if (pasted) {
         pastedNames.current = pasted.names;
         send(pasted.op);
@@ -488,8 +497,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   );
   useEffect(() => {
     const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+    // text selected on the page (in a panel, the status bar) is copied as text, not as nodes
+    const selectingText = () => {
+      const selection = window.getSelection();
+      return !!selection && !selection.isCollapsed && selection.toString().length > 0;
+    };
     const onCopy = (event: ClipboardEvent) => {
-      if (!inField(event) && copySelection(event.clipboardData, event.type === 'cut')) {
+      if (!inField(event) && !selectingText() && copySelection(event.clipboardData, event.type === 'cut')) {
         event.preventDefault();
       }
     };

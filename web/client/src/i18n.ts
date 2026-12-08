@@ -118,6 +118,7 @@ export interface Messages {
   imageFailed: (error: string) => string;
   cutStep: string;
   pasteStep: string;
+  pasteTooLarge: string;
   shortcutCopy: string;
   shortcutCut: string;
   shortcutPaste: string;
@@ -380,6 +381,7 @@ const messages: Record<Locale, Messages> = {
     imageFailed: (error: string) => `The image could not be made: ${error}`,
     cutStep: 'Cut',
     pasteStep: 'Paste',
+    pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
     shortcutCopy: 'Copy the selected nodes and the arcs between them',
     shortcutCut: 'Cut the selected nodes',
     shortcutPaste: 'Paste nodes, with their arcs and tables',
@@ -624,6 +626,7 @@ const messages: Record<Locale, Messages> = {
     imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
     cutStep: 'Recortar',
     pasteStep: 'Colar',
+    pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
     shortcutCopy: 'Copiar os nós selecionados e os arcos entre eles',
     shortcutCut: 'Recortar os nós selecionados',
     shortcutPaste: 'Colar nós, com seus arcos e tabelas',

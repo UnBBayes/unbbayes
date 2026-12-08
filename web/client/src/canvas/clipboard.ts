@@ -53,23 +53,79 @@ export function copyNodes(doc: NetworkDoc, names: string[]): Clip | null {
   };
 }
 
-/** Reads our clipboard text; null for anything else. */
+/**
+ * The longest clipboard text read as a clip: longer text is not parsed at all. A clip that long
+ * would make an op over {@link MAX_OP_CHARS} anyway.
+ */
+export const MAX_CLIP_CHARS = 2_000_000;
+
+/**
+ * The longest op a paste may send, as JSON. The server closes the socket on a message over
+ * 1 MiB (unbbayes.web.ws-max-message-size), and the store resends unanswered ops on reconnect,
+ * so an op over that would never get through; this leaves room for the envelope.
+ */
+export const MAX_OP_CHARS = 1_000_000;
+
+/** True for text too long to be read as a clip that still says it is one, to tell the user. */
+export function isOversizedClip(text: string | null | undefined): boolean {
+  return !!text && text.length > MAX_CLIP_CHARS && text.slice(0, 200).includes(CLIPBOARD_KIND);
+}
+
+/** The length of the op as the store sends it. */
+export function opChars(op: CanvasOp): number {
+  return JSON.stringify({ type: 'op', ...op }).length;
+}
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function isRow(value: unknown): value is TableRow {
+  return (
+    isRecord(value) &&
+    isRecord(value.given) &&
+    Object.values(value.given).every(isString) &&
+    Array.isArray(value.probabilities) &&
+    value.probabilities.every((p) => typeof p === 'number' && Number.isFinite(p))
+  );
+}
+
+function isClipNode(value: unknown): value is ClipNode {
+  return (
+    isRecord(value) &&
+    isString(value.name) &&
+    Array.isArray(value.states) &&
+    value.states.every(isString) &&
+    (value.description === undefined || isString(value.description)) &&
+    typeof value.x === 'number' &&
+    Number.isFinite(value.x) &&
+    typeof value.y === 'number' &&
+    Number.isFinite(value.y) &&
+    (value.rows === undefined || (Array.isArray(value.rows) && value.rows.every(isRow)))
+  );
+}
+
+/**
+ * Reads our clipboard text; null for anything else, including text over {@link MAX_CLIP_CHARS}
+ * and a clip whose shape is wrong anywhere (the clipboard is untrusted input).
+ */
 export function parseClip(text: string | null | undefined): Clip | null {
-  if (!text) {
+  if (!text || text.length > MAX_CLIP_CHARS) {
     return null;
   }
+  let value: unknown;
   try {
-    const value = JSON.parse(text) as Partial<Clip>;
-    if (value?.kind !== CLIPBOARD_KIND || !Array.isArray(value.nodes) || !Array.isArray(value.edges)) {
-      return null;
-    }
-    const ok = value.nodes.every(
-      (n) => typeof n?.name === 'string' && Array.isArray(n.states) && n.states.every((s) => typeof s === 'string') && Number.isFinite(n.x) && Number.isFinite(n.y),
-    );
-    return ok ? (value as Clip) : null;
+    value = JSON.parse(text);
   } catch {
     return null;
   }
+  if (!isRecord(value) || value.kind !== CLIPBOARD_KIND || !Array.isArray(value.nodes) || !Array.isArray(value.edges)) {
+    return null;
+  }
+  if (!value.nodes.every(isClipNode) || !value.edges.every((e) => isRecord(e) && isString(e.from) && isString(e.to))) {
+    return null;
+  }
+  const names = new Set(value.nodes.map((n) => n.name));
+  return names.size === value.nodes.length ? (value as unknown as Clip) : null;
 }
 
 /** A name not in {@code taken}: the name itself, else "Name_copy", "Name_copy2", ... */
