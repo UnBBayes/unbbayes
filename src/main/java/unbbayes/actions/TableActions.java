@@ -1,6 +1,7 @@
 package unbbayes.actions;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -17,13 +18,15 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
- * Actions on conditional probability tables (issue #486): {@code get_cpt}, {@code set_cpt}
- * and {@code set_cpt_from_counts}. A table is read and written as rows, one per configuration
- * of the parents, in the order {@link CptLayout} defines: the last listed parent varies fastest.
+ * Actions on conditional probability tables (issue #486): {@code get_cpt},
+ * {@code set_cpt}, {@code set_cpt_noisy_or} (issue #721) and {@code set_cpt_from_counts}
+ * (issue #735). A table is read and written as rows, one per configuration of the parents,
+ * in the order {@link CptLayout} defines: the last listed parent varies fastest.
  * <p>
  * Tables carry {@link Provenance} (issue #735): where their numbers came from, for the whole
  * table and per row. {@code set_cpt} takes it as optional arguments, {@code set_cpt_from_counts}
- * records the counts behind each row, and {@code get_cpt} reports it.
+ * records the counts behind each row, and {@code get_cpt} reports it. New numbers without a
+ * source (set_cpt without one, set_cpt_noisy_or) drop the source of the rows they replace.
  */
 public final class TableActions {
 
@@ -35,6 +38,7 @@ public final class TableActions {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new GetCpt());
 		ret.add(new SetCpt());
+		ret.add(new SetCptNoisyOr());
 		ret.add(new SetCptFromCounts());
 		return ret;
 	}
@@ -71,6 +75,42 @@ public final class TableActions {
 		ret.put("rows", rows);
 		ret.put("defaultTable", session.hasDefaultTable(node));
 		return ret;
+	}
+
+	/**
+	 * Writes a whole table, row by row, as one undoable edit, and clears the node's default flag.
+	 * The table gets no provenance: new numbers without a source drop the old source, which
+	 * described other numbers. Used by set_cpt_noisy_or.
+	 *
+	 * @param values one array per row, in {@link CptLayout}'s order, one value per state
+	 */
+	static void write(NetworkSession session, CptLayout layout, double[][] values) throws ActionException {
+		write(session, layout, values, null);
+	}
+
+	/**
+	 * Writes a whole table, row by row, and sets its provenance (#735), as one undo step: undo
+	 * gives back the numbers, the default flag and the provenance together. Shared by set_cpt,
+	 * set_cpt_noisy_or and set_cpt_from_counts.
+	 *
+	 * @param values     one array per row, in {@link CptLayout}'s order, one value per state
+	 * @param provenance the table's provenance after the write; null for none
+	 */
+	static void write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
+			throws ActionException {
+		Node node = layout.getNode();
+		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
+		for (int r = 0; r < values.length; r++) {
+			for (int s = 0; s < values[r].length; s++) {
+				layout.set(r, s, (float) values[r][s]);
+			}
+		}
+		boolean wasDefault = session.hasDefaultTable(node);
+		session.markTableSet(node);
+		javax.swing.undo.UndoableEdit edit = NodeEdit.between(before,
+				StructureActions.RESOURCES.getString("setTableEdit"), null, session.refreshHook());
+		record(session, node, edit == null ? null : new DefaultFlagEdit(edit, session, node, wasDefault),
+				session.getProvenance(node), provenance);
 	}
 
 	/**
@@ -122,6 +162,55 @@ public final class TableActions {
 				new JSONObject());
 	}
 
+	/**
+	 * A table edit whose undo also gives back the node's "default table" flag, and whose redo
+	 * takes it away again (or keeps it, after a partial set_cpt that left rows nobody gave), so
+	 * describe_network and check_network still ask for a table put back by Undo.
+	 */
+	static final class DefaultFlagEdit extends javax.swing.undo.AbstractUndoableEdit {
+		private static final long serialVersionUID = 1L;
+		private final javax.swing.undo.UndoableEdit table;
+		private final transient NetworkSession session;
+		private final transient Node node;
+		private final boolean defaultBefore;
+		private boolean defaultAfter;
+
+		DefaultFlagEdit(javax.swing.undo.UndoableEdit table, NetworkSession session, Node node, boolean defaultBefore) {
+			this.table = table;
+			this.session = session;
+			this.node = node;
+			this.defaultBefore = defaultBefore;
+		}
+
+		@Override
+		public void undo() {
+			super.undo();
+			defaultAfter = session.hasDefaultTable(node); // read now: a partial set_cpt may have kept it
+			table.undo();
+			flag(defaultBefore);
+		}
+
+		@Override
+		public void redo() {
+			super.redo();
+			table.redo();
+			flag(defaultAfter);
+		}
+
+		private void flag(boolean isDefault) {
+			if (isDefault) {
+				session.markDefaultTable(node);
+			} else {
+				session.markTableSet(node);
+			}
+		}
+
+		@Override
+		public String getPresentationName() {
+			return table.getPresentationName();
+		}
+	}
+
 	/** {@code get_cpt}. */
 	static final class GetCpt extends AbstractAction {
 		GetCpt() {
@@ -151,10 +240,13 @@ public final class TableActions {
 							+ "'probabilities' (for a node without parents, one number per state; otherwise "
 							+ "one list per row in get_cpt's row order) or 'rows' (each with 'given', the "
 							+ "parents' states, and 'probabilities'; every combination exactly once). Each row "
-							+ "must sum to 1 unless 'normalize' is true. Say where the numbers come from with "
-							+ "'source' (data, literature, llm or user), and optionally 'reference' and 'range', for "
-							+ "the whole table or per row; rows override the table. Use only numbers the user gave "
-							+ "or agreed to, or mark your own with source llm.",
+							+ "must sum to 1 unless 'normalize' is true. With 'rows' and 'partial': true, only the "
+							+ "rows given change and the others keep their values: use it to write one row at a "
+							+ "time as the user answers. Say where the numbers come from with 'source' (data, "
+							+ "literature, llm or user), and optionally 'reference' and 'range', for the whole table "
+							+ "or per row; rows override the table. For the user's own model, use only numbers "
+							+ "the user gave or agreed to; for an example network the user asked you to build, "
+							+ "realistic values are fine if you say they are illustrative.",
 					Schema.object().required("node", Schema.string("The chance node"))
 							.optional("probabilities", Schema.list(
 									"Numbers (no parents) or one list of numbers per row, in get_cpt's order",
@@ -170,6 +262,7 @@ public final class TableActions {
 													.put("range", rangeSchema()))
 											.put("required", new JSONArray().put("given").put("probabilities"))))
 							.optional("normalize", Schema.bool("Divide each row by its sum instead of refusing rows that do not sum to 1"))
+							.optional("partial", Schema.bool("With 'rows': change only the rows given, keep the others"))
 							.optional("source", sourceSchema())
 							.optional("reference", referenceSchema())
 							.optional("range", rangeSchema()),
@@ -187,24 +280,61 @@ public final class TableActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"set_cpt needs exactly one of 'probabilities' and 'rows'");
 			}
-			JSONObject[] given = new JSONObject[layout.getRowCount()];
+			boolean partial = args.optBoolean("partial", false);
+			if (partial && rows == null) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "'partial' works with 'rows' only",
+						"Give the rows to change as 'rows', each with 'given' and 'probabilities'.");
+			}
+			JSONObject[] objects = new JSONObject[layout.getRowCount()];
 			double[][] values = probabilities != null ? fromProbabilities(layout, probabilities)
-					: fromRows(layout, rows, given);
-			checkAndNormalize(layout, values, normalize);
-			Provenance after = provenance(layout, args, given, values);
-
-			NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
+					: fromRows(layout, rows, partial, objects);
+			boolean wasDefault = session.hasDefaultTable(node);
+			boolean[] given = new boolean[values.length];
 			for (int r = 0; r < values.length; r++) {
-				for (int s = 0; s < values[r].length; s++) {
-					layout.set(r, s, (float) values[r][s]);
+				given[r] = values[r] != null;
+				if (values[r] == null) { // partial: this row keeps its values
+					values[r] = new double[layout.getStateCount()];
+					for (int s = 0; s < values[r].length; s++) {
+						values[r][s] = layout.get(r, s);
+					}
 				}
 			}
-			session.markTableSet(node);
-			// new numbers without a source replace the old source too: it described other numbers
-			record(session, node, NodeEdit.between(before, StructureActions.RESOURCES.getString("setTableEdit"), null,
-					session.refreshHook()), session.getProvenance(node), after);
-			return ok("Set the table of " + node.getName() + " (" + layout.getRowCount() + " row"
-					+ (layout.getRowCount() == 1 ? "" : "s") + ").", tableJSON(session, layout), true);
+			checkAndNormalize(layout, values, normalize);
+			Provenance after = provenance(session, layout, args, objects, given, values);
+
+			write(session, layout, values, after);
+			if (partial && wasDefault && someRowStillUniform(layout, given)) {
+				session.markDefaultTable(node); // rows nobody gave yet: still ask for them
+			}
+			int count = 0;
+			for (boolean g : given) {
+				count += g ? 1 : 0;
+			}
+			return ok((partial ? "Set " + count + " of the " + layout.getRowCount() + " rows of " : "Set the table of ")
+					+ node.getName() + (partial ? "." : " (" + layout.getRowCount() + " row"
+							+ (layout.getRowCount() == 1 ? "" : "s") + ")."),
+					tableJSON(session, layout), true);
+		}
+
+		/**
+		 * True if a row not given in this call still holds the uniform default, so a table filled
+		 * one row at a time stays flagged as a default until every row has been answered (a row the
+		 * user really wants uniform keeps the flag: a harmless warning).
+		 */
+		private static boolean someRowStillUniform(CptLayout layout, boolean[] given) {
+			for (int r = 0; r < given.length; r++) {
+				if (given[r]) {
+					continue;
+				}
+				boolean uniform = true;
+				for (int s = 1; s < layout.getStateCount(); s++) {
+					uniform &= Math.abs(layout.get(r, s) - layout.get(r, 0)) < 1e-6;
+				}
+				if (uniform) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** Reads the 'probabilities' form into one array per row. */
@@ -233,38 +363,62 @@ public final class TableActions {
 		}
 
 		/**
-		 * The provenance set_cpt was given, for the table and per row; null if none.
+		 * The provenance of the table after set_cpt (#735); null if none.
+		 * <p>
+		 * A whole table gets the table-level entry given (if any) and each row's own entry. In a
+		 * partial set, the rows given get theirs (the table-level arguments are their base) and
+		 * the other rows keep the entry they had, since they keep their numbers; every row then
+		 * has its own entry and the table none.
 		 *
-		 * @param given  the row objects of the 'rows' form by row index, or all null
-		 * @param values the numbers, after normalising, to check against ranges
+		 * @param objects each given row's object, by row index; null for rows not given and for
+		 *                the 'probabilities' form
+		 * @param given   which rows this call gives
+		 * @param values  the numbers, after normalising, to check against ranges
 		 */
-		private static Provenance provenance(CptLayout layout, Args args, JSONObject[] given, double[][] values)
-				throws ActionException {
+		private static Provenance provenance(NetworkSession session, CptLayout layout, Args args,
+				JSONObject[] objects, boolean[] given, double[][] values) throws ActionException {
 			JSONObject json = args.json();
 			JSONObject table = Provenance.entry("set_cpt", json.opt("source"), json.opt("reference"),
 					json.opt("range"), null, layout);
+			boolean whole = true;
+			for (boolean g : given) {
+				whole &= g;
+			}
+			Provenance current = whole ? null : session.provenance(layout);
 			JSONObject[] rows = new JSONObject[layout.getRowCount()];
-			boolean any = table != null;
+			boolean any = whole && table != null;
 			for (int r = 0; r < rows.length; r++) {
-				JSONObject row = given[r];
+				if (!given[r]) {
+					JSONObject kept = current == null ? null : current.effective(r);
+					rows[r] = kept == null ? Provenance.unsourced() : kept;
+					any |= kept != null;
+					continue;
+				}
+				JSONObject row = objects[r];
 				JSONObject entry = row == null ? table
 						: Provenance.entry(layout.describeRow(r), row.opt("source"), row.opt("reference"),
 								row.opt("range"), table, layout);
-				if (entry != table) {
-					rows[r] = entry;
-					any = true;
-				}
 				Provenance.checkInRange(entry, layout, r, values[r]);
+				if (whole) {
+					if (entry != table) {
+						rows[r] = entry;
+						any = true;
+					}
+				} else {
+					rows[r] = entry == null ? Provenance.unsourced() : entry;
+					any |= entry != null;
+				}
 			}
-			return any ? new Provenance(layout, table, rows) : null;
+			return any ? new Provenance(layout, whole ? table : null, rows) : null;
 		}
 
 		/**
-		 * Reads the 'rows' form, checking every configuration appears exactly once.
+		 * Reads the 'rows' form, checking no configuration appears twice and, unless
+		 * {@code partial}, that every one appears; a row not given is null.
 		 *
 		 * @param objects filled with each row's object, by row index, for its provenance
 		 */
-		private static double[][] fromRows(CptLayout layout, JSONArray rows, JSONObject[] objects)
+		private static double[][] fromRows(CptLayout layout, JSONArray rows, boolean partial, JSONObject[] objects)
 				throws ActionException {
 			double[][] ret = new double[layout.getRowCount()][];
 			for (int i = 0; i < rows.length(); i++) {
@@ -290,7 +444,7 @@ public final class TableActions {
 				ret[index] = row(layout, row.getJSONArray("probabilities"), "rows[" + i + "].probabilities");
 				objects[index] = row;
 			}
-			for (int r = 0; r < ret.length; r++) {
+			for (int r = 0; r < ret.length && !partial; r++) {
 				if (ret[r] == null) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							"no row given for " + layout.describeRow(r), "Give every combination of the parents' states.");
@@ -300,7 +454,7 @@ public final class TableActions {
 		}
 
 		/** One row of numbers, one per state. */
-		static double[] row(CptLayout layout, JSONArray numbers, String where) throws ActionException {
+		private static double[] row(CptLayout layout, JSONArray numbers, String where) throws ActionException {
 			if (numbers.length() != layout.getStateCount()) {
 				throw new ActionException(ActionException.INVALID_TABLE,
 						where + " has " + numbers.length() + " numbers; " + layout.getNode().getName() + " has "
@@ -340,6 +494,159 @@ public final class TableActions {
 							"Fix the numbers, or pass normalize: true to divide each row by its sum.");
 				}
 			}
+		}
+	}
+
+	/**
+	 * {@code set_cpt_noisy_or} (issue #721): fills a whole table from one number per cause and a
+	 * leak, so a node with many parents needs a handful of answers instead of one per row.
+	 * <p>
+	 * The node has two states; {@code state} is the one that means "the effect is present". Each
+	 * cause is a parent in one of its states, with the probability of the effect when that cause
+	 * is the only one present (every other parent in a state no cause lists). That is the number a
+	 * person can answer ("out of 100 patients with only flu, how many have a fever?"), and it
+	 * includes the leak: the parametrisation of Henrion (1989). The leak is the probability of the
+	 * effect when no cause is present. Each cause then fails to produce the effect on its own with
+	 * {@code q = (1 - p) / (1 - leak)}, and in a row where the causes {@code C} are present
+	 * <pre>
+	 * P(state | row) = 1 - (1 - leak) * product of q over C
+	 * </pre>
+	 * so the row where only one cause is present gets exactly that cause's number, and the row
+	 * with no cause gets the leak. Every parent must be listed at least once and keep at least one
+	 * state no cause lists (its "absent" state); a parent may list several states, each its own
+	 * cause (the generalised noisy-OR of a parent with more than two states). The core's
+	 * Noisy-MAX plug-in ({@code SimpleICICPTConverter}) does the same for many-state effects in
+	 * the editor; this action needs no plug-in and is undone like set_cpt.
+	 */
+	static final class SetCptNoisyOr extends AbstractAction {
+		SetCptNoisyOr() {
+			super("set_cpt_noisy_or",
+					"Fills the whole table of a two-state chance node with noisy-OR, from one number per cause "
+							+ "and a leak, instead of one row at a time: use it for a node with many parents. "
+							+ "'state' is the node's state that means the effect is present (e.g. 'yes'). Each "
+							+ "cause is a parent in one state with 'probability': the chance of the effect when "
+							+ "that cause is the only one present (\"out of 100 cases with only this cause, on "
+							+ "how many is the effect present?\"). 'leak' is the chance of the effect when no "
+							+ "cause is present (default 0). Every parent needs a cause. Use only numbers the "
+							+ "user gave or agreed to.",
+					Schema.object().required("node", Schema.string("The chance node, with two states"))
+							.required("state", Schema.string("The node's state that means the effect is present"))
+							.required("causes", Schema.list("One per cause: a parent in one state",
+									new JSONObject().put("type", "object")
+											.put("properties", new JSONObject()
+													.put("parent", Schema.string("The parent"))
+													.put("state", Schema.string("The parent's state that is the cause, e.g. 'yes'"))
+													.put("probability", Schema.number(
+															"Chance of the effect when this is the only cause present")))
+											.put("required", new JSONArray().put("parent").put("state").put("probability"))))
+							.optional("leak", Schema.number("Chance of the effect when no cause is present (default 0)")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			CptLayout layout = new CptLayout(node);
+			if (layout.getStateCount() != 2) {
+				throw new ActionException(ActionException.INVALID_TABLE,
+						node.getName() + " has " + layout.getStateCount() + " states; noisy-OR needs two",
+						"Use set_cpt for this node.");
+			}
+			if (layout.getParents().isEmpty()) {
+				throw new ActionException(ActionException.INVALID_TABLE, node.getName() + " has no parents",
+						"Use set_cpt with one number per state.");
+			}
+			int present = NetworkSession.stateIndex(node, args.string("state"));
+			double leak = args.optNumber("leak", 0);
+			if (leak < 0 || leak >= 1) {
+				throw new ActionException(ActionException.INVALID_TABLE,
+						"leak must be at least 0 and below 1, not " + NetworkSession.round(leak));
+			}
+			double[][] fails = causes(session, layout, args, leak); // [parent][state]: 1 when not a cause
+
+			int parents = layout.getParents().size();
+			double[][] values = new double[layout.getRowCount()][2];
+			for (int r = 0; r < values.length; r++) {
+				double none = 1 - leak;
+				for (int i = parents - 1, rest = r; i >= 0; i--) { // the last parent varies fastest
+					int states = layout.getParents().get(i).getStatesSize();
+					none *= fails[i][rest % states];
+					rest /= states;
+				}
+				values[r][present] = 1 - none;
+				values[r][1 - present] = none;
+			}
+			write(session, layout, values);
+			return ok("Set the table of " + node.getName() + " (" + values.length + " rows) with noisy-OR from "
+					+ args.optArray("causes").length() + " cause" + (args.optArray("causes").length() == 1 ? "" : "s")
+					+ (leak > 0 ? " and a leak" : "") + ".", tableJSON(session, layout), true);
+		}
+
+		/**
+		 * Reads 'causes' into, for each parent in the layout's order and each of its states, the
+		 * probability that the cause alone does not produce the effect: 1 for a state no cause lists.
+		 */
+		private static double[][] causes(NetworkSession session, CptLayout layout, Args args, double leak) throws ActionException {
+			JSONArray causes = args.optArray("causes");
+			if (causes == null || causes.length() == 0) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "set_cpt_noisy_or needs 'causes'",
+						"Give one cause per parent: {\"parent\": ..., \"state\": ..., \"probability\": ...}.");
+			}
+			List<Node> parents = layout.getParents();
+			double[][] ret = new double[parents.size()][];
+			int[] listed = new int[parents.size()];
+			boolean[][] seen = new boolean[parents.size()][]; // a repeat can't be told by value
+			for (int i = 0; i < parents.size(); i++) {
+				ret[i] = new double[parents.get(i).getStatesSize()];
+				Arrays.fill(ret[i], 1);
+				seen[i] = new boolean[ret[i].length];
+			}
+			for (int c = 0; c < causes.length(); c++) {
+				Object item = causes.get(c);
+				if (!(item instanceof JSONObject)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"causes[" + c + "] must be an object with 'parent', 'state' and 'probability'");
+				}
+				JSONObject cause = (JSONObject) item;
+				String where = "causes[" + c + "]";
+				String name = cause.optString("parent", "");
+				int p = name.isEmpty() ? -1 : parents.indexOf(session.node(name));
+				if (p < 0) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							where + ": " + cause.optString("parent", "(none)") + " is not a parent of "
+									+ layout.getNode().getName(),
+							"The parents are " + NetworkSession.names(parents) + ".");
+				}
+				int s = NetworkSession.stateIndex(parents.get(p), cause.optString("state", ""));
+				if (seen[p][s]) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							where + " repeats " + parents.get(p).getName() + "=" + cause.optString("state"));
+				}
+				seen[p][s] = true;
+				double probability = Args.number(cause.opt("probability"), where + ".probability");
+				if (probability < leak || probability > 1) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							where + ".probability is " + NetworkSession.round(probability)
+									+ (probability > 1 ? ", above 1" : ", below the leak " + NetworkSession.round(leak)),
+							"A cause's number includes the leak: it is the chance of the effect when that cause "
+									+ "is the only one present, so it is between the leak and 1.");
+				}
+				ret[p][s] = (1 - probability) / (1 - leak);
+				listed[p]++;
+			}
+			for (int p = 0; p < parents.size(); p++) {
+				if (listed[p] == 0) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							"no cause given for " + parents.get(p).getName(),
+							"Give every parent a cause, with the probability of the effect when it is the only one present.");
+				}
+				if (listed[p] == parents.get(p).getStatesSize()) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							"every state of " + parents.get(p).getName() + " is a cause",
+							"Leave out the state in which " + parents.get(p).getName() + " is absent (e.g. 'no').");
+				}
+			}
+			return ret;
 		}
 	}
 
@@ -394,7 +701,6 @@ public final class TableActions {
 					null, null, layout);
 			double[][] tally = tally(layout, counts);
 
-			Provenance before = session.getProvenance(node);
 			Provenance current = session.provenance(layout);
 			int rowCount = layout.getRowCount();
 			JSONObject[] rows = new JSONObject[rowCount];
@@ -441,18 +747,11 @@ public final class TableActions {
 			Provenance after = new Provenance(layout, table, rows);
 
 			boolean wasDefault = session.hasDefaultTable(node);
-			NodeEdit.State edit = NodeEdit.capture(session.requireNetwork(), node);
-			for (int r = 0; r < rowCount; r++) {
-				for (int s = 0; s < values[r].length; s++) {
-					layout.set(r, s, (float) values[r][s]);
-				}
-			}
+			write(session, layout, values, after);
 			// a default table keeps its flag while some of its rows are still the default's
-			if (!wasDefault || withoutCounts.length() == 0) {
-				session.markTableSet(node);
+			if (wasDefault && withoutCounts.length() > 0) {
+				session.markDefaultTable(node);
 			}
-			record(session, node, NodeEdit.between(edit, StructureActions.RESOURCES.getString("setTableEdit"), null,
-					session.refreshHook()), before, after);
 
 			JSONObject data = tableJSON(session, layout);
 			data.put("countTotal", grand);

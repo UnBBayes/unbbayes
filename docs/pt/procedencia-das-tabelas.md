@@ -27,11 +27,13 @@ intervalo, senão o UnBBayes recusa a tabela.
 
 - `get_cpt` mostra a procedência da tabela (`provenance`) e a de cada linha que difere dela. Uma
   linha com `"provenance": null` não tem fonte registrada.
-- `describe_network` conta, para cada nó, as linhas por fonte, por exemplo
+- `describe_network` e `check_network` contam, para cada nó, as linhas por fonte, por exemplo
   `{"data": 3, "none": 1}`.
-- Desfazer (`undo`) uma tabela nova traz de volta também a procedência anterior. Se um arco ou um
-  estado é acrescentado ou removido, as linhas passam a significar outra coisa e a procedência
-  deixa de ser mostrada; desfazer essa mudança a traz de volta.
+- Números novos sem fonte (um `set_cpt` sem `source`, ou `set_cpt_noisy_or`) apagam a fonte das
+  linhas que substituem. Com `partial`, só as linhas dadas mudam de fonte; as outras mantêm a sua.
+- Desfazer (`undo`) uma tabela nova traz de volta, num passo só, os números e a procedência
+  anterior. Se um arco ou um estado é acrescentado ou removido, as linhas passam a significar
+  outra coisa e a procedência deixa de ser mostrada; desfazer essa mudança a traz de volta.
 
 ## Salvar e abrir
 

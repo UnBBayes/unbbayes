@@ -13,19 +13,21 @@ actions the UnBBayes Assistant uses, documented in
 
 ## Tools
 
-Every action is a tool: `new_network`, `open_network`, `save_network`, `describe_network`,
-`add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`, `remove_edge`, `get_cpt`,
-`set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
-`expected_utilities`, `undo`, `redo`, `batch`.
+Every action is a tool: `new_network`, `create_network`, `open_network`, `save_network`,
+`describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
+`remove_edge`, `move_node`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
+`query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`.
 
-- **Several networks at once.** `new_network` and `open_network` return the network's id as
+- **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
+  #734) and `open_network` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
   the tool works on the network used last.
-- **Results** are the action layer's wire form, in `structuredContent` and as text:
+- **Results** are the action layer's wire form, in `structuredContent` and as text (`add_node`, `add_edge`,
+  `rename_node` and `move_node` also return an `inverse`: an action and arguments that take it back):
   `{"ok": true, "action", "summary", "data", "undoable", "network"}`, or
   `{"ok": false, "action", "error": {"code", "message", "hint"}, "network"}` with `isError: true`.
 - **Annotations**: `readOnlyHint` is true for the tools that change nothing (`describe_network`,
-  `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`).
+  `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`, `check_network`).
 - **Resources**: `network://{id}` is `describe_network` of an open network.
 
 ## Build
@@ -45,6 +47,19 @@ root pom.
 
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
+
+## Claude Desktop extension
+
+`extension/` packs the server as a Claude Desktop extension (`.mcpb`, issue #679):
+`manifest.json`, a launcher that finds Java 17+ (`server/unbbayes-mcp`, `.cmd` on Windows) and
+`build.sh`, which stages the jar and `lib/` and runs the MCPB tool (needs Node.js):
+
+```sh
+mvn verify && extension/build.sh   # writes target/unbbayes.mcpb
+```
+
+`ExtensionManifestTest` checks that the manifest lists the server's tools and the pom's version;
+`ExtensionLauncherIT` tests the launcher's Java search with a fake `java`, and starts the real jar.
 
 ## Run
 

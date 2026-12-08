@@ -338,4 +338,112 @@ public class ProvenanceTest extends ActionTestSupport {
 		assertTrue(opened.isNull("provenanceFile"));
 		assertFalse(ok("get_cpt", "{'node': 'Test'}").has("provenance"));
 	}
+
+	/** A partial set_cpt changes the source of the rows given only; one undo takes it all back. */
+	@Test
+	public void partialSetKeepsOtherRowsSources() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'source': 'literature', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		ok("set_cpt", "{'node': 'Test', 'partial': true, 'rows': ["
+				+ "{'given': {'Disease': 'no'}, 'probabilities': [0.08, 0.92], 'source': 'user'}]}");
+		JSONArray rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals("literature", rows.getJSONObject(0).getJSONObject("provenance").getString("source"));
+		assertEquals("user", rows.getJSONObject(1).getJSONObject("provenance").getString("source"));
+		// a partial set without a source: that row loses its source, the other keeps its own
+		ok("set_cpt", "{'node': 'Test', 'partial': true, 'rows': ["
+				+ "{'given': {'Disease': 'no'}, 'probabilities': [0.07, 0.93]}]}");
+		rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals("literature", rows.getJSONObject(0).getJSONObject("provenance").getString("source"));
+		assertTrue(rows.getJSONObject(1).isNull("provenance"));
+		ok("undo", null);
+		rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals("user", rows.getJSONObject(1).getJSONObject("provenance").getString("source"));
+		assertEquals(0.08, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(0), EPS);
+	}
+
+	/** set_cpt_noisy_or writes numbers without a source, so it drops the old one; undo brings it back. */
+	@Test
+	public void noisyOrDropsProvenanceAndUndoRestoresIt() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'source': 'data', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		ok("set_cpt_noisy_or", "{'node': 'Test', 'state': 'positive', 'leak': 0.05, "
+				+ "'causes': [{'parent': 'Disease', 'state': 'yes', 'probability': 0.8}]}");
+		assertFalse(ok("get_cpt", "{'node': 'Test'}").has("provenance"));
+		ok("undo", null);
+		JSONObject back = ok("get_cpt", "{'node': 'Test'}");
+		assertEquals("data", back.getJSONObject("provenance").getString("source"));
+		assertEquals(0.9, back.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+	}
+
+	/**
+	 * One undo step gives back the numbers, the default flag and the provenance together (the
+	 * table edit, #721's default-flag edit and the provenance edit are one compound edit).
+	 */
+	@Test
+	public void oneUndoStepRestoresNumbersFlagAndProvenance() {
+		buildDiseaseTest();
+		ok("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		ok("add_edge", "{'from': 'Disease', 'to': 'Fever'}");
+		ok("set_cpt_from_counts", "{'node': 'Fever', 'counts': ["
+				+ "{'given': {'Disease': 'yes'}, 'state': 'yes', 'count': 3},"
+				+ "{'given': {'Disease': 'no'}, 'state': 'no', 'count': 1}]}");
+		assertFalse(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
+		ok("undo", null);
+		JSONObject back = ok("get_cpt", "{'node': 'Fever'}");
+		assertTrue(back.getBoolean("defaultTable"));
+		assertFalse(back.has("provenance"));
+		assertEquals(0.5, back.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertEquals("Add Arc", session.getUndoName()); // the step before: one undo took back the whole table edit
+		ok("redo", null);
+		JSONObject again = ok("get_cpt", "{'node': 'Fever'}");
+		assertFalse(again.getBoolean("defaultTable"));
+		assertEquals("data", again.getJSONObject("provenance").getString("source"));
+	}
+
+	/** In a batch, the provenance edits join the batch's one undo step. */
+	@Test
+	public void batchIsOneUndoStepWithProvenance() {
+		buildDiseaseTest();
+		ok("batch", "{'actions': ["
+				+ "{'action': 'set_cpt', 'args': {'node': 'Disease', 'probabilities': [0.02, 0.98], 'source': 'user'}},"
+				+ "{'action': 'set_cpt_from_counts', 'args': {'node': 'Test', 'counts': ["
+				+ "{'given': {'Disease': 'yes'}, 'state': 'positive', 'count': 8},"
+				+ "{'given': {'Disease': 'yes'}, 'state': 'negative', 'count': 2},"
+				+ "{'given': {'Disease': 'no'}, 'state': 'negative', 'count': 10}]}}]}");
+		assertEquals("user", ok("get_cpt", "{'node': 'Disease'}").getJSONObject("provenance").getString("source"));
+		ok("undo", null);
+		assertFalse(ok("get_cpt", "{'node': 'Disease'}").has("provenance"));
+		assertFalse(ok("get_cpt", "{'node': 'Test'}").has("provenance"));
+		assertEquals(0.9, ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows").getJSONObject(0)
+				.getJSONArray("probabilities").getDouble(0), EPS);
+	}
+
+	/** The inverse of add_edge (remove_edge, #623) gives back the layout, and with it the provenance. */
+	@Test
+	public void addEdgeInverseBringsProvenanceBack() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'source': 'literature', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		ok("add_node", "{'name': 'Age', 'states': ['young', 'old']}");
+		ActionResult added = actions.run(session, "add_edge", json("{'from': 'Age', 'to': 'Test'}"));
+		assertTrue(added.toString(), added.isOk());
+		assertFalse(ok("get_cpt", "{'node': 'Test'}").has("provenance"));
+		JSONObject inverse = added.getInverse();
+		ActionResult undone = actions.run(session, inverse.getString("action"), inverse.getJSONObject("args"));
+		assertTrue(undone.toString(), undone.isOk());
+		JSONObject back = ok("get_cpt", "{'node': 'Test'}");
+		assertEquals("literature", back.getJSONObject("provenance").getString("source"));
+		assertEquals(0.9, back.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+	}
+
+	/** check_network counts the rows per source, by node, without adding a problem. */
+	@Test
+	public void checkNetworkReportsProvenance() {
+		buildDiseaseTest();
+		JSONObject before = ok("check_network", null);
+		assertFalse(before.has("provenance"));
+		ok("set_cpt", "{'node': 'Test', 'source': 'llm', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		JSONObject after = ok("check_network", null);
+		assertEquals(2, after.getJSONObject("provenance").getJSONObject("Test").getInt("llm"));
+		assertEquals(before.getInt("count"), after.getInt("count"));
+	}
 }

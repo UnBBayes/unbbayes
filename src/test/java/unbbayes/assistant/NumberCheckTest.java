@@ -1,6 +1,7 @@
 package unbbayes.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -46,5 +47,14 @@ public class NumberCheckTest {
 	public void userNumbersCount() {
 		assertEquals(Collections.emptyList(),
 				NumberCheck.unsupported("With a prior of 0.3, ...", Collections.singletonList("use a prior of 30%")));
+	}
+
+	/** 0, 0.5 and 1 (0%, 50%, 100%) are reference points, not claims; 51% still needs a source. */
+	@Test
+	public void referencePointsAreAllowed() {
+		java.util.List<String> none = java.util.Collections.<String>emptyList();
+		assertTrue(NumberCheck.unsupported("so the probability stays below 50%.", none).isEmpty());
+		assertTrue(NumberCheck.unsupported("0.5 would be a coin flip; 100% is certainty.", none).isEmpty());
+		assertEquals(java.util.Arrays.asList("51%"), NumberCheck.unsupported("about 51%", none));
 	}
 }

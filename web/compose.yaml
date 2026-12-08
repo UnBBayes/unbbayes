@@ -1,0 +1,41 @@
+# Runs the web version on this computer: the service, the editor and PostgreSQL (issue #825).
+#   cd web && docker compose up --build
+# then open http://localhost:8080/. Networks are kept in the "db" volume between runs;
+# `docker compose down -v` deletes them.
+#
+# There is no login yet (design D10), so the service listens on localhost only. This file is
+# for local use, not for hosting.
+name: unbbayes-web
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: unbbayes
+      POSTGRES_USER: unbbayes
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unbbayes}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unbbayes -d unbbayes"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/unbbayes
+      SPRING_DATASOURCE_USERNAME: unbbayes
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-unbbayes}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db:
