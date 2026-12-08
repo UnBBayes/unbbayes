@@ -1,43 +1,4 @@
-/* the soft evidence dialog (#906); .ub-dialog is the shared modal frame */
-.ub-dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  background: rgba(16, 24, 40, 0.32);
-}
-
-.ub-dialog {
-  min-width: 340px;
-  max-width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 64px);
-  overflow: auto;
-  padding: 16px 18px;
-  border: 1px solid var(--ub-node-border);
-  border-radius: 10px;
-  background: var(--ub-surface);
-  color: var(--ub-text);
-  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.24);
-}
-
-.ub-dialog h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-}
-
-.ub-dialog .ub-hint {
-  margin: 0 0 12px;
-  color: var(--ub-muted);
-  white-space: normal;
-}
-
-.ub-dialog-buttons {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-
+/* the soft evidence dialog (#906); its frame, .ub-dialog, is in base.css */
 .soft-evidence-table {
   width: 100%;
   border-collapse: collapse;

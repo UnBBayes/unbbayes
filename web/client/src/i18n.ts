@@ -110,6 +110,28 @@ export interface Messages {
   findingObserved: (state: string) => string;
   findingRuledOut: (state: string) => string;
   findingSoft: (weights: string) => string;
+  /** Command palette and shortcuts (#905). */
+  paletteLabel: string;
+  paletteOpen: string;
+  palettePlaceholder: string;
+  paletteNothing: string;
+  paletteFooter: string;
+  shortcutsTitle: string;
+  shortcutFind: string;
+  shortcutFilter: string;
+  shortcutSelectAll: string;
+  shortcutDelete: string;
+  shortcutEscape: string;
+  shortcutRuleOut: string;
+  close: string;
+  helpMenu: string;
+  cmdGoTo: string;
+  cmdEditTable: string;
+  cmdClearNode: string;
+  cmdImpact: string;
+  cmdSeparation: string;
+  cmdBeliefsView: string;
+  cmdCompactView: string;
   /** Analysis panel (#907). */
   analysisLabel: string;
   showAnalysis: string;
@@ -343,6 +365,27 @@ const messages: Record<Locale, Messages> = {
     findingObserved: (state: string) => `Observed: ${state}`,
     findingRuledOut: (state: string) => `Ruled out: ${state}`,
     findingSoft: (weights: string) => `Soft evidence (${weights})`,
+    paletteLabel: 'Command palette',
+    paletteOpen: 'Find',
+    palettePlaceholder: 'Find a node or a command…',
+    paletteNothing: 'No node or command matches.',
+    paletteFooter: '↑↓ to move · Enter to run · Esc to close',
+    shortcutsTitle: 'Keyboard shortcuts',
+    shortcutFind: 'Find a node (the command palette)',
+    shortcutFilter: 'Filter the nodes in the evidence panel',
+    shortcutSelectAll: 'Select all nodes',
+    shortcutDelete: 'Delete the selection',
+    shortcutEscape: 'Back to the select tool; close a dialog',
+    shortcutRuleOut: 'Rule a state out',
+    close: 'Close',
+    helpMenu: 'Help',
+    cmdGoTo: 'Go to node',
+    cmdEditTable: 'Edit node and table',
+    cmdClearNode: 'Clear its evidence',
+    cmdImpact: 'Evidence impact on it',
+    cmdSeparation: 'What is d-separated from it',
+    cmdBeliefsView: 'Show beliefs on the nodes',
+    cmdCompactView: 'Show compact nodes',
     analysisLabel: 'Analysis',
     showAnalysis: 'Show the analysis panel',
     hideAnalysis: 'Hide the analysis panel',
@@ -558,6 +601,27 @@ const messages: Record<Locale, Messages> = {
     findingObserved: (state: string) => `Observado: ${state}`,
     findingRuledOut: (state: string) => `Descartado: ${state}`,
     findingSoft: (weights: string) => `Evidência suave (${weights})`,
+    paletteLabel: 'Paleta de comandos',
+    paletteOpen: 'Buscar',
+    palettePlaceholder: 'Encontre um nó ou um comando…',
+    paletteNothing: 'Nenhum nó ou comando corresponde.',
+    paletteFooter: '↑↓ para mover · Enter para executar · Esc para fechar',
+    shortcutsTitle: 'Atalhos de teclado',
+    shortcutFind: 'Encontrar um nó (a paleta de comandos)',
+    shortcutFilter: 'Filtrar os nós no painel de evidências',
+    shortcutSelectAll: 'Selecionar todos os nós',
+    shortcutDelete: 'Excluir a seleção',
+    shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
+    shortcutRuleOut: 'Descartar um estado',
+    close: 'Fechar',
+    helpMenu: 'Ajuda',
+    cmdGoTo: 'Ir para o nó',
+    cmdEditTable: 'Editar o nó e a tabela',
+    cmdClearNode: 'Limpar a evidência dele',
+    cmdImpact: 'Impacto das evidências nele',
+    cmdSeparation: 'O que é d-separado dele',
+    cmdBeliefsView: 'Mostrar as crenças nos nós',
+    cmdCompactView: 'Mostrar nós compactos',
     analysisLabel: 'Análise',
     showAnalysis: 'Mostrar o painel de análise',
     hideAnalysis: 'Ocultar o painel de análise',

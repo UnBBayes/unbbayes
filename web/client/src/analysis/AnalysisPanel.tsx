@@ -39,8 +39,14 @@ export interface AnalysisPanelProps {
   /** The nodes to highlight on the canvas (empty for none). */
   onHighlight: (nodes: string[]) => void;
   onClose: () => void;
-  /** The tab to open on, e.g. from the command palette. */
-  initialTab?: AnalysisTab;
+  /** What to show, e.g. from the command palette: a tab and the node to ask about; a new seq applies it again. */
+  focus?: AnalysisFocus;
+}
+
+export interface AnalysisFocus {
+  tab: AnalysisTab;
+  node?: string;
+  seq: number;
 }
 
 /** A result, the network version it was computed at, and whether it is still running. */
@@ -59,9 +65,16 @@ function useRead<T>(store: NetworkStore, doc: NetworkDoc) {
   return { run, start, clear: () => setRun(null), outdated: run !== null && run.version !== doc.version };
 }
 
-export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlight, onClose, initialTab = 'impact' }: AnalysisPanelProps) {
-  const [tab, setTab] = useState<AnalysisTab>(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab]);
+export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlight, onClose, focus }: AnalysisPanelProps) {
+  const [tab, setTab] = useState<AnalysisTab>(focus?.tab ?? 'impact');
+  useEffect(() => {
+    if (focus) {
+      setTab(focus.tab);
+    }
+  }, [focus]);
+  // a focus remounts its tab, so the node it names is picked
+  const node = focus && focus.tab === tab ? focus.node : undefined;
+  const key = `${tab}-${focus?.seq ?? 0}`;
   // nothing stays highlighted once the panel closes
   useEffect(() => () => onHighlight([]), [onHighlight]);
   const tabs: [AnalysisTab, string][] = [
@@ -83,15 +96,15 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
         </button>
       </div>
       <div role="tabpanel" aria-label={tabs.find(([id]) => id === tab)![1]} className="analysis-body">
-        {tab === 'impact' && <ImpactTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
-        {tab === 'separation' && <SeparationTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'impact' && <ImpactTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'separation' && <SeparationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'check' && <CheckTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
       </div>
     </aside>
   );
 }
 
-type TabProps = Omit<AnalysisPanelProps, 'onClose' | 'initialTab'>;
+type TabProps = Omit<AnalysisPanelProps, 'onClose' | 'focus'> & { node?: string };
 
 function NodeLink({ name, onFind }: { name: string; onFind: (n: string) => void }) {
   return (
@@ -127,9 +140,9 @@ function Status<T>({ run, outdated, messages, onRerun }: { run: Run<T> | null; o
   );
 }
 
-function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight }: TabProps) {
+function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight, node: asked }: TabProps) {
   const targets = impactTargets(doc);
-  const [target, setTarget] = useState(targets[0] ?? '');
+  const [target, setTarget] = useState(asked && targets.includes(asked) ? asked : (targets[0] ?? ''));
   const node = doc.nodes.find((n) => n.name === target);
   const [state, setState] = useState(node?.states[0] ?? '');
   const read = useRead<ImpactResult>(store, doc);
@@ -149,6 +162,12 @@ function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPr
       read.start('evidence_impact', { target, state });
     }
   };
+  // asked about a node (from the command palette): answer at once
+  useEffect(() => {
+    if (asked && enabled && target === asked) {
+      run();
+    }
+  }, []);
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
   useEffect(() => {
     onHighlight(result ? [result.target, ...result.pathNodes] : []);
@@ -229,8 +248,8 @@ function ImpactTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPr
   );
 }
 
-function SeparationTab({ store, doc, messages, enabled, onFind, onHighlight }: TabProps) {
-  const [roles, setRoles] = useState<Record<string, Role>>(() => initialRoles(doc));
+function SeparationTab({ store, doc, messages, enabled, onFind, onHighlight, node: asked }: TabProps) {
+  const [roles, setRoles] = useState<Record<string, Role>>(() => ({ ...initialRoles(doc), ...(asked ? { [asked]: 'x' as Role } : {}) }));
   const args = separationArgs(doc, roles);
   const read = useRead<SeparationResult>(store, doc);
   const run = () => {
@@ -238,6 +257,11 @@ function SeparationTab({ store, doc, messages, enabled, onFind, onHighlight }: T
       read.start('d_separated', args.y.length ? args : { x: args.x, z: args.z });
     }
   };
+  useEffect(() => {
+    if (asked && enabled) {
+      run();
+    }
+  }, []);
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
   useEffect(() => {
     onHighlight(result ? result.dSeparatedFromX : []);

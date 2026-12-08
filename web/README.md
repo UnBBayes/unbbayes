@@ -35,6 +35,8 @@ issue #525). Phase 1, the service, is tracked in #715.
   - `src/analysis/`: the analysis panel (#907), opened from the rail: evidence impact
     (`evidence_impact`), independence (`d_separated`) and the network check (`check_network`), run
     as reads; node names find the node and the nodes a result is about are ringed on the canvas.
+  - `src/palette/`: the command palette (#905, ⌘K / Ctrl+K or Ctrl+F) finds nodes by name or
+    description and lists their commands, and the keyboard shortcuts dialog (`?`, or Help).
   - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
     probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
     probabilities). Each Apply sends one op.

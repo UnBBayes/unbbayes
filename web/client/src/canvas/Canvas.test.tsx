@@ -405,6 +405,56 @@ describe('Canvas', () => {
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
   });
 
+  describe('command palette and shortcuts (#905)', () => {
+    it('opens with Ctrl+K, finds a node and asks for its evidence impact', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      const input = screen.getByRole('combobox', { name: 'Command palette' });
+      fireEvent.change(input, { target: { value: 'rain impact' } });
+      fireEvent.click(screen.getByRole('option', { name: /Evidence impact on it/ }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+      expect((panel.getByLabelText('Target') as HTMLSelectElement).value).toBe('Rain');
+      expect(socket.sent.filter((m) => m.action === 'evidence_impact').at(-1)).toMatchObject({ args: { target: 'Rain', state: 'yes' } });
+    });
+
+    it('goes to a node from the palette, which opens its inspector', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByRole('button', { name: /^Find/ }));
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'wetgrass' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+      expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
+    });
+
+    it('clears evidence with Ctrl+R, selects all with Ctrl+A and lists the shortcuts with ?', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+      fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+      expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: {} });
+
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      expect(screen.getByTestId('node-Rain').className).toContain('selected');
+      expect(screen.getByTestId('node-WetGrass').className).toContain('selected');
+
+      fireEvent.keyDown(window, { key: '?' });
+      const dialog = within(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }));
+      expect(dialog.getByText('Find a node (the command palette)')).toBeTruthy();
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('leaves Ctrl+R and Ctrl+A to a field being typed in', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'a', ctrlKey: true });
+      expect(screen.getByTestId('node-WetGrass').className).not.toContain('selected');
+    });
+  });
+
   describe('evidence panel (#900)', () => {
     beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
