@@ -197,7 +197,7 @@ the op stream changes the network.
 
 - **D1. Use the Java core as the engine.** It gives identical numbers and keeps MEBN,
   which exists nowhere else. A port would take years.
-- **D2. One Spring Boot 3 service on Java 21.** The network lives in the same process as
+- **D2. One Spring Boot 4 service on Java 21.** (It said Spring Boot 3 until 2026-12-06; open-source support for 3.5, the last 3.x line, ended on 2026-06-30.) The network lives in the same process as
   the engine. Virtual threads keep blocking I/O cheap.
 - **D3. The server orders and validates every op; no CRDT.** A CRDT guarantees that copies
   converge, not that the merged network is valid. The cost is no offline editing.
