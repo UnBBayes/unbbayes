@@ -3468,11 +3468,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// multiply marginal (or conditional prob) before adding
 						// the finding (if we add finding, the marginals will
 						// have only 0s and 1s)
+						// P(not state k) is the sum of the other states' marginals
+						double sumOfOthers = 0;
 						for (int i = 0; i < clonedNode.getStatesSize(); i++) {
 							if (i != Math.abs(stateIndex + 1)) {
-								ret *= clonedNode.getMarginalAt(i);
+								sumOfOthers += clonedNode.getMarginalAt(i);
 							}
 						}
+						ret *= sumOfOthers;
 					}
 					// this is a finding for "not" this state (i.e. a finding
 					// setting this state as 0%)

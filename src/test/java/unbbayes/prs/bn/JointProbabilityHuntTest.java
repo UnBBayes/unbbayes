@@ -5,7 +5,6 @@ import static org.junit.Assert.assertEquals;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 /** Hunt: JunctionTreeAlgorithm.getJointProbability / entropy / mutual information vs enumeration. */
@@ -32,7 +31,6 @@ public class JointProbabilityHuntTest {
 	 * Uses 3-state nodes so "not state" covers two other states.
 	 */
 	// Actual on main (seed 1): expected 0.4347 but was 0.0084 (see negativeStateOfThreeStateNodeIsSumOfOtherStates)
-	@Ignore("#920")
 	@Test
 	public void jointWithNegativeStateNonLocal() throws Exception {
 		for (long seed = 1; seed <= 20; seed++) {
@@ -155,7 +153,6 @@ public class JointProbabilityHuntTest {
 	 * 0.075: the "not state" branch of getJointProbability multiplies the marginals of the other states
 	 * (0.3 * 0.5 = 0.15, then * 0.5 for C) instead of adding them (0.3 + 0.5 = 0.8, then * 0.5 = 0.4).
 	 */
-	@Ignore("#920")
 	@Test
 	public void negativeStateOfThreeStateNodeIsSumOfOtherStates() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
