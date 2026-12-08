@@ -205,7 +205,8 @@ public class AssistantWindow {
 	/**
 	 * Whether the Help menu offers the assistant. It is left out of releases until it works well
 	 * enough (Rommel's decision of 2026-12-05, issues #488 and #489): development builds, whose
-	 * version ends in {@code -SNAPSHOT}, show it; release builds don't, unless
+	 * version ends in {@code -SNAPSHOT}, and alpha builds, such as {@code 4.38.66-alpha1}
+	 * (#918), show it; other releases (final and release candidates) don't, unless
 	 * {@link #ENABLED_PROPERTY} turns it on.
 	 */
 	public static boolean isOffered() {
@@ -219,12 +220,18 @@ public class AssistantWindow {
 	 * @param version the core's version, from application.properties (may be null)
 	 * @param property the value of {@link #ENABLED_PROPERTY}; null or blank when not set
 	 * @return the property's value when it is set, otherwise whether {@code version} is a snapshot
+	 *         or an alpha
 	 */
 	static boolean isOffered(String version, String property) {
 		if (property != null && !property.trim().isEmpty()) {
 			return Boolean.parseBoolean(property.trim());
 		}
-		return version != null && version.trim().endsWith("-SNAPSHOT");
+		if (version == null) {
+			return false;
+		}
+		String v = version.trim();
+		// "-alpha", "-alpha1", "-alpha.2": the assistant is what an alpha is for (#918)
+		return v.endsWith("-SNAPSHOT") || v.matches(".*-alpha[.]?\\d*");
 	}
 
 	/** The Help menu item that opens the assistant. */

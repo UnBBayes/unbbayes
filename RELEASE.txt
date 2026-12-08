@@ -2,6 +2,17 @@ UNBBAYES VERSION 4.38.66
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
+FEATURE LIST
+Number	Request ID	Summary
+39	444, 918	UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds.
+40	719		The assistant shows evidence in your window and builds networks with you, each change with Undo.
+41	720		The assistant checks a network and fixes it, asking for any numbers it needs.
+42	721		The assistant helps fill in tables with your numbers, including noisy-OR for three or more causes.
+43	722		The assistant explains which finding moved a probability most, and along which path.
+44	723		Step by step: the assistant pauses after each change; Stop ends a turn.
+45	919		When building, the assistant suggests table numbers, shows them, and asks before writing them.
+46	914		Lessons built from the tutorials, with checkpoints that code decides.
+
 BUG LIST
 Number	Request ID	Summary
 65	245		The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network".

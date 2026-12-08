@@ -1,7 +1,8 @@
 # The UnBBayes Assistant
 
 !!! warning "Preview"
-    The assistant is new and not in a release yet (issues #488 and #489). It needs a language
+    The assistant is new: it is in development builds and alpha releases, not in final
+    releases yet (issues #488, #489 and #918). It needs a language
     model, either on your computer or from a cloud service, and its answers can be wrong.
     UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
     produced, the panel flags it in red.
@@ -47,8 +48,9 @@ If no network is open, the assistant starts a new one when you send a message, s
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
 on a saved network.
 
-The assistant is in development builds only for now: released versions don't show the menu item
-yet. To try it in a release, start UnBBayes with `-Dunbbayes.assistant=true`.
+The assistant is in development builds and alpha releases (such as 4.38.66-alpha1) for now:
+final releases and release candidates don't show it yet. To try it in one of those, start UnBBayes
+with `-Dunbbayes.assistant=true`.
 
 ## Set it up
 
