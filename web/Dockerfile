@@ -14,6 +14,8 @@ COPY lib lib
 COPY src src
 RUN mvn -B -q -DskipTests install
 
+# the home page's examples (#904) are bundled from examples/bn
+COPY examples/bn examples/bn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
 RUN cd web/server \

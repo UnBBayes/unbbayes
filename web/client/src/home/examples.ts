@@ -14,12 +14,13 @@ const files = import.meta.glob(['../../../../examples/bn/net/{asia,alarm,oil-wil
   import: 'default',
 }) as Record<string, () => Promise<string>>;
 
-function file(name: string): () => Promise<string> {
-  const key = Object.keys(files).find((k) => k.endsWith(`/${name}`));
-  if (!key) {
-    throw new Error(`no example ${name}`);
-  }
-  return files[key];
+/**
+ * The loader of one example file. A file missing from the build (examples/bn not in the build
+ * context) fails only when that example is opened, never while the page loads (#942 review).
+ */
+export function file(name: string, found: Record<string, () => Promise<string>> = files): () => Promise<string> {
+  const key = Object.keys(found).find((k) => k.endsWith(`/${name}`));
+  return key ? found[key] : () => Promise.reject(new Error(`no example ${name} in this build`));
 }
 
 export const EXAMPLES: Example[] = [
