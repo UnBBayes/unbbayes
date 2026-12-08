@@ -1,7 +1,7 @@
 # MCP evaluation: when should an LLM call UnBBayes?
 
 The evidence behind the [MCP server design](../../docs/design/mcp-server.md) (issue #730).
-Two experiments, both scored against numbers UnBBayes computes exactly.
+Three experiments, all scored against numbers UnBBayes computes exactly.
 
 ## Experiment 1: compute
 
@@ -31,10 +31,28 @@ Only the variable names, states and a short description of each are given. No ne
 | `hybrid-k2-order` | K2 in the model's causal order | parameter learning |
 | `true-structure-fit` | the true graph (an oracle, for reference) | fitted to the data |
 
-Networks: Asia (well known, possibly memorized), **Asia with every table redrawn at random**
-(same story, numbers no model can recall), and Alarm (37 nodes; the abbreviations are expanded
-into short descriptions). Scores: mean absolute error over 8 fixed queries against the true
-network, and structural Hamming distance (SHD), precision and recall of the arcs.
+Two more arms: `messy-data` (the model explores three untidy SQL tables made from 10,000 cases
+through a read-only `sql` tool and writes the network) and `coherence-direct` (four answers that
+must satisfy Bayes' rule, in one reply).
+
+Networks: Asia (well known, possibly memorized), Alarm (37 nodes; the abbreviations are expanded
+into short descriptions), Child (20) and Insurance (27) from the
+[bnlearn repository](https://www.bnlearn.com/bnrepository/) (less famous; downloaded on first use),
+and two synthetic networks written for this evaluation: `ads` (11 nodes, why a campaign's numbers
+dropped) and `incident` (13 nodes, an online store's on-call alert). Asia, Child, Insurance and
+`incident` each have a **perturbed twin** with every table redrawn at random: same story and
+graph, numbers no model can recall. Scores: mean absolute error over 8 fixed queries against the
+true network, and structural Hamming distance (SHD), precision and recall of the arcs.
+
+## Experiment 3: one long what-if conversation
+
+One situation (`ads`: reported conversions dropped; `incident`: the pager fired), then twelve
+what-if questions in one conversation ("suppose we also know ... what is the probability that
+...?"). Five identities that hold in any single joint distribution link the answers: total
+probability over two findings, Bayes' rule, total probability given a finding, and the first
+question asked again at the end. Two settings: `given` (the network is in the prompt, or in
+UnBBayes for the tool arm) and `knowledge` (only the variables; with the tool, the model may build
+a network in UnBBayes first). Scored on the residuals of the identities and against the truth.
 
 ## Running it
 
@@ -45,8 +63,9 @@ mvn -q -DskipTests install                  # the core, from the repository root
 (cd mcp && mvn -q -DskipTests package)      # mcp/target/unbbayes-mcp.jar
 (cd modules/unbbayes.learning && mvn -q -DskipTests install)   # or set UNBBAYES_LEARNING_JAR
 
-python3 mcp/eval/run_eval.py compute --models ollama:qwen3:8b,claude:sonnet --large
-python3 mcp/eval/run_eval.py build   --models ollama:gpt-oss:20b,claude:sonnet
+python3 mcp/eval/run_eval.py compute  --models ollama:qwen3:8b,claude:sonnet --large --reps 3 --jobs 4
+python3 mcp/eval/run_eval.py build    --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
+python3 mcp/eval/run_eval.py converse --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
 python3 mcp/eval/report.py                  # writes results/summary.md
 ```
 
@@ -55,7 +74,10 @@ Models are given as `ollama:<model>` (a local [Ollama](https://ollama.com), temp
 with only the UnBBayes MCP server). Generated networks, data and scratch files go to `work/`
 (ignored by git). Results are appended to `results/*.jsonl`, one line per run, and a run that is
 already there is skipped, so an interrupted run continues where it stopped. `--fresh` makes new
-networks, queries and data.
+networks, queries and data. Networks, queries and data are seeded, so a new `work/` reproduces the
+same tasks. `--reps 3` runs each Claude cell three times (`claude -p` has no temperature setting, so
+runs differ); Ollama runs once, at temperature 0 with a fixed seed. `--jobs` runs Claude cells in
+parallel; Ollama runs one model at a time.
 
 ## Files
 
@@ -63,14 +85,17 @@ networks, queries and data.
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
 - `report.py`: tables for `results/summary.md`.
-- `results/`: the raw runs and the summary of the last full run.
+- `results/`: the raw runs (`compute.jsonl`, `build.jsonl`, `converse.jsonl`) and the summary.
+  Knowledge and messy runs keep the model's arcs, and messy runs also keep the SQL queries and
+  the model's explanation, so a structure can be traced arc by arc.
 
 ## Limits
 
 - Few questions per cell (pilot size): differences of one or two answers are noise.
-- One run per model and task at temperature 0; no repeated sampling.
-- Only Asia and Alarm come from the classic repositories. Child, Insurance and Sachs would need a
-  download, which was left for a later run. The redrawn Asia is the memorization control for the
-  numbers, but not for the structure.
+- Claude: three runs per cell; Ollama: one run at temperature 0. Three runs show the spread,
+  not a confidence interval.
+- The perturbed twins control for memorized numbers, not for memorized structure (the graph is the
+  same). Child and Insurance are less famous than Asia and Alarm, but they are public and may
+  still have been seen in training.
 - The `code` arm runs plain Python, not pgmpy: the model must write the inference itself, as it
   would in a chat sandbox without extra packages.
