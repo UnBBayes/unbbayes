@@ -9,6 +9,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { createContext, useContext, type CSSProperties } from 'react';
 
 import { Icon } from '../shell/Icon';
+import { likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
 import { stateMarks, takesEvidence, type BeliefFlowNode } from './graph';
 
@@ -70,7 +71,26 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
       <div className="belief-node-name">
         <span className="belief-dot" aria-hidden="true" />
         <span className="belief-title">{data.name}</span>
-        {soft && evidence && <span className="belief-soft">{evidence.messages.softEvidence}</span>}
+        {soft && evidence &&
+          (clickable && evidence.onSoft ? (
+            <button
+              type="button"
+              className="belief-soft nodrag"
+              aria-label={evidence.messages.softEvidenceFor(data.name)}
+              title={`${likelihoodText(data.finding)} · ${evidence.messages.softEvidenceFor(data.name)}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                evidence.onSoft?.(data.name);
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              {evidence.messages.softEvidence}
+            </button>
+          ) : (
+            <span className="belief-soft" title={likelihoodText(data.finding) ?? undefined}>
+              {evidence.messages.softEvidence}
+            </span>
+          ))}
         {hard && (
           <span className="belief-check" aria-hidden="true">
             <Icon name="check" size={10} />
