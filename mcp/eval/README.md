@@ -1,0 +1,76 @@
+# MCP evaluation: when should an LLM call UnBBayes?
+
+The evidence behind the [MCP server design](../../docs/design/mcp-server.md) (issue #730).
+Two experiments, both scored against numbers UnBBayes computes exactly.
+
+## Experiment 1: compute
+
+The network is given, with every table. Can the model get the posterior right?
+
+| Arm | What the model gets | What it must do |
+|---|---|---|
+| `direct` | the network written out in the prompt | reason to the answer, no code |
+| `code` | the same | write a Python program (standard library); the harness runs it, with one repair round on failure |
+| `tool` | the file name | call the UnBBayes MCP tools (`open_network`, `query`, ...) |
+
+Networks: the disease test (2 nodes, base rates), Asia (8, plus a fixed explaining-away query),
+random networks of 10, 20, 35 and 50 nodes (2–3 states, up to 3 parents, random tables), and
+Alarm (37). Three random queries each (1–3 findings, possible evidence, no near-certain answers).
+A question counts as **correct** when every state is within 0.01 of UnBBayes.
+
+## Experiment 2: build on the fly
+
+Only the variable names, states and a short description of each are given. No network, no numbers.
+
+| Arm | Structure | Numbers |
+|---|---|---|
+| `direct` | none | the model estimates the 8 query answers in one reply |
+| `knowledge` | the model's | the model's (it writes a JSON spec; UnBBayes builds it through the MCP tools, as a `create_network` tool would, and queries it) |
+| `data-k2-random-order` | UnBBayes K2 (MDL), columns in a random order | parameter learning; 100, 1,000 and 10,000 samples from the true network; 3 orders |
+| `hybrid-fit` | the model's | the model's numbers as a prior of 10 pseudo-cases, refitted to the data |
+| `hybrid-k2-order` | K2 in the model's causal order | parameter learning |
+| `true-structure-fit` | the true graph (an oracle, for reference) | fitted to the data |
+
+Networks: Asia (well known, possibly memorized), **Asia with every table redrawn at random**
+(same story, numbers no model can recall), and Alarm (37 nodes; the abbreviations are expanded
+into short descriptions). Scores: mean absolute error over 8 fixed queries against the true
+network, and structural Hamming distance (SHD), precision and recall of the arcs.
+
+## Running it
+
+Needs Java 21, Python 3 (standard library only), the MCP jar and the Learning plug-in's jar:
+
+```sh
+mvn -q -DskipTests install                  # the core, from the repository root
+(cd mcp && mvn -q -DskipTests package)      # mcp/target/unbbayes-mcp.jar
+(cd modules/unbbayes.learning && mvn -q -DskipTests install)   # or set UNBBAYES_LEARNING_JAR
+
+python3 mcp/eval/run_eval.py compute --models ollama:qwen3:8b,claude:sonnet --large
+python3 mcp/eval/run_eval.py build   --models ollama:gpt-oss:20b,claude:sonnet
+python3 mcp/eval/report.py                  # writes results/summary.md
+```
+
+Models are given as `ollama:<model>` (a local [Ollama](https://ollama.com), temperature 0) or
+`claude:<model>` (headless Claude Code, `claude -p`, with no built-in tools; in the `tool` arm,
+with only the UnBBayes MCP server). Generated networks, data and scratch files go to `work/`
+(ignored by git). Results are appended to `results/*.jsonl`, one line per run, and a run that is
+already there is skipped, so an interrupted run continues where it stopped. `--fresh` makes new
+networks, queries and data.
+
+## Files
+
+- `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
+- `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
+  (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
+- `report.py`: tables for `results/summary.md`.
+- `results/`: the raw runs and the summary of the last full run.
+
+## Limits
+
+- Few questions per cell (pilot size): differences of one or two answers are noise.
+- One run per model and task at temperature 0; no repeated sampling.
+- Only Asia and Alarm come from the classic repositories. Child, Insurance and Sachs would need a
+  download, which was left for a later run. The redrawn Asia is the memorization control for the
+  numbers, but not for the structure.
+- The `code` arm runs plain Python, not pgmpy: the model must write the inference itself, as it
+  would in a chat sandbox without extra packages.

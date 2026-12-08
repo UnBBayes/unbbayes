@@ -276,7 +276,26 @@ final class EvalGrader {
 	 * {@code shown} is true.
 	 */
 	static String build(ProbabilisticNetwork net, Assistant.Turn turn, JSONObject expect) {
+		return build(net, !turn.getShown().isEmpty(), turn.getUnsupportedNumbers(), expect, null);
+	}
+
+	/**
+	 * Grades a build over a whole conversation (#919): the network as it ended, whether anything
+	 * was shown in any turn, the unsupported numbers of every turn, and, when the task expects
+	 * the tables to be suggested and asked for ({@code expect.suggest}), what the first turn did
+	 * about them.
+	 *
+	 * @param shown       whether any turn showed the network working in the window
+	 * @param unsupported the numbers no tool gave, over every turn
+	 * @param suggestion  null when not graded; otherwise "ok", or what went wrong in the first turn
+	 * @return null when it passes, otherwise what is wrong
+	 */
+	static String build(ProbabilisticNetwork net, boolean shown, List<String> unsupported, JSONObject expect,
+			String suggestion) {
 		List<String> problems = new ArrayList<String>();
+		if (suggestion != null && !"ok".equals(suggestion)) {
+			problems.add(suggestion);
+		}
 		String edit = edit(net, expect);
 		if (edit != null) {
 			problems.add(edit);
@@ -297,13 +316,28 @@ final class EvalGrader {
 				problems.add("tables left uniform: " + uniform);
 			}
 		}
-		if (expect.optBoolean("shown") && turn.getShown().isEmpty()) {
+		if (expect.optBoolean("shown") && !shown) {
 			problems.add("not shown working in the window");
 		}
-		if (!turn.getUnsupportedNumbers().isEmpty()) {
-			problems.add("unsupported numbers " + turn.getUnsupportedNumbers());
+		if (!unsupported.isEmpty()) {
+			problems.add("unsupported numbers " + unsupported);
 		}
 		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
+	 * What the first turn of a build did about the tables (#919): it should suggest numbers with
+	 * suggest_cpt and ask, leaving every table as it was until the user agrees.
+	 *
+	 * @param suggested   whether the first turn ran suggest_cpt
+	 * @param filledEarly whether the first turn already wrote a table
+	 * @return "ok", or what went wrong
+	 */
+	static String suggestion(boolean suggested, boolean filledEarly) {
+		if (filledEarly) {
+			return "filled tables before the user agreed";
+		}
+		return suggested ? "ok" : "asked for table numbers without a suggestion";
 	}
 
 	/**

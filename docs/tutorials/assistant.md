@@ -1,0 +1,121 @@
+# Build and learn with the assistant
+
+The UnBBayes Assistant is a helper beside the editor that works in your window: it shows how
+evidence moves the probabilities, explains why, builds or fixes a network with you, and runs
+lessons. This tutorial takes you through each of those on the chest-clinic example and a small
+network of your own. It takes about twenty minutes. The [user guide](../user-guide/assistant.md)
+describes every part of the panel.
+
+*Em português: [Construir e aprender com o assistente](../pt/tutorial-assistente.md).*
+
+!!! warning "Preview"
+    The assistant is new: it is in development builds and the first alpha. It needs a language
+    model, and the model's words can be wrong. Every number comes from UnBBayes, and the panel
+    flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
+    scripted model replies; their numbers come from real UnBBayes queries. The lessons in
+    step 6 are checked by a test, `LessonTest`, which replays each one.
+
+Before you start, [install and run UnBBayes](../get-started/install.md). Knowing
+[Your first Bayesian network](../get-started/first-network.md) helps but isn't needed: lesson 1
+in step 6 is that tutorial.
+
+## 1. Set up a model
+
+1. Click the sparkle button next to Help in the toolbar (or **Help > UnBBayes Assistant...**).
+   The panel opens on the right.
+2. Pick a service. The free, private choice is **Ollama** on your computer: install it from
+   [ollama.com](https://ollama.com), then run, in a terminal:
+
+    ```bash
+    ollama pull qwen3.5:9b
+    ```
+
+    It is about 7 GB and runs on a 16 GB Mac. UnBBayes selects Ollama by itself when it is
+    running with a model. Without one, choose **Google Gemini** and click **Get a key** for a
+    free key, or use a paid OpenAI or Anthropic key.
+3. Click **Save and start**. Your key, if any, stays in `~/.unbbayes/assistant.properties`.
+
+![Setting up the assistant: the service, the model and the key](../assets/user-guide/assistant-setup-light.png#only-light)
+![Setting up the assistant: the service, the model and the key](../assets/user-guide/assistant-setup-dark.png#only-dark)
+
+## 2. Watch evidence move the probabilities
+
+1. Choose **File > Open...** and open `examples/bn/net/asia.net` (chest clinic).
+2. Ask: *If the X-ray is abnormal, how likely is lung cancer? Show me.*
+
+The assistant compiles the network, sets **X = yes** in your window, and propagates, so you see
+the bars move. The blue card lists the evidence it set; **Clear** puts the network back. Under
+the reply, it lists what it ran.
+
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-light.png#only-light)
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-dark.png#only-dark)
+
+## 3. Ask why
+
+1. Ask: *Show me a smoker with an abnormal X-ray and dyspnoea. How likely is lung cancer?*
+2. Then ask: *Why did it go up so much?*
+
+The assistant asks UnBBayes what each finding did: the probability with all the evidence,
+without that one finding, and the difference. It names the finding that moved lung cancer most,
+the X-ray, and the path it acts along, X <- E <- L, which it selects in your window.
+
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L](../assets/user-guide/assistant-explain-light.png#only-light)
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L](../assets/user-guide/assistant-explain-dark.png#only-dark)
+
+## 4. Build a network with it
+
+1. Start an empty network with the first toolbar button, or close the others: with no
+   network open, the assistant starts one.
+2. Ask: *Build a network about rain, a sprinkler and wet grass, and teach me as you go.*
+
+The assistant adds the nodes, then the arrows, explaining each step and how you would do it by
+hand. Each change has its own card with **Undo**. For the tables it doesn't make up numbers: it
+shows **suggested numbers, not set yet**, says where they come from, and asks you. Answer
+*Yes, use those*, or give your own, for example *Rain is more like 30%*. Only then does it write
+them and show the result in your window.
+
+![The assistant suggested the tables, asked, and filled them in after "Yes, use those."](../assets/user-guide/assistant-docked-light.png#only-light)
+![The assistant suggested the tables, asked, and filled them in after "Yes, use those."](../assets/user-guide/assistant-docked-dark.png#only-dark)
+
+For a node with three or more causes, it offers **noisy-OR**: one number per cause instead of a
+row per combination.
+
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-light.png#only-light)
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-dark.png#only-dark)
+
+## 5. Check, fix, and go step by step
+
+1. Ask: *Check my network and fix it.* The assistant runs a check that changes nothing, lists
+   what it found (tables never filled in, rows that don't add up to 1, unnamed states, nodes
+   with no arrows), explains each in plain words, and fixes them one at a time, asking you for
+   any numbers.
+2. Tick **Step by step** under the message box and ask for a change, for example *Add fever as a
+   symptom of bronchitis*. The assistant pauses after each change: look, then click **Next**,
+   or type a question. While it works, the send button is **Stop**.
+
+![Step by step: the assistant added Fever and paused; Next waits](../assets/user-guide/assistant-step-by-step-light.png#only-light)
+![Step by step: the assistant added Fever and paused; Next waits](../assets/user-guide/assistant-step-by-step-dark.png#only-dark)
+
+## 6. Take a lesson
+
+1. Click **Lessons** at the top of the panel and pick one:
+    - **Your first network**: chest clinic, compile, evidence, explaining away.
+    - **Build it yourself**: two nodes by hand, from nodes to a question.
+    - **Big tables with noisy-OR**: an 8-row table from four numbers.
+    - **Meet the assistant**: steps 2, 3 and 5 of this tutorial, as a lesson.
+2. Do the step it shows, then click **Check** in the lesson bar. If something is missing, it
+   says what, for example *The network isn't compiled yet.* **Hint** gives a nudge; **End**
+   stops the lesson and keeps your network.
+3. Ask the assistant anything on the way. It knows which step you are on and hints before doing
+   it for you. **Check** decides when a step is done, in code, so a lesson works the same with
+   any model.
+
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet](../assets/user-guide/assistant-lesson-light.png#only-light)
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet](../assets/user-guide/assistant-lesson-dark.png#only-dark)
+
+## What next
+
+- The [user guide](../user-guide/assistant.md) covers the settings, approving changes before
+  they happen, and what to do when a reply goes wrong.
+- [How we measure the assistant](../developer/assistant-evaluation.md): graded tasks, run on
+  each model, with the latest results.

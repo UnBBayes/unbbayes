@@ -224,14 +224,58 @@ public class NetworkSession {
 	 * tree and the undo history, which belonged to the old network.
 	 */
 	void replaceNetwork(ProbabilisticNetwork network, File file) {
+		switchNetwork(network, file);
+		undoManager.discardAllEdits();
+		group = null;
+		groupName = null;
+	}
+
+	/**
+	 * Puts {@code network} in place of the current one and forgets the evidence, default-table
+	 * marks and compiled tree, but keeps the undo history, so that a replacement that fails
+	 * can be taken back with {@link #restore(Saved)} (create_network, #881).
+	 */
+	void switchNetwork(ProbabilisticNetwork network, File file) {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
 		defaultTables.clear();
 		invalidate();
-		undoManager.discardAllEdits();
-		group = null;
-		groupName = null;
+	}
+
+	/** The network, file, evidence and default-table marks, as {@link #save()} took them. */
+	static final class Saved {
+		private final ProbabilisticNetwork network;
+		private final File file;
+		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Node> defaultTables;
+
+		private Saved(NetworkSession session) {
+			network = session.network;
+			file = session.file;
+			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			defaultTables = new ArrayList<Node>(session.defaultTables);
+		}
+	}
+
+	/** What {@link #switchNetwork} would forget, to put back with {@link #restore(Saved)}. */
+	Saved save() {
+		return new Saved(this);
+	}
+
+	/**
+	 * Puts back the network, file, evidence and default-table marks of {@code saved}, drops the
+	 * compiled tree and runs the refresh hook. The undo history is not touched.
+	 */
+	void restore(Saved saved) {
+		network = saved.network;
+		file = saved.file;
+		evidence.clear();
+		evidence.putAll(saved.evidence);
+		defaultTables.clear();
+		defaultTables.addAll(saved.defaultTables);
+		invalidate();
+		refresh();
 	}
 
 	/** Sets the file the network was saved to. */

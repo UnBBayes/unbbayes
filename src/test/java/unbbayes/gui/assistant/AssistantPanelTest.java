@@ -187,6 +187,26 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("Not from UnBBayes: 0.37"));
 	}
 
+	/**
+	 * A suggested table (suggest_cpt, #919) is drawn as a table the user can read, marked as not
+	 * set yet, instead of a "Ran" line; the network doesn't change.
+	 */
+	@Test
+	public void aSuggestedTableIsShownAsATable() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "suggest_cpt", "{'node': 'Flu', 'probabilities': [0.125, 0.875]}")
+				.text("Shall I use these, or would you give me your own?");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Help me fill in Flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Suggested numbers for Flu, not set yet"));
+		assertTrue(html, html.contains("12.5%"));
+		assertTrue(html, html.contains("87.5%"));
+		assertTrue(html, html.contains("<table class='md'"));
+		assertFalse(html, html.contains("Ran suggest_cpt"));
+		assertFalse(html, html.contains("Changed your network"));
+	}
+
 	/** Live mode (the default): the change happens at once and shows as a card with Undo (#702). */
 	@Test
 	public void changesHappenAtOnceWithAnUndoLink() throws Exception {
@@ -290,6 +310,60 @@ public class AssistantPanelTest {
 		settle(panel);
 		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));
 		assertTrue(panel.getConversationHtml().contains("About 49%."));
+	}
+
+	/**
+	 * Lessons (#914): the list links each lesson; a lesson opens a new network, posts its first
+	 * step and shows the lesson bar; Check says what is missing until the network has it, then
+	 * posts the next step; the model is told about the lesson; End hides the bar.
+	 */
+	@Test
+	public void aLessonRunsFromTheLessonBar() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.showLessons());
+		String html = panel.getConversationHtml();
+		for (unbbayes.assistant.Lesson lesson : unbbayes.assistant.Lesson.all()) {
+			assertTrue(lesson.getId(), html.contains(AssistantPanel.LINK + "lesson/" + lesson.getId()));
+		}
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/build-it"));
+		assertTrue("the lesson starts with a new network", editor.created);
+		assertTrue(panel.getConversationHtml().contains("Step 1 of 6"));
+		assertTrue(panel.getConversationHtml().contains("<b>Rain</b>"));
+		assertEquals(0, panel.getLessonForTest().getIndex());
+
+		SwingUtilities.invokeAndWait(() -> panel.checkLesson());
+		assertTrue(panel.getConversationHtml().contains("There is no node Rain yet."));
+		assertEquals("not done: the step stays", 0, panel.getLessonForTest().getIndex());
+
+		SwingUtilities.invokeAndWait(() -> panel.lessonHint());
+		assertTrue(panel.getConversationHtml().contains("C1 or similar"));
+
+		run("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		SwingUtilities.invokeAndWait(() -> panel.checkLesson());
+		assertEquals(1, panel.getLessonForTest().getIndex());
+		assertTrue(panel.getConversationHtml().contains("Step 2 of 6"));
+
+		// a question during the lesson: the model hears which step the user is on
+		model.text("Click the node tool, then below Rain.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How do I add it?"));
+		settle(panel);
+		JSONObject request = new JSONObject(model.bodies.get(model.bodies.size() - 1));
+		String system = request.getJSONArray("messages").getJSONObject(0).getString("content");
+		assertTrue(system, system.contains("A lesson is in progress") && system.contains("step 2 of 6"));
+
+		SwingUtilities.invokeAndWait(() -> panel.endLesson());
+		assertEquals(null, panel.getLessonForTest());
+	}
+
+	/** A lesson whose network cannot be opened says so and doesn't start. */
+	@Test
+	public void aLessonThatCannotOpenItsNetworkDoesNotStart() throws Exception {
+		AssistantPanel panel = emptyPanel(new EmptyEditor(false));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network"));
+		assertEquals(null, panel.getLessonForTest());
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/no-such-lesson"));
+		assertEquals(null, panel.getLessonForTest());
 	}
 
 	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */

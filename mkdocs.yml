@@ -126,6 +126,7 @@ nav:
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
+          - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -162,6 +163,7 @@ nav:
       - A first MEBN query with the API: tutorials/mebn-api.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
+      - Build and learn with the assistant: tutorials/assistant.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
@@ -199,6 +201,9 @@ nav:
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
       - Assistant evaluation: developer/assistant-evaluation.md
+      - Assistant lessons: developer/assistant-lessons.md
+      - Learning benchmark: developer/learning-benchmark.md
+      - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
@@ -213,6 +218,9 @@ nav:
   - Design:
       - Overview: design/index.md
       - Strategy: design/strategy.md
+      - MCP server: design/mcp-server.md
+      - MCP server prior work: design/mcp-server-prior-work.md
+      - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
       - Web editor look and gaps: design/web-editor-ux.md

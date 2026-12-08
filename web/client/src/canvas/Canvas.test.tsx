@@ -96,6 +96,51 @@ describe('Canvas', () => {
     expect(screen.getByTestId('node-Node1')).toBeTruthy();
   });
 
+  it('places a node with the chance tool on one click, then goes back to select (#898)', () => {
+    const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const pane = container.querySelector('.react-flow__pane')!;
+
+    fireEvent.click(pane, { clientX: 300, clientY: 200 });
+    expect(socket.ops()).toHaveLength(0);
+
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+    fireEvent.click(chance);
+    expect(chance.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(pane, { clientX: 300, clientY: 200 });
+    expect(socket.ops()[0]).toMatchObject({ action: 'add_node', args: { name: 'Node1' } });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Select (V)' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('picks the chance tool with N and drops it with Escape, but not while typing', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps the chance tool off without a network or a connection', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+
+    join();
+    act(() => store.close());
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+    expect(socket.ops()).toHaveLength(0);
+  });
+
   it('names and fills new nodes in Portuguese', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('pt')} />);
     join();
@@ -268,6 +313,36 @@ describe('Canvas', () => {
     expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
   });
 
+  it('draws an observed node as the desktop does: green ring and check, bars on the ramp (#899)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const rain = screen.getByTestId('node-Rain');
+    expect(rain.className).toContain('kind-chance');
+    expect(rain.querySelector('.belief-check')).toBeNull();
+    // the fill carries its probability for the azul→verde ramp
+    expect((rain.querySelector('.belief-fill') as HTMLElement).style.getPropertyValue('--p')).toBe('0.2');
+
+    fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+    expect(screen.getByTestId('node-Rain').className).toContain('observed');
+    expect(screen.getByTestId('node-Rain').querySelector('.belief-check')).toBeTruthy();
+  });
+
+  it('switches to the compact view without beliefs and keeps the choice (#899)', () => {
+    localStorage.removeItem('unbbayes.nodeView');
+    const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    expect(screen.getByTestId('node-Rain').className).toContain('compact');
+    expect(screen.getByTestId('node-Rain').textContent).not.toContain('20.0%');
+    expect(localStorage.getItem('unbbayes.nodeView')).toBe('compact');
+    unmount();
+
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Beliefs' }));
+    localStorage.removeItem('unbbayes.nodeView');
+  });
+
   it('rolls back refused evidence and says why', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
@@ -320,9 +395,11 @@ describe('Canvas', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
 
-    const net = screen.getByRole('link', { name: 'Export .net' });
+    // the links are in the top bar's Export menu (#898)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Export' }), { key: 'Enter' });
+    const net = screen.getByRole('menuitem', { name: 'Export .net' });
     expect(net.getAttribute('href')).toBe('/api/networks/n1/export?format=net');
     expect(net.hasAttribute('download')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+    expect(screen.getByRole('menuitem', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
   });
 });

@@ -166,6 +166,56 @@ public class CoreGuiDependencyAllowListTest {
 	}
 
 	/**
+	 * Packages that must run without a window (issues #486, #488, #528, #655): the action layer,
+	 * the assistant engine and the undo backend. Unlike the core above, they have no allow-list:
+	 * any GUI reference fails, except two that hold no component and load headless: the
+	 * standard undo manager ({@code javax.swing.undo}) and plain geometry ({@code java.awt.geom},
+	 * which {@link Node#getPosition()} returns).
+	 */
+	static final String[] HEADLESS_PACKAGES = {"unbbayes/actions/", "unbbayes/assistant/", "unbbayes/prs/undo/"};
+
+	/** True if a headless package may reference {@code className}: not GUI, the undo manager or geometry. */
+	static boolean allowedInHeadless(String className) {
+		return !isGui(className) || className.startsWith("javax.swing.undo.") || className.startsWith("java.awt.geom.");
+	}
+
+	/** The action layer, the assistant engine and the undo backend reference no GUI class. */
+	@Test
+	public void testHeadlessPackagesHaveNoGuiReferences() throws Exception {
+		File root = ClassFileDependencies.classpathRootOf(Node.class);
+		Set<String> found = new TreeSet<String>();
+		int classes = 0;
+		for (String prefix : HEADLESS_PACKAGES) {
+			List<Object[]> classFiles = ClassFileDependencies.readClassFiles(root, prefix);
+			assertTrue("No classes found under " + prefix, !classFiles.isEmpty());
+			classes += classFiles.size();
+			for (Object[] classFile : classFiles) {
+				String path = (String) classFile[0];
+				String source = topLevel(path.substring(0, path.length() - ".class".length()).replace('/', '.'));
+				for (String target : ClassFileDependencies.referencedClasses((byte[]) classFile[1])) {
+					if (!allowedInHeadless(target)) {
+						found.add(source + " -> " + topLevel(target));
+					}
+				}
+			}
+		}
+		assertTrue(found.size() + " GUI references in headless packages (" + classes + " classes read): " + found,
+				found.isEmpty());
+	}
+
+	/** The headless rule allows the undo manager and geometry, nothing else from Swing or AWT. */
+	@Test
+	public void testAllowedInHeadless() {
+		assertTrue(allowedInHeadless("javax.swing.undo.UndoManager"));
+		assertTrue(allowedInHeadless("unbbayes.prs.Node"));
+		assertTrue(!allowedInHeadless("javax.swing.JPanel"));
+		assertTrue(!allowedInHeadless("javax.swing.event.UndoableEditListener"));
+		assertTrue(allowedInHeadless("java.awt.geom.Point2D"));
+		assertTrue(!allowedInHeadless("java.awt.Color"));
+		assertTrue(!allowedInHeadless("unbbayes.gui.GraphPane"));
+	}
+
+	/**
 	 * Sanity check of the bytecode reader: a class known to use AWT and Swing is detected,
 	 * and a string literal naming a GUI package is not counted as a reference.
 	 */
