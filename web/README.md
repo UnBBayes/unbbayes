@@ -30,6 +30,25 @@ mvn -B -Pclient package             # builds the editor into the jar; downloads 
 java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
+### Storage
+
+By default the op log and snapshots live in memory, so no database is needed and a restart
+forgets every network. With the `postgres` profile they go to PostgreSQL (design D7): an op is
+acknowledged only after its insert commits, and a restart loses nothing. Flyway creates the
+schema (`server/src/main/resources/db/migration`).
+
+```sh
+docker run -d --name unbbayes-db -p 5432:5432 -e POSTGRES_DB=unbbayes \
+  -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=unbbayes postgres:17-alpine
+SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
+  mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
+the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
+
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. It does not build or test
 `web/client` yet: adding Node to that workflow waits for Rommel's go (#764).
