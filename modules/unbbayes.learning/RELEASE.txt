@@ -12,6 +12,7 @@ Number	Request ID	Summary
 8	829		BIC, AIC, BDeu and K2 scores behind one decomposable score interface with a per-family cache.
 9	829		Tabu search, and hill climbing with random restarts and perturbation, under the arc constraints and order of #737.
 10	378		PC-stable structure learning with G-squared or chi-squared tests; returns the equivalence class (CPDAG) or a DAG.
+11	830		Greedy equivalence search (GES) over equivalence classes with any decomposable score and the arc constraints of #737; returns the CPDAG or a DAG.
 12	832		MMHC (max-min hill climbing): a max-min parents-and-children skeleton from G-squared tests, then hill climbing or tabu search limited to it.
 
 BUG LIST

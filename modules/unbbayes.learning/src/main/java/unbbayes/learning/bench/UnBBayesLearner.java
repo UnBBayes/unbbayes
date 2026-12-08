@@ -62,6 +62,19 @@ public class UnBBayesLearner implements StructureLearner {
 		return new UnBBayesLearner("UnBBayes Tabu (BDeu 10)", new String[] { "Scoring", "Tabu", "BDEU:10", "" }, false);
 	}
 
+	/**
+	 * Greedy equivalence search (#830) with BDeu, equivalent sample size 10. The equivalence class is
+	 * returned with undirected edges as pairs of opposite arcs.
+	 */
+	public static UnBBayesLearner gesBdeu() {
+		return new UnBBayesLearner("UnBBayes GES (BDeu 10)", new String[] { "Scoring", "GES", "BDEU:10", "" }, false);
+	}
+
+	/** Greedy equivalence search (#830) with BIC in natural logarithms, as pgmpy's and causal-learn's GES. */
+	public static UnBBayesLearner gesBic() {
+		return new UnBBayesLearner("UnBBayes GES (BIC)", new String[] { "Scoring", "GES", "BIC", "" }, false);
+	}
+
 	/** Tabu search (#829) with BIC in natural logarithms, as bnlearn's {@code tabu} with {@code score = "bic"}. */
 	public static UnBBayesLearner tabuBic() {
 		return new UnBBayesLearner("UnBBayes Tabu (BIC)", new String[] { "Scoring", "Tabu", "BIC", "" }, false);

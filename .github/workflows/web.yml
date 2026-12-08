@@ -6,12 +6,14 @@ on:
   push:
     paths:
       - 'web/**'
+      - 'examples/bn/**'
       - 'src/main/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
   pull_request:
     paths:
       - 'web/**'
+      - 'examples/bn/**'
       - 'src/main/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'

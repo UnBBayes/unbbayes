@@ -81,8 +81,9 @@ The next dialog sets how the structure is learned.
 - **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
   best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
   order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
-  better network. *MMHC* first finds which variables are linked at all with independence tests, then hill
-  climbs only among those links (see [MMHC](#mmhc) below).
+  better network. *GES* and *GES_DAG* search over equivalence classes instead of networks (see
+  [GES](#ges) below). *MMHC* first finds which variables are linked at all with independence tests, then
+  hill climbs only among those links (see [MMHC](#mmhc) below).
 - **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
   complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
   less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
@@ -173,6 +174,19 @@ compiling. *PC-stable-DAG* orients those arcs for you, picking one network of th
 depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
 tuberculosis changes "either", only a little.
+
+## GES
+
+*GES* (greedy equivalence search, paradigm *Scoring*) adds arcs while the score rises, then removes them
+while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
+equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
+direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
+choose *GES_DAG*, which picks one network of the class. Use a score that gives equivalent networks the same
+score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
+after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
+required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
+class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
+in a fraction of a second.
 
 ## MMHC
 

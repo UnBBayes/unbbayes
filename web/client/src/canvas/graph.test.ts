@@ -150,6 +150,14 @@ describe('evidence', () => {
     expect(evidenceOp(garden, 'Rain', 'no')).toEqual({ action: 'set_evidence', args: { evidence: { Rain: 'no' } } });
   });
 
+  it('rules a state out with Alt-click, over any other finding, and clears it the second time (#900)', () => {
+    expect(evidenceOp(garden, 'Rain', 'no', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'no' } } } });
+    expect(evidenceOp(garden, 'Rain', 'yes', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'yes' } } } });
+    const ruled = { ...garden, evidence: { Rain: { not: 'yes' } } };
+    expect(evidenceOp(ruled, 'Rain', 'yes', true)).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+    expect(evidenceOp(ruled, 'Rain', 'no', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'no' } } } });
+  });
+
   it('clears the node when its observed state is clicked again', () => {
     expect(evidenceOp(garden, 'Rain', 'yes')).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
   });

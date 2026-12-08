@@ -309,6 +309,42 @@ public class Pdag {
 		return best;
 	}
 
+	/**
+	 * The CPDAG of this graph's Markov equivalence class (Meek 1995; Chickering 1995): the skeleton,
+	 * the v-structures as arcs, and the arcs Meek's rules R1 to R3 then force. A fully directed graph
+	 * must be acyclic; otherwise the graph is first extended with {@link #toDag()}. Greedy
+	 * equivalence search (#830) calls this after every step to keep its state a CPDAG.
+	 *
+	 * @return a new graph; this one is not changed
+	 */
+	public Pdag toCpdag() {
+		Pdag dag = isFullyDirected() ? this : toDag().getDag();
+		Pdag cpdag = new Pdag(names);
+		int n = size();
+		for (int i = 0; i < n; i++) {
+			for (int j = i + 1; j < n; j++) {
+				if (dag.adjacent[i][j]) {
+					cpdag.addUndirected(i, j);
+				}
+			}
+		}
+		for (int child = 0; child < n; child++) {
+			for (int a = 0; a < n; a++) {
+				if (!dag.isDirected(a, child)) {
+					continue;
+				}
+				for (int b = a + 1; b < n; b++) {
+					if (dag.isDirected(b, child) && !dag.adjacent[a][b]) {
+						cpdag.addDirected(a, child);
+						cpdag.addDirected(b, child);
+					}
+				}
+			}
+		}
+		PCStable.applyMeekRules(cpdag);
+		return cpdag;
+	}
+
 	/** @return the variable indices, ordered by name */
 	Integer[] sortedByName() {
 		Integer[] order = new Integer[size()];

@@ -16,15 +16,15 @@ import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 
 /**
  * A network from {@code examples/bn/net}, its true structure, and data sampled from it with a fixed
- * seed. Test helper for the constraint-based learners.
+ * seed. Test helper for the structure learners (PC-stable, GES).
  */
-final class SampledNetwork {
+public final class SampledNetwork {
 
-	final List<String> names = new ArrayList<String>();
-	final int[] arities;
+	public final List<String> names = new ArrayList<String>();
+	public final int[] arities;
 	/** parents[i]: indices of the true parents of variable i */
-	final List<Set<Integer>> parents = new ArrayList<Set<Integer>>();
-	final ProbabilisticNetwork net;
+	public final List<Set<Integer>> parents = new ArrayList<Set<Integer>>();
+	public final ProbabilisticNetwork net;
 
 	private SampledNetwork(ProbabilisticNetwork net) {
 		this.net = net;
@@ -44,14 +44,14 @@ final class SampledNetwork {
 	}
 
 	/** Loads {@code examples/bn/net/<file>} (tests run in the module directory). */
-	static SampledNetwork load(String file) throws Exception {
+	public static SampledNetwork load(String file) throws Exception {
 		File path = new File("../../examples/bn/net/" + file);
 		assertTrue("missing " + path.getAbsolutePath(), path.isFile());
 		return new SampledNetwork((ProbabilisticNetwork) new NetIO().load(path));
 	}
 
 	/** @return {@code rows} rows sampled with {@code seed}; column i is {@code names.get(i)} */
-	int[][] sample(int rows, long seed) {
+	public int[][] sample(int rows, long seed) {
 		MatrixMonteCarloSampling sampler = new MatrixMonteCarloSampling();
 		sampler.setRandom(new Random(seed));
 		sampler.start(net, rows, Long.MAX_VALUE);
@@ -68,7 +68,7 @@ final class SampledNetwork {
 	}
 
 	/** @return the true DAG as a {@link Pdag} with every edge directed */
-	Pdag trueDag() {
+	public Pdag trueDag() {
 		Pdag dag = new Pdag(names);
 		for (int child = 0; child < names.size(); child++) {
 			for (int parent : parents.get(child)) {

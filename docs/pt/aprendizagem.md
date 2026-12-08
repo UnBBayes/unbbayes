@@ -89,7 +89,8 @@ A janela seguinte define como a estrutura é aprendida.
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
   melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
   apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
-  para, aceitando alguns passos piores para achar uma rede melhor. O *MMHC* primeiro descobre, com testes
+  para, aceitando alguns passos piores para achar uma rede melhor. O *GES* e o *GES_DAG* procuram entre
+  classes de equivalência em vez de redes (veja [GES](#ges) abaixo). O *MMHC* primeiro descobre, com testes
   de independência, quais variáveis estão ligadas, e depois faz o hill climbing só entre essas ligações
   (veja [MMHC](#mmhc) abaixo).
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
@@ -184,6 +185,19 @@ você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos 
 classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
 neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
 à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
+
+## GES
+
+O *GES* (busca gulosa por equivalência, paradigma *Scoring*) acrescenta arcos enquanto a pontuação sobe e
+depois os remove enquanto a pontuação sobe, mas anda entre *classes de equivalência*, os conjuntos de redes
+que se ajustam igualmente bem a quaisquer dados, em vez de entre redes isoladas. Como o PC-stable, ele
+devolve a classe: um arco cuja direção os dados não decidem aparece sem direção, e você deve orientá-lo antes
+de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. Use uma pontuação que dê a mesma
+pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parameter**
+pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
+e os arcos obrigatórios e proibidos do botão **Relations** são mantidos. Em dados amostrados da rede Ásia, o
+GES com BIC acha a classe verdadeira a partir de cerca de 50.000 linhas; na rede Alarm, de 37 variáveis, ele
+acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.
 
 ## MMHC
 
