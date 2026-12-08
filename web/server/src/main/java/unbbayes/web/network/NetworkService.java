@@ -15,9 +15,11 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -53,7 +55,10 @@ import unbbayes.web.CoreSetup;
  * <li>an edit resent with the same author and client op id returns its first answer;</li>
  * <li>a full queue answers {@link OpResult.Status#BUSY busy}.</li>
  * </ul>
- * A network that is not open is loaded on its first op by replaying its log on a new session.
+ * A network that is not open is loaded on its first op: its latest {@link Snapshot}, if any,
+ * then the ops logged after it (issue #746). Every {@code snapshotEvery} versions the service
+ * takes a new snapshot, after the op is committed; a snapshot that cannot be taken or loaded only
+ * costs time, since the whole log is always kept.
  * REST, WebSocket and MCP (issue #715, slices 4, 5 and 7) all call this class.
  */
 @Service
@@ -96,9 +101,13 @@ public class NetworkService {
 
 	private final OpLog oplog;
 	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
+	private final SnapshotStore snapshots;
+	private final NetworkSnapshots codec;
+	private final int snapshotEvery;
 	private final ActionRegistry actions = ActionRegistry.standard();
 	private final int queueCapacity;
 	private final FileAccess noFiles;
+	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 
@@ -139,17 +148,39 @@ public class NetworkService {
 	}
 
 	/**
+	 * A service that takes no snapshots: networks load from their whole log.
+	 *
 	 * @param log           where accepted ops go
 	 * @param coreSetup     taken so the static buffers are off before any network runs
 	 * @param queueCapacity how many ops may wait for each network before it answers busy
 	 */
+	public NetworkService(OpLog log, CoreSetup coreSetup, int queueCapacity) {
+		this(log, new InMemorySnapshotStore(), coreSetup, queueCapacity, 0);
+	}
+
+	/**
+	 * @param log           where accepted ops go
+	 * @param snapshots     where snapshots go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
+	 */
 	@Autowired
-	public NetworkService(OpLog log, CoreSetup coreSetup,
-			@Value("${unbbayes.web.queue-capacity:64}") int queueCapacity) {
+	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup,
+			@Value("${unbbayes.web.queue-capacity:64}") int queueCapacity,
+			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery) {
 		if (queueCapacity < 1) {
 			throw new IllegalArgumentException("queueCapacity must be at least 1");
 		}
+		if (snapshotEvery < 0) {
+			throw new IllegalArgumentException("snapshotEvery must be 0 (never) or more");
+		}
 		this.oplog = log;
+		this.snapshots = snapshots;
+		// its own full registry: snapshots go through open_network, which the service refuses as an op
+		// and may leave out of its own registry (#749)
+		this.codec = new NetworkSnapshots(ActionRegistry.standard());
+		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
 	}
@@ -296,6 +327,35 @@ public class NetworkService {
 		return oplog.latestVersion(networkId);
 	}
 
+	/** True if a network with this id was created. */
+	public boolean exists(String networkId) {
+		return networkId != null && oplog.exists(networkId);
+	}
+
+	/**
+	 * Adds a listener told of every accepted, logged op, whichever API sent it. It runs on the
+	 * network's executor right after the op is committed, so a network's ops reach it one at a
+	 * time and in version order. It must return quickly and never block; an exception it
+	 * throws is logged and ignored.
+	 */
+	public void addListener(Consumer<OpRecord> listener) {
+		listeners.add(listener);
+	}
+
+	/**
+	 * Runs {@code work} on the network's executor, between two ops, with the network's current
+	 * version. Nothing is accepted on the network while it runs, so work that reads the log up
+	 * to that version and then starts listening misses no op and sees none twice. It must be
+	 * quick and never block. Busy, unknown and closing networks come back as the {@link OpResult}
+	 * of a rejected or busy op; otherwise an accepted, unlogged result with the version.
+	 */
+	public CompletableFuture<OpResult> atCurrentVersion(String networkId, java.util.function.LongConsumer work) {
+		return onExecutor(networkId, null, net -> {
+			work.accept(net.version);
+			return OpResult.accepted(net.id, net.version, null, false, null);
+		});
+	}
+
 	/** True if the network is open (loaded in memory). */
 	public boolean isOpen(String networkId) {
 		return open.containsKey(networkId);
@@ -425,10 +485,34 @@ public class NetworkService {
 		}
 	}
 
-	/** A new session with the log's ops up to {@code version} applied. */
+	/**
+	 * A new session at {@code version}: the latest snapshot not above it, then the logged ops up to
+	 * it. If the snapshot cannot be loaded, the whole log is replayed instead.
+	 */
 	private NetworkSession replay(String networkId, long version) throws LoadException {
-		NetworkSession session = newSession();
-		for (OpRecord record : oplog.read(networkId, 0)) {
+		Optional<Snapshot> snapshot = Optional.empty();
+		try {
+			snapshot = snapshots.latestAtOrBefore(networkId, version)
+					.filter(s -> NetworkSnapshots.FORMAT.equals(s.format()));
+		} catch (RuntimeException e) {
+			log.warn("network {}: cannot read its snapshots, replaying its whole log: {}", networkId, e.getMessage());
+		}
+		if (snapshot.isPresent()) {
+			try {
+				NetworkSession session = codec.decode(snapshot.get().content(), newSession());
+				return replay(networkId, session, snapshot.get().version(), version);
+			} catch (NetworkSnapshots.SnapshotException | LoadException e) {
+				log.warn("network {}: snapshot at version {} did not load, replaying its whole log: {}", networkId,
+						snapshot.get().version(), e.getMessage());
+			}
+		}
+		return replay(networkId, newSession(), 0, version);
+	}
+
+	/** Applies the logged ops after {@code from} and up to {@code version} to {@code session}. */
+	private NetworkSession replay(String networkId, NetworkSession session, long from, long version)
+			throws LoadException {
+		for (OpRecord record : oplog.read(networkId, from)) {
 			if (record.version() > version) {
 				break;
 			}
@@ -527,7 +611,51 @@ public class NetworkService {
 					"the op could not be saved, so it was not applied", "Send the op again.");
 		}
 		net.version = version;
+		for (Consumer<OpRecord> listener : listeners) {
+			try {
+				listener.accept(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: a listener failed on op {}", net.id, version, e);
+			}
+		}
+		if (snapshotEvery > 0 && version % snapshotEvery == 0) {
+			takeSnapshot(net);
+		}
 		return OpResult.accepted(net.id, version, clientOpId, true, resultJson);
+	}
+
+	/**
+	 * Stores a snapshot of the open network at its current version. It runs after the op is
+	 * committed, so a failure here is only logged: the op stands, and loads replay more ops.
+	 */
+	private void takeSnapshot(OpenNetwork net) {
+		try {
+			String content = codec.encode(net.session, this::newSession);
+			if (content == null) {
+				log.info("network {}: version {} does not survive a snapshot; it loads from its log", net.id,
+						net.version);
+				return;
+			}
+			snapshots.save(new Snapshot(net.id, net.version, NetworkSnapshots.FORMAT, content, Instant.now()));
+		} catch (IOException | RuntimeException e) {
+			log.warn("network {}: no snapshot at version {}: {}", net.id, net.version, e.getMessage());
+		}
+	}
+
+	/** For tests: takes a snapshot of the network now, on its executor. */
+	CompletableFuture<Void> snapshotNow(String networkId) {
+		OpenNetwork net = open.get(networkId);
+		if (net == null) {
+			throw new IllegalArgumentException("network " + networkId + " is not open");
+		}
+		return CompletableFuture.runAsync(() -> {
+			try {
+				ensureLoaded(net);
+			} catch (LoadException e) {
+				throw new IllegalStateException(e.getMessage());
+			}
+			takeSnapshot(net);
+		}, net.executor);
 	}
 
 	/** The refused action that {@code op} would run, at the top or inside a batch; null if none. */

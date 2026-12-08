@@ -20,6 +20,11 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|xml` | download it; `X-Network-Version` says which version |
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+    (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
+    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
+    server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
 ## Build and run
 
@@ -30,7 +35,41 @@ mvn -B test                         # the service's tests
 mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
 ```
 
+### Storage
+
+By default the op log and snapshots live in memory, so no database is needed and a restart
+forgets every network. With the `postgres` profile they go to PostgreSQL (design D7): an op is
+acknowledged only after its insert commits, and a restart loses nothing. Flyway creates the
+schema (`server/src/main/resources/db/migration`).
+
+```sh
+docker run -d --name unbbayes-db -p 5432:5432 -e POSTGRES_DB=unbbayes \
+  -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=unbbayes postgres:17-alpine
+SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
+  mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
+the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
+
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself.
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
 
 The licence of `web/` is not decided yet (see the design's open questions).
