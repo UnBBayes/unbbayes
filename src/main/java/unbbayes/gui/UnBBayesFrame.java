@@ -1873,6 +1873,11 @@ public class UnBBayesFrame extends JFrame {
 		jtbWindow.add(tile);
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
+		// the assistant, beside help, so it is easy to find (issue #711); like its menu item, only
+		// where the assistant is offered (development builds, or -Dunbbayes.assistant=true; #682)
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			jtbHelp.add(unbbayes.gui.assistant.AssistantWindow.toolbarButton(this));
+		}
 
 		// add the tool bars to the topPanel
 		topPanel.add(jtbNew);

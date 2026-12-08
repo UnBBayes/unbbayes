@@ -399,6 +399,18 @@
 			<artifactId>flatlaf-extras</artifactId>
 			<version>3.8</version>
 		</dependency>
+		<!-- Markdown (with tables) in the assistant's answers (issue #702). BSD-2-Clause.
+		     0.21.0 is the last release built for Java 8; later ones need Java 11. -->
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark</artifactId>
+			<version>0.21.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark-ext-gfm-tables</artifactId>
+			<version>0.21.0</version>
+		</dependency>
 
 
 		
