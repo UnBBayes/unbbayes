@@ -91,6 +91,25 @@ export interface Messages {
   hideLeftPanel: string;
   softEvidence: string;
   clearEvidence: string;
+  /** Soft (likelihood) evidence dialog (#906). */
+  softEvidenceOpen: string;
+  softEvidenceFor: (node: string) => string;
+  softEvidenceTitle: (node: string) => string;
+  softEvidenceHint: string;
+  stateHeading: string;
+  weightHeading: string;
+  shareHeading: string;
+  weightLabel: (node: string, state: string) => string;
+  weightsInvalid: string;
+  weightsAllZero: string;
+  applyEvidence: string;
+  clearNodeEvidence: string;
+  cancel: string;
+  evidenceHeading: string;
+  findingNone: string;
+  findingObserved: (state: string) => string;
+  findingRuledOut: (state: string) => string;
+  findingSoft: (weights: string) => string;
   undo: string;
   redo: string;
   undoHint: string;
@@ -101,6 +120,8 @@ export interface Messages {
   undoReset: string;
   updating: string;
   probabilityOfEvidence: (p: number) => string;
+  /** The same number when some evidence is soft: the weights' scale makes it a likelihood (#906). */
+  likelihoodOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
   /** New network, open a file, export (#800). */
   newNetwork: string;
@@ -263,6 +284,24 @@ const messages: Record<Locale, Messages> = {
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
     clearEvidence: 'Clear evidence',
+    softEvidenceOpen: 'Soft evidence…',
+    softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
+    softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
+    softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    stateHeading: 'State',
+    weightHeading: 'Weight',
+    shareHeading: 'Share',
+    weightLabel: (node: string, state: string) => `Weight of ${node} = ${state}`,
+    weightsInvalid: 'Each weight must be a number of 0 or more.',
+    weightsAllZero: 'At least one weight must be more than 0.',
+    applyEvidence: 'Apply',
+    clearNodeEvidence: 'Clear',
+    cancel: 'Cancel',
+    evidenceHeading: 'Evidence',
+    findingNone: 'No evidence on this node.',
+    findingObserved: (state: string) => `Observed: ${state}`,
+    findingRuledOut: (state: string) => `Ruled out: ${state}`,
+    findingSoft: (weights: string) => `Soft evidence (${weights})`,
     undo: 'Undo',
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
@@ -271,6 +310,7 @@ const messages: Record<Locale, Messages> = {
     undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
+    likelihoodOfEvidence: (p: number) => `Likelihood of the evidence = ${formatProbability(p, 'en')}`,
     beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
     newNetwork: 'New network',
     newNetworkName: 'Untitled',
@@ -405,6 +445,24 @@ const messages: Record<Locale, Messages> = {
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
     clearEvidence: 'Limpar evidências',
+    softEvidenceOpen: 'Evidência suave…',
+    softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
+    softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
+    softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    stateHeading: 'Estado',
+    weightHeading: 'Peso',
+    shareHeading: 'Proporção',
+    weightLabel: (node: string, state: string) => `Peso de ${node} = ${state}`,
+    weightsInvalid: 'Cada peso deve ser um número maior ou igual a 0.',
+    weightsAllZero: 'Pelo menos um peso deve ser maior que 0.',
+    applyEvidence: 'Aplicar',
+    clearNodeEvidence: 'Limpar',
+    cancel: 'Cancelar',
+    evidenceHeading: 'Evidência',
+    findingNone: 'Nenhuma evidência neste nó.',
+    findingObserved: (state: string) => `Observado: ${state}`,
+    findingRuledOut: (state: string) => `Descartado: ${state}`,
+    findingSoft: (weights: string) => `Evidência suave (${weights})`,
     undo: 'Desfazer',
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
@@ -413,6 +471,7 @@ const messages: Record<Locale, Messages> = {
     undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
+    likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
     newNetwork: 'Nova rede',
     newNetworkName: 'Sem título',
