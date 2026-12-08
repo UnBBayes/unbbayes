@@ -126,14 +126,46 @@ public class ScoresTest {
 	// ---------------------------------------------------------------- missing values and weights
 
 	@Test
-	public void rowsWithAMissingFamilyValueAreLeftOut() {
+	public void rowsWithAMissingValueAreLeftOutOnce() {
 		int[][] rows = { { 0, 0 }, { -1, 1 }, { 1, -1 }, { 1, 1 } };
-		DiscreteData data = new DiscreteData(new String[] { "X", "Y" }, new int[] { 2, 2 }, rows, null);
+		DiscreteData data = DiscreteData.withCounts(new String[] { "X", "Y" }, new int[] { 2, 2 }, rows,
+				new int[] { 1, 5, 7, 2 });
+		assertEquals(2, data.getRowCount());
+		assertEquals(2, data.getDroppedRowCount());
+		// every family is counted on the same two complete rows, (0,0) once and (1,1) twice
 		double[][] x = data.counts(X, NONE);
 		assertEquals(1, x[0][0], 0);
 		assertEquals(2, x[0][1], 0);
+		double[][] y = data.counts(Y, NONE);
+		assertEquals(1, y[0][0], 0);
+		assertEquals(2, y[0][1], 0);
 		double[][] yGivenX = data.counts(Y, new int[] { X });
-		assertEquals(2, yGivenX[0][0] + yGivenX[0][1] + yGivenX[1][0] + yGivenX[1][1], 0);
+		assertEquals(1, yGivenX[0][0], 0);
+		assertEquals(2, yGivenX[1][1], 0);
+		assertEquals(3, yGivenX[0][0] + yGivenX[0][1] + yGivenX[1][0] + yGivenX[1][1], 0);
+	}
+
+	/**
+	 * The review's example (#836): Y uniform over 1,000 rows, Z independent of Y and missing in half
+	 * of them. Counting each family on its own available rows scored Y | Z about 344 above Y alone, so
+	 * a search added Z -> Y. On the complete rows, a useless parent must lower every score.
+	 */
+	@Test
+	public void anOftenMissingParentDoesNotLookUseful() {
+		int[][] rows = new int[1000][];
+		for (int r = 0; r < rows.length; r++) {
+			int y = r % 2;
+			int z = (r / 4) % 2; // independent of y, balanced
+			rows[r] = new int[] { y, r % 4 < 2 ? z : DiscreteData.MISSING };
+		}
+		DiscreteData data = new DiscreteData(new String[] { "Y", "Z" }, new int[] { 2, 2 }, rows, null);
+		assertEquals(500, data.getDroppedRowCount());
+		for (String name : Scores.NAMES) {
+			DecomposableScore score = new DataScore(data, Scores.parse(name));
+			double alone = score.familyScore(0, NONE);
+			double withZ = score.familyScore(0, new int[] { 1 });
+			assertTrue(name + ": " + withZ + " vs " + alone, withZ < alone);
+		}
 	}
 
 	@Test
@@ -155,6 +187,12 @@ public class ScoresTest {
 			fail("state 2 of a binary variable");
 		} catch (IllegalArgumentException expected) {
 			assertTrue(expected.getMessage(), expected.getMessage().contains("X"));
+		}
+		try {
+			new DiscreteData(new String[] { "X" }, new int[] { 2 }, new int[][] { { -2 } }, null);
+			fail("-2 is neither a state nor the missing value");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("-2"));
 		}
 	}
 

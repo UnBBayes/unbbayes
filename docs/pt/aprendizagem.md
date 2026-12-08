@@ -92,7 +92,10 @@ A janela seguinte define como a estrutura é aprendida.
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
   penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
   *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
-  redes equivalentes, e *K2* é o GH em logaritmos naturais.
+  redes equivalentes, e *K2* é o GH em logaritmos naturais. O algoritmo K2 só mantém um pai se ele aumenta
+  a pontuação em mais de 10 elevado ao seu parâmetro (1 por padrão). As pontuações em logaritmos naturais
+  valem 2,3 vezes as de base 10, então o mesmo limiar é mais fácil de passar e o K2 pode manter mais arcos
+  com elas do que com o MDL ou o GH.
 - **Ordenation** (a lista à esquerda, a ordem das variáveis): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Up** (subir) ou **Down** (descer) para movê-la.
   **Relations** permite exigir arcos.

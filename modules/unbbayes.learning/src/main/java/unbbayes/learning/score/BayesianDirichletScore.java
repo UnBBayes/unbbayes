@@ -1,5 +1,7 @@
 package unbbayes.learning.score;
 
+import org.apache.commons.math3.special.Gamma;
+
 /**
  * The Bayesian Dirichlet family of scores (Cooper and Herskovits 1992; Heckerman, Geiger and
  * Chickering 1995): the log marginal likelihood of a family's data under a Dirichlet prior with
@@ -54,27 +56,13 @@ public abstract class BayesianDirichletScore implements LocalScore {
 	}
 
 	/**
-	 * Natural logarithm of the gamma function, for x &gt; 0 (Lanczos approximation, g = 7, n = 9;
-	 * relative error below 1e-13).
+	 * Natural logarithm of the gamma function, for x &gt; 0, from Apache Commons Math
+	 * ({@link Gamma#logGamma(double)}). The one helper every learning score uses.
 	 *
-	 * @param x the argument.
+	 * @param x the argument, positive.
 	 * @return {@code ln(Gamma(x))}.
 	 */
 	public static double lnGamma(double x) {
-		if (x < 0.5) {
-			// reflection formula
-			return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lnGamma(1 - x);
-		}
-		x -= 1;
-		double a = LANCZOS[0];
-		double t = x + 7.5;
-		for (int i = 1; i < LANCZOS.length; i++) {
-			a += LANCZOS[i] / (x + i);
-		}
-		return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+		return Gamma.logGamma(x);
 	}
-
-	private static final double[] LANCZOS = { 0.99999999999980993, 676.5203681218851, -1259.1392167224028,
-			771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012,
-			9.9843695780195716e-6, 1.5056327351493116e-7 };
 }

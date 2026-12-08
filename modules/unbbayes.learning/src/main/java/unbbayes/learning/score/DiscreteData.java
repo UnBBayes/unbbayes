@@ -4,28 +4,36 @@ import java.util.Arrays;
 
 /**
  * A table of discrete cases for scoring (issue #829): one column per variable, values are state
- * indexes from 0, and a negative value is missing. Rows may carry a weight, e.g. how many times a
- * row repeats.
+ * indexes from 0, and {@link #MISSING} (-1) is a missing value. Rows may carry a weight, e.g. how
+ * many times a row repeats.
  * <p>
- * {@link #counts(int, int[])} counts the rows that have every value of the family, so a row with a
- * missing value still counts for families that do not use that variable (available-case
- * analysis). The arrays are not copied; do not change them while the data is in use.
+ * Rows with a missing value are left out once, when the data is built (complete-case analysis, as
+ * pgmpy by default; {@link #getDroppedRowCount()} says how many). Every family is then counted on
+ * the same rows, so the scores a search compares rest on the same data. Counting each family on
+ * its own available rows would not: a parent that is often missing would shrink its family's rows
+ * and raise its score whatever the dependence.
+ * <p>
+ * When no row is dropped the arrays are not copied; do not change them while the data is in use.
  */
 public class DiscreteData {
+
+	/** The value of a missing cell. */
+	public static final int MISSING = -1;
 
 	private final String[] names;
 	private final int[] arities;
 	private final int[][] rows;
 	private final double[] weights;
+	private final int dropped;
 
 	/**
 	 * @param names the variables' names, one per column.
 	 * @param arities each variable's number of states.
 	 * @param rows the cases; {@code rows[r][c]} is the state of variable {@code c} in case {@code r},
-	 *        or negative if missing.
+	 *        or {@link #MISSING}. Rows with a missing value are left out.
 	 * @param weights each row's weight, or null for one each.
 	 * @throws IllegalArgumentException if the sizes do not agree, a variable has no state, a value is
-	 *         not below its variable's arity, or a weight is negative.
+	 *         below {@link #MISSING} or not below its variable's arity, or a weight is negative.
 	 */
 	public DiscreteData(String[] names, int[] arities, int[][] rows, double[] weights) {
 		if (names.length != arities.length) {
@@ -39,14 +47,24 @@ public class DiscreteData {
 				throw new IllegalArgumentException(names[c] + " has no state");
 			}
 		}
+		boolean[] complete = new boolean[rows.length];
+		int dropped = 0;
 		for (int r = 0; r < rows.length; r++) {
 			if (rows[r].length < names.length) {
 				throw new IllegalArgumentException("row " + r + " has " + rows[r].length + " values, not " + names.length);
 			}
 			for (int c = 0; c < names.length; c++) {
-				if (rows[r][c] >= arities[c]) {
+				if (rows[r][c] >= arities[c] || rows[r][c] < MISSING) {
 					throw new IllegalArgumentException("row " + r + ": " + names[c] + " has " + arities[c]
-							+ " states, not state " + rows[r][c]);
+							+ " states, not state " + rows[r][c] + " (" + MISSING + " is a missing value)");
+				}
+			}
+			complete[r] = true;
+			for (int c = 0; c < names.length; c++) {
+				if (rows[r][c] == MISSING) {
+					complete[r] = false;
+					dropped++;
+					break;
 				}
 			}
 			if (weights != null && !(weights[r] >= 0)) {
@@ -55,8 +73,25 @@ public class DiscreteData {
 		}
 		this.names = names;
 		this.arities = arities;
-		this.rows = rows;
-		this.weights = weights;
+		this.dropped = dropped;
+		if (dropped == 0) {
+			this.rows = rows;
+			this.weights = weights;
+		} else {
+			int[][] kept = new int[rows.length - dropped][];
+			double[] keptWeights = weights == null ? null : new double[kept.length];
+			int k = 0;
+			for (int r = 0; r < rows.length; r++) {
+				if (complete[r]) {
+					if (keptWeights != null) {
+						keptWeights[k] = weights[r];
+					}
+					kept[k++] = rows[r];
+				}
+			}
+			this.rows = kept;
+			this.weights = keptWeights;
+		}
 	}
 
 	/**
@@ -100,9 +135,14 @@ public class DiscreteData {
 		return arities[variable];
 	}
 
-	/** @return the number of rows. */
+	/** @return the number of rows used: the complete ones. */
 	public int getRowCount() {
 		return rows.length;
+	}
+
+	/** @return how many rows were left out because they had a missing value. */
+	public int getDroppedRowCount() {
+		return dropped;
 	}
 
 	/**
@@ -119,7 +159,7 @@ public class DiscreteData {
 	 * @param child the child's column.
 	 * @param parents the parents' columns.
 	 * @return {@code counts[j][k]}: the weight of the rows with parent configuration {@code j} and
-	 *         child state {@code k}, over the rows where no value of the family is missing.
+	 *         child state {@code k}, over the complete rows.
 	 * @throws IllegalArgumentException if the parents have more than {@link Integer#MAX_VALUE}
 	 *         configurations.
 	 */
@@ -132,21 +172,13 @@ public class DiscreteData {
 			}
 		}
 		double[][] counts = new double[(int) q][arities[child]];
-		rows: for (int r = 0; r < rows.length; r++) {
+		for (int r = 0; r < rows.length; r++) {
 			int[] row = rows[r];
-			int state = row[child];
-			if (state < 0) {
-				continue;
-			}
 			int j = 0;
 			for (int parent : parents) {
-				int value = row[parent];
-				if (value < 0) {
-					continue rows;
-				}
-				j = j * arities[parent] + value;
+				j = j * arities[parent] + row[parent];
 			}
-			counts[j][state] += weights == null ? 1 : weights[r];
+			counts[j][row[child]] += weights == null ? 1 : weights[r];
 		}
 		return counts;
 	}

@@ -18,8 +18,8 @@ import unbbayes.learning.score.DecomposableScore;
  * The search starts from the required arcs and never deletes or reverses them; it never adds a
  * forbidden arc or one against the order. Required arcs do not count against the parent limit.</li>
  * <li>{@link #setMaxParents(int)}: a limit on each variable's parents; none by default.</li>
- * <li>{@link #setStart(int[][])}: the structure to start from; none by default. Its forbidden arcs
- * are dropped.</li>
+ * <li>{@link #setStart(int[][])}: the structure to start from; none by default. Its forbidden arcs,
+ * and its arcs past a variable's parent limit, are dropped.</li>
  * <li>{@link #setCandidateParents(boolean[][])}: only these arcs may be added, e.g. MMHC's
  * candidate parents.</li>
  * <li>{@link #setMaxMoves(int)}: a safety limit on the number of moves.</li>
@@ -161,7 +161,8 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 
 	/**
 	 * Checks the settings and builds the start structure: the start's arcs that are allowed or
-	 * required, plus every required arc.
+	 * required, plus every required arc. A child's allowed start arcs past its parent limit are
+	 * dropped, keeping the first ones in the start's order.
 	 *
 	 * @return the start structure.
 	 */
@@ -188,9 +189,13 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 		Dag dag = new Dag(n);
 		if (start != null) {
 			for (int child = 0; child < n; child++) {
+				int limited = 0;
 				for (int parent : start[child]) {
-					if (allowed[parent][child] || required[parent][child]) {
+					if (required[parent][child]) {
 						dag.addArc(parent, child);
+					} else if (allowed[parent][child] && limited < maxParents[child]) {
+						dag.addArc(parent, child);
+						limited++;
 					}
 				}
 			}

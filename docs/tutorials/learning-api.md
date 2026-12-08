@@ -159,7 +159,9 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
    (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing` or `Tabu`; `CBL-A` or `CBL-B` for IC), the
    metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a parameter (empty for the default). K2 follows
-   the order of the columns. See [Choose the score and the search](#choose-the-score-and-the-search).
+   the order of the columns and keeps a parent only if the score rises by more than 10 to the power of the
+   parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
+   threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
    as the **Rebuild net structure and return to edit mode** button does. Until then every table is uniform.
@@ -344,8 +346,10 @@ classes of their own, for programs that hold their data as arrays of state index
 
 - **Scores** (`unbbayes.learning.score`). `Scores.parse` reads `BIC`, `AIC`, `K2` or `BDEU` (`BDEU:10` sets
   the equivalent sample size). They are natural logarithms, larger is better, as in bnlearn and pgmpy. A
-  `DataScore` scores a `DiscreteData` table (one column per variable, `-1` for a missing value, optional
-  row weights) and keeps every family's score in a cache, so a search rescores only what a move changes.
+  `DataScore` scores a `DiscreteData` table (one column per variable, optional row weights) and keeps every
+  family's score in a cache, so a search rescores only what a move changes. `-1` marks a missing value, and
+  a row with one is left out of every family (`getDroppedRowCount` says how many), so all families are
+  scored on the same rows. Fill missing values in first if you need those rows.
   MDL is BIC and GH is K2 in base-10 logarithms; the old names still work in `setParadigmAlgorithmMetricParam`.
 - **Searches** (`unbbayes.learning.search`). `TabuSearch` applies the best move that is not tabu, even a
   worse one, and returns the best network it saw; `HillClimbingSearch` climbs and, with `setRestarts`,
@@ -354,7 +358,7 @@ classes of their own, for programs that hold their data as arrays of state index
   the score after every move (`getTrace`).
 
 ```java
-DiscreteData data = new DiscreteData(names, arities, rows, null); // rows[r][c]: state index, -1 if missing
+DiscreteData data = new DiscreteData(names, arities, rows, null); // rows[r][c]: state index; rows with -1 are left out
 DecomposableScore bic = new DataScore(data, Scores.parse("BIC"));
 SearchResult tabu = new TabuSearch(bic).setTabuSize(10).setMaxNoImprovement(10)
         .setConstraints(constraints).setMaxParents(4).search();

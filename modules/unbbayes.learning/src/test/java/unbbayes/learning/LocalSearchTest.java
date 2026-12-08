@@ -16,12 +16,14 @@ import java.util.TreeSet;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unbbayes.learning.score.BicScore;
 import unbbayes.learning.score.DataScore;
 import unbbayes.learning.score.DecomposableScore;
 import unbbayes.learning.score.DiscreteData;
 import unbbayes.learning.score.Scores;
 import unbbayes.learning.search.Dag;
 import unbbayes.learning.search.HillClimbingSearch;
+import unbbayes.learning.search.LocalSearch;
 import unbbayes.learning.search.Move;
 import unbbayes.learning.search.SearchResult;
 import unbbayes.learning.search.TabuSearch;
@@ -155,6 +157,19 @@ public class LocalSearchTest {
 			fail("a required cycle");
 		} catch (IllegalArgumentException expected) {
 			assertTrue(expected.getMessage(), expected.getMessage().contains("cycle"));
+		}
+	}
+
+	/** A start with more parents than the limit is trimmed, not kept (review of #836). */
+	@Test
+	public void theStartIsTrimmedToTheParentLimit() {
+		int[][] rows = { { 0, 0, 0 }, { 1, 1, 1 }, { 0, 1, 1 }, { 1, 0, 0 } };
+		DiscreteData data = new DiscreteData(new String[] { "A", "B", "C" }, new int[] { 2, 2, 2 }, rows, null);
+		int[][] start = { {}, {}, { 1, 0 } };
+		for (LocalSearch<?> search : new LocalSearch<?>[] { new TabuSearch(new DataScore(data, new BicScore())),
+				new HillClimbingSearch(new DataScore(data, new BicScore())) }) {
+			SearchResult result = search.setMaxParents(1).setStart(start).setMaxMoves(0).search();
+			assertArrayEquals(new int[] { 1 }, result.getParents()[2]);
 		}
 	}
 
