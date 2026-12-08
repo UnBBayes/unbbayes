@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { exportUrl } from '../api';
 import type { Messages } from '../i18n';
 import { NodePanel } from '../panel/NodePanel';
+import { ThemeToggle } from '../theme/ThemeToggle';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode } from './BeliefNode';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
@@ -215,6 +216,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
             </a>
           </span>
         )}
+        <ThemeToggle messages={messages} />
         {(notice ?? beliefsError) && (
           <span role="alert" className="editor-notice">
             {notice ?? beliefsError}
