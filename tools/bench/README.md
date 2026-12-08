@@ -55,6 +55,8 @@ uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py 
 uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py lw target/bench/alarm.json --csv docs/research/performance/data/gpu-lw.csv
 # second set (vectorised evidence timed apart, all marginals copied back, larger batches, 18 CPU threads)
 uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py jt target/bench/Pathfinder.json --csv docs/research/performance/data/gpu-jt2.csv --max-cells 3e9 --threads 18
+# Alarm MPS plateau check: 3 separate processes, load recorded before and after each
+for r in 1 2 3; do sysctl -n vm.loadavg; uv run --with torch==2.15.0 --with numpy==2.5.5 python tools/bench/gpu_proxy.py jt target/bench/alarm.json --csv docs/research/performance/data/gpu-alarm-plateau.csv --devices torch-mps --batches 16384,65536,262144; done
 ```
 
 The torch versions are pinned because the GPU numbers depend on them; `gpu_proxy.py --threads N`

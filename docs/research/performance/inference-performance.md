@@ -43,14 +43,17 @@ The data say:
    ([#816](https://github.com/UnBBayes/unbbayes/issues/816)); with them off propagation is correct
    and about 6.5× faster on 8 threads, at a single-thread cost of +21 % on Alarm (5 JVMs, IQR
    +21–36 %) and an effect within noise on Pathfinder.
-5. **The GPU proxy caught up with 18 CPU cores only on a loaded machine.** Batched propagation on
-   MPS levels off at 1.1–1.3 µs per case on Alarm (from 65,536 cases per batch), ~320 µs on
-   Pathfinder (from 4,096) and ~42 µs on a 37,000-cell network (from 16,384): 3.4–5.4× faster than
-   one flat CPU core. Against the 18-core prototype on an idle machine (one run) it stayed 1.6–3.9×
-   slower on all four networks at every batch size that fit in memory. Against the same prototype
-   on the machine loaded by other work (load average 7–12 of 18; three networks, 5 JVMs) it was
-   within noise on two and 1.2–1.4× faster on Alarm (indicative). Batched sampling on MPS lost to
-   18 idle cores by 2–2.6×. For single queries and small batches the GPU loses everywhere.
+5. **The GPU proxy at best ties 18 loaded CPU cores.** Counted end to end (evidence setup,
+   propagation and copying every marginal back, as the CPU time counts restoring tables and entering
+   findings), batched propagation on MPS levels off at 2.2–2.6 µs per case on Alarm (from 65,536
+   cases per batch; 3 runs per point), ~326 µs on Pathfinder and ~48 µs on a 37,000-cell network:
+   2.3–4.1× faster than one flat CPU core. The 18-core prototype on an idle machine (one run) stays
+   2.5–4.4× ahead on all four networks. On the machine loaded by other work (load average 7–12 of 18;
+   5 JVMs) MPS ties it on Pathfinder and the 1.9-million-cell network and is 1.4–1.6× behind on
+   Alarm; that load competes with the 18 CPU threads far more than with the GPU, so this comparison
+   favours MPS. Batched sampling on MPS lost to 18 idle cores by 2–2.6×. For single queries and small
+   batches the GPU loses everywhere. **A GPU port is not worth its cost on Apple silicon: the best
+   case is parity with an 18-thread CPU path that is far cheaper to build.**
 6. **The 0.034 difference on the largest network is UnBBayes' rounding.** An all-double reference
    agrees with the flat `float` prototype to 1.2·10⁻⁶; UnBBayes is 0.034 away from it.
 
@@ -135,6 +138,7 @@ This section takes the place of the worked example of the algorithm-note templat
   [`sweep-forks.sh`](../../../tools/bench/sweep-forks.sh) (second round).
   The raw results are in [`data/`](data/jt.csv) next to this page: `jt.csv`, `other.csv`,
   `forks.csv`, `forks-summary.csv`, `vector.csv`, `gpu-kernel.csv`, `gpu-jt.csv`, `gpu-jt2.csv`,
+  `gpu-alarm-plateau.csv`,
   `gpu-lw.csv`, the `*-notes.txt` files (structure, load and correctness checks) and
   `profile-*.txt` (JFR).
 
@@ -395,25 +399,30 @@ first round (`gpu-jt.csv`), after review: evidence is built with array operation
 from propagation (*setup*); every marginal of every case is copied back to the host inside the timed
 region; batches grow until the cost per case levels off or the batch no longer fits under 3·10⁹
 table cells (cases beyond the 4,096 exported ones repeat them, each still computed independently);
-PyTorch CPU runs on 18 threads. Load average 8–12 during these runs. Microseconds per case:
+PyTorch CPU runs on 18 threads. Load average 8–12 during these runs. The Alarm MPS points at
+16,384, 65,536 and 262,144 cases were rerun in 3 separate processes (load 7.8–8.8,
+`gpu-alarm-plateau.csv`, `gpu-alarm-plateau-notes.txt`); the table gives their medians, and the
+single first value at 16,384 (4.16 µs) did not reproduce (1.9–2.3 µs). *End to end* = setup +
+propagation + copy back, the same work the flat Java time covers. Microseconds per case:
 
-| Network | MPS, by batch size | MPS plateau | Setup at plateau | PyTorch CPU, 18 threads (best) | Flat Java, 18 threads: idle (1 run) / loaded (5 JVMs) | Flat Java, 1 thread (idle) |
-|---|---|---:|---:|---:|---:|---:|
-| `alarm` | 1: 8,202 · 1,024: 13.4 · 4,096: 5.07 · 16,384: 4.16 · 65,536: 1.12 · 262,144: 1.33 · 1,048,576: 1.28 | **1.1–1.3** | 1.0 | 13.3 (4,096) | 0.68 / 1.6 [1.5–2.4] | 6.1 |
-| `syn-n200-k2-p3-w8` | 1: 46,425 · 1,024: 124 · 4,096: 63 · 16,384: 45.6 · 65,536: 42.0 | **42–46** | 5.6 | 192 (4,096) | 10.9 / — | 141 |
-| `Pathfinder` | 1: 50,666 · 256: 477 · 1,024: 354 · 4,096: 324 · 16,384: 319 | **~320** | 6.1 | 924 (1,024) | 107 / 335 [330–421] | 1,167 |
-| `syn-n200-k3-p3-w8` | 1: 79,903 · 64: 3,325 · 256: 2,262 · 1,024: 2,043 (memory cap) | **≥ 2,043** | 91 | 4,752 (1,024) | 850 / 2,093 [2,090–2,503] | 8,844 |
+| Network | MPS propagation, by batch size | MPS propagation plateau | Setup at plateau | **MPS end to end** | PyTorch CPU, 18 threads (best) | Flat Java, 18 threads: idle (1 run) / loaded (5 JVMs) | Flat Java, 1 thread (idle) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `alarm` | 1: 8,202 · 1,024: 13.4 · 4,096: 5.07 · 16,384: 2.30 · 65,536: 1.46 · 262,144: 1.25 · 1,048,576: 1.28 | **1.2–1.5** | 0.9–1.1 | **2.2–2.6** | 13.3 (4,096) | 0.68 / 1.6 [1.5–2.4] | 6.1 |
+| `syn-n200-k2-p3-w8` | 1: 46,425 · 1,024: 124 · 4,096: 63 · 16,384: 45.6 · 65,536: 42.0 | **42–46** | 5.6 | **~48** | 192 (4,096) | 10.9 / — | 141 |
+| `Pathfinder` | 1: 50,666 · 256: 477 · 1,024: 354 · 4,096: 324 · 16,384: 319 | **~320** | 6.1 | **~326** | 924 (1,024) | 107 / 335 [330–421] | 1,167 |
+| `syn-n200-k3-p3-w8` | 1: 79,903 · 64: 3,325 · 256: 2,262 · 1,024: 2,043 (memory cap) | **≥ 2,043** | 91 | **≥ 2,134** | 4,752 (1,024) | 850 / 2,093 [2,090–2,503] | 8,844 |
 
-So the 18-core claim of the first draft ("never beat 18 cores") **does not survive as stated**. On an
-idle machine the 18-core prototype stays ahead (1.6× on Alarm, 3.0× Pathfinder, 3.9×
-`syn-n200-k2-p3-w8`, 2.4× `syn-n200-k3-p3-w8`), but that comparison uses one CPU run against GPU runs
-on a loaded machine. On the loaded machine, where both were measured under similar load, MPS ties the
-18-core prototype on Pathfinder and `syn-n200-k3-p3-w8` and is 1.2–1.4× ahead on Alarm (under our
-1.3× threshold at one end: indicative). A clean answer needs both sides on an idle machine in the
-same session, which we could not get. What does survive: the GPU needs 10⁴–10⁵ cases per batch to
-reach its plateau, a single case costs 8–80 ms on it, and its best is within a small factor of 18 CPU
-cores either way. A single case is slow because each propagation launches several kernels per
-separator. Evidence setup, now outside the timed region, is about as costly per case as the
+Compared end to end, the result is **at best a tie with 18 loaded CPU cores**. On an idle machine
+the 18-core prototype stays ahead (3.2–3.8× on Alarm, 3.0× Pathfinder, 4.4× `syn-n200-k2-p3-w8`,
+2.5× `syn-n200-k3-p3-w8`), though that comparison uses one CPU run against GPU runs on a loaded
+machine. On the loaded machine MPS ties the 18-core prototype on Pathfinder and
+`syn-n200-k3-p3-w8` (0.97× and 1.02×) and is 1.4–1.6× behind on Alarm. That loaded comparison
+**favours MPS**: the other work on the machine competes with the 18 CPU threads for cores far more
+than it competes with the GPU, so the CPU side is slowed more. A clean answer needs both sides on an
+idle machine in the same session, which we could not get. The first draft's "never beat 18 cores" is
+therefore restated, not reversed: the GPU never won, and its best case is parity. It also needs 10⁴–10⁵
+cases per batch to reach its plateau, and a single case costs 8–80 ms on it, because each
+propagation launches several kernels per separator. Evidence setup is about as costly per case as the
 propagation itself on Alarm at the plateau; built per case in Python (first round), it was a large
 part of the first-round MPS times.
 
@@ -479,8 +488,9 @@ the clique, not one pass per removed variable; and nothing is allocated during p
 - **Break-even sizes measured here.** Threads over cells of one table: about 2¹⁷ cells. MPS over
   one CPU core for one absorb: about 10⁵ cells per launch with data resident. MPS over one CPU core
   for a batched propagation: 256–1,024 cases on networks of 37,000–180,000 cells. MPS reaches its
-  per-case plateau at 10⁴–10⁵ cases on small networks; against 18 cores it is 1.6–3.9× slower when
-  the CPU is idle, and ties or is up to 1.4× ahead when both run on the loaded machine (indicative).
+  per-case plateau at 10⁴–10⁵ cases on small networks; end to end against 18 cores it is 2.5–4.4×
+  slower when the CPU is idle, and at best ties (1.4–1.6× behind on Alarm) when both run on the
+  loaded machine, a comparison that favours the GPU.
 
 ## Candidates, ranked
 
@@ -498,7 +508,7 @@ measured on the prototypes unless marked *estimate*. The order of work this sugg
 | 6 | **Batch-of-cases API on threads** (each thread its own tree copy) | Evaluation, sensitivity, learning with missing data; for MCP or web users the benefit is **hypothetical**: no batch-query action exists today | 8.4–13× on 18 cores over the flat kernel (idle machine, indicative); 6.5× on 8 threads with today's code (statics off) | ~100 cases | Medium | Memory: one copy of the tables per thread | `par`/`batch-flat-par` identical to sequential |
 | 7 | **Threads inside one large table** and parallel cliques | Networks with cliques of 10⁵+ cells | up to 4.8× per table (2²³ cells); clique-level bound 1.25–3.75 (33 on Pathfinder) | ~2¹⁷ cells | Medium–high | Scatter needs per-thread partial sums; nondeterministic float sums unless the split is fixed | Same marginals with a fixed split; `VectorBench` |
 | 8 | **SIMD (Vector API)** for contiguous reductions | Marginalisation when the summed variables are the fastest | 6× on block-sum; gather 7× slower | — | Medium | Incubating API, Java 8 target (needs a multi-release JAR), no hardware gather on NEON | `VectorBench` on x86 and ARM |
-| 9 | **GPU** (batched propagation, batched sampling) | Very large batches of cases or samples | Proxy: plateau 3.4–5.4× faster than 1 core; vs 18 cores 1.6–3.9× slower (idle CPU) to 1.4× faster (both loaded, indicative); sampling about 6× vs 1 core, 2–2.6× slower than 18 cores | 10⁴–10⁵ cases per batch to reach the plateau; no robust win over 18 cores | High | Native code or a heavy dependency (licences must be LGPL-compatible), Java 8, float differences, device memory; Java routes on Apple silicon unverified (below) | A fused kernel beating #6 on the same batch, on the same machine, with the same marginals |
+| 9 | **GPU** (batched propagation, batched sampling) | Very large batches of cases or samples | Proxy, end to end: plateau 2.3–4.1× faster than 1 core; vs 18 cores 2.5–4.4× slower (idle CPU), at best a tie (both loaded, which favours the GPU); sampling about 6× vs 1 core, 2–2.6× slower than 18 cores | 10⁴–10⁵ cases per batch to reach the plateau; at best parity with a far cheaper 18-thread CPU path, so not worth its cost on Apple silicon | High | Native code or a heavy dependency (licences must be LGPL-compatible), Java 8, float differences, device memory; Java routes on Apple silicon unverified (below) | A fused kernel beating #6 on the same batch, on the same machine, with the same marginals |
 
 **Not measured, possibly more important for editor and assistant users** (out of scope here):
 the full recompilation after every edit, layout-only moves included
