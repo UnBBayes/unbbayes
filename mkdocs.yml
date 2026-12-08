@@ -201,6 +201,7 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
+      - Releasing the web editor: developer/web-release.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md
