@@ -163,12 +163,26 @@ public class Separator implements IRandomVariable, java.io.Serializable {
     }
 
 
+	/**
+	 * Two separators are equal when they have the same internal id. A separator whose id is not
+	 * set yet ({@link Integer#MIN_VALUE}, as when the junction tree is being built) equals only
+	 * itself: otherwise every new separator equalled every other, and a clique's set of
+	 * separators lost some of them whenever two identity hash codes collided, which made
+	 * inference depend on the JVM run (#760).
+	 */
 	public boolean equals(Object obj) {
 //		if (obj != null) {
 //			return this.toString().equals(obj.toString());
 //		}
+		if (obj == this) {
+			return true;
+		}
 		if (obj != null && obj instanceof IRandomVariable) {
-			return this.getInternalIdentificator() == ((IRandomVariable)obj).getInternalIdentificator();
+			int id = this.getInternalIdentificator();
+			if (id == Integer.MIN_VALUE || ((IRandomVariable)obj).getInternalIdentificator() == Integer.MIN_VALUE) {
+				return false;
+			}
+			return id == ((IRandomVariable)obj).getInternalIdentificator();
 		}
 		
 		return super.equals(obj);
