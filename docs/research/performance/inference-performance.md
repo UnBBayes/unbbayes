@@ -1,6 +1,6 @@
 # Where inference spends its time, and what a GPU would buy
 
-**Status:** Draft — **Issue:** [#807](https://github.com/UnBBayes/unbbayes/issues/807) (part of
+**Status:** Reviewed — **Issue:** [#807](https://github.com/UnBBayes/unbbayes/issues/807) (part of
 [#804](https://github.com/UnBBayes/unbbayes/issues/804), related to
 [#274](https://github.com/UnBBayes/unbbayes/issues/274)) — **Updated:** 2026-12-06 —
 **Code:** [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),
