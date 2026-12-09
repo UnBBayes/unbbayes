@@ -154,4 +154,4 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
 
-The licence of `web/` is not decided yet (see the design's open questions).
+`web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).
