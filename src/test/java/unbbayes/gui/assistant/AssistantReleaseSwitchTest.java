@@ -10,7 +10,7 @@ import unbbayes.util.ApplicationPropertyHolder;
 
 /**
  * The switch that keeps Help &gt; UnBBayes Assistant out of release builds (issues #488, #489):
- * shown in -SNAPSHOT builds, hidden in releases, and the {@code unbbayes.assistant} system
+ * shown in -SNAPSHOT and alpha builds (#918), hidden in other releases, and the {@code unbbayes.assistant} system
  * property overrides both. Headless: it tests the rule, not the menu.
  */
 public class AssistantReleaseSwitchTest {
@@ -21,6 +21,17 @@ public class AssistantReleaseSwitchTest {
 		assertFalse(AssistantWindow.isOffered("4.37.52", null));
 		assertFalse(AssistantWindow.isOffered("4.37.52-rc1", null));
 		assertFalse(AssistantWindow.isOffered(null, null));
+	}
+
+	/** The first alpha with the assistant (#918) shows it; a release candidate still doesn't. */
+	@Test
+	public void alphasShowIt() {
+		assertTrue(AssistantWindow.isOffered("4.46.66-alpha1", null));
+		assertTrue(AssistantWindow.isOffered("4.46.66-alpha", null));
+		assertTrue(AssistantWindow.isOffered(" 4.46.66-alpha.2 ", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-alphabet", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-rc1", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-alpha1", "false"));
 	}
 
 	@Test
@@ -39,7 +50,7 @@ public class AssistantReleaseSwitchTest {
 		String version = ApplicationPropertyHolder.getProperty().getProperty("version");
 		String before = System.clearProperty(AssistantWindow.ENABLED_PROPERTY);
 		try {
-			assertEquals(version.endsWith("-SNAPSHOT"), AssistantWindow.isOffered());
+			assertEquals(version.endsWith("-SNAPSHOT") || version.matches(".*-alpha[.]?\\d*"), AssistantWindow.isOffered());
 			System.setProperty(AssistantWindow.ENABLED_PROPERTY, "false");
 			assertFalse(AssistantWindow.isOffered());
 		} finally {

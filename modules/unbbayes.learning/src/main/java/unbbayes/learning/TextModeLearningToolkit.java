@@ -4,6 +4,7 @@ package unbbayes.learning;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import unbbayes.controller.MainController;
 import unbbayes.prs.Edge;
@@ -28,6 +29,9 @@ import unbbayes.util.Debug;
 public class TextModeLearningToolkit extends LearningToolkit {
 
 	private int classVariableIndex = -1;
+
+	/** Background knowledge for the structure search; null for none (issue #737). */
+	private StructureConstraints structureConstraints = null;
 
 	private String[] paradigmAlgorithmMetricParam = { AlgorithmController.PARADIGMS.Scoring.name(), // scoring paradigm
 			AlgorithmController.SCORING_ALGORITHMS.K2.name(), // K2 algorithm
@@ -209,8 +213,13 @@ public class TextModeLearningToolkit extends LearningToolkit {
 			if (classVarIndex < 0) {
 				// perform non-augmented structure learning
 				new AlgorithmController(
-						(List)getVariables(), getDataBase(), getVector(), getCaseNumber(), getParadigmAlgorithmMetricParam(), isCompacted());
+						(List)getVariables(), getDataBase(), getVector(), getCaseNumber(), getParadigmAlgorithmMetricParam(), isCompacted(),
+						getStructureConstraints());
 			} else {	// class variable was specified
+				if (getStructureConstraints() != null && !getStructureConstraints().isEmpty()) {
+					throw new IllegalArgumentException(
+							"Structure constraints are not used with a class variable (TAN, BAN); clear one of them");
+				}
 				
 				// Bayes net augmented structure learning (BAN)
 				new AlgorithmController(
@@ -366,11 +375,15 @@ public class TextModeLearningToolkit extends LearningToolkit {
 	}
  
 	/**
-	 * Forces execution of parameter learning of {@link #getVariables()}.
+	 * Forces execution of parameter learning of {@link #getVariables()}. With missing values (or a
+	 * parent without data), the counts are expected counts from EM over the whole network (issue
+	 * #803, see {@link #getExpectedCounts(List)}); otherwise they are plain counts.
 	 */
 	public void forceParameterLearning() {
 
         int length = getVariables().size();
+        // EM over the whole network when a family has missing values; null when it has none (#803)
+        Map<LearningNode, float[][]> expected = getExpectedCounts(getVariables());
         
 		for(int i = 0; i < length ; i++) {
         	LearningNode variable  = (LearningNode)getVariables().get(i); 
@@ -384,7 +397,7 @@ public class TextModeLearningToolkit extends LearningToolkit {
 //        	if (pre_arrayNijk != null) {
 //        		System.out.println("");
 //        	}
-        	float[][] arrayNijk = getFrequencies(variable, variable.getParents());  // <- get array for data                         
+        	float[][] arrayNijk = getFrequencies(variable, variable.getParents(), expected);  // <- get array for data                         
         	PotentialTable table = variable.getProbabilityFunction();				// <- get table to update it according to new added parents 
         	// probably there was garbage. Clean up
         	while (table.getVariablesSize() > 1) {
@@ -590,6 +603,26 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 	 */
 	public void setClassVariableIndex(int classVariableIndex) {
 		this.classVariableIndex = classVariableIndex;
+	}
+
+	/**
+	 * @return the background knowledge (required and forbidden arcs, an order) used by
+	 *         {@link #buildNet(boolean)}, or null for none.
+	 */
+	public StructureConstraints getStructureConstraints() {
+		return structureConstraints;
+	}
+
+	/**
+	 * Sets background knowledge for the structure search of {@link #buildNet(boolean)} (issue
+	 * #737). Only K2, hill climbing, tabu and MMHC use it (see {@link #setParadigmAlgorithmMetricParam}); with
+	 * another algorithm or a class variable, {@code buildNet(true)} throws
+	 * {@link IllegalArgumentException}.
+	 *
+	 * @param constraints required and forbidden arcs and an order; null for none.
+	 */
+	public void setStructureConstraints(StructureConstraints constraints) {
+		this.structureConstraints = constraints;
 	}
 
 	/**

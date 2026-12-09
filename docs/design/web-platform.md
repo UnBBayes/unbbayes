@@ -280,7 +280,10 @@ the op stream changes the network.
   clients resend their in-flight ops by `clientOpId`.
 - **Question:** what to monitor. Likely op latency, rejections by code, propagation time
   and timeouts, and reconnects.
-- **Question:** does phase 1 also serve as the hosted MCP endpoint (#444 decision 7)?
+- **Decided (2026-12-08):** the web server is the hosted MCP endpoint (#444 decision 7). It
+  serves `/mcp`, local only for now, with a bearer token from an environment variable until
+  login exists (D10), and depends on the `mcp` module's artifact (D12). Order: #725, a
+  McpServer refactor in `mcp/`, then phase 1 slice 7 (#851).
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
 - **Question:** which licence for `web/`, and who pays?
@@ -289,7 +292,9 @@ the op stream changes the network.
   one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);
   a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
   traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
-  One instance is enough for phase 1. Decide before the public deploy.
+  One instance is enough for phase 1. Decide before the public deploy. Before any public
+  deploy, `GET /api/networks` (#904) must list only the caller's networks (login, D10): today it
+  lists every network, which is fine only while the server is local.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,

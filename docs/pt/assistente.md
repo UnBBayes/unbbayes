@@ -27,9 +27,9 @@ UnBBayes.
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Ele cita a documentação** deste site.
 
-Por enquanto, o assistente só aparece nas versões de desenvolvimento: as versões lançadas ainda
-não mostram esse item do menu. Para testá-lo numa versão lançada, inicie o UnBBayes com
-`-Dunbbayes.assistant=true`.
+Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
+4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
+inicie o UnBBayes com `-Dunbbayes.assistant=true`.
 
 Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas, ou use
 **Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
@@ -39,7 +39,9 @@ janela principal. **Soltar**, no topo do painel, leva o assistente para uma jane
 Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
 média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
 explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
-**Desfazer**. Os números das tabelas são ilustrativos.
+**Desfazer**. Os números das tabelas são decisão sua: o assistente sugere alguns, a partir do que
+você disse e do que os nós significam, explica por quê e pergunta se você aceita ou prefere dar os
+seus. Ele só os escreve depois que você concorda, e você pode mudar qualquer um no editor de tabelas.
 
 No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
 tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a
@@ -85,6 +87,27 @@ A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
 
 *Captura com respostas de modelo roteirizadas. Os números vêm de consultas reais do UnBBayes.*
 
+## Aprenda com uma lição
+
+**Lições**, no alto do painel, lista lições curtas feitas a partir dos tutoriais: **Sua
+primeira rede**, **Monte você mesmo**, **Tabelas grandes com noisy-OR** e **Conheça o
+assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia do
+exemplo fica em `~/.unbbayes/lessons`, ou uma rede nova) e mostra o primeiro passo. A barra da
+lição, acima da caixa de mensagem, mostra onde você está:
+
+- **Verificar** olha a sua rede e a janela. Se o passo estiver feito, aparece o próximo; se não,
+  diz o que falta, por exemplo "A rede ainda não foi compilada." Passos que só pedem para olhar
+  têm **Próximo**.
+- **Dica** dá uma ajuda para o passo.
+- **Encerrar** termina a lição. A rede e a conversa ficam.
+
+Pergunte o que quiser no caminho: o assistente sabe em que passo você está, explica por que ele
+importa e dá uma dica antes de fazer por você. Quem decide se o passo foi feito é o
+**Verificar**, em código, então a lição funciona igual com qualquer modelo, ou sem nenhum.
+
+![Uma lição: o passo 2 pede para compilar; Verificar diz que a rede ainda não foi compilada, e
+a dica vem em seguida](../assets/user-guide/assistant-lesson-pt-light.png)
+
 ## Pergunte por quê
 
 Depois de o assistente mostrar evidências na sua janela, pergunte por quê, por exemplo: "Por que
@@ -96,4 +119,5 @@ janela, e suas evidências continuam como estavam.
 
 ![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
 
+Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
 Mais detalhes na [página em inglês](../user-guide/assistant.md).

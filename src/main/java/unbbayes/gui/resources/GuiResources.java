@@ -248,7 +248,7 @@ public class GuiResources extends ListResourceBundle {
 		{"whithotMFragActive","No active MFrag"},			
 		{"previewTitle","Preview"},
 		{"filesText"," files"},
-		{"aprendizagemTitle","Net Learning Edition"},
+		{"aprendizagemTitle","Edit the Learned Network"},
 		{"calculateProbabilitiesFromLearningToEditMode","Rebuild net structure and return to edit mode"},
         {"fileMenu","File"},
         {"lafMenu","Look and Feel"},
