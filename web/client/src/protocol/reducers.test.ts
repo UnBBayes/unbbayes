@@ -165,3 +165,46 @@ describe('set_explanation (#970)', () => {
     expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: false, description: 'x' }).ok).toBe(false);
   });
 });
+
+describe('the hierarchy (#969)', () => {
+  const doc: NetworkDoc = {
+    networkId: 'n1',
+    version: 1,
+    name: 'X',
+    nodes: [
+      { name: 'A', type: 'chance', states: ['a', 'b'], parents: [], children: [], x: 0, y: 0 },
+      { name: 'B', type: 'chance', states: ['a', 'b'], parents: [], children: [], x: 0, y: 0 },
+    ],
+    edges: [],
+    evidence: {},
+    defaultTables: [],
+  };
+  const grouped = applyOp(doc, 'set_hierarchy', { hierarchy: [{ folder: 'F', items: ['A'] }] }).doc;
+
+  it('sets folders as HierarchyActions shows them, and [] removes them', () => {
+    expect(grouped.hierarchy).toEqual([{ folder: 'F', items: ['A'] }, 'B']);
+    expect(applyOp(grouped, 'set_hierarchy', { hierarchy: [] }).doc.hierarchy).toBeUndefined();
+  });
+
+  it('follows renames, removals, new nodes and explanation nodes', () => {
+    expect(applyOp(grouped, 'rename_node', { name: 'A', new_name: 'Z' }).doc.hierarchy).toEqual([{ folder: 'F', items: ['Z'] }, 'B']);
+    expect(applyOp(grouped, 'remove_node', { name: 'A' }).doc.hierarchy).toBeUndefined();
+    expect(applyOp(grouped, 'add_node', { name: 'C', states: ['a', 'b'] }).doc.hierarchy).toEqual([{ folder: 'F', items: ['A'] }, 'B', 'C']);
+    expect(applyOp(grouped, 'add_node', { name: 'U', type: 'utility' }).doc.hierarchy).toEqual([{ folder: 'F', items: ['A'] }, 'B']);
+    const explained = applyOp(grouped, 'set_explanation', { name: 'B', explanation: true }).doc;
+    expect(explained.hierarchy).toEqual([{ folder: 'F', items: ['A'] }]);
+    expect(applyOp(explained, 'set_explanation', { name: 'B', explanation: false }).doc.hierarchy).toEqual([{ folder: 'F', items: ['A'] }, 'B']);
+  });
+
+  it('refuses what the action layer refuses', () => {
+    const bad = (hierarchy: unknown) => applyOp(doc, 'set_hierarchy', { hierarchy }).ok;
+    expect(bad(undefined)).toBe(false);
+    expect(bad(['Nope'])).toBe(false);
+    expect(bad(['A', 'A'])).toBe(false);
+    expect(bad([{ folder: 'B', items: [] }])).toBe(false);
+    expect(bad([{ folder: 'F', items: [] }, { folder: 'F', items: [] }])).toBe(false);
+    expect(bad([{ folder: ' F', items: [] }])).toBe(false);
+    expect(bad([{ folder: 'F' }])).toBe(false);
+    expect(bad([3])).toBe(false);
+  });
+});

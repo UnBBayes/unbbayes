@@ -57,7 +57,7 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
-**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node` and `set_explanation` also return an `"inverse"`:
+**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation` and `set_hierarchy` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
@@ -114,6 +114,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `set_explanation` | `name`, `explanation`, `description`, `phrases` | Makes a chance node an explanation node (or a plain one again) with its explanation text and phrases (`{node, type, phrase}`, type `trigger`, `necessary`, `complementary`, `exclusive` or `na`, one per evidence node), saved in `.net`. `describe_network` lists `explanation` only for explanation nodes. | yes |
+| `set_hierarchy` | `hierarchy` | Replaces the folders that group the chance nodes (the desktop's hierarchy, `tree` in `.net`): a list of node names and `{folder, items}`. Unlisted chance nodes go at the top level; explanation, decision and utility nodes are not in it; `[]` removes every folder. `describe_network` lists `hierarchy` only while it has a folder. Renaming a node keeps it in its folder; removing it or making it an explanation node takes it out (undo puts it back). | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |

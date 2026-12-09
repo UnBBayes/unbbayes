@@ -288,6 +288,10 @@ public final class NetworkActions {
 					edge.getDestinationNode().getName()));
 		}
 		ret.put("edges", arcs);
+		JSONArray hierarchy = HierarchyActions.view(net);
+		if (hierarchy != null) {
+			ret.put("hierarchy", hierarchy);
+		}
 		ret.put("evidence", InferenceActions.evidenceJSON(session));
 		ret.put("compiled", session.isCompiled());
 		List<String> defaults = session.nodesWithDefaultTables();

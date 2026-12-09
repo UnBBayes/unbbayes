@@ -8,8 +8,9 @@
 // An op they cannot apply, or don't know, gives ok: false: for a pending op the view simply
 // leaves it out (the server will answer), and for an accepted op the store resyncs.
 
+import { inHierarchy, normalize, renameIn, without } from './hierarchy';
 import { EVIDENCE_TYPES } from './types';
-import type { Edge, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
+import type { Edge, ExplanationPhrase, Finding, HierarchyItem, NetworkDoc, NetworkNode, TableRow } from './types';
 
 export interface Applied {
   ok: boolean;
@@ -177,6 +178,60 @@ function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): Exp
   return ret;
 }
 
+/** Sets the document's hierarchy as the service would show {@code items} (#969). */
+function setHierarchy(doc: NetworkDoc, items: HierarchyItem[] | undefined) {
+  const shown = items === undefined ? undefined : normalize(doc, items);
+  if (shown) {
+    doc.hierarchy = shown;
+  } else {
+    delete doc.hierarchy;
+  }
+}
+
+/** set_hierarchy's items, checked as HierarchyActions checks them; null if it would refuse them. */
+function hierarchyItems(doc: NetworkDoc, value: unknown): HierarchyItem[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const taken = new Set(doc.nodes.flatMap((n) => [n.name, n.description ?? n.name]));
+  const seen = new Set<string>();
+  const check = (list: unknown[], depth: number): HierarchyItem[] | null => {
+    if (depth > 16) {
+      return null;
+    }
+    const folders = new Set<string>();
+    const ret: HierarchyItem[] = [];
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const target = node(doc, item);
+        if (!target || !inHierarchy(target) || seen.has(item)) {
+          return null;
+        }
+        seen.add(item);
+        ret.push(item);
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const { folder, items, ...rest } = item as Record<string, unknown>;
+        if (typeof folder !== 'string' || !Array.isArray(items) || Object.keys(rest).length > 0) {
+          return null;
+        }
+        if (folder === '' || folder.trim() !== folder || folder.length > 64 || taken.has(folder) || folders.has(folder)) {
+          return null;
+        }
+        folders.add(folder);
+        const inside = check(items, depth + 1);
+        if (!inside) {
+          return null;
+        }
+        ret.push({ folder, items: inside });
+      } else {
+        return null;
+      }
+    }
+    return ret;
+  };
+  return check(value, 1);
+}
+
 /** Applies one op to a copy of {@code doc}; the version is not changed. */
 export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | undefined): Applied {
   const args: Args = rawArgs ?? {};
@@ -222,6 +277,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         added.table = { rows: uniformTable(next, added), defaultTable: true };
         markDefault(next, added.name, true);
       }
+      setHierarchy(next, next.hierarchy);
       return ok();
     }
     case 'remove_node': {
@@ -240,6 +296,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       }
       delete next.evidence[target.name];
       markDefault(next, target.name, false);
+      setHierarchy(next, next.hierarchy && without(next.hierarchy, target.name));
       return ok();
     }
     case 'rename_node': {
@@ -273,6 +330,9 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (from in next.evidence) {
         next.evidence[to] = next.evidence[from];
         delete next.evidence[from];
+      }
+      if (next.hierarchy) {
+        next.hierarchy = renameIn(next.hierarchy, from, to);
       }
       listDefaults(next);
       return ok();
@@ -401,12 +461,24 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
           return fail(doc);
         }
         delete target.explanation;
+        // a plain node joins the hierarchy at the top level again (#969)
+        setHierarchy(next, next.hierarchy);
         return ok();
       }
       target.explanation = {
         description: description ?? target.explanation?.description ?? '',
         phrases: phrases ?? target.explanation?.phrases ?? [],
       };
+      // and an explanation node leaves it
+      setHierarchy(next, next.hierarchy);
+      return ok();
+    }
+    case 'set_hierarchy': {
+      const items = hierarchyItems(next, args.hierarchy);
+      if (!items) {
+        return fail(doc);
+      }
+      setHierarchy(next, items);
       return ok();
     }
     case 'set_evidence': {

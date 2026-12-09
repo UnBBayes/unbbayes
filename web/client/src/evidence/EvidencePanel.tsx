@@ -2,11 +2,13 @@
 // and bars, where a click observes a state and Alt-click rules it out, with P(evidence) and Clear
 // all; and a Nodes outline with a filter that finds a node on the canvas.
 
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
 import type { EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
+import { isFolder } from '../protocol/hierarchy';
+import type { HierarchyItem } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { EVIDENCE_ORDERS, loadEvidenceOrder, orderNodes, saveEvidenceOrder, type EvidenceOrder } from './order';
 import './evidence-panel.css';
@@ -16,6 +18,8 @@ type Tab = 'evidence' | 'nodes';
 
 export interface EvidencePanelProps {
   nodes: BeliefFlowNode[];
+  /** The folders that group the chance nodes (#969); absent while there are none. */
+  hierarchy?: HierarchyItem[];
   evidence: EvidenceHandler;
   messages: Messages;
   /** "P(evidence) = …" while there is evidence and the beliefs are current, else null. */
@@ -34,12 +38,65 @@ function percent(p: number | null): string {
   return p >= 0.99995 ? '100%' : p <= 0.00005 ? '0%' : `${(p * 100).toFixed(1)}%`;
 }
 
-export function EvidencePanel({ nodes, evidence, messages, pEvidence, onClearAll, onFind, onClose }: EvidencePanelProps) {
+/** A level of the tree: its folders, in the hierarchy's order, then its nodes in the chosen order. */
+interface Level {
+  folders: { name: string; level: Level }[];
+  nodes: BeliefFlowNode[];
+}
+
+/**
+ * The nodes grouped by the hierarchy's folders, as the desktop's evidence tree shows them. Nodes
+ * the hierarchy does not hold (decisions, utilities, explanation nodes) sit at the top level.
+ */
+export function groupByFolder(ordered: BeliefFlowNode[], hierarchy: HierarchyItem[]): Level {
+  const where = new Map<string, Level>();
+  const build = (items: HierarchyItem[]): Level => {
+    const level: Level = { folders: [], nodes: [] };
+    for (const item of items) {
+      if (isFolder(item)) {
+        level.folders.push({ name: item.folder, level: build(item.items) });
+      } else {
+        where.set(item, level);
+      }
+    }
+    return level;
+  };
+  const top = build(hierarchy);
+  for (const node of ordered) {
+    (where.get(node.data.name) ?? top).nodes.push(node);
+  }
+  return top;
+}
+
+function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) => ReactNode }) {
+  return (
+    <>
+      {level.folders.map((f) => (
+        <li key={`folder:${f.name}`} className="evidence-folder">
+          <details open>
+            <summary>
+              <Icon name="folder" size={14} />
+              <span>{f.name}</span>
+            </summary>
+            <ul className="evidence-folder-items">
+              <Tree level={f.level} render={render} />
+            </ul>
+          </details>
+        </li>
+      ))}
+      {level.nodes.map(render)}
+    </>
+  );
+}
+
+export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onFind, onClose }: EvidencePanelProps) {
   const [tab, setTab] = useState<Tab>('evidence');
   const [filter, setFilter] = useState('');
   const query = filter.trim().toLowerCase();
   const [order, setOrder] = useState<EvidenceOrder>(loadEvidenceOrder);
   const shown = orderNodes(nodes, order).filter((n) => query === '' || n.data.name.toLowerCase().includes(query));
+  // a filter lists the matches flat; otherwise folders group them (#969)
+  const tree: Level = hierarchy && query === '' ? groupByFolder(shown, hierarchy) : { folders: [], nodes: shown };
   const orderLabels: Record<EvidenceOrder, string> = {
     graph: messages.orderGraph,
     alphabetical: messages.orderAlphabetical,
@@ -97,22 +154,23 @@ export function EvidencePanel({ nodes, evidence, messages, pEvidence, onClearAll
           </div>
           <p className="evidence-hint">{messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
-            {shown.map((n) => (
-              <EvidenceNode key={n.id} node={n} evidence={evidence} />
-            ))}
+            <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
           </ul>
         </>
       ) : (
         <ul className="evidence-outline" role="tabpanel" aria-label={messages.nodesTab}>
-          {shown.map((n) => (
-            <li key={n.id}>
-              <button type="button" className={`kind-${n.data.type}`} onClick={() => onFind(n.data.name)}>
-                <span className="belief-dot" aria-hidden="true" />
-                <span>{n.data.name}</span>
-                {n.data.finding !== null && <Icon name="check" size={10} />}
-              </button>
-            </li>
-          ))}
+          <Tree
+            level={tree}
+            render={(n) => (
+              <li key={n.id}>
+                <button type="button" className={`kind-${n.data.type}`} onClick={() => onFind(n.data.name)}>
+                  <span className="belief-dot" aria-hidden="true" />
+                  <span>{n.data.name}</span>
+                  {n.data.finding !== null && <Icon name="check" size={10} />}
+                </button>
+              </li>
+            )}
+          />
         </ul>
       )}
       {shown.length === 0 && <p className="evidence-hint">{messages.noMatch}</p>}

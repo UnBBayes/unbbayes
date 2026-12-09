@@ -5,13 +5,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import javax.swing.undo.UndoableEdit;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.undo.ExplanationEdit;
+import unbbayes.prs.undo.HierarchyEdit;
 
 /**
  * {@code set_explanation} (issue #970): makes a chance node an explanation node or a plain
@@ -79,6 +83,11 @@ final class SetExplanation extends AbstractAction {
 		List<ExplanationPhrase> phrases = phraseArgs == null ? null : phrases(session, node, phraseArgs);
 
 		ExplanationEdit.State before = ExplanationEdit.capture(node);
+		NodeHierarchy hierarchy = HierarchyEdit.capture(session.getNetwork());
+		if (explanation && node.getInformationType() != Node.EXPLANATION_TYPE) {
+			// the hierarchy holds description nodes only, as on the desktop (#969)
+			HierarchyActions.forget(session.getNetwork(), node);
+		}
 		JSONObject back = argsOf(node.getName(), before);
 		if (explanation) {
 			node.setInformationType(Node.EXPLANATION_TYPE);
@@ -93,8 +102,9 @@ final class SetExplanation extends AbstractAction {
 			node.setExplanationDescription("");
 			node.setPhrasesMap(ExplanationEdit.phraseMap(new ArrayList<ExplanationPhrase>()));
 		}
-		ExplanationEdit edit = ExplanationEdit.between(node, before,
-				StructureActions.RESOURCES.getString("explanationEdit"), session.refreshHook());
+		String name = StructureActions.RESOURCES.getString("explanationEdit");
+		UndoableEdit edit = HierarchyActions.withHierarchy(session, session.getNetwork(),
+				ExplanationEdit.between(node, before, name, session.refreshHook()), hierarchy, name);
 		if (edit != null) {
 			session.record(edit);
 		}

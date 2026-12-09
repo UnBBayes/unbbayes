@@ -772,6 +772,22 @@ describe('Canvas', () => {
       localStorage.removeItem('unbbayes.evidenceOrder');
     });
 
+    it('groups the nodes by the hierarchy\'s folders, and lists matches flat while filtering (#969)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden, hierarchy: [{ folder: 'Lawn', items: ['WetGrass'] }, 'Rain'] });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const tree = () => panel().getByRole('tabpanel', { name: 'Evidence' });
+      const folder = tree().querySelector(':scope > li.evidence-folder')!;
+      expect(folder.querySelector('summary')?.textContent).toBe('Lawn');
+      expect(within(folder as HTMLElement).getByLabelText('Observe WetGrass = wet')).toBeTruthy();
+      expect(within(folder as HTMLElement).queryByLabelText('Observe Rain = yes')).toBeNull();
+      fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+      expect(panel().getByText('Lawn')).toBeTruthy();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'wet' } });
+      expect(panel().queryByText('Lawn')).toBeNull();
+      expect(panel().getByRole('button', { name: 'WetGrass' })).toBeTruthy();
+    });
+
     it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {
       const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

@@ -22,6 +22,7 @@ public class ActionResources_pt extends ListResourceBundle {
 		{"removeEdgeEdit", "Excluir Arco"},
 		{"moveNodeEdit", "Mover N\u00f3"},
 		{"explanationEdit", "Explica\u00e7\u00e3o do N\u00f3"},
+		{"hierarchyEdit", "Hierarquia"},
 		{"setTableEdit", "Editar Tabela"},
 		{"batchEdit", "Assistente"},
 		{"createNetworkEdit", "Criar Rede"},
