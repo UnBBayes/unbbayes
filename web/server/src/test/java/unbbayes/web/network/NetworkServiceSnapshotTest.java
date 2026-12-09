@@ -197,6 +197,31 @@ class NetworkServiceSnapshotTest {
 	}
 
 	@Test
+	void aReloadFromASnapshotKeepsTheHierarchyAndExplanations() throws Exception {
+		WatchedLog log = new WatchedLog();
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		NetworkService before = service(log, snapshots, 1);
+		String id = before.create();
+		build(before, id);
+		edit(before, id, "set_hierarchy",
+				"{\"hierarchy\":[{\"folder\":\"Weather\",\"items\":[\"Rain\"]},\"Sprinkler\"]}");
+		edit(before, id, "set_explanation", "{\"name\":\"WetGrass\",\"explanation\":true,\"description\":\"Why\","
+				+ "\"phrases\":[{\"node\":\"Rain\",\"type\":\"trigger\",\"phrase\":\"It rained\"}]}");
+		JSONObject expected = await(before.state(id)).result();
+		assertEquals("[{\"folder\":\"Weather\",\"items\":[\"Rain\"]},\"Sprinkler\"]",
+				expected.getJSONArray("hierarchy").toString());
+		before.shutdown();
+
+		log.readsAfter.clear();
+		NetworkService after = service(log, snapshots, 1);
+		JSONObject reloaded = await(after.state(id)).result();
+		assertEquals(expected.getJSONArray("hierarchy").toString(), reloaded.getJSONArray("hierarchy").toString());
+		assertEquals(expected.getJSONArray("nodes").getJSONObject(1).getJSONObject("explanation").toString(),
+				reloaded.getJSONArray("nodes").getJSONObject(1).getJSONObject("explanation").toString());
+		assertEquals(List.of(8L), log.readsAfter, "loaded from the snapshot at 8");
+	}
+
+	@Test
 	void readAtUsesTheSnapshotNotAboveTheVersion() throws Exception {
 		WatchedLog log = new WatchedLog();
 		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();

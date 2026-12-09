@@ -836,6 +836,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         {leftPanel && doc && (
           <EvidencePanel
             nodes={nodes}
+            hierarchy={doc.hierarchy}
             evidence={evidence}
             messages={messages}
             pEvidence={pEvidence}

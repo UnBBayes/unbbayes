@@ -42,6 +42,7 @@ import {
   type DraftState,
   type StatesProblem,
 } from './nodeEdit';
+import { folderOf, folderPaths, inHierarchy, moveTo, parsePath } from '../protocol/hierarchy';
 import { addPhrase, duplicatePhrase, evidenceNodes, explanationDraft, explanationOp, nextEvidenceNode, sameExplanation, type ExplanationDraft } from './explanation';
 
 /** How the table is laid out: the desktop's (states as rows) or one row per parent combination. */
@@ -101,6 +102,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
           onRenamed?.(newName);
         }
       }} />
+      {inHierarchy(node) && <FolderSection doc={doc} node={node} messages={messages} onApply={send} />}
       <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
       {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
@@ -153,6 +155,47 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditiona
           {messages.clearNodeEvidence}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** The folder of the hierarchy the node is in (#969): pick one, or type a new path such as "Patient / Body". */
+function FolderSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+  const current = (folderOf(doc.hierarchy, node.name) ?? []).join(' / ');
+  const [text, setText] = useState(current);
+  useEffect(() => setText(current), [current]);
+  const path = parsePath(text);
+  const taken = new Set(doc.nodes.flatMap((n) => [n.name, n.description ?? n.name]));
+  const bad = path.find((part) => taken.has(part) || part.length > 64) ?? null;
+  const dirty = path.join(' / ') !== current;
+  const listId = `folders-${node.name}`;
+  return (
+    <section>
+      <form
+        className="panel-details"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && bad === null) {
+            onApply({ action: 'set_hierarchy', args: { hierarchy: moveTo(doc.hierarchy, node.name, path) } });
+          }
+        }}
+      >
+        <label>
+          {messages.folderLabel}
+          <input list={listId} value={text} placeholder={messages.folderTopLevel} onChange={(e) => setText(e.target.value)} aria-invalid={bad !== null} />
+          <datalist id={listId}>
+            {folderPaths(doc.hierarchy).map((p) => (
+              <option key={p.join('/')} value={p.join(' / ')} />
+            ))}
+          </datalist>
+        </label>
+        <div className="panel-row">
+          <button type="submit" disabled={!dirty || bad !== null}>
+            {messages.folderMove}
+          </button>
+        </div>
+      </form>
+      {bad !== null && <p className="panel-problem">{messages.folderTaken(bad)}</p>}
     </section>
   );
 }

@@ -113,6 +113,23 @@ describe('inverseOf', () => {
     expect(shape(run(run(explained, remove), inverse))).toEqual(shape(explained));
   });
 
+  it('takes back a hierarchy, and puts a removed node or an explanation node back in its folder (#969)', () => {
+    const grouped = run(garden, { action: 'set_hierarchy', args: { hierarchy: [{ folder: 'Weather', items: ['Rain'] }] } });
+    expect(inverseOf(grouped, { action: 'set_hierarchy', args: { hierarchy: [] } })).toEqual({
+      action: 'set_hierarchy',
+      args: { hierarchy: [{ folder: 'Weather', items: ['Rain'] }, 'WetGrass'] },
+    });
+    expect(inverseOf(garden, { action: 'set_hierarchy', args: { hierarchy: [{ folder: 'W', items: ['Rain'] }] } })).toEqual({ action: 'set_hierarchy', args: { hierarchy: [] } });
+    for (const op of [
+      { action: 'remove_node', args: { name: 'Rain' } },
+      { action: 'set_explanation', args: { name: 'Rain', explanation: true } },
+    ]) {
+      const inverse = inverseOf(grouped, op)!;
+      expect(shape(run(run(grouped, op), inverse)), op.action).toEqual(shape(grouped));
+      expect(run(run(grouped, op), inverse).hierarchy, op.action).toEqual(grouped.hierarchy);
+    }
+  });
+
   it('takes back a move with one move_node', () => {
     expect(inverseOf(garden, { action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } })).toEqual({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } });
   });

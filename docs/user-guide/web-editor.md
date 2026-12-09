@@ -83,6 +83,10 @@ Click a node's name to open its inspector on the right.
   columns**): one header row per parent, one column per combination of the parents' states. Each column
   must sum to 1. **Uniform**, **Normalize table** and **Zeros → uniform** work as on the desktop.
   **Apply table** sends it; **Reset** goes back to the network's table.
+- **Folder** (chance nodes): the folder of the desktop's hierarchy the node is in. Pick one, or type a
+  new path such as `Patient / Body`, then **Move to folder**; leave it empty for the top level. A folder
+  with no node left goes away. The evidence panel groups the nodes by folder (a filter lists them flat),
+  and `.net` files keep the folders.
 - **Explanation** (chance nodes): tick **Explanation node** to make it an explanation node, as in the
   desktop's explanation properties. Write the **Explanation text**, then **Add phrase** for each other
   chance node whose evidence matters: pick the node, the evidence type (**Trigger**, **Necessary**,

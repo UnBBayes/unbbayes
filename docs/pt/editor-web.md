@@ -86,6 +86,10 @@ Clique no nome de um nó para abrir o inspetor à direita.
   colunas**): uma linha de cabeçalho por pai, uma coluna por combinação de estados dos pais. Cada coluna
   deve somar 1. **Uniforme**, **Normalizar tabela** e **Zeros → uniforme** funcionam como no desktop.
   **Aplicar tabela** envia a tabela; **Desfazer** volta à tabela da rede.
+- **Pasta** (nós de probabilidade): a pasta da hierarquia do desktop em que o nó está. Escolha uma, ou
+  digite um caminho novo como `Paciente / Corpo`, e use **Mover para a pasta**; deixe vazio para o nível
+  principal. Uma pasta sem nenhum nó desaparece. O painel de evidências agrupa os nós por pasta (um
+  filtro os lista sem pastas), e os arquivos `.net` guardam as pastas.
 - **Explicação** (nós de probabilidade): marque **Nó de explicação** para torná-lo um nó de explicação,
   como nas propriedades de explicação do desktop. Escreva o **Texto da explicação** e use **Adicionar
   frase** para cada outro nó de probabilidade cuja evidência importa: escolha o nó, o tipo de evidência

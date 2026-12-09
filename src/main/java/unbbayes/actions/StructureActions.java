@@ -13,6 +13,8 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.undo.HierarchyEdit;
 import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
@@ -54,6 +56,7 @@ public final class StructureActions {
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
 		ret.add(new SetExplanation());
+		ret.add(new HierarchyActions.SetHierarchy());
 		ret.add(new SetNodeColor());
 		return ret;
 	}
@@ -203,6 +206,8 @@ public final class StructureActions {
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
+			HierarchyActions.checkNotAFolder(net, name, null);
+			HierarchyActions.checkNotAFolder(net, description, null);
 
 			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
 			Node node = "decision".equals(type) ? new DecisionNode()
@@ -276,6 +281,8 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			List<String> children = NetworkSession.names(node.getChildren());
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
+			HierarchyActions.forget(net, node);
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			snapshot.removeFrom(net);
@@ -285,8 +292,9 @@ public final class StructureActions {
 				}
 			}
 			session.markTableSet(node);
-			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeNodeEdit"),
-					session.refreshHook()));
+			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
+					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
+					RESOURCES.getString("removeNodeEdit")));
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("removed", node.getName())
 					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
@@ -330,7 +338,10 @@ public final class StructureActions {
 			}
 			String description = args.optString("description");
 			String oldDescription = node.getDescription();
+			HierarchyActions.checkNotAFolder(net, newName, oldName);
+			HierarchyActions.checkNotAFolder(net, description, oldDescription);
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			node.setName(newName);
 			if (description != null) {
 				node.setDescription(description);
@@ -338,8 +349,11 @@ public final class StructureActions {
 				// the description was just the name (the editor's default): keep it in step
 				node.setDescription(newName);
 			}
-			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
-					session.refreshHook()));
+			// a node keeps its folder when its description changes (#969)
+			HierarchyActions.relabel(net, node, oldDescription);
+			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
+					RESOURCES.getString("renameNodeEdit")));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
 					new JSONObject().put("name", newName).put("oldName", oldName), true)

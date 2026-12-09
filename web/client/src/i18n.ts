@@ -76,6 +76,11 @@ export interface Messages {
   explanationPhraseText: (node: string) => string;
   explanationDuplicate: (node: string) => string;
   explanationSave: string;
+  /** The hierarchy of folders (#969). */
+  folderLabel: string;
+  folderTopLevel: string;
+  folderMove: string;
+  folderTaken: (name: string) => string;
   evidenceTypeName: (type: string) => string;
   tableHeading: string;
   /** Influence diagrams (#908). */
@@ -470,6 +475,10 @@ const messages: Record<Locale, Messages> = {
     explanationPhraseText: (node: string) => `Phrase for ${node}`,
     explanationDuplicate: (node: string) => `Two phrases name ${node}; keep one.`,
     explanationSave: 'Save explanation',
+    folderLabel: 'Folder',
+    folderTopLevel: 'Top level (type Folder / Subfolder to make one)',
+    folderMove: 'Move to folder',
+    folderTaken: (name: string) => `"${name}" is a node's name or description; pick another folder name.`,
     evidenceTypeName: (type: string) =>
       ({ trigger: 'Trigger', necessary: 'Necessary', complementary: 'Complementary', exclusive: 'Exclusive', na: 'Not applicable' })[type] ?? type,
     tableHeading: 'Probability table',
@@ -846,6 +855,10 @@ const messages: Record<Locale, Messages> = {
     explanationPhraseText: (node: string) => `Frase de ${node}`,
     explanationDuplicate: (node: string) => `Duas frases citam ${node}; mantenha uma.`,
     explanationSave: 'Salvar explicação',
+    folderLabel: 'Pasta',
+    folderTopLevel: 'Nível principal (digite Pasta / Subpasta para criar uma)',
+    folderMove: 'Mover para a pasta',
+    folderTaken: (name: string) => `"${name}" é o nome ou a descrição de um nó; escolha outro nome de pasta.`,
     evidenceTypeName: (type: string) =>
       ({ trigger: 'Gatilho', necessary: 'Necessária', complementary: 'Complementar', exclusive: 'Exclusiva', na: 'Não se aplica' })[type] ?? type,
     tableHeading: 'Tabela de probabilidades',

@@ -64,6 +64,9 @@ export interface Edge {
   to: string;
 }
 
+/** An item of the hierarchy of folders (#969): a node name, or a folder of items. */
+export type HierarchyItem = string | { folder: string; items: HierarchyItem[] };
+
 /** A network's whole state at one version (the server's `state` message without `type`). */
 export interface NetworkDoc {
   networkId: string;
@@ -72,6 +75,8 @@ export interface NetworkDoc {
   name: string | null;
   nodes: NetworkNode[];
   edges: Edge[];
+  /** The folders that group the chance nodes (#969); absent while there is no folder. */
+  hierarchy?: HierarchyItem[];
   evidence: Record<string, Finding>;
   defaultTables: string[];
   dataNotice?: string;

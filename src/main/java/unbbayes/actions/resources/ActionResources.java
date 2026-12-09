@@ -22,6 +22,7 @@ public class ActionResources extends ListResourceBundle {
 		{"removeEdgeEdit", "Delete Arc"},
 		{"moveNodeEdit", "Move Node"},
 		{"explanationEdit", "Node Explanation"},
+		{"hierarchyEdit", "Hierarchy"},
 		{"nodeColorEdit", "Node Color"},
 		{"setTableEdit", "Edit Table"},
 		{"batchEdit", "Assistant"},
