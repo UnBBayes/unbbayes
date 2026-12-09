@@ -43,6 +43,12 @@ public class ContinuousNode extends TreeVariable implements Serializable {
 		return staticColor;
 	}
 	
+	/** The continuous node colour of the desktop (issue #964). */
+	@Override
+	public int getDefaultColorRGB() {
+		return getStaticColor().getRGB();
+	}
+	
 	public ContinuousNode() {
 		cnNormalDistribution = new CNNormalDistribution(this);
 		this.appendState(resource.getString("meanName"));

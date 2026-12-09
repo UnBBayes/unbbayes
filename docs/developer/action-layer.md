@@ -57,7 +57,7 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
-**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation` and `set_hierarchy` also return an `"inverse"`:
+**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy` and `set_node_color` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
@@ -115,6 +115,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `set_explanation` | `name`, `explanation`, `description`, `phrases` | Makes a chance node an explanation node (or a plain one again) with its explanation text and phrases (`{node, type, phrase}`, type `trigger`, `necessary`, `complementary`, `exclusive` or `na`, one per evidence node), saved in `.net`. `describe_network` lists `explanation` only for explanation nodes. | yes |
 | `set_hierarchy` | `hierarchy` | Replaces the folders that group the chance nodes (the desktop's hierarchy, `tree` in `.net`): a list of node names and `{folder, items}`. Unlisted chance nodes go at the top level; explanation, decision and utility nodes are not in it; `[]` removes every folder. `describe_network` lists `hierarchy` only while it has a folder. Renaming a node keeps it in its folder; removing it or making it an explanation node takes it out (undo puts it back). | yes |
+| `set_node_color` | `name`, `color` | Sets the colour the node is drawn in (`#rrggbb`, saved in `.net`); without `color` it gets its type's default again. `describe_network` lists `color` only for nodes with a picked colour. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
@@ -127,6 +128,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
+| `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
 | `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
@@ -185,7 +187,12 @@ over 8 MiB is not read. When an arc or a state changed since a table's provenanc
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
-out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
+out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
+or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end
+up with given the other findings; the desktop's junction tree option "use soft evidence instead of
+likelihood evidence", #967). Soft findings are worked out from one propagation of the other
+findings, as on the desktop, so several soft findings that depend on each other land near their
+targets rather than on them.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

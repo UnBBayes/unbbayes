@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,28 @@ class NetworkServiceSnapshotTest {
 		// and editing goes on from there
 		edit(after, id, "add_edge", "{\"from\":\"Sprinkler\",\"to\":\"WetGrass\"}");
 		assertEquals(7, after.version(id));
+	}
+
+	/** A node colour (#964) is in the state and survives a restart from a snapshot, which is a .net. */
+	@Test
+	void aNodeColourSurvivesARestartFromASnapshot() throws Exception {
+		WatchedLog log = new WatchedLog();
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		NetworkService before = service(log, snapshots, 2);
+		String id = before.create();
+		build(before, id);
+		edit(before, id, "set_node_color", "{\"name\":\"Rain\",\"color\":\"#336699\"}");
+		edit(before, id, "move_node", "{\"name\":\"Rain\",\"x\":10,\"y\":10}");
+		assertEquals(8, snapshots.latest(id).orElseThrow().version());
+		before.shutdown();
+
+		NetworkService after = service(log, snapshots, 2);
+		JSONArray nodes = await(after.state(id)).result().getJSONArray("nodes");
+		for (int i = 0; i < nodes.length(); i++) {
+			JSONObject node = nodes.getJSONObject(i);
+			assertEquals("Rain".equals(node.getString("name")) ? "#336699" : null, node.optString("color", null),
+					node.getString("name"));
+		}
 	}
 
 	@Test

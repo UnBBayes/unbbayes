@@ -110,6 +110,17 @@
   background: var(--ub-badge-utility);
 }
 
+/* a colour picked for the node (#964): its badge, and a tint behind its name */
+.belief-node.coloured .belief-dot {
+  background: var(--ub-node-color);
+}
+
+.belief-node.coloured .belief-node-name {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: color-mix(in srgb, var(--ub-node-color) 28%, transparent);
+}
+
 .belief-check {
   display: grid;
   place-items: center;

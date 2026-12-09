@@ -23,6 +23,7 @@ public class ActionResources_pt extends ListResourceBundle {
 		{"moveNodeEdit", "Mover N\u00f3"},
 		{"explanationEdit", "Explica\u00e7\u00e3o do N\u00f3"},
 		{"hierarchyEdit", "Hierarquia"},
+		{"nodeColorEdit", "Cor do N\u00f3"},
 		{"setTableEdit", "Editar Tabela"},
 		{"batchEdit", "Assistente"},
 		{"createNetworkEdit", "Criar Rede"},

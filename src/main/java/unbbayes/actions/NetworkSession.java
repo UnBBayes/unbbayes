@@ -23,6 +23,7 @@ import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -406,6 +407,23 @@ public class NetworkSession {
 			ret.add(node.getName());
 		}
 		return ret;
+	}
+
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
+	 * the desktop's colour for its type, and for an explanation node the explanation colour.
+	 */
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
+	}
+
+	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
+	public static String customColorOf(Node node) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
+			return null;
+		}
+		return String.format("#%06x", color.intValue() & 0xffffff);
 	}
 
 	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */
@@ -885,8 +903,13 @@ public class NetworkSession {
 		}
 		try {
 			algorithm.reset();
+			Map<Node, float[]> soft = softEvidenceRatios(apply);
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				entry.getValue().apply(entry.getKey());
+				if (soft.containsKey(entry.getKey())) {
+					((TreeVariable) entry.getKey()).addLikeliHood(soft.get(entry.getKey()));
+				} else {
+					entry.getValue().apply(entry.getKey());
+				}
 			}
 			try {
 				algorithm.propagate();
@@ -907,6 +930,71 @@ public class NetworkSession {
 				// the next query compiles again rather than use a tree in an unknown state
 				invalidate();
 			}
+		}
+	}
+
+	/**
+	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
+	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
+	 * soft finding becomes the likelihood ratio target / current probability, so that the node
+	 * ends up with the target. All soft findings are worked out from the same propagation, like
+	 * the desktop's; when several soft findings depend on each other, each lands near its target
+	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 *
+	 * @return the ratio for each node with soft evidence; empty when there is none
+	 */
+	private Map<Node, float[]> softEvidenceRatios(Map<Node, Finding> apply) throws ActionException {
+		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
+		boolean any = false;
+		for (Finding finding : apply.values()) {
+			any |= finding.getKind() == Finding.Kind.SOFT;
+		}
+		if (!any) {
+			return ratios;
+		}
+		try {
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					entry.getValue().apply(entry.getKey());
+				}
+			}
+			try {
+				algorithm.propagate();
+			} catch (RuntimeException e) {
+				throw impossible(e);
+			}
+			if (!evidenceIsPossible()) {
+				throw impossible(null);
+			}
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					continue;
+				}
+				Node node = entry.getKey();
+				TreeVariable variable = (TreeVariable) node;
+				double[] target = entry.getValue().getLikelihood();
+				double total = 0;
+				for (double t : target) {
+					total += t;
+				}
+				float[] ratio = new float[target.length];
+				for (int i = 0; i < target.length; i++) {
+					double now = variable.getMarginalAt(i);
+					double wanted = target[i] / total;
+					if (now <= 0 && wanted > 0) {
+						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+								"the soft evidence on " + node.getName() + " gives probability to "
+										+ node.getStateAt(i) + ", which the other findings make impossible",
+								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
+					}
+					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
+				}
+				ratios.put(node, ratio);
+			}
+			return ratios;
+		} finally {
+			algorithm.clearVirtualNodes();
+			algorithm.reset();
 		}
 	}
 

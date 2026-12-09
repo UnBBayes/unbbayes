@@ -125,7 +125,7 @@ function fits(finding: Finding, states: string[]): boolean {
   if ('not' in finding) {
     return states.includes(finding.not);
   }
-  return finding.likelihood.length === states.length;
+  return ('soft' in finding ? finding.soft : finding.likelihood).length === states.length;
 }
 
 /** Flags a node's table as a default (or not), in the node and in the network's list, as describe_network does. */
@@ -479,6 +479,19 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         return fail(doc);
       }
       setHierarchy(next, items);
+      return ok();
+    }
+    case 'set_node_color': {
+      const target = node(next, args.name);
+      const color = args.color;
+      if (!target || (color !== undefined && color !== null && (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)))) {
+        return fail(doc);
+      }
+      if (typeof color === 'string') {
+        target.color = color.toLowerCase();
+      } else {
+        delete target.color;
+      }
       return ok();
     }
     case 'set_evidence': {

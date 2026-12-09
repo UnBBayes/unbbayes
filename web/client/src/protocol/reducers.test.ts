@@ -52,6 +52,17 @@ describe('reducers on their own', () => {
   const empty: NetworkDoc = { networkId: 'n', version: 0, name: null, nodes: [], edges: [], evidence: {}, defaultTables: [] };
   const started = applyOp(empty, 'new_network', { name: 'N' }).doc;
 
+  it('sets and clears a node colour, refusing bad ones (#964)', () => {
+    const one = applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] }).doc;
+    const coloured = applyOp(one, 'set_node_color', { name: 'A', color: '#AABBCC' });
+    expect(coloured.ok).toBe(true);
+    expect(coloured.doc.nodes[0].color).toBe('#aabbcc');
+    expect(applyOp(coloured.doc, 'set_node_color', { name: 'A', color: null }).doc.nodes[0].color).toBeUndefined();
+    expect(applyOp(coloured.doc, 'set_node_color', { name: 'A' }).doc.nodes[0].color).toBeUndefined();
+    expect(applyOp(one, 'set_node_color', { name: 'A', color: 'red' }).ok).toBe(false);
+    expect(applyOp(one, 'set_node_color', { name: 'Z', color: '#000000' }).ok).toBe(false);
+  });
+
   it('refuses ops on a network that is not started, and ops it does not know', () => {
     expect(applyOp(empty, 'add_node', { name: 'A', states: ['a', 'b'] }).ok).toBe(false);
     expect(applyOp(started, 'import_network', {}).ok).toBe(false);
