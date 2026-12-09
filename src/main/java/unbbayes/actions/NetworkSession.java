@@ -16,11 +16,15 @@ import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 import javax.swing.undo.UndoableEdit;
 
+import org.json.JSONObject;
+
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -70,6 +74,8 @@ public class NetworkSession {
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
 	private final Set<Node> defaultTables = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** Where the numbers of each chance node's table came from (#735); kept by node identity. */
+	private final Map<Node, Provenance> provenance = new IdentityHashMap<Node, Provenance>();
 
 	private JunctionTreeAlgorithm algorithm;
 	private String compiledFingerprint;
@@ -224,14 +230,59 @@ public class NetworkSession {
 	 * tree and the undo history, which belonged to the old network.
 	 */
 	void replaceNetwork(ProbabilisticNetwork network, File file) {
+		switchNetwork(network, file);
+		undoManager.discardAllEdits();
+		group = null;
+		groupName = null;
+	}
+
+	/**
+	 * Puts {@code network} in place of the current one and forgets the evidence, default-table
+	 * marks and compiled tree, but keeps the undo history, so that a replacement that fails
+	 * can be taken back with {@link #restore(Saved)} (create_network, #881).
+	 */
+	void switchNetwork(ProbabilisticNetwork network, File file) {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
 		defaultTables.clear();
+		provenance.clear();
 		invalidate();
-		undoManager.discardAllEdits();
-		group = null;
-		groupName = null;
+	}
+
+	/** The network, file, evidence and default-table marks, as {@link #save()} took them. */
+	static final class Saved {
+		private final ProbabilisticNetwork network;
+		private final File file;
+		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Node> defaultTables;
+
+		private Saved(NetworkSession session) {
+			network = session.network;
+			file = session.file;
+			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			defaultTables = new ArrayList<Node>(session.defaultTables);
+		}
+	}
+
+	/** What {@link #switchNetwork} would forget, to put back with {@link #restore(Saved)}. */
+	Saved save() {
+		return new Saved(this);
+	}
+
+	/**
+	 * Puts back the network, file, evidence and default-table marks of {@code saved}, drops the
+	 * compiled tree and runs the refresh hook. The undo history is not touched.
+	 */
+	void restore(Saved saved) {
+		network = saved.network;
+		file = saved.file;
+		evidence.clear();
+		evidence.putAll(saved.evidence);
+		defaultTables.clear();
+		defaultTables.addAll(saved.defaultTables);
+		invalidate();
+		refresh();
 	}
 
 	/** Sets the file the network was saved to. */
@@ -359,6 +410,23 @@ public class NetworkSession {
 		return ret;
 	}
 
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
+	 * the desktop's colour for its type, and for an explanation node the explanation colour.
+	 */
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
+	}
+
+	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
+	public static String customColorOf(Node node) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
+			return null;
+		}
+		return String.format("#%06x", color.intValue() & 0xffffff);
+	}
+
 	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */
 	public static String typeOf(Node node) {
 		if (node instanceof DecisionNode) {
@@ -413,6 +481,43 @@ public class NetworkSession {
 			}
 		}
 		return ret;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// provenance (#735)
+
+	/** The provenance kept for a node, whether or not it fits its table now; null if none. */
+	Provenance getProvenance(Node node) {
+		return provenance.get(node);
+	}
+
+	/**
+	 * The provenance of a table as it is laid out now; null if it has none, or if it was
+	 * recorded for another layout (an arc or a state was added or removed since).
+	 */
+	Provenance provenance(CptLayout layout) {
+		Provenance ret = provenance.get(layout.getNode());
+		return ret != null && ret.fits(layout) ? ret : null;
+	}
+
+	/**
+	 * Sets a node's provenance; null removes it. Actions record a {@link Provenance.Edit} so
+	 * undo restores the earlier one.
+	 *
+	 * @return the provenance it had before, or null
+	 */
+	Provenance putProvenance(Node node, Provenance value) {
+		return value == null ? provenance.remove(node) : provenance.put(node, value);
+	}
+
+	/**
+	 * The provenance summary of a node, as describe_network shows it: how many rows have each
+	 * source ({@code {"data": 3, "none": 1}}); null if its table has no provenance.
+	 */
+	public JSONObject provenanceSummary(Node node) {
+		CptLayout layout = Provenance.layoutOrNull(node);
+		Provenance kept = layout == null ? null : provenance(layout);
+		return kept == null ? null : kept.summary();
 	}
 
 	// ------------------------------------------------------------------------------------
@@ -604,6 +709,9 @@ public class NetworkSession {
 			} else {
 				try {
 					entry.getValue().check(node);
+					if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+						entry.getValue().conditionalTable(node, givenNodes(node, entry.getValue()));
+					}
 				} catch (ActionException e) {
 					why = e.getMessage();
 				}
@@ -618,12 +726,10 @@ public class NetworkSession {
 
 	/** Renames the key of a finding after a node was renamed. */
 	void renameEvidence(String from, String to) {
-		if (!evidence.containsKey(from)) {
-			return;
-		}
 		LinkedHashMap<String, Finding> copy = new LinkedHashMap<String, Finding>();
 		for (Map.Entry<String, Finding> entry : evidence.entrySet()) {
-			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue());
+			// a conditional likelihood names its given nodes too (#966)
+			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue().renameGiven(from, to));
 		}
 		evidence.clear();
 		evidence.putAll(copy);
@@ -701,6 +807,27 @@ public class NetworkSession {
 	}
 
 	/**
+	 * Compiles with the network's compilation log on, as the desktop does when its "create log"
+	 * option is set (issue #965), and returns the log. The option is put back afterwards.
+	 */
+	public String compileWithLog() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		boolean before = net.isCreateLog();
+		boolean toDisk = net.isWriteLogToDisk();
+		net.setCreateLog(true);
+		// the desktop also writes "<network>.txt" to the working folder; a server must not
+		net.setWriteLogToDisk(false);
+		try {
+			compile();
+			net.finishLog();
+			return net.getLog();
+		} finally {
+			net.setCreateLog(before);
+			net.setWriteLogToDisk(toDisk);
+		}
+	}
+
+	/**
 	 * Compiles the network into a junction tree now, after checking it can be: at least one
 	 * node, no cycle, every chance node's table valid, within the limits.
 	 */
@@ -717,7 +844,7 @@ public class NetworkSession {
 		}
 		if (net.hasCycle()) {
 			throw new ActionException(ActionException.COMPILE_FAILED, "the network has a directed cycle",
-					"Remove one of the arcs of the cycle with remove_arc.");
+					"Remove one of the arcs of the cycle with remove_edge.");
 		}
 		for (Node node : net.getNodes()) {
 			if (node instanceof ProbabilisticNode && !(node instanceof DecisionNode)) {
@@ -734,6 +861,7 @@ public class NetworkSession {
 		// as the desktop does on compile: otherwise the first reset puts back the marginals
 		// saved by the previous compile, which are the wrong size after set_states (#789)
 		net.setFirstInitialization(true);
+		checkDecisionOrder(net);
 		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
 		try {
 			jta.run();
@@ -798,8 +926,15 @@ public class NetworkSession {
 		}
 		try {
 			algorithm.reset();
+			Map<Node, float[]> soft = softEvidenceRatios(apply);
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				entry.getValue().apply(entry.getKey());
+				if (soft.containsKey(entry.getKey())) {
+					((TreeVariable) entry.getKey()).addLikeliHood(soft.get(entry.getKey()));
+				} else if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else {
+					entry.getValue().apply(entry.getKey());
+				}
 			}
 			try {
 				algorithm.propagate();
@@ -823,6 +958,110 @@ public class NetworkSession {
 		}
 	}
 
+	/** The given nodes of a conditional likelihood, in its order; fails if one is missing or takes no evidence. */
+	List<Node> givenNodes(Node node, Finding finding) throws ActionException {
+		List<Node> ret = new ArrayList<Node>();
+		for (String name : finding.getGiven()) {
+			Node given = node(name);
+			if (!(given instanceof TreeVariable) || given instanceof UtilityNode) {
+				throw new ActionException(ActionException.UNSUPPORTED_NODE,
+						"the conditional likelihood of " + node.getName() + " is given " + name
+								+ ", which is not a chance or decision node");
+			}
+			ret.add(given);
+		}
+		return ret;
+	}
+
+	/**
+	 * Enters a conditional likelihood (issue #966) as the desktop's dialog does: the flat table
+	 * and the given nodes go to {@link TreeVariable#addLikeliHood(float[], List)}, and the
+	 * propagation adds a virtual node whose parents are the node and the given nodes. Those must
+	 * share a clique of the junction tree, as the desktop requires too.
+	 */
+	private void applyConditional(Node node, Finding finding) throws ActionException {
+		List<Node> given = givenNodes(node, finding);
+		float[] table = finding.conditionalTable(node, given);
+		List<INode> all = new ArrayList<INode>();
+		all.add(node);
+		all.addAll(given);
+		if (network.getJunctionTree() == null
+				|| network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the conditional likelihood of " + node.getName() + " is given " + finding.getGiven()
+							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
+					"Condition on nodes close to it, such as its parents.");
+		}
+		((TreeVariable) node).addLikeliHood(table, new ArrayList<INode>(given));
+	}
+
+	/**
+	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
+	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
+	 * soft finding becomes the likelihood ratio target / current probability, so that the node
+	 * ends up with the target. All soft findings are worked out from the same propagation, like
+	 * the desktop's; when several soft findings depend on each other, each lands near its target
+	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 *
+	 * @return the ratio for each node with soft evidence; empty when there is none
+	 */
+	private Map<Node, float[]> softEvidenceRatios(Map<Node, Finding> apply) throws ActionException {
+		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
+		boolean any = false;
+		for (Finding finding : apply.values()) {
+			any |= finding.getKind() == Finding.Kind.SOFT;
+		}
+		if (!any) {
+			return ratios;
+		}
+		try {
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					entry.getValue().apply(entry.getKey());
+				}
+			}
+			try {
+				algorithm.propagate();
+			} catch (RuntimeException e) {
+				throw impossible(e);
+			}
+			if (!evidenceIsPossible()) {
+				throw impossible(null);
+			}
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					continue;
+				}
+				Node node = entry.getKey();
+				TreeVariable variable = (TreeVariable) node;
+				double[] target = entry.getValue().getLikelihood();
+				double total = 0;
+				for (double t : target) {
+					total += t;
+				}
+				float[] ratio = new float[target.length];
+				for (int i = 0; i < target.length; i++) {
+					double now = variable.getMarginalAt(i);
+					double wanted = target[i] / total;
+					if (now <= 0 && wanted > 0) {
+						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+								"the soft evidence on " + node.getName() + " gives probability to "
+										+ node.getStateAt(i) + ", which the other findings make impossible",
+								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
+					}
+					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
+				}
+				ratios.put(node, ratio);
+			}
+			return ratios;
+		} finally {
+			algorithm.clearVirtualNodes();
+			algorithm.reset();
+		}
+	}
+
 	/** True if the network has a decision node (an influence diagram). */
 	public boolean isInfluenceDiagram() {
 		for (Node node : network.getNodes()) {
@@ -834,27 +1073,13 @@ public class NetworkSession {
 	}
 
 	/**
-	 * After propagation: true if the evidence entered is possible. In a Bayesian network that is
-	 * P(evidence) &gt; 0. In an influence diagram {@code PET()} is not P(evidence) (it is 0 for
-	 * possible findings), so evidence is impossible when a chance node's marginals sum to 0 (as
-	 * in the MCP prototype, #186).
+	 * After propagation: true if the evidence entered is possible, that is P(evidence) &gt; 0.
+	 * In an influence diagram, P(evidence) fixes decisions that have a finding and weights the
+	 * other decisions uniformly, as the chance marginals do; so this is true when the evidence
+	 * is possible under at least one decision (#193).
 	 */
 	boolean evidenceIsPossible() {
-		if (!isInfluenceDiagram()) {
-			return network.PET() > 0;
-		}
-		for (Node node : network.getNodes()) {
-			if ("chance".equals(typeOf(node))) {
-				float sum = 0;
-				for (int i = 0; i < node.getStatesSize(); i++) {
-					sum += ((unbbayes.prs.bn.TreeVariable) node).getMarginalAt(i);
-				}
-				if (!(sum > 0)) {
-					return false;
-				}
-			}
-		}
-		return true;
+		return network.PET() > 0;
 	}
 
 	/** The error for evidence with probability 0. */
@@ -874,8 +1099,46 @@ public class NetworkSession {
 		return Math.round(value * 1e6) / 1e6;
 	}
 
-	/** The exception's message, or its class name. */
+	/**
+	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
+	 * needs a directed path through every decision, and otherwise fails with a message in the
+	 * resource bundle's words. Checked here by structure, so the message and hint don't depend on
+	 * the locale.
+	 */
+	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
+		List<Node> decisions = new ArrayList<Node>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof DecisionNode) {
+				decisions.add(node);
+			}
+		}
+		for (int i = 0; i < decisions.size(); i++) {
+			for (int j = i + 1; j < decisions.size(); j++) {
+				Node a = decisions.get(i);
+				Node b = decisions.get(j);
+				if (!StructureActions.reaches(a, b) && !StructureActions.reaches(b, a)) {
+					throw new ActionException(ActionException.COMPILE_FAILED,
+							"could not compile: the decisions " + a.getName() + " and " + b.getName()
+									+ " are not in one order",
+							"An influence diagram decides one decision after another: add an arc from "
+									+ "each decision to the next (an informational arc), so every decision is "
+									+ "an ancestor of the later ones.");
+				}
+			}
+		}
+	}
+
+	/**
+	 * The exception's message, or its class name; a wrapper whose message is only its cause's
+	 * toString() gives the cause's message instead.
+	 */
 	static String describe(Throwable e) {
-		return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+		// a wrapper whose message is just its cause (new RuntimeException(cause)) says nothing more
+		Throwable t = e;
+		while (t.getCause() != null && t.getCause() != t
+				&& (t.getMessage() == null || t.getMessage().equals(t.getCause().toString()))) {
+			t = t.getCause();
+		}
+		return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
 	}
 }

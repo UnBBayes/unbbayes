@@ -64,7 +64,7 @@ public class AssistantToolListsTest {
 	@Test
 	public void keepsTheToolsOfferedBefore() {
 		for (String read : new String[] { "describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
-				"check_network", "evidence_impact" }) {
+				"check_network", "evidence_impact", "suggest_cpt" }) {
 			assertTrue(read, Assistant.READ_TOOLS.contains(read));
 		}
 		for (String edit : new String[] { "add_node", "remove_node", "rename_node", "set_states", "add_edge",

@@ -85,6 +85,24 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	private transient boolean isInSecondOrderPropagation = false;
 
 	/**
+	 * The junction tree that the last full compilation in
+	 * {@link #resampleCPTs(boolean, ProbabilisticNetwork, Map, Map, Set, Map)}
+	 * built during the current second order propagation, or null before it
+	 * (#840). Later iterations of the same propagation put their sampled CPTs
+	 * into this tree instead of compiling the network again.
+	 * 
+	 * @see #reuseCompiledJunctionTree()
+	 */
+	private transient IJunctionTree compiledJunctionTree = null;
+
+	/**
+	 * The nodes of the network when {@link #compiledJunctionTree} was
+	 * compiled, to detect a change of structure (a virtual node, say) that
+	 * calls for a new compilation (#840).
+	 */
+	private transient List<Node> compiledNodes = null;
+
+	/**
 	 * This listener can be used if you want the algorithm to remove entries in
 	 * the summary statistics (see {@link Network#getProperty(String)}
 	 * {@link #STATE_SUMMARY_STATISTICS_PROPERTY_NAME}) related to nodes that
@@ -524,8 +542,11 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * Generate CPTs from dirichlet distribution
 	 * 
 	 * @param compileNet
-	 *            : if true, {@link #run()} will be called after CPTs were
-	 *            generated.
+	 *            : if true, the clique tables are rebuilt from the sampled
+	 *            CPTs after they were generated, and the evidence is entered
+	 *            again. The first call of a propagation compiles the network
+	 *            ({@link JunctionTreeAlgorithm#run()}); later calls reuse that
+	 *            junction tree (see {@link #reuseCompiledJunctionTree()}).
 	 * @param net
 	 *            : net with nodes to generate CPTs.
 	 * @param mapDirichletCPT
@@ -597,7 +618,16 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 
 		// compile/propagate with sampled cpt;
 		if (compileNet) {
-			super.run();
+			// Compiling (moralization, triangulation, building the junction
+			// tree) took 40-70% of each iteration, yet the structure is the
+			// same in every iteration: only the CPTs change. So compile once
+			// per propagation and afterwards only recompute the clique tables
+			// from the sampled CPTs (#840).
+			if (!reuseCompiledJunctionTree()) {
+				super.run();
+				compiledJunctionTree = getNet().getJunctionTree();
+				compiledNodes = new ArrayList<Node>(getNet().getNodes());
+			}
 
 			// re-insert the evidences, because the above compilation has
 			// reset the evidences;
@@ -618,6 +648,76 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 				}
 			}
 		}
+	}
+
+	/**
+	 * Puts the CPTs sampled by
+	 * {@link #resampleCPTs(boolean, ProbabilisticNetwork, Map, Map, Set, Map)}
+	 * into the junction tree compiled earlier in the same propagation, instead
+	 * of compiling the network again (#840).
+	 * <p>
+	 * It does what {@link JunctionTreeAlgorithm#run()} does to the CPTs and
+	 * after building the tree, on the same tree: it normalizes the CPTs
+	 * ({@link #ensureState(unbbayes.prs.Graph)}), removes the findings,
+	 * recomputes every clique
+	 * and separator table from the current CPTs
+	 * ({@link IJunctionTree#initBeliefs()} on a tree marked as not
+	 * initialized), makes them consistent, stores them as the tables that
+	 * {@link #reset()} restores, and updates the marginals. The cliques, and
+	 * which CPT goes to which clique, depend only on the structure, which is
+	 * the same, so the tables, and the means and standard deviations for a
+	 * fixed seed, are the same as with a compilation. Unlike
+	 * {@link JunctionTreeAlgorithm#run()}, it does not notify the listeners
+	 * of a run: the first iteration's compilation does.
+	 * 
+	 * @return false, and changes nothing, when there is no such tree: no
+	 *         compilation yet in this propagation, the network has another
+	 *         junction tree or other nodes (a virtual node of likelihood
+	 *         evidence, say), or the tree is not a {@link JunctionTree}. The
+	 *         caller must compile then.
+	 */
+	protected boolean reuseCompiledJunctionTree() {
+		IJunctionTree tree = getNet().getJunctionTree();
+		if (compiledJunctionTree == null || tree != compiledJunctionTree
+				|| !(tree instanceof JunctionTree)
+				|| !isSameNodes(compiledNodes, getNet().getNodes())) {
+			return false;
+		}
+		// JunctionTreeAlgorithm#run normalizes every CPT (ensureState). The
+		// sampled CPTs, cast from double to float, may be a few ulps off, so
+		// this changes their last bits: do it too, for the same tables.
+		ensureState(getNet());
+		// as JunctionTreeAlgorithm#buildJunctionTree does before initBeliefs
+		resetEvidences(getNet());
+		// initBeliefs only restores the stored tables of an initialized tree:
+		// make it compute them again from the sampled CPTs
+		((JunctionTree) tree).setInitialized(false);
+		try {
+			tree.initBeliefs();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+		updateMarginals(getNet());
+		return true;
+	}
+
+	/**
+	 * @return true if both lists hold the same node objects in the same
+	 *         order. {@link Node#equals(Object)} compares names, which is not
+	 *         enough to tell that the network still has the nodes the junction
+	 *         tree was built from.
+	 */
+	private static boolean isSameNodes(List<Node> expected, List<Node> actual) {
+		if (expected == null || actual == null
+				|| expected.size() != actual.size()) {
+			return false;
+		}
+		for (int i = 0; i < expected.size(); i++) {
+			if (expected.get(i) != actual.get(i)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -649,6 +749,12 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 			Map<String, Integer> evidenceMap,
 			Set<String> negativeEvidenceNodeNames,
 			Map<String, float[]> likelihoodMap) {
+
+		// A new second order propagation starts here (propagate(boolean) and
+		// the subclasses call this first): its first resampleCPTs compiles the
+		// network, whose structure may have changed since the last one (#840).
+		compiledJunctionTree = null;
+		compiledNodes = null;
 
 		// iterate on a copy, because new virtual nodes may be inserted
 		for (Node node : new ArrayList<Node>(getNet().getNodes())) {

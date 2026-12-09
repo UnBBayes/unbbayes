@@ -2,9 +2,11 @@
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for UnBBayes (issues #139, #186,
 #487). MCP clients (Claude Code, Claude Desktop, IDEs, agents) start it as a child process and talk
-to it over stdin/stdout. It lets them **build, open, query and save** Bayesian networks and influence
-diagrams. Every number comes from UnBBayes (exact inference with the junction tree algorithm). The
-server makes no network calls and calls no LLM.
+to it over stdin/stdout; clients that take a URL (ChatGPT, claude.ai, through a tunnel) use the
+Streamable HTTP transport with `--http PORT` (#724).
+It lets them **build, open, query and save** Bayesian networks and influence diagrams. Every
+number comes from UnBBayes (exact inference with the junction tree algorithm). The server makes no
+network calls and calls no LLM.
 
 Its tools are the actions of the core's **action layer** (`unbbayes.actions`, #486): the same
 actions the UnBBayes Assistant uses, documented in
@@ -15,8 +17,9 @@ actions the UnBBayes Assistant uses, documented in
 
 Every action is a tool: `new_network`, `create_network`, `open_network`, `save_network`,
 `describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
-`remove_edge`, `move_node`, `get_cpt`, `set_cpt`, `compile`, `set_evidence`, `clear_evidence`,
-`query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`.
+`remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
+`query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
+`set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`.
 
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734) and `open_network` return the network's id as
@@ -84,14 +87,23 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--max-clique-entries N` | 20000000 | most entries in all clique tables after compiling |
 | `--max-networks N` | 8 | networks kept open; the least recently used one is closed |
 | `--timeout-seconds N` | 30 | time limit of each tool call |
+| `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
+| `--host HOST` | `127.0.0.1` | address `--http` listens on |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters) |
+| `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host`, and never behind a tunnel |
+| `--allow-origin ORIGIN` | | a browser `Origin` to accept besides loopback ones (repeatable) |
 | `--debug` | off | turns on the core's debug output (on stderr) |
 
 stdout carries only JSON-RPC messages, one per line. Logs, the core's console output and `--debug`
 output go to stderr.
 
-**Time limit:** the core cannot cancel an inference. A call that times out is reported as a
-`timeout` error; the network it ran on is closed (the abandoned thread may still be using it) and
-later calls run on a new thread.
+**Time limit:** the limit applies to every tool call. The core cannot cancel an inference, so a call
+that times out is reported as a `timeout` error, the network it ran on is closed (the abandoned
+thread may still be using it), and until that thread ends every call, on any network, is refused
+with a `busy` error: junction-tree propagation shares buffers within the process, so two inferences
+at once could corrupt each other's results (issue #812). Retry later; if `busy` persists, restart
+the server (most MCP clients restart it when it exits or on reconnect) and use a smaller network or
+a longer `--timeout-seconds`.
 
 **Start-up:** on an Apple silicon Mac (Java 21), `initialize` answers about 0.08 s after the
 process starts, and opening asia.net plus the first query take 0.03 s more (3 runs, measured with a
@@ -99,15 +111,22 @@ small Python client on 2026-12-04).
 
 ## Protocol notes
 
-- Written against MCP revision 2025-06-18 (tools with `inputSchema` and `structuredContent`; the
-  stdio transport). An `initialize` asking for 2025-03-26 or 2024-11-05 is answered with that
-  revision; any other request gets 2025-06-18.
+- Written against MCP revision 2025-06-18 (tools with `inputSchema` and `structuredContent`), and
+  supports 2025-11-25 (#724). An `initialize` asking for 2025-11-25, 2025-06-18, 2025-03-26 or
+  2024-11-05 is answered with that revision; any other request gets 2025-11-25. Revision
+  2026-07-28 (stateless) is not supported yet.
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
 - Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
   `resources/templates/list`, `resources/read`; notifications are accepted and ignored. Requests
   are handled one at a time.
-- HTTP (decision 7 of the LLM plan) comes later; stdio first.
+- **Streamable HTTP** (`--http`, issue #724, `HttpTransport`): one endpoint, `POST /mcp`, served
+  by the JDK's `com.sun.net.httpserver`. Each request gets one `application/json` response (no
+  SSE stream: the server sends no requests or notifications); notifications get `202`;
+  `GET`/`DELETE` get `405`. No sessions. Refusals: wrong path `404`, bad `Origin` `403` (checked
+  first), missing token `401`, not JSON `415`, unsupported `MCP-Protocol-Version` `400`, body over
+  4 MiB `413`. Tool calls run one at a time, as on stdio. Design and decisions to revisit:
+  [`docs/developer/mcp-server-design.md`](../docs/developer/mcp-server-design.md).
 
 ## Licence
 

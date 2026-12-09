@@ -175,4 +175,35 @@ public abstract class OpLogContract {
 			pool.shutdownNow();
 		}
 	}
+
+	@Test
+	void listsNetworksTheLatestChangeFirstWithTheirFirstOp() {
+		String older = newId();
+		String newer = newId();
+		String empty = newId();
+		log().create(older);
+		log().create(newer);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(3600);
+		log().append(new OpRecord(older, 1, "ana", "o1", 0, "new_network", "{\"name\":\"Old\"}", null, start));
+		log().append(new OpRecord(newer, 1, "ana", "n1", 0, "new_network", "{\"name\":\"New\"}", null,
+				start.plusSeconds(1)));
+		log().append(new OpRecord(older, 2, "ana", "o2", 1, "add_node", null, null, start.plusSeconds(2)));
+		log().create(empty);
+
+		List<OpLog.Entry> all = log().list(Integer.MAX_VALUE);
+		List<String> ours = all.stream().map(OpLog.Entry::networkId)
+				.filter(id -> id.equals(older) || id.equals(newer)).toList();
+		assertEquals(List.of(older, newer), ours); // older changed last, so it comes first
+		OpLog.Entry first = all.stream().filter(e -> e.networkId().equals(older)).findFirst().orElseThrow();
+		assertEquals(2, first.version());
+		assertEquals(start.plusSeconds(2), first.lastChange());
+		assertEquals("{\"name\":\"Old\"}", first.first().args());
+		OpLog.Entry none = all.stream().filter(e -> e.networkId().equals(empty)).findFirst().orElseThrow();
+		assertEquals(0, none.version());
+		assertEquals(null, none.first());
+		assertEquals(none.created(), none.lastChange());
+
+		assertEquals(1, log().list(1).size());
+		assertEquals(List.of(), log().list(0));
+	}
 }

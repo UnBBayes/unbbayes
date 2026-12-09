@@ -218,9 +218,9 @@ java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -
 ```
 
 ```text
-T=0.092410885,0.9075891
-L=0.48871133,0.51128864
-B=0.50632614,0.4936738
+T=0.092410885,0.9075892
+L=0.48871142,0.51128864
+B=0.5063262,0.49367386
 ```
 
 Cada linha dá as probabilidades dos estados `yes` e `no`: P(T = yes | X = yes) = 0,0924,

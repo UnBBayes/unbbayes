@@ -1,0 +1,142 @@
+# O editor web
+
+O editor web é o editor de redes do UnBBayes no navegador. Ele usa o mesmo núcleo do programa de
+desktop, então os números são os mesmos. Ele roda no seu próprio computador; ainda não há login, por isso
+só aceita conexões desse computador. In English: [The web editor](../user-guide/web-editor.md).
+
+## Iniciar
+
+Com Docker (Docker Desktop, ou Docker Engine com Compose), a partir de uma cópia do repositório:
+
+```sh
+cd web
+docker compose up --build
+```
+
+Depois abra <http://localhost:8080/>. As redes ficam guardadas entre execuções; `docker compose down -v`
+apaga todas.
+
+Sem Docker, com Java 21 ou mais novo, gere o jar uma vez e execute-o:
+
+```sh
+mvn -q -DskipTests install                          # o núcleo, na raiz do repositório
+cd web/server && mvn -q -DskipTests -Pclient package
+java -jar target/unbbayes-web-server-*.jar          # http://localhost:8080/
+```
+
+Assim, as redes ficam na memória até você parar o programa. O [README do web](https://github.com/UnBBayes/unbbayes/tree/main/web)
+tem os detalhes, inclusive as configurações (por exemplo `unbbayes.web.max-nodes`, o máximo de nós de uma
+rede, 1000 por padrão).
+
+## A página inicial
+
+![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/user-guide/web-pt/home.png)
+
+- **Nova rede** começa uma rede vazia.
+- **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
+  ou um arquivo XMLBIF `.xml`.
+- **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
+- A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
+  encontrar uma rede de novo.
+
+## O editor
+
+![Asia com X observado como yes e A descartado como yes](../assets/user-guide/web-pt/editor.png)
+
+- **Barra superior:** o nome da rede; **Buscar** (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar
+  evidências**, **Exportar**, o tema claro ou escuro, e a ajuda.
+- **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
+  de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
+  a rede à tela.
+- **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
+  **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
+- **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
+
+Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou clique duas vezes no
+canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou
+um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) arruma a rede.
+
+Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
+Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
+
+## Evidências
+
+- Clique num estado para observá-lo; clique de novo para limpar.
+- Alt+clique num estado para descartá-lo (evidência negativa); o estado aparece riscado.
+- **Evidência suave…** (no medidor do nó no painel de evidências, no inspetor do nó ou em Buscar) dá um
+  peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções
+  importam.
+- **Limpar evidências** (⌘R / Ctrl+R) limpa todas.
+
+A aba **Evidências** lista as crenças de todos os nós, com os observados primeiro. Digite em **Filtrar
+nós** (⌘L / Ctrl+L) para achar um nó pelo nome ou pela descrição.
+
+![A janela de evidência suave de S](../assets/user-guide/web-pt/soft-evidence.png)
+
+## O inspetor de um nó
+
+Clique no nome de um nó para abrir o inspetor à direita.
+
+![O inspetor de D: nome, descrição, estados, evidência e tabela de probabilidades](../assets/user-guide/web-pt/inspector.png)
+
+- **Nome** e **Descrição**, gravados com **Salvar**.
+- **Estados:** adicione, remova, renomeie e arraste para reordenar, depois **Aplicar estados**. As tabelas
+  do nó e dos filhos acompanham.
+- **Tabela de probabilidades**, na orientação do desktop (**Estados nas linhas**) ou virada (**Estados nas
+  colunas**): uma linha de cabeçalho por pai, uma coluna por combinação de estados dos pais. Cada coluna
+  deve somar 1. **Uniforme**, **Normalizar tabela** e **Zeros → uniforme** funcionam como no desktop.
+  **Aplicar tabela** envia a tabela; **Desfazer** volta à tabela da rede.
+- **Pasta** (nós de probabilidade): a pasta da hierarquia do desktop em que o nó está. Escolha uma, ou
+  digite um caminho novo como `Paciente / Corpo`, e use **Mover para a pasta**; deixe vazio para o nível
+  principal. Uma pasta sem nenhum nó desaparece. O painel de evidências agrupa os nós por pasta (um
+  filtro os lista sem pastas), e os arquivos `.net` guardam as pastas.
+- **Explicação** (nós de probabilidade): marque **Nó de explicação** para torná-lo um nó de explicação,
+  como nas propriedades de explicação do desktop. Escreva o **Texto da explicação** e use **Adicionar
+  frase** para cada outro nó de probabilidade cuja evidência importa: escolha o nó, o tipo de evidência
+  (**Gatilho**, **Necessária**, **Complementar**, **Exclusiva** ou **Não se aplica**) e a frase. **Salvar
+  explicação** envia; o cartão passa à cor de explicação. Texto e frases ficam nos arquivos `.net`.
+
+## Diagramas de influência
+
+Nós de decisão (D) e de utilidade (U) formam diagramas de influência. O cartão de uma decisão mostra a
+utilidade esperada de cada opção, com a melhor em negrito. Um nó de utilidade tem uma linha de valores por
+combinação de estados dos pais, editada no inspetor. Observar uma opção de uma decisão fixa essa decisão.
+
+![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
+
+## Buscar e a paleta de comandos
+
+**Buscar** (⌘K / Ctrl+K, ou ⌘F / Ctrl+F) acha um nó pelo nome ou pela descrição e lista o que dá para
+fazer com ele: ir até ele, editar a tabela, entrar evidência suave, limpar a evidência, explicá-lo. Sem
+nada digitado, lista os comandos do editor com seus atalhos. Pressione **?** para ver a lista de atalhos.
+
+![A paleta de comandos](../assets/user-guide/web-pt/palette.png)
+
+## Análise
+
+O painel de análise (na barra de ferramentas) tem três abas:
+
+- **Impacto da evidência** explica por que uma probabilidade mudou: a parte de cada achado na mudança, e
+  os caminhos que ela percorre.
+- **Independência** lista os nós d-separados de um nó, dadas as evidências.
+- **Verificar** procura problemas: tabelas nunca preenchidas, colunas que não somam 1, uma rede que não
+  compila.
+
+Os nós de que um resultado trata ficam destacados no canvas.
+
+![A aba de impacto das evidências](../assets/user-guide/web-pt/analysis.png)
+
+## Copiar, colar, exportar e imprimir
+
+- ⌘C / Ctrl+C, ⌘X / Ctrl+X e ⌘V / Ctrl+V copiam, recortam e colam os nós selecionados com os arcos
+  entre eles e suas tabelas. Os nós colados ganham nomes novos (por exemplo `S_copy`).
+- **Exportar** baixa a rede como `.net` ou XMLBIF `.xml` (sem as evidências), ou a imagem da rede como SVG
+  ou PNG.
+- **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
+  tabela…** em Buscar imprime a tabela de um nó.
+
+## O que o editor web ainda não faz
+
+O plano da primeira versão, e o que ainda falta em relação ao desktop, está na
+[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Aprendizagem a partir de dados e os
+plug-ins (MEBN, OOBN, MSBN, PRM e outros) só existem no programa de desktop.
