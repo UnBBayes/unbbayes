@@ -98,6 +98,32 @@ public class ExplanationActionTest extends ActionTestSupport {
 				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Disease', 'type': 'na', 'phrase': 'a'}]}");
 	}
 
+	/**
+	 * A phrase kept under an old node name must not move to another node whose description equals
+	 * that name (issue #995); a phrase that does resolve by label moves with a warning.
+	 */
+	@Test
+	public void aKeptPhraseKeyDoesNotMoveToANodeWithThatDescription() {
+		buildDiseaseTest();
+		ok("set_explanation", SET);
+		ok("rename_node", "{'name': 'Test', 'new_name': 'Lab'}");
+		// another node whose description is the old name "Test"
+		session.getNetwork().getNode("Lab").setDescription("Test");
+		JSONObject listed = explanationOf("Disease");
+		String resend = new JSONObject().put("name", "Disease").put("explanation", true).put("description", "Edited")
+				.put("phrases", listed.getJSONArray("phrases")).toString();
+		JSONObject data = ok("set_explanation", resend);
+		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+		assertEquals("unknown_node", data.getJSONArray("warnings").getJSONObject(0).getString("code"));
+
+		// a name the node has no phrase under still resolves by label, and says so
+		ok("set_explanation", "{'name': 'Disease', 'explanation': true, 'phrases': []}");
+		data = ok("set_explanation", "{'name': 'Disease', 'explanation': true,"
+				+ " 'phrases': [{'node': 'Test', 'type': 'trigger', 'phrase': 'x'}]}");
+		assertEquals("Lab", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+		assertEquals("phrase_moved", data.getJSONArray("warnings").getJSONObject(0).getString("code"));
+	}
+
 	@Test
 	public void undoAndRedoPutTheOldExplanationBackWithItsColour() {
 		buildDiseaseTest();

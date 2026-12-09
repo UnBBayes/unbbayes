@@ -8,6 +8,8 @@ export interface Messages {
   subtitle: string;
   checking: string;
   connected: (actions: number) => string;
+  /** The build, for bug reports (#990): the web service's and the core's versions. */
+  versions: (web: string, core: string) => string;
   unreachable: string;
   /** The canvas (#795). */
   canvasLabel: string;
@@ -415,6 +417,7 @@ const messages: Record<Locale, Messages> = {
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
     connected: (actions: number) => `Connected to the service: ${actions} actions available.`,
+    versions: (web, core) => `UnBBayes Web ${web} · core ${core}`,
     unreachable: 'The service cannot be reached. Start it with mvn spring-boot:run in web/server.',
     canvasLabel: 'Network canvas',
     canvasHint: 'Double-click to add a node. Drag from the bottom of a node to another to add an arc. Select and press Delete to remove.',
@@ -795,6 +798,7 @@ const messages: Record<Locale, Messages> = {
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
     connected: (actions: number) => `Conectado ao serviço: ${actions} ações disponíveis.`,
+    versions: (web, core) => `UnBBayes Web ${web} · núcleo ${core}`,
     unreachable: 'Não foi possível acessar o serviço. Inicie-o com mvn spring-boot:run em web/server.',
     canvasLabel: 'Área de edição da rede',
     canvasHint: 'Clique duas vezes para adicionar um nó. Arraste da parte de baixo de um nó até outro para adicionar um arco. Selecione e pressione Delete para remover.',

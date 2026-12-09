@@ -81,6 +81,8 @@ public class NetworkSession {
 	private String compiledFingerprint;
 	private long cliqueEntries;
 	private int cliqueCount;
+	/** Notes on findings dropped by the last compiles, until {@link #takeCompileNotes()}. */
+	private final List<String> compileNotes = new ArrayList<String>();
 
 	private CompoundEdit group;
 	private String groupName;
@@ -885,6 +887,45 @@ public class NetworkSession {
 		cliqueEntries = entries;
 		cliqueCount = cliques;
 		compiledFingerprint = fingerprint();
+		dropUnshareableConditionals();
+	}
+
+	/**
+	 * Drops the session's conditional findings whose node and given nodes no longer share a
+	 * clique of the tree just compiled (e.g. after {@code remove_edge Disease -> Test}), so they
+	 * do not fail every later query with {@code invalid_evidence} (issue #992). A note for each
+	 * goes to {@link #takeCompileNotes()}.
+	 */
+	private void dropUnshareableConditionals() {
+		for (Iterator<Map.Entry<String, Finding>> it = evidence.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<String, Finding> entry = it.next();
+			if (entry.getValue().getKind() != Finding.Kind.CONDITIONAL) {
+				continue;
+			}
+			Node node = network.getNode(entry.getKey());
+			try {
+				List<INode> all = new ArrayList<INode>();
+				all.add(node);
+				all.addAll(givenNodes(node, entry.getValue()));
+				if (network.getJunctionTree() != null
+						&& !network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+					continue;
+				}
+			} catch (ActionException e) {
+				// a given node that is gone is pruneEvidence's business; leave it to report
+				continue;
+			}
+			it.remove();
+			compileNotes.add("Removed the conditional evidence on " + entry.getKey()
+					+ " (its given nodes " + entry.getValue().getGiven() + " no longer share a clique with it).");
+		}
+	}
+
+	/** The notes about findings dropped by compiles since the last call; the list is then emptied. */
+	List<String> takeCompileNotes() {
+		List<String> ret = new ArrayList<String>(compileNotes);
+		compileNotes.clear();
+		return ret;
 	}
 
 	/** Work done on the network with evidence entered; see {@link #withEvidence}. */
@@ -916,7 +957,15 @@ public class NetworkSession {
 	 * @param all every finding to enter, by node name; may be empty
 	 */
 	<T> T withFindings(Map<String, Finding> all, Work<T> read) throws ActionException {
+		Map<String, Finding> before = new LinkedHashMap<String, Finding>(evidence);
 		ensureCompiled();
+		// a compile may have dropped session findings that no longer fit (#992); leave them out here too
+		all = new LinkedHashMap<String, Finding>(all);
+		for (Map.Entry<String, Finding> entry : before.entrySet()) {
+			if (evidence.get(entry.getKey()) != entry.getValue() && all.get(entry.getKey()) == entry.getValue()) {
+				all.remove(entry.getKey());
+			}
+		}
 		// check everything before touching the network
 		Map<Node, Finding> apply = new LinkedHashMap<Node, Finding>();
 		for (Map.Entry<String, Finding> entry : all.entrySet()) {
