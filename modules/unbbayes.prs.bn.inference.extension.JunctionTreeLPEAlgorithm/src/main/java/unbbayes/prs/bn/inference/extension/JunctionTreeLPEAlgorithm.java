@@ -199,7 +199,7 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 							}
 						}
 					}
-					System.out.println(explMessage);
+					Debug.println(explMessage);
 				}
 			} catch (Exception e) {
 				throw new RuntimeException(e);

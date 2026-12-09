@@ -1,0 +1,179 @@
+package unbbayes.web.store;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import unbbayes.web.network.OpLog;
+import unbbayes.web.network.OpLogException;
+import unbbayes.web.network.OpRecord;
+
+/**
+ * The {@link OpLog} in PostgreSQL (design D7, issue #746), used with the postgres profile. The
+ * schema is in {@code db/migration}.
+ * <p>
+ * {@link #append} runs in its own transaction and returns only after it commits, so an op is
+ * acknowledged only once it is durable. The transaction locks the network's row, so appends to
+ * one network are serialized even across several server instances; the primary key on
+ * {@code (network_id, version)} is the last guard if two instances still race. Times are stored
+ * to the microsecond, PostgreSQL's precision.
+ */
+@Component
+@Primary
+@Profile("postgres")
+public class PostgresOpLog implements OpLog {
+
+	private static final RowMapper<OpRecord> OP = PostgresOpLog::op;
+
+	private final JdbcTemplate jdbc;
+	private final TransactionTemplate tx;
+
+	public PostgresOpLog(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+		this.jdbc = jdbc;
+		this.tx = new TransactionTemplate(transactions);
+	}
+
+	@Override
+	public void create(String networkId) {
+		try {
+			jdbc.update("INSERT INTO network (id) VALUES (?)", networkId);
+		} catch (DuplicateKeyException e) {
+			throw new OpLogException("network " + networkId + " exists already", e);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot create network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public boolean exists(String networkId) {
+		try {
+			return !jdbc.queryForList("SELECT 1 FROM network WHERE id = ?", Integer.class, networkId).isEmpty();
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public void append(OpRecord r) {
+		try {
+			tx.executeWithoutResult(status -> {
+				List<String> locked = jdbc.queryForList("SELECT id FROM network WHERE id = ? FOR UPDATE",
+						String.class, r.networkId());
+				if (locked.isEmpty()) {
+					throw new OpLogException("no network " + r.networkId());
+				}
+				long expected = latest(r.networkId()) + 1;
+				if (r.version() != expected) {
+					throw new OpLogException("network " + r.networkId() + ": version " + r.version()
+							+ " is not the next one (" + expected + ")");
+				}
+				if (find(r.networkId(), r.author(), r.clientOpId()).isPresent()) {
+					throw new OpLogException("network " + r.networkId() + ": op " + r.clientOpId() + " of "
+							+ r.author() + " is logged already");
+				}
+				jdbc.update("INSERT INTO op (network_id, version, author, client_op_id, base_version, action, args,"
+						+ " result, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r.networkId(), r.version(),
+						r.author(), r.clientOpId(), r.baseVersion(), r.action(), r.args(), r.result(),
+						timestamp(r.time()));
+			});
+		} catch (OpLogException e) {
+			throw e;
+		} catch (DuplicateKeyException e) {
+			throw new OpLogException("network " + r.networkId() + ": version " + r.version()
+					+ " or op " + r.clientOpId() + " of " + r.author() + " is logged already", e);
+		} catch (DataAccessException | TransactionException e) {
+			throw new OpLogException("cannot append to network " + r.networkId() + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public List<OpRecord> read(String networkId, long afterVersion) {
+		try {
+			return jdbc.query("SELECT * FROM op WHERE network_id = ? AND version > ? ORDER BY version", OP, networkId,
+					afterVersion);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public Optional<OpRecord> find(String networkId, String author, String clientOpId) {
+		try {
+			return jdbc.query("SELECT * FROM op WHERE network_id = ? AND author = ? AND client_op_id = ?", OP,
+					networkId, author, clientOpId).stream().findFirst();
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public long latestVersion(String networkId) {
+		try {
+			return latest(networkId);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public List<Entry> list(int limit) {
+		try {
+			// one round trip: each network with its latest op's version and time, and its first op
+			return jdbc.query("SELECT n.id, n.created_at, l.version, l.created_at AS last_change, "
+					+ "f.author, f.client_op_id, f.base_version, f.action, f.args, f.result, f.created_at AS first_at "
+					+ "FROM network n "
+					+ "LEFT JOIN LATERAL (SELECT version, created_at FROM op WHERE op.network_id = n.id "
+					+ "ORDER BY version DESC LIMIT 1) l ON true "
+					+ "LEFT JOIN op f ON f.network_id = n.id AND f.version = 1 "
+					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
+						String id = rs.getString("id");
+						Instant created = instant(rs, "created_at");
+						Instant last = instant(rs, "last_change");
+						long version = rs.getLong("version");
+						OpRecord first = version == 0 ? null
+								: new OpRecord(id, 1, rs.getString("author"), rs.getString("client_op_id"),
+										rs.getLong("base_version"), rs.getString("action"), rs.getString("args"),
+										rs.getString("result"), instant(rs, "first_at"));
+						return new Entry(id, created, version, last == null ? created : last, first);
+					}, Math.max(limit, 0));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot list networks: " + e.getMessage(), e);
+		}
+	}
+
+	private long latest(String networkId) {
+		Long max = jdbc.queryForObject("SELECT max(version) FROM op WHERE network_id = ?", Long.class, networkId);
+		return max == null ? 0 : max;
+	}
+
+	static OffsetDateTime timestamp(Instant time) {
+		return time == null ? null : OffsetDateTime.ofInstant(time.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC);
+	}
+
+	static Instant instant(ResultSet rs, String column) throws SQLException {
+		OffsetDateTime time = rs.getObject(column, OffsetDateTime.class);
+		return time == null ? null : time.toInstant();
+	}
+
+	private static OpRecord op(ResultSet rs, int row) throws SQLException {
+		return new OpRecord(rs.getString("network_id"), rs.getLong("version"), rs.getString("author"),
+				rs.getString("client_op_id"), rs.getLong("base_version"), rs.getString("action"), rs.getString("args"),
+				rs.getString("result"), instant(rs, "created_at"));
+	}
+}

@@ -1,0 +1,19 @@
+States: ['Static', 'Low', 'Mid', 'High']  evidence: ['Fast', 'Fast', 'Slow']
+filter  P(S0 | r0..0) = [0.0270, 0.1081, 0.3784, 0.4865]
+filter  P(S1 | r0..1) = [0.0025, 0.0358, 0.3577, 0.6040]
+filter  P(S2 | r0..2) = [0.0251, 0.2350, 0.4769, 0.2631]
+smooth  P(S0 | r0..2)  = [0.0099, 0.1040, 0.5112, 0.3749]
+smooth  P(S1 | r0..2)  = [0.0105, 0.1245, 0.5359, 0.3291]
+smooth  P(S2 | r0..2)  = [0.0251, 0.2350, 0.4769, 0.2631]
+predict P(S3 | r0..2)  = [0.0461, 0.2382, 0.4313, 0.2844]
+predict P(S4 | r0..2)  = [0.0653, 0.2383, 0.3973, 0.2991]
+log P(r0..2) = -2.628302
+enumeration of the unrolled net: P(e) = 0.072201, max |diff| = 5.6e-16
+
+Likelihood weighting on the unrolled net vs particle filter, N = 1000;
+10 observation sequences per T, 10 sampler seeds each (100 runs); mean (sd) over runs
+ T   LW ESS          LW L1 err        PF min ESS      PF L1 err
+  3    482.8 ( 57.3)  0.0385 (0.0274)    609.1 (107.4)  0.0448 (0.0298)
+ 10    234.7 ( 62.6)  0.0615 (0.0459)    545.5 (109.5)  0.0465 (0.0299)
+ 30     36.1 ( 26.8)  0.2058 (0.1621)    453.1 ( 52.1)  0.0585 (0.0343)
+100      2.1 (  1.3)  0.8080 (0.4787)    418.1 ( 11.6)  0.0373 (0.0280)

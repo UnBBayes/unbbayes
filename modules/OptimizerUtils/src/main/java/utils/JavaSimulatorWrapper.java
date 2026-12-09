@@ -1863,6 +1863,22 @@ public class JavaSimulatorWrapper extends SimulatedUserStatisticsCalculator {
 	}
 
 	/**
+	 * @return the value of the calculator's -alertSample argument: {@link #getStratifiedSampleNumAlert()}, or -1
+	 * (no stratified sub-sampling, use every user) when there are no more users than
+	 * {@link #getStratifiedSampleNumTotal()}. The calculator cannot draw the sub-sample from so few users and
+	 * would reject it on every attempt; the commented-out code in {@link #main(String[])} meant to do the same (issue #619).
+	 */
+	public String getAlertSampleArgument() {
+		if (getNumUsers() <= getStratifiedSampleNumTotal()) {
+			Debug.println(JavaSimulatorWrapper.class, "Only " + getNumUsers() + " users for a stratified sub-sample of "
+					+ getStratifiedSampleNumTotal() + ": using all users (-alertSample -1) instead of "
+					+ getStratifiedSampleNumAlert() + " alert samples.");
+			return "-1";
+		}
+		return "" + getStratifiedSampleNumAlert();
+	}
+
+	/**
 	 * Runs {@link DirichletUserSimulator#main(String[])} and then {@link SimulatedUserStatisticsCalculator#main(String[])}.
 	 * However, by default it will read a file called JavaSimulatorWrapper.in and write a file called JavaSimulatorWrapper.out
 	 * in the same directory of this program.
@@ -2050,7 +2066,7 @@ Probability=0.54347825,0.7352941,0.002134218,0.11557789,0.45454544,0.096330285,0
 				questionArgs[8] = "-totalSample";
 				questionArgs[9] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumTotal();
 				questionArgs[10] = "-alertSample";
-				questionArgs[11] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumAlert();
+				questionArgs[11] = wrapper.getAlertSampleArgument();
 				questionArgs[12] = "-numSim";
 				questionArgs[13] = "" + wrapper.getSimulatedUserStatisticsCalculator().getNumSubSampleSimulation();
 				

@@ -17,7 +17,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn.ssbn.noisymax" path="unbbayes.prs.mebn.ssbn.noisymax-0.0.2-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mebn.ssbn.noisymax" path="unbbayes.prs.mebn.ssbn.noisymax-0.0.3-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     

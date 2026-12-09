@@ -240,14 +240,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-learning.md (#415, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
@@ -256,7 +256,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.3.9-SNAPSHOT</version>
+				<version>1.14.10-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->

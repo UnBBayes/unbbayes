@@ -1,0 +1,50 @@
+# Web editor changes
+
+What changed for people using the web editor (`web/`), one row per issue of
+https://github.com/UnBBayes/unbbayes. The columns follow RELEASE.txt. The PR that closes an issue
+adds its row under "Unreleased". A release puts its version and date on that heading (see
+[docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
+CI or docs are not listed.
+
+## Unreleased (Web 1.0)
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 747, 755 | The service: networks are edited through a REST API and live over a WebSocket, so every open editor sees each change. |
+| 825 | Runs on your own computer with `docker compose up` (with PostgreSQL), or as one jar. |
+| 782, 795 | The editor in the browser: the network canvas with belief bars, opened at `/?network=<id>`. |
+| 798, 900 | Evidence: click a state to observe it, Alt-click to rule it out; the evidence panel lists every node's beliefs and P(evidence). |
+| 797, 901 | The node inspector: name, description, states (add, remove, reorder) and the probability table in the desktop's orientation, with Uniform, Normalize and Zeros → uniform. |
+| 800 | Import .net, .dne and XMLBIF files; export .net and XMLBIF. |
+| 897, 898, 899 | The desktop's look: its palette in light and dark themes, an app shell with a tool rail and status bar, and node cards like the desktop's. |
+| 902 | Undo and redo of every edit (⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y). |
+| 790, 903 | Auto layout in one click (L). |
+| 904 | A home page: new network, open a file, examples, and the networks on this server. |
+| 905 | Command palette (⌘K / Ctrl+K) to find nodes and run commands, the desktop's shortcuts, and a shortcuts list (?). |
+| 906 | Soft (likelihood) evidence from a dialog. |
+| 907 | Analysis panel: evidence impact, d-separation and a network check. |
+| 952 | The UnBBayes logo in the editor, on the home page and as the browser tab's icon. |
+| 908 | Influence diagrams: decision and utility nodes, and the expected utility of each decision. |
+| 909 | Copy, cut and paste nodes, and export the network as an SVG or PNG image. |
+| 958 | Print the network and the probability tables. |
+| 960 | Large networks (hundreds of nodes) open fast and stay connected. |
+| 961 | Import and export more file formats: .net.gz, XMLBIF and .dne. |
+| 962 | Save and load evidence as a file, and run a CSV of scenarios with each row's results downloadable as CSV. |
+| 963 | The evidence panel can list nodes in graph order, alphabetically, evidence first, or in the file's order. |
+| 964 | Align and distribute selected nodes, give nodes colours, and set node width. |
+| 965 | The compilation log and the junction tree view. |
+| 966 | Conditional likelihood evidence (a finding that depends on another node's state). |
+| 967 | Inference options. |
+| 968 | Evaluation of a network against data: PCC, mutual information and cost. |
+| 969 | Node folders (the desktop's hierarchy) to group nodes. |
+| 970 | Explanation nodes and explanation phrases. |
+| 990 | The editor shows the web and core versions. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
+| 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |

@@ -20,6 +20,17 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `HelpMenuShots.java`: the Help menu (#449).
+- `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
+  SVN import already had, so it runs on old builds too.
+- `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,
+  the SVN import, 4.22.18) in a worktree under `target/`, for "before" pictures. Old builds have no dark
+  theme, so it writes `light/` only:
+
+  ```sh
+  tools/docs-screenshots/capture-before.sh NewsPostShots examples/bn/net/asia.net <home-site>/public/news/2026-12-new-editor/before
+  ```
+
 - `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
   compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
 
@@ -63,19 +74,33 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       docs/assets/tutorials/prowl2
     ```
 - `Prowl2ProtegeTutorial.java` and `Prowl2RlTutorial.java`: the Protégé and PR-OWL 2 RL sections of the same
-  page. They run `Prowl2Tutorial`'s steps with another reader and knowledge base; the RL one stops at MEBN
-  Options, since its queries need a GraphDB server (#606). `capture.sh` passes the core jar's `Add-Opens` to
+  page. They run `Prowl2Tutorial`'s steps with another reader and knowledge base; the RL one also connects
+  to a GraphDB server and runs the query, so start GraphDB and load the repository first, as the page says
+  (`-Dprowl2rl.url` and `-Dprowl2rl.repository` change the defaults, `http://localhost:7200/` and `procurement`;
+  #606). `capture.sh` passes the core jar's `Add-Opens` to
   Java, as `java -jar` does: the Protégé plug-in needs them.
 
     ```sh
-    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT-dist
+    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT-dist
     UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2ProtegeTutorial \
-      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
+      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
       docs/assets/tutorials/prowl2-protege
-    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT-dist
+    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT-dist
     UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2RlTutorial \
-      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
+      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
       docs/assets/tutorials/prowl2-rl
+    ```
+- `MedgTutorial.java`: the scenario for "Try multi-entity decision graphs" (#681). It answers the "I/O extension
+  conflict" question with **PR-OWL 2 Decision**, loads `fisher.plm`, picks the **SSID generator** in MEBN
+  Options and queries AllowableCatchVolume(NORTHSEA, YEAR2015). The SSID opens in a window of its own; the
+  scenario closes all but two nodes of its evidence tree and scrolls the drawing to them (#687). Run it with
+  `UNBBAYES_HOME` set to the MEDG download (it includes the MEBN and Protégé plug-ins), in English and
+  Portuguese (`docs/assets/tutorials/medg-pt`, with `pt`):
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.prs.medg-0.0.1-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh MedgTutorial \
+      $D/plugins/unbbayes.prs.medg-0.0.1-SNAPSHOT/examples/fisher/fisher.ubf docs/assets/tutorials/medg
     ```
 - `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
   plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder

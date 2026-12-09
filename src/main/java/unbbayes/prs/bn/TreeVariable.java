@@ -240,6 +240,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     
     /**
      * This is the same of {@link #addLikeliHood(float[], null)}
+     * The new likelihood replaces the likelihood evidence entered before in this node, even if the
+     * older one was already propagated (issue #921). With the Jeffrey rule extractor, the new target
+     * is relative to the posterior without the evidence being replaced.
      * @param likelihood
      * @see #addLikeliHood(float[], List)
      */
@@ -249,6 +252,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 
     /**
      * Add likelihood to the variable.
+     * The new likelihood replaces the likelihood evidence entered before in this node, even if the
+     * older one was already propagated (issue #921). With the Jeffrey rule extractor, the new target
+     * is relative to the posterior without the evidence being replaced.
      *
      * @param likelihood : the likelihood ratio.
      * @param dependencies : if the likelihood is a function of other variables, add
@@ -309,17 +315,77 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
 	
     /**
-     * It currently delegates to {@link PotentialTable#updateEvidences(float[], int)}
+     * Multiplies the evidence vector (the current marginal list, which holds the finding's
+     * indicator or, on the likelihood fallback path, the likelihood vector) into a table of
+     * the junction tree that contains this variable. It delegates to
+     * {@link PotentialTable#updateEvidences(float[], int)}.
+     * <p>
+     * The table is the one of {@link #getAssociatedClique()}, except when that is a
+     * {@link Separator} and the vector is not a 0/1 vector: then it is the table of a clique
+     * that the separator connects (see {@link #getCliqueForEvidence()}).
      */
 	protected void updateEvidences() {
-		if (evidence != -1) {						
-			PotentialTable auxTab = (PotentialTable)cliqueAssociado.getProbabilityFunction();
+		if (evidence != -1) {
+			PotentialTable auxTab = (PotentialTable)getCliqueForEvidence().getProbabilityFunction();
 			int index = auxTab.indexOfVariable(this);
 			// the following 2 lines were migrated to PotentialTable.updateEvidences
 //			auxTab.computeFactors();
 //			updateRecursive(auxTab, 0, 0, index, 0);			
 			auxTab.updateEvidences(marginalList, index);
 		}
+	}
+
+	/**
+	 * Chooses the clique or separator whose table {@link #updateEvidences()} multiplies the
+	 * evidence vector into.
+	 * <p>
+	 * Nodes are usually associated with their smallest separator, so that marginals are cheap
+	 * to compute. Separators sit in the denominator of the Hugin invariant, so a vector λ
+	 * multiplied into a separator acts as 1/λ in the next absorption. For a 0/1 vector this
+	 * is harmless, because the division rule x/0 = 0 of the absorption turns it back into λ;
+	 * for any other vector (a likelihood entered through the fallback of
+	 * {@link JunctionTreeAlgorithm#DEFAULT_INFERENCE_ALGORITHM_LISTENER}, e.g. in influence
+	 * diagrams) the posteriors would be wrong (issue #814). Such vectors therefore go into a
+	 * clique that the separator connects, which also contains this variable.
+	 *
+	 * @return {@link #getAssociatedClique()}, or a clique connected by it if it is a separator
+	 *         and the current marginal list holds a value other than 0 or 1.
+	 * @see #updateEvidences()
+	 */
+	protected IRandomVariable getCliqueForEvidence() {
+		IRandomVariable associated = getAssociatedClique();
+		if (!(associated instanceof Separator) || isZeroOneVector(marginalList)) {
+			// hard and negative findings keep their historical path (and its marginal cost)
+			return associated;
+		}
+		Separator separator = (Separator) associated;
+		// prefer the child side (clique2): it is a descendant of the separator, so it is
+		// inside any subtree whose propagation covers the separator
+		if (separator.getClique2() != null && separator.getClique2().getNodesList().contains(this)) {
+			return separator.getClique2();
+		}
+		if (separator.getClique1() != null && separator.getClique1().getNodesList().contains(this)) {
+			return separator.getClique1();
+		}
+		Debug.println(getClass(), "No clique connected by " + separator + " contains " + this
+				+ "; entering the evidence vector into the separator.");
+		return associated;
+	}
+
+	/**
+	 * @param vector : a vector of evidence values; may be null.
+	 * @return true if every value is exactly 0 or 1 (or the vector is null).
+	 */
+	private static boolean isZeroOneVector(float[] vector) {
+		if (vector == null) {
+			return true;
+		}
+		for (float value : vector) {
+			if (value != 0f && value != 1f) {
+				return false;
+			}
+		}
+		return true;
 	}
 	
 	// the following method was migrated to PotentialTable

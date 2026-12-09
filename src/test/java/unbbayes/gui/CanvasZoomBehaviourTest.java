@@ -28,9 +28,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.RepaintManager;
 
+import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import unbbayes.draw.CanvasZoom;
 import unbbayes.draw.UCanvas;
@@ -48,7 +50,15 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * Mouse events are built the way Swing delivers them to a shape: relative to where the
  * shape would be at 100% (Swing does not know about the zoom), so these tests exercise
  * the same correction a real click goes through.
+ * <p>
+ * Each test runs on the event dispatch thread (issues #462 and #591). Run from the JUnit thread,
+ * the tests raced with work Swing posts to the EDT on its own, such as the layout a
+ * {@code revalidate()} queues, which moves the scroll pane's viewport. When that work ran in the
+ * middle of a test, the zoom started from another view position and the anchor test was off by the
+ * zoom factor (270 against 135 or 540): 3 failures in 100 headless runs of the class, none in 450
+ * on the EDT. See {@link EdtTestSupport}.
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class CanvasZoomBehaviourTest {
 
 	private ProbabilisticNetwork net;
@@ -56,12 +66,24 @@ public class CanvasZoomBehaviourTest {
 	private GraphPane pane;
 
 	@Before
-	public void setUp() throws Exception {
+	public void setUp() throws Throwable {
 		net = (ProbabilisticNetwork) new NetIO()
 				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
-		window = new NetworkWindow(net);
-		pane = window.getGraphPane();
-		pane.update();
+		// build the window on the EDT, then let the work it queued finish before the test (#462)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				window = new NetworkWindow(net);
+				pane = window.getGraphPane();
+				pane.update();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	/** Closes the window, so the events it still has queued do not run during the next test. */
+	@After
+	public void tearDown() throws Throwable {
+		EdtTestSupport.disposeAndSettle(window);
 	}
 
 	/** A node, picked by name. */

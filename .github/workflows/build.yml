@@ -32,11 +32,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -67,11 +66,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -85,8 +83,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
+  # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
+  # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
+  # like 21 but warned about APIs marked for removal; see #705.
+  newer-java:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['25', '27']
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.java != '25' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: ${{ matrix.java }}
+          scope: core
+
+      # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
+      - name: Test on Java ${{ matrix.java }}
+        run: xvfb-run -a mvn -B test
+
+      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+        run: tools/plugin-check/check-plugins.sh
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-java-${{ matrix.java }}
+          path: |
+            target/surefire-reports
+            target/plugin-check/check/*/check.err
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Every module under modules/ (plug-ins and tools), built against this core and tested
-  # headless (issue #424; the aggregator is #161). Report-only for now: some module tests
+  # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
+  # Protégé loader is tracked in #650. Report-only for now: some module tests
   # already failed when this job was added (#500). Remove continue-on-error once they pass.
   modules:
     continue-on-error: true
@@ -95,22 +137,49 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
+    # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
+    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
+    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: fds
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: modules
+
+      - name: Load the PRM.ru test databases
+        run: |
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
+
+      # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
+      # Rscript and the reshape2 package (issue #608).
+      - name: Install R
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
 
       - name: Install the core
         run: mvn -B -DskipTests install
 
       - name: Test every module
-        run: mvn -B -fae -f modules/pom.xml test -Djava.awt.headless=true
+        # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml test
 
       - name: Upload test reports
         if: failure()
@@ -146,11 +215,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: launchers
 
       - name: Build the download
         run: mvn -B -DskipTests package assembly:single
@@ -193,11 +261,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: plugins
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh

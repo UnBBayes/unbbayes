@@ -6,7 +6,7 @@
 	<name>Markov Logic Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.1-SNAPSHOT</version>
+	<version>1.0.6-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -191,13 +191,13 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 			</dependency>
 			<!-- TutorialPage, to check the numbers of docs/tutorials/mln.md (#503, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
@@ -254,9 +254,11 @@
 				<version>2.0.16</version>
 			</dependency>
 			<dependency>
-				<groupId>postgresql</groupId>
+				<!-- PostgreSQL JDBC driver (BSD-2-Clause), for Tuffy's database. 42.x logs in with scram-sha-256
+				     passwords, PostgreSQL's default since 14 (#653); dist.xml puts it in the ZIP's lib/ -->
+				<groupId>org.postgresql</groupId>
 				<artifactId>postgresql</artifactId>
-				<version>9.1-901.jdbc4</version>
+				<version>42.7.15</version>
 			</dependency>
 			<dependency>
 				<groupId>org.apache.commons</groupId>

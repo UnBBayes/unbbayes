@@ -6,7 +6,7 @@ Here a person's blood type depends on the blood types of the father and the moth
 tree, ask for George Washington's blood type, then tell UnBBayes his mother's and ask again. It takes about
 five minutes.
 
-*Em português: [Experimente os modelos relacionais probabilísticos (PRM)](../pt/prm.md).
+*Em português: [Experimentar os modelos relacionais probabilísticos (PRM)](../pt/prm.md).
 Without the editor, from Java code: [Try PRM with the API](prm-api.md).*
 
 !!! warning "Experimental"
@@ -140,9 +140,8 @@ stops at the schema.
 
 ## Known issues
 
-- [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, does not load
-  (a misspelt column) and, fixed, cannot be compiled: the plug-in allows only one dependency on the same
-  attribute. Use `BloodType_AUX.sql`.
+- [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, opens but cannot be
+  compiled: the plug-in allows only one dependency on the same attribute. Use `BloodType_AUX.sql`.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): a person whose parents are unknown gets the first
   column of the table (B and AB impossible), and impossible evidence gives 0 % everywhere without a message.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): the compiled network places its nodes at random.
