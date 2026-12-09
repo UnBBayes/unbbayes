@@ -53,6 +53,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: core
+          complete: ${{ job.status == 'success' }}
+
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
@@ -83,6 +90,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: core
+          complete: ${{ job.status == 'success' }}
+
   # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
   # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
   # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
@@ -106,7 +120,7 @@ jobs:
       - uses: ./.github/actions/maven-setup
         with:
           java-version: ${{ matrix.java }}
-          scope: core
+          scope: newer-java
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
       - name: Test on Java ${{ matrix.java }}
@@ -125,6 +139,13 @@ jobs:
             target/plugin-check/check/*/check.err
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: newer-java
+          complete: ${{ job.status == 'success' }}
 
   # Every module under modules/ (plug-ins and tools), built against this core and tested
   # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
@@ -175,6 +196,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
 
       - name: Install the core
+        id: install
         run: mvn -B -DskipTests install
 
       - name: Test every module
@@ -189,6 +211,14 @@ jobs:
           path: modules/**/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: modules
+          # tests are report-only here: what matters is that the downloads (install) finished
+          complete: ${{ steps.install.outcome == 'success' }}
 
   # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed
   # unbbayes.jar) started through its launcher on macOS and Windows, running the first
@@ -221,7 +251,7 @@ jobs:
           scope: launchers
 
       - name: Build the download
-        run: mvn -B -DskipTests package assembly:single
+        run: mvn -B -DskipTests package org.apache.maven.plugins:maven-assembly-plugin:single
 
       - name: Unpack it as a release
         run: |
@@ -247,6 +277,13 @@ jobs:
             grep -qxF "$line" "$GITHUB_WORKSPACE/docs/get-started/first-network.md" \
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: launchers
+          complete: ${{ job.status == 'success' }}
 
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
@@ -293,3 +330,10 @@ jobs:
             modules/*/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: plugins
+          complete: ${{ job.status == 'success' }}
