@@ -49,8 +49,10 @@ jobs:
 
       - name: Build the server
         run: |
+          set -o pipefail   # so a failing mvn is not hidden by the tail below
           mvn -B -q -DskipTests install
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          # tail -n 1: after a retried download the shim has passed on the failed attempt's output too
+          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
           mvn -B -q -f mcp/pom.xml -DskipTests -Dunbbayes.version="$core" package
 
       - name: Zip (needs Java 17+)
