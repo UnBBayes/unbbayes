@@ -132,3 +132,5 @@ xvfb-run -a mvn -q test -Dtest=PluginDescriptorCheckTest
 Drifts that exist today are listed in `tools/plugin-check/descriptor-baseline.txt`; a drift that is not listed
 fails the test, and so does a listed drift that was fixed (delete its line). To list every drift, run
 `java -cp target/test-classes unbbayes.tools.PluginDescriptorCheck . --all`.
+
+Copies of the core plug-in (`unbbayes.util.extension.core`) in a module's `plugins` folder are development stand-ins, each pinned on purpose to the core version it was written for (see `tools/release/set_versions.py`, #475), so they are never reported as stale. A module's own plug-in version is written by `set_versions.py` together with its pom, so the documented way of bumping a version (`tools/release/versions.txt`, then `set_versions.py`) keeps this check green. The baseline file is one shared list: when two pull requests each delete a line of it, expect a trivial merge conflict and keep both deletions.

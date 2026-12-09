@@ -31,11 +31,16 @@ import org.w3c.dom.NodeList;
  * <li>{@code duplicate}: two descriptors with the same id in one {@code plugins} folder, or two modules
  * whose own plug-ins have the same id;</li>
  * <li>{@code stale}: a copy of a plug-in whose version differs from the original (the one in the core's
- * {@code plugins} folder, or the module that owns it).</li>
+ * {@code plugins} folder, or the module that owns it). Copies of the core plug-in itself
+ * ({@value #CORE_PLUGIN_ID}) are exempt: they are development stand-ins, each pinned on purpose to the core
+ * version it was written for, which {@code tools/release/set_versions.py} leaves alone (#475).</li>
  * </ul>
  * {@link #main} compares the problems with {@code tools/plugin-check/descriptor-baseline.txt}.
  */
 public class PluginDescriptorCheck {
+
+	/** Id of the core plug-in; its copies in modules are pinned stand-ins and never {@code stale} (#475). */
+	static final String CORE_PLUGIN_ID = "unbbayes.util.extension.core";
 
 	private static final class Descriptor {
 		File file;
@@ -114,7 +119,7 @@ public class PluginDescriptorCheck {
 				if (pom == null) {
 					continue;
 				}
-				if (!owned.contains(d)) {
+				if (!owned.contains(d) && !CORE_PLUGIN_ID.equals(d.id)) {
 					Descriptor original = originals.get(d.id);
 					if (original != null && original != d && !d.version.equals(original.version)) {
 						problems.add("stale " + d.path);
@@ -240,6 +245,9 @@ public class PluginDescriptorCheck {
 		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 		factory.setValidating(false);
 		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		// hardening: the input is repository files, but there is no reason to resolve external entities
+		factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+		factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
 		return factory.newDocumentBuilder().parse(file);
 	}
 

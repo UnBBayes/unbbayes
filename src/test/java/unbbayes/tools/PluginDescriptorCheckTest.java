@@ -47,6 +47,34 @@ public class PluginDescriptorCheckTest {
 				"version modules/m/plugins/m/plugin.xml"), PluginDescriptorCheck.check(root));
 	}
 
+	/** A copy of the core plug-in is a stand-in pinned to the core version it was written for, so it is never stale (#475). */
+	@Test
+	public void aCopyOfTheCorePluginIsNotStale() throws Exception {
+		File root = repository("1.1.1-SNAPSHOT", "1.1.1", "1.0.1");
+		write(new File(root, "plugins/unbbayes.core/plugin.xml"), plugin(PluginDescriptorCheck.CORE_PLUGIN_ID, "9.0.0", null));
+		write(new File(root, "modules/m/plugins/unbbayes.core/plugin.xml"), plugin(PluginDescriptorCheck.CORE_PLUGIN_ID, "4.37.57", null));
+		assertEquals(Collections.emptyList(), PluginDescriptorCheck.check(root));
+	}
+
+	/** A pom whose version is a property cannot be compared, so the own plug-in's version is not reported. */
+	@Test
+	public void aPropertyVersionInThePomIsSkipped() throws Exception {
+		File root = repository("${revision}", "1.1.1", "1.0.1");
+		assertEquals(Collections.emptyList(), PluginDescriptorCheck.check(root));
+	}
+
+	/** A descriptor that declares an external entity still parses, and the entity is not read (hardening). */
+	@Test
+	public void doesNotResolveExternalEntities() throws Exception {
+		File root = repository("1.1.1-SNAPSHOT", "1.1.1", "1.0.1");
+		File secret = temp.newFile("secret.txt");
+		write(secret, "SECRET");
+		write(new File(root, "modules/m/plugins/m/plugin.xml"),
+				"<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin [<!ENTITY e SYSTEM \"" + secret.toURI() + "\">]>\n"
+				+ "<plugin id=\"m\" version=\"1.1.1\"><!-- &e; --><runtime><library id=\"x\" path=\"m-1.1.1-SNAPSHOT.jar\" type=\"code\"/></runtime></plugin>");
+		assertEquals(Collections.emptyList(), PluginDescriptorCheck.check(root));
+	}
+
 	@Test
 	public void reportsAWrongJarName() throws Exception {
 		File root = repository("1.1.1-SNAPSHOT", "1.1.1", "1.0.1");
