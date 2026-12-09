@@ -6,6 +6,7 @@
 // the edit changed is set back to what it was. Undo is refused when someone else has changed one
 // of the nodes the edit touched since, so it never overwrites their work.
 
+import { folderOf } from './hierarchy';
 import { applyOp } from './reducers';
 import type { Finding, NetworkDoc, NetworkNode } from './types';
 
@@ -22,6 +23,13 @@ function find(doc: NetworkDoc, name: unknown): NetworkNode | undefined {
   return typeof name === 'string' ? doc.nodes.find((n) => n.name === name) : undefined;
 }
 
+/** The set_explanation arguments that give a node the explanation it has in this document. */
+function explanationArgs(node: NetworkNode): Args {
+  return node.explanation
+    ? { name: node.name, explanation: true, description: node.explanation.description, phrases: node.explanation.phrases }
+    : { name: node.name, explanation: false };
+}
+
 /**
  * The ops that put the structure back (nodes, arcs, names, positions, states) after {@code op}
  * ran on {@code before}, in the order to send them; null if this editor can't take it back.
@@ -33,15 +41,23 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       return typeof args.name === 'string' ? [{ action: 'remove_node', args: { name: args.name } }] : null;
     case 'remove_node': {
       const node = find(before, args.name);
-      if (!node || node.type !== 'chance') {
+      if (!node || (node.type !== 'chance' && node.type !== 'decision' && node.type !== 'utility')) {
         return null;
       }
-      const add: Args = { name: node.name, states: node.states, x: node.x, y: node.y };
+      // a utility node takes no states (#908); chance stays the default type
+      const add: Args = node.type === 'utility' ? { name: node.name, type: 'utility', x: node.x, y: node.y } : { name: node.name, states: node.states, x: node.x, y: node.y };
+      if (node.type === 'decision') {
+        add.type = 'decision';
+      }
       if (node.description !== undefined) {
         add.description = node.description;
       }
       return [
         { action: 'add_node', args: add },
+        ...(node.explanation ? [{ action: 'set_explanation', args: explanationArgs(node) }] : []),
+        // the node comes back in its folder (#969)
+        ...(before.hierarchy && folderOf(before.hierarchy, node.name)?.length ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : []),
+        ...(node.color ? [{ action: 'set_node_color', args: { name: node.name, color: node.color } }] : []),
         ...node.parents.map((p) => ({ action: 'add_edge', args: { from: p, to: node.name } })),
         ...node.children.map((c) => ({ action: 'add_edge', args: { from: node.name, to: c } })),
       ];
@@ -53,6 +69,21 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
     case 'move_node': {
       const node = find(before, args.name);
       return node ? [{ action: 'move_node', args: { name: node.name, x: node.x, y: node.y } }] : null;
+    }
+    case 'set_explanation': {
+      const node = find(before, args.name);
+      if (!node) {
+        return null;
+      }
+      // making it an explanation node takes it out of its folder (#969)
+      const folder = before.hierarchy && folderOf(before.hierarchy, node.name)?.length;
+      return [{ action: 'set_explanation', args: explanationArgs(node) }, ...(folder ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : [])];
+    }
+    case 'set_hierarchy':
+      return [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy ?? [] } }];
+    case 'set_node_color': {
+      const node = find(before, args.name);
+      return node ? [{ action: 'set_node_color', args: { name: node.name, color: node.color ?? null } }] : null;
     }
     case 'rename_node': {
       const node = find(before, args.name);
@@ -109,7 +140,7 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
 function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op[] | null {
   const ops: Op[] = [];
   for (const node of before.nodes) {
-    if (node.type !== 'chance') {
+    if (node.type !== 'chance' && node.type !== 'utility') {
       continue;
     }
     const now = find(after, node.name);
@@ -157,8 +188,8 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
   if (!structure) {
     return null;
   }
-  // a rename moves the tables and findings with the node, and a move touches neither
-  const renames = op.action === 'rename_node' || op.action === 'move_node';
+  // a rename moves the tables and findings with the node, and a move, an explanation, a folder or a colour touches neither
+  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation' || op.action === 'set_hierarchy' || op.action === 'set_node_color';
   const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;

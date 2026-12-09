@@ -64,6 +64,7 @@ describe('inverseOf', () => {
     ['set_cpt', { action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.5, 0.5] }] } }],
     ['set_evidence', { action: 'set_evidence', args: { evidence: { Rain: 'no', WetGrass: 'dry' } } }],
     ['clear_evidence', { action: 'clear_evidence', args: {} }],
+    ['set_explanation', { action: 'set_explanation', args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'trigger', phrase: 'Wet grass' }] } }],
   ];
 
   it.each(edits)('takes back %s', (_name, op) => {
@@ -75,14 +76,77 @@ describe('inverseOf', () => {
     expect(shape(run(after, inverse!))).toEqual(shape(garden));
   });
 
+  it('takes back removing a decision or a utility node, with its type and table (#908)', () => {
+    const id: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { name: 'Go', type: 'decision', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 0, y: 0 },
+        { name: 'Pay', type: 'utility', states: ['Utility'], parents: ['Go'], children: [], x: 0, y: 100, table: { rows: [{ given: { Go: 'yes' }, probabilities: [10] }, { given: { Go: 'no' }, probabilities: [-2] }], defaultTable: false } },
+      ],
+      edges: [{ from: 'Go', to: 'Pay' }],
+      evidence: {},
+      defaultTables: [],
+    };
+    for (const name of ['Go', 'Pay']) {
+      const op: Op = { action: 'remove_node', args: { name } };
+      const inverse = inverseOf(id, op);
+      expect(inverse, name).not.toBeNull();
+      expect(shape(run(run(id, op), inverse!))).toEqual(shape(id));
+    }
+  });
+
   it('puts back the finding of a removed node', () => {
     const inverse = inverseOf(garden, { action: 'remove_node', args: { name: 'WetGrass' } })!;
     const actions = (inverse.args.actions as Op[]).map((a) => a.action);
     expect(actions).toEqual(['add_node', 'add_edge', 'set_cpt', 'set_evidence']);
   });
 
+  it('takes back an explanation, and puts it back with a removed node (#970)', () => {
+    const explained = run(garden, { action: 'set_explanation', args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'necessary', phrase: 'Wet' }] } });
+    expect(inverseOf(explained, { action: 'set_explanation', args: { name: 'Rain', explanation: false } })).toEqual({
+      action: 'set_explanation',
+      args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'necessary', phrase: 'Wet' }] },
+    });
+    const remove: Op = { action: 'remove_node', args: { name: 'Rain' } };
+    const inverse = inverseOf(explained, remove)!;
+    expect((inverse.args.actions as Op[]).map((a) => a.action)).toContain('set_explanation');
+    expect(shape(run(run(explained, remove), inverse))).toEqual(shape(explained));
+  });
+
+  it('takes back a hierarchy, and puts a removed node or an explanation node back in its folder (#969)', () => {
+    const grouped = run(garden, { action: 'set_hierarchy', args: { hierarchy: [{ folder: 'Weather', items: ['Rain'] }] } });
+    expect(inverseOf(grouped, { action: 'set_hierarchy', args: { hierarchy: [] } })).toEqual({
+      action: 'set_hierarchy',
+      args: { hierarchy: [{ folder: 'Weather', items: ['Rain'] }, 'WetGrass'] },
+    });
+    expect(inverseOf(garden, { action: 'set_hierarchy', args: { hierarchy: [{ folder: 'W', items: ['Rain'] }] } })).toEqual({ action: 'set_hierarchy', args: { hierarchy: [] } });
+    for (const op of [
+      { action: 'remove_node', args: { name: 'Rain' } },
+      { action: 'set_explanation', args: { name: 'Rain', explanation: true } },
+    ]) {
+      const inverse = inverseOf(grouped, op)!;
+      expect(shape(run(run(grouped, op), inverse)), op.action).toEqual(shape(grouped));
+      expect(run(run(grouped, op), inverse).hierarchy, op.action).toEqual(grouped.hierarchy);
+    }
+  });
+
   it('takes back a move with one move_node', () => {
     expect(inverseOf(garden, { action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } })).toEqual({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } });
+  });
+
+  it('takes back a colour, to the default when there was none (#964)', () => {
+    expect(inverseOf(garden, { action: 'set_node_color', args: { name: 'Rain', color: '#336699' } })).toEqual({
+      action: 'set_node_color',
+      args: { name: 'Rain', color: null },
+    });
+    const coloured = { ...garden, nodes: [{ ...garden.nodes[0], color: '#112233' }, garden.nodes[1]] };
+    expect(inverseOf(coloured, { action: 'set_node_color', args: { name: 'Rain' } })).toEqual({
+      action: 'set_node_color',
+      args: { name: 'Rain', color: '#112233' },
+    });
+    // a removed node gets its colour back
+    const inverse = inverseOf(coloured, { action: 'remove_node', args: { name: 'Rain' } })!;
+    expect((inverse.args.actions as Op[])[1]).toEqual({ action: 'set_node_color', args: { name: 'Rain', color: '#112233' } });
   });
 
   it('gives up on what it cannot take back', () => {

@@ -1,13 +1,53 @@
-// Soft (likelihood, "virtual") evidence (issue #906): one weight per state, sent as
-// set_evidence {likelihood: [...]}. The service's Finding.check takes weights >= 0, not all zero,
-// one per state in the node's order; only their ratios matter.
+// Soft evidence (issues #906, #967): one value per state, sent as set_evidence {likelihood: [...]}
+// (weights: how likely what was seen is in each state) or {soft: [...]} (the probability each
+// state should end up with, by Jeffrey's rule, the desktop's junction tree option). The service's
+// Finding.check takes values >= 0, not all zero, one per state in the node's order.
 
 import type { Finding } from '../protocol/types';
 
-/** The weights a dialog starts from: the node's current finding as a likelihood, or all ones. */
+export type SoftMode = 'likelihood' | 'soft';
+
+const MODE_KEY = 'unbbayes.softEvidenceMode';
+
+/** The weights or targets of a soft finding, or null when the finding is not soft. */
+export function softValues(finding: Finding | null | undefined): number[] | null {
+  if (finding === null || finding === undefined || typeof finding !== 'object') {
+    return null;
+  }
+  return 'likelihood' in finding ? finding.likelihood : 'soft' in finding ? finding.soft : null;
+}
+
+/** The mode a dialog opens in: the finding's own, else the last one used in this browser (likelihood at first). */
+export function modeOf(finding: Finding | null | undefined): SoftMode {
+  if (finding !== null && finding !== undefined && typeof finding === 'object') {
+    if ('soft' in finding) {
+      return 'soft';
+    }
+    if ('likelihood' in finding) {
+      return 'likelihood';
+    }
+  }
+  try {
+    return localStorage.getItem(MODE_KEY) === 'soft' ? 'soft' : 'likelihood';
+  } catch {
+    return 'likelihood';
+  }
+}
+
+/** Remembers the mode last applied, as the desktop's option does. */
+export function saveMode(mode: SoftMode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // storage blocked: the next dialog starts from likelihood again
+  }
+}
+
+/** The values a dialog starts from: the node's current soft finding, else 1/0 from a hard one, else all ones. */
 export function weightsOf(states: string[], finding: Finding | null | undefined): string[] {
-  if (finding !== null && finding !== undefined && typeof finding === 'object' && 'likelihood' in finding && finding.likelihood.length === states.length) {
-    return finding.likelihood.map((w) => String(w));
+  const values = softValues(finding);
+  if (values && values.length === states.length) {
+    return values.map((w) => String(w));
   }
   if (typeof finding === 'string') {
     return states.map((s) => (s === finding ? '1' : '0'));
@@ -46,19 +86,25 @@ export function shares(texts: string[]): number[] {
   return values.map((v) => (sum > 0 ? v / sum : 0));
 }
 
-/** The op that enters these weights on the node, or null if they can't be sent. */
-export function softEvidenceOp(node: string, texts: string[]): { action: string; args: Record<string, unknown> } | null {
+/** The op that enters these values on the node, or null if they can't be sent. */
+export function softEvidenceOp(node: string, texts: string[], mode: SoftMode = 'likelihood'): { action: string; args: Record<string, unknown> } | null {
   if (weightsProblem(texts) !== null) {
     return null;
   }
-  const likelihood = texts.map((t) => parseWeight(t)!);
-  return { action: 'set_evidence', args: { evidence: { [node]: { likelihood } } } };
+  const values = texts.map((t) => parseWeight(t)!);
+  return { action: 'set_evidence', args: { evidence: { [node]: mode === 'soft' ? { soft: values } : { likelihood: values } } } };
 }
 
-/** "0.8 : 0.2" for a card's tooltip, or null when the finding isn't a likelihood. */
+/** "0.8 : 0.2" for a card's tooltip ("| A, B" for a conditional likelihood), or null when the finding isn't soft. */
 export function likelihoodText(finding: Finding | null | undefined): string | null {
-  if (finding !== null && finding !== undefined && typeof finding === 'object' && 'likelihood' in finding) {
-    return finding.likelihood.map((w) => String(Number(w.toPrecision(4)))).join(' : ');
+  if (finding !== null && finding !== undefined && typeof finding === 'object' && 'conditional' in finding) {
+    return `| ${Object.keys(finding.conditional[0]?.given ?? {}).join(', ')}`;
   }
-  return null;
+  const values = softValues(finding);
+  return values ? values.map((w) => String(Number(w.toPrecision(4)))).join(' : ') : null;
+}
+
+/** True for likelihood, Jeffrey or conditional likelihood evidence: evidence that marks no single state. */
+export function isSoft(finding: Finding | null | undefined): boolean {
+  return finding !== null && finding !== undefined && typeof finding === 'object' && ('likelihood' in finding || 'soft' in finding || 'conditional' in finding);
 }

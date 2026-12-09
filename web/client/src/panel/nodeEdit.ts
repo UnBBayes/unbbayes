@@ -157,6 +157,31 @@ export function rowValues(row: DraftRow): number[] {
   return sum > 0 && sum !== 1 ? values.map((v) => v / sum) : values;
 }
 
+/** A utility as typed (#908): any finite number, negative too; a decimal comma is fine. */
+export function parseUtility(text: string): number | null {
+  const trimmed = text.trim().replace(',', '.');
+  if (trimmed === '' || !/^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)(e[-+]?[0-9]+)?$/i.test(trimmed)) {
+    return null;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** A utility row's value: its exact value if untouched, else what was typed (null if not a number). */
+export function utilityValue(row: DraftRow): number | null {
+  return row.exact[0] ?? parseUtility(row.cells[0]);
+}
+
+/** The set_cpt op for a utility table: one value per row, no sum (#908). */
+export function setUtilityOp(node: string, draft: DraftRow[]): CanvasOp {
+  return { action: 'set_cpt', args: { node, rows: draft.map((r) => ({ given: r.given, probabilities: [utilityValue(r)!] })) } };
+}
+
+/** True if a cell of the utility draft differs from the table. */
+export function utilityChanged(draft: DraftRow[], table: NodeTable): boolean {
+  return draft.some((row, i) => utilityValue(row) !== table.rows[i]?.probabilities[0]);
+}
+
 /**
  * The set_cpt op for a draft whose rows all sum to 1, rows keyed by their parents' states.
  * Untouched cells go with their exact values, so only what was typed changes.
@@ -266,7 +291,7 @@ export function isReorder(draft: DraftState[], count: number): boolean {
  * alone would rename states and leave the probabilities where they were. A reorder therefore
  * goes as one batch: set_states, then this node's table with its columns moved and each child's
  * table with its rows relabelled, so every probability stays with its state. Null if a table it
- * needs is not loaded or a child has a table this editor can't set (a utility or decision node).
+ * needs is not loaded. A decision child has no table to relabel; a utility child's rows are.
  */
 export function statesOps(doc: NetworkDoc, node: NetworkNode, draft: DraftState[]): CanvasOp | null {
   const names = draft.map((s) => s.name);
@@ -287,7 +312,10 @@ export function statesOps(doc: NetworkDoc, node: NetworkNode, draft: DraftState[
   const renamed = new Map(draft.map((s) => [node.states[s.from!], s.name]));
   for (const childName of node.children) {
     const child = doc.nodes.find((n) => n.name === childName);
-    if (!child || child.type !== 'chance' || !child.table) {
+    if (child?.type === 'decision') {
+      continue; // an informational arc: no table to relabel
+    }
+    if (!child || !child.table) {
       return null;
     }
     ops.push({

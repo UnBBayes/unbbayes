@@ -271,6 +271,14 @@ public final class NetworkActions {
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
 			}
+			JSONObject explanation = SetExplanation.describe(node);
+			if (explanation != null) {
+				entry.put("explanation", explanation);
+			}
+			String color = NetworkSession.customColorOf(node);
+			if (color != null) {
+				entry.put("color", color);
+			}
 			JSONObject provenance = session.provenanceSummary(node);
 			if (provenance != null) {
 				entry.put("provenance", provenance);
@@ -284,6 +292,10 @@ public final class NetworkActions {
 					edge.getDestinationNode().getName()));
 		}
 		ret.put("edges", arcs);
+		JSONArray hierarchy = HierarchyActions.view(net);
+		if (hierarchy != null) {
+			ret.put("hierarchy", hierarchy);
+		}
 		ret.put("evidence", InferenceActions.evidenceJSON(session));
 		ret.put("compiled", session.isCompiled());
 		List<String> defaults = session.nodesWithDefaultTables();

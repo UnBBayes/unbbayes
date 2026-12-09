@@ -25,7 +25,11 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
+import { capped, evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
+import { MAX_FILE_BYTES, MAX_PROBLEMS } from '../analysis/scenarios';
 import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
+import { ConditionalLikelihoodDialog } from '../evidence/ConditionalLikelihoodDialog';
+import { isSoft } from '../evidence/softEvidence';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
@@ -38,6 +42,8 @@ import { CommandPalette } from '../palette/CommandPalette';
 import { ShortcutsDialog } from '../palette/ShortcutsDialog';
 import { keys, type Command } from '../palette/commands';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
+import { ALIGNMENTS, DISTRIBUTIONS, arrangeOps, minimumFor, type Arrangement } from './align';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import {
   asOne,
   clearAllOp,
@@ -52,8 +58,10 @@ import {
   type CanvasOp,
 } from './graph';
 import { useNetwork } from './useNetwork';
+import { useExpectedUtilities } from './useExpectedUtilities';
 import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
+import { inLightTheme, networkHtml, printHtml, tableHtml } from '../print/print';
 
 const nodeTypes = { belief: BeliefNode };
 const deleteKeys = ['Backspace', 'Delete'];
@@ -63,7 +71,10 @@ const deleteKeys = ['Backspace', 'Delete'];
  */
 export const nodeOrigin: [number, number] = [0.5, 0.5];
 
-type Tool = 'select' | 'chance';
+/** The rail's tools: select, or place a node of one type (#908). */
+type Tool = 'select' | NodeType;
+type NodeType = 'chance' | 'decision' | 'utility';
+const PLACING: readonly NodeType[] = ['chance', 'decision', 'utility'];
 
 const VIEW_KEY = 'unbbayes.nodeView';
 
@@ -121,6 +132,7 @@ function saveLeftPanel(open: boolean) {
 
 function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
+  const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -131,7 +143,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pastedNames = useRef<string[] | null>(null);
   /** How many times the clipboard was pasted since the last copy, to place each paste further. */
   const pastes = useRef(0);
-  /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
+  /** The rail's tool: with a node type, the next click on the empty canvas places such a node. */
   const [tool, setTool] = useState<Tool>('select');
   const [view, setView] = useState<NodeView>(loadView);
   const [leftPanel, setLeftPanel] = useState<boolean>(loadLeftPanel);
@@ -163,7 +175,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         renamed.current = null;
       }
       setNodes((previous) => {
-        const next = toFlowNodes(doc, beliefs, stale, previous);
+        const next = toFlowNodes(doc, beliefs, stale, previous, expected.utilities);
         if (select === null) {
           return next;
         }
@@ -172,7 +184,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
-  }, [doc, beliefs, stale]);
+  }, [doc, beliefs, stale, expected.utilities]);
 
   useEffect(() => {
     if (rejection) {
@@ -201,6 +213,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const onConnect = useCallback(
     (c: Connection) => {
       if (!doc || !c.source || !c.target) {
+        return;
+      }
+      if (doc.nodes.find((n) => n.name === c.source)?.type === 'utility') {
+        setNotice(messages.utilityNoChildren(c.source));
         return;
       }
       if (wouldCycle(doc, c.source, c.target)) {
@@ -235,15 +251,20 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   );
 
   const addNodeAt = useCallback(
-    (clientX: number, clientY: number) => {
+    (clientX: number, clientY: number, type: NodeType = 'chance') => {
       if (!doc) {
         return;
       }
       const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
-      send({
-        action: 'add_node',
-        args: { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, x: Math.round(at.x), y: Math.round(at.y) },
-      });
+      const position = { x: Math.round(at.x), y: Math.round(at.y) };
+      // a decision's options start as the chance node's states; a utility node has none (#908)
+      const args =
+        type === 'utility'
+          ? { name: freeName(doc, messages.newUtilityBase), type, ...position }
+          : type === 'decision'
+            ? { name: freeName(doc, messages.newDecisionBase), type, states: messages.newNodeStates, ...position }
+            : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
+      send({ action: 'add_node', args });
     },
     [doc, flow, messages, send],
   );
@@ -262,9 +283,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
 
   const onPaneClick = useCallback(
     (event: MouseEvent) => {
-      if (tool === 'chance') {
+      if (tool !== 'select') {
         if (status !== 'closed') {
-          addNodeAt(event.clientX, event.clientY);
+          addNodeAt(event.clientX, event.clientY, tool);
         }
         setTool('select');
       }
@@ -336,7 +357,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
   }, []);
 
-  // V and N pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
+  // ⌘P prints the network (#958); set once printNetwork exists, further down
+  const printRef = useRef<() => void>(() => {});
+
+  // V, N, D and U pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
   // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -353,9 +377,11 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         return;
       }
       // the desktop's shortcuts (#905): find, filter, clear evidence, select all
-      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a')) {
+      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a' || key === 'p')) {
         event.preventDefault();
-        if (key === 'f') {
+        if (key === 'p') {
+          printRef.current();
+        } else if (key === 'f') {
           setPalette(true);
         } else if (key === 'l') {
           filterNodes();
@@ -383,6 +409,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         setTool('select');
       } else if (key === 'n' && canPlace) {
         setTool('chance');
+      } else if (key === 'd' && canPlace) {
+        setTool('decision');
+      } else if (key === 'u' && canPlace) {
+        setTool('utility');
       } else if (key === 'l' && canPlace) {
         void autoLayout();
       }
@@ -392,6 +422,61 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
+  /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
+  const loadEvidence = useCallback(
+    async (file: File) => {
+      if (!doc) {
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        setNotice(messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000));
+        return;
+      }
+      const parsed = parseEvidenceFile(await file.text(), doc);
+      const count = Object.keys(parsed.evidence).length;
+      if (count > 0) {
+        send({ action: 'set_evidence', args: { evidence: parsed.evidence } });
+      }
+      const { shown, more } = capped([...parsed.unknownNodes, ...parsed.unknownStates], MAX_PROBLEMS);
+      setNotice(messages.evidenceLoaded(count, shown, more));
+    },
+    [doc, messages, send],
+  );
+  /** Saves the observed states as an evidence file the desktop can load (#962). */
+  const saveEvidence = useCallback(() => {
+    if (!doc) {
+      return;
+    }
+    const { text, skipped } = evidenceFileText(doc);
+    download(new Blob([text], { type: 'text/plain' }), `${doc.name ?? 'network'}-evidence.txt`);
+    if (skipped.length > 0) {
+      setNotice(messages.evidenceSaved(skipped));
+    }
+  }, [doc, messages]);
+  /** Aligns or distributes the selected nodes as one step (#964). */
+  const arrangeSelection = useCallback(
+    (arrangement: Arrangement) => {
+      if (!doc) {
+        return;
+      }
+      const boxes = flow
+        .getNodes()
+        .filter((n) => n.selected)
+        .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0 }));
+      send(asOne(arrangeOps(doc, boxes, arrangement), messages.arrangeStep));
+    },
+    [doc, flow, messages, send],
+  );
+  const arrangeLabels = useMemo<Record<Arrangement, string>>(() => ({
+    left: messages.alignLeft,
+    center: messages.alignCenter,
+    right: messages.alignRight,
+    top: messages.alignTop,
+    middle: messages.alignMiddle,
+    bottom: messages.alignBottom,
+    distributeHorizontally: messages.distributeHorizontally,
+    distributeVertically: messages.distributeVertically,
+  }), [messages]);
   const onRenamed = useCallback((name: string) => {
     renamed.current = name;
   }, []);
@@ -408,6 +493,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   /** The node whose soft evidence dialog is open (#906). */
   const [softNode, setSoftNode] = useState<string | null>(null);
   const softTarget = softNode ? doc?.nodes.find((n) => n.name === softNode) : undefined;
+  const [conditionalNode, setConditionalNode] = useState<string | null>(null);
+  const conditionalTarget = conditionalNode ? doc?.nodes.find((n) => n.name === conditionalNode) : undefined;
 
   /** The analysis panel (#907) and the nodes its result is about. */
   const [analysis, setAnalysis] = useState(false);
@@ -447,7 +534,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
-        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        Object.values(doc.evidence).some((f) => isSoft(f))
         ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
@@ -539,6 +626,39 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     [doc, flow, messages],
   );
 
+  /** Prints the whole network, fitted to the page, in the light theme (#958). */
+  const printNetwork = useCallback(async () => {
+    const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
+    const shown = flow.getNodes();
+    if (!doc || !viewport || shown.length === 0) {
+      return;
+    }
+    try {
+      const bounds = flow.getNodesBounds(shown);
+      const image = await inLightTheme(() => renderImage(viewport, bounds, 'svg', true));
+      const url = URL.createObjectURL(image);
+      await printHtml(networkHtml(doc.name ?? '', url), bounds.width > bounds.height, () => URL.revokeObjectURL(url));
+    } catch (error) {
+      setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
+    }
+  }, [doc, flow, messages]);
+
+  useEffect(() => {
+    printRef.current = () => void printNetwork();
+  }, [printNetwork]);
+
+  /** Prints a chance node's table in the desktop's orientation (#958). */
+  const printTable = useCallback(
+    (name: string) => {
+      const node = doc?.nodes.find((n) => n.name === name);
+      const html = node && tableHtml(node, { probability: messages.probabilityHeading });
+      if (html) {
+        void printHtml(html, (node.table?.rows.length ?? 0) > 8);
+      }
+    },
+    [doc, messages],
+  );
+
   // what the command palette offers (#905): the editor's commands, then each node's
   const commands = useMemo<Command[]>(() => {
     if (!doc) {
@@ -552,17 +672,22 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       }
     };
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
+    for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
+      add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
+    }
     add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
     add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
     add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
     add('impact', messages.impactTab, () => openAnalysis('impact'));
     add('separation', messages.separationTab, () => openAnalysis('separation'));
     add('check', messages.checkRun, () => openAnalysis('check'));
+    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
     add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
     add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
     add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -580,18 +705,20 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         findNode(n.name);
       });
       node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
+      node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
       node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
+      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, exportImage]);
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
-    <div className={`editor${tool === 'chance' ? ' placing' : ''}`}>
+    <div className={`editor${tool !== 'select' ? ' placing' : ''}`}>
       <TopBar
         messages={messages}
         onShortcuts={() => setShortcuts(true)}
@@ -601,9 +728,12 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           doc
             ? [
                 { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
+                { label: messages.exportNetGz, href: exportUrl(doc.networkId, 'net.gz') },
                 { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
+                { label: messages.exportDne, href: exportUrl(doc.networkId, 'dne') },
                 { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
                 { label: messages.exportPng, onSelect: () => void exportImage('png') },
+                { label: messages.printNetwork, onSelect: () => void printNetwork() },
               ]
             : undefined
         }
@@ -634,6 +764,28 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             >
               <Icon name="undo-2" />
             </button>
+            <Menu.Root>
+              <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2} title={messages.arrangeHint}>
+                <Icon name="align-start-vertical" />
+                {messages.arrangeMenu}
+                <span className="ub-caret" aria-hidden="true" />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+                  {ALIGNMENTS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="ub-menu-separator" />
+                  {DISTRIBUTIONS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" disabled={selected.length < minimumFor(a)} onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
             <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
               <Icon name="bn-reset-evidence" />
               {messages.clearEvidence}
@@ -646,14 +798,14 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         groups={[
           [
             { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
-            {
-              id: 'chance',
-              icon: 'bn-node-probabilistic',
-              label: messages.toolChance,
-              active: tool === 'chance',
+            ...PLACING.map((type) => ({
+              id: type,
+              icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
+              label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
+              active: tool === type,
               disabled: !canPlace,
-              onClick: () => setTool(tool === 'chance' ? 'select' : 'chance'),
-            },
+              onClick: () => setTool(tool === type ? 'select' : type),
+            })),
           ],
           [
             {
@@ -684,10 +836,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         {leftPanel && doc && (
           <EvidencePanel
             nodes={nodes}
+            hierarchy={doc.hierarchy}
             evidence={evidence}
             messages={messages}
             pEvidence={pEvidence}
             onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
+            onLoadEvidence={status !== 'closed' ? (file) => void loadEvidence(file) : null}
+            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
             onFind={findNode}
             onClose={toggleLeftPanel}
           />
@@ -760,7 +915,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           />
         ) : (
           selected.length === 1 && (
-            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} />
+            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} onConditional={status !== 'closed' ? setConditionalNode : undefined} />
           )
         )}
         {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
@@ -776,6 +931,16 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             onClose={() => setSoftNode(null)}
           />
         )}
+        {conditionalTarget && doc && status !== 'closed' && (
+          <ConditionalLikelihoodDialog
+            key={conditionalTarget.name}
+            doc={doc}
+            node={conditionalTarget}
+            messages={messages}
+            onSend={send}
+            onClose={() => setConditionalNode(null)}
+          />
+        )}
       </div>
       <StatusBar
         connection={statusText}
@@ -783,6 +948,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
+          // the beliefs' notice already says why the network doesn't compile
+          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         trailing={<span className="ub-hint">{messages.canvasHint}</span>}

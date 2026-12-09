@@ -4,6 +4,7 @@ package unbbayes.learning;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import unbbayes.controller.MainController;
 import unbbayes.prs.Edge;
@@ -374,11 +375,15 @@ public class TextModeLearningToolkit extends LearningToolkit {
 	}
  
 	/**
-	 * Forces execution of parameter learning of {@link #getVariables()}.
+	 * Forces execution of parameter learning of {@link #getVariables()}. With missing values (or a
+	 * parent without data), the counts are expected counts from EM over the whole network (issue
+	 * #803, see {@link #getExpectedCounts(List)}); otherwise they are plain counts.
 	 */
 	public void forceParameterLearning() {
 
         int length = getVariables().size();
+        // EM over the whole network when a family has missing values; null when it has none (#803)
+        Map<LearningNode, float[][]> expected = getExpectedCounts(getVariables());
         
 		for(int i = 0; i < length ; i++) {
         	LearningNode variable  = (LearningNode)getVariables().get(i); 
@@ -392,7 +397,7 @@ public class TextModeLearningToolkit extends LearningToolkit {
 //        	if (pre_arrayNijk != null) {
 //        		System.out.println("");
 //        	}
-        	float[][] arrayNijk = getFrequencies(variable, variable.getParents());  // <- get array for data                         
+        	float[][] arrayNijk = getFrequencies(variable, variable.getParents(), expected);  // <- get array for data                         
         	PotentialTable table = variable.getProbabilityFunction();				// <- get table to update it according to new added parents 
         	// probably there was garbage. Clean up
         	while (table.getVariablesSize() > 1) {

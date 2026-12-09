@@ -174,6 +174,16 @@ que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visi
 
 Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
 
+**Valores faltantes.** Um arquivo de dados marca um valor faltante com `?` (a pasta `examples` do plug-in tem
+`contact-lenses_missing.txt`). As tabelas de probabilidade são então aprendidas com EM sobre a rede inteira:
+cada rodada propaga cada linha incompleta pela rede e conta o que os seus valores conhecidos tornam provável,
+até que as tabelas parem de mudar. Assim uma linha com um pai desconhecido ainda conta, pelo que os outros
+valores dizem sobre esse pai. É o EM do `ParameterFitter` (veja a API em
+[Learn a network from data with the API](../tutorials/learning-api.md), em inglês); Ferramentas > Aprendizagem o usa desde a
+versão 1.14.10 do plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)). A busca da
+estrutura ainda preenche os valores faltantes uma família de cada vez. O `Chest_Clinic.txt` não tem valores
+faltantes, então os números acima não mudam.
+
 ## PC-stable
 
 O *PC-stable* (paradigma *IC*) remove o arco entre duas variáveis quando um teste G-quadrado as acha

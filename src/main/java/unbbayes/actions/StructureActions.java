@@ -13,6 +13,9 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.undo.HierarchyEdit;
+import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.undo.NodePositionEdit;
@@ -52,6 +55,9 @@ public final class StructureActions {
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
+		ret.add(new SetExplanation());
+		ret.add(new HierarchyActions.SetHierarchy());
+		ret.add(new SetNodeColor());
 		return ret;
 	}
 
@@ -200,6 +206,8 @@ public final class StructureActions {
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
+			HierarchyActions.checkNotAFolder(net, name, null);
+			HierarchyActions.checkNotAFolder(net, description, null);
 
 			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
 			Node node = "decision".equals(type) ? new DecisionNode()
@@ -273,6 +281,8 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			List<String> children = NetworkSession.names(node.getChildren());
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
+			HierarchyActions.forget(net, node);
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			snapshot.removeFrom(net);
@@ -282,8 +292,9 @@ public final class StructureActions {
 				}
 			}
 			session.markTableSet(node);
-			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeNodeEdit"),
-					session.refreshHook()));
+			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
+					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
+					RESOURCES.getString("removeNodeEdit")));
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("removed", node.getName())
 					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
@@ -327,7 +338,10 @@ public final class StructureActions {
 			}
 			String description = args.optString("description");
 			String oldDescription = node.getDescription();
+			HierarchyActions.checkNotAFolder(net, newName, oldName);
+			HierarchyActions.checkNotAFolder(net, description, oldDescription);
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			node.setName(newName);
 			if (description != null) {
 				node.setDescription(description);
@@ -335,8 +349,11 @@ public final class StructureActions {
 				// the description was just the name (the editor's default): keep it in step
 				node.setDescription(newName);
 			}
-			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
-					session.refreshHook()));
+			// a node keeps its folder when its description changes (#969)
+			HierarchyActions.relabel(net, node, oldDescription);
+			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
+					RESOURCES.getString("renameNodeEdit")));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
 					new JSONObject().put("name", newName).put("oldName", oldName), true)
@@ -546,6 +563,49 @@ public final class StructureActions {
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
 					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
 							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
+		}
+	}
+
+	/** {@code set_node_color}. */
+	static final class SetNodeColor extends AbstractAction {
+		SetNodeColor() {
+			super("set_node_color",
+					"Sets the colour a node is drawn in, as \"#rrggbb\"; without a colour (or null) the node "
+							+ "gets its type's default colour again. "
+							+ "The colour is saved in .net files. Nothing else about the node changes. Undo puts "
+							+ "the old colour back.",
+					Schema.object().required("name", Schema.string("The node to colour"))
+							.optional("color", Schema.string("The colour as #rrggbb; leave out for the default")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			String given = args.optString("color");
+			int color = given == null ? NetworkSession.defaultColorOf(node) : parse(given);
+			Integer before = node.getColorRGB();
+			String oldColor = NetworkSession.customColorOf(node);
+			node.setColorRGB(color);
+			NodeColorEdit edit = NodeColorEdit.between(node, before, RESOURCES.getString("nodeColorEdit"),
+					session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			String now = NetworkSession.customColorOf(node);
+			return ok((now == null ? "Gave " + node.getName() + " its default colour." : "Coloured " + node.getName() + " " + now + "."),
+					new JSONObject().put("name", node.getName()).put("color", now == null ? JSONObject.NULL : now),
+					edit != null).withInverse("set_node_color", new JSONObject().put("name", node.getName())
+							.put("color", oldColor == null ? JSONObject.NULL : oldColor));
+		}
+
+		private static int parse(String text) throws ActionException {
+			if (!text.matches("#[0-9a-fA-F]{6}")) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "color must look like #rrggbb, not " + text,
+						"Give six hex digits after #, e.g. #ffcc00, or null for the default colour.");
+			}
+			return 0xff000000 | Integer.parseInt(text.substring(1), 16);
 		}
 	}
 }

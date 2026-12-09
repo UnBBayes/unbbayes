@@ -1945,10 +1945,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		updateMarginals(net);
 
-		if (net.isCreateLog()) {
+		// with writeLogToDisk off (the action layer, #965) the caller finishes the log itself,
+		// once the junction tree is set on the network
+		if (net.isCreateLog() && net.isWriteLogToDisk()) {
+			// the log needs this tree, which run() only sets on the network after this returns (#996)
+			final IJunctionTree tree = junctionTree;
 			Thread t = new Thread(new Runnable() {
 				public void run() {
-					net.makeLog();
+					net.makeLog(tree);
 					System.out.println("**Log ended**");
 				}
 			});
@@ -4510,6 +4514,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			super(originalNet.getName());
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
+			setWriteLogToDisk(originalNet.isWriteLogToDisk());
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {

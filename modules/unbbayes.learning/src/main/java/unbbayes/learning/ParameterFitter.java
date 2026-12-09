@@ -371,6 +371,10 @@ public class ParameterFitter {
 		if (em) {
 			runEm(families, new ArrayList<Pattern>(incomplete.values()), report);
 		}
+		for (Family family : families) {
+			// the counts the final table was made from (#803)
+			report.counts.put(family.node.getName(), (em ? family.expected : family.complete).clone());
+		}
 		return report;
 	}
 
@@ -779,6 +783,7 @@ public class ParameterFitter {
 		private int emIterations;
 		private boolean emConverged = true;
 		private double casesWithImpossibleEvidence;
+		private final Map<String, double[]> counts = new HashMap<String, double[]>();
 
 		/** @return the nodes whose tables were fitted. */
 		public List<String> getFitted() {
@@ -818,6 +823,21 @@ public class ParameterFitter {
 		/** @return false if EM stopped at the iteration limit before converging. */
 		public boolean isEmConverged() {
 			return emConverged;
+		}
+
+		/**
+		 * The counts a fitted table was made from, without the prior (issue #803): the counts of the
+		 * rows where the family is known plus, when EM ran, the expected counts of the other rows from
+		 * its last iteration. They are in the order of the table's cells (see
+		 * {@link ParameterFitter#fitFromCounts(String, double[])}). Each table is the posterior mean
+		 * of its counts and the prior, so these are the numbers to save as a network's count tables.
+		 *
+		 * @param nodeName a fitted node (see {@link #getFitted()}).
+		 * @return a copy of its counts, or null if the node was not fitted.
+		 */
+		public double[] getCounts(String nodeName) {
+			double[] values = counts.get(nodeName);
+			return values == null ? null : values.clone();
 		}
 
 		/** @return cases whose known values the network gives probability 0; EM skipped them. */

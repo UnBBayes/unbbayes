@@ -143,6 +143,48 @@ describe('AnalysisPanel (#907)', () => {
     expect(socket().ops().filter((o) => o.action === 'check_network')).toHaveLength(2);
   });
 
+  it('evaluates a target from evidence nodes with conditions and costs, as the desktop (#968)', async () => {
+    const { socket, reply, onHighlight } = setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Evaluation' }));
+    fireEvent.change(panel.getByLabelText('Target'), { target: { value: 'Rain' } });
+    // the observed state is the starting condition
+    expect((panel.getByLabelText('Condition on WetGrass') as HTMLSelectElement).value).toBe('wet');
+    expect((panel.getByRole('button', { name: 'Evaluate' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(panel.getByText('Mark at least one evidence node.')).toBeTruthy();
+
+    fireEvent.click(panel.getByLabelText('Sprinkler is evidence'));
+    fireEvent.change(panel.getByLabelText('Cost of observing Sprinkler'), { target: { value: '5' } });
+    fireEvent.change(panel.getByLabelText('Seed (optional)'), { target: { value: '61' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Evaluate' }));
+    expect(socket().ops().at(-1)).toMatchObject({
+      action: 'evaluate',
+      args: { target: 'Rain', evidence: ['Sprinkler'], conditions: { WetGrass: 'wet' }, costs: { Sprinkler: 5 }, sampleSize: 10000, seed: 61 },
+    });
+    await act(async () =>
+      reply({
+        target: 'Rain', states: ['yes', 'no'], confusionMatrix: [[0.7, 0.2], [0.3, 0.8]], pcc: 0.75, method: 'approximate',
+        sampleSize: 10000, seed: 61, standardError: 0.004, unsampledStates: [], conditions: { WetGrass: 'wet' },
+        evidence: [{ node: 'Sprinkler', marginalPcc: 0.6, marginalImprovement: 0.15, individualPcc: 0.75, cost: 5, costRate: 0.0666667 }],
+      }),
+    );
+    expect(panel.getByText('Probability of correct classification (PCC): 75.0%')).toBeTruthy();
+    expect(panel.getByText('Standard error 0.4%.')).toBeTruthy();
+    expect(panel.getByRole('columnheader', { name: 'True: yes' })).toBeTruthy();
+    expect(panel.getByRole('rowheader', { name: 'Points to no' })).toBeTruthy();
+    expect(panel.getByText('80.0%')).toBeTruthy();
+    expect(panel.getByText('+15.0 pp')).toBeTruthy();
+    expect(panel.getByText('0.06667')).toBeTruthy();
+    expect(onHighlight).toHaveBeenLastCalledWith(['Rain', 'Sprinkler']);
+
+    // the exact method sends no sample fields, and a node that is evidence has no condition
+    fireEvent.click(panel.getByLabelText('WetGrass is evidence'));
+    expect((panel.getByLabelText('Condition on WetGrass') as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.change(panel.getByLabelText('Method'), { target: { value: 'exact' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Evaluate' }));
+    expect(socket().ops().at(-1)!.args).toEqual({ target: 'Rain', evidence: ['Sprinkler', 'WetGrass'], costs: { Sprinkler: 5 }, method: 'exact' });
+  });
+
   it('shows the service’s reason when it refuses, and clears the highlight when closed', async () => {
     const { socket, onHighlight, onClose, view } = setup();
     const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
@@ -159,5 +201,68 @@ describe('AnalysisPanel (#907)', () => {
   it('says so when every chance node has evidence', () => {
     setup({ ...garden, evidence: { Rain: 'yes', Sprinkler: 'on', WetGrass: 'wet' } });
     expect(screen.getByText('Every chance node has evidence, so there is nothing to explain.')).toBeTruthy();
+  });
+
+  it('runs CSV scenarios with query_scenarios and offers the results as a CSV (#962)', async () => {
+    const { socket, reply } = setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Scenarios' }));
+    expect((panel.getByRole('button', { name: 'Run scenarios' }) as HTMLButtonElement).disabled).toBe(true);
+    const csv = new File(['rain\twetgrass\nyes\t?\n?\tDRY\n'], 'cases.csv', { type: 'text/csv' });
+    await act(async () => {
+      fireEvent.change(panel.getByLabelText('Load CSV…'), { target: { files: [csv] } });
+    });
+    expect(await panel.findByText('cases.csv: 2 scenarios')).toBeTruthy();
+    // the node the file has no column for is chosen
+    expect((panel.getByLabelText('Sprinkler') as HTMLInputElement).checked).toBe(true);
+    expect((panel.getByLabelText('Rain') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(panel.getByRole('button', { name: 'Run scenarios' }));
+    expect(socket().ops().at(-1)).toMatchObject({
+      action: 'query_scenarios',
+      args: { scenarios: [{ Rain: 'yes' }, { WetGrass: 'dry' }], targets: ['Sprinkler'] },
+    });
+    await act(async () =>
+      reply({
+        targets: [{ node: 'Sprinkler', states: ['on', 'off'] }],
+        scenarios: [{ posteriors: [{ node: 'Sprinkler', probabilities: [0.25, 0.75] }], probabilityOfEvidence: 0.2 }, { error: 'impossible' }],
+      }),
+    );
+    expect(panel.getByRole('columnheader', { name: 'P(Sprinkler=on)' })).toBeTruthy();
+    expect(panel.getByText('25.0%')).toBeTruthy();
+    expect(panel.getByText('impossible')).toBeTruthy();
+    expect((panel.getByRole('button', { name: 'Download results' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('names the columns and states a scenario file gets wrong', async () => {
+    setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Scenarios' }));
+    const csv = new File(['Rain,Moon\nmaybe,full\n'], 'bad.csv');
+    await act(async () => {
+      fireEvent.change(panel.getByLabelText('Load CSV…'), { target: { files: [csv] } });
+    });
+    const alert = await panel.findByRole('alert');
+    expect(alert.textContent).toContain('The column “Moon” is not a chance or decision node of this network.');
+    expect(alert.textContent).toContain('Row 1: Rain has no state “maybe”.');
+    expect((panel.getByRole('button', { name: 'Run scenarios' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows the junction tree and the log, and rings a clique’s nodes (#965)', async () => {
+    const { socket, reply, onHighlight } = setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Junction tree' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Compile and show' }));
+    expect(socket().ops().at(-1)).toMatchObject({ action: 'junction_tree' });
+    await act(async () =>
+      reply({
+        log: 'Moralized with arcs:', logTruncated: false,
+        cliques: [{ index: 0, nodes: ['Rain', 'Sprinkler', 'WetGrass'], entries: 8 }],
+        separators: [],
+      }),
+    );
+    expect(panel.getByText('1 clique, 0 separators.')).toBeTruthy();
+    expect(panel.getByText('Moralized with arcs:')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Clique 0: Rain, Sprinkler, WetGrass (8 entries)' }));
+    expect(onHighlight).toHaveBeenLastCalledWith(['Rain', 'Sprinkler', 'WetGrass']);
   });
 });

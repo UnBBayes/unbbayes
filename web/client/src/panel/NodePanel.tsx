@@ -1,4 +1,5 @@
 // The inspector for the selected node (issues #797 and #901): its name and description, its states
+// (and for a chance node its explanation, #970)
 // as chips (drag or Alt+arrow to reorder) and its probability table, in the desktop's layout
 // (states as rows, parent combinations as columns) or one row per combination, with the desktop's
 // table functions. Changes are drafts until applied; applying sends one op through
@@ -9,7 +10,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
-import type { Finding, NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
+import { EVIDENCE_TYPES } from '../protocol/types';
+import type { EvidenceType, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
 import { likelihoodText } from '../evidence/softEvidence';
 import { Icon } from '../shell/Icon';
 import { useNetwork } from '../canvas/useNetwork';
@@ -29,14 +31,19 @@ import {
   rowSum,
   setCell,
   setCptOp,
+  setUtilityOp,
   statesOps,
   statesProblem,
   uniformTable,
+  utilityChanged,
+  utilityValue,
   validName,
   type DraftRow,
   type DraftState,
   type StatesProblem,
 } from './nodeEdit';
+import { folderOf, folderPaths, inHierarchy, moveTo, parsePath } from '../protocol/hierarchy';
+import { addPhrase, duplicatePhrase, evidenceNodes, explanationDraft, explanationOp, nextEvidenceNode, sameExplanation, type ExplanationDraft } from './explanation';
 
 /** How the table is laid out: the desktop's (states as rows) or one row per parent combination. */
 export type CptLayout = 'desktop' | 'rows';
@@ -66,19 +73,21 @@ export interface NodePanelProps {
   onRenamed?: (newName: string) => void;
   /** Opens the soft evidence dialog for the node (#906); absent while edits can't be sent. */
   onSoftEvidence?: (node: string) => void;
+  /** Opens the conditional likelihood dialog (#966). */
+  onConditional?: (node: string) => void;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence }: NodePanelProps) {
+export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
   const { doc } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
 }
 
-function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
@@ -93,18 +102,23 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
           onRenamed?.(newName);
         }
       }} />
-      <StatesSection doc={doc} node={node} messages={messages} onApply={send} />
+      {inHierarchy(node) && <FolderSection doc={doc} node={node} messages={messages} onApply={send} />}
+      <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
+      {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
-        <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
+        <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
+      {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
       <section>
-        <h2>{messages.tableHeading}</h2>
-        {node.type !== 'chance' ? (
-          <p>{messages.tableOnlyChance}</p>
-        ) : node.table ? (
-          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
-        ) : (
+        <h2>{node.type === 'utility' ? messages.utilityTableHeading : messages.tableHeading}</h2>
+        {node.type === 'decision' ? (
+          <p>{messages.decisionNoTable}</p>
+        ) : !node.table ? (
           <p role="status">{messages.tableLoading}</p>
+        ) : node.type === 'utility' ? (
+          <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+        ) : (
+          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
     </aside>
@@ -112,7 +126,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
 }
 
 /** The node's finding in words, with the soft evidence dialog and Clear (#906). */
-function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onClear: () => void }) {
+function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditional, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
   const text =
     finding === null
       ? messages.findingNone
@@ -120,7 +134,11 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
         ? messages.findingObserved(finding)
         : 'not' in finding
           ? messages.findingRuledOut(finding.not)
-          : messages.findingSoft(likelihoodText(finding) ?? '');
+          : 'conditional' in finding
+            ? messages.findingConditional(Object.keys(finding.conditional[0]?.given ?? {}).join(', '))
+          : 'soft' in finding
+            ? messages.findingJeffrey(likelihoodText(finding) ?? '')
+            : messages.findingSoft(likelihoodText(finding) ?? '');
   return (
     <section>
       <h2>{messages.evidenceHeading}</h2>
@@ -130,10 +148,132 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
           <Icon name="gauge" size={14} />
           {messages.softEvidenceOpen}
         </button>
+        <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
+          {messages.conditionalOpen}
+        </button>
         <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
           {messages.clearNodeEvidence}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** The folder of the hierarchy the node is in (#969): pick one, or type a new path such as "Patient / Body". */
+function FolderSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+  const current = (folderOf(doc.hierarchy, node.name) ?? []).join(' / ');
+  const [text, setText] = useState(current);
+  useEffect(() => setText(current), [current]);
+  const path = parsePath(text);
+  const taken = new Set(doc.nodes.flatMap((n) => [n.name, n.description ?? n.name]));
+  const bad = path.find((part) => taken.has(part) || part.length > 64) ?? null;
+  const dirty = path.join(' / ') !== current;
+  const listId = `folders-${node.name}`;
+  return (
+    <section>
+      <form
+        className="panel-details"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && bad === null) {
+            onApply({ action: 'set_hierarchy', args: { hierarchy: moveTo(doc.hierarchy, node.name, path) } });
+          }
+        }}
+      >
+        <label>
+          {messages.folderLabel}
+          <input list={listId} value={text} placeholder={messages.folderTopLevel} onChange={(e) => setText(e.target.value)} aria-invalid={bad !== null} />
+          <datalist id={listId}>
+            {folderPaths(doc.hierarchy).map((p) => (
+              <option key={p.join('/')} value={p.join(' / ')} />
+            ))}
+          </datalist>
+        </label>
+        <div className="panel-row">
+          <button type="submit" disabled={!dirty || bad !== null}>
+            {messages.folderMove}
+          </button>
+        </div>
+      </form>
+      {bad !== null && <p className="panel-problem">{messages.folderTaken(bad)}</p>}
+    </section>
+  );
+}
+
+/** Explanation node, text and phrases (#970), as the desktop's explanation properties. */
+function ExplanationSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+  const [draft, setDraft] = useState<ExplanationDraft>(() => explanationDraft(node));
+  // a change on the service (by anyone) shows at once
+  const current = JSON.stringify(explanationDraft(node));
+  useEffect(() => setDraft(JSON.parse(current) as ExplanationDraft), [current]);
+  const choices = evidenceNodes(doc, node);
+  const duplicate = duplicatePhrase(draft);
+  const dirty = !sameExplanation(node, draft);
+  const setPhrase = (i: number, change: Partial<ExplanationPhrase>) => setDraft({ ...draft, phrases: draft.phrases.map((p, j) => (j === i ? { ...p, ...change } : p)) });
+  return (
+    <section>
+      <h2>{messages.explanationHeading}</h2>
+      <form
+        className="panel-details"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && duplicate === null) {
+            onApply(explanationOp(node, draft));
+          }
+        }}
+      >
+        <label className="panel-check">
+          <input type="checkbox" checked={draft.explanation} onChange={(e) => setDraft({ ...draft, explanation: e.target.checked })} />
+          {messages.explanationToggle}
+        </label>
+        {draft.explanation && (
+          <>
+            <label>
+              {messages.explanationText}
+              <textarea rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+            </label>
+            <h3>{messages.explanationPhrases}</h3>
+            {draft.phrases.length === 0 && <p className="panel-note">{messages.explanationNoPhrases}</p>}
+            <ol className="explanation-phrases">
+              {draft.phrases.map((phrase, i) => (
+                <li key={i}>
+                  <div className="panel-row">
+                    <select aria-label={messages.explanationEvidenceNode} value={phrase.node} onChange={(e) => setPhrase(i, { node: e.target.value })}>
+                      {(choices.includes(phrase.node) ? choices : [phrase.node, ...choices]).map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    <select aria-label={messages.explanationType} value={phrase.type} onChange={(e) => setPhrase(i, { type: e.target.value as EvidenceType })}>
+                      {EVIDENCE_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {messages.evidenceTypeName(t)}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="button" className="chip-remove" aria-label={messages.explanationRemovePhrase(phrase.node)} onClick={() => setDraft({ ...draft, phrases: draft.phrases.filter((_, j) => j !== i) })}>
+                      ×
+                    </button>
+                  </div>
+                  <textarea rows={2} aria-label={messages.explanationPhraseText(phrase.node)} value={phrase.phrase} onChange={(e) => setPhrase(i, { phrase: e.target.value })} />
+                </li>
+              ))}
+            </ol>
+            <div className="panel-row">
+              <button type="button" className="ub-button" disabled={nextEvidenceNode(doc, node, draft) === null} onClick={() => setDraft(addPhrase(doc, node, draft))}>
+                {messages.explanationAddPhrase}
+              </button>
+            </div>
+          </>
+        )}
+        <div className="panel-row">
+          <button type="submit" disabled={!dirty || duplicate !== null}>
+            {messages.explanationSave}
+          </button>
+        </div>
+      </form>
+      {duplicate !== null && <p className="panel-problem">{messages.explanationDuplicate(duplicate)}</p>}
     </section>
   );
 }
@@ -176,6 +316,31 @@ function DetailsSection({ node, messages, onSave }: { node: NetworkNode; message
   );
 }
 
+/** The desktop's colour for each node type, shown in the picker while a node has no colour of its own. */
+const DESKTOP_COLOURS: Record<string, string> = { chance: '#ffff00', decision: '#ffc800', utility: '#00ffff' };
+
+/** The node's colour (#964): a picker with Apply, and Default to go back to the type's colour. */
+function ColourSection({ node, messages, onApply }: { node: NetworkNode; messages: Messages; onApply: (color: string | null) => void }) {
+  const current = node.color ?? DESKTOP_COLOURS[node.type] ?? '#ffffff';
+  const [draft, setDraft] = useState(current);
+  // a colour changed on the service (by anyone, or by undo) shows at once
+  useEffect(() => setDraft(current), [current]);
+  return (
+    <section>
+      <h2>{messages.colourHeading}</h2>
+      <div className="panel-row">
+        <input type="color" aria-label={messages.colourLabel} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button type="button" className="ub-button" disabled={draft.toLowerCase() === current} onClick={() => onApply(draft.toLowerCase())}>
+          {messages.colourApply}
+        </button>
+        <button type="button" className="ub-button" disabled={node.color === undefined} onClick={() => onApply(null)}>
+          {messages.colourDefault}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function problemText(messages: Messages, problem: StatesProblem): string {
   switch (problem) {
     case 'tooFew':
@@ -212,7 +377,7 @@ function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node
   const move = (from: number, to: number) => setDraft((d) => moveState(d, from, to));
   return (
     <section>
-      <h2>{messages.statesHeading}</h2>
+      <h2>{node.type === 'decision' ? messages.optionsHeading : messages.statesHeading}</h2>
       <ol className="state-chips">
         {draft.map((state, i) => (
           <li
@@ -398,6 +563,64 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
         </button>
       </div>
       {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
+    </>
+  );
+}
+
+/**
+ * A utility node's table (#908): one row per combination of its parents' states, one utility
+ * each, any finite number; no sums and no normalising.
+ */
+function UtilityTableSection({ node, table, messages, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
+  const [draft, setDraft] = useState(() => draftOf(table));
+  const tableKey = JSON.stringify(table);
+  useEffect(() => setDraft(draftOf(JSON.parse(tableKey) as NodeTable)), [tableKey]);
+  const allOk = draft.every((r) => utilityValue(r) !== null);
+  const dirty = utilityChanged(draft, table);
+  return (
+    <>
+      {table.defaultTable && <p className="panel-note">{messages.utilityDefault}</p>}
+      <div className="cpt-scroll">
+        <table className="cpt cpt-utility">
+          <thead>
+            <tr>
+              {node.parents.map((parent) => (
+                <th key={parent} scope="col">
+                  {parent}
+                </th>
+              ))}
+              <th scope="col">{messages.utilityHeading}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {draft.map((row, i) => (
+              <tr key={i} className={utilityValue(row) === null ? 'bad' : undefined}>
+                {node.parents.map((parent) => (
+                  <td key={parent}>{row.given[parent]}</td>
+                ))}
+                <td>
+                  <input
+                    className="cpt-cell"
+                    inputMode="decimal"
+                    aria-label={messages.utilityCellLabel(i + 1)}
+                    value={row.cells[0]}
+                    onChange={(e) => setDraft((d) => d.map((r, k) => (k === i ? { ...r, cells: [e.target.value], exact: [null] } : r)))}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="panel-row">
+        <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
+          {messages.applyTable}
+        </button>
+        <button type="button" disabled={!dirty} onClick={() => setDraft(draftOf(table))}>
+          {messages.resetTable}
+        </button>
+      </div>
+      {!allOk && <p className="panel-problem">{messages.utilityMustBeNumber}</p>}
     </>
   );
 }

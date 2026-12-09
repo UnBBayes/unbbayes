@@ -23,6 +23,21 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  colourHeading: string;
+  colourLabel: string;
+  colourApply: string;
+  colourDefault: string;
+  arrangeMenu: string;
+  arrangeHint: string;
+  arrangeStep: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignTop: string;
+  alignMiddle: string;
+  alignBottom: string;
+  distributeHorizontally: string;
+  distributeVertically: string;
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
@@ -48,8 +63,42 @@ export interface Messages {
   statesInvalid: string;
   statesDuplicate: string;
   statesResetTable: string;
+  /** Explanation nodes (#970). */
+  explanationHeading: string;
+  explanationToggle: string;
+  explanationText: string;
+  explanationPhrases: string;
+  explanationNoPhrases: string;
+  explanationAddPhrase: string;
+  explanationEvidenceNode: string;
+  explanationType: string;
+  explanationRemovePhrase: (node: string) => string;
+  explanationPhraseText: (node: string) => string;
+  explanationDuplicate: (node: string) => string;
+  explanationSave: string;
+  /** The hierarchy of folders (#969). */
+  folderLabel: string;
+  folderTopLevel: string;
+  folderMove: string;
+  folderTaken: (name: string) => string;
+  evidenceTypeName: (type: string) => string;
   tableHeading: string;
-  tableOnlyChance: string;
+  /** Influence diagrams (#908). */
+  utilityTableHeading: string;
+  decisionNoTable: string;
+  utilityDefault: string;
+  utilityHeading: string;
+  utilityCellLabel: (row: number) => string;
+  utilityMustBeNumber: string;
+  optionsHeading: string;
+  toolDecision: string;
+  toolUtility: string;
+  newDecisionBase: string;
+  newUtilityBase: string;
+  utilityNoChildren: (name: string) => string;
+  expectedUtilityOf: (node: string, option: string, value: string) => string;
+  bestOption: string;
+  noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
   cellLabel: (state: string, row: number) => string;
@@ -87,6 +136,11 @@ export interface Messages {
   clearAll: string;
   evidenceHint: string;
   noMatch: string;
+  evidenceOrder: string;
+  orderGraph: string;
+  orderAlphabetical: string;
+  orderEvidenceFirst: string;
+  orderFile: string;
   showLeftPanel: string;
   hideLeftPanel: string;
   softEvidence: string;
@@ -96,6 +150,19 @@ export interface Messages {
   softEvidenceFor: (node: string) => string;
   softEvidenceTitle: (node: string) => string;
   softEvidenceHint: string;
+  conditionalOpen: string;
+  conditionalTitle: (node: string) => string;
+  conditionalHint: string;
+  conditionalGiven: string;
+  conditionalNeedsGiven: string;
+  conditionalWeightLabel: (node: string, state: string, given: string) => string;
+  findingConditional: (given: string) => string;
+  softModeLabel: string;
+  softModeLikelihood: string;
+  softModeJeffrey: string;
+  softEvidenceHintJeffrey: string;
+  targetHeading: string;
+  findingJeffrey: (targets: string) => string;
   stateHeading: string;
   weightHeading: string;
   shareHeading: string;
@@ -116,6 +183,10 @@ export interface Messages {
   exportSvg: string;
   exportPng: string;
   imageFailed: (error: string) => string;
+  /** Printing (#958). */
+  printNetwork: string;
+  printTable: string;
+  printFailed: (error: string) => string;
   cutStep: string;
   pasteStep: string;
   pasteTooLarge: string;
@@ -149,6 +220,33 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  scenariosTab: string;
+  scenariosHint: string;
+  scenariosLoad: string;
+  scenariosLoaded: (file: string, rows: number) => string;
+  scenariosTargets: string;
+  scenariosRun: string;
+  scenariosDownload: string;
+  scenariosImpossible: string;
+  scenariosNoRows: string;
+  scenariosUnknownColumn: (column: string) => string;
+  scenariosUnknownState: (row: number, node: string, value: string) => string;
+  scenariosMoreProblems: (n: number) => string;
+  scenariosTooMany: (rows: number, max: number) => string;
+  scenariosFileTooLarge: (megabytes: number) => string;
+  scenariosTooBig: string;
+  evidenceLoad: string;
+  evidenceSave: string;
+  evidenceLoaded: (n: number, skipped: string[], more?: number) => string;
+  evidenceSaved: (skipped: string[]) => string;
+  treeTab: string;
+  treeHint: string;
+  treeRun: string;
+  treeSummary: (cliques: number, separators: number) => string;
+  treeClique: (index: number, nodes: string, entries: number) => string;
+  treeSeparator: string;
+  treeLog: string;
+  treeLogTruncated: string;
   analysisRunning: string;
   analysisFailed: (error: string) => string;
   analysisOutdated: string;
@@ -183,6 +281,37 @@ export interface Messages {
   checkDoesNotCompile: string;
   problemKind: (kind: string) => string;
   checkMore: (count: number) => string;
+  /** The evaluation tab (#968): the desktop's Evaluate network. */
+  evaluationTab: string;
+  evaluationHint: string;
+  evaluationTarget: string;
+  evaluationEvidence: string;
+  evaluationCondition: string;
+  evaluationCost: string;
+  evaluationEvidenceOf: (node: string) => string;
+  evaluationConditionOf: (node: string) => string;
+  evaluationCostOf: (node: string) => string;
+  evaluationNoCondition: string;
+  evaluationMethod: string;
+  evaluationApproximate: string;
+  evaluationExact: string;
+  evaluationSampleSize: string;
+  evaluationSeed: string;
+  evaluationRun: string;
+  evaluationProblem: (problem: 'target' | 'evidence' | 'sampleSize' | 'seed' | 'cost') => string;
+  evaluationPcc: (pcc: string) => string;
+  evaluationStandardError: (error: string) => string;
+  evaluationExactNote: string;
+  evaluationUnsampled: (states: string) => string;
+  evaluationMatrix: string;
+  evaluationMatrixHint: string;
+  evaluationPointsTo: (state: string) => string;
+  evaluationTrue: (state: string) => string;
+  evaluationRanking: string;
+  evaluationPccWithout: string;
+  evaluationImprovement: string;
+  evaluationPccAlone: string;
+  evaluationCostRate: string;
   undo: string;
   redo: string;
   undoHint: string;
@@ -227,6 +356,8 @@ export interface Messages {
   changedAgo: (when: string, now?: Date) => string;
   exportNet: string;
   exportXml: string;
+  exportNetGz: string;
+  exportDne: string;
   exportHint: string;
   /** Theme switch (#897): the label names the theme it switches to. */
   switchToDark: string;
@@ -296,6 +427,21 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    colourHeading: 'Color',
+    colourLabel: 'Node color',
+    colourApply: 'Apply color',
+    colourDefault: 'Default color',
+    arrangeMenu: 'Arrange',
+    arrangeHint: 'Align or distribute the selected nodes (select two or more)',
+    arrangeStep: 'Arrange nodes',
+    alignLeft: 'Align left',
+    alignCenter: 'Align centers',
+    alignRight: 'Align right',
+    alignTop: 'Align top',
+    alignMiddle: 'Align middles',
+    alignBottom: 'Align bottom',
+    distributeHorizontally: 'Distribute horizontally',
+    distributeVertically: 'Distribute vertically',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
     saveDetails: 'Save',
@@ -317,8 +463,40 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
     statesDuplicate: 'Each state needs a different name.',
     statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    explanationHeading: 'Explanation',
+    explanationToggle: 'Explanation node',
+    explanationText: 'Explanation text',
+    explanationPhrases: 'Phrases',
+    explanationNoPhrases: 'No phrases yet. A phrase says what evidence on another node means for this one.',
+    explanationAddPhrase: 'Add phrase',
+    explanationEvidenceNode: 'Evidence node',
+    explanationType: 'Evidence type',
+    explanationRemovePhrase: (node: string) => `Remove the phrase for ${node}`,
+    explanationPhraseText: (node: string) => `Phrase for ${node}`,
+    explanationDuplicate: (node: string) => `Two phrases name ${node}; keep one.`,
+    explanationSave: 'Save explanation',
+    folderLabel: 'Folder',
+    folderTopLevel: 'Top level (type Folder / Subfolder to make one)',
+    folderMove: 'Move to folder',
+    folderTaken: (name: string) => `"${name}" is a node's name or description; pick another folder name.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Trigger', necessary: 'Necessary', complementary: 'Complementary', exclusive: 'Exclusive', na: 'Not applicable' })[type] ?? type,
     tableHeading: 'Probability table',
-    tableOnlyChance: 'Only chance nodes have a probability table here.',
+    utilityTableHeading: 'Utility table',
+    decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityHeading: 'Utility',
+    utilityCellLabel: (row: number) => `Utility, row ${row}`,
+    utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
+    optionsHeading: 'Options',
+    toolDecision: 'Decision node (D): click the canvas to place it',
+    toolUtility: 'Utility node (U): click the canvas to place it',
+    newDecisionBase: 'Decision',
+    newUtilityBase: 'Utility',
+    utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
+    bestOption: 'best',
+    noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
     cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
@@ -353,6 +531,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Clear all',
     evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
     noMatch: 'No node matches the filter.',
+    evidenceOrder: 'Order',
+    orderGraph: 'Graph position',
+    orderAlphabetical: 'Alphabetical',
+    orderEvidenceFirst: 'Evidence first',
+    orderFile: 'File order',
     showLeftPanel: 'Show the evidence panel',
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
@@ -361,6 +544,19 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
     softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
     softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    conditionalOpen: 'Conditional likelihood…',
+    conditionalTitle: (node: string) => `Conditional likelihood: ${node}`,
+    conditionalHint: 'Choose the nodes the evidence depends on, then give each state a weight for every combination of their states. They must share a clique with the node, such as its parents.',
+    conditionalGiven: 'Given',
+    conditionalNeedsGiven: 'Choose at least one node to condition on.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Weight of ${node} = ${state} given ${given}`,
+    findingConditional: (given: string) => `Conditional likelihood given ${given}`,
+    softModeLabel: 'Kind of soft evidence',
+    softModeLikelihood: 'Likelihood (weights)',
+    softModeJeffrey: "Target probabilities (Jeffrey's rule)",
+    softEvidenceHintJeffrey: 'Give each state the probability it should end up with, given the other evidence. Values are normalized.',
+    targetHeading: 'Target',
+    findingJeffrey: (targets: string) => `Soft evidence, target probabilities (${targets})`,
     stateHeading: 'State',
     weightHeading: 'Weight',
     shareHeading: 'Share',
@@ -379,6 +575,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Export image (.svg)',
     exportPng: 'Export image (.png)',
     imageFailed: (error: string) => `The image could not be made: ${error}`,
+    printNetwork: 'Print network…',
+    printTable: 'Print table…',
+    printFailed: (error: string) => `The network could not be printed: ${error}`,
     cutStep: 'Cut',
     pasteStep: 'Paste',
     pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
@@ -411,6 +610,34 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    scenariosTab: 'Scenarios',
+    scenariosHint: 'Load a CSV of cases (a header of node names, one state per cell, ? for unknown; tab, comma or semicolon separated). Each row runs on its own, without the evidence on the network.',
+    scenariosLoad: 'Load CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'scenario' : 'scenarios'}`,
+    scenariosTargets: 'Show the probabilities of',
+    scenariosRun: 'Run scenarios',
+    scenariosDownload: 'Download results',
+    scenariosImpossible: 'impossible',
+    scenariosNoRows: 'The file needs a header row and at least one scenario.',
+    scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    scenariosTooMany: (rows: number, max: number) => `The file has ${rows.toLocaleString('en-US')} scenarios; at most ${max.toLocaleString('en-US')} run at once. Split it into smaller files.`,
+    scenariosFileTooLarge: (megabytes: number) => `The file is larger than ${megabytes} MB, so it was not read.`,
+    scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
+    evidenceLoad: 'Load evidence…',
+    evidenceSave: 'Save evidence',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}${more > 0 ? ` …and ${more} more` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
+    treeTab: 'Junction tree',
+    treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
+    treeRun: 'Compile and show',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separator' : 'separators'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entries)`,
+    treeSeparator: 'Separator: the nodes this clique shares with the one above',
+    treeLog: 'Compilation log',
+    treeLogTruncated: 'The log is cut here; it lists every table value of a large network.',
     analysisRunning: 'Working…',
     analysisFailed: (error: string) => `The service could not answer: ${error}`,
     analysisOutdated: 'The network changed since this ran.',
@@ -459,6 +686,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Very large clique',
       })[kind] ?? kind,
     checkMore: (count: number) => `${count} more not listed.`,
+    evaluationTab: 'Evaluation',
+    evaluationHint: 'How well observing some nodes would identify the target’s true state, as the desktop’s Evaluate network. Pick the target, mark the evidence nodes, and optionally a condition and a cost per node. Changes nothing.',
+    evaluationTarget: 'Target',
+    evaluationEvidence: 'Evidence',
+    evaluationCondition: 'Condition',
+    evaluationCost: 'Cost',
+    evaluationEvidenceOf: (node: string) => `${node} is evidence`,
+    evaluationConditionOf: (node: string) => `Condition on ${node}`,
+    evaluationCostOf: (node: string) => `Cost of observing ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Method',
+    evaluationApproximate: 'Approximate (sampling)',
+    evaluationExact: 'Exact',
+    evaluationSampleSize: 'Trials',
+    evaluationSeed: 'Seed (optional)',
+    evaluationRun: 'Evaluate',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Pick a target.',
+        evidence: 'Mark at least one evidence node.',
+        sampleSize: 'Trials must be a whole number from 1 to 1,000,000.',
+        seed: 'The seed must be a whole number.',
+        cost: 'A cost must be a number, 0 or more.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probability of correct classification (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Standard error ${error}.`,
+    evaluationExactNote: 'Exact: no sampling error.',
+    evaluationUnsampled: (states: string) => `Never sampled: ${states}. Their columns are zeros; use more trials.`,
+    evaluationMatrix: 'Confusion matrix',
+    evaluationMatrixHint: 'Each column is a true state of the target; each row, the state the evidence points to.',
+    evaluationPointsTo: (state: string) => `Points to ${state}`,
+    evaluationTrue: (state: string) => `True: ${state}`,
+    evaluationRanking: 'Evidence nodes, most useful first',
+    evaluationPccWithout: 'PCC without it',
+    evaluationImprovement: 'Marginal improvement',
+    evaluationPccAlone: 'PCC alone',
+    evaluationCostRate: 'Cost rate',
     undo: 'Undo',
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
@@ -474,7 +738,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Open a file…',
     openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
     working: 'Working…',
-    unsupportedFile: (name: string) => `${name} is not a .net, .dne or .xml file.`,
+    unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
@@ -482,7 +746,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Bayesian networks, in the browser',
     homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
     newNetworkHint: 'Start from an empty canvas',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) or .dne (Netica)',
+    openFileFormats: '.net or .net.gz (Hugin), .xml (XMLBIF) or .dne (Netica)',
     dropFile: 'Drop a file here',
     dropFileHint: 'or anywhere on this page',
     examplesHeading: 'Examples',
@@ -502,6 +766,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'en-US'),
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
+    exportNetGz: 'Export .net.gz',
+    exportDne: 'Export .dne (Netica)',
     exportHint: 'Downloads the network as the service has it, without evidence.',
     switchToDark: 'Dark theme',
     switchToLight: 'Light theme',
@@ -513,7 +779,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
     userGuide: 'User guide',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
     viewLabel: 'Node view',
@@ -541,6 +807,21 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    colourHeading: 'Cor',
+    colourLabel: 'Cor do nó',
+    colourApply: 'Aplicar cor',
+    colourDefault: 'Cor padrão',
+    arrangeMenu: 'Organizar',
+    arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
+    arrangeStep: 'Organizar nós',
+    alignLeft: 'Alinhar à esquerda',
+    alignCenter: 'Alinhar centros',
+    alignRight: 'Alinhar à direita',
+    alignTop: 'Alinhar no topo',
+    alignMiddle: 'Alinhar no meio',
+    alignBottom: 'Alinhar na base',
+    distributeHorizontally: 'Distribuir horizontalmente',
+    distributeVertically: 'Distribuir verticalmente',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
     saveDetails: 'Salvar',
@@ -562,8 +843,40 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
     statesDuplicate: 'Cada estado precisa de um nome diferente.',
     statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    explanationHeading: 'Explicação',
+    explanationToggle: 'Nó de explicação',
+    explanationText: 'Texto da explicação',
+    explanationPhrases: 'Frases',
+    explanationNoPhrases: 'Nenhuma frase ainda. Uma frase diz o que a evidência em outro nó significa para este.',
+    explanationAddPhrase: 'Adicionar frase',
+    explanationEvidenceNode: 'Nó de evidência',
+    explanationType: 'Tipo de evidência',
+    explanationRemovePhrase: (node: string) => `Remover a frase de ${node}`,
+    explanationPhraseText: (node: string) => `Frase de ${node}`,
+    explanationDuplicate: (node: string) => `Duas frases citam ${node}; mantenha uma.`,
+    explanationSave: 'Salvar explicação',
+    folderLabel: 'Pasta',
+    folderTopLevel: 'Nível principal (digite Pasta / Subpasta para criar uma)',
+    folderMove: 'Mover para a pasta',
+    folderTaken: (name: string) => `"${name}" é o nome ou a descrição de um nó; escolha outro nome de pasta.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Gatilho', necessary: 'Necessária', complementary: 'Complementar', exclusive: 'Exclusiva', na: 'Não se aplica' })[type] ?? type,
     tableHeading: 'Tabela de probabilidades',
-    tableOnlyChance: 'Aqui, só nós de chance têm tabela de probabilidades.',
+    utilityTableHeading: 'Tabela de utilidades',
+    decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityHeading: 'Utilidade',
+    utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
+    utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
+    optionsHeading: 'Opções',
+    toolDecision: 'Nó de decisão (D): clique no canvas para colocá-lo',
+    toolUtility: 'Nó de utilidade (U): clique no canvas para colocá-lo',
+    newDecisionBase: 'Decisao',
+    newUtilityBase: 'Utilidade',
+    utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
+    bestOption: 'melhor',
+    noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
     cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
@@ -598,6 +911,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Limpar tudo',
     evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
     noMatch: 'Nenhum nó corresponde ao filtro.',
+    evidenceOrder: 'Ordem',
+    orderGraph: 'Posição no grafo',
+    orderAlphabetical: 'Alfabética',
+    orderEvidenceFirst: 'Evidências primeiro',
+    orderFile: 'Ordem do arquivo',
     showLeftPanel: 'Mostrar o painel de evidências',
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
@@ -606,6 +924,19 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
     softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
     softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    conditionalOpen: 'Verossimilhança condicional…',
+    conditionalTitle: (node: string) => `Verossimilhança condicional: ${node}`,
+    conditionalHint: 'Escolha os nós de que a evidência depende e dê a cada estado um peso para cada combinação dos estados deles. Eles precisam estar num mesmo clique com o nó, como os pais dele.',
+    conditionalGiven: 'Dado',
+    conditionalNeedsGiven: 'Escolha pelo menos um nó para condicionar.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Peso de ${node} = ${state} dado ${given}`,
+    findingConditional: (given: string) => `Verossimilhança condicional dado ${given}`,
+    softModeLabel: 'Tipo de evidência suave',
+    softModeLikelihood: 'Verossimilhança (pesos)',
+    softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
+    softEvidenceHintJeffrey: 'Dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências. Os valores são normalizados.',
+    targetHeading: 'Alvo',
+    findingJeffrey: (targets: string) => `Evidência suave, probabilidades-alvo (${targets})`,
     stateHeading: 'Estado',
     weightHeading: 'Peso',
     shareHeading: 'Proporção',
@@ -624,6 +955,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Exportar imagem (.svg)',
     exportPng: 'Exportar imagem (.png)',
     imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
+    printNetwork: 'Imprimir rede…',
+    printTable: 'Imprimir tabela…',
+    printFailed: (error: string) => `Não foi possível imprimir a rede: ${error}`,
     cutStep: 'Recortar',
     pasteStep: 'Colar',
     pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
@@ -656,6 +990,34 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    scenariosTab: 'Cenários',
+    scenariosHint: 'Carregue um CSV de casos (cabeçalho com os nomes dos nós, um estado por célula, ? para desconhecido; separado por tabulação, vírgula ou ponto e vírgula). Cada linha roda sozinha, sem a evidência da rede.',
+    scenariosLoad: 'Carregar CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'cenário' : 'cenários'}`,
+    scenariosTargets: 'Mostrar as probabilidades de',
+    scenariosRun: 'Rodar cenários',
+    scenariosDownload: 'Baixar resultados',
+    scenariosImpossible: 'impossível',
+    scenariosNoRows: 'O arquivo precisa de uma linha de cabeçalho e de pelo menos um cenário.',
+    scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    scenariosTooMany: (rows: number, max: number) => `O arquivo tem ${rows.toLocaleString('pt-BR')} cenários; no máximo ${max.toLocaleString('pt-BR')} rodam de uma vez. Divida-o em arquivos menores.`,
+    scenariosFileTooLarge: (megabytes: number) => `O arquivo tem mais de ${megabytes} MB, então não foi lido.`,
+    scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
+    evidenceLoad: 'Carregar evidências…',
+    evidenceSave: 'Salvar evidências',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}${more > 0 ? ` …e mais ${more}` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
+    treeTab: 'Árvore de junção',
+    treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
+    treeRun: 'Compilar e mostrar',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separador' : 'separadores'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entradas)`,
+    treeSeparator: 'Separador: os nós que este clique compartilha com o de cima',
+    treeLog: 'Log de compilação',
+    treeLogTruncated: 'O log foi cortado aqui; ele lista todos os valores das tabelas de uma rede grande.',
     analysisRunning: 'Calculando…',
     analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
     analysisOutdated: 'A rede mudou depois desta análise.',
@@ -704,6 +1066,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Clique muito grande',
       })[kind] ?? kind,
     checkMore: (count: number) => `Mais ${count} não listados.`,
+    evaluationTab: 'Avaliação',
+    evaluationHint: 'Quão bem observar alguns nós identificaria o estado verdadeiro do alvo, como o Avaliar rede do desktop. Escolha o alvo, marque os nós de evidência e, se quiser, uma condição e um custo por nó. Não muda nada.',
+    evaluationTarget: 'Alvo',
+    evaluationEvidence: 'Evidência',
+    evaluationCondition: 'Condição',
+    evaluationCost: 'Custo',
+    evaluationEvidenceOf: (node: string) => `${node} é evidência`,
+    evaluationConditionOf: (node: string) => `Condição em ${node}`,
+    evaluationCostOf: (node: string) => `Custo de observar ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Método',
+    evaluationApproximate: 'Aproximado (amostragem)',
+    evaluationExact: 'Exato',
+    evaluationSampleSize: 'Amostras',
+    evaluationSeed: 'Semente (opcional)',
+    evaluationRun: 'Avaliar',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Escolha um alvo.',
+        evidence: 'Marque pelo menos um nó de evidência.',
+        sampleSize: 'Amostras deve ser um número inteiro de 1 a 1.000.000.',
+        seed: 'A semente deve ser um número inteiro.',
+        cost: 'Um custo deve ser um número, 0 ou mais.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probabilidade de classificação correta (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Erro padrão ${error}.`,
+    evaluationExactNote: 'Exato: sem erro de amostragem.',
+    evaluationUnsampled: (states: string) => `Nunca amostrados: ${states}. As colunas deles são zeros; use mais amostras.`,
+    evaluationMatrix: 'Matriz de confusão',
+    evaluationMatrixHint: 'Cada coluna é um estado verdadeiro do alvo; cada linha, o estado para o qual a evidência aponta.',
+    evaluationPointsTo: (state: string) => `Aponta ${state}`,
+    evaluationTrue: (state: string) => `Verdadeiro: ${state}`,
+    evaluationRanking: 'Nós de evidência, mais úteis primeiro',
+    evaluationPccWithout: 'PCC sem ele',
+    evaluationImprovement: 'Melhora marginal',
+    evaluationPccAlone: 'PCC sozinho',
+    evaluationCostRate: 'Taxa de custo',
     undo: 'Desfazer',
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
@@ -719,7 +1118,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
-    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .dne ou .xml.`,
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
@@ -727,7 +1126,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Redes bayesianas, no navegador',
     homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',
     newNetworkHint: 'Comece com uma tela vazia',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) ou .dne (Netica)',
+    openFileFormats: '.net ou .net.gz (Hugin), .xml (XMLBIF) ou .dne (Netica)',
     dropFile: 'Solte um arquivo aqui',
     dropFileHint: 'ou em qualquer lugar desta página',
     examplesHeading: 'Exemplos',
@@ -747,6 +1146,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'pt-BR'),
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
+    exportNetGz: 'Exportar .net.gz',
+    exportDne: 'Exportar .dne (Netica)',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
     switchToDark: 'Tema escuro',
     switchToLight: 'Tema claro',
@@ -758,7 +1159,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
     userGuide: 'Guia do usuário',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
     viewLabel: 'Exibição dos nós',

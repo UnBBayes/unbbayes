@@ -90,7 +90,11 @@ export function findingText(finding: Finding, softLabel: string): string {
   if ('not' in finding) {
     return `≠ ${finding.not}`;
   }
-  return `${softLabel} ${finding.likelihood.map((w) => String(Number(w.toPrecision(3)))).join(' : ')}`;
+  if ('conditional' in finding) {
+    return `${softLabel} | ${Object.keys(finding.conditional[0]?.given ?? {}).join(', ')}`;
+  }
+  const values = 'soft' in finding ? finding.soft : finding.likelihood;
+  return `${softLabel} ${values.map((w) => String(Number(w.toPrecision(3)))).join(' : ')}`;
 }
 
 /** A probability as the cards show it, with one decimal. */
