@@ -23,6 +23,17 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  arrangeMenu: string;
+  arrangeHint: string;
+  arrangeStep: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignTop: string;
+  alignMiddle: string;
+  alignBottom: string;
+  distributeHorizontally: string;
+  distributeVertically: string;
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
@@ -335,6 +346,17 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    arrangeMenu: 'Arrange',
+    arrangeHint: 'Align or distribute the selected nodes (select two or more)',
+    arrangeStep: 'Arrange nodes',
+    alignLeft: 'Align left',
+    alignCenter: 'Align centers',
+    alignRight: 'Align right',
+    alignTop: 'Align top',
+    alignMiddle: 'Align middles',
+    alignBottom: 'Align bottom',
+    distributeHorizontally: 'Distribute horizontally',
+    distributeVertically: 'Distribute vertically',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
     saveDetails: 'Save',
@@ -619,6 +641,17 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    arrangeMenu: 'Organizar',
+    arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
+    arrangeStep: 'Organizar nós',
+    alignLeft: 'Alinhar à esquerda',
+    alignCenter: 'Alinhar centros',
+    alignRight: 'Alinhar à direita',
+    alignTop: 'Alinhar no topo',
+    alignMiddle: 'Alinhar no meio',
+    alignBottom: 'Alinhar na base',
+    distributeHorizontally: 'Distribuir horizontalmente',
+    distributeVertically: 'Distribuir verticalmente',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
     saveDetails: 'Salvar',

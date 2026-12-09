@@ -196,7 +196,10 @@ the same file with four kinds of knowledge (issue [#737](https://github.com/UnBB
 - **Missing values.** In `fit`, a missing value is `-1` in the matrix (`?`, empty or `null` in rows of state
   names). Rows with missing values are filled in by EM: each round propagates every distinct incomplete row
   through the network with its current tables and adds the expected counts, until the tables stop changing.
-  The report says how many rows had missing values and how many rounds EM took.
+  The report says how many rows had missing values and how many rounds EM took, and `getCounts(node)` gives
+  the counts each table was made from. **Tools > Learning** and `TextModeLearningToolkit.runParameterLearning`
+  use this same EM for their tables (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)), and save
+  these counts as the network's count tables.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnWithKnowledge args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 
