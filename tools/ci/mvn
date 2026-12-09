@@ -6,7 +6,7 @@
 # The composite action .github/actions/maven-setup puts this directory first on PATH, so every
 # `mvn` in a workflow step or in a script (tools/plugin-check) goes through it. Output is passed on
 # live (stdout stays stdout, so `-DforceStdout` captures still work) and copied to a log file that
-# is searched for the transfer errors below.
+# is searched for the transfer errors below (Maven prints them on stdout as well as stderr).
 set -u
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,15 +27,24 @@ fi
 TRANSIENT='status code: 429|Too Many Requests|status code: 50[234]|Could not transfer artifact|Could not transfer metadata|Failed to read artifact descriptor|No plugin found for prefix|Connection reset|Read timed out|Connect timed out|Premature end of Content-Length|Unexpected end of file from server|Received fatal alert'
 
 LOG="$(mktemp "${TMPDIR:-/tmp}/mvn-shim.XXXXXX")"
-trap 'rm -f "$LOG"' EXIT
+STATUS="$(mktemp "${TMPDIR:-/tmp}/mvn-shim-status.XXXXXX")"
+trap 'rm -f "$LOG" "$STATUS"' EXIT
 
 attempt=0
 max_retries="${MVN_SHIM_RETRIES:-3}"
 while :; do
-  "$REAL" "$@" > >(tee "$LOG") 2> >(tee -a "$LOG" >&2)
-  status=$?
-  # let the two tee processes flush before the log is read
-  wait
+  : > "$LOG"
+  # Both streams go through a pipeline, because bash waits for every member of a pipeline but not
+  # reliably for a process substitution (`> >(tee ...)`): with that, the log could still be
+  # missing the last lines (Maven prints its 429s on stdout) when it is searched. The inner
+  # pipe carries stderr (stdout is parked on fd 3 meanwhile), the outer one stdout; each tee
+  # copies its stream into the log and passes it on unchanged. A pipeline's status is its last
+  # member's, so mvn's own status is saved from PIPESTATUS.
+  {
+    "$REAL" "$@" 2>&1 1>&3 | tee -a "$LOG" >&2
+    echo "${PIPESTATUS[0]}" > "$STATUS"
+  } 3>&1 | tee -a "$LOG"
+  status=$(cat "$STATUS")
   [ "$status" -eq 0 ] && exit 0
   if [ "$attempt" -ge "$max_retries" ] || ! grep -Eq "$TRANSIENT" "$LOG"; then
     exit "$status"
