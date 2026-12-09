@@ -20,6 +20,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
  * Actions on the network as a whole (issue #486): {@code new_network},
@@ -267,6 +268,11 @@ public final class NetworkActions {
 			entry.put("children", new JSONArray(NetworkSession.names(node.getChildren())));
 			if (node.getDescription() != null && !node.getDescription().equals(node.getName())) {
 				entry.put("description", node.getDescription());
+			}
+			if (ContinuousNodes.is(node)) {
+				// A hybrid network's continuous node: read-only, shown with its distribution (#1206).
+				entry.put("readOnly", true);
+				entry.put("distribution", ContinuousNodes.distribution((ContinuousNode) node));
 			}
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
