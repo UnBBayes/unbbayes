@@ -150,7 +150,7 @@ public class NormalizeTableFunctionTest {
 	public void leavesADistributionExactlyAsItIs() {
 		float[][] columns = { { 0.39f, 0.41f, 0.2f }, { 0.1f, 0.2f, 0.7f }, { 0.01f, 0.99f },
 				{ 0.05f, 0.15f, 0.25f, 0.35f, 0.2f }, { 1f / 3, 1f / 3, 1f / 3 }, { 0.3f, 0.7f } };
-		NormalizeTableFunction function = new NormalizeTableFunction();
+		NormalizeTableFunction function = new NormalizeTableFunction(true);
 		for (float[] column : columns) {
 			PotentialTable table = table(column);
 			for (int round = 0; round < 3; round++) {
@@ -166,7 +166,7 @@ public class NormalizeTableFunctionTest {
 	/** A column that does not sum to 1 is still normalized, and a column of zeros made uniform. */
 	@Test
 	public void stillNormalizesOtherColumns() {
-		NormalizeTableFunction function = new NormalizeTableFunction();
+		NormalizeTableFunction function = new NormalizeTableFunction(true);
 		PotentialTable table = table(0.3f, 0.3f);
 		function.applyFunction(table);
 		assertEquals(0.5f, table.getValue(0), 0f);
@@ -185,5 +185,18 @@ public class NormalizeTableFunctionTest {
 		function.applyFunction(table);
 		assertEquals(1f, table.getValue(0) + table.getValue(1), 1e-6f);
 		assertTrue(table.getValue(0) != 0.5f);
+	}
+
+	/**
+	 * The default (no opt-in) is unchanged: a column within rounding of 1 is still divided by its
+	 * float sum, so the ~25 other callers keep their results bit for bit (#863 review).
+	 */
+	@Test
+	public void defaultStillDividesANearlyNormalizedColumn() {
+		PotentialTable table = table(0.39f, 0.41f, 0.2f);
+		float sum = 0.39f + 0.41f + 0.2f;
+		new NormalizeTableFunction().applyFunction(table);
+		assertEquals(Float.floatToIntBits(0.39f / sum), Float.floatToIntBits(table.getValue(0)));
+		assertTrue(table.getValue(0) != 0.39f);
 	}
 }
