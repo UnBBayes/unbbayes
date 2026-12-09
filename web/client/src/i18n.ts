@@ -220,6 +220,37 @@ export interface Messages {
   checkDoesNotCompile: string;
   problemKind: (kind: string) => string;
   checkMore: (count: number) => string;
+  /** The evaluation tab (#968): the desktop's Evaluate network. */
+  evaluationTab: string;
+  evaluationHint: string;
+  evaluationTarget: string;
+  evaluationEvidence: string;
+  evaluationCondition: string;
+  evaluationCost: string;
+  evaluationEvidenceOf: (node: string) => string;
+  evaluationConditionOf: (node: string) => string;
+  evaluationCostOf: (node: string) => string;
+  evaluationNoCondition: string;
+  evaluationMethod: string;
+  evaluationApproximate: string;
+  evaluationExact: string;
+  evaluationSampleSize: string;
+  evaluationSeed: string;
+  evaluationRun: string;
+  evaluationProblem: (problem: 'target' | 'evidence' | 'sampleSize' | 'seed' | 'cost') => string;
+  evaluationPcc: (pcc: string) => string;
+  evaluationStandardError: (error: string) => string;
+  evaluationExactNote: string;
+  evaluationUnsampled: (states: string) => string;
+  evaluationMatrix: string;
+  evaluationMatrixHint: string;
+  evaluationPointsTo: (state: string) => string;
+  evaluationTrue: (state: string) => string;
+  evaluationRanking: string;
+  evaluationPccWithout: string;
+  evaluationImprovement: string;
+  evaluationPccAlone: string;
+  evaluationCostRate: string;
   undo: string;
   redo: string;
   undoHint: string;
@@ -532,6 +563,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Very large clique',
       })[kind] ?? kind,
     checkMore: (count: number) => `${count} more not listed.`,
+    evaluationTab: 'Evaluation',
+    evaluationHint: 'How well observing some nodes would identify the target’s true state, as the desktop’s Evaluate network. Pick the target, mark the evidence nodes, and optionally a condition and a cost per node. Changes nothing.',
+    evaluationTarget: 'Target',
+    evaluationEvidence: 'Evidence',
+    evaluationCondition: 'Condition',
+    evaluationCost: 'Cost',
+    evaluationEvidenceOf: (node: string) => `${node} is evidence`,
+    evaluationConditionOf: (node: string) => `Condition on ${node}`,
+    evaluationCostOf: (node: string) => `Cost of observing ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Method',
+    evaluationApproximate: 'Approximate (sampling)',
+    evaluationExact: 'Exact',
+    evaluationSampleSize: 'Trials',
+    evaluationSeed: 'Seed (optional)',
+    evaluationRun: 'Evaluate',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Pick a target.',
+        evidence: 'Mark at least one evidence node.',
+        sampleSize: 'Trials must be a whole number from 1 to 1,000,000.',
+        seed: 'The seed must be a whole number.',
+        cost: 'A cost must be a number, 0 or more.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probability of correct classification (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Standard error ${error}.`,
+    evaluationExactNote: 'Exact: no sampling error.',
+    evaluationUnsampled: (states: string) => `Never sampled: ${states}. Their columns are zeros; use more trials.`,
+    evaluationMatrix: 'Confusion matrix',
+    evaluationMatrixHint: 'Each column is a true state of the target; each row, the state the evidence points to.',
+    evaluationPointsTo: (state: string) => `Points to ${state}`,
+    evaluationTrue: (state: string) => `True: ${state}`,
+    evaluationRanking: 'Evidence nodes, most useful first',
+    evaluationPccWithout: 'PCC without it',
+    evaluationImprovement: 'Marginal improvement',
+    evaluationPccAlone: 'PCC alone',
+    evaluationCostRate: 'Cost rate',
     undo: 'Undo',
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
@@ -813,6 +881,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Clique muito grande',
       })[kind] ?? kind,
     checkMore: (count: number) => `Mais ${count} não listados.`,
+    evaluationTab: 'Avaliação',
+    evaluationHint: 'Quão bem observar alguns nós identificaria o estado verdadeiro do alvo, como o Avaliar rede do desktop. Escolha o alvo, marque os nós de evidência e, se quiser, uma condição e um custo por nó. Não muda nada.',
+    evaluationTarget: 'Alvo',
+    evaluationEvidence: 'Evidência',
+    evaluationCondition: 'Condição',
+    evaluationCost: 'Custo',
+    evaluationEvidenceOf: (node: string) => `${node} é evidência`,
+    evaluationConditionOf: (node: string) => `Condição em ${node}`,
+    evaluationCostOf: (node: string) => `Custo de observar ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Método',
+    evaluationApproximate: 'Aproximado (amostragem)',
+    evaluationExact: 'Exato',
+    evaluationSampleSize: 'Amostras',
+    evaluationSeed: 'Semente (opcional)',
+    evaluationRun: 'Avaliar',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Escolha um alvo.',
+        evidence: 'Marque pelo menos um nó de evidência.',
+        sampleSize: 'Amostras deve ser um número inteiro de 1 a 1.000.000.',
+        seed: 'A semente deve ser um número inteiro.',
+        cost: 'Um custo deve ser um número, 0 ou mais.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probabilidade de classificação correta (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Erro padrão ${error}.`,
+    evaluationExactNote: 'Exato: sem erro de amostragem.',
+    evaluationUnsampled: (states: string) => `Nunca amostrados: ${states}. As colunas deles são zeros; use mais amostras.`,
+    evaluationMatrix: 'Matriz de confusão',
+    evaluationMatrixHint: 'Cada coluna é um estado verdadeiro do alvo; cada linha, o estado para o qual a evidência aponta.',
+    evaluationPointsTo: (state: string) => `Aponta ${state}`,
+    evaluationTrue: (state: string) => `Verdadeiro: ${state}`,
+    evaluationRanking: 'Nós de evidência, mais úteis primeiro',
+    evaluationPccWithout: 'PCC sem ele',
+    evaluationImprovement: 'Melhora marginal',
+    evaluationPccAlone: 'PCC sozinho',
+    evaluationCostRate: 'Taxa de custo',
     undo: 'Desfazer',
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
