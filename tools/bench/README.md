@@ -14,6 +14,7 @@ is still a quick local check that it runs. `run.sh` caches the class path in `ta
 | `InferenceBench.java` | The harness. Times the junction tree (compile, propagation, batches of evidence cases, parallel runs), likelihood weighting, the second-order algorithm and the evaluation, through the public API. Also holds the prototypes: a "flat" junction tree on primitive arrays with precomputed index maps, and a flat likelihood-weighting sampler. Exports networks to JSON for the Python proxies. |
 | `VectorBench.java` | Ceilings for SIMD (Java Vector API, incubating) and intra-table threads on the two junction-tree kernels. |
 | `gpu_proxy.py` | The same kernels and a batched junction tree / likelihood weighting in NumPy, PyTorch CPU and PyTorch MPS (the Apple GPU), to see where a GPU would pay. |
+| `before-after.sh` | Compares two compiled checkouts (before and after a change) on the #839 and #840 workloads, in turns, and prints a CSV with the load average of each run. |
 | `run.sh` | Runs `InferenceBench.java` with the JDK source launcher and the core class path. |
 | `sweep-jt.sh`, `sweep-other.sh`, `sweep-statics.sh`, `sweep-forks.sh` | The runs behind the note; they write `docs/research/performance/data/*.csv`. `sweep-forks.sh` repeats the headline rows in 5 JVMs, waiting for a low load average first. Errors go to `target/bench/*.err`. |
 
