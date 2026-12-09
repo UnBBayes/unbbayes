@@ -1,0 +1,22 @@
+name: Save the Maven repository cache (main only)
+description: >-
+  Last step of a job that ran maven-setup, with `if: always()`: on pushes to main it saves the
+  Maven repository under the key maven-setup restored, even if a test step failed, so a job whose
+  tests are report-only still keeps its downloads (issue #1245).
+
+inputs:
+  scope:
+    description: The same scope the job gave maven-setup
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Skipped on an exact hit (the cache already holds this pom set) and outside main, which never
+    # writes the cache (#1242).
+    - name: Maven repository cache (save)
+      if: github.ref == 'refs/heads/main' && env.M2_CACHE_HIT != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.m2/repository
+        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}

@@ -116,6 +116,12 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
 
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: mcp
+
   # Each platform's zip unpacked and started on that platform, without a system Java; and the
   # plain zip with Java from setup-java (the .cmd launcher on Windows).
   check:
