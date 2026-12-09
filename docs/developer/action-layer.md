@@ -57,14 +57,25 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
-**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy` and `set_node_color` also return an `"inverse"`:
+**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy`,
+`set_node_color`, `remove_edge`, `set_cpt`, `set_states` and `remove_node` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
 stays set. The inverse is exact only if it runs next; a later edit of the same node can make it
-fail or do more than it should. The other actions have no inverse yet: `remove_node`,
-`remove_edge`, `set_states` and `set_cpt` need the state from before the change, which is
-tracked under #613.
+fail or do more than it should.
+
+The inverses of `remove_edge`, `set_cpt`, `set_states` and `remove_node` (#1209) are built from the
+state captured before the change. `set_cpt` returns a `set_cpt` with the old table; the others
+return a `batch` of existing actions: `remove_edge` adds the arc and writes the child's table
+back; `set_states` sets the old states and, if the number of states changed, writes back the
+tables of the node and its children; `remove_node` adds the node (type, states, description,
+position), its arcs from its parents and to its children, then writes back its table and its
+children's. Tables are written by `rows`, each named by the parents' states, so they come back
+right even though an arc added again is the node's last parent (the order of a node's parents
+may differ from before). Not brought back: a table's provenance, the flag that a table is a
+default, evidence on a removed node, and its folder, colour and explanation. An action has no
+inverse when a table it must write back is not valid.
 
 **Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
 text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:

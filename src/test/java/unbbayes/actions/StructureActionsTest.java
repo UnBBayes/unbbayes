@@ -155,7 +155,9 @@ public class StructureActionsTest extends ActionTestSupport {
 	public void noInverseWhenNotExact() {
 		ok("new_network", "{'name': 'N'}");
 		ok("add_node", "{'name': 'A', 'states': ['y', 'n']}");
-		ActionResult r = actions.run(session, "remove_node", new JSONObject("{'name': 'A'}"));
+		ok("set_evidence", "{'evidence': {'A': 'y'}}");
+		// evidence is not undoable by another action alone (remove_node has an inverse since #1209)
+		ActionResult r = actions.run(session, "clear_evidence", null);
 		assertNull(r.getInverse());
 		assertFalse(r.toJSON().has("inverse"));
 	}
