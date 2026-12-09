@@ -11,6 +11,8 @@ export const CLIPBOARD_KIND = 'unbbayes/nodes';
 
 export interface ClipNode {
   name: string;
+  /** Left out for a chance node, as in add_node (#908). */
+  type?: 'decision' | 'utility';
   states: string[];
   description?: string;
   x: number;
@@ -25,13 +27,10 @@ export interface Clip {
   edges: { from: string; to: string }[];
 }
 
-/**
- * What copying these nodes puts on the clipboard; null when none of them can be copied. Only
- * chance nodes are copied for now: add_node makes no other kind yet (#908).
- */
+/** What copying these nodes puts on the clipboard; null when none of them can be copied. */
 export function copyNodes(doc: NetworkDoc, names: string[]): Clip | null {
   const chosen = new Set(names);
-  const nodes = doc.nodes.filter((n) => chosen.has(n.name) && n.type === 'chance');
+  const nodes = doc.nodes.filter((n) => chosen.has(n.name) && (n.type === 'chance' || n.type === 'decision' || n.type === 'utility'));
   if (nodes.length === 0) {
     return null;
   }
@@ -40,6 +39,9 @@ export function copyNodes(doc: NetworkDoc, names: string[]): Clip | null {
     kind: CLIPBOARD_KIND,
     nodes: nodes.map((n) => {
       const clip: ClipNode = { name: n.name, states: [...n.states], x: n.x, y: n.y };
+      if (n.type === 'decision' || n.type === 'utility') {
+        clip.type = n.type;
+      }
       if (n.description && n.description !== n.name) {
         clip.description = n.description;
       }
@@ -93,6 +95,7 @@ function isClipNode(value: unknown): value is ClipNode {
   return (
     isRecord(value) &&
     isString(value.name) &&
+    (value.type === undefined || value.type === 'decision' || value.type === 'utility') &&
     Array.isArray(value.states) &&
     value.states.every(isString) &&
     (value.description === undefined || isString(value.description)) &&
@@ -160,14 +163,17 @@ export function pasteOps(doc: NetworkDoc, clip: Clip, offset: { x: number; y: nu
     action: 'add_node',
     args: {
       name: renamed.get(n.name)!,
-      states: n.states,
+      // a utility node takes no states (#908)
+      ...(n.type === 'utility' ? { type: n.type } : n.type === 'decision' ? { type: n.type, states: n.states } : { states: n.states }),
       ...(n.description ? { description: n.description } : {}),
       x: Math.round(n.x + offset.x),
       y: Math.round(n.y + offset.y),
     },
   }));
+  const utility = new Set(clip.nodes.filter((n) => n.type === 'utility').map((n) => n.name));
   for (const e of clip.edges) {
-    if (renamed.has(e.from) && renamed.has(e.to)) {
+    // nothing leaves a utility node
+    if (renamed.has(e.from) && renamed.has(e.to) && !utility.has(e.from)) {
       ops.push({ action: 'add_edge', args: { from: renamed.get(e.from)!, to: renamed.get(e.to)! } });
     }
   }

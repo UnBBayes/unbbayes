@@ -1,5 +1,6 @@
 // The soft evidence dialog (issue #906), as the desktop's likelihood evidence dialog: one weight
-// per state, with a bar for each weight's share, then Apply (set_evidence {likelihood}), Clear
+// per state, with a bar for each weight's share, then Apply (set_evidence {likelihood}, or {soft}
+// for target probabilities by Jeffrey's rule, the desktop's junction tree option, #967), Clear
 // (the node's finding) or Cancel. Opened from the inspector, the evidence panel or a card's soft
 // evidence badge.
 
@@ -7,7 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import type { Messages } from '../i18n';
 import type { Finding } from '../protocol/types';
-import { shares, softEvidenceOp, weightsOf, weightsProblem } from './softEvidence';
+import { modeOf, saveMode, shares, softEvidenceOp, weightsOf, weightsProblem, type SoftMode } from './softEvidence';
 import './soft-evidence.css';
 
 type Op = { action: string; args: Record<string, unknown> };
@@ -24,10 +25,11 @@ export interface SoftEvidenceDialogProps {
 
 export function SoftEvidenceDialog({ node, states, finding, messages, onSend, onClose }: SoftEvidenceDialogProps) {
   const [weights, setWeights] = useState(() => weightsOf(states, finding));
+  const [mode, setMode] = useState<SoftMode>(() => modeOf(finding));
   const first = useRef<HTMLInputElement>(null);
   const problem = weightsProblem(weights);
   const share = shares(weights);
-  const op = softEvidenceOp(node, weights);
+  const op = softEvidenceOp(node, weights, mode);
   const titleId = `soft-evidence-title-${node}`;
 
   // focus the first weight; give focus back to what opened the dialog when it closes
@@ -56,18 +58,30 @@ export function SoftEvidenceDialog({ node, states, finding, messages, onSend, on
           onSubmit={(e) => {
             e.preventDefault();
             if (op) {
+              saveMode(mode);
               onSend(op);
               onClose();
             }
           }}
         >
           <h2 id={titleId}>{messages.softEvidenceTitle(node)}</h2>
-          <p className="ub-hint">{messages.softEvidenceHint}</p>
+          <fieldset className="soft-evidence-mode">
+            <legend>{messages.softModeLabel}</legend>
+            <label>
+              <input type="radio" name={`soft-mode-${node}`} checked={mode === 'likelihood'} onChange={() => setMode('likelihood')} />
+              {messages.softModeLikelihood}
+            </label>
+            <label>
+              <input type="radio" name={`soft-mode-${node}`} checked={mode === 'soft'} onChange={() => setMode('soft')} />
+              {messages.softModeJeffrey}
+            </label>
+          </fieldset>
+          <p className="ub-hint">{mode === 'soft' ? messages.softEvidenceHintJeffrey : messages.softEvidenceHint}</p>
           <table className="soft-evidence-table">
             <thead>
               <tr>
                 <th scope="col">{messages.stateHeading}</th>
-                <th scope="col">{messages.weightHeading}</th>
+                <th scope="col">{mode === 'soft' ? messages.targetHeading : messages.weightHeading}</th>
                 <th scope="col">{messages.shareHeading}</th>
               </tr>
             </thead>

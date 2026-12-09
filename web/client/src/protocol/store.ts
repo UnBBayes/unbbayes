@@ -511,14 +511,14 @@ export class NetworkStore {
   // ----------------------------------------------------------------------------------------
   // stale tables
 
-  /** Reads the table of every chance node whose table is stale, unless a read is in flight. */
+  /** Reads the table of every chance or utility node whose table is stale, unless a read is in flight. */
   private readStaleTables(): void {
     if (!this.confirmed || this.status !== 'ready') {
       return;
     }
     const inFlight = new Set(this.tableReads.values());
     for (const n of this.confirmed.nodes) {
-      if (n.type === 'chance' && n.table === null && !inFlight.has(n.name)) {
+      if ((n.type === 'chance' || n.type === 'utility') && n.table === null && !inFlight.has(n.name)) {
         const clientOpId = `table-${this.options.newId()}`;
         this.tableReads.set(clientOpId, n.name);
         this.sendOp({ clientOpId, action: 'get_cpt', args: { node: n.name }, baseVersion: this.confirmed.version });

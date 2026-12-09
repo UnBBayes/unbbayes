@@ -126,6 +126,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
+| `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
 | `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
@@ -184,7 +185,12 @@ over 8 MiB is not read. When an arc or a state changed since a table's provenanc
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
-out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
+out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
+or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end
+up with given the other findings; the desktop's junction tree option "use soft evidence instead of
+likelihood evidence", #967). Soft findings are worked out from one propagation of the other
+findings, as on the desktop, so several soft findings that depend on each other land near their
+targets rather than on them.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

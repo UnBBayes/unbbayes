@@ -23,6 +23,17 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  arrangeMenu: string;
+  arrangeHint: string;
+  arrangeStep: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignTop: string;
+  alignMiddle: string;
+  alignBottom: string;
+  distributeHorizontally: string;
+  distributeVertically: string;
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
@@ -49,7 +60,22 @@ export interface Messages {
   statesDuplicate: string;
   statesResetTable: string;
   tableHeading: string;
-  tableOnlyChance: string;
+  /** Influence diagrams (#908). */
+  utilityTableHeading: string;
+  decisionNoTable: string;
+  utilityDefault: string;
+  utilityHeading: string;
+  utilityCellLabel: (row: number) => string;
+  utilityMustBeNumber: string;
+  optionsHeading: string;
+  toolDecision: string;
+  toolUtility: string;
+  newDecisionBase: string;
+  newUtilityBase: string;
+  utilityNoChildren: (name: string) => string;
+  expectedUtilityOf: (node: string, option: string, value: string) => string;
+  bestOption: string;
+  noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
   cellLabel: (state: string, row: number) => string;
@@ -87,6 +113,11 @@ export interface Messages {
   clearAll: string;
   evidenceHint: string;
   noMatch: string;
+  evidenceOrder: string;
+  orderGraph: string;
+  orderAlphabetical: string;
+  orderEvidenceFirst: string;
+  orderFile: string;
   showLeftPanel: string;
   hideLeftPanel: string;
   softEvidence: string;
@@ -96,6 +127,12 @@ export interface Messages {
   softEvidenceFor: (node: string) => string;
   softEvidenceTitle: (node: string) => string;
   softEvidenceHint: string;
+  softModeLabel: string;
+  softModeLikelihood: string;
+  softModeJeffrey: string;
+  softEvidenceHintJeffrey: string;
+  targetHeading: string;
+  findingJeffrey: (targets: string) => string;
   stateHeading: string;
   weightHeading: string;
   shareHeading: string;
@@ -191,6 +228,37 @@ export interface Messages {
   checkDoesNotCompile: string;
   problemKind: (kind: string) => string;
   checkMore: (count: number) => string;
+  /** The evaluation tab (#968): the desktop's Evaluate network. */
+  evaluationTab: string;
+  evaluationHint: string;
+  evaluationTarget: string;
+  evaluationEvidence: string;
+  evaluationCondition: string;
+  evaluationCost: string;
+  evaluationEvidenceOf: (node: string) => string;
+  evaluationConditionOf: (node: string) => string;
+  evaluationCostOf: (node: string) => string;
+  evaluationNoCondition: string;
+  evaluationMethod: string;
+  evaluationApproximate: string;
+  evaluationExact: string;
+  evaluationSampleSize: string;
+  evaluationSeed: string;
+  evaluationRun: string;
+  evaluationProblem: (problem: 'target' | 'evidence' | 'sampleSize' | 'seed' | 'cost') => string;
+  evaluationPcc: (pcc: string) => string;
+  evaluationStandardError: (error: string) => string;
+  evaluationExactNote: string;
+  evaluationUnsampled: (states: string) => string;
+  evaluationMatrix: string;
+  evaluationMatrixHint: string;
+  evaluationPointsTo: (state: string) => string;
+  evaluationTrue: (state: string) => string;
+  evaluationRanking: string;
+  evaluationPccWithout: string;
+  evaluationImprovement: string;
+  evaluationPccAlone: string;
+  evaluationCostRate: string;
   undo: string;
   redo: string;
   undoHint: string;
@@ -304,6 +372,17 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    arrangeMenu: 'Arrange',
+    arrangeHint: 'Align or distribute the selected nodes (select two or more)',
+    arrangeStep: 'Arrange nodes',
+    alignLeft: 'Align left',
+    alignCenter: 'Align centers',
+    alignRight: 'Align right',
+    alignTop: 'Align top',
+    alignMiddle: 'Align middles',
+    alignBottom: 'Align bottom',
+    distributeHorizontally: 'Distribute horizontally',
+    distributeVertically: 'Distribute vertically',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
     saveDetails: 'Save',
@@ -326,7 +405,21 @@ const messages: Record<Locale, Messages> = {
     statesDuplicate: 'Each state needs a different name.',
     statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
     tableHeading: 'Probability table',
-    tableOnlyChance: 'Only chance nodes have a probability table here.',
+    utilityTableHeading: 'Utility table',
+    decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityHeading: 'Utility',
+    utilityCellLabel: (row: number) => `Utility, row ${row}`,
+    utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
+    optionsHeading: 'Options',
+    toolDecision: 'Decision node (D): click the canvas to place it',
+    toolUtility: 'Utility node (U): click the canvas to place it',
+    newDecisionBase: 'Decision',
+    newUtilityBase: 'Utility',
+    utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
+    bestOption: 'best',
+    noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
     cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
@@ -361,6 +454,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Clear all',
     evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
     noMatch: 'No node matches the filter.',
+    evidenceOrder: 'Order',
+    orderGraph: 'Graph position',
+    orderAlphabetical: 'Alphabetical',
+    orderEvidenceFirst: 'Evidence first',
+    orderFile: 'File order',
     showLeftPanel: 'Show the evidence panel',
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
@@ -369,6 +467,12 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
     softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
     softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    softModeLabel: 'Kind of soft evidence',
+    softModeLikelihood: 'Likelihood (weights)',
+    softModeJeffrey: "Target probabilities (Jeffrey's rule)",
+    softEvidenceHintJeffrey: 'Give each state the probability it should end up with, given the other evidence. Values are normalized.',
+    targetHeading: 'Target',
+    findingJeffrey: (targets: string) => `Soft evidence, target probabilities (${targets})`,
     stateHeading: 'State',
     weightHeading: 'Weight',
     shareHeading: 'Share',
@@ -475,6 +579,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Very large clique',
       })[kind] ?? kind,
     checkMore: (count: number) => `${count} more not listed.`,
+    evaluationTab: 'Evaluation',
+    evaluationHint: 'How well observing some nodes would identify the target’s true state, as the desktop’s Evaluate network. Pick the target, mark the evidence nodes, and optionally a condition and a cost per node. Changes nothing.',
+    evaluationTarget: 'Target',
+    evaluationEvidence: 'Evidence',
+    evaluationCondition: 'Condition',
+    evaluationCost: 'Cost',
+    evaluationEvidenceOf: (node: string) => `${node} is evidence`,
+    evaluationConditionOf: (node: string) => `Condition on ${node}`,
+    evaluationCostOf: (node: string) => `Cost of observing ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Method',
+    evaluationApproximate: 'Approximate (sampling)',
+    evaluationExact: 'Exact',
+    evaluationSampleSize: 'Trials',
+    evaluationSeed: 'Seed (optional)',
+    evaluationRun: 'Evaluate',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Pick a target.',
+        evidence: 'Mark at least one evidence node.',
+        sampleSize: 'Trials must be a whole number from 1 to 1,000,000.',
+        seed: 'The seed must be a whole number.',
+        cost: 'A cost must be a number, 0 or more.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probability of correct classification (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Standard error ${error}.`,
+    evaluationExactNote: 'Exact: no sampling error.',
+    evaluationUnsampled: (states: string) => `Never sampled: ${states}. Their columns are zeros; use more trials.`,
+    evaluationMatrix: 'Confusion matrix',
+    evaluationMatrixHint: 'Each column is a true state of the target; each row, the state the evidence points to.',
+    evaluationPointsTo: (state: string) => `Points to ${state}`,
+    evaluationTrue: (state: string) => `True: ${state}`,
+    evaluationRanking: 'Evidence nodes, most useful first',
+    evaluationPccWithout: 'PCC without it',
+    evaluationImprovement: 'Marginal improvement',
+    evaluationPccAlone: 'PCC alone',
+    evaluationCostRate: 'Cost rate',
     undo: 'Undo',
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
@@ -529,7 +670,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
     userGuide: 'User guide',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
     viewLabel: 'Node view',
@@ -557,6 +698,17 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    arrangeMenu: 'Organizar',
+    arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
+    arrangeStep: 'Organizar nós',
+    alignLeft: 'Alinhar à esquerda',
+    alignCenter: 'Alinhar centros',
+    alignRight: 'Alinhar à direita',
+    alignTop: 'Alinhar no topo',
+    alignMiddle: 'Alinhar no meio',
+    alignBottom: 'Alinhar na base',
+    distributeHorizontally: 'Distribuir horizontalmente',
+    distributeVertically: 'Distribuir verticalmente',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
     saveDetails: 'Salvar',
@@ -579,7 +731,21 @@ const messages: Record<Locale, Messages> = {
     statesDuplicate: 'Cada estado precisa de um nome diferente.',
     statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
     tableHeading: 'Tabela de probabilidades',
-    tableOnlyChance: 'Aqui, só nós de chance têm tabela de probabilidades.',
+    utilityTableHeading: 'Tabela de utilidades',
+    decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityHeading: 'Utilidade',
+    utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
+    utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
+    optionsHeading: 'Opções',
+    toolDecision: 'Nó de decisão (D): clique no canvas para colocá-lo',
+    toolUtility: 'Nó de utilidade (U): clique no canvas para colocá-lo',
+    newDecisionBase: 'Decisao',
+    newUtilityBase: 'Utilidade',
+    utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
+    bestOption: 'melhor',
+    noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
     cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
@@ -614,6 +780,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Limpar tudo',
     evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
     noMatch: 'Nenhum nó corresponde ao filtro.',
+    evidenceOrder: 'Ordem',
+    orderGraph: 'Posição no grafo',
+    orderAlphabetical: 'Alfabética',
+    orderEvidenceFirst: 'Evidências primeiro',
+    orderFile: 'Ordem do arquivo',
     showLeftPanel: 'Mostrar o painel de evidências',
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
@@ -622,6 +793,12 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
     softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
     softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    softModeLabel: 'Tipo de evidência suave',
+    softModeLikelihood: 'Verossimilhança (pesos)',
+    softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
+    softEvidenceHintJeffrey: 'Dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências. Os valores são normalizados.',
+    targetHeading: 'Alvo',
+    findingJeffrey: (targets: string) => `Evidência suave, probabilidades-alvo (${targets})`,
     stateHeading: 'Estado',
     weightHeading: 'Peso',
     shareHeading: 'Proporção',
@@ -728,6 +905,43 @@ const messages: Record<Locale, Messages> = {
         large_clique: 'Clique muito grande',
       })[kind] ?? kind,
     checkMore: (count: number) => `Mais ${count} não listados.`,
+    evaluationTab: 'Avaliação',
+    evaluationHint: 'Quão bem observar alguns nós identificaria o estado verdadeiro do alvo, como o Avaliar rede do desktop. Escolha o alvo, marque os nós de evidência e, se quiser, uma condição e um custo por nó. Não muda nada.',
+    evaluationTarget: 'Alvo',
+    evaluationEvidence: 'Evidência',
+    evaluationCondition: 'Condição',
+    evaluationCost: 'Custo',
+    evaluationEvidenceOf: (node: string) => `${node} é evidência`,
+    evaluationConditionOf: (node: string) => `Condição em ${node}`,
+    evaluationCostOf: (node: string) => `Custo de observar ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Método',
+    evaluationApproximate: 'Aproximado (amostragem)',
+    evaluationExact: 'Exato',
+    evaluationSampleSize: 'Amostras',
+    evaluationSeed: 'Semente (opcional)',
+    evaluationRun: 'Avaliar',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Escolha um alvo.',
+        evidence: 'Marque pelo menos um nó de evidência.',
+        sampleSize: 'Amostras deve ser um número inteiro de 1 a 1.000.000.',
+        seed: 'A semente deve ser um número inteiro.',
+        cost: 'Um custo deve ser um número, 0 ou mais.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probabilidade de classificação correta (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Erro padrão ${error}.`,
+    evaluationExactNote: 'Exato: sem erro de amostragem.',
+    evaluationUnsampled: (states: string) => `Nunca amostrados: ${states}. As colunas deles são zeros; use mais amostras.`,
+    evaluationMatrix: 'Matriz de confusão',
+    evaluationMatrixHint: 'Cada coluna é um estado verdadeiro do alvo; cada linha, o estado para o qual a evidência aponta.',
+    evaluationPointsTo: (state: string) => `Aponta ${state}`,
+    evaluationTrue: (state: string) => `Verdadeiro: ${state}`,
+    evaluationRanking: 'Nós de evidência, mais úteis primeiro',
+    evaluationPccWithout: 'PCC sem ele',
+    evaluationImprovement: 'Melhora marginal',
+    evaluationPccAlone: 'PCC sozinho',
+    evaluationCostRate: 'Taxa de custo',
     undo: 'Desfazer',
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
@@ -782,7 +996,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
     userGuide: 'Guia do usuário',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
     viewLabel: 'Exibição dos nós',

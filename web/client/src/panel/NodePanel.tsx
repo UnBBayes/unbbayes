@@ -29,9 +29,12 @@ import {
   rowSum,
   setCell,
   setCptOp,
+  setUtilityOp,
   statesOps,
   statesProblem,
   uniformTable,
+  utilityChanged,
+  utilityValue,
   validName,
   type DraftRow,
   type DraftState,
@@ -93,18 +96,20 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
           onRenamed?.(newName);
         }
       }} />
-      <StatesSection doc={doc} node={node} messages={messages} onApply={send} />
+      {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       <section>
-        <h2>{messages.tableHeading}</h2>
-        {node.type !== 'chance' ? (
-          <p>{messages.tableOnlyChance}</p>
-        ) : node.table ? (
-          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
-        ) : (
+        <h2>{node.type === 'utility' ? messages.utilityTableHeading : messages.tableHeading}</h2>
+        {node.type === 'decision' ? (
+          <p>{messages.decisionNoTable}</p>
+        ) : !node.table ? (
           <p role="status">{messages.tableLoading}</p>
+        ) : node.type === 'utility' ? (
+          <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+        ) : (
+          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
     </aside>
@@ -120,7 +125,9 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
         ? messages.findingObserved(finding)
         : 'not' in finding
           ? messages.findingRuledOut(finding.not)
-          : messages.findingSoft(likelihoodText(finding) ?? '');
+          : 'soft' in finding
+            ? messages.findingJeffrey(likelihoodText(finding) ?? '')
+            : messages.findingSoft(likelihoodText(finding) ?? '');
   return (
     <section>
       <h2>{messages.evidenceHeading}</h2>
@@ -212,7 +219,7 @@ function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node
   const move = (from: number, to: number) => setDraft((d) => moveState(d, from, to));
   return (
     <section>
-      <h2>{messages.statesHeading}</h2>
+      <h2>{node.type === 'decision' ? messages.optionsHeading : messages.statesHeading}</h2>
       <ol className="state-chips">
         {draft.map((state, i) => (
           <li
@@ -398,6 +405,64 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
         </button>
       </div>
       {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
+    </>
+  );
+}
+
+/**
+ * A utility node's table (#908): one row per combination of its parents' states, one utility
+ * each, any finite number; no sums and no normalising.
+ */
+function UtilityTableSection({ node, table, messages, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
+  const [draft, setDraft] = useState(() => draftOf(table));
+  const tableKey = JSON.stringify(table);
+  useEffect(() => setDraft(draftOf(JSON.parse(tableKey) as NodeTable)), [tableKey]);
+  const allOk = draft.every((r) => utilityValue(r) !== null);
+  const dirty = utilityChanged(draft, table);
+  return (
+    <>
+      {table.defaultTable && <p className="panel-note">{messages.utilityDefault}</p>}
+      <div className="cpt-scroll">
+        <table className="cpt cpt-utility">
+          <thead>
+            <tr>
+              {node.parents.map((parent) => (
+                <th key={parent} scope="col">
+                  {parent}
+                </th>
+              ))}
+              <th scope="col">{messages.utilityHeading}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {draft.map((row, i) => (
+              <tr key={i} className={utilityValue(row) === null ? 'bad' : undefined}>
+                {node.parents.map((parent) => (
+                  <td key={parent}>{row.given[parent]}</td>
+                ))}
+                <td>
+                  <input
+                    className="cpt-cell"
+                    inputMode="decimal"
+                    aria-label={messages.utilityCellLabel(i + 1)}
+                    value={row.cells[0]}
+                    onChange={(e) => setDraft((d) => d.map((r, k) => (k === i ? { ...r, cells: [e.target.value], exact: [null] } : r)))}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="panel-row">
+        <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
+          {messages.applyTable}
+        </button>
+        <button type="button" disabled={!dirty} onClick={() => setDraft(draftOf(table))}>
+          {messages.resetTable}
+        </button>
+      </div>
+      {!allOk && <p className="panel-problem">{messages.utilityMustBeNumber}</p>}
     </>
   );
 }
