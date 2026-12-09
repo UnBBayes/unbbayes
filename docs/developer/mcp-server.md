@@ -334,7 +334,9 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts. Releases attach the zips by hand, from the Mac.
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+`extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
+them by hand, from the Mac.
 
 **MCP registry.** Not listed yet. For a server like this one the
 [MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`
