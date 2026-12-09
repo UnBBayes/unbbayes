@@ -339,14 +339,14 @@ function DetailsSection({ node, messages, onSave }: { node: NetworkNode; message
       >
         <label>
           {messages.nameLabel}
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!ok} />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!ok} disabled={node.readOnly} />
         </label>
         <label>
           {messages.descriptionLabel}
-          <textarea rows={2} value={description} placeholder={node.name} onChange={(e) => setDescription(e.target.value)} />
+          <textarea rows={2} value={description} placeholder={node.name} onChange={(e) => setDescription(e.target.value)} disabled={node.readOnly} />
         </label>
         <div className="panel-row">
-          <button type="submit" disabled={!ok || !dirty}>
+          <button type="submit" disabled={!ok || !dirty || node.readOnly}>
             {messages.saveDetails}
           </button>
         </div>

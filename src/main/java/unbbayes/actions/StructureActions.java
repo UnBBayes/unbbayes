@@ -109,6 +109,12 @@ public final class StructureActions {
 				name + " is a " + type + " node; " + action + " works on " + String.join(" and ", types) + " nodes");
 	}
 
+	/** Like {@link #chanceNode}, for an action that changes the node: a continuous node is refused as read-only (#1208). */
+	static ProbabilisticNode editableChanceNode(NetworkSession session, String name, String action) throws ActionException {
+		ContinuousNodes.requireEditable(session.node(name), action);
+		return chanceNode(session, name);
+	}
+
 	/** True for the nodes that have a table: chance and utility nodes (#908). */
 	static boolean hasTable(Node node) {
 		String type = NetworkSession.typeOf(node);
@@ -281,6 +287,8 @@ public final class StructureActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
+			ContinuousNodes.requireEditable(node, "remove_node");
+			ContinuousNodes.requireNoContinuousChild(node, "remove_node");
 			List<String> children = NetworkSession.names(node.getChildren());
 			// the inverse needs the node, its arcs and the tables as they are now (#1209)
 			JSONObject inverse = Inverses.forRemoveNode(node);
@@ -334,6 +342,7 @@ public final class StructureActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
+			ContinuousNodes.requireEditable(node, "rename_node");
 			String oldName = node.getName();
 			String newName = args.string("new_name");
 			NetworkActions.checkName("node", newName);
@@ -386,6 +395,8 @@ public final class StructureActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
+			ContinuousNodes.requireEditable(session.node(args.string("name")), "set_states");
+			ContinuousNodes.requireNoContinuousChild(session.node(args.string("name")), "set_states");
 			Node node = nodeOf(session, args.string("name"), "set_states", "chance", "decision");
 			List<String> states = args.strings("states");
 			checkStates(session, node.getName(), states);
@@ -456,6 +467,8 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			// in an influence diagram a utility node has no children (#908); an arc into a decision
 			// is informational and gives it no table
+			ContinuousNodes.requireEditable(session.node(args.string("from")), "add_edge");
+			ContinuousNodes.requireEditable(session.node(args.string("to")), "add_edge");
 			Node from = nodeOf(session, args.string("from"), "an arc from a node", "chance", "decision");
 			Node to = nodeOf(session, args.string("to"), "an arc into a node", "chance", "decision", "utility");
 			if (from == to) {
@@ -519,6 +532,8 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node from = session.node(args.string("from"));
 			Node to = session.node(args.string("to"));
+			ContinuousNodes.requireEditable(from, "remove_edge");
+			ContinuousNodes.requireEditable(to, "remove_edge");
 			Edge edge = edge(net, from, to);
 			if (edge == null) {
 				throw new ActionException(ActionException.UNKNOWN_ARC,
