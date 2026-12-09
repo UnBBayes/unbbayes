@@ -665,7 +665,8 @@ template.
 
 **What users get.** Two directions. *MEBN → DBN:* recognise a recursive MFrag over an ordered entity
 and export it as a 2TBN, so a MEBN model gets online filtering from (b). *SSMSBN:* key sections by MFrag
-instance so a recursive SSBN becomes one section per time step (the FIXME above).
+instance so a recursive SSBN becomes one section per time step (the FIXME above; already
+[#352](https://github.com/UnBBayes/unbbayes/issues/352)).
 
 - **Size:** S for the SSMSBN key fix (but it needs tests the plug-in lacks); M for MEBN → 2TBN export.
 - **Dependencies:** (a) and (b) for export to be useful; the MEBN plug-in, which is large and has open
@@ -691,6 +692,16 @@ not support dynamic networks". Reading those files as 2TBNs is a small, testable
 (a).
 
 ## Recommendation
+
+!!! success "Decision (2026-12-09)"
+    Rommel accepted this recommendation, aiming at parity with Hugin and the other tools. The work is
+    split into sub-issues of #289: [#1177](https://github.com/UnBBayes/unbbayes/issues/1177) model and
+    unroll, [#1178](https://github.com/UnBBayes/unbbayes/issues/1178) file formats,
+    [#1179](https://github.com/UnBBayes/unbbayes/issues/1179) editor,
+    [#1180](https://github.com/UnBBayes/unbbayes/issues/1180) exact online inference,
+    [#1181](https://github.com/UnBBayes/unbbayes/issues/1181) Boyen–Koller and particle filter,
+    [#1182](https://github.com/UnBBayes/unbbayes/issues/1182) learning,
+    [#1183](https://github.com/UnBBayes/unbbayes/issues/1183) MEBN bridge.
 
 *Recommendation, not fact.* **Keep #289 open and turn it into a plan of three issues: (a), then (b),
 then (c) only on demand.** Close the SourceForge request's literal ask ("evaluate DBNs like
@@ -825,3 +836,4 @@ or open the file in the editor, enter the findings and propagate. The run used f
 ## Change log
 
 - 2026-12-09: first draft, for the decision on #289.
+- 2026-12-09: decision recorded; links to the sub-issues #1177–#1183. The SSMSBN fix already had an issue, #352.
