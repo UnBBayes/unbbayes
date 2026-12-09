@@ -39,6 +39,57 @@
 			<action dev="Rommel Carvalho" type="fix" issue="242">
 				Menus that plug-ins add for their own categories came after Help; Help is now always the last menu. (242)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="752">
+				The XMLBIF readers resolved external XML entities (XXE): a crafted file could read local files; they are blocked now. (752)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="760">
+				Inference no longer depends on object identity hash codes: a separator without an id equals only itself. (760)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="775">
+				Saving a .net network whose node name has a space, comma or quote wrote a file that could not be opened again. (775)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="776">
+				A truncated .net file threw NullPointerException; it now reports that the file does not conform. (776)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="777">
+				A tab or line feed in an XMLBIF node or state name came back as a space. (777)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="789">
+				remove_node failed with an array index error after set_states on a compiled network. (789)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="714">
+				Networks whose stored tables carry tiny float noise (Pathfinder.net) were refused as not a distribution; they compile now. (714)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="815">
+				Junction tree: absorbing a message was wrong when the variable orders of the tables differed. (815)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="816">
+				Junction tree propagations in one JVM shared static temporary tables and could corrupt each other. (816)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="838">
+				After one huge table, every later propagation in the same session was up to 228 times slower. (838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="847">
+				Junction tree marginals lost precision on very large cliques; sums now accumulate in double. (847)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="879">
+				A .net round trip lost node names with a backslash or an open parenthesis, and a # in explanation texts. (879)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="192">
+				getAllDSeparatedNodes missed d-separated nodes when given every node of the network. (192)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="193">
+				Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not normalised. (193)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="920">
+				Joint probability of "not state" on a node with three or more states was wrong (it multiplied instead of adding). (920)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="921">
+				Soft evidence: entering a new likelihood without a reset applied both the old and the new one. (921)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="922">
+				Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error. (922)
+			</action>
 		</release>
 
 		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
