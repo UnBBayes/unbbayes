@@ -719,7 +719,9 @@ public abstract class Node implements Serializable,
 	 * for headless code that must not use AWT, such as the action layer (issue #964).
 	 */
 	public Integer getColorRGB() {
-		return backColor == null ? null : Integer.valueOf(backColor.getRGB());
+		// through getColor(), which wrappers override (ProbabilisticNodeWrapper, medg's SSIDNode)
+		Color color = getColor();
+		return color == null ? null : Integer.valueOf(color.getRGB());
 	}
 
 	/** Sets the colour from {@link Color#getRGB()}, or none if null; see {@link #getColorRGB()}. */
