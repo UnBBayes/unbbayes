@@ -7,8 +7,8 @@ from the source code. The same steps work on Windows, macOS and Linux.
 
 ## 1. Install Java
 
-UnBBayes needs **Java 8 or later** (the code is compiled for Java 1.8, see `pom.xml`). Any current
-Java runtime works, for example [Eclipse Temurin](https://adoptium.net/) 21. Check what you have:
+UnBBayes is built and tested with **Java 21**. Install a Java 21 runtime or JDK, for example
+[Eclipse Temurin](https://adoptium.net/) 21. Check what you have:
 
 ```sh
 java -version
@@ -20,29 +20,32 @@ If the command is not found, install a JDK or JRE and open a new terminal.
 
 ### Option A: the release zip
 
-The latest release is **4.22.18** (March 2020). It is published on SourceForge:
+Releases are published on GitHub. Below, `<version>` stands for the number on the release page.
 
-1. Download `unbbayes-4.22.18-dist.zip` from
-   [SourceForge, folder Core/4.22.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.22.X/).
-   Newer, unofficial builds of `main` are in the
-   [SNAPSHOTS folder](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/SNAPSHOTS/).
-2. Unzip it anywhere. You get a folder `unbbayes-4.22.18/` with:
+1. Download `unbbayes-<version>.zip` from the
+   [latest release](https://github.com/UnBBayes/unbbayes/releases/latest).
+   The same page has the plug-in ZIPs and `SHA256SUMS.txt`, to check the downloads
+   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new.md) lists
+   the changes.
+2. Unzip it anywhere. You get a folder `unbbayes-<version>/` with:
 
     | File or folder | What it is |
     |---|---|
-    | `unbbayes-4.22.18.jar` | the program |
+    | `unbbayes.jar` | the program |
     | `lib/` | the libraries it needs (keep them next to the jar) |
     | `plugins/` | the core plug-ins: file formats `.net`, `.dne`, XMLBIF |
     | `examples/bn/` | example networks, in `net/`, `dne/` and `xml-bif/` |
     | `unbbayes.bat`, `unbbayes.sh` | launchers for Windows and Linux/macOS |
     | `LICENSE.txt`, `RELEASE.txt` | licence and release notes |
 
-The release is older than `main`: it does not have the fixes and the new editor look being merged on
-GitHub. To run the current code, build it (option B).
+3. Optional: to add a plug-in (MEBN, learning, sampling and others), download its ZIP from the same release
+   page and unzip it into the `plugins/` folder. The release notes list which plug-ins need another one too.
+
+Older versions, up to 4.22.18 (2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 
 ### Option B: build from the source code
 
-You need [Git](https://git-scm.com/), a JDK 8 or later and [Maven](https://maven.apache.org/) 3.
+You need [Git](https://git-scm.com/), JDK 21 and [Maven](https://maven.apache.org/) 3.
 
 ```sh
 git clone https://github.com/UnBBayes/unbbayes.git
@@ -50,8 +53,9 @@ cd unbbayes
 mvn -DskipTests package assembly:single
 ```
 
-This writes `target/unbbayes-<version>-dist.zip` (for example `unbbayes-4.22.19-SNAPSHOT-dist.zip`), with
-the same layout as the release zip. Unzip it and continue below.
+This writes `target/unbbayes-<version>-dist.zip` , with
+the same layout as the release zip, except that the jar keeps its version in its name
+(`unbbayes-<version>.jar`). Unzip it and continue below; the launchers find either name.
 
 !!! note
     The jar in `target/` alone does not start: it looks for its libraries in a `lib/` folder next to it,
@@ -66,35 +70,34 @@ In the unzipped folder, run the launcher:
     Double-click `unbbayes.bat`, or in a command prompt:
 
     ```bat
-    cd unbbayes-4.22.18
+    cd unbbayes-<version>
     unbbayes.bat
     ```
 
 === "Linux and macOS"
 
     ```sh
-    cd unbbayes-4.22.18
-    sh unbbayes.sh
+    cd unbbayes-<version>
+    ./unbbayes.sh
     ```
-
-    (`unbbayes.sh` is not marked executable in the zip, hence `sh`.)
 
 === "Any system"
 
     ```sh
-    cd unbbayes-4.22.18
-    java -jar unbbayes-4.22.18.jar
+    cd unbbayes-<version>
+    java -jar unbbayes.jar
     ```
 
 The launchers run `java -jar` with more memory (`-Xms128M -Xmx1024M`) and an XML setting used when
-saving XMLBIF files. Run them from the unzipped folder: they refer to the jar by its file name only.
-Large networks may need more memory: raise `-Xmx`, for example `java -Xmx4g -jar unbbayes-4.22.18.jar`.
+saving XMLBIF files, and find the plug-ins in their own folder, so they work from any folder.
+Large networks may need more memory: raise `-Xmx`, for example `java -Xmx4g -jar unbbayes.jar`, or
+`JAVA_OPTS=-Xmx4g ./unbbayes.sh`.
 
-The main window opens with the **File**, **View**, **Window**, **Plugins** and **Help** menus.
-Continue with [Your first Bayesian network](first-network.md).
+The main window opens with the **File**, **Edit**, **View**, **Window**, **Plugins** and **Help** menus.
+**Help → User guide** opens this site. Continue with [Your first Bayesian network](first-network.md).
 
-> *Screenshot pending (new look): the editor's look is being renewed in open pull requests. A picture of
-> the main window will be added once they are merged.*
+![The main window with asia.net open](../assets/whats-new/after/light/02-edit.png#only-light)
+![The main window with asia.net open](../assets/whats-new/after/dark/02-edit.png#only-dark)
 
 ### Language
 
@@ -102,8 +105,8 @@ Menus and messages are in English or Portuguese, following the language of your 
 pass it to Java before `-jar`:
 
 ```sh
-java -Duser.language=pt -jar unbbayes-4.22.18.jar   # português
-java -Duser.language=en -jar unbbayes-4.22.18.jar   # English
+java -Duser.language=pt -jar unbbayes.jar   # português
+java -Duser.language=en -jar unbbayes.jar   # English
 ```
 
 ## Command-line options
@@ -128,14 +131,14 @@ These options are read by `unbbayes.Main`:
 Open a network directly in the editor:
 
 ```sh
-java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net
+java -jar unbbayes.jar -gui -n examples/bn/net/asia.net
 ```
 
 Compute probabilities without the editor (*text mode*): it loads the network, compiles it, enters the
 evidence and prints the probability of each state of each node, in the file's state order:
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net
+java -jar unbbayes.jar -n examples/bn/net/asia.net
 ```
 
 ```text

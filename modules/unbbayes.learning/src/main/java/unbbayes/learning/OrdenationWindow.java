@@ -32,10 +32,14 @@ public class OrdenationWindow extends JDialog {
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;		
 	
-    private String[] metrics = {AlgorithmController.METRICS.MDL.name(),AlgorithmController.METRICS.GH.name(), AlgorithmController.METRICS.GHS.name(), AlgorithmController.METRICS.BDEU.name()};		
+    private String[] metrics = {AlgorithmController.METRICS.MDL.name(),AlgorithmController.METRICS.GH.name(), AlgorithmController.METRICS.GHS.name(), AlgorithmController.METRICS.BDEU.name(),
+    		AlgorithmController.METRICS.BIC.name(), AlgorithmController.METRICS.AIC.name(), AlgorithmController.METRICS.K2.name()};		
 	private String[] paradigms = {AlgorithmController.PARADIGMS.Scoring.name(),AlgorithmController.PARADIGMS.IC.name()};	
-	private String[] scoringAlgorithms = {AlgorithmController.SCORING_ALGORITHMS.K2.name(),AlgorithmController.SCORING_ALGORITHMS.B.name(), AlgorithmController.SCORING_ALGORITHMS.HillClimbing.name()};
-	private String[] icAlgorithms = {AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA,AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB};     
+	private String[] scoringAlgorithms = {AlgorithmController.SCORING_ALGORITHMS.K2.name(),AlgorithmController.SCORING_ALGORITHMS.B.name(), AlgorithmController.SCORING_ALGORITHMS.HillClimbing.name(),
+			AlgorithmController.SCORING_ALGORITHMS.Tabu.name(), AlgorithmController.SCORING_ALGORITHMS.GES.name(),
+			AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name(), AlgorithmController.SCORING_ALGORITHMS.MMHC.name()};
+	private String[] icAlgorithms = {AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA,AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB,
+			AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE, AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE_DAG};     
     private JPanel northPanel;			
     private JPanel southPanel;
     private JPanel centerPanel;

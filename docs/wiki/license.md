@@ -4,9 +4,12 @@
 > **Source:** [License](https://sourceforge.net/p/unbbayes/wiki/License/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2021-06-12  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Checked that `LICENSE.txt` on `main` (e7f4fa50e) is the GNU LGPL version 3 and requested every link with `curl`: all answer, but the "contact us" link sends a visitor who is not signed in to SourceForge to its home page. Whether that contact is still right for commercial licensing was not checked.
 
 Our software distributions are open source, **licensed under the [GNU Lesser General Public License](https://www.gnu.org/licenses/lgpl-3.0.html)**. However, we also offer **commercial licensing**; please [contact us](https://sourceforge.net/u/mladeira/profile/send_message) if you are interested. 
 

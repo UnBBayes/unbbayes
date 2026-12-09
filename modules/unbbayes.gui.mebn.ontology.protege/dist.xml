@@ -60,7 +60,7 @@
       <directory>target/</directory>
       <outputDirectory>${artifactId}-${version}/</outputDirectory>
       <includes>
-        <include>*.jar</include>
+        <include>${project.build.finalName}.jar</include>
       </includes>
     </fileSet>
     <fileSet>
@@ -75,6 +75,8 @@
     <dependencySet>
       <outputDirectory>${artifactId}-${version}/lib</outputDirectory>
       <excludes>
+      	<!-- shipped unpacked by the next dependencySet (#585) -->
+      	<exclude>guess:org.protege.editor.core.application</exclude>
       	<exclude>unbbayes*.jar</exclude>
 		<exclude>avalon-framework-4.1.3.jar</exclude>
 		<exclude>commons-logging-1.1.jar</exclude>
@@ -100,6 +102,31 @@
       </excludes>
       <unpack>false</unpack>
       <scope>runtime</scope>      
+    </dependencySet>
+    <!-- Protégé's core application jar, unpacked without the two classes this module patches
+         (src/main/java/org/protege/editor/core/ProtegeApplication and ProtegeManager, with their inner
+         classes). JPF keeps a plug-in's libraries in a HashMap, so with the whole jar on the class path the
+         original classes could win over the patched ones in the plug-in's jar, and then the http-to-https
+         redirect for pr-owl.org was lost and opening a PR-OWL 2 file stopped at a "missing import"
+         dialog (#585). Its plugin.xml and nested lib/ are for Protégé's own OSGi bundle (shipped under
+         resources/protege), not for this class path. -->
+    <dependencySet>
+      <outputDirectory>${artifactId}-${version}/lib/org.protege.editor.core.application</outputDirectory>
+      <includes>
+        <include>guess:org.protege.editor.core.application</include>
+      </includes>
+      <unpack>true</unpack>
+      <unpackOptions>
+        <excludes>
+          <exclude>org/protege/editor/core/ProtegeApplication.class</exclude>
+          <exclude>org/protege/editor/core/ProtegeApplication$*.class</exclude>
+          <exclude>org/protege/editor/core/ProtegeManager.class</exclude>
+          <exclude>org/protege/editor/core/ProtegeManager$*.class</exclude>
+          <exclude>plugin.xml</exclude>
+          <exclude>lib/**</exclude>
+        </excludes>
+      </unpackOptions>
+      <scope>runtime</scope>
     </dependencySet>
   </dependencySets>
 </assembly>

@@ -4,12 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 
 /*
@@ -202,15 +200,14 @@ public class MapMonteCarloSampling extends AMonteCarloSampling {
 	 * @param nTrial The trial number to simulate.
 	 */
 	protected int[] simulate(){
-		List<Integer> parentsIndexes = new ArrayList<Integer>();
-		double[] pmf;
-		int[] sampledStates = new int[samplingNodeOrderQueue.size()];
-		for(int i = 0 ; i < samplingNodeOrderQueue.size(); i++){			
-			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);									
-			parentsIndexes = getParentsIndexesInQueue(node);
-			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);													
-			sampledStates[i] = getState(pmf);
-		}	
+		// Parents and table strides are computed once per run (#839); the draws are the same, in
+		// the same order, as with the per-sample lookups this replaced. A new array is returned
+		// each time, as before, since callers may keep it.
+		int size = samplingNodeOrderQueue.size();
+		int[] sampledStates = new int[size];
+		for(int i = 0 ; i < size; i++){
+			sampledStates[i] = getState(getProbabilityMassFunction(i, sampledStates));
+		}
 		return sampledStates;
 	}
 	

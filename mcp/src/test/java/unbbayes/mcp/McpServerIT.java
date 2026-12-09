@@ -196,6 +196,30 @@ public class McpServerIT {
 				.getBoolean("isError"));
 		JSONObject rainQuery = tool("query", new JSONObject());
 		assertTrue(rainQuery.toString(), rainQuery.toString().contains("still defaults"));
+		// a table from counts, with its provenance (#735)
+		JSONObject fromCounts = tool("set_cpt_from_counts", new JSONObject().put("node", "Rain").put("reference", "SELECT rain, COUNT(*)")
+				.put("counts", new JSONArray().put(new JSONObject().put("state", "yes").put("count", 25))
+						.put(new JSONObject().put("state", "no").put("count", 75))));
+		assertFalse(fromCounts.toString(), fromCounts.getBoolean("isError"));
+		JSONObject rainTable = tool("get_cpt", new JSONObject().put("node", "Rain")).getJSONObject("structuredContent")
+				.getJSONObject("data");
+		assertEquals(0.25, rainTable.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals("data", rainTable.getJSONObject("provenance").getString("source"));
+		assertEquals(100, rainTable.getJSONArray("rows").getJSONObject(0).getJSONObject("provenance").getDouble("total"), 0);
+
+		// a whole network in one call (#734), then its check report
+		JSONObject created = tool("create_network", new JSONObject("{\"name\":\"Sprinkler\",\"nodes\":["
+				+ "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"],\"cpt\":[{\"probabilities\":[0.2,0.8]}]},"
+				+ "{\"name\":\"Wet\",\"states\":[\"yes\",\"no\"],\"parents\":[\"Rain\"],\"cpt\":["
+				+ "{\"given\":{\"Rain\":\"yes\"},\"probabilities\":[0.9995,0.0005]}]}]}"));
+		assertFalse(created.toString(), created.getBoolean("isError"));
+		JSONObject createdData = created.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(1, createdData.getJSONArray("defaultRows").getJSONObject(0).getInt("missing"));
+		assertTrue(createdData.toString(), createdData.getJSONObject("check").toString().contains("extreme_probability"));
+		JSONObject checked = tool("check_network", new JSONObject());
+		assertFalse(checked.toString(), checked.getBoolean("isError"));
+		assertEquals(2, checked.getJSONObject("structuredContent").getJSONObject("data").getInt("count"));
+		assertFalse(tool("query", new JSONObject().put("targets", "Rain")).getBoolean("isError"));
 
 		JSONArray resources = request("resources/list", null).getJSONObject("result").getJSONArray("resources");
 		assertTrue(resources.toString(), resources.length() >= 4);
@@ -232,10 +256,10 @@ public class McpServerIT {
 				continue;
 			}
 			String name = matcher.group(1);
-			// undo edits (javax.swing.undo, unbbayes.gui.undo) hold no Swing component: the action
-			// layer records them so undo works the same as in the editor (#486)
-			if (name.startsWith("javax.swing.undo.") || name.startsWith("unbbayes.gui.undo.")
-					|| name.equals("javax.swing.event.UndoableEditListener")) {
+			// undo edits (javax.swing.undo) hold no Swing component: the action layer records them
+			// so undo works the same as in the editor (#486). Its own edits are in unbbayes.prs.undo
+			// since #528, so no unbbayes.gui.undo class may load any more (#655).
+			if (name.startsWith("javax.swing.undo.") || name.equals("javax.swing.event.UndoableEditListener")) {
 				continue;
 			}
 			if (name.startsWith("javax.swing.")) {

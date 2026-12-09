@@ -3,7 +3,7 @@
  */
 package unbbayes.gui.option;
 
-import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.util.ResourceBundle;
 
 import javax.swing.JLabel;
@@ -16,6 +16,8 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
+ * Options of Gibbs sampling in the Global Option dialog: the sample size and, since #550, the number of
+ * chains (1 runs the single chain of version 1.1.0).
  * @author Shou Matsumoto
  *
  */
@@ -27,6 +29,9 @@ public class GibbsSamplingOptionPanel extends InferenceAlgorithmOptionPanel {
 
 	private JTextField textField;
 	private JLabel label;
+	/** The number of chains (#550). */
+	private JTextField chainsField;
+	private JLabel chainsLabel;
 	
 	
 	/** Load resource file from this package */
@@ -43,28 +48,41 @@ public class GibbsSamplingOptionPanel extends InferenceAlgorithmOptionPanel {
 	 * Initialize the content of this panel.
 	 */
 	protected void initComponents() {
-		this.setLayout(new BorderLayout());
+		this.setLayout(new GridLayout(0, 1));
 		
 		this.setLabel(new JLabel(resource.getString("sampleSizeInputMessage")));
-		this.add(this.getLabel(), BorderLayout.NORTH);
+		this.add(this.getLabel());
 		
 		this.setTextField(new JTextField("" + this.getGibbsAlgorithm().getSampleSize()));
-		
-		// number format check
-		this.getTextField().getDocument().addUndoableEditListener(new UndoableEditListener() {
+		acceptOnlyNumbers(this.getTextField());
+		this.add(this.getTextField());
+
+		// the number of chains (#550), with this plug-in's texts
+		this.chainsLabel = new JLabel(GibbsSampling.resources().getString("chainsLabel"));
+		this.add(this.chainsLabel);
+		this.chainsField = new JTextField("" + this.getGibbsAlgorithm().getChains());
+		acceptOnlyNumbers(this.chainsField);
+		this.add(this.chainsField);
+	}
+
+	/** Undoes any edit of the field that does not leave a whole number (or an empty field). */
+	private static void acceptOnlyNumbers(final JTextField field) {
+		field.getDocument().addUndoableEditListener(new UndoableEditListener() {
 			public void undoableEditHappened(UndoableEditEvent e) {
 				try{
-					if (getTextField().getText() != null && getTextField().getText().length() > 0) {
-						Integer.parseInt(getTextField().getText());
+					if (field.getText() != null && field.getText().length() > 0) {
+						Integer.parseInt(field.getText());
 					}
 				} catch (Exception exc) {
 					e.getEdit().undo();
 				}
 			}
 		});
-		
-		this.add(this.getTextField(), BorderLayout.CENTER);
-		
+	}
+
+	/** @return the field of the number of chains */
+	public JTextField getChainsField() {
+		return chainsField;
 	}
 
 	/* (non-Javadoc)
@@ -127,6 +145,13 @@ public class GibbsSamplingOptionPanel extends InferenceAlgorithmOptionPanel {
 		} else {
 			this.getGibbsAlgorithm().setSampleSize(Integer.parseInt(getTextField().getText()));
 		}
+		// an empty or non-positive number of chains keeps the current one
+		String chains = getChainsField().getText();
+		if (chains != null && chains.length() > 0 && Integer.parseInt(chains) >= 1) {
+			this.getGibbsAlgorithm().setChains(Integer.parseInt(chains));
+		} else {
+			getChainsField().setText(String.valueOf(this.getGibbsAlgorithm().getChains()));
+		}
 	}
 
 	/*
@@ -135,6 +160,7 @@ public class GibbsSamplingOptionPanel extends InferenceAlgorithmOptionPanel {
 	 */
 	public void revertChanges() {
 		this.getTextField().setText(String.valueOf(this.getGibbsAlgorithm().getSampleSize()));
+		this.getChainsField().setText(String.valueOf(this.getGibbsAlgorithm().getChains()));
 	}
 
 }

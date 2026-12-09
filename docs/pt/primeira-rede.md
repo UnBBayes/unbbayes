@@ -52,7 +52,7 @@ Um arco (seta) vai de cada pai ao seu filho: `A → T`, `S → L`, `S → B`, `T
 1. Escolha **Arquivo > Abrir...** (*File > Open...*).
 2. Vá à pasta `examples/bn/net/` da pasta do UnBBayes e abra `asia.net`.
 
-Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes.jar -gui -n examples/bn/net/asia.net`.
 
 A mesma rede está em [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte, e no
 formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
@@ -214,18 +214,18 @@ X: yes
 Depois execute, na pasta do UnBBayes (veja as [opções de linha de comando](instalar.md#opções-de-linha-de-comando)):
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -q B
+java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -q B
 ```
 
 ```text
-T=0.092410885,0.9075891
-L=0.48871133,0.51128864
-B=0.50632614,0.4936738
+T=0.092410885,0.9075892
+L=0.48871142,0.51128864
+B=0.5063262,0.49367386
 ```
 
 Cada linha dá as probabilidades dos estados `yes` e `no`: P(T = yes | X = yes) = 0,0924,
 P(L = yes | X = yes) = 0,4887, P(B = yes | X = yes) = 0,5063, os números do passo 4. Essa saída foi gerada
-pela versão 4.22.18 e pelo `main` atual.
+pelo código atual, conferido a cada compilação, e a 4.22.18 (2020) dá os mesmos números.
 
 ## Próximos passos
 

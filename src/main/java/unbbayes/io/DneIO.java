@@ -85,6 +85,12 @@ public class DneIO implements BaseIO {
 
 	private boolean isToUseAbsurdState = false;
 
+	/**
+	 * True only while the top-level loop of a load reads the next declaration: the end of the file is
+	 * normal there, and an error anywhere else (#1034).
+	 */
+	private boolean endOfFileExpected = false;
+
 	private boolean isToAppendLevelsToState = false;
 	
 	/** The nodes that got the "absurd" state while loading (see {@link #isToUseAbsurdState()}) */
@@ -208,7 +214,28 @@ public class DneIO implements BaseIO {
 	}
 	
 	
+	/**
+	 * Loads the file into the network. A damaged file is reported as a {@link LoadException}, never as
+	 * an unchecked exception (a missing token, a number that is not one, an index past the end) and
+	 * never as a hang (issue #1034).
+	 * @param input : file to be read
+	 * @param net : network to fill
+	 * @param networkBuilder : builder of the network elements
+	 * @throws LoadException if the file is truncated, damaged or not a DNE file
+	 * @throws IOException if the file cannot be read
+	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
+				throws IOException, LoadException {
+		try {
+			this.endOfFileExpected = false;
+			loadDeclarations(input, net, networkBuilder);
+		} catch (RuntimeException e) {
+			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		}
+	}
+
+	/** The loading proper: see {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)}. */
+	private void loadDeclarations(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
 		this.nodesWithAbsurdState.clear();
@@ -236,7 +263,7 @@ public class DneIO implements BaseIO {
 //		}
 
 		// start treating body
-		while (getNext(st) != StreamTokenizer.TT_EOF) {
+		while (getNextDeclaration(st) != StreamTokenizer.TT_EOF) {
 			
 			if (st.ttype == '"') {
 				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
@@ -377,7 +404,28 @@ public class DneIO implements BaseIO {
 		} while ((st.ttype != StreamTokenizer.TT_WORD)
 				&& (st.ttype != '"')
 				&& (st.ttype != StreamTokenizer.TT_EOF));
+		if (st.ttype == StreamTokenizer.TT_EOF && !this.endOfFileExpected) {
+			// the file ends inside a declaration; without this, loops that wait for a ';' or a '}' would
+			// read TT_EOF forever (#1034)
+			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+					+ ": unexpected end of file");
+		}
 		return st.ttype;
+	}
+
+	/**
+	 * Reads the token that starts the next declaration; the end of the file is normal here.
+	 * @param st : tokenizer to parse the input
+	 * @return the token at {@link StreamTokenizer#ttype}, possibly {@link StreamTokenizer#TT_EOF}
+	 * @throws IOException
+	 */
+	private int getNextDeclaration(StreamTokenizer st) throws IOException {
+		this.endOfFileExpected = true;
+		try {
+			return getNext(st);
+		} finally {
+			this.endOfFileExpected = false;
+		}
 	}
 
 
@@ -414,8 +462,11 @@ public class DneIO implements BaseIO {
 	* @throws IOException EOF not found
 	*/
 	protected void readTillEOL(StreamTokenizer tokenizer) throws IOException {
-		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL) {
-		};
+		// Stop at the end of the stream too (#846): TT_EOF repeats forever, so waiting for TT_EOL
+		// alone would hang on a file cut inside a comment line.
+		int type;
+		while ((type = tokenizer.nextToken()) != StreamTokenizer.TT_EOL && type != StreamTokenizer.TT_EOF) {
+		}
 		tokenizer.pushBack();
 	}
 
@@ -877,7 +928,8 @@ public class DneIO implements BaseIO {
 	 * UnBBayes computes the policy when it compiles the network;</li>
 	 * <li>UTILITY: a utility node, built by networkBuilder, whose table is read from "functable"
 	 * (numbers, the last parent varying fastest, as in "probs");</li>
-	 * <li>CONSTANT: a chance node with one state and a table of 1 (as before #85);</li>
+	 * <li>CONSTANT: a chance node with one state and a table of 1 (as before #85). A CONSTANT node without
+	 * states, such as a Netica title node, gets the state {@link #CONSTANT_STATE} (#621);</li>
 	 * <li>ASSUME (old Netica files): a chance node;</li>
 	 * <li>DISCONNECTED, ADVERSARY: not supported, a {@link LoadException} is thrown.</li>
 	 * </ul>
@@ -1189,6 +1241,10 @@ public class DneIO implements BaseIO {
 			this.applyStateTitles(node, stateIds, stateTitles, stateTitlesLine);
 		}
 		if (isConstantNode) {
+			if (node.getStatesSize() == 0 && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				// a title node (a text box, no "states") gets one state, so it can be saved (#621)
+				node.appendState(CONSTANT_STATE);
+			}
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
@@ -1522,6 +1578,13 @@ public class DneIO implements BaseIO {
 	 * The longest name Netica accepts for a network, a node or a state.
 	 */
 	public static final int MAX_NETICA_ID_LENGTH = 30;
+
+	/**
+	 * Name of the one state given to a CONSTANT node that declares no states, such as a Netica title node
+	 * (a text box: {@code kind = CONSTANT; discrete = FALSE;}). Without a state such a node could not be saved in
+	 * any format (issue #621).
+	 */
+	public static final String CONSTANT_STATE = "constant";
 	
 	/**
 	 * Fills the PrintStream with the header of a DNE file and the "bnet &lt;name&gt; {" declaration.

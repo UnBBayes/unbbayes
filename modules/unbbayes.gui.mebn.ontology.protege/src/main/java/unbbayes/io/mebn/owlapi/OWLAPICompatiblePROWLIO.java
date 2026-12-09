@@ -220,6 +220,17 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		this.resetCache();
 	}
 
+	/**
+	 * Adds the IRI mappers that resolve imports to local copies to a manager, before
+	 * {@link #loadMebn(File)} loads a file with it. This class adds none; subclasses whose
+	 * definitions ontology ships with the plug-in add a mapper for it, so that loading a file does
+	 * not need the network (#601).
+	 *
+	 * @param manager the manager about to load a file; never {@code null}
+	 */
+	protected void addLocalIRIMappers(OWLOntologyManager manager) {
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.MebnIO#loadMebn(java.io.File)
 	 */
@@ -261,6 +272,8 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 					IRI prowlIRIHTTPS = IRI.create(getProwlOntologyNamespaceURI().replace("http://", "https://"));
 					manager.addIRIMapper(new SimpleIRIMapper(prowlIRIOriginal, prowlIRIHTTPS));
 				}
+				// after the https mapper, so that local copies are asked first (#601)
+				this.addLocalIRIMappers(manager);
 				
 				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
 			} catch (OWLOntologyCreationException e) {

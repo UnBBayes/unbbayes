@@ -1,0 +1,69 @@
+import { ServiceError, createNetwork, editorUrl, exportUrl, importNetwork, importWarnings } from './api';
+
+/** A fetch that records each call and answers with {@code response}. */
+function recording(response: () => Response) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetcher = ((url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return Promise.resolve(response());
+  }) as unknown as typeof fetch;
+  return { calls, fetcher };
+}
+
+const created = { id: 'n7', version: 1, summary: 'Untitled has 0 nodes.', data: {} };
+
+describe('createNetwork', () => {
+  it('posts the name as JSON and returns the new network', async () => {
+    const { calls, fetcher } = recording(() => Response.json(created, { status: 201 }));
+    expect(await createNetwork('Untitled', fetcher)).toEqual(created);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/api/networks');
+    expect(calls[0].init.method).toBe('POST');
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ name: 'Untitled' });
+    expect((calls[0].init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+  });
+});
+
+describe('importNetwork', () => {
+  it('sends the file as the multipart part "file", with its name', async () => {
+    const { calls, fetcher } = recording(() => Response.json({ ...created, data: { warnings: ['w1'] } }, { status: 201 }));
+    const file = new File(['net {}'], 'asia.net', { type: 'text/plain' });
+    const network = await importNetwork(file, fetcher);
+    expect(calls[0].url).toBe('/api/networks/import');
+    expect(calls[0].init.method).toBe('POST');
+    const body = calls[0].init.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect((body.get('file') as File).name).toBe('asia.net');
+    expect(importWarnings(network)).toEqual(['w1']);
+  });
+
+  it('turns the service error body into a ServiceError', async () => {
+    const { fetcher } = recording(() =>
+      Response.json({ code: 'unsupported_format', message: 'cannot read .bif', hint: 'Use .net.' }, { status: 400 }),
+    );
+    const error = await importNetwork(new File([''], 'a.net'), fetcher).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ServiceError);
+    expect(error).toMatchObject({ status: 400, code: 'unsupported_format', message: 'cannot read .bif', hint: 'Use .net.' });
+  });
+
+  it('gives a code from the HTTP status when the body is not an error', async () => {
+    const { fetcher } = recording(() => new Response('<html>too big</html>', { status: 413, statusText: 'Payload Too Large' }));
+    const error = await importNetwork(new File([''], 'a.net'), fetcher).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 413, code: 'http_413', message: 'Payload Too Large', hint: null });
+  });
+});
+
+describe('importWarnings', () => {
+  it('keeps only string warnings, and is empty without any', () => {
+    expect(importWarnings({ id: 'n', version: 1, data: { warnings: ['a', 3, 'b'] } })).toEqual(['a', 'b']);
+    expect(importWarnings({ id: 'n', version: 1 })).toEqual([]);
+  });
+});
+
+describe('URLs', () => {
+  it('escapes the network id', () => {
+    expect(exportUrl('a b/c', 'xml')).toBe('/api/networks/a%20b%2Fc/export?format=xml');
+    expect(exportUrl('n1', 'net.gz')).toBe('/api/networks/n1/export?format=net.gz');
+    expect(editorUrl('a&b')).toBe('?network=a%26b');
+  });
+});

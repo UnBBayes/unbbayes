@@ -17,16 +17,25 @@ import unbbayes.util.ApplicationDirectory;
 /**
  * Issue #320: the MLN plug-in finds its folder in UnBBayes' configured plug-ins folder, whatever the
  * working directory, and picks one folder even if several entries match.
+ * <p>
+ * Issue #318: a per-user file, {@code ~/.unbbayes/mln.properties}, comes first, and the plug-in ships its own
+ * file without a password. Each test runs with {@code user.home} set to an empty temporary folder, so a real
+ * per-user file on the machine doesn't change the results.
  */
 public class DatabaseConfigurationTest {
 
 	private File home;
+	private File userHome;
 	private String savedHome;
+	private String savedUserHome;
 
 	@Before
 	public void setUp() throws IOException {
 		home = Files.createTempDirectory("mln-home").toFile();
+		userHome = Files.createTempDirectory("mln-user").toFile();
 		savedHome = System.getProperty(ApplicationDirectory.HOME_PROPERTY);
+		savedUserHome = System.getProperty("user.home");
+		System.setProperty("user.home", userHome.getAbsolutePath());
 	}
 
 	@After
@@ -36,7 +45,9 @@ public class DatabaseConfigurationTest {
 		} else {
 			System.setProperty(ApplicationDirectory.HOME_PROPERTY, savedHome);
 		}
+		System.setProperty("user.home", savedUserHome);
 		delete(home);
+		delete(userHome);
 	}
 
 	private static void delete(File file) {
@@ -96,5 +107,50 @@ public class DatabaseConfigurationTest {
 
 		assertEquals("fromHome", configuration.getUser());
 		assertEquals("jdbc:postgresql://localhost:5432/unbbayes.prs.mln-1.1.0", configuration.getJdbc());
+	}
+
+	/** #318: the per-user file, ~/.unbbayes/mln.properties, is read before the plug-in's own file. */
+	@Test
+	public void perUserFileComesFirst() throws IOException {
+		File plugins = new File(home, "plugins");
+		plugins.mkdirs();
+		pluginFolder(plugins, "unbbayes.prs.mln-1.1.0", "fromPlugin");
+		System.setProperty(ApplicationDirectory.HOME_PROPERTY, home.getAbsolutePath());
+		File userFile = new File(new File(userHome, ".unbbayes"), "mln.properties");
+		userFile.getParentFile().mkdirs();
+		write(userFile, "jdbc=jdbc:postgresql://localhost:5433/mine\nuser=me\npassword=mine\n");
+
+		DatabaseConfiguration configuration = new DatabaseConfiguration();
+
+		assertEquals(userFile, DatabaseConfiguration.userConfigurationFile());
+		assertEquals("me", configuration.getUser());
+		assertEquals("mine", configuration.getPassword());
+		assertEquals("jdbc:postgresql://localhost:5433/mine", configuration.getJdbc());
+		assertEquals(userFile.getPath(), configuration.getConfigFileName());
+	}
+
+	/** #318: without a per-user file, the plug-in's file is read, as before. */
+	@Test
+	public void pluginFileWithoutPerUserFile() throws IOException {
+		File plugins = new File(home, "plugins");
+		plugins.mkdirs();
+		File folder = pluginFolder(plugins, "unbbayes.prs.mln-1.1.0", "fromPlugin");
+		System.setProperty(ApplicationDirectory.HOME_PROPERTY, home.getAbsolutePath());
+
+		DatabaseConfiguration configuration = new DatabaseConfiguration();
+
+		assertEquals("fromPlugin", configuration.getUser());
+		assertEquals(new File(folder, DatabaseConfiguration.CONFIGURATION_FILE_NAME).getPath(),
+				configuration.getConfigFileName());
+	}
+
+	/** #318: the settings file the plug-in ZIP ships holds no password. */
+	@Test
+	public void shippedFileHasNoPassword() throws IOException {
+		// the tests run in the module's folder
+		File shipped = new File("plugins/unbbayes.prs.mln", DatabaseConfiguration.CONFIGURATION_FILE_NAME);
+		DatabaseConfiguration configuration = new DatabaseConfiguration(shipped);
+		assertEquals("", configuration.getPassword());
+		assertEquals("jdbc:postgresql://localhost:5432/tuffydb", configuration.getJdbc());
 	}
 }

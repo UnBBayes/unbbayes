@@ -2743,12 +2743,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	}
 
 	/*--------------------------------------------------------------------------
-	 * ATENï¾ƒï¿½ã‚°: ESTES Mï¾ƒæ¬�ODOS Sï¾ƒã‚° Cï¾ƒæ’¤IAS DOS Mï¾ƒæ¬�ODOS PRESENTES EM SENCONTROLLER...
-	 * DEVIDO A FALTA DE TEMPO, AO INVï¾ƒå”„ DE FAZER UM REFACTORY PARA COLOCï¾ƒÂ´OS NO
+	 * ATENÇÃO: ESTES MÉTODOS SÃO CÓPIAS DOS MÉTODOS PRESENTES EM SENCONTROLLER...
+	 * DEVIDO A FALTA DE TEMPO, AO INVÉS DE FAZER UM REFACTORY PARA COLOCÁ-LOS NO
 	 * NETWORKCONTROLLER, DEIXANDO ACESSIVEL AO SENCONTROLLER E AO MEBNCONTROLLER, 
-	 * VOU APENAS ADAPTï¾ƒÂ´OS AQUI PARA O USO NO MEBNCONTROLLER... MAS DEPOIS ISTO
-	 * NECESSITARï¾ƒï¿½DE UM REFACTORY PARA MANTER AS BOAS PRï¾ƒã‚�ICAS DA PROGRAMAï¾ƒï¿½ã‚° 
-	 * E PARA FACILITAR A MANUTENï¾ƒï¿½ã‚°. (laecio santos)
+	 * VOU APENAS ADAPTÁ-LOS AQUI PARA O USO NO MEBNCONTROLLER... MAS DEPOIS ISTO
+	 * NECESSITARÁ DE UM REFACTORY PARA MANTER AS BOAS PRÁTICAS DA PROGRAMAÇÃO 
+	 * E PARA FACILITAR A MANUTENÇÃO. (laecio santos)
 	 *--------------------------------------------------------------------------/
 	
 		/** Load resource file from this package */

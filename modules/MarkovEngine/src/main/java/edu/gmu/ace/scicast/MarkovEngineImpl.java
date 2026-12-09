@@ -572,6 +572,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		IncrementalJunctionTreeAlgorithm junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(getProbabilisticNetwork());
 		// whether we shall enable dynamic junction tree compilation or not
 		junctionTreeAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
+		// the cliques hold the trades, not the CPTs: keep reusing them when an arc changes a node's table (issue #578)
+		junctionTreeAlgorithm.setToCompileNormallyWhenTablesChange(false);
 		// enable soft evidence by using jeffrey rule in likelihood evidence w/ virtual nodes.
 		JeffreyRuleLikelihoodExtractor jeffreyRuleLikelihoodExtractor = (JeffreyRuleLikelihoodExtractor) AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR;
 		junctionTreeAlgorithm.setLikelihoodExtractor(jeffreyRuleLikelihoodExtractor);
@@ -3896,6 +3898,34 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	}
 	
 	/**
+	 * Tells whether a clique table changed by more than an error margin, for
+	 * {@link #addToLastNCliquePotentialMap(NetworkAction, Map)}.
+	 * <p>
+	 * The change is the sum of the absolute differences of all cells (twice the total variation
+	 * distance between the two joint distributions), not the largest difference of a single cell.
+	 * A clique with many cells spreads its probability thinly: a clique over states 2 x 7 x 5 x 7 has
+	 * 490 cells of about 0.002 each, so a trade that moves P(2 | 3=0) from 0.5 to 0.7 can change no
+	 * single cell by more than 0.001, and the old per-cell test then recorded no history for it (issue #824).
+	 * The sum is never smaller than the largest cell difference, so every change the old test
+	 * found is still found.
+	 * 
+	 * @param before : the clique table before the edit
+	 * @param after : the clique table after the edit, of the same size as before
+	 * @param errorMargin : the change at or below which the tables are considered equal
+	 * @return true if the summed absolute difference of the cells is greater than errorMargin
+	 */
+	protected static boolean isCliqueTableChanged(PotentialTable before, PotentialTable after, float errorMargin) {
+		double sum = 0;
+		for (int i = 0; i < after.tableSize(); i++) {
+			sum += Math.abs(after.getValue(i) - before.getValue(i));
+			if (sum > errorMargin) {
+				return true;	// no need to look at the remaining cells
+			}
+		}
+		return false;
+	}
+	
+	/**
 	 * This method adds a new element in {@link #getLastNCliquePotentialMap()} if
 	 * the current clique potentials of {@link #getProbabilisticNetwork()} has changed
 	 * compared to previousCliquePotentials.
@@ -3936,12 +3966,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					isChanged = true; // this can happen if we resolve a question
 				} else {
 					// check if content has changed, regarding an error margin
-					for (int i = 0; i < currentTable.tableSize(); i++) {
-						if (Math.abs(currentTable.getValue(i) - lastTable.getValue(i)) > getProbabilityErrorMargin()) {
-							isChanged = true;
-							break;
-						}
-					}
+					isChanged = isCliqueTableChanged(lastTable, currentTable, getProbabilityErrorMargin());
 				}
 			}
 			
@@ -6096,6 +6121,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		if (!findingNodeIDs.isEmpty() && !findingStates.isEmpty()) {
 			IncrementalJunctionTreeAlgorithm jtAlgorithm = new IncrementalJunctionTreeAlgorithm(pn);
 			jtAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
+			jtAlgorithm.setToCompileNormallyWhenTablesChange(false);
 			if (jtAlgorithm.getInferenceAlgorithmListeners() != null) {
 				// delete any extra operation performed prior and after compilation/propagation/reset of the network,
 				// because we only need to perform propagation from current state (we never do initialization or finalization)

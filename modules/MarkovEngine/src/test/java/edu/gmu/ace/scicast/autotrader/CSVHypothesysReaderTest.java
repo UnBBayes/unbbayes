@@ -20,6 +20,7 @@ import junit.framework.TestFailure;
 import junit.framework.TestResult;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
+import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -89,7 +90,8 @@ public class CSVHypothesysReaderTest extends TestCase {
 		}
 		
 		// algorithm to add likelihood and propagate probabilities in net
-		IInferenceAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		// AssetAwareInferenceAlgorithm only accepts an IncrementalJunctionTreeAlgorithm (#500)
+		IInferenceAlgorithm algorithm = new IncrementalJunctionTreeAlgorithm(net);
 		((JunctionTreeAlgorithm)algorithm).setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance() );
 		algorithm = AssetAwareInferenceAlgorithm.getInstance(algorithm);
 		((AssetAwareInferenceAlgorithm)algorithm).setToUpdateAssets(false);
@@ -265,6 +267,8 @@ public class CSVHypothesysReaderTest extends TestCase {
 	 * Write the differences in a new gap.csv file (date, gap) (should have all dates from both files). 
 	 */
 	public final void testWriteGapCSV() {
+		// reads the file testWriteHypothesisCSV() writes: don't depend on the test order (#500)
+		testWriteHypothesisCSV();
 		System.out.println("\n\n[Writing "+outputs[1]+"]");
 		
 		// load the main bayes net

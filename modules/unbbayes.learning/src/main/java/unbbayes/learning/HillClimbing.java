@@ -1,8 +1,10 @@
 package unbbayes.learning;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import unbbayes.prs.Node;
@@ -18,6 +20,10 @@ import unbbayes.prs.bn.LearningNode;
  * arcs. The score is any decomposable metric of {@link ScoringToolkit}, through
  * {@link #getG(LearningNode, ArrayList)}, so only the families an operation touches are rescored.
  * Like K2 and B, it records the result in each variable's parent list.
+ * <p>
+ * With {@link StructureConstraints} (issue #737) the search starts from the required arcs, never
+ * deletes or reverses them, never adds a forbidden arc or one against the order, and drops forbidden
+ * arcs from its start. Required arcs do not count against the parent limit.
  */
 public class HillClimbing extends ScoringToolkit {
 
@@ -29,6 +35,7 @@ public class HillClimbing extends ScoringToolkit {
 
 	private final List<Node> variablesVector;
 	private final double[] familyScore;
+	private final StructureConstraints constraints;
 	private int steps;
 
 	/**
@@ -44,6 +51,29 @@ public class HillClimbing extends ScoringToolkit {
 	 */
 	public HillClimbing(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted) {
+		this(variables, dataBase, vector, caseNumber, metric, param, compacted, null);
+	}
+
+	/**
+	 * Runs the search under background knowledge (issue #737).
+	 *
+	 * @param variables the variables; their parent lists hold the start and receive the result.
+	 * @param dataBase the data, one row per case.
+	 * @param vector how many times each row repeats, if compacted.
+	 * @param caseNumber number of cases.
+	 * @param metric a {@link AlgorithmController.METRICS} name, e.g. "MDL" or "BDEU:10".
+	 * @param param not used; may be null.
+	 * @param compacted whether {@code vector} holds row counts.
+	 * @param constraints required and forbidden arcs and an order; null or empty for none.
+	 * @throws IllegalArgumentException if the constraints name unknown variables, contradict
+	 *         themselves or require a cycle (see {@link StructureConstraints#check}).
+	 */
+	public HillClimbing(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints) {
+		this.constraints = constraints == null || constraints.isEmpty() ? null : constraints;
+		if (this.constraints != null) {
+			applyToStart(variables, this.constraints);
+		}
 		this.variablesVector = variables;
 		this.dataBase = dataBase;
 		this.vector = vector;
@@ -69,6 +99,79 @@ public class HillClimbing extends ScoringToolkit {
 			total += s;
 		}
 		return total;
+	}
+
+	/**
+	 * Checks the constraints, drops forbidden start arcs and adds the required ones to the start.
+	 */
+	private static void applyToStart(List<Node> variables, StructureConstraints constraints) {
+		List<String> names = new ArrayList<String>();
+		Map<String, Node> byName = new HashMap<String, Node>();
+		for (Node variable : variables) {
+			names.add(variable.getName());
+			byName.put(variable.getName(), variable);
+		}
+		constraints.check(names);
+		for (Node child : variables) {
+			for (Node parent : new ArrayList<Node>(child.getParents())) {
+				if (!constraints.isRequired(parent.getName(), child.getName())
+						&& !constraints.isAllowed(parent.getName(), child.getName())) {
+					child.getParents().remove(parent);
+				}
+			}
+		}
+		for (String[] arc : constraints.getRequiredArcs()) {
+			Node parent = byName.get(arc[0]);
+			Node child = byName.get(arc[1]);
+			if (!child.getParents().contains(parent)) {
+				child.getParents().add(parent);
+			}
+		}
+		// the start may have had other arcs that close a cycle with the required ones
+		if (hasCycle(variables)) {
+			throw new IllegalArgumentException(
+					"The start structure and the required arcs together make a cycle");
+		}
+	}
+
+	private static boolean hasCycle(List<Node> variables) {
+		for (Node variable : variables) {
+			for (Node parent : variable.getParents()) {
+				if (reachesThroughParents(parent, variable, null)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return whether the search may add the arc from -> to. */
+	private boolean mayAdd(int from, int to) {
+		return constraints == null
+				|| constraints.isAllowed(variablesVector.get(from).getName(), variablesVector.get(to).getName());
+	}
+
+	/** @return whether the search may delete the arc from -> to. */
+	private boolean mayDelete(int from, int to) {
+		return constraints == null
+				|| !constraints.isRequired(variablesVector.get(from).getName(), variablesVector.get(to).getName());
+	}
+
+	/**
+	 * @return how many of the variable's parents count against its limit: required parents do not.
+	 */
+	private int limitedParents(int i) {
+		if (constraints == null) {
+			return parentsOf(i).size();
+		}
+		int count = 0;
+		String child = variablesVector.get(i).getName();
+		for (Node parent : parentsOf(i)) {
+			if (!constraints.isRequired(parent.getName(), child)) {
+				count++;
+			}
+		}
+		return count;
 	}
 
 	private LearningNode variable(int i) {
@@ -100,6 +203,9 @@ public class HillClimbing extends ScoringToolkit {
 					ArrayList<Node> toParents = parentsOf(to);
 					Node fromNode = variablesVector.get(from);
 					if (toParents.contains(fromNode)) {
+						if (!mayDelete(from, to)) {
+							continue; // a required arc is neither deleted nor reversed
+						}
 						// delete from -> to
 						ArrayList<Node> without = new ArrayList<Node>(toParents);
 						without.remove(fromNode);
@@ -113,7 +219,7 @@ public class HillClimbing extends ScoringToolkit {
 							bestToScore = toScore;
 						}
 						// reverse from -> to into to -> from
-						if (parentsOf(from).size() < variable(from).getNumMaxParents()
+						if (limitedParents(from) < variable(from).getNumMaxParents() && mayAdd(to, from)
 								&& !hasPathAvoidingArc(from, to)) {
 							ArrayList<Node> fromParents = new ArrayList<Node>(parentsOf(from));
 							fromParents.add(variablesVector.get(to));
@@ -128,7 +234,7 @@ public class HillClimbing extends ScoringToolkit {
 								bestFromScore = fromScore;
 							}
 						}
-					} else if (toParents.size() < variable(to).getNumMaxParents()
+					} else if (limitedParents(to) < variable(to).getNumMaxParents() && mayAdd(from, to)
 							&& !isAncestor(to, from)) {
 						// add from -> to; a path to ~> from would close a cycle
 						ArrayList<Node> with = new ArrayList<Node>(toParents);

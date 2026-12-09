@@ -2,6 +2,7 @@ package unbbayes.mcp;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -14,6 +15,9 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
+
+import unbbayes.actions.Action;
+import unbbayes.actions.ActionRegistry;
 
 /** The JSON-RPC 2.0 / MCP message handling, in process. */
 public class McpServerTest {
@@ -59,22 +63,42 @@ public class McpServerTest {
 	public void testToolsList() {
 		JSONArray tools = ((JSONObject) server.handleLine(request(1, "tools/list", null).toString()))
 				.getJSONObject("result").getJSONArray("tools");
+		ActionRegistry registry = ActionRegistry.standard();
 		List<String> names = new ArrayList<String>();
+		List<String> readOnlyNames = new ArrayList<String>();
 		for (int i = 0; i < tools.length(); i++) {
 			JSONObject tool = tools.getJSONObject(i);
 			String name = tool.getString("name");
 			names.add(name);
 			JSONObject schema = tool.getJSONObject("inputSchema");
 			assertEquals("object", schema.getString("type"));
-			boolean starter = name.equals("new_network") || name.equals("open_network");
+			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network");
 			assertEquals(name, !starter, schema.getJSONObject("properties").has("network"));
-			assertEquals(name, name.equals("query") || name.equals("describe_network") || name.equals("get_cpt")
-					|| name.equals("compile") || name.equals("d_separated") || name.equals("expected_utilities"),
-					tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
+			// the hint comes from the action's own flag, not a hard-coded list that every new
+			// read-only action would break (#1017)
+			Action action = registry.get(name);
+			assertNotNull(name, action);
+			assertEquals(name, action.isReadOnly(), tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
+			if (action.isReadOnly()) {
+				readOnlyNames.add(name);
+			}
 		}
+		// guard against the derivation passing vacuously: some tools read, the editing ones do not
+		assertTrue(readOnlyNames.toString(), readOnlyNames.containsAll(java.util.Arrays.asList("query", "get_cpt",
+				"describe_network", "expected_utilities")));
+		assertFalse(readOnlyNames.toString(), readOnlyNames.contains("set_cpt") || readOnlyNames.contains("add_node")
+				|| readOnlyNames.contains("save_network"));
 		assertTrue(names.toString(), names.containsAll(java.util.Arrays.asList("open_network", "query", "get_cpt",
 				"expected_utilities", "d_separated", "new_network", "add_node", "add_edge", "set_cpt", "save_network",
-				"batch")));
+				"batch", "create_network", "check_network", "set_cpt_from_counts")));
+		// set_cpt takes provenance (#735)
+		for (int i = 0; i < tools.length(); i++) {
+			if (tools.getJSONObject(i).getString("name").equals("set_cpt")) {
+				JSONObject source = tools.getJSONObject(i).getJSONObject("inputSchema").getJSONObject("properties")
+						.getJSONObject("source");
+				assertEquals("[\"data\",\"literature\",\"llm\",\"user\"]", source.getJSONArray("enum").toString());
+			}
+		}
 	}
 
 	/** --read-only offers no tool that edits a network or writes a file. */
@@ -89,7 +113,8 @@ public class McpServerTest {
 			names.add(tools.getJSONObject(i).getString("name"));
 		}
 		assertTrue(names.toString(), names.contains("open_network") && names.contains("query"));
-		for (String edit : new String[] { "new_network", "add_node", "set_cpt", "save_network", "batch", "undo" }) {
+		for (String edit : new String[] { "new_network", "create_network", "add_node", "set_cpt", "save_network", "batch",
+				"undo" }) {
 			assertFalse(edit, names.contains(edit));
 		}
 		JSONObject refused = (JSONObject) readOnly.handleLine(request(2, "tools/call",
@@ -156,6 +181,106 @@ public class McpServerTest {
 			saved.delete();
 		}
 		assertEquals(McpTools.UNKNOWN_NETWORK, errorCode(call(7, "query", new JSONObject().put("network", "n99"))));
+	}
+
+	/**
+	 * Provenance through tools/call (#735): set_cpt with a source, set_cpt_from_counts, get_cpt
+	 * and describe_network report it, and save_network and open_network keep it.
+	 */
+	@Test
+	public void testProvenanceAndCounts() throws Exception {
+		String id = call(1, "new_network", new JSONObject().put("name", "Ads")).getJSONObject("result")
+				.getJSONObject("structuredContent").getString("network");
+		JSONObject batch = call(2, "batch", new JSONObject().put("network", id).put("actions", new JSONArray(
+				"[{\"action\":\"add_node\",\"args\":{\"name\":\"Mobile\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_node\",\"args\":{\"name\":\"Click\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_edge\",\"args\":{\"from\":\"Mobile\",\"to\":\"Click\"}},"
+				+ "{\"action\":\"set_cpt\",\"args\":{\"node\":\"Mobile\",\"probabilities\":[0.6,0.4],"
+				+ "\"source\":\"literature\",\"reference\":\"https://example.org/report\",\"range\":[0.55,0.65]}}]")))
+				.getJSONObject("result");
+		assertFalse(batch.toString(), batch.getBoolean("isError"));
+		JSONObject counts = call(3, "set_cpt_from_counts", new JSONObject().put("node", "Click")
+				.put("reference", "SELECT mobile, click, COUNT(*) FROM visits GROUP BY 1, 2")
+				.put("counts", new JSONArray("[{\"given\":{\"Mobile\":\"yes\"},\"state\":\"yes\",\"count\":30},"
+						+ "{\"given\":{\"Mobile\":\"yes\"},\"state\":\"no\",\"count\":970}]")))
+				.getJSONObject("result");
+		assertFalse(counts.toString(), counts.getBoolean("isError"));
+		JSONObject data = counts.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(0.03, data.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals(1, data.getJSONArray("rowsWithoutCounts").length());
+
+		JSONObject described = call(4, "describe_network", new JSONObject()).getJSONObject("result")
+				.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(1, described.getJSONArray("nodes").getJSONObject(0).getJSONObject("provenance").getInt("literature"));
+		JSONObject checked = call(10, "check_network", new JSONObject()).getJSONObject("result")
+				.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(1, checked.getJSONObject("provenance").getJSONObject("Click").getInt("data"));
+
+		java.io.File saved = new java.io.File(Fixtures.root().toFile(), "mcp-test-provenance.net");
+		java.io.File side = new java.io.File(saved.getPath() + ".provenance.json");
+		try {
+			JSONObject save = call(5, "save_network", new JSONObject().put("path", saved.getName())).getJSONObject("result");
+			assertFalse(save.toString(), save.getBoolean("isError"));
+			assertTrue(side.isFile());
+			call(6, "open_network", new JSONObject().put("path", saved.getName()));
+			JSONObject table = call(7, "get_cpt", new JSONObject().put("node", "Click")).getJSONObject("result")
+					.getJSONObject("structuredContent").getJSONObject("data");
+			assertEquals("data", table.getJSONObject("provenance").getString("source"));
+			JSONObject first = table.getJSONArray("rows").getJSONObject(0).getJSONObject("provenance");
+			assertEquals(1000, first.getDouble("total"), 0);
+			assertTrue(table.getJSONArray("rows").getJSONObject(1).isNull("provenance"));
+			JSONObject mobile = call(8, "get_cpt", new JSONObject().put("node", "Mobile")).getJSONObject("result")
+					.getJSONObject("structuredContent").getJSONObject("data");
+			assertEquals("https://example.org/report", mobile.getJSONObject("provenance").getString("reference"));
+		} finally {
+			saved.delete();
+			side.delete();
+		}
+		assertEquals("invalid_arguments", errorCode(call(9, "set_cpt", new JSONObject().put("node", "Mobile")
+				.put("probabilities", new JSONArray().put(0.5).put(0.5)).put("source", "guess"))));
+	}
+
+	/**
+	 * create_network (#734) starts a network like new_network: a new id, then check_network and a
+	 * query on it. A spec with an error opens no network.
+	 */
+	@Test
+	public void testCreateAndCheckNetwork() {
+		call(1, "open_network", new JSONObject().put("path", "asia.net"));
+		JSONObject spec = new JSONObject("{\"name\":\"DiseaseTest\",\"nodes\":["
+				+ "{\"name\":\"Disease\",\"states\":[\"yes\",\"no\"],\"cpt\":[{\"probabilities\":[0.01,0.99]}]},"
+				+ "{\"name\":\"Test\",\"states\":[\"positive\",\"negative\"],\"parents\":[\"Disease\"],\"cpt\":["
+				+ "{\"given\":{\"Disease\":\"yes\"},\"probabilities\":[0.9,0.1]},"
+				+ "{\"given\":{\"Disease\":\"no\"},\"probabilities\":[0.05,0.95]}]}]}");
+		JSONObject created = call(2, "create_network", spec).getJSONObject("result");
+		assertFalse(created.toString(), created.getBoolean("isError"));
+		JSONObject structured = created.getJSONObject("structuredContent");
+		assertEquals("n2", structured.getString("network"));
+		assertTrue(structured.getBoolean("undoable"));
+		assertEquals(0, structured.getJSONObject("data").getJSONObject("check").getInt("count"));
+
+		JSONObject check = call(3, "check_network", new JSONObject().put("network", "n2")).getJSONObject("result");
+		assertFalse(check.toString(), check.getBoolean("isError"));
+		assertEquals("No problems found.", check.getJSONObject("structuredContent").getString("summary"));
+		JSONObject query = call(4, "query", new JSONObject().put("targets", "Disease")
+				.put("evidence", new JSONObject().put("Test", "positive"))).getJSONObject("result")
+				.getJSONObject("structuredContent");
+		assertEquals("n2", query.getString("network"));
+		assertEquals(0.009 / 0.0585, query.getJSONObject("data").getJSONArray("posteriors").getJSONObject(0)
+				.getJSONArray("probabilities").getDouble(0), 1e-5);
+		// the first network is still open
+		assertFalse(call(5, "describe_network", new JSONObject().put("network", "n1")).getJSONObject("result")
+				.getBoolean("isError"));
+
+		// an error opens nothing: the next network is still n3
+		spec.getJSONArray("nodes").getJSONObject(1).put("parents", new JSONArray().put("Nope"));
+		assertEquals("unknown_node", errorCode(call(6, "create_network", spec)));
+		JSONObject again = call(7, "create_network", new JSONObject().put("name", "One").put("nodes",
+				new JSONArray().put(new JSONObject().put("name", "A").put("states", new JSONArray().put("y").put("n")))))
+				.getJSONObject("result");
+		assertEquals("n3", again.getJSONObject("structuredContent").getString("network"));
+		assertEquals("A", again.getJSONObject("structuredContent").getJSONObject("data").getJSONArray("defaultTables")
+				.getJSONObject(0).getString("node"));
 	}
 
 	/** The analyses through tools/call. */
