@@ -16,7 +16,7 @@ numbers that come from UnBBayes, not from the model.
 
 | Piece | State |
 |---|---|
-| `mcp/` module: stdio server, 21 tools (every action of the [action layer](action-layer.md)), `network://` resources | merged (#141, #191, #497) |
+| `mcp/` module: stdio server, 34 tools (21 when this was written) (every action of the [action layer](action-layer.md)), `network://` resources | merged (#141, #191, #497) |
 | `--root` allow-list, `--read-only`, size and time limits | merged |
 | Claude Desktop extension (`.mcpb`, one click) | PR #680 (#679) |
 | Streamable HTTP transport | this design, slice 1 (#724) |
