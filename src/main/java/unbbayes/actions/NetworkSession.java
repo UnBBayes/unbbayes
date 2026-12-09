@@ -844,7 +844,7 @@ public class NetworkSession {
 		}
 		if (net.hasCycle()) {
 			throw new ActionException(ActionException.COMPILE_FAILED, "the network has a directed cycle",
-					"Remove one of the arcs of the cycle with remove_arc.");
+					"Remove one of the arcs of the cycle with remove_edge.");
 		}
 		for (Node node : net.getNodes()) {
 			if (node instanceof ProbabilisticNode && !(node instanceof DecisionNode)) {
