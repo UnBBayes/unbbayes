@@ -349,6 +349,7 @@ public final class TableActions {
 				checkAndNormalize(layout, values, normalize);
 			}
 			Provenance after = provenance(session, layout, args, objects, given, values);
+			JSONObject inverse = Inverses.forSetCpt(node); // the table as it is now (#1209)
 
 			write(session, layout, values, after);
 			if (partial && wasDefault && someRowStillUniform(layout, given)) {
@@ -358,10 +359,11 @@ public final class TableActions {
 			for (boolean g : given) {
 				count += g ? 1 : 0;
 			}
-			return ok((partial ? "Set " + count + " of the " + layout.getRowCount() + " rows of " : "Set the table of ")
+			ActionResult result = ok((partial ? "Set " + count + " of the " + layout.getRowCount() + " rows of " : "Set the table of ")
 					+ node.getName() + (partial ? "." : " (" + layout.getRowCount() + " row"
 							+ (layout.getRowCount() == 1 ? "" : "s") + ")."),
 					tableJSON(session, layout), true);
+			return inverse == null ? result : result.withInverse("set_cpt", inverse);
 		}
 
 		/**
