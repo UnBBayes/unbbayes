@@ -134,6 +134,7 @@ nav:
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
+          - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Novidades: pt/novidades.md
@@ -183,6 +184,7 @@ nav:
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
   - Modelling:
       - modelling/index.md

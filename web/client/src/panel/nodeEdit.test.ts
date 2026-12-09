@@ -11,6 +11,7 @@ import {
   normalizeRow,
   parentHeaders,
   parseCell,
+  parseUtility,
   renameOp,
   rowOk,
   rowSum,
@@ -18,9 +19,12 @@ import {
   setCell,
   setCptOp,
   setStatesOp,
+  setUtilityOp,
   statesOps,
   statesProblem,
   uniformTable,
+  utilityChanged,
+  utilityValue,
   validName,
   type DraftRow,
 } from './nodeEdit';
@@ -230,7 +234,41 @@ describe('statesOps (#901)', () => {
     expect(isReorder([...draft, { name: 'x', from: null }], 2)).toBe(false);
   });
 
-  it('refuses a reorder whose child table it cannot set', () => {
+  it('refuses a reorder whose child table is not loaded', () => {
     expect(statesOps(doc, doc.nodes[0], moveState(draftStatesOf(['go', 'stay']), 0, 1))).toBeNull();
+  });
+
+  it('reorders a decision\'s options and keeps each utility with its option (#908)', () => {
+    const loaded: NetworkDoc = {
+      ...doc,
+      nodes: [doc.nodes[0], { ...doc.nodes[1], table: { rows: [{ given: { D: 'go' }, probabilities: [5] }, { given: { D: 'stay' }, probabilities: [-1] }], defaultTable: false } }],
+    };
+    const op = statesOps(loaded, loaded.nodes[0], moveState(draftStatesOf(['go', 'stay']), 0, 1))!;
+    expect(op.action).toBe('batch');
+    const actions = (op.args as { actions: { action: string; args: Record<string, unknown> }[] }).actions;
+    expect(actions[0]).toEqual({ action: 'set_states', args: { name: 'D', states: ['stay', 'go'] } });
+    // each utility stays with its option, whatever the order
+    expect(actions[1]).toEqual({ action: 'set_cpt', args: { node: 'U', rows: [{ given: { D: 'go' }, probabilities: [5] }, { given: { D: 'stay' }, probabilities: [-1] }] } });
+  });
+});
+
+describe('utility tables (#908)', () => {
+  it('reads any finite number, negative and with a decimal comma', () => {
+    expect(parseUtility('-12,5')).toBe(-12.5);
+    expect(parseUtility('1e3')).toBe(1000);
+    expect(parseUtility('+.5')).toBe(0.5);
+    for (const bad of ['', 'x', '1-2', '--1', 'Infinity', '1e999']) {
+      expect(parseUtility(bad), bad).toBeNull();
+    }
+  });
+
+  it('sends one value per row, untouched rows exactly', () => {
+    const utility = { defaultTable: false, rows: [{ given: { D: 'go' }, probabilities: [1 / 3] }, { given: { D: 'stay' }, probabilities: [0] }] };
+    const draft = draftOf(utility);
+    expect(utilityChanged(draft, utility)).toBe(false);
+    const edited = draft.map((r, i) => (i === 1 ? { ...r, cells: ['-7'], exact: [null] } : r));
+    expect(utilityValue(edited[1])).toBe(-7);
+    expect(utilityChanged(edited, utility)).toBe(true);
+    expect(setUtilityOp('U', edited)).toEqual({ action: 'set_cpt', args: { node: 'U', rows: [{ given: { D: 'go' }, probabilities: [1 / 3] }, { given: { D: 'stay' }, probabilities: [-7] }] } });
   });
 });

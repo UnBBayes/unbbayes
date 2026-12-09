@@ -40,6 +40,8 @@ import { CommandPalette } from '../palette/CommandPalette';
 import { ShortcutsDialog } from '../palette/ShortcutsDialog';
 import { keys, type Command } from '../palette/commands';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
+import { ALIGNMENTS, DISTRIBUTIONS, arrangeOps, minimumFor, type Arrangement } from './align';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import {
   asOne,
   clearAllOp,
@@ -54,6 +56,7 @@ import {
   type CanvasOp,
 } from './graph';
 import { useNetwork } from './useNetwork';
+import { useExpectedUtilities } from './useExpectedUtilities';
 import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
 
@@ -65,7 +68,10 @@ const deleteKeys = ['Backspace', 'Delete'];
  */
 export const nodeOrigin: [number, number] = [0.5, 0.5];
 
-type Tool = 'select' | 'chance';
+/** The rail's tools: select, or place a node of one type (#908). */
+type Tool = 'select' | NodeType;
+type NodeType = 'chance' | 'decision' | 'utility';
+const PLACING: readonly NodeType[] = ['chance', 'decision', 'utility'];
 
 const VIEW_KEY = 'unbbayes.nodeView';
 
@@ -123,6 +129,7 @@ function saveLeftPanel(open: boolean) {
 
 function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
+  const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -133,7 +140,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pastedNames = useRef<string[] | null>(null);
   /** How many times the clipboard was pasted since the last copy, to place each paste further. */
   const pastes = useRef(0);
-  /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
+  /** The rail's tool: with a node type, the next click on the empty canvas places such a node. */
   const [tool, setTool] = useState<Tool>('select');
   const [view, setView] = useState<NodeView>(loadView);
   const [leftPanel, setLeftPanel] = useState<boolean>(loadLeftPanel);
@@ -165,7 +172,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         renamed.current = null;
       }
       setNodes((previous) => {
-        const next = toFlowNodes(doc, beliefs, stale, previous);
+        const next = toFlowNodes(doc, beliefs, stale, previous, expected.utilities);
         if (select === null) {
           return next;
         }
@@ -174,7 +181,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
-  }, [doc, beliefs, stale]);
+  }, [doc, beliefs, stale, expected.utilities]);
 
   useEffect(() => {
     if (rejection) {
@@ -203,6 +210,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const onConnect = useCallback(
     (c: Connection) => {
       if (!doc || !c.source || !c.target) {
+        return;
+      }
+      if (doc.nodes.find((n) => n.name === c.source)?.type === 'utility') {
+        setNotice(messages.utilityNoChildren(c.source));
         return;
       }
       if (wouldCycle(doc, c.source, c.target)) {
@@ -237,15 +248,20 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   );
 
   const addNodeAt = useCallback(
-    (clientX: number, clientY: number) => {
+    (clientX: number, clientY: number, type: NodeType = 'chance') => {
       if (!doc) {
         return;
       }
       const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
-      send({
-        action: 'add_node',
-        args: { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, x: Math.round(at.x), y: Math.round(at.y) },
-      });
+      const position = { x: Math.round(at.x), y: Math.round(at.y) };
+      // a decision's options start as the chance node's states; a utility node has none (#908)
+      const args =
+        type === 'utility'
+          ? { name: freeName(doc, messages.newUtilityBase), type, ...position }
+          : type === 'decision'
+            ? { name: freeName(doc, messages.newDecisionBase), type, states: messages.newNodeStates, ...position }
+            : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
+      send({ action: 'add_node', args });
     },
     [doc, flow, messages, send],
   );
@@ -264,9 +280,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
 
   const onPaneClick = useCallback(
     (event: MouseEvent) => {
-      if (tool === 'chance') {
+      if (tool !== 'select') {
         if (status !== 'closed') {
-          addNodeAt(event.clientX, event.clientY);
+          addNodeAt(event.clientX, event.clientY, tool);
         }
         setTool('select');
       }
@@ -338,7 +354,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
   }, []);
 
-  // V and N pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
+  // V, N, D and U pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
   // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -385,6 +401,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         setTool('select');
       } else if (key === 'n' && canPlace) {
         setTool('chance');
+      } else if (key === 'd' && canPlace) {
+        setTool('decision');
+      } else if (key === 'u' && canPlace) {
+        setTool('utility');
       } else if (key === 'l' && canPlace) {
         void autoLayout();
       }
@@ -394,6 +414,30 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
+  /** Aligns or distributes the selected nodes as one step (#964). */
+  const arrangeSelection = useCallback(
+    (arrangement: Arrangement) => {
+      if (!doc) {
+        return;
+      }
+      const boxes = flow
+        .getNodes()
+        .filter((n) => n.selected)
+        .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0 }));
+      send(asOne(arrangeOps(doc, boxes, arrangement), messages.arrangeStep));
+    },
+    [doc, flow, messages, send],
+  );
+  const arrangeLabels = useMemo<Record<Arrangement, string>>(() => ({
+    left: messages.alignLeft,
+    center: messages.alignCenter,
+    right: messages.alignRight,
+    top: messages.alignTop,
+    middle: messages.alignMiddle,
+    bottom: messages.alignBottom,
+    distributeHorizontally: messages.distributeHorizontally,
+    distributeVertically: messages.distributeVertically,
+  }), [messages]);
   const onRenamed = useCallback((name: string) => {
     renamed.current = name;
   }, []);
@@ -556,6 +600,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       }
     };
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
+    for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
+      add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
+    }
     add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
     add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
     add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
@@ -590,13 +637,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, exportImage]);
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
-    <div className={`editor${tool === 'chance' ? ' placing' : ''}`}>
+    <div className={`editor${tool !== 'select' ? ' placing' : ''}`}>
       <TopBar
         messages={messages}
         onShortcuts={() => setShortcuts(true)}
@@ -639,6 +686,28 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             >
               <Icon name="undo-2" />
             </button>
+            <Menu.Root>
+              <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2} title={messages.arrangeHint}>
+                <Icon name="align-start-vertical" />
+                {messages.arrangeMenu}
+                <span className="ub-caret" aria-hidden="true" />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+                  {ALIGNMENTS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="ub-menu-separator" />
+                  {DISTRIBUTIONS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" disabled={selected.length < minimumFor(a)} onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
             <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
               <Icon name="bn-reset-evidence" />
               {messages.clearEvidence}
@@ -651,14 +720,14 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         groups={[
           [
             { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
-            {
-              id: 'chance',
-              icon: 'bn-node-probabilistic',
-              label: messages.toolChance,
-              active: tool === 'chance',
+            ...PLACING.map((type) => ({
+              id: type,
+              icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
+              label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
+              active: tool === type,
               disabled: !canPlace,
-              onClick: () => setTool(tool === 'chance' ? 'select' : 'chance'),
-            },
+              onClick: () => setTool(tool === type ? 'select' : type),
+            })),
           ],
           [
             {
@@ -798,6 +867,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
+          // the beliefs' notice already says why the network doesn't compile
+          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         trailing={<span className="ub-hint">{messages.canvasHint}</span>}
