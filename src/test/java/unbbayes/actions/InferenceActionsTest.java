@@ -218,4 +218,26 @@ public class InferenceActionsTest extends ActionTestSupport {
 			layout.set(row, state, value);
 		}
 	}
+
+	/**
+	 * In an influence diagram probabilityOfEvidence is the number, not null (#936): 1 with no
+	 * evidence, and the same in set_evidence, query and query_scenarios once chance evidence is
+	 * given. The value must equal the engine's own PET() after propagation.
+	 */
+	@Test
+	public void influenceDiagramReportsProbabilityOfEvidence() {
+		ok("open_network", "{'path': '" + new File("examples/bn/net/car_buyer.net").getAbsolutePath() + "'}");
+		JSONObject prior = ok("query", null);
+		assertFalse("not null", prior.isNull("probabilityOfEvidence"));
+		assertEquals(1.0, prior.getDouble("probabilityOfEvidence"), EPS);
+		JSONObject set = ok("set_evidence", "{'evidence': {'C5': 'one defect'}}");
+		assertFalse("not null after set_evidence", set.isNull("probabilityOfEvidence"));
+		double p = set.getDouble("probabilityOfEvidence");
+		assertTrue("0 < P(evidence) < 1 but was " + p, p > 0.0 && p < 1.0);
+		JSONObject q = ok("query", null);
+		assertEquals(p, q.getDouble("probabilityOfEvidence"), EPS);
+		assertEquals("the engine's own value", session.getNetwork().PET(), p, EPS);
+		JSONObject scenarios = ok("query_scenarios", "{'scenarios': [{'C5': 'one defect'}]}");
+		assertEquals(p, scenarios.getJSONArray("scenarios").getJSONObject(0).getDouble("probabilityOfEvidence"), EPS);
+	}
 }

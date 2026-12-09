@@ -141,14 +141,14 @@ public final class InferenceActions {
 			// propagate once with the new findings, so impossible evidence is refused here
 			Double pEvidence = session.withEvidence(findings, new NetworkSession.Work<Double>() {
 				public Double call() {
-					return session.isInfluenceDiagram() ? null : NetworkSession.decimal(session.getNetwork().PET());
+					return NetworkSession.decimal(session.getNetwork().PET());
 				}
 			});
 			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
 				session.putEvidence(entry.getKey(), entry.getValue());
 			}
 			JSONObject data = new JSONObject().put("evidence", evidenceJSON(session))
-					.put("probabilityOfEvidence", pEvidence == null ? JSONObject.NULL : (Object) pEvidence);
+					.put("probabilityOfEvidence", pEvidence);
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + ".", data, false);
 		}
 	}
@@ -240,10 +240,10 @@ public final class InferenceActions {
 						posteriors.put(new JSONObject().put("node", node.getName())
 								.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", values));
 					}
-					// in an influence diagram PET() is not the probability of the evidence
+					// in an influence diagram this is P(evidence) with the decisions that have a finding
+					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
 					return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-							session.isInfluenceDiagram() ? JSONObject.NULL
-									: (Object) NetworkSession.decimal(session.getNetwork().PET()));
+							NetworkSession.decimal(session.getNetwork().PET()));
 				}
 			});
 			data.put("evidence", evidenceJSON(used));

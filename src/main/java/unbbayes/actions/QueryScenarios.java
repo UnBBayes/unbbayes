@@ -73,7 +73,6 @@ final class QueryScenarios extends AbstractAction {
 				targets.add(StructureActions.chanceNode(session, name));
 			}
 		}
-		final boolean influence = session.isInfluenceDiagram();
 		JSONArray results = new JSONArray();
 		int impossible = 0;
 		for (Map<String, Finding> row : rows) {
@@ -93,7 +92,7 @@ final class QueryScenarios extends AbstractAction {
 							posteriors.put(new JSONObject().put("node", node.getName()).put("probabilities", values));
 						}
 						return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-								influence ? JSONObject.NULL : (Object) NetworkSession.decimal(session.getNetwork().PET()));
+								NetworkSession.decimal(session.getNetwork().PET()));
 					}
 				}));
 			} catch (ActionException e) {
