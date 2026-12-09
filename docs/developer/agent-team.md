@@ -143,7 +143,8 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| MarkovEngine | `testUnderflows` (sum tolerance 0.0001 sits inside the float error) and `testExportImport2000Vars` (clock seed; lossy export, #842) are flaky; the test changes wait for a decision in their own PR | #703, #707 |
+| core GUI tests | `AssistantPanelTest.evidenceCardOrderInTheEditor` fails in the `headless` job | #870 |
+| MarkovEngine | `testGetLinkStrengthComplexityAll` compares millisecond timings and fails on one clock tick | #882 |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 
