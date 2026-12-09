@@ -1,7 +1,8 @@
 # The UnBBayes Assistant
 
 !!! warning "Preview"
-    The assistant is new and not in a release yet (issues #488 and #489). It needs a language
+    The assistant is new: it is in development builds and alpha releases, not in final
+    releases yet (issues #488, #489 and #918). It needs a language
     model, either on your computer or from a cloud service, and its answers can be wrong.
     UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
     produced, the panel flags it in red.
@@ -29,6 +30,9 @@ one is for doing the work in UnBBayes.
   assistant then lists its changes, and nothing happens until you click **Apply**.
 - **It cites the docs.** Answers about UnBBayes link to the pages of this site that it used.
 
+New to it? The tutorial [Build and learn with the assistant](../tutorials/assistant.md) walks
+through each of these in twenty minutes.
+
 ## Open it
 
 Click the sparkle button next to Help in the toolbar, or choose **Help > UnBBayes
@@ -44,8 +48,9 @@ If no network is open, the assistant starts a new one when you send a message, s
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
 on a saved network.
 
-The assistant is in development builds only for now: released versions don't show the menu item
-yet. To try it in a release, start UnBBayes with `-Dunbbayes.assistant=true`.
+The assistant is in development builds and alpha releases (such as 4.46.66-alpha1) for now:
+final releases and release candidates don't show it yet. To try it in one of those, start UnBBayes
+with `-Dunbbayes.assistant=true`.
 
 ## Set it up
 
@@ -118,11 +123,13 @@ problem in plain words, then fixes them in your window one at a time, each with 
 Ask for a network to learn from, for example "Create a moderate network and teach me how to
 build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
 tables. Before each step it explains why, and how you would do the same by hand. Each step has
-its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are
-illustrative; change them in the table editor.
+its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are your
+call: the assistant suggests some, from what you told it and what the nodes mean, says why, and
+asks you to accept them or give your own. It writes them only once you agree, and you can change
+any of them later in the table editor.
 
-![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-light.png#only-light)
-![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-dark.png#only-dark)
+![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-dark.png#only-dark)
 
 ## Fill in a table with your numbers
 
@@ -171,6 +178,36 @@ was stopped, so it doesn't pick the work back up unless you ask.
 
 ![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-light.png#only-light)
 ![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-dark.png#only-dark)
+
+## Learn with a lesson
+
+**Lessons**, at the top of the panel, lists short lessons built from the tutorials:
+
+- **Your first network**: open chest-clinic, compile it, enter evidence, and watch one
+  explanation explain another away.
+- **Build it yourself**: a two-node network by hand, from nodes to a question.
+- **Big tables with noisy-OR**: fill an 8-row table from four numbers.
+- **Meet the assistant**: what the assistant does in your window.
+
+Click one to start. The lesson opens the network it needs (a copy of an example is saved in
+`~/.unbbayes/lessons`, or a new network) and posts its first step. The lesson bar, above the
+message box, shows where you are:
+
+- **Check** looks at your network and window. If the step is done, the next one appears; if
+  not, it says what is still missing, for example "The network isn't compiled yet."
+  Steps that only ask you to look have **Next** instead.
+- **Hint** gives a nudge for the step.
+- **End** stops the lesson. The network and the conversation stay.
+
+Ask the assistant anything along the way: it knows which step you are on, explains why it
+matters, and gives a hint before doing it for you. It does the step with its tools only if you
+ask. It never decides whether a step is done: **Check** does, in code, so a lesson goes the
+same with any model, or with none.
+
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
+follows](../assets/user-guide/assistant-lesson-light.png#only-light)
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
+follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
 
 ## Good to know
 

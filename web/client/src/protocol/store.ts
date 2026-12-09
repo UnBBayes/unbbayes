@@ -10,6 +10,7 @@
 // twice.
 
 import { applyOp } from './reducers';
+import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
@@ -51,6 +52,35 @@ export interface Rejection {
 
 export type StoreStatus = 'connecting' | 'ready' | 'closed';
 
+/** One edit this tab made and can take back (or put back), and how it left the nodes it touched. */
+interface Step {
+  op: Op;
+  /** The op that takes it back; for a redo step, worked out again when it is redone. */
+  inverse: Op;
+  print: Footprint;
+  clientOpId: string;
+}
+
+/** How many edits a tab can take back. */
+const UNDO_LIMIT = 200;
+
+/**
+ * What undo or redo could not do: nothing to take back, the step's edit still waits for the
+ * service's answer, or someone changed a node it touches.
+ */
+export type UndoProblem = { kind: 'nothing' } | { kind: 'pending' } | { kind: 'changed'; node: string };
+
+/** The undo and redo stacks as the UI needs them; a new object whenever any of it changes. */
+export interface UndoCounts {
+  undo: number;
+  redo: number;
+  /** False while the step undo would take back is still waiting for the service. */
+  undoReady: boolean;
+  redoReady: boolean;
+  /** Goes up each time an edit that can't be taken back emptied the undo stack. */
+  resets: number;
+}
+
 interface Waiter {
   resolve: (answer: OpAnswer) => void;
 }
@@ -68,6 +98,11 @@ export class NetworkStore {
   /** This client's ops the server has not answered yet, in the order they were made. */
   pending: PendingOp[] = [];
   beliefs: BeliefsMessage | null = null;
+  /** The sizes of this tab's undo and redo stacks. */
+  history: UndoCounts = { undo: 0, redo: 0, undoReady: false, redoReady: false, resets: 0 };
+  private undoSteps: Step[] = [];
+  private resets = 0;
+  private redoSteps: Step[] = [];
   /** The last op the server rejected, for the UI to show with its hint. */
   lastRejection: Rejection | null = null;
 
@@ -155,12 +190,107 @@ export class NetworkStore {
    * or rejected; busy is retried). While disconnected it waits and is sent on reconnect.
    */
   edit(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
+    const before = this.view();
+    const { clientOpId, answer } = this.enqueue(action, args);
+    const after = this.view();
+    const op = { action, args: args ?? {} };
+    const inverse = before ? inverseOf(before, op) : null;
+    if (before && after && inverse) {
+      this.undoSteps = [...this.undoSteps, { op, inverse, print: footprint(before, after), clientOpId }].slice(-UNDO_LIMIT);
+    } else if (before && after !== before && this.undoSteps.length > 0) {
+      // an edit this tab can't take back: undo must not skip over it to an older one
+      this.undoSteps = [];
+      this.resets++;
+    }
+    this.redoSteps = [];
+    this.countSteps();
+    this.notify();
+    return answer;
+  }
+
+  /**
+   * Takes back this tab's latest edit that is still on its undo stack, by sending its inverse as a
+   * normal edit. Refused, and the step dropped, if someone else has changed a node it touched.
+   */
+  undo(): UndoProblem | null {
+    const step = this.undoSteps[this.undoSteps.length - 1];
+    const now = this.view();
+    if (!step || !now) {
+      return { kind: 'nothing' };
+    }
+    if (this.isPending(step.clientOpId)) {
+      return { kind: 'pending' };
+    }
+    this.undoSteps = this.undoSteps.slice(0, -1);
+    const node = changedSince(step.print, now);
+    if (node !== null) {
+      this.redoSteps = [];
+      this.countSteps();
+      this.notify();
+      return { kind: 'changed', node };
+    }
+    const { clientOpId } = this.enqueue(step.inverse.action, step.inverse.args);
+    const after = this.view()!;
+    this.redoSteps = [...this.redoSteps, { ...step, print: footprint(now, after), clientOpId }];
+    this.countSteps();
+    this.notify();
+    return null;
+  }
+
+  /** Makes again the edit that undo took back last. Refused like undo. */
+  redo(): UndoProblem | null {
+    const step = this.redoSteps[this.redoSteps.length - 1];
+    const now = this.view();
+    if (!step || !now) {
+      return { kind: 'nothing' };
+    }
+    if (this.isPending(step.clientOpId)) {
+      return { kind: 'pending' };
+    }
+    this.redoSteps = this.redoSteps.slice(0, -1);
+    const node = changedSince(step.print, now);
+    if (node !== null) {
+      this.redoSteps = [];
+      this.countSteps();
+      this.notify();
+      return { kind: 'changed', node };
+    }
+    const inverse = inverseOf(now, step.op);
+    const { clientOpId } = this.enqueue(step.op.action, step.op.args);
+    const after = this.view()!;
+    if (inverse) {
+      this.undoSteps = [...this.undoSteps, { op: step.op, inverse, print: footprint(now, after), clientOpId }];
+    }
+    this.countSteps();
+    this.notify();
+    return null;
+  }
+
+  private enqueue(action: string, args: Record<string, unknown> | null): { clientOpId: string; answer: Promise<OpAnswer> } {
     const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
     this.pending = [...this.pending, op];
     const answer = this.wait(op.clientOpId);
     this.sendOp(op);
-    this.notify();
-    return answer;
+    return { clientOpId: op.clientOpId, answer };
+  }
+
+  private isPending(clientOpId: string): boolean {
+    return this.pending.some((p) => p.clientOpId === clientOpId);
+  }
+
+  private countSteps(): void {
+    const top = (steps: Step[]) => steps[steps.length - 1];
+    const next: UndoCounts = {
+      undo: this.undoSteps.length,
+      redo: this.redoSteps.length,
+      undoReady: !!top(this.undoSteps) && !this.isPending(top(this.undoSteps).clientOpId),
+      redoReady: !!top(this.redoSteps) && !this.isPending(top(this.redoSteps).clientOpId),
+      resets: this.resets,
+    };
+    const h = this.history;
+    if (h.undo !== next.undo || h.redo !== next.redo || h.undoReady !== next.undoReady || h.redoReady !== next.redoReady || h.resets !== next.resets) {
+      this.history = next;
+    }
   }
 
   /** Runs a read-only action (query, get_cpt, ...) and resolves with the answer. */
@@ -369,6 +499,10 @@ export class NetworkStore {
         // version <= confirmed: already in, from the state or a replay
       } else if (answer.type === 'rejected' && answer.error) {
         this.lastRejection = { clientOpId: op.clientOpId, action: op.action, error: answer.error };
+        // a refused edit (or undo, or redo) never happened, so there is nothing to take back
+        this.undoSteps = this.undoSteps.filter((s) => s.clientOpId !== op.clientOpId);
+        this.redoSteps = this.redoSteps.filter((s) => s.clientOpId !== op.clientOpId);
+        this.countSteps();
       }
     }
     this.settle(answer);
@@ -377,14 +511,14 @@ export class NetworkStore {
   // ----------------------------------------------------------------------------------------
   // stale tables
 
-  /** Reads the table of every chance node whose table is stale, unless a read is in flight. */
+  /** Reads the table of every chance or utility node whose table is stale, unless a read is in flight. */
   private readStaleTables(): void {
     if (!this.confirmed || this.status !== 'ready') {
       return;
     }
     const inFlight = new Set(this.tableReads.values());
     for (const n of this.confirmed.nodes) {
-      if (n.type === 'chance' && n.table === null && !inFlight.has(n.name)) {
+      if ((n.type === 'chance' || n.type === 'utility') && n.table === null && !inFlight.has(n.name)) {
         const clientOpId = `table-${this.options.newId()}`;
         this.tableReads.set(clientOpId, n.name);
         this.sendOp({ clientOpId, action: 'get_cpt', args: { node: n.name }, baseVersion: this.confirmed.version });
@@ -412,6 +546,8 @@ export class NetworkStore {
   }
 
   private notify(): void {
+    // a step becomes ready once its edit is answered
+    this.countSteps();
     this.listeners.forEach((listener) => listener());
   }
 }

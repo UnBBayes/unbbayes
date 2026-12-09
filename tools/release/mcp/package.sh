@@ -32,7 +32,8 @@ OUT=${OUT:-"$ROOT/target/mcp-release"}
 #   jdk.localedata    number and date formats for the Portuguese locale (--include-locales en,pt);
 #                     java.base alone has only English
 # Charsets: the core reads UTF-8, ISO-8859-1 and windows-1252 (DneIO), all in java.base. Add a
-# module here only with the feature that needs it (jdk.httpserver comes with --http, #725).
+# module here only with the feature that needs it. jdk.httpserver (--http, #725) needs no entry:
+# HttpTransport imports com.sun.net.httpserver, so jdeps finds it.
 EXTRA_MODULES="jdk.localedata"
 
 die() {

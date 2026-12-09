@@ -264,6 +264,53 @@ public class AssistantTest {
 	}
 
 	/**
+	 * A text-only reply that ends by saying what it will do next goes back to the tools once
+	 * (#857): qwen3.5:9b stopped after "Now I'll add the next node, Bronchitis:".
+	 */
+	@Test
+	public void anAnnouncedStepGoesBackToTheTools() throws Exception {
+		model.text("Added node Asia. Now I'll add the next node, Bronchitis:")
+				.calls(null, "describe_network", "{}")
+				.text("Done: the network is in your window.");
+		assertEquals("Done: the network is in your window.", assistant.ask("Build a network with me.").getText());
+		assertEquals(3, model.requests.size());
+		JSONArray second = model.requests.get(1).json().getJSONArray("messages");
+		assertEquals(Assistant.PROMISE_NOTE, second.getJSONObject(second.length() - 1).getString("content"));
+		assertTrue("tools are still offered", model.requests.get(1).json().has("tools"));
+	}
+
+	/** Only once per message: a second promise is shown as it is. */
+	@Test
+	public void anAnnouncedStepIsSentBackOnlyOnce() throws Exception {
+		model.text("I'll set the evidence next.").text("Then I'll set the evidence.");
+		assertEquals("Then I'll set the evidence.", assistant.ask("Explain the result.").getText());
+		assertEquals(2, model.requests.size());
+	}
+
+	/** The replies qwen3.5:9b stopped on in the evaluation, and Portuguese forms, are promises. */
+	@Test
+	public void whatCountsAsAnAnnouncedStep() {
+		assertTrue(Assistant.announcesNextStep("Added node Asia (TB risk). Now I'll add the next node, Bronchitis:"));
+		assertTrue(Assistant.announcesNextStep("The network is already built. I'll set the evidence: Asia = yes. "
+				+ "Then I'll query T, and finally show which finding moved it most with evidence_impact."));
+		assertTrue(Assistant.announcesNextStep("First, let me get the prior of B, then the posterior given S=yes."));
+		assertTrue(Assistant.announcesNextStep("So I need to: 1. Add the node Cough 2. Add edges from B and L"));
+		assertTrue(Assistant.announcesNextStep("I\u2019ll add Cough now.")); // a curly apostrophe
+		assertTrue(Assistant.announcesNextStep("Agora vou adicionar o nó Tosse."));
+		assertTrue(Assistant.announcesNextStep("Os nós estão prontos. Em seguida:"));
+		assertFalse(Assistant.announcesNextStep(null));
+		assertFalse(Assistant.announcesNextStep("  "));
+		assertFalse(Assistant.announcesNextStep("Arrows point from cause to effect."));
+		assertFalse(Assistant.announcesNextStep("Done. P(T = yes) is now shown in your window."));
+		assertFalse(Assistant.announcesNextStep("Should I add Cough next?"));
+		assertFalse(Assistant.announcesNextStep("I added Cough. Let me know if you want the table filled in."));
+		assertFalse(Assistant.announcesNextStep("I'll need one number from you. Please tell me how likely Fever is "
+				+ "when Flu is yes:"));
+		assertFalse(Assistant.announcesNextStep("Pronto. Se quiser, vou preencher a tabela de Tosse."));
+		assertFalse(Assistant.announcesNextStep("A probabilidade agora é a que aparece na janela."));
+	}
+
+	/**
 	 * On an empty network, a long text answer with no tools is a network described, not built:
 	 * it goes back to the tools once (#719). A short reply is let through.
 	 */
@@ -399,8 +446,41 @@ public class AssistantTest {
 		assertTrue(prompt, prompt.contains("ask one plain question at a time"));
 		assertTrue(prompt, prompt.contains("3 or more parents"));
 		assertTrue(prompt, prompt.contains("set_cpt_noisy_or"));
-		assertTrue(prompt, prompt.contains("illustrative")); // example networks keep illustrative numbers
 		assertTrue(Assistant.EDIT_TOOLS.contains("set_cpt_noisy_or"));
+	}
+
+	/**
+	 * When building, the prompt asks for the table numbers with a suggestion run through
+	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers.
+	 */
+	@Test
+	public void promptSuggestsTableNumbersAndAsks() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("Call suggest_cpt for every table"));
+		assertTrue(prompt, prompt.contains("ask the user to accept them or give their own"));
+		assertFalse(prompt, prompt.contains("illustrative"));
+		assertTrue(Assistant.READ_TOOLS.contains("suggest_cpt"));
+	}
+
+	/**
+	 * A suggestion's numbers come from a tool, so a reply that repeats them isn't flagged or sent
+	 * back, and the network is unchanged until set_cpt (#919).
+	 */
+	@Test
+	public void suggestedNumbersAreToolOutputAndChangeNothing() throws Exception {
+		NetworkSession session = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("NewBN"),
+				new javax.swing.undo.UndoManager(), null);
+		registry.run(session, "add_node", new JSONObject().put("name", "Rain").put("states", new JSONArray().put("yes").put("no")));
+		FakeTransport m = new FakeTransport();
+		Assistant a = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), m),
+				new SessionWorkspace(session, registry), registry, null, Locale.ENGLISH, false);
+		m.calls(null, "suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}")
+				.text("I suggest 0.2 for rain. Shall I use it, or would you give me your own?");
+		Assistant.Turn turn = a.ask("Fill in Rain with me.");
+		assertTrue(turn.getUnsupportedNumbers().toString(), turn.getUnsupportedNumbers().isEmpty());
+		assertTrue(turn.getChanges().isEmpty());
+		assertEquals(2, m.requests.size()); // not sent back
+		assertTrue(session.hasDefaultTable((unbbayes.prs.bn.ProbabilisticNode) session.getNetwork().getNode("Rain")));
 	}
 
 	@Test

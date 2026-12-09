@@ -16,7 +16,8 @@ import org.springframework.web.socket.WebSocketSession;
 /**
  * One client's outbound queue, drained by its own (virtual) thread, so that no other thread
  * ever writes to the client's socket. A client that stops reading blocks only its own thread;
- * once more than {@code bufferSizeLimit} characters wait, or one write has taken longer than
+ * once more than {@code bufferSizeLimit} characters wait (not counting a joining client's state,
+ * which may be bigger on its own), or one write has taken longer than
  * {@code sendTimeLimitMillis}, the client is disconnected and catches up on reconnect.
  */
 final class Outbox {
@@ -44,6 +45,17 @@ final class Outbox {
 
 	/** Queues a message; never blocks. */
 	void send(String text) {
+		send(text, false);
+	}
+
+	/**
+	 * Queues a message; never blocks.
+	 *
+	 * @param outsideTheLimit true for the one message a join sends first, the network's state,
+	 *                        which may be bigger than the limit on its own: it is not counted,
+	 *                        so the limit bounds only the messages that follow it
+	 */
+	void send(String text, boolean outsideTheLimit) {
 		if (closed.get()) {
 			return;
 		}
@@ -52,7 +64,8 @@ final class Outbox {
 			close("a write took longer than the limit");
 			return;
 		}
-		if (queued.addAndGet(text.length()) > bufferSizeLimit) {
+		long counted = outsideTheLimit ? 0 : text.length();
+		if (queued.addAndGet(counted) > bufferSizeLimit) {
 			close("too many messages waiting");
 			return;
 		}
@@ -67,7 +80,7 @@ final class Outbox {
 					close("send failed: " + e);
 				} finally {
 					writingSince.set(0);
-					queued.addAndGet(-text.length());
+					queued.addAndGet(-counted);
 				}
 			});
 		} catch (RejectedExecutionException e) {

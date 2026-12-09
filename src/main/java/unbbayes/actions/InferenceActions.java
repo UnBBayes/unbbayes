@@ -32,10 +32,12 @@ public final class InferenceActions {
 	public static List<Action> all() {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new Compile());
+		ret.add(new JunctionTreeView());
 		ret.add(new SetEvidence());
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
 		ret.add(new EvidenceImpact());
+		ret.add(new QueryScenarios());
 		return ret;
 	}
 
@@ -116,7 +118,11 @@ public final class InferenceActions {
 					"Enters evidence (findings) that stays in this session for later queries: for each "
 							+ "node, a state that was observed (\"yes\"), a state ruled out ({\"not\": "
 							+ "\"yes\"}), or soft evidence ({\"likelihood\": [0.8, 0.2]}, one weight per "
-							+ "state). Replaces earlier evidence on the same nodes. Refuses evidence that is "
+							+ "state), or a conditional likelihood that depends on other nodes ({\"conditional\": "
+							+ "[{\"given\": {\"Disease\": \"yes\"}, \"weights\": [0.9, 0.1]}, {\"given\": "
+							+ "{\"Disease\": \"no\"}, \"weights\": [0.2, 0.8]}]}: one row per combination of the "
+							+ "given nodes' states, which must share a clique with the node). Replaces earlier "
+							+ "evidence on the same nodes. Refuses evidence that is "
 							+ "impossible in the network.",
 					Schema.object().required("evidence", Schema.anyObject(
 							"Node name to finding, e.g. {\"Test\": \"positive\", \"Age\": {\"not\": \"young\"}}")),

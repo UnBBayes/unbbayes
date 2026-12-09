@@ -1,0 +1,314 @@
+// The home page (issue #904, slice 8 of the web editor plan): start a new network, open or drop
+// a file, open an example, or find a network on the server again without its URL.
+
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+
+import {
+  IMPORT_EXTENSIONS,
+  ServiceError,
+  createNetwork,
+  editorUrl,
+  fetchInfo,
+  importNetwork,
+  importWarnings,
+  listNetworks,
+  type ListedNetwork,
+  type ServiceInfo,
+} from '../api';
+import type { Messages } from '../i18n';
+import { VersionLabel } from '../shell/Versions';
+import { Icon } from '../shell/Icon';
+import { TopBar } from '../shell/Shell';
+import logo from '../assets/unbbayes-logo.png';
+import { EXAMPLES, type Example } from './examples';
+import './home.css';
+
+/** What the page is doing with a new network or a file. */
+type Work =
+  | { kind: 'idle' }
+  | { kind: 'busy' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'warned'; networkId: string; fileName: string; warnings: string[] };
+
+export interface HomeProps {
+  messages: Messages;
+  fetcher: typeof fetch;
+  open: (networkId: string) => void;
+}
+
+export function Home({ messages, fetcher, open }: HomeProps) {
+  const [work, setWork] = useState<Work>({ kind: 'idle' });
+  const [dropping, setDropping] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const explain = (error: unknown): string => {
+    if (error instanceof ServiceError) {
+      if (error.status === 413) {
+        return messages.fileTooLarge;
+      }
+      return messages.serviceRefused(error.message, error.hint);
+    }
+    return messages.unreachable;
+  };
+
+  const startNew = async () => {
+    setWork({ kind: 'busy' });
+    try {
+      open((await createNetwork(messages.newNetworkName, fetcher)).id);
+    } catch (error) {
+      setWork({ kind: 'failed', message: explain(error) });
+    }
+  };
+
+  const openFile = async (file: File) => {
+    if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
+      return;
+    }
+    setWork({ kind: 'busy' });
+    try {
+      const network = await importNetwork(file, fetcher);
+      const warnings = importWarnings(network);
+      if (warnings.length === 0) {
+        open(network.id);
+      } else {
+        setWork({ kind: 'warned', networkId: network.id, fileName: file.name, warnings });
+      }
+    } catch (error) {
+      setWork({ kind: 'failed', message: explain(error) });
+    }
+  };
+
+  const openExample = async (example: Example) => {
+    setWork({ kind: 'busy' });
+    let text: string;
+    try {
+      text = await example.load();
+    } catch {
+      setWork({ kind: 'failed', message: messages.unreachable });
+      return;
+    }
+    await openFile(new File([text], example.fileName, { type: 'text/plain' }));
+  };
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDropping(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file && work.kind !== 'busy') {
+      void openFile(file);
+    }
+  };
+
+  const busy = work.kind === 'busy';
+  return (
+    <div
+      className={`home-page${dropping ? ' dropping' : ''}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) {
+          setDropping(false);
+        }
+      }}
+      onDrop={onDrop}
+    >
+      <TopBar messages={messages} title={messages.title} />
+      <main className="home">
+        <div className="home-hero">
+          <img className="home-logo" src={logo} alt="UnBBayes" width={112} height={112} />
+          <div>
+            <h2 className="home-heading">{messages.homeHeading}</h2>
+            <p className="home-lead">{messages.homeLead}</p>
+          </div>
+        </div>
+        <ServiceStatus messages={messages} fetcher={fetcher} />
+
+        <div className="home-cards">
+          <div className="home-card">
+            <span className="home-card-icon" aria-hidden="true">
+              <Icon name="file-plus" size={18} />
+            </span>
+            <div>
+              <button type="button" className="home-card-action" onClick={() => void startNew()} disabled={busy}>
+                {messages.newNetwork}
+              </button>
+              <p>{messages.newNetworkHint}</p>
+            </div>
+          </div>
+          <div className="home-card">
+            <span className="home-card-icon" aria-hidden="true">
+              <Icon name="folder-open" size={18} />
+            </span>
+            <div>
+              <button type="button" className="home-card-action" onClick={() => picker.current?.click()} disabled={busy}>
+                {messages.openFile}
+              </button>
+              <p>{messages.openFileFormats}</p>
+            </div>
+            <input
+              ref={picker}
+              type="file"
+              hidden
+              accept={IMPORT_EXTENSIONS.join(',')}
+              aria-label={messages.openFile}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // so that choosing the same file again fires a change
+                event.target.value = '';
+                if (file) {
+                  void openFile(file);
+                }
+              }}
+            />
+          </div>
+          <div className="home-card home-drop" aria-hidden="true">
+            <span className="home-card-icon">
+              <Icon name="save" size={18} />
+            </span>
+            <div>
+              <strong>{messages.dropFile}</strong>
+              <p>{messages.dropFileHint}</p>
+            </div>
+          </div>
+        </div>
+        <p className="home-hint">{messages.openFileHint}</p>
+
+        {busy && <p aria-live="polite">{messages.working}</p>}
+        {work.kind === 'failed' && (
+          <p role="alert" className="home-problem">
+            {work.message}
+          </p>
+        )}
+        {work.kind === 'warned' && (
+          <section aria-label={messages.importWarnings(work.fileName)} className="home-warnings">
+            <p>{messages.importWarnings(work.fileName)}</p>
+            <ul>
+              {work.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => open(work.networkId)}>
+              {messages.openNetwork}
+            </button>
+          </section>
+        )}
+
+        <section aria-labelledby="home-examples">
+          <h2 id="home-examples" className="home-section">
+            <Icon name="layers-2" />
+            {messages.examplesHeading}
+          </h2>
+          <ul className="home-examples">
+            {EXAMPLES.map((example) => {
+              const text = messages.example(example.id);
+              return (
+                <li key={example.id} className="home-example">
+                  <Preview id={example.id} />
+                  <button type="button" className="home-card-action" disabled={busy} onClick={() => void openExample(example)}>
+                    {text.title}
+                  </button>
+                  <p>
+                    {messages.nodeCount(example.nodes)} · {text.about}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <Networks messages={messages} fetcher={fetcher} />
+      </main>
+    </div>
+  );
+}
+
+/** A small drawing of an example's shape; only decoration. */
+function Preview({ id }: { id: Example['id'] }) {
+  const shapes: Record<Example['id'], { nodes: [number, number][]; edges: [number, number][] }> = {
+    asia: { nodes: [[30, 20], [110, 20], [70, 52], [150, 52], [110, 84]], edges: [[0, 2], [1, 2], [1, 3], [2, 4], [3, 4]] },
+    sprinkler: { nodes: [[90, 18], [50, 50], [130, 50], [90, 84]], edges: [[0, 1], [0, 2], [1, 3], [2, 3]] },
+    oil: { nodes: [[40, 22], [120, 22], [80, 54], [40, 86], [120, 86]], edges: [[0, 2], [1, 2], [2, 4], [1, 4], [3, 4]] },
+    alarm: { nodes: [[20, 20], [70, 20], [120, 20], [160, 20], [45, 52], [95, 52], [145, 52], [70, 84], [120, 84]], edges: [[0, 4], [1, 4], [1, 5], [2, 5], [3, 6], [4, 7], [5, 7], [5, 8], [6, 8]] },
+  };
+  const { nodes, edges } = shapes[id];
+  return (
+    <svg className="home-preview" viewBox="0 0 180 104" aria-hidden="true">
+      {edges.map(([a, b], i) => (
+        <line key={i} x1={nodes[a][0]} y1={nodes[a][1]} x2={nodes[b][0]} y2={nodes[b][1]} />
+      ))}
+      {nodes.map(([x, y], i) => (
+        <rect key={i} x={x - 14} y={y - 7} width={28} height={14} rx={4} />
+      ))}
+    </svg>
+  );
+}
+
+type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[] } | { kind: 'failed' };
+
+/** The networks on the server, the latest change first, each a link to its editor. */
+function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+  const [listing, setListing] = useState<Listing>({ kind: 'loading' });
+  useEffect(() => {
+    let current = true;
+    listNetworks(fetcher)
+      .then((networks) => current && setListing({ kind: 'loaded', networks }))
+      .catch(() => current && setListing({ kind: 'failed' }));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
+
+  return (
+    <section aria-labelledby="home-networks">
+      <h2 id="home-networks" className="home-section">
+        <Icon name="folder" />
+        {messages.networksHeading}
+      </h2>
+      {listing.kind === 'failed' && <p className="home-note">{messages.networksUnavailable}</p>}
+      {listing.kind === 'loaded' && listing.networks.length === 0 && <p className="home-note">{messages.networksEmpty}</p>}
+      {listing.kind === 'loaded' && listing.networks.length > 0 && (
+        <ul className="home-networks">
+          {listing.networks.map((n) => (
+            <li key={n.id}>
+              <a href={editorUrl(n.id)}>
+                <span className="home-network-name">{n.name || messages.untitled}</span>
+                <span className="home-network-edits">{messages.editCount(n.version)}</span>
+                <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
+                  {messages.changedAgo(n.lastChange)}
+                </time>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
+
+function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+  const [status, setStatus] = useState<Status>({ kind: 'checking' });
+
+  useEffect(() => {
+    let current = true;
+    fetchInfo(fetcher)
+      .then((info) => current && setStatus({ kind: 'connected', info }))
+      .catch(() => current && setStatus({ kind: 'unreachable' }));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
+
+  return (
+    <p role="status" className={`home-status ${status.kind}`}>
+      {status.kind === 'checking' && messages.checking}
+      {status.kind === 'connected' && messages.connected(status.info.actions.length)}
+      {status.kind === 'connected' && <VersionLabel info={status.info} messages={messages} />}
+      {status.kind === 'unreachable' && messages.unreachable}
+    </p>
+  );
+}

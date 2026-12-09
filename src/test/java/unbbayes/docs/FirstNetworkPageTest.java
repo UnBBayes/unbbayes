@@ -41,7 +41,7 @@ public class FirstNetworkPageTest {
 	/** The example the page opens, relative to the project folder. */
 	private static final String ASIA = "examples/bn/net/asia.net";
 
-	/** One line of the text-mode output, e.g. {@code T=0.092410885,0.9075891}. */
+	/** One line of the text-mode output, e.g. {@code T=0.092410885,0.9075892}. */
 	private static final Pattern OUTPUT = Pattern.compile("([A-Z])=([0-9.E-]+),([0-9.E-]+)");
 
 	/** @return the pages this test checks: the English page and its Portuguese version */

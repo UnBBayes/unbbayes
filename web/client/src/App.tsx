@@ -1,33 +1,29 @@
-import { useEffect, useState } from 'react';
-
-import { fetchInfo, type ServiceInfo } from './api';
+import { editorUrl } from './api';
+import { Editor } from './Editor';
+import { Home } from './home/Home';
 import type { Messages } from './i18n';
 
-type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
+export interface AppProps {
+  messages: Messages;
+  fetcher?: typeof fetch;
+  /** The network to edit (the page's ?network= parameter); without one the page shows the service's status. */
+  networkId?: string | null;
+  author?: string;
+  /** Opens the editor for a network; by default it goes to ?network=<id>. */
+  open?: (networkId: string) => void;
+}
 
-/** The editor's shell. For now it shows whether the service answers; the canvas comes with slice 4. */
-export function App({ messages, fetcher = fetch }: { messages: Messages; fetcher?: typeof fetch }) {
-  const [status, setStatus] = useState<Status>({ kind: 'checking' });
+function goTo(networkId: string) {
+  location.assign(editorUrl(networkId));
+}
 
-  useEffect(() => {
-    let current = true;
-    fetchInfo(fetcher)
-      .then((info) => current && setStatus({ kind: 'connected', info }))
-      .catch(() => current && setStatus({ kind: 'unreachable' }));
-    return () => {
-      current = false;
-    };
-  }, [fetcher]);
-
-  return (
-    <main>
-      <h1>{messages.title}</h1>
-      <p>{messages.subtitle}</p>
-      <p role="status">
-        {status.kind === 'checking' && messages.checking}
-        {status.kind === 'connected' && messages.connected(status.info.actions.length)}
-        {status.kind === 'unreachable' && messages.unreachable}
-      </p>
-    </main>
-  );
+/**
+ * The editor's shell. With a network it shows the canvas; without one, the home page (#904):
+ * new network, open or drop a file, examples, and the networks on the server.
+ */
+export function App({ messages, fetcher = fetch, networkId, author = 'web', open = goTo }: AppProps) {
+  if (networkId) {
+    return <Editor networkId={networkId} author={author} messages={messages} />;
+  }
+  return <Home messages={messages} fetcher={fetcher} open={open} />;
 }
