@@ -6,6 +6,10 @@ export interface ServiceInfo {
   service: string;
   actions: string[];
   staticBuffersOff: boolean;
+  /** The web service's version (absent from servers older than #980). */
+  version?: string;
+  /** The UnBBayes core's version (absent from servers older than #980). */
+  coreVersion?: string;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {

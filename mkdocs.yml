@@ -137,7 +137,9 @@ nav:
           - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
+          - Aviso de segurança: pt/seguranca-xmlbif.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
@@ -236,14 +238,20 @@ nav:
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
           - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+          - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
+      - Strategy notes:
+          - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
       - project/index.md
       - What's new: project/whats-new.md
+      - "Why your numbers changed": project/why-your-numbers-changed.md
+      - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
       - SVN history: project/svn-history.md
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
+      - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md

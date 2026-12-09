@@ -35,7 +35,8 @@ There is no login yet (design D10). Both ways of running it must listen on local
   checks that they agree.
   - On `main` it is `<next>-SNAPSHOT` (client: `<next>-dev`).
   - The release commit drops the suffix.
-- The jar records the core version it was built against, and the About box shows both numbers.
+- The jar records the core version it was built against, and `GET /api/info` returns both
+  numbers (`version`, `coreVersion`). Showing them in the editor is #990.
 
 ## Changelog
 
@@ -47,10 +48,11 @@ Changes that only touch tests, CI or docs are not listed.
 ## The workflow
 
 `.github/workflows/web-release.yml` starts when a tag matching `web-v*` is pushed. It can also be run
-by hand (`workflow_dispatch`) with `dry_run`, which builds everything and keeps the files as workflow
-artifacts without making a release. It runs these steps:
+by hand (`workflow_dispatch`), and a manual run is always a dry run, even on a tag: it builds
+everything and keeps the files as workflow artifacts, with no image push and no release. It runs these steps:
 
-1. Checks that the tag matches the versions in the pom and package.json.
+1. Checks that the tagged commit is on `main` and that the tag matches the versions in the pom and
+   package.json. Release builds use no caches.
 2. Builds the core, then the jar with `-Pclient`, and runs the server, client and end-to-end tests
    (#959).
 3. Builds the image and smoke-tests it with `docker compose up`:

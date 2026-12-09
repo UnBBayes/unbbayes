@@ -8,6 +8,8 @@ export interface Messages {
   subtitle: string;
   checking: string;
   connected: (actions: number) => string;
+  /** The build, for bug reports (#990): the web service's and the core's versions. */
+  versions: (web: string, core: string) => string;
   unreachable: string;
   /** The canvas (#795). */
   canvasLabel: string;
@@ -63,6 +65,25 @@ export interface Messages {
   statesInvalid: string;
   statesDuplicate: string;
   statesResetTable: string;
+  /** Explanation nodes (#970). */
+  explanationHeading: string;
+  explanationToggle: string;
+  explanationText: string;
+  explanationPhrases: string;
+  explanationNoPhrases: string;
+  explanationAddPhrase: string;
+  explanationEvidenceNode: string;
+  explanationType: string;
+  explanationRemovePhrase: (node: string) => string;
+  explanationPhraseText: (node: string) => string;
+  explanationDuplicate: (node: string) => string;
+  explanationSave: string;
+  /** The hierarchy of folders (#969). */
+  folderLabel: string;
+  folderTopLevel: string;
+  folderMove: string;
+  folderTaken: (name: string) => string;
+  evidenceTypeName: (type: string) => string;
   tableHeading: string;
   /** Influence diagrams (#908). */
   utilityTableHeading: string;
@@ -164,6 +185,10 @@ export interface Messages {
   exportSvg: string;
   exportPng: string;
   imageFailed: (error: string) => string;
+  /** Printing (#958). */
+  printNetwork: string;
+  printTable: string;
+  printFailed: (error: string) => string;
   cutStep: string;
   pasteStep: string;
   pasteTooLarge: string;
@@ -197,6 +222,25 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  scenariosTab: string;
+  scenariosHint: string;
+  scenariosLoad: string;
+  scenariosLoaded: (file: string, rows: number) => string;
+  scenariosTargets: string;
+  scenariosRun: string;
+  scenariosDownload: string;
+  scenariosImpossible: string;
+  scenariosNoRows: string;
+  scenariosUnknownColumn: (column: string) => string;
+  scenariosUnknownState: (row: number, node: string, value: string) => string;
+  scenariosMoreProblems: (n: number) => string;
+  scenariosTooMany: (rows: number, max: number) => string;
+  scenariosFileTooLarge: (megabytes: number) => string;
+  scenariosTooBig: string;
+  evidenceLoad: string;
+  evidenceSave: string;
+  evidenceLoaded: (n: number, skipped: string[], more?: number) => string;
+  evidenceSaved: (skipped: string[]) => string;
   treeTab: string;
   treeHint: string;
   treeRun: string;
@@ -373,6 +417,7 @@ const messages: Record<Locale, Messages> = {
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
     connected: (actions: number) => `Connected to the service: ${actions} actions available.`,
+    versions: (web, core) => `UnBBayes Web ${web} · core ${core}`,
     unreachable: 'The service cannot be reached. Start it with mvn spring-boot:run in web/server.',
     canvasLabel: 'Network canvas',
     canvasHint: 'Double-click to add a node. Drag from the bottom of a node to another to add an arc. Select and press Delete to remove.',
@@ -421,6 +466,24 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
     statesDuplicate: 'Each state needs a different name.',
     statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    explanationHeading: 'Explanation',
+    explanationToggle: 'Explanation node',
+    explanationText: 'Explanation text',
+    explanationPhrases: 'Phrases',
+    explanationNoPhrases: 'No phrases yet. A phrase says what evidence on another node means for this one.',
+    explanationAddPhrase: 'Add phrase',
+    explanationEvidenceNode: 'Evidence node',
+    explanationType: 'Evidence type',
+    explanationRemovePhrase: (node: string) => `Remove the phrase for ${node}`,
+    explanationPhraseText: (node: string) => `Phrase for ${node}`,
+    explanationDuplicate: (node: string) => `Two phrases name ${node}; keep one.`,
+    explanationSave: 'Save explanation',
+    folderLabel: 'Folder',
+    folderTopLevel: 'Top level (type Folder / Subfolder to make one)',
+    folderMove: 'Move to folder',
+    folderTaken: (name: string) => `"${name}" is a node's name or description; pick another folder name.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Trigger', necessary: 'Necessary', complementary: 'Complementary', exclusive: 'Exclusive', na: 'Not applicable' })[type] ?? type,
     tableHeading: 'Probability table',
     utilityTableHeading: 'Utility table',
     decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
@@ -515,6 +578,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Export image (.svg)',
     exportPng: 'Export image (.png)',
     imageFailed: (error: string) => `The image could not be made: ${error}`,
+    printNetwork: 'Print network…',
+    printTable: 'Print table…',
+    printFailed: (error: string) => `The network could not be printed: ${error}`,
     cutStep: 'Cut',
     pasteStep: 'Paste',
     pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
@@ -547,6 +613,26 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    scenariosTab: 'Scenarios',
+    scenariosHint: 'Load a CSV of cases (a header of node names, one state per cell, ? for unknown; tab, comma or semicolon separated). Each row runs on its own, without the evidence on the network.',
+    scenariosLoad: 'Load CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'scenario' : 'scenarios'}`,
+    scenariosTargets: 'Show the probabilities of',
+    scenariosRun: 'Run scenarios',
+    scenariosDownload: 'Download results',
+    scenariosImpossible: 'impossible',
+    scenariosNoRows: 'The file needs a header row and at least one scenario.',
+    scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    scenariosTooMany: (rows: number, max: number) => `The file has ${rows.toLocaleString('en-US')} scenarios; at most ${max.toLocaleString('en-US')} run at once. Split it into smaller files.`,
+    scenariosFileTooLarge: (megabytes: number) => `The file is larger than ${megabytes} MB, so it was not read.`,
+    scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
+    evidenceLoad: 'Load evidence…',
+    evidenceSave: 'Save evidence',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}${more > 0 ? ` …and ${more} more` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
     treeTab: 'Junction tree',
     treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
     treeRun: 'Compile and show',
@@ -712,6 +798,7 @@ const messages: Record<Locale, Messages> = {
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
     connected: (actions: number) => `Conectado ao serviço: ${actions} ações disponíveis.`,
+    versions: (web, core) => `UnBBayes Web ${web} · núcleo ${core}`,
     unreachable: 'Não foi possível acessar o serviço. Inicie-o com mvn spring-boot:run em web/server.',
     canvasLabel: 'Área de edição da rede',
     canvasHint: 'Clique duas vezes para adicionar um nó. Arraste da parte de baixo de um nó até outro para adicionar um arco. Selecione e pressione Delete para remover.',
@@ -760,6 +847,24 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
     statesDuplicate: 'Cada estado precisa de um nome diferente.',
     statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    explanationHeading: 'Explicação',
+    explanationToggle: 'Nó de explicação',
+    explanationText: 'Texto da explicação',
+    explanationPhrases: 'Frases',
+    explanationNoPhrases: 'Nenhuma frase ainda. Uma frase diz o que a evidência em outro nó significa para este.',
+    explanationAddPhrase: 'Adicionar frase',
+    explanationEvidenceNode: 'Nó de evidência',
+    explanationType: 'Tipo de evidência',
+    explanationRemovePhrase: (node: string) => `Remover a frase de ${node}`,
+    explanationPhraseText: (node: string) => `Frase de ${node}`,
+    explanationDuplicate: (node: string) => `Duas frases citam ${node}; mantenha uma.`,
+    explanationSave: 'Salvar explicação',
+    folderLabel: 'Pasta',
+    folderTopLevel: 'Nível principal (digite Pasta / Subpasta para criar uma)',
+    folderMove: 'Mover para a pasta',
+    folderTaken: (name: string) => `"${name}" é o nome ou a descrição de um nó; escolha outro nome de pasta.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Gatilho', necessary: 'Necessária', complementary: 'Complementar', exclusive: 'Exclusiva', na: 'Não se aplica' })[type] ?? type,
     tableHeading: 'Tabela de probabilidades',
     utilityTableHeading: 'Tabela de utilidades',
     decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
@@ -854,6 +959,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Exportar imagem (.svg)',
     exportPng: 'Exportar imagem (.png)',
     imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
+    printNetwork: 'Imprimir rede…',
+    printTable: 'Imprimir tabela…',
+    printFailed: (error: string) => `Não foi possível imprimir a rede: ${error}`,
     cutStep: 'Recortar',
     pasteStep: 'Colar',
     pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
@@ -886,6 +994,26 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    scenariosTab: 'Cenários',
+    scenariosHint: 'Carregue um CSV de casos (cabeçalho com os nomes dos nós, um estado por célula, ? para desconhecido; separado por tabulação, vírgula ou ponto e vírgula). Cada linha roda sozinha, sem a evidência da rede.',
+    scenariosLoad: 'Carregar CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'cenário' : 'cenários'}`,
+    scenariosTargets: 'Mostrar as probabilidades de',
+    scenariosRun: 'Rodar cenários',
+    scenariosDownload: 'Baixar resultados',
+    scenariosImpossible: 'impossível',
+    scenariosNoRows: 'O arquivo precisa de uma linha de cabeçalho e de pelo menos um cenário.',
+    scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    scenariosTooMany: (rows: number, max: number) => `O arquivo tem ${rows.toLocaleString('pt-BR')} cenários; no máximo ${max.toLocaleString('pt-BR')} rodam de uma vez. Divida-o em arquivos menores.`,
+    scenariosFileTooLarge: (megabytes: number) => `O arquivo tem mais de ${megabytes} MB, então não foi lido.`,
+    scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
+    evidenceLoad: 'Carregar evidências…',
+    evidenceSave: 'Salvar evidências',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}${more > 0 ? ` …e mais ${more}` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
     treeTab: 'Árvore de junção',
     treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
     treeRun: 'Compilar e mostrar',

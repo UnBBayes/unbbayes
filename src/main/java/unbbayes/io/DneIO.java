@@ -414,8 +414,11 @@ public class DneIO implements BaseIO {
 	* @throws IOException EOF not found
 	*/
 	protected void readTillEOL(StreamTokenizer tokenizer) throws IOException {
-		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL) {
-		};
+		// Stop at the end of the stream too (#846): TT_EOF repeats forever, so waiting for TT_EOL
+		// alone would hang on a file cut inside a comment line.
+		int type;
+		while ((type = tokenizer.nextToken()) != StreamTokenizer.TT_EOL && type != StreamTokenizer.TT_EOF) {
+		}
 		tokenizer.pushBack();
 	}
 

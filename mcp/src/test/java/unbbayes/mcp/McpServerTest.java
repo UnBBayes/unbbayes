@@ -2,6 +2,7 @@ package unbbayes.mcp;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -14,6 +15,9 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
+
+import unbbayes.actions.Action;
+import unbbayes.actions.ActionRegistry;
 
 /** The JSON-RPC 2.0 / MCP message handling, in process. */
 public class McpServerTest {
@@ -59,7 +63,9 @@ public class McpServerTest {
 	public void testToolsList() {
 		JSONArray tools = ((JSONObject) server.handleLine(request(1, "tools/list", null).toString()))
 				.getJSONObject("result").getJSONArray("tools");
+		ActionRegistry registry = ActionRegistry.standard();
 		List<String> names = new ArrayList<String>();
+		List<String> readOnlyNames = new ArrayList<String>();
 		for (int i = 0; i < tools.length(); i++) {
 			JSONObject tool = tools.getJSONObject(i);
 			String name = tool.getString("name");
@@ -68,12 +74,20 @@ public class McpServerTest {
 			assertEquals("object", schema.getString("type"));
 			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network");
 			assertEquals(name, !starter, schema.getJSONObject("properties").has("network"));
-			assertEquals(name, name.equals("query") || name.equals("describe_network") || name.equals("get_cpt")
-					|| name.equals("compile") || name.equals("d_separated") || name.equals("expected_utilities")
-					|| name.equals("check_network") || name.equals("evidence_impact")
-					|| name.equals("suggest_cpt") || name.equals("junction_tree") || name.equals("evaluate"),
-					tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
+			// the hint comes from the action's own flag, not a hard-coded list that every new
+			// read-only action would break (#1017)
+			Action action = registry.get(name);
+			assertNotNull(name, action);
+			assertEquals(name, action.isReadOnly(), tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
+			if (action.isReadOnly()) {
+				readOnlyNames.add(name);
+			}
 		}
+		// guard against the derivation passing vacuously: some tools read, the editing ones do not
+		assertTrue(readOnlyNames.toString(), readOnlyNames.containsAll(java.util.Arrays.asList("query", "get_cpt",
+				"describe_network", "expected_utilities")));
+		assertFalse(readOnlyNames.toString(), readOnlyNames.contains("set_cpt") || readOnlyNames.contains("add_node")
+				|| readOnlyNames.contains("save_network"));
 		assertTrue(names.toString(), names.containsAll(java.util.Arrays.asList("open_network", "query", "get_cpt",
 				"expected_utilities", "d_separated", "new_network", "add_node", "add_edge", "set_cpt", "save_network",
 				"batch", "create_network", "check_network", "set_cpt_from_counts")));

@@ -12,8 +12,12 @@ later.)
 
 ## 1. Get it
 
-**Download (no Maven).** Each release on the
-[releases page](https://github.com/UnBBayes/unbbayes/releases) has these zips (issue #739):
+**Download (no Maven).** Releases from `mcp-1.0.0` on have these zips on the
+[releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
+
+> **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
+> attached to a release yet (the first is planned with `mcp-1.0.0`). Until then, build from the
+> source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
 
 | File | For | Needs Java? |
 |---|---|---|
@@ -298,7 +302,11 @@ limits and protocol details.
   `Authorization: Bearer <token>`.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
-- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
+- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
+  which applies to every tool call.
+- **`busy`.** An earlier call timed out and its inference is still running in the background; the
+  server refuses every call until it ends, because two inferences at once could corrupt each
+  other. Retry later, or restart the server.
 
 ## Making the downloads
 
@@ -330,7 +338,9 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts. Releases attach the zips by hand, from the Mac.
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+`extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
+them by hand, from the Mac.
 
 **MCP registry.** Not listed yet. For a server like this one the
 [MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`

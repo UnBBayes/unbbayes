@@ -86,6 +86,15 @@ Clique no nome de um nó para abrir o inspetor à direita.
   colunas**): uma linha de cabeçalho por pai, uma coluna por combinação de estados dos pais. Cada coluna
   deve somar 1. **Uniforme**, **Normalizar tabela** e **Zeros → uniforme** funcionam como no desktop.
   **Aplicar tabela** envia a tabela; **Desfazer** volta à tabela da rede.
+- **Pasta** (nós de probabilidade): a pasta da hierarquia do desktop em que o nó está. Escolha uma, ou
+  digite um caminho novo como `Paciente / Corpo`, e use **Mover para a pasta**; deixe vazio para o nível
+  principal. Uma pasta sem nenhum nó desaparece. O painel de evidências agrupa os nós por pasta (um
+  filtro os lista sem pastas), e os arquivos `.net` guardam as pastas.
+- **Explicação** (nós de probabilidade): marque **Nó de explicação** para torná-lo um nó de explicação,
+  como nas propriedades de explicação do desktop. Escreva o **Texto da explicação** e use **Adicionar
+  frase** para cada outro nó de probabilidade cuja evidência importa: escolha o nó, o tipo de evidência
+  (**Gatilho**, **Necessária**, **Complementar**, **Exclusiva** ou **Não se aplica**) e a frase. **Salvar
+  explicação** envia; o cartão passa à cor de explicação. Texto e frases ficam nos arquivos `.net`.
 
 ## Diagramas de influência
 
@@ -117,12 +126,33 @@ Os nós de que um resultado trata ficam destacados no canvas.
 
 ![A aba de impacto das evidências](../assets/user-guide/web-pt/analysis.png)
 
+## Mais ferramentas para evidências e nós
+
+- **Arquivos de evidência.** Na aba **Evidências**, **Salvar evidências** grava os achados em um arquivo e
+  **Carregar evidências…** lê um de volta. Só estados observados cabem em um arquivo de evidência; o diálogo diz o
+  que ficou de fora. **Ordem** lista os nós pela posição no grafo, em ordem alfabética, evidências primeiro ou na
+  ordem do arquivo.
+- **Verossimilhança condicional…** (no menu de um nó em Buscar ou no inspetor) dá evidência que depende de
+  outros nós: escolha os nós de que ela depende e um peso para cada estado em cada combinação dos estados deles.
+  Esses nós precisam compartilhar uma clique com o nó, como os pais dele.
+- **Evidência suave pela regra de Jeffrey.** No diálogo de evidência suave, escolha o *Tipo de evidência suave* e
+  dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências.
+- **Abas de análise.** *Árvore de junção* compila a rede e mostra suas cliques e o log de compilação (clique em
+  uma clique para destacar seus nós). *Cenários* carrega um CSV de casos, roda cada linha separadamente e deixa
+  baixar as probabilidades em CSV. *Avaliação* é o Avaliar rede do desktop: quão bem observar alguns nós
+  identifica o estado verdadeiro de um alvo (PCC, informação mútua e custo), exata ou por amostragem.
+- **Pastas, cores e explicações dos nós.** O inspetor tem **Pasta** (digite `Pasta / Subpasta` para criar uma),
+  **Cor do nó** e a chave **Nó de explicação** com o texto e as frases, como no desktop. **Organizar** alinha ou
+  distribui dois ou mais nós selecionados em um só passo de desfazer.
+- A barra inferior do editor mostra as versões do serviço web e do núcleo com que foi compilado: inclua-as em um
+  relato de erro.
+
 ## Copiar, colar, exportar e imprimir
 
 - ⌘C / Ctrl+C, ⌘X / Ctrl+X e ⌘V / Ctrl+V copiam, recortam e colam os nós selecionados com os arcos
   entre eles e suas tabelas. Os nós colados ganham nomes novos (por exemplo `S_copy`).
-- **Exportar** baixa a rede como `.net` ou XMLBIF `.xml` (sem as evidências), ou a imagem da rede como SVG
-  ou PNG.
+- **Exportar** baixa a rede como `.net`, `.net.gz`, XMLBIF `.xml` ou Netica `.dne` (sem as evidências), ou a
+  imagem da rede como SVG ou PNG. A importação lê os mesmos formatos.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 

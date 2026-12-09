@@ -23729,6 +23729,28 @@ public class MarkovEngineTest extends TestCase {
 	 * This method does the same test of {@link #testCliqueStability()}, but for a single transaction
 	 */
 	public final void testCliqueStabilitySingleTransaction() {
+		// a seeded generator, so a failure can be replayed with -Dmarkovengine.test.seed=<seed> (#824)
+		runCliqueStabilitySingleTransaction(Long.getLong("markovengine.test.seed", System.nanoTime()));
+	}
+	
+	/**
+	 * {@link #testCliqueStabilitySingleTransaction()} with a seed that draws 2 states for question 2 and
+	 * 7, 5 and 7 states for questions 3, 4 and 9. Their clique then has 490 cells, so the trade on
+	 * P(2 | 3=0) changed no single cell by more than the engine's 0.001 error margin, no history was
+	 * stored for that clique, and {@link MarkovEngineImpl#getQuestionHistory(Long, List, List)}
+	 * returned nothing (issue #824, about 1 run in 150 with random seeds).
+	 */
+	public final void testCliqueStabilitySingleTransactionWithALargeClique() {
+		runCliqueStabilitySingleTransaction(366093659911000L);
+	}
+	
+	/**
+	 * The body of {@link #testCliqueStabilitySingleTransaction()}.
+	 * @param seed : seed of the random numbers of states and of the traded state
+	 */
+	private void runCliqueStabilitySingleTransaction(long seed) {
+		Random random = new Random(seed);
+		System.out.println("[testCliqueStabilitySingleTransaction] Random seed = " + seed);
 		// backup config
 		boolean isToAddArcsOnlyToProbabilisticNetwork = engine.isToAddArcsOnlyToProbabilisticNetwork();
 		boolean isToAddArcsWithoutReboot = engine.isToAddArcsWithoutReboot();
@@ -23752,8 +23774,8 @@ public class MarkovEngineTest extends TestCase {
 		// Very simple case: 1 -> 0 <- 2
 		engine.addQuestion(transactionKey, new Date(), 1L, 3, null);		// node 1 will have only 3 states, because it will be used in trades
 		// other nodes will have from 2 to 7 states
-		engine.addQuestion(transactionKey, new Date(), 0L, 2+(int)Math.round(Math.random()*5), null);		
-		int numStatesOfQuestion2 = 2+(int)Math.round(Math.random()*5);	// store how many states question 2 has, because it will be used in trades
+		engine.addQuestion(transactionKey, new Date(), 0L, 2+(int)Math.round(random.nextDouble()*5), null);		
+		int numStatesOfQuestion2 = 2+(int)Math.round(random.nextDouble()*5);	// store how many states question 2 has, because it will be used in trades
 		engine.addQuestion(transactionKey, new Date(), 2L, numStatesOfQuestion2, null);		
 		engine.addQuestionAssumption(transactionKey, new Date(), 0L , Collections.singletonList(1L), null);
 		engine.addQuestionAssumption(transactionKey, new Date(), 0L , Collections.singletonList(2L), null);
@@ -23764,12 +23786,12 @@ public class MarkovEngineTest extends TestCase {
 		assertTrue( engine.addTrade( transactionKey, new Date(), 
 				"User 666 trades P(1|2) = [.7,.1,.2]", 666L, 1L, 
 				newValues, Collections.singletonList(2L), 
-				Collections.singletonList((int)(numStatesOfQuestion2*Math.random())), false).isEmpty() );
+				Collections.singletonList((int)(numStatesOfQuestion2*random.nextDouble())), false).isEmpty() );
 		
 		// change structure to: 1 -> 0 <- 2 <- [3,4]	9
-		engine.addQuestion(transactionKey, new Date(), 3L, 2+(int)Math.round(Math.random()*5), null);	
+		engine.addQuestion(transactionKey, new Date(), 3L, 2+(int)Math.round(random.nextDouble()*5), null);	
 		engine.addQuestionAssumption(transactionKey, new Date(), 2L , Collections.singletonList(3L), null);
-		engine.addQuestion(transactionKey, new Date(), 4L, 2+(int)Math.round(Math.random()*5), null);	
+		engine.addQuestion(transactionKey, new Date(), 4L, 2+(int)Math.round(random.nextDouble()*5), null);	
 		engine.addQuestionAssumption(transactionKey, new Date(), 2L , Collections.singletonList(4L), null);
 		
 		// trade on 2|3=0 just in order to have a position
@@ -23790,7 +23812,7 @@ public class MarkovEngineTest extends TestCase {
 		List<Integer> assumedStates = new ArrayList<Integer>(2);
 		assumedStates.add(0);
 		assumedStates.add(0);
-		engine.addQuestion(transactionKey, new Date(), 9L, 2+(int)Math.round(Math.random()*5), null);	
+		engine.addQuestion(transactionKey, new Date(), 9L, 2+(int)Math.round(random.nextDouble()*5), null);	
 		engine.doBalanceTrade(transactionKey, new Date(), "666 balances 2 | [3=0,9=0]", 666, 2, assumptionIds, assumedStates);
 		
 		// commit transaction
@@ -26589,7 +26611,9 @@ public class MarkovEngineTest extends TestCase {
 			targetPath.set(targetPath.size()-1, i);
 			probList = engine.getProbList(666L, targetPath, null, assumptionIds, assumedStates);
 			assertEquals(1, probList.size());
-			assertEquals(probLists.get(666L).get(i), probList.get(0));
+			// the shadow-node query divides by the reference probability, a different float path from the
+			// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+			assertEquals(probLists.get(666L).get(i), probList.get(0), 1e-6f);
 		}
 		// compare the last shadow node
 		targetPath.clear();
@@ -26597,7 +26621,9 @@ public class MarkovEngineTest extends TestCase {
 		targetPath.add(1);
 		probList = engine.getProbList(666L, targetPath, referencePath, assumptionIds, assumedStates);
 		assertEquals(1, probList.size());
-		assertEquals(probLists.get(666L).get(3), probList.get(0));
+		// the shadow-node query divides by the reference probability, a different float path from the
+		// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+		assertEquals(probLists.get(666L).get(3), probList.get(0), 1e-6f);
 		// do the same check to 1313
 		referencePath = new ArrayList<Integer>();	// use arbitrary reference path
 		referencePath.add(0);
@@ -26608,7 +26634,9 @@ public class MarkovEngineTest extends TestCase {
 			targetPath.set(targetPath.size()-1, i);
 			probList = engine.getProbList(1313L, targetPath, referencePath, assumptionIds, assumedStates);
 			assertEquals(1, probList.size());
-			assertEquals(probLists.get(1313L).get(i), probList.get(0));
+			// the shadow-node query divides by the reference probability, a different float path from the
+			// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+			assertEquals(probLists.get(1313L).get(i), probList.get(0), 1e-6f);
 		}
 		// compare the last shadow node
 		targetPath.clear();
@@ -26616,7 +26644,9 @@ public class MarkovEngineTest extends TestCase {
 		targetPath.add(1);
 		probList = engine.getProbList(1313L, targetPath, referencePath, assumptionIds, assumedStates);
 		assertEquals(1, probList.size());
-		assertEquals(probLists.get(1313L).get(3), probList.get(0));
+		// the shadow-node query divides by the reference probability, a different float path from the
+		// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+		assertEquals(probLists.get(1313L).get(3), probList.get(0), 1e-6f);
 		
 		// check joint probability
 		
@@ -35686,12 +35716,14 @@ public class MarkovEngineTest extends TestCase {
 		
 		
 		expected = new ArrayList<Float>();
-		expected.add(.03f);
-		expected.add(.11f);
-		expected.add(.12f);
-		expected.add(.15f);
-		expected.add(.17f);
-		expected.add(.42f);
+		// the values set by the trade on question 156 above; .17 passed only at the edge of the .005
+		// tolerance (0.165 vs 0.17) and fails once the marginals lose their float drift (#847)
+		expected.add(.031f);
+		expected.add(.111f);
+		expected.add(.121f);
+		expected.add(.151f);
+		expected.add(.165f);
+		expected.add(.421f);
 		assertProb(156, null, null, expected);
 		
 		
@@ -35743,12 +35775,13 @@ public class MarkovEngineTest extends TestCase {
 		assertProb(411, null, null, expected);
 		
 		expected = new ArrayList<Float>();
-		expected.add(.03f);
-		expected.add(.11f);
-		expected.add(.12f);
-		expected.add(.15f);
-		expected.add(.17f);
-		expected.add(.42f);
+		// unchanged by the trades on 318 and 411: the values of the trade on 156 (#847, see above)
+		expected.add(.031f);
+		expected.add(.111f);
+		expected.add(.121f);
+		expected.add(.151f);
+		expected.add(.165f);
+		expected.add(.421f);
 		assertProb(156, null, null, expected);
 		assertProb(156, Collections.singletonList(411L), Collections.singletonList(1), expected);
 		

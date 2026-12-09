@@ -221,6 +221,52 @@ describe('NodePanel', () => {
     expect(store.view()?.nodes[0].description).toBeUndefined();
   });
 
+  it('moves a node into a folder, new or existing (#969)', () => {
+    const { socket, store } = setup(garden, 'Rain');
+    const folder = screen.getByLabelText('Folder') as HTMLInputElement;
+    expect(folder.value).toBe('');
+    expect(button('Move to folder').disabled).toBe(true);
+    fireEvent.change(folder, { target: { value: 'WetGrass' } });
+    expect(button('Move to folder').disabled).toBe(true); // a node's name
+    fireEvent.change(folder, { target: { value: 'Weather / Sky' } });
+    fireEvent.click(button('Move to folder'));
+    expect(socket().ops()).toEqual([
+      expect.objectContaining({ action: 'set_hierarchy', args: { hierarchy: [{ folder: 'Weather', items: [{ folder: 'Sky', items: ['Rain'] }] }] } }),
+    ]);
+    expect(store.view()?.hierarchy).toEqual([{ folder: 'Weather', items: [{ folder: 'Sky', items: ['Rain'] }] }, 'WetGrass']);
+    expect(folder.value).toBe('Weather / Sky');
+    fireEvent.change(folder, { target: { value: '' } });
+    fireEvent.click(button('Move to folder'));
+    expect(store.view()?.hierarchy).toBeUndefined();
+  });
+
+  it('makes a node an explanation node with a phrase, and back (#970)', () => {
+    const { socket, store } = setup(garden, 'Rain');
+    expect(button('Save explanation').disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Explanation node'));
+    fireEvent.change(screen.getByLabelText('Explanation text'), { target: { value: 'It rained' } });
+    fireEvent.click(button('Add phrase'));
+    expect((screen.getByLabelText('Evidence node') as HTMLSelectElement).value).toBe('WetGrass');
+    expect(button('Add phrase').disabled).toBe(true); // WetGrass is the only other chance node
+    fireEvent.change(screen.getByLabelText('Evidence type'), { target: { value: 'necessary' } });
+    fireEvent.change(screen.getByLabelText('Phrase for WetGrass'), { target: { value: 'The grass is wet' } });
+    fireEvent.click(button('Save explanation'));
+    expect(socket().ops()).toEqual([
+      expect.objectContaining({
+        action: 'set_explanation',
+        args: { name: 'Rain', explanation: true, description: 'It rained', phrases: [{ node: 'WetGrass', type: 'necessary', phrase: 'The grass is wet' }] },
+      }),
+    ]);
+    expect(store.view()?.nodes[0].explanation?.description).toBe('It rained');
+    expect(button('Save explanation').disabled).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Remove the phrase for WetGrass'));
+    fireEvent.click(screen.getByLabelText('Explanation node'));
+    fireEvent.click(button('Save explanation'));
+    expect(socket().ops()[1].args).toEqual({ name: 'Rain', explanation: false });
+    expect(store.view()?.nodes[0].explanation).toBeUndefined();
+  });
+
   it('reorders states with Alt+arrow and keeps each probability with its state, here and in the children', () => {
     const { socket, store } = setup(garden, 'Rain');
     fireEvent.keyDown(screen.getByLabelText('State 2'), { key: 'ArrowLeft', altKey: true });

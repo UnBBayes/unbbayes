@@ -13,6 +13,8 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.undo.HierarchyEdit;
 import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
@@ -53,6 +55,8 @@ public final class StructureActions {
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
+		ret.add(new SetExplanation());
+		ret.add(new HierarchyActions.SetHierarchy());
 		ret.add(new SetNodeColor());
 		return ret;
 	}
@@ -202,6 +206,8 @@ public final class StructureActions {
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
+			HierarchyActions.checkNotAFolder(net, name, null);
+			HierarchyActions.checkNotAFolder(net, description, null);
 
 			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
 			Node node = "decision".equals(type) ? new DecisionNode()
@@ -266,7 +272,8 @@ public final class StructureActions {
 		RemoveNode() {
 			super("remove_node",
 					"Removes a node and every arc touching it. Its children lose it as a parent (their "
-							+ "tables shrink). Evidence on it is removed. Undo puts it all back.",
+							+ "tables shrink). Evidence on it is removed. Undo puts it all back, the evidence and "
+							+ "the default-table flag included.",
 					Schema.object().required("name", Schema.string("The node to remove")), false);
 		}
 
@@ -275,6 +282,10 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			List<String> children = NetworkSession.names(node.getChildren());
+			// the inverse needs the node, its arcs and the tables as they are now (#1209)
+			JSONObject inverse = Inverses.forRemoveNode(node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
+			HierarchyActions.forget(net, node);
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			snapshot.removeFrom(net);
@@ -283,15 +294,18 @@ public final class StructureActions {
 					new CptLayout(child).repairRows();
 				}
 			}
-			session.markTableSet(node);
-			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeNodeEdit"),
-					session.refreshHook()));
+			// the node keeps its default flag while it is out of the network (nodesWithDefaultTables
+			// lists only nodes in it), so undo brings it back flagged as it was (#810)
+			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
+					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
+					RESOURCES.getString("removeNodeEdit")));
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("removed", node.getName())
 					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
-			return ok("Removed node " + node.getName()
+			ActionResult result = ok("Removed node " + node.getName()
 					+ (children.isEmpty() ? "." : "; the tables of " + children + " no longer depend on it.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -329,7 +343,10 @@ public final class StructureActions {
 			}
 			String description = args.optString("description");
 			String oldDescription = node.getDescription();
+			HierarchyActions.checkNotAFolder(net, newName, oldName);
+			HierarchyActions.checkNotAFolder(net, description, oldDescription);
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			node.setName(newName);
 			if (description != null) {
 				node.setDescription(description);
@@ -337,8 +354,11 @@ public final class StructureActions {
 				// the description was just the name (the editor's default): keep it in step
 				node.setDescription(newName);
 			}
-			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
-					session.refreshHook()));
+			// a node keeps its folder when its description changes (#969)
+			HierarchyActions.relabel(net, node, oldDescription);
+			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
+					RESOURCES.getString("renameNodeEdit")));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
 					new JSONObject().put("name", newName).put("oldName", oldName), true)
@@ -372,6 +392,7 @@ public final class StructureActions {
 						new JSONObject().put("states", new JSONArray(states)), false);
 			}
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			JSONObject inverse = Inverses.forSetStates(node, old, states.size()); // #1209
 			// add or drop states at the end, as the editor's + and - buttons do, so the
 			// tables resize the same way; then rename in place
 			while (node.getStatesSize() > states.size()) {
@@ -407,9 +428,10 @@ public final class StructureActions {
 			JSONObject data = new JSONObject().put("name", node.getName()).put("states", new JSONArray(states))
 					.put("oldStates", new JSONArray(old)).put("tablesToReview", new JSONArray(review))
 					.put("notes", new JSONArray(notes));
-			return ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
+			ActionResult result = ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
 					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -501,6 +523,7 @@ public final class StructureActions {
 						edge(net, to, from) != null ? "The arc goes the other way: from " + to.getName() + " to "
 								+ from.getName() + "." : "See describe_network for the arcs.");
 			}
+			JSONObject inverse = Inverses.forRemoveEdge(from, to); // the child's table as it is now (#1209)
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			snapshot.removeFrom(net);
@@ -509,8 +532,9 @@ public final class StructureActions {
 			}
 			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeEdgeEdit"),
 					session.refreshHook()));
-			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
+			ActionResult result = ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 

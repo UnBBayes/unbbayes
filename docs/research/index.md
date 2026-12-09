@@ -4,13 +4,14 @@ Longer notes about how UnBBayes works and why. They sit between the reference pa
 does) and the design docs (what we plan to build): each note explains something that already
 exists, in depth, with the evidence behind it. Some may later grow into papers.
 
-There are three series.
+There are four series.
 
 | Series | Each note covers | Reviewed by |
 |---|---|---|
 | **[Design deep dives](#design-deep-dives)** | One key design decision in the core or a plug-in: what we built, why, the alternatives, the trade-offs, and what we would improve | The Uber TL persona ([`uber-tl`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/uber-tl.md)) |
 | **[Algorithm notes](#algorithm-notes)** | One algorithm, from theory to code: the method, a worked example, then how UnBBayes implements it, class by class | The research scientist persona ([`research-scientist`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/research-scientist.md)) |
 | **[Performance studies](#performance-studies)** | Where an algorithm spends its time, measured, and which optimisations (threads, SIMD, GPU) are worth building | Both |
+| **[Strategy notes](#strategy-notes)** | A question about where UnBBayes should go: the landscape, the evidence, and a ranked list of interventions, each with its size and an adoption metric | The research scientist persona |
 
 Notes are announced in the weekly news, in a *Research Corner* section with a short summary.
 The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issues/804).
@@ -26,12 +27,19 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [The junction tree, from theory to code](algorithms/junction-tree.md) | Reviewed | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
+| [Dynamic Bayesian networks: the theory, other tools, and what UnBBayes should build](algorithms/dynamic-bayesian-networks.md) | Draft | [#289](https://github.com/UnBBayes/unbbayes/issues/289) |
 
 ## Performance studies
 
 | Note | Status | Issue |
 |---|---|---|
 | [Where inference spends its time, and what a GPU would buy](performance/inference-performance.md) | Reviewed | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+
+## Strategy notes
+
+| Note | Status | Issue |
+|---|---|---|
+| [What would make MEBN and PR-OWL 2 widely used](strategy/mebn-adoption.md) | Draft | [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) |
 
 ## How a note is written
 

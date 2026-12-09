@@ -6,6 +6,7 @@
 // the edit changed is set back to what it was. Undo is refused when someone else has changed one
 // of the nodes the edit touched since, so it never overwrites their work.
 
+import { folderOf } from './hierarchy';
 import { applyOp } from './reducers';
 import type { Finding, NetworkDoc, NetworkNode } from './types';
 
@@ -20,6 +21,13 @@ const str = (value: unknown): string | undefined => (typeof value === 'string' ?
 
 function find(doc: NetworkDoc, name: unknown): NetworkNode | undefined {
   return typeof name === 'string' ? doc.nodes.find((n) => n.name === name) : undefined;
+}
+
+/** The set_explanation arguments that give a node the explanation it has in this document. */
+function explanationArgs(node: NetworkNode): Args {
+  return node.explanation
+    ? { name: node.name, explanation: true, description: node.explanation.description, phrases: node.explanation.phrases }
+    : { name: node.name, explanation: false };
 }
 
 /**
@@ -46,6 +54,9 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       }
       return [
         { action: 'add_node', args: add },
+        ...(node.explanation ? [{ action: 'set_explanation', args: explanationArgs(node) }] : []),
+        // the node comes back in its folder (#969)
+        ...(before.hierarchy && folderOf(before.hierarchy, node.name)?.length ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : []),
         ...(node.color ? [{ action: 'set_node_color', args: { name: node.name, color: node.color } }] : []),
         ...node.parents.map((p) => ({ action: 'add_edge', args: { from: p, to: node.name } })),
         ...node.children.map((c) => ({ action: 'add_edge', args: { from: node.name, to: c } })),
@@ -59,6 +70,17 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       const node = find(before, args.name);
       return node ? [{ action: 'move_node', args: { name: node.name, x: node.x, y: node.y } }] : null;
     }
+    case 'set_explanation': {
+      const node = find(before, args.name);
+      if (!node) {
+        return null;
+      }
+      // making it an explanation node takes it out of its folder (#969)
+      const folder = before.hierarchy && folderOf(before.hierarchy, node.name)?.length;
+      return [{ action: 'set_explanation', args: explanationArgs(node) }, ...(folder ? [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy } }] : [])];
+    }
+    case 'set_hierarchy':
+      return [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy ?? [] } }];
     case 'set_node_color': {
       const node = find(before, args.name);
       return node ? [{ action: 'set_node_color', args: { name: node.name, color: node.color ?? null } }] : null;
@@ -166,8 +188,8 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
   if (!structure) {
     return null;
   }
-  // a rename moves the tables and findings with the node, and a move or a colour touches neither
-  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_node_color';
+  // a rename moves the tables and findings with the node, and a move, an explanation, a folder or a colour touches neither
+  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation' || op.action === 'set_hierarchy' || op.action === 'set_node_color';
   const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;

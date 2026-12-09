@@ -8,7 +8,9 @@
 // An op they cannot apply, or don't know, gives ok: false: for a pending op the view simply
 // leaves it out (the server will answer), and for an accepted op the store resyncs.
 
-import type { ConditionalRow, Edge, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
+import { inHierarchy, isFolderName, normalize, renameIn, without } from './hierarchy';
+import { EVIDENCE_TYPES } from './types';
+import type { ConditionalRow, Edge, ExplanationPhrase, Finding, HierarchyItem, NetworkDoc, NetworkNode, TableRow } from './types';
 
 export interface Applied {
   ok: boolean;
@@ -198,6 +200,93 @@ function stale(target: NetworkNode, out: string[]) {
   }
 }
 
+/** set_explanation's phrases, checked as the action layer checks them; null if it would refuse them. */
+function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): ExplanationPhrase[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const ret: ExplanationPhrase[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
+    const { node: name, type, phrase } = item as Record<string, unknown>;
+    // phrases are keyed by name and stay when their node is renamed or removed; whatever
+    // describe_network lists is taken back, only a phrase about the node itself is refused (as SetExplanation)
+    if (typeof name !== 'string' || name === '') {
+      return null;
+    }
+    const key = node(doc, name)?.name ?? name;
+    if (key === owner) {
+      return null;
+    }
+    if (seen.has(key)) {
+      return null;
+    }
+    if (!(EVIDENCE_TYPES as readonly unknown[]).includes(type) || (phrase !== undefined && typeof phrase !== 'string')) {
+      return null;
+    }
+    seen.add(key);
+    ret.push({ node: key, type: type as ExplanationPhrase['type'], phrase: (phrase as string | undefined) ?? '' });
+  }
+  return ret;
+}
+
+/** Sets the document's hierarchy as the service would show {@code items} (#969). */
+function setHierarchy(doc: NetworkDoc, items: HierarchyItem[] | undefined) {
+  const shown = items === undefined ? undefined : normalize(doc, items);
+  if (shown) {
+    doc.hierarchy = shown;
+  } else {
+    delete doc.hierarchy;
+  }
+}
+
+/** set_hierarchy's items, checked as HierarchyActions checks them; null if it would refuse them. */
+function hierarchyItems(doc: NetworkDoc, value: unknown): HierarchyItem[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const taken = new Set(doc.nodes.flatMap((n) => [n.name, n.description ?? n.name]));
+  const seen = new Set<string>();
+  const check = (list: unknown[], depth: number): HierarchyItem[] | null => {
+    if (depth > 16) {
+      return null;
+    }
+    const folders = new Set<string>();
+    const ret: HierarchyItem[] = [];
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const target = node(doc, item);
+        if (!target || !inHierarchy(target) || seen.has(item)) {
+          return null;
+        }
+        seen.add(item);
+        ret.push(item);
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const { folder, items, ...rest } = item as Record<string, unknown>;
+        if (typeof folder !== 'string' || !Array.isArray(items) || Object.keys(rest).length > 0) {
+          return null;
+        }
+        if (folder === '' || folder.trim() !== folder || folder.length > 64 || taken.has(folder) || folders.has(folder)) {
+          return null;
+        }
+        folders.add(folder);
+        const inside = check(items, depth + 1);
+        if (!inside) {
+          return null;
+        }
+        ret.push({ folder, items: inside });
+      } else {
+        return null;
+      }
+    }
+    return ret;
+  };
+  return check(value, 1);
+}
+
 /** Applies one op to a copy of {@code doc}; the version is not changed. */
 export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | undefined): Applied {
   const args: Args = rawArgs ?? {};
@@ -232,6 +321,10 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (typeof args.name !== 'string' || node(next, args.name) || !states || (type !== 'utility' && states.length < 2)) {
         return fail(doc);
       }
+      // a node can't take a folder's name or description (#969)
+      if (isFolderName(next.hierarchy, args.name) || isFolderName(next.hierarchy, args.description)) {
+        return fail(doc);
+      }
       const given = num(args.x) !== undefined || num(args.y) !== undefined;
       const position = given ? { x: num(args.x) ?? 100, y: num(args.y) ?? 100 } : freePosition(next);
       const added: NetworkNode = { name: args.name, type, states, parents: [], children: [], ...position };
@@ -243,6 +336,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         added.table = { rows: uniformTable(next, added), defaultTable: true };
         markDefault(next, added.name, true);
       }
+      setHierarchy(next, next.hierarchy);
       return ok();
     }
     case 'remove_node': {
@@ -262,12 +356,18 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       delete next.evidence[target.name];
       pruneConditional(next);
       markDefault(next, target.name, false);
+      setHierarchy(next, next.hierarchy && without(next.hierarchy, target.name));
       return ok();
     }
     case 'rename_node': {
       const target = node(next, args.name);
       const to = args.new_name;
       if (!target || typeof to !== 'string' || (to !== target.name && node(next, to))) {
+        return fail(doc);
+      }
+      // a node can't take a folder's name or description (#969); keeping its own is fine
+      if ((to !== target.name && isFolderName(next.hierarchy, to))
+        || (args.description !== (target.description ?? target.name) && isFolderName(next.hierarchy, args.description))) {
         return fail(doc);
       }
       const from = target.name;
@@ -295,6 +395,9 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (from in next.evidence) {
         next.evidence[to] = next.evidence[from];
         delete next.evidence[from];
+      }
+      if (next.hierarchy) {
+        next.hierarchy = renameIn(next.hierarchy, from, to);
       }
       renameGiven(next, from, to);
       listDefaults(next);
@@ -404,6 +507,45 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       }
       target.x = x;
       target.y = y;
+      return ok();
+    }
+    case 'set_explanation': {
+      // StructureActions' SetExplanation: chance nodes only; false clears the text and phrases
+      const target = node(next, args.name);
+      if (!target || target.type !== 'chance' || typeof args.explanation !== 'boolean') {
+        return fail(doc);
+      }
+      const description = args.description;
+      if (description !== undefined && typeof description !== 'string') {
+        return fail(doc);
+      }
+      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases);
+      if (phrases === null) {
+        return fail(doc);
+      }
+      if (!args.explanation) {
+        if ((description !== undefined && description !== '') || (phrases !== undefined && phrases.length > 0)) {
+          return fail(doc);
+        }
+        delete target.explanation;
+        // a plain node joins the hierarchy at the top level again (#969)
+        setHierarchy(next, next.hierarchy);
+        return ok();
+      }
+      target.explanation = {
+        description: description ?? target.explanation?.description ?? '',
+        phrases: phrases ?? target.explanation?.phrases ?? [],
+      };
+      // and an explanation node leaves it
+      setHierarchy(next, next.hierarchy);
+      return ok();
+    }
+    case 'set_hierarchy': {
+      const items = hierarchyItems(next, args.hierarchy);
+      if (!items) {
+        return fail(doc);
+      }
+      setHierarchy(next, items);
       return ok();
     }
     case 'set_node_color': {

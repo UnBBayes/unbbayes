@@ -1,13 +1,11 @@
 package unbbayes.simulation.likelihoodweighting.sampling;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
 import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
@@ -79,25 +77,27 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 	 * for each trial. 
 	 */
 	protected void simulate(int nTrial) {
-		List<Integer> parentsIndexes = new ArrayList<Integer>();
-		double[] pmf;
-		int[] sampledStates = new int[samplingNodeOrderQueue.size()];
-		for(int i = 0 ; i < samplingNodeOrderQueue.size(); i++){			
-			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);									
-			parentsIndexes = getParentsIndexesInQueue(node);
-			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);
+		// Parents and table strides are computed once per run, and the buffers are reused, so a
+		// sample costs no lookups and no allocation (#839). Evidence nodes draw no random number,
+		// as before, so the stream of draws, and hence the sample for a fixed seed, is unchanged.
+		int size = samplingNodeOrderQueue.size();
+		int[] sampledStates = getSampledStatesBuffer(size);
+		byte[] row = sampledStatesMatrix[nTrial];
+		for(int i = 0 ; i < size; i++){
+			TreeVariable node = (TreeVariable)samplingNodeOrderQueue.get(i);
 			// If it is an evidence node, then we do not need to sample it.
-			if (((TreeVariable)node).hasEvidence()) {
-				sampledStates[i] = ((TreeVariable)node).getEvidence();
+			if (node.hasEvidence()) {
+				sampledStates[i] = node.getEvidence();
 				// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings)
 				// We are now multiplying the evidence i with all previous evidences (or 1, otherwise).
-				probabilityEvidenceGivenParentList[nTrial] *= pmf[sampledStates[i]];
+				// Only the evidence state's probability is needed, so only that cell is read.
+				probabilityEvidenceGivenParentList[nTrial] *= getProbabilityOfState(i, sampledStates, sampledStates[i]);
 			} else {
-				sampledStates[i] = getState(pmf);
+				sampledStates[i] = getState(getProbabilityMassFunction(i, sampledStates));
 			}
 			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
-			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
-		}	
+			row[i] = (byte)sampledStates[i];
+		}
 	}
 
 	/**

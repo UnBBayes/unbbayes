@@ -40,6 +40,12 @@
   font: inherit;
 }
 
+.evidence-files {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 4px;
+}
+
 .evidence-order {
   display: flex;
   align-items: center;
@@ -86,6 +92,31 @@
 
 .evidence-node {
   margin-top: 6px;
+}
+
+/* a folder of the hierarchy (#969) */
+.evidence-folder summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--ub-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evidence-folder summary:hover {
+  background: var(--ub-hover);
+}
+
+.evidence-folder-items {
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--ub-divider);
+  list-style: none;
 }
 
 .evidence-node-name {

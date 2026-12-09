@@ -169,11 +169,16 @@ public abstract class Node implements Serializable,
 	 */
 	public void setInformationType(int informationType) /* throws Exception */{
 		if ((informationType > 2) && (informationType < 5)) {
+			int old = this.informationType;
 			this.informationType = informationType;
 			// a node still in the description colour takes the explanation colour. Compared by value:
 			// the colour objects are not shared by every node (issue #130)
 			if (informationType == Node.EXPLANATION_TYPE && getNodeDescriptionColor().equals(getColor())) {
 				this.setColor(getNodeExplanationColor());
+			} else if (old == Node.EXPLANATION_TYPE && informationType == Node.DESCRIPTION_TYPE
+					&& getNodeExplanationColor().equals(getColor())) {
+				// and back: a former explanation node still in the explanation colour (issue #970)
+				this.setColor(getNodeDescriptionColor());
 			}
 		}
 

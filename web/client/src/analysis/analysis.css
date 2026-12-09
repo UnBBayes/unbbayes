@@ -144,6 +144,27 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ub-accent) 45%, transparent), var(--ub-shadow);
 }
 
+/* evidence scenarios (#962) */
+.scenario-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 0;
+  border: none;
+}
+
+.scenario-targets legend {
+  margin-bottom: 4px;
+  color: var(--ub-muted);
+}
+
+.scenario-targets label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* junction tree (#965) */
 .junction-tree {
   margin: 8px 0;
@@ -187,6 +208,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.scenario-results {
+  max-height: 50vh;
+  overflow: auto;
 }
 
 .evaluation-options input {

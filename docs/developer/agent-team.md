@@ -143,7 +143,8 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
+| core GUI tests | `AssistantPanelTest.evidenceCardOrderInTheEditor` fails in the `headless` job | #870 |
+| MarkovEngine | `testGetLinkStrengthComplexityAll` compares millisecond timings and fails on one clock tick | #882 |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 

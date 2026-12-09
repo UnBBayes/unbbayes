@@ -20,6 +20,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
  * Actions on the network as a whole (issue #486): {@code new_network},
@@ -268,8 +269,17 @@ public final class NetworkActions {
 			if (node.getDescription() != null && !node.getDescription().equals(node.getName())) {
 				entry.put("description", node.getDescription());
 			}
+			if (ContinuousNodes.is(node)) {
+				// A hybrid network's continuous node: read-only, shown with its distribution (#1206).
+				entry.put("readOnly", true);
+				entry.put("distribution", ContinuousNodes.distribution((ContinuousNode) node));
+			}
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
+			}
+			JSONObject explanation = SetExplanation.describe(node);
+			if (explanation != null) {
+				entry.put("explanation", explanation);
 			}
 			String color = NetworkSession.customColorOf(node);
 			if (color != null) {
@@ -288,6 +298,10 @@ public final class NetworkActions {
 					edge.getDestinationNode().getName()));
 		}
 		ret.put("edges", arcs);
+		JSONArray hierarchy = HierarchyActions.view(net);
+		if (hierarchy != null) {
+			ret.put("hierarchy", hierarchy);
+		}
 		ret.put("evidence", InferenceActions.evidenceJSON(session));
 		ret.put("compiled", session.isCompiled());
 		List<String> defaults = session.nodesWithDefaultTables();

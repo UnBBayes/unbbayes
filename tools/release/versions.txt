@@ -9,8 +9,8 @@
 # does not list). Plug-ins with nothing counted since the import keep that base.
 # Changes that only touch tests, the build or the docs are not counted.
 
-# core: 4.22.18 + features 23-46 + bugs 19-66
-unbbayes                                                  4.46.66
+# core: 4.22.18 + features 23-46 + bugs 19-83
+unbbayes                                                  4.46.83
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import

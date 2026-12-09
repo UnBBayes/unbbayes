@@ -133,15 +133,22 @@ public class ActionRegistry {
 					"no action named " + name, "The actions are " + actions.keySet() + "."));
 		}
 		synchronized (session) {
+			// the session gives back its flags and evidence if the call fails, and ties what a
+			// successful call did to them to its undo step (#810)
+			ActionResult ret = null;
+			session.beginCall();
 			try {
-				return action.execute(session, new Args(name, args));
+				ret = action.execute(session, new Args(name, args));
 			} catch (ActionException e) {
-				return ActionResult.failed(name, e);
+				ret = ActionResult.failed(name, e);
 			} catch (RuntimeException e) {
 				// a bug, or a core method that failed in a way the checks did not foresee
-				return ActionResult.failed(name, new ActionException(ActionException.INTERNAL,
+				ret = ActionResult.failed(name, new ActionException(ActionException.INTERNAL,
 						e.getClass().getSimpleName() + ": " + NetworkSession.describe(e), null, e));
+			} finally {
+				session.endCall(ret != null && ret.isOk());
 			}
+			return ret;
 		}
 	}
 
@@ -168,6 +175,32 @@ public class ActionRegistry {
 							.optional("name", Schema.string("The undo step's name, e.g. \"Build the flu model\"")),
 					false);
 			this.registry = registry;
+		}
+
+		/**
+		 * The arguments of the batch that takes a batch back (#1210): the inner inverses in
+		 * reverse order, so the last change is undone first. A batch cannot hold a batch, so an
+		 * inner inverse that is itself a batch (remove_node's, for one) contributes its own calls,
+		 * in its own order.
+		 *
+		 * @param inverses each inner action's inverse, in the order the actions ran; none null
+		 * @param stepName the batch's name, or null
+		 */
+		static JSONObject invertBatch(List<JSONObject> inverses, String stepName) {
+			JSONArray calls = new JSONArray();
+			for (int i = inverses.size() - 1; i >= 0; i--) {
+				JSONObject inverse = inverses.get(i);
+				if ("batch".equals(inverse.getString("action"))) {
+					JSONArray inner = inverse.getJSONObject("args").getJSONArray("actions");
+					for (int c = 0; c < inner.length(); c++) {
+						calls.put(inner.get(c));
+					}
+				} else {
+					calls.put(inverse);
+				}
+			}
+			JSONObject ret = new JSONObject().put("actions", calls);
+			return stepName == null ? ret : ret.put("name", "Undo: " + stepName);
 		}
 
 		@Override
@@ -203,6 +236,9 @@ public class ActionRegistry {
 			session.beginGroup(stepName == null ? StructureActions.RESOURCES.getString("batchEdit") : stepName);
 			JSONArray results = new JSONArray();
 			boolean undoable = false;
+			// each inner result's inverse, in the order the calls ran; null once one has none (#1210)
+			List<JSONObject> inverses = new ArrayList<JSONObject>();
+			boolean invertible = true;
 			for (int i = 0; i < names.size(); i++) {
 				ActionResult result = registry.run(session, names.get(i), callArgs.get(i));
 				if (!result.isOk()) {
@@ -217,10 +253,13 @@ public class ActionRegistry {
 				}
 				undoable |= result.isUndoable();
 				results.put(result.toJSON());
+				invertible &= result.getInverse() != null;
+				inverses.add(result.getInverse());
 			}
 			session.endGroup();
-			return ok("Ran " + names.size() + " actions as one step.", new JSONObject().put("results", results),
-					undoable);
+			ActionResult ran = ok("Ran " + names.size() + " actions as one step.",
+					new JSONObject().put("results", results), undoable);
+			return invertible ? ran.withInverse("batch", invertBatch(inverses, stepName)) : ran;
 		}
 	}
 }

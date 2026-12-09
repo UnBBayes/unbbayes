@@ -57,14 +57,30 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
-**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node` and `set_node_color` also return an `"inverse"`:
+**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy`,
+`set_node_color`, `remove_edge`, `set_cpt`, `set_states` and `remove_node` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
 stays set. The inverse is exact only if it runs next; a later edit of the same node can make it
-fail or do more than it should. The other actions have no inverse yet: `remove_node`,
-`remove_edge`, `set_states` and `set_cpt` need the state from before the change, which is
-tracked under #613.
+fail or do more than it should.
+
+The inverses of `remove_edge`, `set_cpt`, `set_states` and `remove_node` (#1209) are built from the
+state captured before the change. `set_cpt` returns a `set_cpt` with the old table; the others
+return a `batch` of existing actions: `remove_edge` adds the arc and writes the child's table
+back; `set_states` sets the old states and, if the number of states changed, writes back the
+tables of the node and its children; `remove_node` adds the node (type, states, description,
+position), its arcs from its parents and to its children, then writes back its table and its
+children's. Tables are written by `rows`, each named by the parents' states, so they come back
+right even though an arc added again is the node's last parent (the order of a node's parents
+may differ from before). Not brought back: a table's provenance, the flag that a table is a
+default, evidence on a removed node, and its folder, colour and explanation. An action has no
+inverse when a table it must write back is not valid.
+
+A `batch` has an inverse too (#1210), but only when every action inside it has one: a `batch` of
+the inner inverses in reverse order, so the last change is taken back first. A batch cannot hold
+a batch, so an inner inverse that is itself a batch (`remove_node`'s) contributes its own calls.
+If one inner action has none (`set_evidence`, for example), the batch has none.
 
 **Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
 text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:
@@ -113,6 +129,8 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates, and arcs out of a utility node. The child's table grows and is flagged; an arc into a decision is informational and touches no table. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
+| `set_explanation` | `name`, `explanation`, `description`, `phrases` | Makes a chance node an explanation node (or a plain one again) with its explanation text and phrases (`{node, type, phrase}`, type `trigger`, `necessary`, `complementary`, `exclusive` or `na`, one per evidence node), saved in `.net`. `describe_network` lists `explanation` only for explanation nodes. Phrases stay keyed by node name, as in the core: one for a node since renamed or removed keeps the old name. Whatever `describe_network` lists is taken back; a name that is not a chance node gets a `warnings` entry, and only a phrase about the node itself is refused. | yes |
+| `set_hierarchy` | `hierarchy` | Replaces the folders that group the chance nodes (the desktop's hierarchy, `tree` in `.net`): a list of node names and `{folder, items}`. Unlisted chance nodes go at the top level; explanation, decision and utility nodes are not in it; `[]` removes every folder. `describe_network` lists `hierarchy` only while it has a folder. Renaming a node keeps it in its folder; removing it or making it an explanation node takes it out (undo puts it back). | yes |
 | `set_node_color` | `name`, `color` | Sets the colour the node is drawn in (`#rrggbb`, saved in `.net`); without `color` it gets its type's default again. `describe_network` lists `color` only for nodes with a picked colour. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
@@ -123,8 +141,9 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `junction_tree` | — | Compiles with the log on and returns the desktop's compilation log (#965) and the junction tree: cliques and separators with their nodes and table sizes. Log cut at 200,000 characters. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
-| `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
+| `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence (for an influence diagram, decisions with a finding are fixed and the others weighted uniformly, as in the marginals; #936); `evidence` here is a what-if for this query only. | read-only |
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
+| `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. In an influence diagram with an undecided decision, `set_evidence`, `query` and `query_scenarios` add a note (in `notes` and the summary) that P(evidence) assumes those decisions are chosen uniformly at random; none when every decision has a finding (#936). The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
 | `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
