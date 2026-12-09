@@ -115,9 +115,30 @@ Testar é melhor. Esses números já supõem que ela vai tomar a melhor decisão
 teste, e contam o custo do teste. Sem o teste, o melhor que ela pode fazer é perfurar às cegas (a linha *no*);
 com ele, ela evita os poços secos que o teste anuncia, e isso vale mais que o custo do teste.
 
-Leia primeiro a primeira decisão. `Drill` e `Seismic` também mostram números agora, mas eles vêm antes de o
-teste ser decidido: o UnBBayes conta as duas opções de `Test` como igualmente prováveis e deixa o custo de fora
-([#627](https://github.com/UnBBayes/unbbayes/issues/627)). Entre a decisão, depois leia a seguinte.
+Leia primeiro a primeira decisão, e entre a decisão antes de ler qualquer nó depois dela.
+
+### O que os números mostram antes de uma decisão ser entrada
+
+Logo depois de compilar, `Drill` e `Seismic` também mostram números, mas eles vêm *antes* de o teste ser
+decidido, e o UnBBayes não usa nenhum plano para `Test` ali. Ele conta as duas opções de `Test` como igualmente
+prováveis (como se ela escolhesse jogando uma moeda) e, em `Drill`, deixa de fora o custo do teste. Por exemplo:
+
+- `Drill` mostra 20 para *yes* e 0 para *no*. São os números de "sem teste": falta o custo do teste (-10). Depois
+  de `Test = yes`, as mesmas opções valem 10 e -10 (passo 4).
+- `Seismic` mostra closed 28,67 %, open 34,17 %, diffuse 37,17 %. É a média de "com teste" (24, 35 e 41 %) e de
+  "sem teste" (um terço cada). Não é o resultado do melhor plano (testar: 24, 35, 41 %) nem algo em que ela
+  possa se basear.
+
+Os números não estão errados para o que calculam; eles só respondem a uma pergunta que ninguém fez. Só a
+primeira decisão do diagrama tem números finais logo depois de compilar (`Test`: 22,5 e 20). Então:
+
+- **Leia uma decisão só depois de entrar todas as decisões e observações antes dela**, na ordem da história:
+  `Test`, depois `Seismic`, depois `Drill`. Assim, todos os números estão certos (passos 4 e 5).
+- **Não leia os outros nós logo depois de compilar** para escolher um plano, e não copie esses números para um
+  relatório.
+- Hoje o editor não marca esses nós como "ainda não decidido". Se ele deve mostrar os números do melhor plano ou
+  escondê-los ainda está em aberto ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); esta página muda
+  quando isso for decidido.
 
 ## 4. Decida testar
 
@@ -175,7 +196,8 @@ o UnBBayes resolveu o diagrama.
 - [#626](https://github.com/UnBBayes/unbbayes/issues/626): no modo compilado, os nós de decisão e de utilidade
   mostram só o nome no desenho; leia as utilidades esperadas na árvore de evidências.
 - [#627](https://github.com/UnBBayes/unbbayes/issues/627): antes de uma decisão ser entrada, os nós depois dela
-  mostram números que não a usam; entre as decisões e as observações na ordem.
+  mostram números que não a usam; entre as decisões e as observações na ordem (veja "O que os números mostram antes de uma decisão ser
+  entrada", no passo 3).
 - [#291](https://github.com/UnBBayes/unbbayes/issues/291): clicar com o botão direito num estado de um nó de
   decisão na árvore de evidências mostra um erro. Use o duplo clique.
 

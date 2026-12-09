@@ -26,8 +26,25 @@ CI or docs are not listed.
 | 906 | Soft (likelihood) evidence from a dialog. |
 | 907 | Analysis panel: evidence impact, d-separation and a network check. |
 | 952 | The UnBBayes logo in the editor, on the home page and as the browser tab's icon. |
+| 908 | Influence diagrams: decision and utility nodes, and the expected utility of each decision. |
+| 909 | Copy, cut and paste nodes, and export the network as an SVG or PNG image. |
+| 958 | Print the network and the probability tables. |
+| 960 | Large networks (hundreds of nodes) open fast and stay connected. |
+| 961 | Import and export more file formats: .net.gz, XMLBIF and .dne. |
+| 962 | Save and load evidence as a file, and run a CSV of scenarios with each row's results downloadable as CSV. |
+| 963 | The evidence panel can list nodes in graph order, alphabetically, evidence first, or in the file's order. |
+| 964 | Align and distribute selected nodes, give nodes colours, and set node width. |
+| 965 | The compilation log and the junction tree view. |
+| 966 | Conditional likelihood evidence (a finding that depends on another node's state). |
+| 967 | Inference options. |
+| 968 | Evaluation of a network against data: PCC, mutual information and cost. |
+| 969 | Node folders (the desktop's hierarchy) to group nodes. |
+| 970 | Explanation nodes and explanation phrases. |
+| 990 | The editor shows the web and core versions. |
 
 ### Bugs
 
 | Issue | Summary |
 |---|---|
+| 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
+| 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |

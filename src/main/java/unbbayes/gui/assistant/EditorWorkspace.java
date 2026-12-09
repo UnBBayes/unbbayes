@@ -273,6 +273,7 @@ public class EditorWorkspace implements Workspace {
 					lastApplied = result.isOk() ? session.getLastStep() : null;
 					if (result.isOk()) {
 						select(touchedNodes(result));
+						showTable(tableNode(result));
 					}
 					return result;
 				}
@@ -516,6 +517,43 @@ public class EditorWorkspace implements Workspace {
 			}
 		}
 		return ret;
+	}
+
+	/**
+	 * The node whose table a batch changed or reshaped, by its real name, from its results (issue
+	 * #1175): the last result's table {@code node}, else its edge's {@code to} (a new parent
+	 * reshapes the child's table), else its new node's {@code name}. {@code null} when no result
+	 * names one, for example after a removal.
+	 */
+	static String tableNode(ActionResult batch) {
+		JSONArray results = batch.getData() == null ? null : batch.getData().optJSONArray("results");
+		String ret = null;
+		for (int i = 0; results != null && i < results.length(); i++) {
+			JSONObject data = results.getJSONObject(i).optJSONObject("data");
+			if (data == null) {
+				continue;
+			}
+			for (String key : new String[] { "node", "to", "name" }) {
+				if (data.opt(key) instanceof String) {
+					ret = data.getString(key);
+					break;
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Shows the named node's name and table in the editor, as a click on it does (issue #1175), so
+	 * "check the table" has a table to check. Only in edit mode, where the table pane exists. Must
+	 * run on the Swing thread, after the canvas has its shapes.
+	 */
+	private void showTable(String name) {
+		Node node = name == null ? null : window.getNet().getNode(name);
+		GraphPane canvas = window.getGraphPane();
+		if (node != null && !window.isCompiled() && canvas.getNodeUShape(node) != null) {
+			canvas.showCPT(node);
+		}
 	}
 
 	/**

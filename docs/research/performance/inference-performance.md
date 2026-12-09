@@ -362,6 +362,27 @@ configurations × 52 µs (one AirID case in UnBBayes) ≈ 28 ms, about 50× less
 (324,000 rows) the measured 440 µs per row gives about 2.4 minutes, against an estimated 3 s for one
 propagation per configuration. These two estimates were not run.
 
+### Before and after #839 and #840
+
+[#1030](https://github.com/UnBBayes/unbbayes/issues/1030) measured the two merged speed-ups with the
+same harness on two builds: **before** is `8f9b2c12d` (the parent of the #840 merge, with neither change)
+and **after** is `origin/main` at `4782030b7`. `tools/bench/before-after.sh` runs the builds in turns, three
+rounds each, so a change in machine load hits both sides alike. Medians of three rounds, one thread, on the
+18-core Mac (`Mac17,10`); the machine was **busy** (load average 14 to 17 from other agents' builds), so
+treat the absolute times as upper bounds and the ratios as the result. Data:
+[`before-after-839-840.csv`](data/before-after-839-840.csv).
+
+| Workload | Before | After | Speed-up | Changed by |
+|---|---|---|---|---|
+| Likelihood weighting, Alarm, 10^5 samples | 5.21 µs/sample | 0.48 µs/sample | **10.9×** | #839 |
+| Evaluation with likelihood weighting (AirID, 3 findings, 2·10^4 samples) | 80.1 ms | 34.6 ms | **2.3×** | #839 |
+| Second-order junction tree (N1N2N3_counts, 100 iterations) | 2.76 µs/iteration | 1.87 µs/iteration | **1.5×** | #840 |
+| Exact evaluation (AirID, 3,240 rows) | 480 µs/row | 488 µs/row | 1.0× (no change) | not touched |
+
+The exact evaluation still costs one compilation per evidence configuration: the two merged changes
+did not reach it, so the speed-up estimated above for it (one propagation per configuration) is still open.
+The correctness checks of the harness (`lw` against the exact marginals) were unchanged.
+
 ### SIMD: the Java Vector API
 
 Measured ceilings for 128-bit NEON vectors and intra-table threads are in

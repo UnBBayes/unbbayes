@@ -48,7 +48,7 @@ import unbbayes.actions.NetworkSession;
  * two propagations must never overlap: until the abandoned thread ends, every call is refused with
  * {@link #BUSY} (issue #812).
  */
-public class McpTools {
+public class McpTools implements ToolBackend {
 
 	/** The argument that names a network, added to every tool but the ones that start a network. */
 	public static final String NETWORK_ARG = "network";
@@ -118,6 +118,7 @@ public class McpTools {
 	}
 
 	/** True if the tool is offered (it exists and, with --read-only, is allowed). */
+	@Override
 	public boolean has(String name) {
 		Action action = registry.get(name);
 		return action != null && offered(action);
@@ -131,6 +132,7 @@ public class McpTools {
 	 * The tool definitions for {@code tools/list}: the action's name, description and schema, a
 	 * {@code network} argument where it applies, and MCP's {@code readOnlyHint} annotation.
 	 */
+	@Override
 	public JSONArray definitions() {
 		JSONArray ret = new JSONArray();
 		for (Action action : registry.getActions()) {
@@ -166,6 +168,7 @@ public class McpTools {
 	 * @param name      the tool
 	 * @param arguments its arguments; null for none
 	 */
+	@Override
 	public synchronized JSONObject call(String name, JSONObject arguments) {
 		JSONObject args = arguments == null ? new JSONObject() : new JSONObject(arguments.toString());
 		if (!has(name)) {
@@ -329,6 +332,7 @@ public class McpTools {
 	// resources: network://{id} is describe_network of an open network
 
 	/** The template {@code network://{id}}. */
+	@Override
 	public JSONArray resourceTemplates() {
 		return new JSONArray().put(new JSONObject().put("uriTemplate", RESOURCE_TEMPLATE).put("name", "network")
 				.put("title", "Open network").put("mimeType", RESOURCE_MIME_TYPE)
@@ -336,6 +340,7 @@ public class McpTools {
 	}
 
 	/** One resource per open network. */
+	@Override
 	public synchronized JSONArray resources() {
 		JSONArray ret = new JSONArray();
 		// a copy: reading a LinkedHashMap in access order through get() would reorder it
@@ -349,6 +354,7 @@ public class McpTools {
 	}
 
 	/** The resource's JSON, or null if the URI names no open network. */
+	@Override
 	public synchronized JSONObject readResource(String uri) {
 		if (uri == null || !uri.startsWith(RESOURCE_SCHEME)) {
 			return null;

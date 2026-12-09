@@ -71,7 +71,7 @@ explaining away gets missed, and two answers in the same conversation can contra
 UnBBayes has done exact inference on Bayesian networks for twenty years, but only through its
 editor and a Java API, which chat users never see.
 
-The MCP server already lets an LLM open, build and query networks through UnBBayes (21 tools).
+The MCP server already lets an LLM open, build and query networks through UnBBayes (34 tools).
 Rommel's question is whether that is worth building on:
 
 > "Can it use UnBBayes to learn whatever BN would be helpful on the fly, for whatever the person
@@ -770,10 +770,15 @@ at 3.0 (#728).
 
 ### 6.3 Tool and resource surface
 
-Existing tools, one per action-layer action: `new_network`, `open_network`, `save_network`,
-`describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
-`remove_edge`, `get_cpt`, `set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`,
-`d_separated`, `expected_utilities`, `undo`, `redo`, `batch`. Resource: `network://{id}`.
+Existing tools (34 on 2026-12-09), one per action-layer action: `new_network`, `create_network`,
+`open_network`, `save_network`, `describe_network`, `add_node`, `remove_node`, `rename_node`,
+`set_states`, `add_edge`, `remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`,
+`set_node_color`, `get_cpt`, `set_cpt`, `suggest_cpt`, `set_cpt_noisy_or`, `set_cpt_from_counts`,
+`compile`, `junction_tree`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
+`evidence_impact`, `query_scenarios`, `expected_utilities`, `evaluate`, `check_network`, `undo`,
+`redo`, `batch`. Resource: `network://{id}`. The list is checked against the server by
+`ExtensionManifestTest` and `ReadmeToolsTest` (`mcp/`). Of the actions proposed below,
+`create_network`, `check_network` and `set_cpt_from_counts` already exist.
 
 **Error model** (unchanged): every result is
 `{"ok": true, "action", "summary", "data", "undoable", "network"}` or

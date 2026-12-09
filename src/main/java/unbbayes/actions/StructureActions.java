@@ -282,6 +282,8 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			List<String> children = NetworkSession.names(node.getChildren());
+			// the inverse needs the node, its arcs and the tables as they are now (#1209)
+			JSONObject inverse = Inverses.forRemoveNode(node);
 			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			HierarchyActions.forget(net, node);
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
@@ -300,9 +302,10 @@ public final class StructureActions {
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("removed", node.getName())
 					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
-			return ok("Removed node " + node.getName()
+			ActionResult result = ok("Removed node " + node.getName()
 					+ (children.isEmpty() ? "." : "; the tables of " + children + " no longer depend on it.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -392,6 +395,7 @@ public final class StructureActions {
 						new JSONObject().put("states", new JSONArray(states)), false);
 			}
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			JSONObject inverse = Inverses.forSetStates(node, old, states.size()); // #1209
 			// add or drop states at the end, as the editor's + and - buttons do, so the
 			// tables resize the same way; then rename in place
 			while (node.getStatesSize() > states.size()) {
@@ -427,9 +431,10 @@ public final class StructureActions {
 			JSONObject data = new JSONObject().put("name", node.getName()).put("states", new JSONArray(states))
 					.put("oldStates", new JSONArray(old)).put("tablesToReview", new JSONArray(review))
 					.put("notes", new JSONArray(notes));
-			return ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
+			ActionResult result = ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
 					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -521,6 +526,7 @@ public final class StructureActions {
 						edge(net, to, from) != null ? "The arc goes the other way: from " + to.getName() + " to "
 								+ from.getName() + "." : "See describe_network for the arcs.");
 			}
+			JSONObject inverse = Inverses.forRemoveEdge(from, to); // the child's table as it is now (#1209)
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			snapshot.removeFrom(net);
@@ -529,8 +535,9 @@ public final class StructureActions {
 			}
 			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeEdgeEdit"),
 					session.refreshHook()));
-			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
+			ActionResult result = ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 

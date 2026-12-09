@@ -677,11 +677,15 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	* Reads and skips all tokens before next end of line token.
 	*
 	* @param tokenizer Stream tokenizer
-	* @throws IOException EOF not found
+	* @throws IOException if the stream cannot be read (a missing end of line at the end of the stream is not an error here)
 	*/
 	protected void readTillEOL(StreamTokenizer tokenizer) throws IOException {
-		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL) {
-		};
+		// Stop at the end of the stream too (#846): a file cut inside a comment line has no end of
+		// line, and TT_EOF repeats forever, so waiting for TT_EOL alone would hang. The caller then
+		// meets the same TT_EOF and reports the truncated file.
+		int type;
+		while ((type = tokenizer.nextToken()) != StreamTokenizer.TT_EOL && type != StreamTokenizer.TT_EOF) {
+		}
 		tokenizer.pushBack();
 	}
 
@@ -961,7 +965,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			while (!st.sval.startsWith("{")) {
 				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 				if (auxNo2 == null || auxNode1 == null) {
-					throw new LoadException(ERROR_NET + " l." + st.lineno() + ": unknown node " + st.sval);
+					throw new LoadException(ERROR_NET + " l." + st.lineno() + resource.getString("unknownNode") + st.sval);
 				}
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
