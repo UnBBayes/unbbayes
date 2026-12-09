@@ -8,15 +8,31 @@ inputs:
   scope:
     description: The same scope the job gave maven-setup
     required: true
+  complete:
+    description: >-
+      'true' if the job got as far as downloading everything it needs (normally job.status ==
+      'success'; for a job whose tests are report-only, the outcome of its install step). A failed
+      run may hold a partial repository (e.g. after an HTTP 429), so it is saved under a key of its
+      own and never takes the exact pom-hash key from a later complete run.
+    required: true
 
 runs:
   using: composite
   steps:
     # Skipped on an exact hit (the cache already holds this pom set) and outside main, which never
-    # writes the cache (#1242).
-    - name: Maven repository cache (save)
-      if: github.ref == 'refs/heads/main' && env.M2_CACHE_HIT != 'true'
+    # writes the cache (#1242). An incomplete run saves under a key made for it (…-partial-<run id>):
+    # an exact-key save of a partial repository would be an exact hit for every later run, which
+    # would then never save a complete one and would re-download what is missing each time (#1252).
+    - name: Maven repository cache (save, complete run)
+      if: github.ref == 'refs/heads/main' && env.M2_CACHE_HIT != 'true' && inputs.complete == 'true'
       uses: actions/cache/save@v4
       with:
         path: ~/.m2/repository
         key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+
+    - name: Maven repository cache (save, partial run)
+      if: github.ref == 'refs/heads/main' && env.M2_CACHE_HIT != 'true' && inputs.complete != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.m2/repository
+        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}-partial-${{ github.run_id }}

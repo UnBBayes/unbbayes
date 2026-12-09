@@ -65,6 +65,7 @@ jobs:
         uses: ./.github/actions/maven-cache-save
         with:
           scope: server
+          complete: ${{ job.status == 'success' }}
 
   client:
     # Same rule as the server job: a same-repository PR is built by its push event.
@@ -155,3 +156,4 @@ jobs:
         uses: ./.github/actions/maven-cache-save
         with:
           scope: e2e
+          complete: ${{ job.status == 'success' }}

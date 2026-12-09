@@ -121,6 +121,7 @@ jobs:
         uses: ./.github/actions/maven-cache-save
         with:
           scope: mcp
+          complete: ${{ job.status == 'success' }}
 
   # Each platform's zip unpacked and started on that platform, without a system Java; and the
   # plain zip with Java from setup-java (the .cmd launcher on Windows).

@@ -32,7 +32,7 @@ public class CiCacheWiringTest {
 	@Test
 	public void everyJobSavesTheCacheItSetUp() throws Exception {
 		Pattern setup = Pattern.compile("maven-setup\\s*\\n\\s*with:\\s*\\n(?:\\s+[a-z-]+: .*\\n)*?\\s+scope: (\\S+)");
-		Pattern save = Pattern.compile("if: always\\(\\)\\s*\\n\\s*uses: \\./\\.github/actions/maven-cache-save\\s*\\n\\s*with:\\s*\\n\\s+scope: (\\S+)");
+		Pattern save = Pattern.compile("if: always\\(\\)\\s*\\n\\s*uses: \\./\\.github/actions/maven-cache-save\\s*\\n\\s*with:\\s*\\n\\s+scope: (\\S+)\\n(?:\\s+#.*\\n)*\\s+complete: \\$\\{\\{ (job\\.status|steps\\.install\\.outcome) == 'success' \\}\\}");
 		int checked = 0;
 		for (String wf : new File(ROOT, ".github/workflows").list()) {
 			if (!wf.endsWith(".yml")) {
@@ -62,6 +62,29 @@ public class CiCacheWiringTest {
 		int at = build.indexOf("  newer-java:");
 		int scope = build.indexOf("scope: ", at);
 		assertTrue(build.substring(scope, scope + 30), build.startsWith("scope: newer-java", scope));
+	}
+
+	/**
+	 * A failed run may hold a partial repository (e.g. a 429 during the install), so it must never
+	 * take the exact pom-hash key: it saves under a -partial-<run id> key, and only a complete run
+	 * (job.status, or the install step's outcome for the report-only modules job) saves the exact one (#1252).
+	 */
+	@Test
+	public void aFailedRunNeverTakesTheExactKey() throws Exception {
+		String save = read(".github/actions/maven-cache-save/action.yml");
+		int complete = save.indexOf("(save, complete run)");
+		int partial = save.indexOf("(save, partial run)");
+		assertTrue(complete > 0 && partial > complete);
+		String completeStep = save.substring(complete, partial);
+		String partialStep = save.substring(partial);
+		assertTrue(completeStep.contains("inputs.complete == 'true'"));
+		assertFalse("exact key only for complete runs", completeStep.contains("-partial-"));
+		assertTrue(partialStep.contains("inputs.complete != 'true'"));
+		assertTrue(partialStep.contains("-partial-${{ github.run_id }}"));
+		// the report-only modules job judges completeness by its install step, not by its tests
+		String build = read(".github/workflows/build.yml");
+		assertTrue(build.contains("id: install"));
+		assertTrue(build.contains("complete: ${{ steps.install.outcome == 'success' }}"));
 	}
 
 	/** Only main saves, and only when the exact key was not already in the cache. */
