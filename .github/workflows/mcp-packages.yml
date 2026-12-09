@@ -26,6 +26,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Retry Maven Central when it rate-limits the runners (HTTP 429) or is briefly unavailable (#1242).
+env:
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=5
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+
 jobs:
   # Everything is built on Linux: jlink makes a runtime for another platform from that platform's
   # jmods, when its own JDK is the same Temurin release. fetch-jdk.sh downloads the JDKs pinned,
@@ -46,7 +53,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Build the server
         run: |
@@ -114,6 +131,15 @@ jobs:
             target/mcp-release/*.mcpb
           if-no-files-found: error
           retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
+
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
 
   # Each platform's zip unpacked and started on that platform, without a system Java; and the
   # plain zip with Java from setup-java (the .cmd launcher on Windows).

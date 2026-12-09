@@ -17,6 +17,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Retry Maven Central when it rate-limits the runners (HTTP 429) or is briefly unavailable (#1242).
+env:
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=5
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+
 jobs:
   build:
     # A PR from a branch of this repository is already built by its push
@@ -36,7 +43,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -53,6 +70,15 @@ jobs:
           path: target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
 
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
@@ -71,7 +97,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -84,6 +120,15 @@ jobs:
           path: target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
 
   # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
   # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
@@ -109,7 +154,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
       - name: Test on Java ${{ matrix.java }}
@@ -128,6 +183,15 @@ jobs:
             target/plugin-check/check/*/check.err
           if-no-files-found: ignore
           retention-days: 14
+
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
 
   # Every module under modules/ (plug-ins and tools), built against this core and tested
   # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
@@ -162,7 +226,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Load the PRM.ru test databases
         run: |
@@ -194,6 +268,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
+
   # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed
   # unbbayes.jar) started through its launcher on macOS and Windows, running the first
   # tutorial's command line (Linux too, same unbbayes.sh). Its output must be the one printed on the tutorial page
@@ -223,10 +306,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Build the download
-        run: mvn -B -DskipTests package assembly:single
+        run: mvn -B -DskipTests package org.apache.maven.plugins:maven-assembly-plugin:single
 
       - name: Unpack it as a release
         run: |
@@ -253,6 +346,15 @@ jobs:
               || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
           done
 
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
+
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
   plugins:
@@ -270,7 +372,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # One Maven repository cache per job (#1242): with setup-java's shared key only the first job
+      # to finish saved its (small) repository, so the module and plug-in jobs downloaded everything
+      # from Maven Central on every run and hit its rate limit (HTTP 429).
+      - name: Restore the Maven repository
+        id: m2
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-${{ github.job }}-
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh
@@ -299,3 +411,12 @@ jobs:
             modules/*/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Saved from main only, so branches reuse main's caches instead of filling the 10 GB cache store
+      # (#1242); saved even when a step failed, since the downloads are still good.
+      - name: Save the Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.m2.outputs.cache-primary-key }}
