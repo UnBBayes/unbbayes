@@ -427,7 +427,7 @@ public class NetworkSession {
 		return String.format("#%06x", color.intValue() & 0xffffff);
 	}
 
-	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */
+	/** {@code chance}, {@code decision}, {@code utility}, {@code continuous} (hybrid networks) or {@code other}. */
 	public static String typeOf(Node node) {
 		if (node instanceof DecisionNode) {
 			return "decision";
@@ -437,6 +437,9 @@ public class NetworkSession {
 		}
 		if (node instanceof ProbabilisticNode) {
 			return "chance";
+		}
+		if (node instanceof unbbayes.prs.hybridbn.ContinuousNode) {
+			return "continuous";
 		}
 		return "other";
 	}
