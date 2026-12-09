@@ -698,9 +698,17 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	}
 
 	protected void makeLog() {
+		makeLog(junctionTree);
+	}
+
+	/**
+	 * Finishes the log over {@code tree}: the desktop's background log thread passes the tree it
+	 * has just built, which the network may not have yet (issue #996).
+	 */
+	protected void makeLog(IJunctionTree tree) {
 		long in = System.currentTimeMillis();
 		try {
-			logManager.finishLog(junctionTree, nodeList);
+			logManager.finishLog(tree, nodeList);
 			if (!writeLogToDisk) {
 				return;
 			}
