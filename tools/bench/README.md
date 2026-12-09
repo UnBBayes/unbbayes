@@ -3,9 +3,10 @@
 Measurement code for the performance study
 [Where inference spends its time](../../docs/research/performance/inference-performance.md).
 Nothing here is shipped; it uses the public API of the core jar and a few prototype kernels kept
-in the benchmark files themselves. **This code is not compiled or run in CI**, so it can break when
-the core API changes; `tools/bench/run.sh stats examples/bn/net/asia.net` is a quick check that it
-still compiles. `run.sh` caches the class path in `target/bench-classpath.txt` and rebuilds it when
+in the benchmark files themselves. **This code is compiled, but not run, in CI**: the unit test
+`BenchSourcesCompileTest` compiles every `.java` file here against the core on each build, so a core
+API change that breaks it fails the build (issue #1031). `tools/bench/run.sh stats examples/bn/net/asia.net`
+is still a quick local check that it runs. `run.sh` caches the class path in `target/bench-classpath.txt` and rebuilds it when
 `pom.xml` is newer; delete the file to force a rebuild.
 
 | File | What it does |
