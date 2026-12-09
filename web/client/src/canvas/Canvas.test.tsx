@@ -603,6 +603,29 @@ describe('Canvas', () => {
       expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
     });
 
+    it('prints a node table from the palette, alone on the page (#958)', async () => {
+      let printed = '';
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {
+        printed = document.querySelector('.ub-print-root')?.textContent ?? '';
+      });
+      const rows = [
+        { given: { Rain: 'yes' }, probabilities: [0.9, 0.1] },
+        { given: { Rain: 'no' }, probabilities: [0.2, 0.8] },
+      ];
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden, nodes: garden.nodes.map((n) => (n.name === 'WetGrass' ? { ...n, table: { rows, defaultTable: false } } : n)) });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'wetgrass print' } });
+      fireEvent.click(screen.getByRole('option', { name: /Print table/ }));
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      expect(printed).toContain('WetGrass');
+      expect(printed).toContain('0.9000');
+      window.dispatchEvent(new Event('afterprint'));
+      expect(document.querySelector('.ub-print-root')).toBeNull();
+      print.mockRestore();
+    });
+
     it('clears evidence with Ctrl+R, selects all with Ctrl+A and lists the shortcuts with ?', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

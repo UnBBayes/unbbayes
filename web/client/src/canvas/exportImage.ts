@@ -53,13 +53,18 @@ async function withExportStyles<T>(viewport: HTMLElement, render: () => Promise<
   }
 }
 
-/** Renders the viewport element as an image file. */
-export async function renderImage(viewport: HTMLElement, bounds: Rect, format: ImageFormat): Promise<Blob> {
+/**
+ * Renders the viewport element as an image file, on the canvas colour, or on nothing when
+ * {@code plain} (for paper, #958).
+ */
+export async function renderImage(viewport: HTMLElement, bounds: Rect, format: ImageFormat, plain = false): Promise<Blob> {
   const { toBlob, toSvg } = await import('html-to-image');
   const frame = exportFrame(bounds);
-  const background = getComputedStyle(viewport.closest('.editor') ?? document.documentElement).getPropertyValue('--ub-canvas').trim() || '#ffffff';
+  const background = plain ? null : getComputedStyle(viewport.closest('.editor') ?? document.documentElement).getPropertyValue('--ub-canvas').trim() || '#ffffff';
   const options = {
-    backgroundColor: background,
+    // html-to-image puts an SVG's background on the moved viewport, so it would sit off the
+    // network: the SVG gets its own background rectangle instead (svgBlob)
+    backgroundColor: format === 'png' && background ? background : undefined,
     width: frame.width,
     height: frame.height,
     style: { width: `${frame.width}px`, height: `${frame.height}px`, transform: frame.transform },
@@ -68,7 +73,7 @@ export async function renderImage(viewport: HTMLElement, bounds: Rect, format: I
   };
   return withExportStyles(viewport, async () => {
     if (format === 'svg') {
-      return svgBlob(await toSvg(viewport, options));
+      return svgBlob(await toSvg(viewport, options), background);
     }
     const png = await toBlob(viewport, options);
     if (!png) {
@@ -78,10 +83,18 @@ export async function renderImage(viewport: HTMLElement, bounds: Rect, format: I
   });
 }
 
-/** The SVG in html-to-image's data URL ("data:image/svg+xml;charset=utf-8,<encoded>") as a file. */
-export function svgBlob(dataUrl: string): Blob {
+/**
+ * The SVG in html-to-image's data URL ("data:image/svg+xml;charset=utf-8,<encoded>") as a file,
+ * with a rectangle of {@code background} under everything when one is given.
+ */
+export function svgBlob(dataUrl: string, background: string | null = null): Blob {
   const comma = dataUrl.indexOf(',');
-  return new Blob([decodeURIComponent(dataUrl.slice(comma + 1))], { type: 'image/svg+xml' });
+  let svg = decodeURIComponent(dataUrl.slice(comma + 1));
+  if (background) {
+    const fill = background.replace(/[^#(),.%\w\s-]/g, '');
+    svg = svg.replace(/^(<svg[^>]*>)/, `$1<rect width="100%" height="100%" fill="${fill}"/>`);
+  }
+  return new Blob([svg], { type: 'image/svg+xml' });
 }
 
 /** Saves the file through an object URL, freed once the click has started the download. */
