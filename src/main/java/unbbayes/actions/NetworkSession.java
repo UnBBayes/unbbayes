@@ -805,6 +805,27 @@ public class NetworkSession {
 	}
 
 	/**
+	 * Compiles with the network's compilation log on, as the desktop does when its "create log"
+	 * option is set (issue #965), and returns the log. The option is put back afterwards.
+	 */
+	public String compileWithLog() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		boolean before = net.isCreateLog();
+		boolean toDisk = net.isWriteLogToDisk();
+		net.setCreateLog(true);
+		// the desktop also writes "<network>.txt" to the working folder; a server must not
+		net.setWriteLogToDisk(false);
+		try {
+			compile();
+			net.finishLog();
+			return net.getLog();
+		} finally {
+			net.setCreateLog(before);
+			net.setWriteLogToDisk(toDisk);
+		}
+	}
+
+	/**
 	 * Compiles the network into a junction tree now, after checking it can be: at least one
 	 * node, no cycle, every chance node's table valid, within the limits.
 	 */
