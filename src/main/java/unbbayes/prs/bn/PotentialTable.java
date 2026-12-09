@@ -500,10 +500,11 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			if (singletonArrayOfRemovedCellInDataPT.length < dataPT.size) {
 				singletonArrayOfRemovedCellInDataPT = new boolean[dataPT.size];	
 			} else {
-				// guarantee that all values starts from false
-				for (int i = 0; i < singletonArrayOfRemovedCellInDataPT.length; i++) {
-					singletonArrayOfRemovedCellInDataPT[i] = false;
-				}
+				// Guarantee that the cells this call uses start as false. Clear only the first
+				// dataPT.size cells: sumAux and the compaction loop below never read past them, and
+				// the shared array only grows, so clearing its whole length made every later call
+				// as slow as the largest table ever summed in this JVM (#838).
+				Arrays.fill(singletonArrayOfRemovedCellInDataPT, 0, dataPT.size, false);
 			}
 			isRemovedCellInDataPT = singletonArrayOfRemovedCellInDataPT;
 		} else {
@@ -511,10 +512,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			if (isRemovedCellInDataPT == null || isRemovedCellInDataPT.length < dataPT.size) {
 				isRemovedCellInDataPT = new boolean[dataPT.size];	
 			} else {
-				// guarantee that all values starts from false
-				for (int i = 0; i < isRemovedCellInDataPT.length; i++) {
-					isRemovedCellInDataPT[i] = false;
-				}
+				// Same as above: clear only the cells this call uses (#838).
+				Arrays.fill(isRemovedCellInDataPT, 0, dataPT.size, false);
 			}
 		}
 		if ( sumOperation == null) {
