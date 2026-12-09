@@ -86,7 +86,8 @@ export function evaluationArgs(doc: NetworkDoc, setup: EvaluationSetup): { args:
   const conditions: Record<string, string> = {};
   for (const name of chance) {
     const state = setup.conditions[name];
-    if (state && name !== setup.target && !setup.evidence[name]) {
+    // the exact method compiles for every configuration, which drops conditions: the service refuses them
+    if (state && name !== setup.target && !setup.evidence[name] && setup.method !== 'exact') {
       conditions[name] = state;
     }
   }

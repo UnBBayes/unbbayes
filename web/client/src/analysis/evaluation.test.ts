@@ -42,6 +42,12 @@ describe('evaluationArgs', () => {
     expect(evaluationArgs(doc, setup)).toEqual({ args: { target: 'L', evidence: ['D'], method: 'exact' } });
   });
 
+  it('sends no conditions for exact, which would drop them (TL review)', () => {
+    const setup = { ...initialSetup(doc, 'L'), evidence: { X: true }, method: 'exact' as const };
+    expect(setup.conditions.D).toBe('yes');
+    expect(evaluationArgs(doc, setup)).toEqual({ args: { target: 'L', evidence: ['X'], method: 'exact' } });
+  });
+
   it('names the first problem', () => {
     const base = initialSetup(doc, 'L');
     expect(evaluationArgs(doc, base)).toEqual({ problem: 'evidence' });

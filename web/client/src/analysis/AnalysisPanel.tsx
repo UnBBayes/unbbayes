@@ -459,8 +459,8 @@ function EvaluationTab({ store, doc, messages, enabled, onFind, onHighlight, nod
                   <td>
                     <select
                       aria-label={messages.evaluationConditionOf(n.name)}
-                      value={isEvidence ? '' : (setup.conditions[n.name] ?? '')}
-                      disabled={isEvidence}
+                      value={isEvidence || setup.method === 'exact' ? '' : (setup.conditions[n.name] ?? '')}
+                      disabled={isEvidence || setup.method === 'exact'}
                       onChange={(e) => change({ conditions: { ...setup.conditions, [n.name]: e.target.value } })}
                     >
                       <option value="">{messages.evaluationNoCondition}</option>

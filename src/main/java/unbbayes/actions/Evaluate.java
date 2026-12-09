@@ -48,7 +48,7 @@ final class Evaluate extends AbstractAction {
 	/** Sample size times sampled nodes: the sample matrix holds one byte per cell. */
 	static final long MAX_SAMPLE_CELLS = 50000000L;
 	/** Configurations of the target and the evidence the exact method may enumerate. */
-	static final long MAX_EXACT_CONFIGURATIONS = 1000000L;
+	static final long MAX_EXACT_CONFIGURATIONS = 10000L;
 	/** How long an evaluation may run before it is cancelled; tests lower it. */
 	static long timeLimitMillis = 60000L;
 
@@ -134,6 +134,12 @@ final class Evaluate extends AbstractAction {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"'sampleSize' and 'seed' are for the approximate method only");
 			}
+			if (!conditions.isEmpty()) {
+				// ExactEvaluation compiles for every configuration, which drops the findings
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"'conditions' are for the approximate method only",
+						"Leave out conditions, or use the approximate method.");
+			}
 			long configurations = target.getStatesSize();
 			for (String name : evidence) {
 				configurations *= session.node(name).getStatesSize();
@@ -147,6 +153,21 @@ final class Evaluate extends AbstractAction {
 		} else {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS,
 					"'method' must be " + APPROXIMATE + " or " + EXACT);
+		}
+
+		if (!conditions.isEmpty()) {
+			// impossible conditions would give a confusion matrix of NaN: refuse them first
+			Map<String, Finding> findings = new java.util.LinkedHashMap<String, Finding>();
+			for (Map.Entry<String, Integer> condition : conditions.entrySet()) {
+				findings.put(condition.getKey(),
+						Finding.state(session.node(condition.getKey()).getStateAt(condition.getValue())));
+			}
+			session.withFindings(findings, new NetworkSession.Work<Void>() {
+				@Override
+				public Void call() {
+					return null;
+				}
+			});
 		}
 
 		ProbabilisticNetwork copy;
@@ -183,10 +204,6 @@ final class Evaluate extends AbstractAction {
 					"Use a smaller sample, fewer evidence nodes or the approximate method.");
 		} catch (EvaluationException e) {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS, "the evaluation failed: " + e.getMessage());
-		} catch (RuntimeException e) {
-			throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
-					"the evaluation failed" + (e.getMessage() == null ? "" : ": " + e.getMessage()),
-					"Check that the conditions are possible together.");
 		} finally {
 			watchdog.interrupt();
 		}

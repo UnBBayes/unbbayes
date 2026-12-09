@@ -98,6 +98,27 @@ public class EvaluateTest extends ActionTestSupport {
 		fails(ActionException.UNKNOWN_NODE, "evaluate", "{'target': 'Nope', 'evidence': ['X']}");
 	}
 
+	/** The exact method would drop conditions (it compiles per configuration), so it refuses them (TL review). */
+	@Test
+	public void exactRefusesConditions() {
+		ok("open_network", "{'path': '" + ASIA.getAbsolutePath() + "'}");
+		fails(ActionException.INVALID_ARGUMENTS, "evaluate",
+				"{'target': 'T', 'evidence': ['X'], 'method': 'exact', 'conditions': {'A': 'yes'}}");
+		// without conditions it runs
+		ok("evaluate", "{'target': 'T', 'evidence': ['X'], 'method': 'exact'}");
+	}
+
+	/** Conditions with probability 0 are refused up front, not answered with an internal error (TL review). */
+	@Test
+	public void refusesImpossibleConditions() {
+		ok("open_network", "{'path': '" + ASIA.getAbsolutePath() + "'}");
+		// E is "T or L", so E = no with T = yes is impossible
+		fails(ActionException.IMPOSSIBLE_EVIDENCE, "evaluate",
+				"{'target': 'L', 'evidence': ['X'], 'conditions': {'E': 'no', 'T': 'yes'}, 'sampleSize': 1000, 'seed': 1}");
+		// and the session is left as it was
+		ok("evaluate", "{'target': 'L', 'evidence': ['X'], 'conditions': {'E': 'yes'}, 'sampleSize': 1000, 'seed': 1}");
+	}
+
 	/** An evaluation that runs past the time limit stops with too_large. */
 	@Test
 	public void stopsAtTheTimeLimit() {
