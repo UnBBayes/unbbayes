@@ -49,6 +49,12 @@
   background: var(--ub-utility-fill);
 }
 
+/* a continuous node (#1207), as the desktop draws it: a pill in the explanation green, read-only */
+.belief-node.kind-continuous {
+  border-radius: 999px;
+  background: var(--ub-explanation-fill);
+}
+
 /* an explanation node (#970), in the desktop's explanation colour */
 .belief-node.explanation {
   background: var(--ub-explanation-fill);
@@ -577,4 +583,22 @@ button.belief-soft:hover {
 
 .editor-eu-problem {
   color: var(--ub-muted);
+}
+
+/* a continuous node's distribution in the panel (#1207): plain, read-only text */
+.node-panel .distribution {
+  margin: 0;
+}
+
+.node-panel .distribution-function {
+  margin-bottom: 8px;
+}
+
+.node-panel .distribution-function dt {
+  color: var(--ub-muted);
+}
+
+.node-panel .distribution-function dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }

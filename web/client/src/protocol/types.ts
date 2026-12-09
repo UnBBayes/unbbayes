@@ -39,10 +39,32 @@ export interface Explanation {
   phrases: ExplanationPhrase[];
 }
 
+/** One Gaussian function of a continuous node (#1207): its mean and variance for one combination of discrete parents. */
+export interface NormalFunction {
+  /** The state of each discrete parent this function applies to (empty without discrete parents). */
+  given: Record<string, string>;
+  mean: number;
+  variance: number;
+  /** One multiplier per continuous parent, in the order of {@link ContinuousDistribution.continuousParents}. */
+  constants: number[];
+}
+
+/** A continuous node's distribution as describe_network gives it (#1206): read-only in the editor. */
+export interface ContinuousDistribution {
+  kind: 'normal';
+  discreteParents: string[];
+  continuousParents: string[];
+  functions: NormalFunction[];
+}
+
 export interface NetworkNode {
   name: string;
-  /** "chance", "decision" or "utility". */
+  /** "chance", "decision", "utility" or, in a hybrid network, "continuous" (read-only, #1207). */
   type: string;
+  /** True on a node the editor only shows (a continuous node, #1206). */
+  readOnly?: boolean;
+  /** Present only on a continuous node (#1206). */
+  distribution?: ContinuousDistribution;
   states: string[];
   parents: string[];
   children: string[];
