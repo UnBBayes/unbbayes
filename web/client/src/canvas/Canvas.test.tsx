@@ -484,6 +484,22 @@ describe('Canvas', () => {
     expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
   });
 
+  it('enters a conditional likelihood from the inspector (#966)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-WetGrass').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node WetGrass' }));
+    fireEvent.click(inspector.getByRole('button', { name: 'Conditional likelihood…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Conditional likelihood: WetGrass' }));
+    fireEvent.change(dialog.getByLabelText('Weight of WetGrass = dry given Rain = yes'), { target: { value: '3' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(socket.ops()[0]).toMatchObject({
+      action: 'set_evidence',
+      args: { evidence: { WetGrass: { conditional: [{ given: { Rain: 'yes' }, weights: [1, 3] }, { given: { Rain: 'no' }, weights: [1, 1] }] } } },
+    });
+    expect(inspector.getByText('Conditional likelihood given Rain')).toBeTruthy();
+  });
+
   it('colours a node from the inspector and puts the default back (#964)', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();

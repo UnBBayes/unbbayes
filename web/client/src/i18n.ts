@@ -131,6 +131,13 @@ export interface Messages {
   softEvidenceFor: (node: string) => string;
   softEvidenceTitle: (node: string) => string;
   softEvidenceHint: string;
+  conditionalOpen: string;
+  conditionalTitle: (node: string) => string;
+  conditionalHint: string;
+  conditionalGiven: string;
+  conditionalNeedsGiven: string;
+  conditionalWeightLabel: (node: string, state: string, given: string) => string;
+  findingConditional: (given: string) => string;
   softModeLabel: string;
   softModeLikelihood: string;
   softModeJeffrey: string;
@@ -477,6 +484,13 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
     softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
     softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    conditionalOpen: 'Conditional likelihood…',
+    conditionalTitle: (node: string) => `Conditional likelihood: ${node}`,
+    conditionalHint: 'Choose the nodes the evidence depends on, then give each state a weight for every combination of their states. They must share a clique with the node, such as its parents.',
+    conditionalGiven: 'Given',
+    conditionalNeedsGiven: 'Choose at least one node to condition on.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Weight of ${node} = ${state} given ${given}`,
+    findingConditional: (given: string) => `Conditional likelihood given ${given}`,
     softModeLabel: 'Kind of soft evidence',
     softModeLikelihood: 'Likelihood (weights)',
     softModeJeffrey: "Target probabilities (Jeffrey's rule)",
@@ -809,6 +823,13 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
     softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
     softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    conditionalOpen: 'Verossimilhança condicional…',
+    conditionalTitle: (node: string) => `Verossimilhança condicional: ${node}`,
+    conditionalHint: 'Escolha os nós de que a evidência depende e dê a cada estado um peso para cada combinação dos estados deles. Eles precisam estar num mesmo clique com o nó, como os pais dele.',
+    conditionalGiven: 'Dado',
+    conditionalNeedsGiven: 'Escolha pelo menos um nó para condicionar.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Peso de ${node} = ${state} dado ${given}`,
+    findingConditional: (given: string) => `Verossimilhança condicional dado ${given}`,
     softModeLabel: 'Tipo de evidência suave',
     softModeLikelihood: 'Verossimilhança (pesos)',
     softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
