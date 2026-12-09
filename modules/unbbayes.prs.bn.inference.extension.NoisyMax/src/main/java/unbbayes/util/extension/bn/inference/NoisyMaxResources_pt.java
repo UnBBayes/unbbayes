@@ -3,7 +3,7 @@ package unbbayes.util.extension.bn.inference;
 import java.util.ListResourceBundle;
 
 /**
- * Portuguese texts of the Noisy-MAX plug-in (issue #554). Non-ASCII characters are written as unicode escapes.
+ * Portuguese texts of the Noisy-MAX plug-in (issue #554). The source file is UTF-8 (the module compiles with UTF-8), so the accented characters are written as they are.
  */
 public class NoisyMaxResources_pt extends ListResourceBundle {
 
