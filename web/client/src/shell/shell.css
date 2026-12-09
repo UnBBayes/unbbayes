@@ -90,6 +90,17 @@
   background: var(--ub-selection);
 }
 
+.ub-menu-item[data-disabled] {
+  color: var(--ub-muted);
+  cursor: default;
+}
+
+.ub-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ub-node-border);
+}
+
 /* tool rail */
 .ub-rail {
   grid-area: rail;
