@@ -123,12 +123,32 @@ Nodes that a result is about are ringed on the canvas.
 
 ![The evidence impact tab](../assets/user-guide/web/analysis.png)
 
+## More tools for evidence and nodes
+
+- **Evidence files.** In the **Evidence** tab, **Save evidence** writes the findings to a file and
+  **Load evidence…** reads one back. Only observed states fit an evidence file; the dialog says what was left out.
+  **Order** lists the nodes by graph position, alphabetically, evidence first, or in the file's order.
+- **Conditional likelihood…** (a node's menu in Find or the inspector) gives evidence that depends on other
+  nodes: pick the nodes it depends on, then a weight for each state in every combination of their states.
+  Those nodes must share a clique with the node, such as its parents.
+- **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
+  each state the probability it should end up with, given the other evidence.
+- **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
+  clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
+  probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes
+  identifies a target's true state (PCC, mutual information and cost), exact or by sampling.
+- **Node folders, colours and explanations.** The inspector has a **Folder** (type `Folder / Subfolder` to make
+  one), a **Node color**, and an **Explanation node** switch with the explanation text and its phrases, as in
+  the desktop. **Arrange** aligns or distributes two or more selected nodes in one undo step.
+- The editor's bottom bar shows the versions of the web service and of the core it was built with: include
+  them in a bug report.
+
 ## Copy, paste, export and print
 
 - ⌘C / Ctrl+C, ⌘X / Ctrl+X and ⌘V / Ctrl+V copy, cut and paste the selected nodes with the arcs between
   them and their tables. Pasted nodes get new names (for example `S_copy`).
-- **Export** downloads the network as `.net` or XMLBIF `.xml` (without the evidence), or the picture of
-  the network as SVG or PNG.
+- **Export** downloads the network as `.net`, `.net.gz`, XMLBIF `.xml` or Netica `.dne` (without the
+  evidence), or the picture of the network as SVG or PNG. Import reads the same formats.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
