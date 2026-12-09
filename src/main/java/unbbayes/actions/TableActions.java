@@ -98,9 +98,12 @@ public final class TableActions {
 	 * described other numbers. Used by set_cpt_noisy_or.
 	 *
 	 * @param values one array per row, in {@link CptLayout}'s order, one value per state
+	 * @return true if an undo step was recorded; false if the table already held these values and
+	 *         was not a default (then undo must not be offered, or it would take back the edit
+	 *         before, #861)
 	 */
-	static void write(NetworkSession session, CptLayout layout, double[][] values) throws ActionException {
-		write(session, layout, values, null);
+	static boolean write(NetworkSession session, CptLayout layout, double[][] values) throws ActionException {
+		return write(session, layout, values, null);
 	}
 
 	/**
@@ -110,8 +113,11 @@ public final class TableActions {
 	 *
 	 * @param values     one array per row, in {@link CptLayout}'s order, one value per state
 	 * @param provenance the table's provenance after the write; null for none
+	 * @return true if an undo step was recorded; false if the table already held these values,
+	 *         was not a default and kept its provenance (then undo must not be offered, or it
+	 *         would take back the edit before, #861)
 	 */
-	static void write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
+	static boolean write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
 			throws ActionException {
 		Node node = layout.getNode();
 		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
@@ -126,7 +132,7 @@ public final class TableActions {
 				StructureActions.RESOURCES.getString("setTableEdit"), null, session.refreshHook());
 		// a default table set to the values it already had changes only the flag: still a
 		// step, so undo (of it, or of a batch around it) flags the table again (#810)
-		record(session, node, edit == null && !wasDefault ? null : new DefaultFlagEdit(edit, session, node, wasDefault),
+		return record(session, node, edit == null && !wasDefault ? null : new DefaultFlagEdit(edit, session, node, wasDefault),
 				session.getProvenance(node), provenance);
 	}
 
@@ -136,12 +142,13 @@ public final class TableActions {
 	 * @param tableEdit the edit of the numbers; null if they did not change
 	 * @param before    the node's provenance before (as kept, fitting or not)
 	 * @param after     its provenance after; null for none
+	 * @return true if an undo step was recorded
 	 */
-	static void record(NetworkSession session, Node node, UndoableEdit tableEdit, Provenance before,
+	static boolean record(NetworkSession session, Node node, UndoableEdit tableEdit, Provenance before,
 			Provenance after) {
 		if (before == after) {
 			session.record(tableEdit);
-			return;
+			return tableEdit != null;
 		}
 		final String name = StructureActions.RESOURCES.getString("setTableEdit");
 		session.putProvenance(node, after);
@@ -159,6 +166,7 @@ public final class TableActions {
 		}
 		both.end();
 		session.record(both);
+		return true;
 	}
 
 	/** The schema of a provenance {@code source}. */
@@ -360,7 +368,7 @@ public final class TableActions {
 			Provenance after = provenance(session, layout, args, objects, given, values);
 			JSONObject inverse = Inverses.forSetCpt(node); // the table as it is now (#1209)
 
-			write(session, layout, values, after);
+			boolean recorded = write(session, layout, values, after);
 			if (partial && wasDefault && someRowStillUniform(layout, given)) {
 				session.markDefaultTable(node); // rows nobody gave yet: still ask for them
 			}
@@ -371,7 +379,7 @@ public final class TableActions {
 			ActionResult result = ok((partial ? "Set " + count + " of the " + layout.getRowCount() + " rows of " : "Set the table of ")
 					+ node.getName() + (partial ? "." : " (" + layout.getRowCount() + " row"
 							+ (layout.getRowCount() == 1 ? "" : "s") + ")."),
-					tableJSON(session, layout), true);
+					tableJSON(session, layout), recorded);
 			return inverse == null ? result : result.withInverse("set_cpt", inverse);
 		}
 
@@ -723,10 +731,10 @@ public final class TableActions {
 				values[r][present] = 1 - none;
 				values[r][1 - present] = none;
 			}
-			write(session, layout, values);
+			boolean recorded = write(session, layout, values);
 			return ok("Set the table of " + node.getName() + " (" + values.length + " rows) with noisy-OR from "
 					+ args.optArray("causes").length() + " cause" + (args.optArray("causes").length() == 1 ? "" : "s")
-					+ (leak > 0 ? " and a leak" : "") + ".", tableJSON(session, layout), true);
+					+ (leak > 0 ? " and a leak" : "") + ".", tableJSON(session, layout), recorded);
 		}
 
 		/**

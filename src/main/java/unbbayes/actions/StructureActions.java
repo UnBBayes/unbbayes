@@ -364,12 +364,15 @@ public final class StructureActions {
 			}
 			// a node keeps its folder when its description changes (#969)
 			HierarchyActions.relabel(net, node, oldDescription);
-			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+			javax.swing.undo.UndoableEdit edit = HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
 					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
-					RESOURCES.getString("renameNodeEdit")));
+					RESOURCES.getString("renameNodeEdit"));
+			session.record(edit);
 			session.renameEvidence(oldName, newName);
+			// undoable only if a step was recorded: renaming a node to its own name records none,
+			// and an undo after it would take back the edit before (#861)
 			return ok("Renamed " + oldName + " to " + newName + ".",
-					new JSONObject().put("name", newName).put("oldName", oldName), true)
+					new JSONObject().put("name", newName).put("oldName", oldName), edit != null)
 							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}
