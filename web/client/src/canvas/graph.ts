@@ -32,6 +32,8 @@ export type BeliefNodeData = {
   stale: boolean;
   /** The finding on this node, if any. */
   finding: Finding | null;
+  /** A picked colour as #rrggbb (#964), or null for the type's colour. */
+  color: string | null;
   [key: string]: unknown;
 };
 
@@ -78,7 +80,7 @@ export function toFlowNodes(
       position,
       selected: old?.selected ?? false,
       dragging: old?.dragging,
-      data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null },
+      data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null, color: node.color ?? null },
     };
   });
 }

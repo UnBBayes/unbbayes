@@ -56,6 +56,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     data.stale ? 'stale' : '',
     observed ? 'observed' : '',
     highlighted ? 'highlighted' : '',
+    data.color ? 'coloured' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -63,6 +64,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   return (
     <div
       className={classes}
+      style={data.color ? ({ '--ub-node-color': data.color } as CSSProperties) : undefined}
       data-testid={`node-${data.name}`}
       aria-busy={data.stale}
       title={data.stale && evidence ? evidence.messages.updating : undefined}

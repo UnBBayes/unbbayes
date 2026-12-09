@@ -46,6 +46,7 @@
     { "name": "add_edge", "description": "Add an edge from a parent to a child." },
     { "name": "remove_edge", "description": "Remove an edge." },
     { "name": "move_node", "description": "Move a node on the canvas." },
+    { "name": "set_node_color", "description": "Set or reset the colour a node is drawn in." },
     { "name": "get_cpt", "description": "Read a node's probability or utility table." },
     { "name": "set_cpt", "description": "Write a node's probability or utility table." },
     { "name": "suggest_cpt", "description": "Check a proposed table without writing it, to offer numbers before asking the user." },

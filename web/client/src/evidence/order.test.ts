@@ -8,7 +8,7 @@ function node(name: string, x: number, y: number, observed = false): BeliefFlowN
     id: name,
     type: 'belief',
     position: { x, y },
-    data: { name, type: 'chance', bars: [], stale: false, finding: observed ? 'yes' : null },
+    data: { name, type: 'chance', bars: [], stale: false, finding: observed ? 'yes' : null, color: null },
   };
 }
 

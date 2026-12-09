@@ -410,6 +410,23 @@ public class NetworkSession {
 		return ret;
 	}
 
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
+	 * the desktop's colour for its type, and for an explanation node the explanation colour.
+	 */
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
+	}
+
+	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
+	public static String customColorOf(Node node) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
+			return null;
+		}
+		return String.format("#%06x", color.intValue() & 0xffffff);
+	}
+
 	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */
 	public static String typeOf(Node node) {
 		if (node instanceof DecisionNode) {
