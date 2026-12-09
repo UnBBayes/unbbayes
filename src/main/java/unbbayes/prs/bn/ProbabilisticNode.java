@@ -481,6 +481,13 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 	}
 
+	/** The description colour, or for an explanation node the explanation colour (issue #964). */
+	@Override
+	public int getDefaultColorRGB() {
+		Color color = getInformationType() == EXPLANATION_TYPE ? getNodeExplanationColor() : getNodeDescriptionColor();
+		return color == null ? super.getDefaultColorRGB() : color.getRGB();
+	}
+
 	/**
 	 * Returns node's color.
 	 * 

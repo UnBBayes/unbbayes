@@ -26,6 +26,8 @@ export interface NetworkNode {
   description?: string;
   /** True while the table is still the default made by add_node, add_edge or a resize. */
   defaultTable?: boolean;
+  /** A colour someone picked, as #rrggbb (#964); absent while the node has its type's colour. */
+  color?: string;
   x: number;
   y: number;
   /** A chance node's table; null when it is stale (the server changed it in a way the client can't know) until it is read again. */

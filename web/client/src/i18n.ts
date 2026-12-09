@@ -23,6 +23,10 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  colourHeading: string;
+  colourLabel: string;
+  colourApply: string;
+  colourDefault: string;
   arrangeMenu: string;
   arrangeHint: string;
   arrangeStep: string;
@@ -364,6 +368,10 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    colourHeading: 'Color',
+    colourLabel: 'Node color',
+    colourApply: 'Apply color',
+    colourDefault: 'Default color',
     arrangeMenu: 'Arrange',
     arrangeHint: 'Align or distribute the selected nodes (select two or more)',
     arrangeStep: 'Arrange nodes',
@@ -682,6 +690,10 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    colourHeading: 'Cor',
+    colourLabel: 'Cor do nó',
+    colourApply: 'Aplicar cor',
+    colourDefault: 'Cor padrão',
     arrangeMenu: 'Organizar',
     arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
     arrangeStep: 'Organizar nós',

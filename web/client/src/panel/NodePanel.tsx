@@ -96,6 +96,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
           onRenamed?.(newName);
         }
       }} />
+      <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
       {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
@@ -179,6 +180,31 @@ function DetailsSection({ node, messages, onSave }: { node: NetworkNode; message
         </div>
       </form>
       {!ok && <p className="panel-problem">{messages.invalidName}</p>}
+    </section>
+  );
+}
+
+/** The desktop's colour for each node type, shown in the picker while a node has no colour of its own. */
+const DESKTOP_COLOURS: Record<string, string> = { chance: '#ffff00', decision: '#ffc800', utility: '#00ffff' };
+
+/** The node's colour (#964): a picker with Apply, and Default to go back to the type's colour. */
+function ColourSection({ node, messages, onApply }: { node: NetworkNode; messages: Messages; onApply: (color: string | null) => void }) {
+  const current = node.color ?? DESKTOP_COLOURS[node.type] ?? '#ffffff';
+  const [draft, setDraft] = useState(current);
+  // a colour changed on the service (by anyone, or by undo) shows at once
+  useEffect(() => setDraft(current), [current]);
+  return (
+    <section>
+      <h2>{messages.colourHeading}</h2>
+      <div className="panel-row">
+        <input type="color" aria-label={messages.colourLabel} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button type="button" className="ub-button" disabled={draft.toLowerCase() === current} onClick={() => onApply(draft.toLowerCase())}>
+          {messages.colourApply}
+        </button>
+        <button type="button" className="ub-button" disabled={node.color === undefined} onClick={() => onApply(null)}>
+          {messages.colourDefault}
+        </button>
+      </div>
     </section>
   );
 }
