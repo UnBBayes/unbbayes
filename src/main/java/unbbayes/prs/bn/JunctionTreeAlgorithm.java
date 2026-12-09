@@ -406,6 +406,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					.getNetwork() instanceof SingleEntityNetwork)) {
 				SingleEntityNetwork net = (SingleEntityNetwork) algorithm
 						.getNetwork();
+				if (algorithm instanceof JunctionTreeAlgorithm) {
+					// a new likelihood on a node replaces the one entered before (#921)
+					((JunctionTreeAlgorithm) algorithm)
+							.retractOldLikelihoodEvidence();
+				}
 				/*
 				 * Iterate in a new list, because net.getNodes may suffer
 				 * concurrent changes because of virtual nodes.
@@ -477,6 +482,15 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 													"Could not create virtual node for "
 															+ node,
 													e);
+											/*
+											 * The backup plan below cannot handle conditional
+											 * likelihood (it has no table of that size), and
+											 * would fail with an obscure NullPointerException.
+											 * Report the real cause instead.
+											 */
+											if (evidenceNodes.size() > 1) {
+												throw e;
+											}
 											/*
 											 * backup plan: use old routine
 											 * (although it is not entirely
@@ -1931,7 +1945,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		updateMarginals(net);
 
-		if (net.isCreateLog()) {
+		// with writeLogToDisk off (the action layer, #965) the caller finishes the log itself,
+		// once the junction tree is set on the network
+		if (net.isCreateLog() && net.isWriteLogToDisk()) {
 			Thread t = new Thread(new Runnable() {
 				public void run() {
 					net.makeLog();
@@ -3161,6 +3177,72 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * Removes the virtual nodes that carry an older likelihood (soft) evidence of the nodes
+	 * which have a new likelihood, so that the new one replaces the old one (issue #921), as
+	 * the new finding of a node replaces its older finding in other tools. If something was
+	 * removed, the clique potentials are rebuilt from the prior, with the hard findings and the
+	 * virtual nodes that remain, so that a conditional (Jeffrey) soft evidence computed afterwards
+	 * is relative to a posterior which does not contain the evidence being replaced.
+	 */
+	protected void retractOldLikelihoodEvidence() {
+		if (getNet() == null) {
+			return;
+		}
+		List<TreeVariable> pending = new ArrayList<TreeVariable>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && ((TreeVariable) n).hasLikelihood()) {
+				pending.add((TreeVariable) n);
+			}
+		}
+		int removed = 0;
+		for (TreeVariable node : pending) {
+			removed += removeVirtualNodes(node);
+		}
+		if (removed <= 0) {
+			return;
+		}
+		// stash the new likelihoods, because the reset retracts them
+		Map<TreeVariable, float[]> likelihoods = new HashMap<TreeVariable, float[]>();
+		Map<TreeVariable, List<INode>> likelihoodParents = new HashMap<TreeVariable, List<INode>>();
+		for (TreeVariable node : pending) {
+			likelihoods.put(node, node.getLikelihood());
+			likelihoodParents.put(node, new ArrayList<INode>(node.getLikelihoodParents()));
+		}
+		// store the hard findings (virtual nodes included), as the listener does
+		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
+		Set<String> negative = new HashSet<String>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && !pending.contains(n)) {
+				TreeVariable var = (TreeVariable) n;
+				if (var.hasEvidence() && !var.hasLikelihood()) {
+					int index = var.getEvidence();
+					if (var.getMarginalAt(index) == 0) {
+						negative.add(var.getName());
+					}
+					evidenceMap.put(var.getName(), index);
+				}
+			}
+		}
+		beforePropagateDepth++;
+		try {
+			reset();
+		} finally {
+			beforePropagateDepth--;
+		}
+		for (String name : evidenceMap.keySet()) {
+			((TreeVariable) getNet().getNode(name)).addFinding(evidenceMap.get(name), negative.contains(name));
+		}
+		try {
+			getNet().updateEvidences();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		for (TreeVariable node : pending) {
+			node.addLikeliHood(likelihoods.get(node), likelihoodParents.get(node));
+		}
+	}
+
+	/**
 	 * Removes the virtual nodes that carry the likelihood (soft) evidence of the given node, i.e.
 	 * the virtual nodes created by {@link #addVirtualNode(Graph, List)} with the given node as
 	 * the main (first) parent, or the given node itself if it is a virtual node. Use this to retract
@@ -3459,11 +3541,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// multiply marginal (or conditional prob) before adding
 						// the finding (if we add finding, the marginals will
 						// have only 0s and 1s)
+						// P(not state k) is the sum of the other states' marginals
+						double sumOfOthers = 0;
 						for (int i = 0; i < clonedNode.getStatesSize(); i++) {
 							if (i != Math.abs(stateIndex + 1)) {
-								ret *= clonedNode.getMarginalAt(i);
+								sumOfOthers += clonedNode.getMarginalAt(i);
 							}
 						}
+						ret *= sumOfOthers;
 					}
 					// this is a finding for "not" this state (i.e. a finding
 					// setting this state as 0%)
@@ -4427,6 +4512,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			super(originalNet.getName());
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
+			setWriteLogToDisk(originalNet.isWriteLogToDisk());
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {

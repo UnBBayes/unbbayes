@@ -1,0 +1,116 @@
+// The service's REST API (web/server): /api/info, and creating, importing and exporting networks
+// (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
+
+/** What GET /api/info answers. */
+export interface ServiceInfo {
+  service: string;
+  actions: string[];
+  staticBuffersOff: boolean;
+}
+
+export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {
+  const response = await fetcher('/api/info', { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`GET /api/info answered ${response.status}`);
+  }
+  return (await response.json()) as ServiceInfo;
+}
+
+/** A network as the REST API answers it (NetworkView). */
+export interface NetworkView {
+  id: string;
+  version: number;
+  summary?: string;
+  data?: Record<string, unknown>;
+}
+
+/** The file types the service imports, and the formats it exports. */
+export const IMPORT_EXTENSIONS = ['.net', '.net.gz', '.dne', '.xml'];
+export type ExportFormat = 'net' | 'net.gz' | 'xml' | 'dne';
+
+/** A refusal from the service: its {code, message, hint}, and the HTTP status. */
+export class ServiceError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly hint: string | null = null,
+  ) {
+    super(message);
+    this.name = 'ServiceError';
+  }
+}
+
+/** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
+async function failure(response: Response): Promise<ServiceError> {
+  try {
+    const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown };
+    if (typeof body.code === 'string' && typeof body.message === 'string') {
+      return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null);
+    }
+  } catch {
+    // not JSON: fall through
+  }
+  return new ServiceError(response.status, `http_${response.status}`, response.statusText || `HTTP ${response.status}`);
+}
+
+async function view(response: Response): Promise<NetworkView> {
+  if (!response.ok) {
+    throw await failure(response);
+  }
+  return (await response.json()) as NetworkView;
+}
+
+/** Starts a new, empty network. */
+export async function createNetwork(name: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+  return view(
+    await fetcher('/api/networks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+  );
+}
+
+/** A network as GET /api/networks lists it (NetworkService.Listed, #904). */
+export interface ListedNetwork {
+  id: string;
+  name: string | null;
+  /** How many edits it has had. */
+  version: number;
+  created: string;
+  lastChange: string;
+}
+
+/** The networks on the service, the most recently changed first. */
+export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): Promise<ListedNetwork[]> {
+  const response = await fetcher(`/api/networks?limit=${limit}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`GET /api/networks answered ${response.status}`);
+  }
+  const list: unknown = await response.json();
+  return Array.isArray(list) ? (list as ListedNetwork[]) : [];
+}
+
+/** Reads a .net, .dne or .xml file into a new network. */
+export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
+}
+
+/** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */
+export function importWarnings(network: NetworkView): string[] {
+  const warnings = network.data?.warnings;
+  return Array.isArray(warnings) ? warnings.filter((w): w is string => typeof w === 'string') : [];
+}
+
+/** The URL that downloads a network's current version in a format. */
+export function exportUrl(networkId: string, format: ExportFormat): string {
+  return `/api/networks/${encodeURIComponent(networkId)}/export?format=${format}`;
+}
+
+/** The editor's URL for a network. */
+export function editorUrl(networkId: string): string {
+  return `?network=${encodeURIComponent(networkId)}`;
+}

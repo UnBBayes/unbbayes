@@ -10077,7 +10077,9 @@ public class OWLAPICompatiblePROWL2IO
 				this.setUpStreamTokenizer(st);
 
 				// read the "node" and "potential" declarations
-				while (getNext(st) != StreamTokenizer.TT_EOF) {
+				// The end of the file is the normal end of this loop, so read with getNextOrEof: since #776
+				// getNext throws a LoadException at the end of the stream (it means a truncated declaration).
+				while (getNextOrEof(st) != StreamTokenizer.TT_EOF) {
 
 					// load the "node" declaration to a stub net just to sort the states,
 					// to ensure the states are in the expected order.

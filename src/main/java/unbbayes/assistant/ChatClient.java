@@ -25,6 +25,9 @@ import org.json.JSONObject;
  * it is written, tool calls are put together from their pieces, and the result is the same
  * {@link Reply} as without streaming. After an error 400 to 422 the request is sent again without
  * streaming; if that works, the server refused streaming and this client stops asking it to.
+ * A stream must end with {@code [DONE]} or a {@code finish_reason}; one that closes before is
+ * an error, not a shorter answer (issue #913). A request with a {@link Progress} can be
+ * cancelled while it waits, streamed or not.
  */
 public class ChatClient {
 
@@ -89,18 +92,22 @@ public class ChatClient {
 	}
 
 	/**
-	 * Hears a reply as it is written, when streaming (issue #723). Called on the thread that
-	 * called {@link #complete}.
+	 * Hears a reply as it is written, when streaming (issue #723). {@link #text} is called on a
+	 * worker thread (issue #913), so a listener that updates Swing must hand over to the event
+	 * thread; {@link #isCancelled} is called from both threads.
 	 */
 	public interface Progress {
 		/** The reply's text so far (not its reasoning, not its tool calls). */
 		void text(String soFar);
 
-		/** True to stop reading: the request is dropped and {@link CancelledException} thrown. */
+		/**
+		 * True to stop: the request is dropped and {@link CancelledException} thrown. Checked for
+		 * each streamed line and every {@value ChatClient#CANCEL_POLL_MS} ms while waiting (issue #913).
+		 */
 		boolean isCancelled();
 	}
 
-	/** Thrown by {@link #complete} when its {@link Progress} cancelled a streamed reply. */
+	/** Thrown by {@link #complete} when its {@link Progress} cancelled the request (streamed or not). */
 	public static class CancelledException extends ChatException {
 		private static final long serialVersionUID = 1L;
 
@@ -173,7 +180,7 @@ public class ChatClient {
 	 * @param tools    tool definitions in the API's form ({@code {"type": "function", ...}}); may
 	 *                 be empty
 	 * @param progress hears the text as it is written and may cancel, when streaming; may be null
-	 * @throws CancelledException if the progress cancelled a streamed reply
+	 * @throws CancelledException if the progress cancelled the request
 	 * @throws ChatException      if the request fails or the reply cannot be read
 	 */
 	public Reply complete(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
@@ -208,22 +215,11 @@ public class ChatClient {
 			// OpenAI's field; Ollama reads "none" as: don't think (qwen3, gpt-oss, ...)
 			request.put("reasoning_effort", settings.getReasoningEffort());
 		}
-		Transport.Response response;
-		final StreamReader events = new StreamReader(progress);
-		try {
-			if (stream) {
-				request.put("stream", true);
-				response = transport.stream("POST", url("/chat/completions"), headers(), request.toString(),
-						CHAT_TIMEOUT_MS, events);
-			} else {
-				response = transport.send("POST", url("/chat/completions"), headers(), request.toString(),
-						CHAT_TIMEOUT_MS);
-			}
-		} catch (StreamCancelled e) {
-			throw new CancelledException();
-		} catch (IOException e) {
-			throw new ChatException("no answer from " + host() + ": " + e.getMessage(), 0, e);
+		if (stream) {
+			request.put("stream", true);
 		}
+		final StreamReader events = new StreamReader(progress);
+		Transport.Response response = request(request.toString(), stream, events, progress);
 		if (response.getStatus() >= 400) {
 			throw new ChatException(describeError(response), response.getStatus(), null);
 		}
@@ -244,6 +240,12 @@ public class ChatClient {
 				if (events.error != null) {
 					throw new ChatException(host() + ": " + events.error, response.getStatus(), null);
 				}
+				if (!events.isComplete()) {
+					// the connection closed mid-answer, without [DONE] or a finish_reason (issue #913):
+					// the text may be half an answer, a tool call may have half its arguments
+					throw new ChatException("the answer from " + host() + " was cut off before it ended",
+							response.getStatus(), null);
+				}
 				message = events.message();
 			} else {
 				message = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
@@ -251,6 +253,73 @@ public class ChatClient {
 			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
+		}
+	}
+
+	/** How often a request waiting for its answer checks for Stop (issue #913). */
+	static final long CANCEL_POLL_MS = 50;
+
+	/**
+	 * Sends the request. Without a progress it is sent on this thread. With one, it is sent on a
+	 * worker thread while this thread checks {@link Progress#isCancelled()} every
+	 * {@value #CANCEL_POLL_MS} ms (issue #913): on Stop the request is aborted (the default
+	 * transport closes the connection) and {@link CancelledException} thrown at once, so Stop
+	 * works on a request that is not streamed, or a stream whose first line has not come yet.
+	 *
+	 * @param body     the JSON request
+	 * @param stream   true to ask for server-sent events
+	 * @param events   receives the stream's lines
+	 * @param progress may cancel; null for a request that can't be cancelled
+	 * @throws CancelledException if the progress cancelled the request
+	 * @throws ChatException      if there was no answer
+	 */
+	private Transport.Response request(final String body, final boolean stream, final StreamReader events,
+			Progress progress) throws ChatException {
+		final String url = url("/chat/completions");
+		final Map<String, String> headers = headers();
+		final Transport.Abort abort = new Transport.Abort();
+		java.util.concurrent.Callable<Transport.Response> call = () -> stream
+				? transport.stream("POST", url, headers, body, CHAT_TIMEOUT_MS, events, abort)
+				: transport.send("POST", url, headers, body, CHAT_TIMEOUT_MS, abort);
+		try {
+			if (progress == null) {
+				return call.call();
+			}
+			if (progress.isCancelled()) {
+				throw new CancelledException();
+			}
+			java.util.concurrent.FutureTask<Transport.Response> task = new java.util.concurrent.FutureTask<Transport.Response>(call);
+			Thread worker = new Thread(task, "UnBBayes assistant request");
+			worker.setDaemon(true); // never keeps UnBBayes from quitting
+			worker.start();
+			while (true) {
+				try {
+					return task.get(CANCEL_POLL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+				} catch (java.util.concurrent.TimeoutException e) {
+					if (progress.isCancelled()) {
+						abort.abort();
+						task.cancel(true);
+						throw new CancelledException();
+					}
+				} catch (InterruptedException e) {
+					abort.abort();
+					task.cancel(true);
+					Thread.currentThread().interrupt();
+					throw new CancelledException();
+				} catch (java.util.concurrent.ExecutionException e) {
+					throw e.getCause() instanceof Exception ? (Exception) e.getCause() : new IOException(e.getCause());
+				}
+			}
+		} catch (StreamCancelled e) {
+			throw new CancelledException();
+		} catch (ChatException e) {
+			throw e;
+		} catch (IOException e) {
+			throw new ChatException("no answer from " + host() + ": " + e.getMessage(), 0, e);
+		} catch (RuntimeException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new ChatException("no answer from " + host() + ": " + e, 0, e);
 		}
 	}
 
@@ -307,6 +376,10 @@ public class ChatClient {
 		private final java.util.Map<Integer, Integer> slots = new java.util.HashMap<Integer, Integer>();
 		/** An error the server sent in the stream, or null. */
 		String error;
+		/** True once the stream sent {@code data: [DONE]}. */
+		private boolean done;
+		/** True once a chunk gave a {@code finish_reason} (Ollama may close without [DONE]). */
+		private boolean finished;
 
 		StreamReader(Progress progress) {
 			this.progress = progress;
@@ -320,7 +393,11 @@ public class ChatClient {
 				return; // blank lines, comments, "event:" fields
 			}
 			String data = line.substring(5).trim();
-			if (data.isEmpty() || "[DONE]".equals(data)) {
+			if ("[DONE]".equals(data)) {
+				done = true;
+				return;
+			}
+			if (data.isEmpty()) {
 				return;
 			}
 			JSONObject chunk;
@@ -339,6 +416,9 @@ public class ChatClient {
 			}
 			JSONArray choices = chunk.optJSONArray("choices");
 			JSONObject choice = choices == null ? null : choices.optJSONObject(0);
+			if (choice != null && !choice.isNull("finish_reason") && !choice.optString("finish_reason", "").isEmpty()) {
+				finished = true;
+			}
 			JSONObject delta = choice == null ? null
 					: choice.optJSONObject("delta") != null ? choice.optJSONObject("delta") : choice.optJSONObject("message");
 			if (delta == null) {
@@ -412,6 +492,15 @@ public class ChatClient {
 				}
 			}
 			return false;
+		}
+
+		/**
+		 * True if the stream said it ended, with {@code [DONE]} or a {@code finish_reason}
+		 * (issue #913). A stream that closed without either was cut off: its reply may be half an
+		 * answer or a tool call with half its arguments.
+		 */
+		boolean isComplete() {
+			return done || finished;
 		}
 
 		/** The reply as a non-streamed API would have returned it. */

@@ -670,10 +670,40 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 		}
 	}
 
+	/**
+	 * Whether {@link #makeLog()} also writes the log to "&lt;network id&gt;.txt" in the working
+	 * folder, as the desktop always has. The action layer turns it off (issue #965): a server
+	 * must not write files named after a network. With it off, {@link JunctionTreeAlgorithm}
+	 * finishes the log before it returns instead of in a background thread.
+	 */
+	private boolean writeLogToDisk = true;
+
+	/** @see #isWriteLogToDisk() */
+	public void setWriteLogToDisk(boolean writeLogToDisk) {
+		this.writeLogToDisk = writeLogToDisk;
+	}
+
+	/** True if the compilation log is also written to a file; see {@link #setWriteLogToDisk(boolean)}. */
+	public boolean isWriteLogToDisk() {
+		return writeLogToDisk;
+	}
+
+	/**
+	 * Finishes the compilation log now, on this thread, and writes it to a file only if
+	 * {@link #isWriteLogToDisk()}. Call it after compiling with {@link #isCreateLog()} on and
+	 * writeLogToDisk off, when the junction tree is set; then {@link #getLog()} is whole.
+	 */
+	public void finishLog() {
+		makeLog();
+	}
+
 	protected void makeLog() {
 		long in = System.currentTimeMillis();
 		try {
 			logManager.finishLog(junctionTree, nodeList);
+			if (!writeLogToDisk) {
+				return;
+			}
 			if (id != null) {
 				logManager.writeToDisk(id + ".txt", false);
 			} else {

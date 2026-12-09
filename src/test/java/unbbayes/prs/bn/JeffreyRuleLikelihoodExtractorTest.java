@@ -467,19 +467,21 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		junctionTreeAlgorithm.propagate();
 		
 		
-		// check that new marginal of E is [0.8 0.2] (this is expected value), F is [0.2165, 0.7835], and D is [0.5824, 0.4176]
+		// check that new marginal of E is [0.8 0.2] (this is expected value), F is [0.2, 0.8], and D is [0.5, 0.5].
+		// The new evidence on E replaces the older one (issue #921): only P(E) = [0.8, 0.2] and P(F=f1|D) = [0.3, 0.1]
+		// are in force, and E is independent of D in this network, so D remains [0.5, 0.5] and F = 0.5*0.3 + 0.5*0.1 = 0.2.
 		nodeToTest = (TreeVariable) net.getNode("E");
 		assertEquals(.8f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
 		assertEquals(.2f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
-		assertEquals(.5824f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(.4176f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.5f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("F");
-		assertEquals(.2165f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(.7835f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(.2f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(.8f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		
 		
-		// Change P(D=d1|F=f2) = 0.5203 -> 0.7
+		// Change P(D=d1|F=f2) = 0.4375 -> 0.7 (P(d1,f2) / P(f2) = 0.5*0.7 / 0.8)
 		
 		// node is D
 		nodeToAddSoftEvidence = (TreeVariable) net.getNode("D");
@@ -496,9 +498,9 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		assertNotNull(potential);
 		assertEquals(4,potential.tableSize());	// CPT of a node with 2 states conditioned to a node with 2 states -> CPT with 2*2 cells.
 
-		// check whether probability prior to edit is really [d1f2, d2f2] = [.5203, .4797]
-		assertEquals(0.5203f, potential.getValue(2), PROB_PRECISION_ERROR);
-		assertEquals(0.4797f, potential.getValue(3), PROB_PRECISION_ERROR);
+		// check whether probability prior to edit is really [d1f2, d2f2] = [.4375, .5625]
+		assertEquals(0.4375f, potential.getValue(2), PROB_PRECISION_ERROR);
+		assertEquals(0.5625f, potential.getValue(3), PROB_PRECISION_ERROR);
 		
 		
 		// set P(D=d1|F=f2) = 0.7 and P(D=d2|F=f2) = 0.3 (i.e. we are changing only the cells we want)
@@ -520,16 +522,18 @@ public class JeffreyRuleLikelihoodExtractorTest extends TestCase {
 		net.getLogManager().clear();
 		
 		
-		// check that new marginal of E is [0.8509, 0.1491], F is  [0.2165, 0.7835], and D is [0.7232, 0.2768]
+		// check that new marginal of E is [0.8, 0.2], F is [0.2, 0.8], and D is [0.71, 0.29].
+		// P(D=d1|F=f1) = 0.5*0.3/0.2 = 0.75 is unchanged, so P(D=d1) = 0.75*0.2 + 0.7*0.8 = 0.71 (Jeffrey's rule with P(F) fixed).
+		// E is independent of D, so it is still [0.8, 0.2]
 		nodeToTest = (TreeVariable) net.getNode("E");
-		assertEquals(0.8509f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.1491f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(0.8f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(0.2f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("D");
-		assertEquals(0.7232f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.2768f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(0.71f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(0.29f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		nodeToTest = (TreeVariable) net.getNode("F");
-		assertEquals(0.2165f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
-		assertEquals(0.7835f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
+		assertEquals(0.2f, nodeToTest.getMarginalAt(0), PROB_PRECISION_ERROR);
+		assertEquals(0.8f, nodeToTest.getMarginalAt(1), PROB_PRECISION_ERROR);
 		
 		
 	}

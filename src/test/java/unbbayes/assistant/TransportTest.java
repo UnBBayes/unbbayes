@@ -50,6 +50,19 @@ public class TransportTest {
 			out.write("data: one\n\ndata: dois ação\n\n".getBytes(StandardCharsets.UTF_8));
 			out.close();
 		});
+		server.createContext("/slow", exchange -> {
+			try {
+				Thread.sleep(20000); // a model still thinking
+			} catch (InterruptedException e) {
+				// the server is stopping
+			}
+			send(exchange, 200, "late");
+		});
+		server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
+			Thread t = new Thread(r);
+			t.setDaemon(true); // a /slow handler must not keep the tests' JVM running
+			return t;
+		}));
 		server.start();
 		base = "http://127.0.0.1:" + server.getAddress().getPort();
 	}
@@ -117,5 +130,42 @@ public class TransportTest {
 				Collections.<String, String>emptyMap(), "{}", 5000, lines::add);
 		assertTrue(response.getBody().startsWith("POST|"));
 		assertTrue(lines.isEmpty());
+	}
+
+	/**
+	 * An abort from another thread closes the connection of a request waiting for its answer
+	 * (issue #913): the waiting call fails at once instead of at the time limit.
+	 */
+	@Test(timeout = 10000)
+	public void anAbortClosesAWaitingRequest() throws Exception {
+		final Transport.Abort abort = new Transport.Abort();
+		new Thread(() -> {
+			try {
+				Thread.sleep(300);
+			} catch (InterruptedException e) {
+				return;
+			}
+			abort.abort();
+		}).start();
+		long start = System.currentTimeMillis();
+		try {
+			Transport.DEFAULT.send("POST", base + "/slow", Collections.<String, String>emptyMap(), "{}", 60000, abort);
+			fail("the aborted request answered");
+		} catch (IOException e) {
+			long took = System.currentTimeMillis() - start;
+			assertTrue("took " + took + " ms", took < 3000);
+		}
+		assertTrue(abort.isAborted());
+	}
+
+	/** An abort before the transport registers its action runs the action when it registers. */
+	@Test
+	public void anEarlyAbortRunsTheActionOnRegistering() {
+		Transport.Abort abort = new Transport.Abort();
+		abort.abort();
+		final int[] ran = { 0 };
+		abort.onAbort(() -> ran[0]++);
+		abort.abort(); // only once
+		assertEquals(1, ran[0]);
 	}
 }

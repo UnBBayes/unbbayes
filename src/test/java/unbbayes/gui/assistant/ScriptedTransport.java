@@ -25,6 +25,8 @@ class ScriptedTransport implements Transport {
 	List<String> ollamaModels;
 	final LinkedList<JSONObject> replies = new LinkedList<JSONObject>();
 	final List<String> urls = new ArrayList<String>();
+	/** The body of each chat request, in order. */
+	final List<String> bodies = new ArrayList<String>();
 	/** Chat requests answered so far. */
 	int chats;
 	/** Hold before this chat request's reply (0 for the first), or after its first piece if streamed; -1: never. */
@@ -71,6 +73,7 @@ class ScriptedTransport implements Transport {
 			Lines lines) throws IOException {
 		if (url.endsWith("/chat/completions") && !replies.isEmpty() && replies.getFirst().has("events")) {
 			urls.add(url);
+			bodies.add(body);
 			int n = chats++;
 			JSONArray events = replies.removeFirst().getJSONArray("events");
 			for (int i = 0; i < events.length(); i++) {
@@ -107,6 +110,9 @@ class ScriptedTransport implements Transport {
 	public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 			throws IOException {
 		urls.add(url);
+		if (url.endsWith("/chat/completions")) {
+			bodies.add(body);
+		}
 		if (url.endsWith("/api/tags")) {
 			if (ollamaModels == null) {
 				throw new IOException("Connection refused");

@@ -1,0 +1,541 @@
+/* React Flow in the editor's tokens (#897) */
+.react-flow {
+  --xy-background-color: var(--ub-canvas);
+  --xy-background-pattern-color: var(--ub-grid);
+  --xy-edge-stroke: var(--ub-arc);
+  --xy-edge-stroke-selected: var(--ub-accent);
+  --xy-edge-stroke-width: var(--ub-arc-width);
+  --xy-connectionline-stroke: var(--ub-accent);
+  --xy-handle-background-color: var(--ub-surface);
+  --xy-handle-border-color: var(--ub-accent);
+  --xy-selection-background-color: var(--ub-selection);
+  --xy-selection-border: 1px dotted var(--ub-accent);
+  --xy-controls-button-background-color: var(--ub-surface);
+  --xy-controls-button-background-color-hover: var(--ub-hover);
+  --xy-controls-button-color: var(--ub-muted);
+  --xy-controls-button-color-hover: var(--ub-text);
+  --xy-controls-button-border-color: var(--ub-divider);
+  --xy-attribution-background-color: transparent;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor.placing .react-flow__pane {
+  cursor: crosshair;
+}
+
+
+/* nodes as the desktop draws them (#899): NodeStyle sizes, CanvasPalette colours */
+.belief-node {
+  min-width: 176px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: var(--ub-card-radius);
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow);
+  color: var(--ub-text);
+}
+
+.belief-node.kind-decision {
+  border-radius: var(--ub-decision-radius);
+  background: var(--ub-decision-fill);
+}
+
+.belief-node.kind-utility {
+  background: var(--ub-utility-fill);
+}
+
+.belief-node.observed {
+  border: 1.5px solid var(--ub-evidence);
+}
+
+.belief-node.selected {
+  border: 1.5px solid var(--ub-accent);
+  box-shadow: 0 0 0 4px var(--ub-selection), var(--ub-shadow);
+}
+
+/* an image export (#909) draws the network, not the selection or an analysis ring */
+.ub-exporting .belief-node.selected,
+.ub-exporting .belief-node.highlighted {
+  border: 1px solid var(--ub-node-border);
+  box-shadow: var(--ub-shadow);
+}
+
+.ub-exporting .belief-node.observed.selected,
+.ub-exporting .belief-node.observed.highlighted {
+  border: 1.5px solid var(--ub-evidence);
+}
+
+.belief-node-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ub-header-height);
+  padding: 0 9px 0 10px;
+  border-bottom: 1px solid var(--ub-divider);
+  font-weight: 600;
+}
+
+.belief-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.belief-dot {
+  flex: none;
+  width: var(--ub-badge-size);
+  height: var(--ub-badge-size);
+  border-radius: 50%;
+  background: var(--ub-badge-chance);
+}
+
+.kind-decision .belief-dot {
+  border-radius: 1px;
+  background: var(--ub-badge-decision);
+}
+
+.kind-utility .belief-dot {
+  transform: rotate(45deg) scale(0.9);
+  border-radius: 1px;
+  background: var(--ub-badge-utility);
+}
+
+/* a colour picked for the node (#964): its badge, and a tint behind its name */
+.belief-node.coloured .belief-dot {
+  background: var(--ub-node-color);
+}
+
+.belief-node.coloured .belief-node-name {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: color-mix(in srgb, var(--ub-node-color) 28%, transparent);
+}
+
+.belief-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--ub-evidence);
+  color: var(--ub-surface);
+}
+
+.belief-check .ub-icon {
+  stroke-width: 3.5;
+}
+
+.belief-soft {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ub-evidence-tint);
+  color: var(--ub-evidence);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+button.belief-soft {
+  border: none;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+button.belief-soft:hover {
+  background: color-mix(in srgb, var(--ub-evidence) 20%, transparent);
+}
+
+.belief-bars {
+  list-style: none;
+  margin: 0;
+  padding: 3px 4px 5px;
+}
+
+.belief-bar,
+.belief-state-button {
+  display: grid;
+  grid-template-columns: minmax(3em, 1fr) 46px 66px;
+  gap: 6px;
+  align-items: center;
+  height: var(--ub-row-height);
+  padding: 0 6px;
+  border-radius: 4px;
+}
+
+.belief-bar:has(.belief-state-button) {
+  display: block;
+  height: auto;
+  padding: 0;
+}
+
+.belief-state-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.belief-state-button:hover,
+.belief-state-button:focus-visible {
+  background: var(--ub-hover);
+}
+
+.belief-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.belief-value {
+  text-align: right;
+  color: var(--ub-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.belief-track {
+  height: var(--ub-bar-height);
+  border-radius: 3px;
+  background: var(--ub-track);
+  overflow: hidden;
+}
+
+/* the desktop's ramp, CanvasPalette.barColor(p): from bar-low at 0 to bar-high at 1 */
+.belief-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ub-bar-high) calc(var(--p, 0) * 100%), var(--ub-bar-low));
+}
+
+.belief-bar.observed .belief-state-button,
+.belief-bar.observed:not(:has(.belief-state-button)) {
+  background: var(--ub-evidence-tint);
+  font-weight: 600;
+}
+
+.belief-bar.observed .belief-value {
+  color: var(--ub-text);
+}
+
+.belief-bar.observed .belief-fill {
+  background: var(--ub-evidence);
+}
+
+.belief-bar.ruledOut .belief-state {
+  text-decoration: line-through;
+  color: var(--ub-muted);
+}
+
+.belief-node.stale .belief-fill {
+  background: var(--ub-node-border);
+}
+
+.belief-node.stale .belief-value {
+  color: var(--ub-node-border);
+}
+
+/* Compact view: the desktop's edit-mode pill */
+.belief-node.compact {
+  min-width: 0;
+  border-radius: 999px;
+}
+
+.belief-node.compact .belief-node-name {
+  height: 32px;
+  padding: 0 14px 0 12px;
+  border-bottom: 0;
+  font-weight: 500;
+}
+
+/* handles show only where they help: on hover and on the selected node */
+.belief-node .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.belief-node:hover .react-flow__handle,
+.belief-node.selected .react-flow__handle,
+.react-flow__node.connectingto .react-flow__handle {
+  opacity: 1;
+}
+
+/* view switch and minimap over the canvas */
+.ub-view-switch {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow);
+  z-index: 5;
+}
+
+.ub-view-switch button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ub-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ub-view-switch button[aria-pressed='true'] {
+  background: var(--ub-hover);
+  color: var(--ub-text);
+}
+
+.react-flow__minimap {
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: var(--ub-shadow);
+  --xy-minimap-background-color: var(--ub-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--ub-canvas) 60%, transparent);
+  --xy-minimap-mask-stroke-color: var(--ub-accent);
+  --xy-minimap-mask-stroke-width: 2;
+}
+
+.editor-body {
+  grid-area: body;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.node-panel {
+  width: 460px;
+  background: var(--ub-surface);
+  overflow-y: auto;
+  border-left: 1px solid var(--ub-divider);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.node-panel h2 {
+  font-size: 0.875rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.panel-title {
+  font-weight: 600;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-kind {
+  margin-left: auto;
+  color: var(--ub-muted);
+  font-size: 0.75rem;
+}
+
+.panel-details {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+
+.panel-details label {
+  display: grid;
+  gap: 0.125rem;
+  color: var(--ub-muted);
+  font-size: 0.75rem;
+}
+
+.panel-details input,
+.panel-details textarea {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ub-text);
+  resize: vertical;
+}
+
+.state-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 4px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 999px;
+  background: var(--ub-chrome);
+  cursor: grab;
+}
+
+.state-chip.dragging {
+  opacity: 0.5;
+}
+
+.state-chip input {
+  border: none;
+  background: transparent;
+  color: var(--ub-text);
+  font: inherit;
+  padding: 2px 0;
+  min-width: 3ch;
+}
+
+.chip-grip {
+  color: var(--ub-muted);
+  font-size: 0.75rem;
+}
+
+.chip-remove {
+  border: none;
+  background: transparent;
+  color: var(--ub-muted);
+  border-radius: 50%;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  cursor: pointer;
+}
+
+.chip-remove:hover:not(:disabled) {
+  background: var(--ub-hover);
+  color: var(--ub-text);
+}
+
+.table-tools {
+  margin-bottom: 0.375rem;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--ub-divider);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ub-text);
+  padding: 2px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--ub-accent);
+  color: var(--ub-on-accent);
+}
+
+.cpt-desktop thead th {
+  background: var(--ub-chrome);
+  text-align: center;
+}
+
+.cpt-desktop th[scope='row'] {
+  background: var(--ub-chrome);
+  text-align: left;
+  font-weight: 600;
+}
+
+.cpt-desktop td.bad,
+.cpt tfoot td.bad {
+  background: var(--ub-warning-fill);
+}
+
+.panel-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.25rem 0;
+}
+
+.panel-row label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.panel-problem {
+  color: var(--ub-warning);
+}
+
+.panel-note {
+  color: var(--ub-muted);
+}
+
+.cpt-scroll {
+  overflow-x: auto;
+}
+
+.cpt {
+  border-collapse: collapse;
+}
+
+.cpt th,
+.cpt td {
+  border: 1px solid var(--ub-divider);
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.cpt tr.bad td {
+  background: var(--ub-warning-fill);
+}
+
+.cpt-cell {
+  width: 4.5em;
+}
+
+.cpt-sum.bad {
+  color: var(--ub-warning);
+  font-weight: 600;
+}
+
+/* influence diagrams (#908): a decision's best option, and a utility card without bars */
+.belief-bar.best .belief-state,
+.belief-bar.best .belief-value {
+  font-weight: 700;
+  color: var(--ub-text);
+}
+
+.belief-node.kind-utility .belief-node-name {
+  border-bottom: 0;
+}
+
+.editor-eu-problem {
+  color: var(--ub-muted);
+}

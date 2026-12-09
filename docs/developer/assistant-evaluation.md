@@ -25,8 +25,9 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
-afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
-when it reached the round limit, and how many model calls the task took.
+afterwards. The tools column of the report also says when the model was sent back (for guessed numbers,
+for text alone on an empty network, or for a step it announced and did not take), when it reached the
+round limit, and how many model calls the task took.
 
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
@@ -77,6 +78,106 @@ tasks so you can check the grading.
 without a model.
 
 ## Results
+
+### All 39 tasks on main (2026-12-07)
+
+The first run of every task on one build: main after the assistant stack (#823) and the stricter fix
+and explain graders (#834). Three runs per model, locally on an Apple-silicon Mac (Ollama), with
+`-Dunbbayes.eval.runs=3`. Other evaluations shared the Ollama server part of the time, so the times
+are only a rough guide. The sections after this one are older, per-feature runs; where they differ,
+these numbers replace them. Their fix and explain scores came from the looser graders.
+
+| Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
+|---|---|---|
+| Probabilities | 8 / 8 | 8 / 8 |
+| D-separation | 5-6 / 6 | 4-6 / 6 |
+| Docs | 6 / 6 | 6 / 6 |
+| Edits | 3-4 / 4 | 4 / 4 |
+| Show | 1-3 / 3 | 2-3 / 3 |
+| Build | 1-2 / 3 | 2-3 / 3 |
+| Fix | 2-3 / 3 | 2-3 / 3 |
+| Explain | 2-3 / 3 | 2-3 / 3 |
+| Elicit | 2-3 / 3 | 1-2 / 3 |
+| **All, per run (min-max)** | **33-36 / 39** | **34-37 / 39** |
+| Median time per task (run 1) | 5 s | 20 s |
+
+The two models are within a task or two of each other, which three runs can't separate. qwen3.5:9b
+stays the suggested model: about four times faster for the same score.
+
+What the failures show:
+
+- **qwen3.5:9b announces a step, then stops.** Its typical failure is a reply that says what it will do
+  next ("Now I'll add the next node, Bronchitis:"; "I'll set the evidence, then ... evidence_impact")
+  and ends there without the tool call. All four failures of the run the report details (an edit, a
+  show, a build and an explanation) are this; the report doesn't quote the answers of the other runs.
+  The send-back notes didn't catch this case, because the reply has no numbers and the network is not
+  empty. Fixed in #857; see the next section.
+- **nemotron-3.5-lightning:30b asks instead of acting.** In hands-fix-2 it found the isolated node,
+  then asked whether to connect it, although the question had said what Fever is and given the
+  numbers. In two d-separation failures it reasoned about the graph and called `d_separated` with other
+  arguments than the question's.
+- **nemotron on hands-elicit-2: no run passed.** It called `set_cpt_noisy_or` after the user's
+  numbers, but the table's first row came out at 0.988 where the user's numbers give 0.987. 0.988 is
+  exactly what the three causes give with no leak (1 - 0.6 x 0.2 x 0.1), so it most likely left the
+  user's 5% leak out. The grader is right to fail it; the report shows only the first wrong row.
+- **Both:** every probability and docs task passed in every run; the hands-on kinds are where the
+  models still differ from run to run.
+
+### Announced steps sent back (#857, 2026-12-07)
+
+A text-only reply that ends by saying what the model will do next ("Now I'll add the next node,
+Bronchitis:", "Let me query B ...", "Agora vou ...") now goes back to the tools once per message, with a
+note to take that step or say plainly that the work is done. A reply that ends with a question, or
+hands over to the user ("let me know", "would you like", "please tell me", "se quiser"), is shown as it
+is. Hands-on tasks (15) and edit tasks (4), 3 runs each, before (main, same day) and after:
+
+| | qwen3.5:9b before | qwen3.5:9b after | nemotron before | nemotron after |
+|---|---|---|---|---|
+| Hands-on, passed of 45 | 35 | **39** | 36 | 35 |
+| Edit, passed of 12 | 10 | **12** | 12 | 12 |
+
+- **qwen3.5:9b gains.** In the detailed run it was sent back for an announced step three times
+  (hands-show-1, hands-show-2, hands-explain-2) and passed all three. hands-show-2 and hands-explain-3,
+  two of its failures before, now pass in every run or all but one.
+- **edit-4 passes in every run** (1 of 3 before), the edit task qwen used to stop halfway.
+- **nemotron is unchanged.** It was never sent back for an announced step, so its one task less is
+  run-to-run noise.
+- **What is left for qwen:** in the build tasks it now stops to ask the user for the table numbers
+  ("What is P(Rain=yes)?"), which the detector rightly lets through because the user has the next
+  move. The build grader then fails it for uniform tables. Whether a build task should ask for the
+  numbers or pick them is a question for the task text, not for this send-back.
+
+### Suggested tables when building (#919, 2026-12-08)
+
+A build now ends its first reply with the tables as **suggestions**: the model calls the read-only
+`suggest_cpt`, the panel shows the numbers as "suggested, not set yet", and the model asks the user to
+accept them or give their own. It writes them with `set_cpt` only after the user agrees. The build
+tasks were changed to match (`expect.suggest`): the first turn must suggest and leave the tables
+unfilled, then the scripted user says "Yes, use those." Hands-on tasks (15), 3 runs each:
+
+| | qwen3.5:9b, #857 | qwen3.5:9b, #919 | nemotron, #857 | nemotron, #919 |
+|---|---|---|---|---|
+| Hands-on, passed of 45 | 39 | 37 | 35 | 34 |
+| Builds, passed of 9 | — | 5 | — | 7 |
+| Median time per task (run 1) | | 10 s | | 17 s |
+
+The build rows before #919 aren't comparable: the grader then failed a build that asked for numbers,
+and now fails one that doesn't. What the runs show:
+
+- **Every passing build took the new path**: suggest, ask, then set the agreed tables and show the
+  network working. In the detailed qwen run all three builds passed this way.
+- **qwen3.5:9b still sometimes fills the tables first** ("filled tables before the user agreed",
+  two runs) or asks for numbers without suggesting any (one run). These are the cases the change is
+  meant to prevent; the grader catches them.
+- **Builds that stop after the user agrees**: in some failed runs the tables stayed uniform and nothing
+  was shown, so the model didn't act on "Yes, use those."
+- **Elsewhere, run-to-run noise and old failures.** qwen's two fewer passes are in show tasks, which
+  #919 didn't touch (one answered without showing, one stated a number no tool gave). Nemotron again
+  left the 5% leak out of hands-elicit-2 (0.988 for 0.987), and was flagged for an example number
+  (0.8, 85%) in two elicit questions. In one run of hands-show-3 it entered `Asia` and `Dyspnoea`,
+  the node labels, and failed; labels are meant to count (#719), so this grade needs a second look.
+
+### Earlier per-feature runs
 
 The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
 fix (#651).
