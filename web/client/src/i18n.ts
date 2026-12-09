@@ -186,7 +186,7 @@ export interface Messages {
   scenariosTooBig: string;
   evidenceLoad: string;
   evidenceSave: string;
-  evidenceLoaded: (n: number, skipped: string[]) => string;
+  evidenceLoaded: (n: number, skipped: string[], more?: number) => string;
   evidenceSaved: (skipped: string[]) => string;
   analysisRunning: string;
   analysisFailed: (error: string) => string;
@@ -486,7 +486,8 @@ const messages: Record<Locale, Messages> = {
     scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
     evidenceLoad: 'Load evidence…',
     evidenceSave: 'Save evidence',
-    evidenceLoaded: (n: number, skipped: string[]) => `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}.` : ''}`,
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}${more > 0 ? ` …and ${more} more` : ''}.` : ''}`,
     evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
     analysisRunning: 'Working…',
     analysisFailed: (error: string) => `The service could not answer: ${error}`,
@@ -769,7 +770,8 @@ const messages: Record<Locale, Messages> = {
     scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
     evidenceLoad: 'Carregar evidências…',
     evidenceSave: 'Salvar evidências',
-    evidenceLoaded: (n: number, skipped: string[]) => `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}.` : ''}`,
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}${more > 0 ? ` …e mais ${more}` : ''}.` : ''}`,
     evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
     analysisRunning: 'Calculando…',
     analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,

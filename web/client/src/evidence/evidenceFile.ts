@@ -1,5 +1,5 @@
 // Evidence files (issue #962), in the desktop's format (unbbayes.io.EvidenceIO): one finding per
-// line, "Node: state" (or the state's index from 0), with # comments. The desktop only reads
+// line, "Node: state" (or the state's position, counted from 1), with # comments. The desktop only reads
 // these; the web also writes them, with hard findings only, since the format has no other kind.
 
 import type { Finding, NetworkDoc } from '../protocol/types';
@@ -14,7 +14,7 @@ export function evidenceFileText(doc: NetworkDoc): { text: string; skipped: stri
       continue;
     }
     if (typeof finding === 'string') {
-      lines.push(`${node.name}: ${quoted(finding)}`);
+      lines.push(stateLine(node.name, finding, node.states.indexOf(finding)));
     } else {
       skipped.push(node.name);
     }
@@ -22,8 +22,22 @@ export function evidenceFileText(doc: NetworkDoc): { text: string; skipped: stri
   return { text: lines.join('\n') + '\n', skipped };
 }
 
-function quoted(state: string): string {
-  return /^[\w-]+$/.test(state) ? state : `"${state.replace(/"/g, '')}"`;
+/**
+ * One line. The desktop's tokenizer reads a plain word as a name and anything else (a number such
+ * as "2" or "0-10", or a quoted name) wrongly or as an index, so other names are written by index,
+ * which both readers take, with the name in a comment (TL review on #987).
+ */
+function stateLine(node: string, state: string, index: number): string {
+  if (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(state) || index < 0) {
+    return `${node}: ${state}`;
+  }
+  // EvidenceIO counts states from 1 (its stateOffset)
+  return `${node}: ${index + 1} # ${state.replace(/[\r\n]+/g, ' ')}`;
+}
+
+/** At most {@code max} items, and how many more there were. */
+export function capped<T>(items: T[], max: number): { shown: T[]; more: number } {
+  return { shown: items.slice(0, max), more: Math.max(0, items.length - max) };
 }
 
 /** Splits a line as the desktop's tokenizer does: words, or text in quotes; ':' and blanks separate. */
@@ -64,7 +78,8 @@ export function parseEvidenceFile(text: string, doc: NetworkDoc): ParsedEvidence
       out.unknownStates.push(name);
       continue;
     }
-    const index = /^\d+$/.test(value) ? Number(value) : node.states.indexOf(value);
+    // a number is the state's position counted from 1, as EvidenceIO's stateOffset has it
+    const index = /^\d+$/.test(value) ? Number(value) - 1 : node.states.indexOf(value);
     if (index < 0 || index >= node.states.length) {
       out.unknownStates.push(`${name}: ${value}`);
       continue;

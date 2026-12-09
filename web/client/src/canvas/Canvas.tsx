@@ -25,7 +25,8 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
-import { evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
+import { capped, evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
+import { MAX_FILE_BYTES, MAX_PROBLEMS } from '../analysis/scenarios';
 import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
@@ -417,12 +418,17 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       if (!doc) {
         return;
       }
+      if (file.size > MAX_FILE_BYTES) {
+        setNotice(messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000));
+        return;
+      }
       const parsed = parseEvidenceFile(await file.text(), doc);
       const count = Object.keys(parsed.evidence).length;
       if (count > 0) {
         send({ action: 'set_evidence', args: { evidence: parsed.evidence } });
       }
-      setNotice(messages.evidenceLoaded(count, [...parsed.unknownNodes, ...parsed.unknownStates]));
+      const { shown, more } = capped([...parsed.unknownNodes, ...parsed.unknownStates], MAX_PROBLEMS);
+      setNotice(messages.evidenceLoaded(count, shown, more));
     },
     [doc, messages, send],
   );
