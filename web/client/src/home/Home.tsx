@@ -16,6 +16,7 @@ import {
   type ServiceInfo,
 } from '../api';
 import type { Messages } from '../i18n';
+import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import logo from '../assets/unbbayes-logo.png';
@@ -306,6 +307,7 @@ function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typ
     <p role="status" className={`home-status ${status.kind}`}>
       {status.kind === 'checking' && messages.checking}
       {status.kind === 'connected' && messages.connected(status.info.actions.length)}
+      {status.kind === 'connected' && <VersionLabel info={status.info} messages={messages} />}
       {status.kind === 'unreachable' && messages.unreachable}
     </p>
   );

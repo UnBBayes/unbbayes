@@ -286,7 +286,7 @@ the op stream changes the network.
   McpServer refactor in `mcp/`, then phase 1 slice 7 (#851).
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
-- **Question:** which licence for `web/`, and who pays?
+- **Resolved (2026-12-09):** `web/` is LGPL-3.0, like the root `LICENSE.txt`. **Question:** who pays?
 - **Question: hosting is undecided** (Rommel approved the design for now, 2026-12-05). Options
   for a Spring Boot service plus PostgreSQL, with rough monthly costs that are estimates:
   one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);

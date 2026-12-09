@@ -116,8 +116,8 @@ final class SetExplanation extends AbstractAction {
 				: node.getName() + " is a plain node.";
 		if (!warnings.isEmpty()) {
 			data.put("warnings", new JSONArray(warnings));
-			summary += " Note: " + warnings.size() + (warnings.size() == 1 ? " phrase names" : " phrases name")
-					+ " no chance node here.";
+			summary += " Note: " + warnings.size() + (warnings.size() == 1 ? " warning" : " warnings")
+					+ " about the phrases; see warnings.";
 		}
 		return ok(summary, data, edit != null).withInverse("set_explanation", back);
 	}
@@ -142,10 +142,14 @@ final class SetExplanation extends AbstractAction {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, "phrase " + (i + 1) + " names no node",
 						"Give the evidence node's name.");
 			}
+			// order (issue #995): the exact node name; a name the node already has a phrase under (the
+			// key stays, even if another node's description equals it); then the label lookup
 			Node evidence = session.getNetwork().getNode(name);
-			if (evidence == null) {
+			boolean moved = false;
+			if (evidence == null && !node.getPhrasesMap().containsKey(name)) {
 				try {
 					evidence = session.node(name); // a node's label also names it, unless exact names are on
+					moved = evidence != null && !name.equals(evidence.getName());
 				} catch (ActionException unknown) {
 					evidence = null;
 				}
@@ -162,6 +166,10 @@ final class SetExplanation extends AbstractAction {
 						name + " is a " + NetworkSession.typeOf(evidence) + " node; its phrase is kept but means nothing"));
 			}
 			String key = evidence == null ? name : evidence.getName();
+			if (moved) {
+				warnings.add(new JSONObject().put("code", "phrase_moved").put("node", name).put("message",
+						"the phrase for " + name + " is now kept under " + key + ", the node with that label"));
+			}
 			if (!seen.add(key)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"two phrases for " + key, "Give at most one phrase per evidence node.");

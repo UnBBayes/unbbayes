@@ -218,6 +218,26 @@ public class InfluenceDiagramPageTest {
 		}
 	}
 
+	/**
+	 * Step 3, "What the numbers show before a decision is entered" (#627): right after Compile, before Test is
+	 * decided, Drill leaves out the cost of the test and Seismic averages "tested" and "not tested". The page
+	 * quotes these numbers in prose, so this test pins them: if the editor changes (the open decision of #627),
+	 * the page has to change with it.
+	 */
+	@Test
+	public void numbersBeforeADecisionIsEntered() {
+		TreeVariable drillNode = variable("Drill");
+		assertEquals("Drill = yes, Test not decided", 20.0, drillNode.getMarginalAt(stateIndex(drillNode, "yes")), 0.005);
+		assertEquals("Drill = no, Test not decided", 0.0, drillNode.getMarginalAt(stateIndex(drillNode, "no")), 0.005);
+		TreeVariable seismic = variable("Seismic");
+		// the page writes 28.67 / 34.17 / 37.17 % (28,67 / 34,17 / 37,17 in Portuguese)
+		assertEquals("closed", 0.2867, seismic.getMarginalAt(stateIndex(seismic, "closed")), 0.00005);
+		assertEquals("open", 0.3417, seismic.getMarginalAt(stateIndex(seismic, "open")), 0.00005);
+		assertEquals("diffuse", 0.3717, seismic.getMarginalAt(stateIndex(seismic, "diffuse")), 0.00005);
+		String text = String.join(" ", page.lines());
+		assertTrue(pagePath + " quotes the Seismic numbers", text.contains(pagePath.contains("/pt/") ? "28,67" : "28.67"));
+	}
+
 	/** Enters a finding, as a double-click in the evidence tree does, and propagates. */
 	private void finding(String nodeName, String state) {
 		TreeVariable node = variable(nodeName);

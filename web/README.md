@@ -87,7 +87,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.0.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
@@ -154,4 +154,4 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
 
-The licence of `web/` is not decided yet (see the design's open questions).
+`web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).

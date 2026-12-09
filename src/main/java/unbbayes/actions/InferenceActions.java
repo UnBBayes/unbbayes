@@ -101,11 +101,12 @@ public final class InferenceActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			session.compile();
+			List<String> notes = session.takeCompileNotes();
 			List<String> defaults = session.nodesWithDefaultTables();
-			JSONObject data = new JSONObject().put("nodes", net.getNodeCount()).put("cliques", session.getCliqueCount())
+			JSONObject data = new JSONObject().put("notes", new JSONArray(notes)).put("nodes", net.getNodeCount()).put("cliques", session.getCliqueCount())
 					.put("cliqueTableEntries", session.getCliqueEntries()).put("defaultTables", new JSONArray(defaults));
 			return ok("Compiled " + net.getName() + ": " + net.getNodeCount() + " nodes in " + session.getCliqueCount()
-					+ " cliques." + (defaults.isEmpty() ? ""
+					+ " cliques." + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""
 							: " Warning: the tables of " + defaults + " are still defaults; ask for the real numbers."),
 					data, false);
 		}
@@ -223,6 +224,9 @@ public final class InferenceActions {
 				}
 			}
 			final boolean compiledNow = !session.isCompiled();
+			// compile first: it may drop conditional findings that no longer fit (#992)
+			session.ensureCompiled();
+			final List<String> notes = session.takeCompileNotes();
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			JSONObject data = session.withEvidence(extra, new NetworkSession.Work<JSONObject>() {
@@ -251,7 +255,8 @@ public final class InferenceActions {
 			data.put("compiledNow", compiledNow);
 			List<String> defaults = session.nodesWithDefaultTables();
 			data.put("defaultTables", new JSONArray(defaults));
-			return ok(summary(data, used) + (defaults.isEmpty() ? ""
+			data.put("notes", new JSONArray(notes));
+			return ok(summary(data, used) + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""
 					: " Warning: the tables of " + defaults + " are still defaults, so these numbers are not "
 							+ "the model's yet."), data, false);
 		}

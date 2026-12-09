@@ -35,6 +35,7 @@ import '../shell/shell.css';
 
 import { Icon } from '../shell/Icon';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
+import { ServiceVersions } from '../shell/Versions';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode, HighlightContext, NodeViewContext, type NodeView } from './BeliefNode';
 import { AnalysisPanel, type AnalysisFocus, type AnalysisTab } from '../analysis/AnalysisPanel';
@@ -952,7 +953,12 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
-        trailing={<span className="ub-hint">{messages.canvasHint}</span>}
+        trailing={
+          <>
+            <ServiceVersions messages={messages} />
+            <span className="ub-hint">{messages.canvasHint}</span>
+          </>
+        }
       />
     </div>
   );
