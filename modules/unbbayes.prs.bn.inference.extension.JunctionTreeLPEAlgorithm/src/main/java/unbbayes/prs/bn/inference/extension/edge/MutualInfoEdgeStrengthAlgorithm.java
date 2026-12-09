@@ -1,6 +1,6 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
-import unbbayes.prs.bn.inference.extension.LPEResources;
+import unbbayes.prs.bn.inference.extension.LPEText;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -493,7 +493,7 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	}
 
 	public String getName() {
-		return LPEResources.get("entropyArcExplanationName", wrappedObject.getName());
+		return LPEText.get("entropyArcExplanationName", wrappedObject.getName());
 	}
 
 	public String getDescription() {

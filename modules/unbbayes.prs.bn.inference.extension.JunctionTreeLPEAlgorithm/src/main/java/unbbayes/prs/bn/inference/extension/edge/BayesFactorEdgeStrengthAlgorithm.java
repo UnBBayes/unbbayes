@@ -1,6 +1,6 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
-import unbbayes.prs.bn.inference.extension.LPEResources;
+import unbbayes.prs.bn.inference.extension.LPEText;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -236,7 +236,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	}
 
 	public String getName() {
-		return LPEResources.get("bayesFactorArcExplanationName", wrappedObject.getName());
+		return LPEText.get("bayesFactorArcExplanationName", wrappedObject.getName());
 	}
 
 	public String getDescription() {

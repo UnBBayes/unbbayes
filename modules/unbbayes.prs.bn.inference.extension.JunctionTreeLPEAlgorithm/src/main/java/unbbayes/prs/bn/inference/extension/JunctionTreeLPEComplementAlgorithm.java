@@ -39,7 +39,7 @@ public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
 	public String getDescription() {
-		return LPEResources.get("lpeComplementAlgorithmDescription");
+		return LPEText.get("lpeComplementAlgorithmDescription");
 	}
 
 	/*
@@ -47,7 +47,7 @@ public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getName()
 	 */
 	public String getName() {
-		return LPEResources.get("lpeComplementAlgorithmName");
+		return LPEText.get("lpeComplementAlgorithmName");
 	}
 
 	/* (non-Javadoc)

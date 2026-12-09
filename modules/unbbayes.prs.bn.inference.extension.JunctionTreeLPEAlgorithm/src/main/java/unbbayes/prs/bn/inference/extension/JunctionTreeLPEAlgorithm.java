@@ -173,8 +173,8 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 					}
 				} else {
 					// display explanation
-					String explMessage = "\n\n[" + new Date() + "] " + LPEResources.get("lpeLabel") + ": \n\n";
-					String simpleMessage = LPEResources.get("lpeLabel") + " = {";
+					String explMessage = "\n\n[" + new Date() + "] " + LPEText.get("lpeLabel") + ": \n\n";
+					String simpleMessage = LPEText.get("lpeLabel") + " = {";
 					for (INode node : explanation.keySet()) {
 						explMessage += "\t" + node + " = " + node.getStateAt(explanation.get(node)) + "; \n";
 						simpleMessage += node.getName() + " = " + node.getStateAt(explanation.get(node)) + "; ";
@@ -212,7 +212,7 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
 	public String getDescription() {
-		return LPEResources.get("lpeAlgorithmDescription");
+		return LPEText.get("lpeAlgorithmDescription");
 	}
 
 	/*
@@ -220,7 +220,7 @@ public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getName()
 	 */
 	public String getName() {
-		return LPEResources.get("lpeAlgorithmName");
+		return LPEText.get("lpeAlgorithmName");
 	}
 
 //	/* (non-Javadoc)

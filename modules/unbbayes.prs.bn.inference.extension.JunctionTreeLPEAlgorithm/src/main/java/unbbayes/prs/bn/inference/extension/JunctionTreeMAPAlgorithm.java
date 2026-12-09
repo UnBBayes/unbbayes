@@ -373,7 +373,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	@Override
 	public String getDescription() {
-		return LPEResources.get("mapAlgorithmDescription");
+		return LPEText.get("mapAlgorithmDescription");
 	}
 
 	/* (non-Javadoc)
@@ -381,7 +381,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	@Override
 	public String getName() {
-		return LPEResources.get("mapAlgorithmName");
+		return LPEText.get("mapAlgorithmName");
 	}
 
 
