@@ -153,7 +153,7 @@ function stale(target: NetworkNode, out: string[]) {
 }
 
 /** set_explanation's phrases, checked as the action layer checks them; null if it would refuse them. */
-function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): ExplanationPhrase[] | null {
+function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown, kept: readonly ExplanationPhrase[] = []): ExplanationPhrase[] | null {
   if (!Array.isArray(value)) {
     return null;
   }
@@ -165,14 +165,20 @@ function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): Exp
     }
     const { node: name, type, phrase } = item as Record<string, unknown>;
     const evidence = node(doc, name);
-    if (!evidence || evidence.type !== 'chance' || evidence.name === owner || seen.has(evidence.name)) {
+    // a phrase the node already has for a node since renamed or removed stays, keyed by that name (as SetExplanation)
+    const stale = !evidence && typeof name === 'string' && kept.some((p) => p.node === name);
+    if (!stale && (!evidence || evidence.type !== 'chance' || evidence.name === owner)) {
+      return null;
+    }
+    const key = stale ? (name as string) : evidence!.name;
+    if (seen.has(key)) {
       return null;
     }
     if (!(EVIDENCE_TYPES as readonly unknown[]).includes(type) || (phrase !== undefined && typeof phrase !== 'string')) {
       return null;
     }
-    seen.add(evidence.name);
-    ret.push({ node: evidence.name, type: type as ExplanationPhrase['type'], phrase: (phrase as string | undefined) ?? '' });
+    seen.add(key);
+    ret.push({ node: key, type: type as ExplanationPhrase['type'], phrase: (phrase as string | undefined) ?? '' });
   }
   return ret;
 }
@@ -392,7 +398,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (description !== undefined && typeof description !== 'string') {
         return fail(doc);
       }
-      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases);
+      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases, target.explanation?.phrases);
       if (phrases === null) {
         return fail(doc);
       }

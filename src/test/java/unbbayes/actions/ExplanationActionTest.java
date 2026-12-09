@@ -56,6 +56,32 @@ public class ExplanationActionTest extends ActionTestSupport {
 		assertEquals("Node Explanation", ok("describe_network", null).getString("undo"));
 	}
 
+	/**
+	 * A phrase whose evidence node was renamed or removed stays keyed by the old name, as in the
+	 * core; sending back what describe_network lists must still work (TL review of #993).
+	 */
+	@Test
+	public void phrasesForARenamedOrRemovedNodeCanBeSentBack() {
+		buildDiseaseTest();
+		ok("set_explanation", SET);
+		ok("rename_node", "{'name': 'Test', 'new_name': 'Lab'}");
+		JSONObject listed = explanationOf("Disease");
+		assertEquals("Test", listed.getJSONArray("phrases").getJSONObject(0).getString("node"));
+		ok("set_explanation", new JSONObject().put("name", "Disease").put("explanation", true)
+				.put("description", "Edited").put("phrases", listed.getJSONArray("phrases")).toString());
+		assertEquals("Edited", explanationOf("Disease").getString("description"));
+		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+		ok("undo", null);
+		assertEquals("Line one\nline #2", explanationOf("Disease").getString("description"));
+		// a name the node has no phrase for is still refused
+		fails(ActionException.UNKNOWN_NODE, "set_explanation",
+				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Nope', 'type': 'na', 'phrase': 'a'}]}");
+		// and the old phrase can sit beside one for the renamed node
+		ok("set_explanation", "{'name': 'Disease', 'explanation': true, 'phrases': ["
+				+ "{'node': 'Test', 'type': 'trigger', 'phrase': 'old'}, {'node': 'Lab', 'type': 'necessary', 'phrase': 'new'}]}");
+		assertEquals(2, explanationOf("Disease").getJSONArray("phrases").length());
+	}
+
 	@Test
 	public void undoAndRedoPutTheOldExplanationBackWithItsColour() {
 		buildDiseaseTest();
