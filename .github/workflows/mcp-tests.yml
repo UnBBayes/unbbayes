@@ -1,0 +1,66 @@
+# Runs the MCP server's tests (issue #848, part of #730). The MCP server under mcp/ is a separate
+# Maven project, so neither build.yml nor mcp-packages.yml (which builds it with -DskipTests) runs
+# its tests. Without this workflow, a change in the core that breaks the server, for example an
+# action-layer tool missing from mcp/extension/manifest.json (checked by ExtensionManifestTest),
+# would only show up when someone runs `mvn verify` in mcp/ by hand.
+name: MCP tests
+
+on:
+  # Every push to main, so main always has a result for the server.
+  push:
+    branches: [main]
+  # PRs whose changes can break the server: the server itself, the core's action layer that its
+  # tools call, and this workflow. Unlike build.yml, PRs from this repository are checked here
+  # too, because the push trigger above only covers main.
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - 'src/main/java/unbbayes/actions/**'
+      - '.github/workflows/mcp-tests.yml'
+  workflow_dispatch:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+# One run per branch / PR; a newer push cancels the superseded run. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # The server depends on the core as an installed artifact, at the version given by
+      # -Dunbbayes.version (as in mcp/README.md and mcp-packages.yml).
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      # Unit tests (surefire) and the end-to-end tests that start the jar (failsafe).
+      - name: Test the MCP server
+        run: |
+          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-mcp
+          path: |
+            mcp/target/surefire-reports
+            mcp/target/failsafe-reports
+          if-no-files-found: ignore
+          retention-days: 14

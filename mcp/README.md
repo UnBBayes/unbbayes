@@ -45,7 +45,8 @@ mvn verify                      # builds target/unbbayes-mcp.jar (+ target/lib) 
 `mvn verify` runs the unit tests and an end-to-end test that starts the jar and speaks MCP over
 pipes: it opens, queries, builds a network, and checks that stdout carries only JSON-RPC and that no
 Swing user-interface class is loaded. The module is a separate Maven project, not a module of the
-root pom.
+root pom. CI runs these tests in `.github/workflows/mcp-tests.yml` on every push to main and on
+pull requests that change `mcp/` or the core's action layer (`src/main/java/unbbayes/actions/`).
 
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
