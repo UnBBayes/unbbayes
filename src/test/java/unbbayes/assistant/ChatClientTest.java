@@ -365,4 +365,136 @@ public class ChatClientTest {
 		FakeTransport transport = new FakeTransport().text("Plain.");
 		assertEquals("Plain.", streaming(transport).complete(hello(), null).getText());
 	}
+
+	// ---------------------------------------------------------------------------------------
+	// issue #913: truncated streams, Stop on a request that is not streamed
+
+	/** Server-sent events without the closing [DONE]. */
+	private static String sseCut(String... chunks) {
+		String ret = sse(chunks);
+		return ret.substring(0, ret.indexOf("data: [DONE]"));
+	}
+
+	/** A stream that closes mid-answer, with no [DONE] and no finish_reason, is an error. */
+	@Test
+	public void aStreamCutOffMidAnswerIsAnError() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sseCut(
+				"{'choices': [{'delta': {'content': 'The answer is '}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'a', 'function': {'name': 'query', "
+						+ "'arguments': '{\\'targ'}}]}}]}"));
+		try {
+			streaming(transport).complete(hello(), new JSONArray());
+			fail("a cut-off stream was taken as a whole answer");
+		} catch (ChatClient.ChatException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("cut off"));
+			assertFalse(e instanceof ChatClient.CancelledException);
+		}
+	}
+
+	/** A finish_reason ends a stream even without [DONE] (some servers close right after it). */
+	@Test
+	public void aFinishReasonWithoutDoneIsComplete() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sseCut(
+				"{'choices': [{'delta': {'content': 'Done.'}, 'finish_reason': 'stop'}]}"));
+		assertEquals("Done.", streaming(transport).complete(hello(), null).getText());
+	}
+
+	/** A null finish_reason, as OpenAI sends on every chunk but the last, does not end a stream. */
+	@Test
+	public void aNullFinishReasonDoesNotEndAStream() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sseCut(
+				"{'choices': [{'delta': {'content': 'Half'}, 'finish_reason': null}]}"));
+		try {
+			streaming(transport).complete(hello(), null);
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("cut off"));
+		}
+	}
+
+	/** A progress that is cancelled after {@code ms} milliseconds. */
+	private static ChatClient.Progress cancelAfter(final long ms) {
+		final long at = System.currentTimeMillis() + ms;
+		return new ChatClient.Progress() {
+			public void text(String soFar) {
+			}
+
+			public boolean isCancelled() {
+				return System.currentTimeMillis() >= at;
+			}
+		};
+	}
+
+	/** Stop drops a request that is not streamed, within about a second, and aborts it. */
+	@Test(timeout = 10000)
+	public void stopCancelsARequestThatIsNotStreamed() throws Exception {
+		HangingTransport transport = new HangingTransport(false);
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		long start = System.currentTimeMillis();
+		try {
+			client.complete(hello(), null, cancelAfter(200));
+			fail();
+		} catch (ChatClient.CancelledException e) {
+			long took = System.currentTimeMillis() - start;
+			assertTrue("took " + took + " ms", took < 1000);
+		}
+		assertTrue("the request was aborted", transport.aborted.await(1, java.util.concurrent.TimeUnit.SECONDS));
+	}
+
+	/** Stop also drops a stream whose first line has not come yet (the model is still reading). */
+	@Test(timeout = 10000)
+	public void stopCancelsAStreamBeforeItsFirstLine() throws Exception {
+		HangingTransport transport = new HangingTransport(false);
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		client.setStreaming(true);
+		try {
+			client.complete(hello(), null, cancelAfter(200));
+			fail();
+		} catch (ChatClient.CancelledException e) {
+			assertTrue(transport.aborted.await(1, java.util.concurrent.TimeUnit.SECONDS));
+		}
+		assertTrue("a cancel is not a refused stream", client.isStreaming());
+	}
+
+	/** A transport that can't drop a request: Stop still returns at once; the request is left behind. */
+	@Test(timeout = 10000)
+	public void stopReturnsEvenIfTheTransportCannotAbort() throws Exception {
+		HangingTransport transport = new HangingTransport(true);
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		long start = System.currentTimeMillis();
+		try {
+			client.complete(hello(), null, cancelAfter(200));
+			fail();
+		} catch (ChatClient.CancelledException e) {
+			assertTrue(System.currentTimeMillis() - start < 1000);
+		}
+	}
+
+	/** Cancelled before it starts: no request is sent. */
+	@Test
+	public void cancelledBeforeSendingSendsNothing() throws Exception {
+		FakeTransport transport = new FakeTransport();
+		try {
+			new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport).complete(hello(), null,
+					cancelAfter(0));
+			fail();
+		} catch (ChatClient.CancelledException e) {
+			assertTrue(transport.requests.isEmpty());
+		}
+	}
+
+	/** A failure to connect on the worker thread is still a ChatException with the cause. */
+	@Test
+	public void aFailureOnTheWorkerIsAChatException() throws Exception {
+		FakeTransport transport = new FakeTransport().fail("refused");
+		try {
+			new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport).complete(hello(), null,
+					cancelAfter(60000));
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertFalse(e instanceof ChatClient.CancelledException);
+			assertTrue(e.getMessage(), e.getMessage().contains("refused"));
+			assertEquals(0, e.getStatus());
+		}
+	}
 }

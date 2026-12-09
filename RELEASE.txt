@@ -1,3 +1,41 @@
+UNBBAYES VERSION 4.46.66
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+39	444, 918	UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds.
+40	719		The assistant shows evidence in your window and builds networks with you, each change with Undo.
+41	720		The assistant checks a network and fixes it, asking for any numbers it needs.
+42	721		The assistant helps fill in tables with your numbers, including noisy-OR for three or more causes.
+43	722		The assistant explains which finding moved a probability most, and along which path.
+44	723		Step by step: the assistant pauses after each change; Stop ends a turn.
+45	919		When building, the assistant suggests table numbers, shows them, and asks before writing them.
+46	914		Lessons built from the tutorials, with checkpoints that code decides.
+
+BUG LIST
+Number	Request ID	Summary
+65	245		The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network".
+66	242		Menus that plug-ins add for their own categories came after Help; Help is now always the last menu.
+67	752		The XMLBIF readers resolved external XML entities (XXE): a crafted file could read local files; they are blocked now.
+68	760		Inference no longer depends on object identity hash codes: a separator without an id equals only itself.
+69	775		Saving a .net network whose node name has a space, comma or quote wrote a file that could not be opened again.
+70	776		A truncated .net file threw NullPointerException; it now reports that the file does not conform.
+71	777		A tab or line feed in an XMLBIF node or state name came back as a space.
+72	789		remove_node failed with an array index error after set_states on a compiled network.
+73	714		Networks whose stored tables carry tiny float noise (Pathfinder.net) were refused as not a distribution; they compile now.
+74	815		Junction tree: absorbing a message was wrong when the variable orders of the tables differed.
+75	816		Junction tree propagations in one JVM shared static temporary tables and could corrupt each other.
+76	838		After one huge table, every later propagation in the same session was up to 228 times slower.
+77	847		Junction tree marginals lost precision on very large cliques; sums now accumulate in double.
+78	879		A .net round trip lost node names with a backslash or an open parenthesis, and a # in explanation texts.
+79	192		getAllDSeparatedNodes missed d-separated nodes when given every node of the network.
+80	193		Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not normalised.
+81	920		Joint probability of "not state" on a node with three or more states was wrong (it multiplied instead of adding).
+82	921		Soft evidence: entering a new likelihood without a reset applied both the old and the new one.
+83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
+
+
 UNBBAYES VERSION 4.38.64
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).

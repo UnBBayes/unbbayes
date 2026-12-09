@@ -599,6 +599,26 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
+	 * Formats a node name (with {@link #getDefaultNodeNamePrefix()}) to be written in a node or
+	 * potential declaration (#775). Names with a space or other whitespace, a comma, a double
+	 * quote or a backslash are not identifiers, so they are written as a quoted string, with
+	 * {@link #escapeString(String)}, which {@link #readNodeName(StreamTokenizer)} reads back.
+	 * Other names are written as they are.
+	 * @param name : the name of a node
+	 * @return the name, as it should be written in the file
+	 */
+	protected String formatNodeName(String name) {
+		String full = getDefaultNodeNamePrefix() + name;
+		for (int i = 0; i < full.length(); i++) {
+			char c = full.charAt(i);
+			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')') {
+				return "\"" + escapeString(full) + "\"";
+			}
+		}
+		return full;
+	}
+
+	/**
 	 * Reads a node name, starting at the current token (a word), in a node, decision, utility or
 	 * potential declaration (#101).
 	 * <br/>
@@ -613,6 +633,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @see #setUpStreamTokenizer(StreamTokenizer)
 	 */
 	protected String readNodeName(StreamTokenizer st) throws IOException, LoadException {
+		if (st.ttype == '"') {
+			// quoted name (#775), see formatNodeName
+			return st.sval;
+		}
 		StringBuilder name = new StringBuilder(st.sval);
 		if (st.nextToken() != '(') {
 			st.pushBack();
@@ -653,20 +677,56 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	* Reads and skips all tokens before next end of line token.
 	*
 	* @param tokenizer Stream tokenizer
-	* @throws IOException EOF not found
+	* @throws IOException if the stream cannot be read (a missing end of line at the end of the stream is not an error here)
 	*/
 	protected void readTillEOL(StreamTokenizer tokenizer) throws IOException {
-		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL) {
-		};
+		// Stop at the end of the stream too (#846): a file cut inside a comment line has no end of
+		// line, and TT_EOF repeats forever, so waiting for TT_EOL alone would hang. The caller then
+		// meets the same TT_EOF and reports the truncated file.
+		int type;
+		while ((type = tokenizer.nextToken()) != StreamTokenizer.TT_EOL && type != StreamTokenizer.TT_EOF) {
+		}
 		tokenizer.pushBack();
 	}
 
+	/**
+	 * Line breaks are written as '#' (as before #109). So that a literal '#' (#879) and a literal
+	 * backslash survive, they are written as "\\#" and "\\\\" at this level.
+	 * @see #unformatString(String)
+	 */
 	protected String formatString(String string) {
-		return string.replace('\n', '#');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\n') {
+				sb.append('#');
+			} else if (c == '#' || c == '\\') {
+				sb.append('\\').append(c);
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 
+	/**
+	 * Reverts {@link #formatString(String)}: '#' is a line break, "\\#" a '#' and "\\\\" a backslash.
+	 * A backslash followed by anything else is kept (files written before #879).
+	 */
 	protected String unformatString(String string) {
-		return string.replace('#', '\n');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\' && i + 1 < string.length()
+					&& (string.charAt(i + 1) == '#' || string.charAt(i + 1) == '\\')) {
+				sb.append(string.charAt(++i));
+			} else if (c == '#') {
+				sb.append('\n');
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 	
 	/**
@@ -905,7 +965,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			while (!st.sval.startsWith("{")) {
 				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 				if (auxNo2 == null || auxNode1 == null) {
-					throw new LoadException(ERROR_NET + " l." + st.lineno() + ": unknown node " + st.sval);
+					throw new LoadException(ERROR_NET + " l." + st.lineno() + resource.getString("unknownNode") + st.sval);
 				}
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
@@ -1296,7 +1356,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			stream.print("utility");
 		}
 
-		stream.println(" " + getDefaultNodeNamePrefix() + node.getName());
+		stream.println(" " + formatNodeName(node.getName()));
 		stream.println("{");
 		
 		this.saveNodeDeclarationBody(stream, node, net);
@@ -1392,7 +1452,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void savePotentialDeclaration(PrintStream stream, Node node, SingleEntityNetwork net) {
 		ArrayList<Node> auxParentList = node.getParents();
 
-		stream.print("potential (" + getDefaultNodeNamePrefix() + node.getName());
+		stream.print("potential (" + formatNodeName(node.getName()));
 
 		int sizeVa = auxParentList.size();
 		if (sizeVa > 0) {
@@ -1409,7 +1469,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				} else {
 					auxNo2 = (Node) auxParentList.get(c2);
 				}
-				stream.print(" " + getDefaultNodeNamePrefix() + auxNo2.getName());
+				stream.print(" " + formatNodeName(auxNo2.getName()));
 			}
 		}
 		
@@ -1448,7 +1508,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 				
 				stream.print(" + " + continuous.getCnNormalDistribution().getConstantAt(i, 0));
-				stream.print(" * " + getDefaultNodeNamePrefix() + continuous.getParents().get(i).getName());
+				stream.print(" * " + formatNodeName(continuous.getParents().get(i).getName()));
 			}
 
 			stream.print(", " + continuous.getCnNormalDistribution().getVariance(0));

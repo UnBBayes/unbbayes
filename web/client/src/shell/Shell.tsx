@@ -1,0 +1,144 @@
+// The editor's app shell (issue #898, design docs/design/web-editor-ux.md): a top bar, a tool rail
+// and a status bar around the canvas, in the desktop's colours and icons.
+
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import type { ReactNode } from 'react';
+
+import type { Messages } from '../i18n';
+import { ThemeToggle } from '../theme/ThemeToggle';
+import { Icon } from './Icon';
+import mark from '../assets/unbbayes-mark.png';
+
+export interface TopBarProps {
+  messages: Messages;
+  /** The network's name, or the app's while it loads. */
+  title: string;
+  /** Buttons for the network shown, before the export menu. */
+  actions?: ReactNode;
+  /** Export links; no menu while there is nothing to export. */
+  exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
+  exportHint?: string;
+  /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
+  onShortcuts?: () => void;
+}
+
+export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts }: TopBarProps) {
+  return (
+    <header className="ub-topbar">
+      <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+      <h1 className="ub-title">{title}</h1>
+      <div className="ub-spacer" />
+      {actions}
+      {exports && exports.length > 0 && (
+        <Menu.Root>
+          <Menu.Trigger className="ub-button" title={exportHint}>
+            <Icon name="save" />
+            {messages.exportMenu}
+            <span className="ub-caret" aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              {exports.map((e) =>
+                'href' in e ? (
+                  <Menu.Item key={e.label} className="ub-menu-item" asChild>
+                    <a href={e.href} download>
+                      {e.label}
+                    </a>
+                  </Menu.Item>
+                ) : (
+                  <Menu.Item key={e.label} className="ub-menu-item" onSelect={e.onSelect}>
+                    {e.label}
+                  </Menu.Item>
+                ),
+              )}
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      <span className="ub-separator" aria-hidden="true" />
+      <ThemeToggle messages={messages} />
+      {onShortcuts ? (
+        <Menu.Root>
+          <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu} title={messages.helpMenu}>
+            <Icon name="circle-question-mark" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              <Menu.Item className="ub-menu-item" asChild>
+                <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
+                  {messages.userGuide}
+                </a>
+              </Menu.Item>
+              <Menu.Item className="ub-menu-item" onSelect={onShortcuts}>
+                {messages.shortcutsTitle}
+                <kbd>?</kbd>
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      ) : (
+        <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide} title={messages.userGuide}>
+          <Icon name="circle-question-mark" />
+        </a>
+      )}
+    </header>
+  );
+}
+
+export interface RailTool {
+  id: string;
+  icon: string;
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+/** The vertical tool bar; groups are separated by a rule. */
+export function ToolRail({ messages, groups }: { messages: Messages; groups: RailTool[][] }) {
+  return (
+    <nav className="ub-rail" aria-label={messages.toolsLabel}>
+      {groups.map((group, i) => (
+        <div className="ub-rail-group" key={i}>
+          {group.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              className={`ub-tool${tool.active ? ' active' : ''}`}
+              aria-label={tool.label}
+              aria-pressed={tool.active === undefined ? undefined : tool.active}
+              title={tool.label}
+              disabled={tool.disabled}
+              onClick={tool.onClick}
+            >
+              <Icon name={tool.icon} size={18} />
+            </button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export interface StatusBarProps {
+  /** The connection, read out when it changes. */
+  connection: string;
+  connected: boolean;
+  items: ReactNode[];
+  /** Shown at the right end. */
+  trailing?: ReactNode;
+}
+
+export function StatusBar({ connection, connected, items, trailing }: StatusBarProps) {
+  return (
+    <footer className="ub-statusbar">
+      <span className={`ub-connection${connected ? ' ok' : ''}`}>
+        <span className="ub-dot" aria-hidden="true" />
+        <span role="status">{connection}</span>
+      </span>
+      {items.map((item, i) => (item ? <span key={i}>{item}</span> : null))}
+      <div className="ub-spacer" />
+      {trailing}
+    </footer>
+  );
+}

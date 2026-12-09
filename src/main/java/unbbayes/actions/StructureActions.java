@@ -13,16 +13,22 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.prs.NodeHierarchy;
+import unbbayes.prs.undo.HierarchyEdit;
+import unbbayes.prs.undo.NodeColorEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.undo.NodePositionEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Actions that change the network's structure (issue #486): {@code add_node},
@@ -49,6 +55,9 @@ public final class StructureActions {
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
+		ret.add(new SetExplanation());
+		ret.add(new HierarchyActions.SetHierarchy());
+		ret.add(new SetNodeColor());
 		return ret;
 	}
 
@@ -82,6 +91,28 @@ public final class StructureActions {
 				throw new ActionException(ActionException.DUPLICATE_NAME, node + " lists the state " + state + " twice");
 			}
 		}
+	}
+
+	/**
+	 * The node, which must be of one of {@code types} ("chance", "decision", "utility"), or
+	 * {@link ActionException#UNSUPPORTED_NODE} saying what {@code action} works on.
+	 */
+	static Node nodeOf(NetworkSession session, String name, String action, String... types) throws ActionException {
+		Node node = session.node(name);
+		String type = NetworkSession.typeOf(node);
+		for (String t : types) {
+			if (t.equals(type)) {
+				return node;
+			}
+		}
+		throw new ActionException(ActionException.UNSUPPORTED_NODE,
+				name + " is a " + type + " node; " + action + " works on " + String.join(" and ", types) + " nodes");
+	}
+
+	/** True for the nodes that have a table: chance and utility nodes (#908). */
+	static boolean hasTable(Node node) {
+		String type = NetworkSession.typeOf(node);
+		return "chance".equals(type) || "utility".equals(type);
 	}
 
 	/** The node, which must be a chance node, or {@link ActionException#UNSUPPORTED_NODE}. */
@@ -125,14 +156,19 @@ public final class StructureActions {
 	static final class AddNode extends AbstractAction {
 		AddNode() {
 			super("add_node",
-					"Adds a chance node (a random variable) with the given states. Its table starts "
-							+ "uniform and is flagged as a default until set_cpt sets it; never leave a "
-							+ "default table in a model the user relies on, ask them for the numbers. Add "
-							+ "the node's parents afterwards with add_edge.",
+					"Adds a node: by default a chance node (a random variable) with the given states, "
+							+ "whose table starts uniform and is flagged as a default until set_cpt sets it; "
+							+ "never leave a default table in a model the user relies on, ask them for the "
+							+ "numbers. For an influence diagram, type 'decision' adds a decision whose states "
+							+ "are its options (no table), and type 'utility' adds a utility node (no states; "
+							+ "its table, one utility per combination of its parents, starts at 0 and is set "
+							+ "with set_cpt). Add the node's parents afterwards with add_edge.",
 					Schema.object()
 							.required("name", Schema.string(
 									"The node's name: letters, digits and _, starting with a letter (e.g. Has_Fever)"))
-							.required("states", Schema.strings("Its states, at least two, e.g. [\"yes\", \"no\"]"))
+							.optional("states", Schema.strings("Its states (a decision's options), at least two, "
+									+ "e.g. [\"yes\", \"no\"]; required except for a utility node"))
+							.optional("type", Schema.string("chance (the default), decision or utility"))
 							.optional("description", Schema.string("A readable label or explanation"))
 							.optional("x", Schema.number("Position on the canvas, in pixels; placed automatically if omitted"))
 							.optional("y", Schema.number("Position on the canvas, in pixels")),
@@ -148,37 +184,66 @@ public final class StructureActions {
 				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + name,
 						"Pick another name, or edit the existing node with set_states.");
 			}
-			List<String> states = args.strings("states");
-			checkStates(session, name, states);
+			String type = args.optString("type");
+			type = type == null ? "chance" : type;
+			if (!"chance".equals(type) && !"decision".equals(type) && !"utility".equals(type)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "\"" + type + "\" is not a node type",
+						"Use chance, decision or utility.");
+			}
+			List<String> states;
+			if ("utility".equals(type)) {
+				if (args.has("states")) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS, "a utility node has no states",
+							"Leave 'states' out; give its parents with add_edge and its utilities with set_cpt.");
+				}
+				states = Collections.emptyList();
+			} else {
+				states = args.strings("states");
+				checkStates(session, name, states);
+			}
 			if (net.getNodeCount() >= session.getMaxNodes()) {
 				throw new ActionException(ActionException.TOO_LARGE,
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
+			HierarchyActions.checkNotAFolder(net, name, null);
+			HierarchyActions.checkNotAFolder(net, description, null);
 
-			ProbabilisticNode node = new ProbabilisticNode();
+			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
+			Node node = "decision".equals(type) ? new DecisionNode()
+					: "utility".equals(type) ? new UtilityNode() : new ProbabilisticNode();
 			node.setName(name);
 			node.setDescription(description == null ? name : description);
 			for (String state : states) {
 				node.appendState(state);
 			}
-			// the table's first variable is the node itself (as SENController does)
-			PotentialTable table = node.getProbabilityFunction();
-			table.addVariable(node);
+			if (!"decision".equals(type)) {
+				// the table's first variable is the node itself
+				PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+				table.addVariable(node);
+			}
 			double[] position = position(net, args);
 			node.setPosition(position[0], position[1]);
 			net.addNode(node);
-			new CptLayout(node).setUniform();
-			session.markDefaultTable(node);
+			if (hasTable(node)) {
+				new CptLayout(node).setUniform();
+				session.markDefaultTable(node);
+			}
 
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addNodeEdit"),
 					session.refreshHook()));
-			JSONObject data = new JSONObject().put("name", name).put("states", new JSONArray(states))
-					.put("x", position[0]).put("y", position[1]).put("defaultTable", true);
-			return ok("Added node " + name + " with states " + String.join(", ", states)
-					+ "; its table is uniform until set_cpt sets it.", data, true)
+			JSONObject data = new JSONObject().put("name", name).put("type", type)
+					.put("states", new JSONArray(NetworkSession.states(node))).put("x", position[0])
+					.put("y", position[1]).put("defaultTable", hasTable(node));
+			String summary = "decision".equals(type)
+					? "Added decision " + name + " with options " + String.join(", ", states) + "."
+					: "utility".equals(type)
+							? "Added utility node " + name + "; its utilities are 0 until set_cpt sets them."
+							: "Added node " + name + " with states " + String.join(", ", states)
+									+ "; its table is uniform until set_cpt sets it.";
+			return ok(summary, data, true)
 							.withInverse("remove_node", new JSONObject().put("name", name));
 		}
 
@@ -216,24 +281,29 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			List<String> children = NetworkSession.names(node.getChildren());
+			// the inverse needs the node, its arcs and the tables as they are now (#1209)
+			JSONObject inverse = Inverses.forRemoveNode(node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
+			HierarchyActions.forget(net, node);
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			snapshot.removeFrom(net);
 			for (Node child : new ArrayList<Node>(net.getNodes())) {
-				if (children.contains(child.getName()) && child instanceof ProbabilisticNode
-						&& !(child instanceof unbbayes.prs.id.DecisionNode)) {
+				if (children.contains(child.getName()) && hasTable(child)) {
 					new CptLayout(child).repairRows();
 				}
 			}
 			session.markTableSet(node);
-			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeNodeEdit"),
-					session.refreshHook()));
+			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
+					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
+					RESOURCES.getString("removeNodeEdit")));
 			List<String> notes = session.pruneEvidence();
 			JSONObject data = new JSONObject().put("removed", node.getName())
 					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
-			return ok("Removed node " + node.getName()
+			ActionResult result = ok("Removed node " + node.getName()
 					+ (children.isEmpty() ? "." : "; the tables of " + children + " no longer depend on it.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -271,7 +341,10 @@ public final class StructureActions {
 			}
 			String description = args.optString("description");
 			String oldDescription = node.getDescription();
+			HierarchyActions.checkNotAFolder(net, newName, oldName);
+			HierarchyActions.checkNotAFolder(net, description, oldDescription);
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			node.setName(newName);
 			if (description != null) {
 				node.setDescription(description);
@@ -279,8 +352,11 @@ public final class StructureActions {
 				// the description was just the name (the editor's default): keep it in step
 				node.setDescription(newName);
 			}
-			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
-					session.refreshHook()));
+			// a node keeps its folder when its description changes (#969)
+			HierarchyActions.relabel(net, node, oldDescription);
+			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
+					RESOURCES.getString("renameNodeEdit")));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
 					new JSONObject().put("name", newName).put("oldName", oldName), true)
@@ -292,7 +368,7 @@ public final class StructureActions {
 	static final class SetStates extends AbstractAction {
 		SetStates() {
 			super("set_states",
-					"Replaces a chance node's list of states. States are matched by position: the "
+					"Replaces the states of a chance node or the options of a decision node. States are matched by position: the "
 							+ "first stays the first, renamed if its name changed; extra states are added "
 							+ "or removed at the end. Renaming keeps the tables; adding or removing states "
 							+ "resizes the node's table and its children's, which are then flagged as "
@@ -305,7 +381,7 @@ public final class StructureActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
-			ProbabilisticNode node = chanceNode(session, args.string("name"));
+			Node node = nodeOf(session, args.string("name"), "set_states", "chance", "decision");
 			List<String> states = args.strings("states");
 			checkStates(session, node.getName(), states);
 			List<String> old = NetworkSession.states(node);
@@ -314,6 +390,7 @@ public final class StructureActions {
 						new JSONObject().put("states", new JSONArray(states)), false);
 			}
 			NodeEdit.State before = NodeEdit.capture(net, node);
+			JSONObject inverse = Inverses.forSetStates(node, old, states.size()); // #1209
 			// add or drop states at the end, as the editor's + and - buttons do, so the
 			// tables resize the same way; then rename in place
 			while (node.getStatesSize() > states.size()) {
@@ -331,8 +408,13 @@ public final class StructureActions {
 				owners.add(node);
 				owners.addAll(node.getChildren());
 				for (Node owner : owners) {
-					if ("chance".equals(NetworkSession.typeOf(owner))) {
-						new CptLayout(owner).repairRows();
+					if (hasTable(owner)) {
+						CptLayout layout = new CptLayout(owner);
+						if (layout.isUtility()) {
+							layout.setUniform(); // the resized cells are copies: start again from 0
+						} else {
+							layout.repairRows();
+						}
 						session.markDefaultTable(owner);
 						review.add(owner.getName());
 					}
@@ -344,9 +426,10 @@ public final class StructureActions {
 			JSONObject data = new JSONObject().put("name", node.getName()).put("states", new JSONArray(states))
 					.put("oldStates", new JSONArray(old)).put("tablesToReview", new JSONArray(review))
 					.put("notes", new JSONArray(notes));
-			return ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
+			ActionResult result = ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
 					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
 					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -366,8 +449,10 @@ public final class StructureActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
-			ProbabilisticNode from = chanceNode(session, args.string("from"));
-			ProbabilisticNode to = chanceNode(session, args.string("to"));
+			// in an influence diagram a utility node has no children (#908); an arc into a decision
+			// is informational and gives it no table
+			Node from = nodeOf(session, args.string("from"), "an arc from a node", "chance", "decision");
+			Node to = nodeOf(session, args.string("to"), "an arc into a node", "chance", "decision", "utility");
 			if (from == to) {
 				throw new ActionException(ActionException.WOULD_CREATE_CYCLE, "a node cannot be its own parent");
 			}
@@ -389,14 +474,22 @@ public final class StructureActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"cannot add the arc: " + NetworkSession.describe(e), null, e);
 			}
-			session.markDefaultTable(to);
+			if (hasTable(to)) {
+				session.markDefaultTable(to);
+			}
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addEdgeEdit"),
 					session.refreshHook(), childBefore));
-			CptLayout layout = new CptLayout(to);
 			JSONObject data = new JSONObject().put("from", from.getName()).put("to", to.getName())
-					.put("parentsOfChild", new JSONArray(NetworkSession.names(layout.getParents())))
+					.put("parentsOfChild", new JSONArray(NetworkSession.names(to.getParents())));
+			if (!hasTable(to)) {
+				return ok("Added an arc from " + from.getName() + " to the decision " + to.getName()
+						+ ": " + from.getName() + " is known when " + to.getName() + " is decided.", data, true)
+								.withInverse("remove_edge", new JSONObject().put("from", from.getName()).put("to", to.getName()));
+			}
+			CptLayout layout = new CptLayout(to);
+			data.put("parentsOfChild", new JSONArray(NetworkSession.names(layout.getParents())))
 					.put("rows", layout.getRowCount());
 			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
 					+ to.getName() + " now has " + layout.getRowCount()
@@ -428,16 +521,18 @@ public final class StructureActions {
 						edge(net, to, from) != null ? "The arc goes the other way: from " + to.getName() + " to "
 								+ from.getName() + "." : "See describe_network for the arcs.");
 			}
+			JSONObject inverse = Inverses.forRemoveEdge(from, to); // the child's table as it is now (#1209)
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			snapshot.removeFrom(net);
-			if ("chance".equals(NetworkSession.typeOf(to))) {
+			if (hasTable(to)) {
 				new CptLayout(to).repairRows();
 			}
 			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeEdgeEdit"),
 					session.refreshHook()));
-			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
+			ActionResult result = ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+			return inverse == null ? result : result.withInverse("batch", inverse);
 		}
 	}
 
@@ -475,6 +570,49 @@ public final class StructureActions {
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
 					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
 							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
+		}
+	}
+
+	/** {@code set_node_color}. */
+	static final class SetNodeColor extends AbstractAction {
+		SetNodeColor() {
+			super("set_node_color",
+					"Sets the colour a node is drawn in, as \"#rrggbb\"; without a colour (or null) the node "
+							+ "gets its type's default colour again. "
+							+ "The colour is saved in .net files. Nothing else about the node changes. Undo puts "
+							+ "the old colour back.",
+					Schema.object().required("name", Schema.string("The node to colour"))
+							.optional("color", Schema.string("The colour as #rrggbb; leave out for the default")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			String given = args.optString("color");
+			int color = given == null ? NetworkSession.defaultColorOf(node) : parse(given);
+			Integer before = node.getColorRGB();
+			String oldColor = NetworkSession.customColorOf(node);
+			node.setColorRGB(color);
+			NodeColorEdit edit = NodeColorEdit.between(node, before, RESOURCES.getString("nodeColorEdit"),
+					session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			String now = NetworkSession.customColorOf(node);
+			return ok((now == null ? "Gave " + node.getName() + " its default colour." : "Coloured " + node.getName() + " " + now + "."),
+					new JSONObject().put("name", node.getName()).put("color", now == null ? JSONObject.NULL : now),
+					edit != null).withInverse("set_node_color", new JSONObject().put("name", node.getName())
+							.put("color", oldColor == null ? JSONObject.NULL : oldColor));
+		}
+
+		private static int parse(String text) throws ActionException {
+			if (!text.matches("#[0-9a-fA-F]{6}")) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "color must look like #rrggbb, not " + text,
+						"Give six hex digits after #, e.g. #ffcc00, or null for the default colour.");
+			}
+			return 0xff000000 | Integer.parseInt(text.substring(1), 16);
 		}
 	}
 }

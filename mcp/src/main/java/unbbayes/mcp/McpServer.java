@@ -15,7 +15,7 @@ import org.json.JSONTokener;
 
 /**
  * A minimal MCP server: JSON-RPC 2.0 over the stdio transport (one UTF-8 JSON message per line,
- * no embedded newlines), with the methods this server needs: {@code initialize},
+ * no embedded newlines) or, through {@link HttpTransport}, over Streamable HTTP, with the methods this server needs: {@code initialize},
  * {@code notifications/initialized}, {@code ping}, {@code tools/list}, {@code tools/call},
  * {@code resources/list}, {@code resources/templates/list} and {@code resources/read}.
  * <br/><br/>
@@ -23,11 +23,18 @@ import org.json.JSONTokener;
  */
 public class McpServer {
 
-	/** The revision this server is written against (see #138), offered when the client asks for another. */
-	public static final String PROTOCOL_VERSION = "2025-06-18";
+	/**
+	 * The newest revision this server supports, offered when the client asks for one it does not
+	 * know. Written against 2025-06-18 (#138); 2025-11-25 changes nothing this server uses (#724).
+	 */
+	public static final String PROTOCOL_VERSION = "2025-11-25";
 
-	/** Revisions whose tool messages are the same for this server; the client's choice is echoed. */
-	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-06-18", "2025-03-26", "2024-11-05");
+	/**
+	 * Revisions whose tool messages are the same for this server; the client's choice is echoed.
+	 * Also the values the HTTP transport accepts in the MCP-Protocol-Version header.
+	 */
+	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-11-25", "2025-06-18", "2025-03-26",
+			"2024-11-05");
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
 	public static final String SERVER_VERSION = "0.2.0-SNAPSHOT";
@@ -48,14 +55,21 @@ public class McpServer {
 			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
 			+ " open_network, or build one: create_network builds a whole network in one call (or step by step:"
 			+ " new_network, add_node, add_edge, set_cpt). Ask the user for numbers you do not have; never invent"
-			+ " them. Then run check_network and query with evidence. describe_network shows what is there;"
+			+ " them. Say where each table's numbers come from with set_cpt's source (data, literature, llm, user),"
+			+ " reference and range; set_cpt_from_counts takes counts such as a SQL GROUP BY. Then run"
+			+ " check_network and query with evidence. describe_network shows what is there;"
 			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
 			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 
-	private final McpTools tools;
+	private final ToolBackend tools;
 	private final ServerConfig config;
 
-	public McpServer(McpTools tools, ServerConfig config) {
+	/**
+	 * @param tools  the tool backend: {@link McpTools} for stdio and HTTP, or another one, such as
+	 *               the web server's (#890)
+	 * @param config the server's limits and allowed folders
+	 */
+	public McpServer(ToolBackend tools, ServerConfig config) {
 		this.tools = tools;
 		this.config = config;
 	}
@@ -89,8 +103,14 @@ public class McpServer {
 		}
 	}
 
-	/** @return the response (a JSONObject, or a JSONArray for a batch), or null if there is none */
-	Object handleLine(String line) {
+	/**
+	 * Handles one JSON-RPC message (or batch) given as text, the entry point for any transport,
+	 * such as a web controller passing a request body. Never throws: bad input gets an error response.
+	 *
+	 * @param line the message, one JSON text
+	 * @return the response (a JSONObject, or a JSONArray for a batch), or null if there is none
+	 */
+	public Object handleLine(String line) {
 		Object message;
 		try {
 			message = new JSONTokener(line).nextValue();
@@ -158,8 +178,9 @@ public class McpServer {
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
 		} catch (RuntimeException e) {
+			// details on stderr only; the message the client gets names no class or stack
 			e.printStackTrace();
-			return error(id, INTERNAL_ERROR, "internal error: " + e);
+			return error(id, INTERNAL_ERROR, "internal error (details on the server's stderr)");
 		}
 	}
 

@@ -16,8 +16,9 @@ definitions live in
 | **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
 | **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
 | **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
-| **Reviewer** | The hourly "review and merge" task, or a run started on demand when a PR is ready | Reviews every PR and sets its gate | coordinator or Uber TL |
+| **Reviewer** | The "review and merge" task, or a run started on demand when a PR is ready | Reviews every PR and sets its gate | coordinator or Uber TL |
 | **Uber TL** | The same task, hourly or on demand, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
+| **Research scientist** | On request, for Research Corner PRs (algorithm notes and performance studies) | Reviews the note for correctness, faithfulness to the code and teaching value, and posts APPROVE, REVISE or REJECT. Docs only. It does not take part in the PR gates | the note's author |
 | **Mac session** | Claude Code on Rommel's computer, with him | Pairing with Rommel, macOS-specific checks, and what the cloud can't do (GitHub releases, repository settings) | — |
 
 Each run starts fresh from the role file and the repository. No agent carries memory between
@@ -35,23 +36,45 @@ digest at 18:07, and the hours will be extended towards 24/7 once the numbers su
 | Task | When (Pacific) | Does |
 |---|---|---|
 | Hunt | Daily, 00:13 | The hunter takes the next area in rotation, and the triager checks its findings |
-| Implement | 01:43, 03:43, 05:43, 09:43, 11:43, 13:43, 15:43 | Up to 3 implementers in parallel, each on the oldest open `agent-ready` issue that is not claimed or owned by `claude-mac` |
-| Review and merge | Hourly at :23, 00:23 to 18:23 | The reviewer reviews new or updated PRs, and the Uber TL reviews `gate:tl` PRs. Then it merges what the gates allow, except PRs owned by `claude-mac`, which the Mac merges |
+| Implement | 01:43 and 13:43 | Up to 3 implementers in parallel, each on the oldest open `agent-ready` issue that is not claimed or owned by `claude-mac` |
+| Review and merge | Every 3 hours at :23 (00:23, 03:23, 09:23, 12:23, 15:23, 18:23) | The reviewer (Sonnet) reviews PRs with new commits since their last verdict, and the Uber TL (Opus) reviews only `gate:tl` PRs. Then it merges what the gates allow, except PRs owned by `claude-mac`, which the Mac merges |
 | Digest | Daily, 18:07 | The coordinator posts the day's summary on #590, with the weekly metrics on Mondays |
 
 No run starts between 06:00 and 09:00 Pacific, when scheduled runs are often delayed.
 
+### Keeping token use down
+
+- **One live run per kind.** The first step of every scheduled run is a lock: a comment
+  `Run lock <kind> <UTC time>` on #590. If one younger than 2 hours exists, the run exits at
+  once; otherwise it posts one and deletes it when it ends. This stops runs that restart
+  together after a usage limit from duplicating each other's work.
+- **Skip what has not changed.** The review run skips PRs whose head commit is unchanged since
+  their latest verdict. The implement run exits before reading anything when no `agent-ready`
+  issue is free.
+- **One reviewer per PR.** The reviewer reviews each PR once per head commit, with no second
+  pass. The Uber TL (Opus) runs only on `gate:tl` PRs. Every other subagent uses Sonnet.
+- **Threads end with their PR.** A project thread is resolved once its PRs have merged, and it
+  doesn't report merges made by other sessions.
+
+### Hand-offs happen now
+
+An agent whose step is done starts or messages the next agent straight away (AGENTS.md rule 13):
+the worker that owns a PR when a review asks for changes, the workers of stacked PRs when the PR
+under them merges, and the review run when a PR is ready (below). Schedules are a fallback for
+when nobody is there to hand off, not a queue to wait in. Each hand-off leaves a comment on the
+PR or issue, and the agent that receives it still acts only within its own role and ownership.
+
 ### Review on demand
 
-The hourly slot is the fallback, not the only way in (AGENTS.md rule 11). As soon as a PR is
+The scheduled slot is the fallback, not the only way in (AGENTS.md rule 11). As soon as a PR is
 ready (CI green, body complete with `## Revisit`, nothing left to push), its author or the
 session coordinating it may start the "review and merge" task right away instead of waiting
-for the next :23. The run is the same as a scheduled one: a fresh cloud session in which the
+for the next slot. The run is the same as a scheduled one: a fresh cloud session in which the
 reviewer reviews new or updated PRs and the Uber TL reviews the `gate:tl` ones, so the author
 never reviews its own work.
 
 - Post a comment on the PR first: `Review run requested — <session>` (e.g. `mac`, `cloud`).
-- Don't start a run while one is already going, or within 15 minutes of the next hourly slot.
+- Don't start a run while one is already going, or within 15 minutes of the next scheduled slot.
 - If several PRs become ready around the same time, wait until they are all ready and start one
   run for all of them.
 - Merging still follows the gates, and the Mac still merges PRs owned by `claude-mac`: a review
@@ -120,7 +143,8 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
+| core GUI tests | `AssistantPanelTest.evidenceCardOrderInTheEditor` fails in the `headless` job | #870 |
+| MarkovEngine | `testGetLinkStrengthComplexityAll` compares millisecond timings and fails on one clock tick | #882 |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 

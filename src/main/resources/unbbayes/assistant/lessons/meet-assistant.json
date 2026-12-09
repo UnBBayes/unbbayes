@@ -1,0 +1,78 @@
+{
+ "id": "meet-assistant",
+ "title": {
+  "en": "Meet the assistant",
+  "pt": "Conheça o assistente"
+ },
+ "summary": {
+  "en": "What the assistant does in your window: show evidence, explain a change, check a network, go step by step.",
+  "pt": "O que o assistente faz na sua janela: mostrar evidências, explicar uma mudança, conferir a rede, ir passo a passo."
+ },
+ "tutorial": {
+  "en": "https://unbbayes.github.io/unbbayes/user-guide/assistant/",
+  "pt": "https://unbbayes.github.io/unbbayes/pt/assistente/"
+ },
+ "start": "asia.net",
+ "steps": [
+  {
+   "do": {
+    "en": "Ask me: **\"Show me how a positive X-ray changes lung cancer.\"** I'll compile the network, set X = yes in your window and explain what moved. Every number comes from UnBBayes.",
+    "pt": "Pergunte: **\"Mostre como um raio X positivo muda o câncer de pulmão.\"** Eu compilo a rede, marco X = yes na sua janela e explico o que mudou. Todo número vem do UnBBayes."
+   },
+   "check": {
+    "type": "evidence",
+    "evidence": {
+     "X": "yes"
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "Now ask: **\"Why did it go up so much?\"** I'll name the finding that moved it most and select the path it acts along on the canvas.",
+    "pt": "Agora pergunte: **\"Por que subiu tanto?\"** Eu digo qual evidência mais o moveu e seleciono no desenho o caminho por onde ela age."
+   },
+   "check": {
+    "type": "none"
+   }
+  },
+  {
+   "do": {
+    "en": "Ask: **\"Check my network for problems.\"** I'll run a check that changes nothing and explain what it finds. On this network there's nothing to fix, which is worth knowing too.",
+    "pt": "Peça: **\"Confira minha rede.\"** Eu rodo uma verificação que não muda nada e explico o que encontrar. Nesta rede não há o que corrigir, o que também é bom saber."
+   },
+   "check": {
+    "type": "none"
+   }
+  },
+  {
+   "do": {
+    "en": "Tick **Step by step** under the message box, then ask: **\"Add Fever as a symptom of bronchitis.\"** I'll stop after each change until you click **Next**, and each change has its own **Undo**.",
+    "pt": "Marque **Passo a passo** sob a caixa de mensagem e peça: **\"Adicione Febre (Fever) como sintoma de bronquite.\"** Eu paro depois de cada mudança até você clicar em **Próximo**, e cada mudança tem seu **Desfazer**."
+   },
+   "hint": {
+    "en": "Name the node Fever, so the check finds it.",
+    "pt": "Chame o nó de Fever, para a verificação encontrá-lo."
+   },
+   "check": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "nodes",
+      "nodes": {
+       "Fever": null
+      }
+     },
+     {
+      "type": "edges",
+      "edges": [
+       [
+        "B",
+        "Fever"
+       ]
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -170,6 +170,32 @@ public class ActionRegistry {
 			this.registry = registry;
 		}
 
+		/**
+		 * The arguments of the batch that takes a batch back (#1210): the inner inverses in
+		 * reverse order, so the last change is undone first. A batch cannot hold a batch, so an
+		 * inner inverse that is itself a batch (remove_node's, for one) contributes its own calls,
+		 * in its own order.
+		 *
+		 * @param inverses each inner action's inverse, in the order the actions ran; none null
+		 * @param stepName the batch's name, or null
+		 */
+		static JSONObject invertBatch(List<JSONObject> inverses, String stepName) {
+			JSONArray calls = new JSONArray();
+			for (int i = inverses.size() - 1; i >= 0; i--) {
+				JSONObject inverse = inverses.get(i);
+				if ("batch".equals(inverse.getString("action"))) {
+					JSONArray inner = inverse.getJSONObject("args").getJSONArray("actions");
+					for (int c = 0; c < inner.length(); c++) {
+						calls.put(inner.get(c));
+					}
+				} else {
+					calls.put(inverse);
+				}
+			}
+			JSONObject ret = new JSONObject().put("actions", calls);
+			return stepName == null ? ret : ret.put("name", "Undo: " + stepName);
+		}
+
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			JSONArray calls = args.optArray("actions");
@@ -203,6 +229,9 @@ public class ActionRegistry {
 			session.beginGroup(stepName == null ? StructureActions.RESOURCES.getString("batchEdit") : stepName);
 			JSONArray results = new JSONArray();
 			boolean undoable = false;
+			// each inner result's inverse, in the order the calls ran; null once one has none (#1210)
+			List<JSONObject> inverses = new ArrayList<JSONObject>();
+			boolean invertible = true;
 			for (int i = 0; i < names.size(); i++) {
 				ActionResult result = registry.run(session, names.get(i), callArgs.get(i));
 				if (!result.isOk()) {
@@ -217,10 +246,13 @@ public class ActionRegistry {
 				}
 				undoable |= result.isUndoable();
 				results.put(result.toJSON());
+				invertible &= result.getInverse() != null;
+				inverses.add(result.getInverse());
 			}
 			session.endGroup();
-			return ok("Ran " + names.size() + " actions as one step.", new JSONObject().put("results", results),
-					undoable);
+			ActionResult ran = ok("Ran " + names.size() + " actions as one step.",
+					new JSONObject().put("results", results), undoable);
+			return invertible ? ran.withInverse("batch", invertBatch(inverses, stepName)) : ran;
 		}
 	}
 }

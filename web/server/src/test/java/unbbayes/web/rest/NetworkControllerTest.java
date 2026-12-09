@@ -329,7 +329,7 @@ class NetworkControllerTest {
 
 	@Test
 	void exportInAnUnknownFormatIsABadRequest() throws Exception {
-		assertError(get("/api/networks/" + ID + "/export?format=dne"), 400, ActionException.UNSUPPORTED_FORMAT);
+		assertError(get("/api/networks/" + ID + "/export?format=bif"), 400, ActionException.UNSUPPORTED_FORMAT);
 		verify(networks, never()).exportNetwork(anyString(), anyString());
 	}
 

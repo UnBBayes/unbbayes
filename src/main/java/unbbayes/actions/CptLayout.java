@@ -12,10 +12,13 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * How a chance node's table is read and written as rows (issue #486): one row per
- * configuration of the parents, one probability per state of the node in each row.
+ * configuration of the parents, one probability per state of the node in each row. A utility
+ * node's table (#908) has the same rows with one value each, the utility, which may be any
+ * finite number.
  * <p>
  * The table stores the node first and then its parents, the first variable varying fastest.
  * The parents are listed here in the reverse of the table's order, so that the <em>last</em>
@@ -44,10 +47,10 @@ final class CptLayout {
 	 *                         chance node with a table in the expected form
 	 */
 	CptLayout(Node node) throws ActionException {
-		if (!(node instanceof ProbabilisticNode)) {
+		if (!(node instanceof ProbabilisticNode) && !(node instanceof UtilityNode)) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE, node.getName() + " is a "
-					+ NetworkSession.typeOf(node) + " node; tables of chance nodes only for now",
-					"Decision and utility nodes come in a later version of the action layer.");
+					+ NetworkSession.typeOf(node) + " node, which has no table",
+					"A decision node's options are its states; chance and utility nodes have tables.");
 		}
 		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
 		if (table == null || table.getVariablesSize() == 0 || table.getVariableAt(0) != node) {
@@ -65,6 +68,11 @@ final class CptLayout {
 		}
 		this.parents = Collections.unmodifiableList(listed);
 		this.rows = rows;
+	}
+
+	/** True for a utility node's table: one utility per row, any finite number (#908). */
+	boolean isUtility() {
+		return node instanceof UtilityNode;
 	}
 
 	/** The node whose table this is. */
@@ -135,6 +143,12 @@ final class CptLayout {
 	/** The first row with a negative value or a sum other than 1; -1 if none. */
 	int firstInvalidRow() {
 		for (int r = 0; r < rows; r++) {
+			if (isUtility()) {
+				if (!isUtilityValue(get(r, 0))) {
+					return r;
+				}
+				continue;
+			}
 			for (int s = 0; s < getStateCount(); s++) {
 				if (!isProbability(get(r, s))) {
 					return r;
@@ -147,6 +161,11 @@ final class CptLayout {
 		return -1;
 	}
 
+	/** True if the value can be a utility: any finite number. */
+	static boolean isUtilityValue(double value) {
+		return !Double.isNaN(value) && !Double.isInfinite(value);
+	}
+
 	/** True if the value can stand in a distribution: a number not below -{@link #NEGATIVE_TOLERANCE}. */
 	static boolean isProbability(float value) {
 		return value >= -NEGATIVE_TOLERANCE && !Float.isInfinite(value);
@@ -157,6 +176,9 @@ final class CptLayout {
 	 * probability, with its state, or else the row's sum, unrounded.
 	 */
 	String describeProblem(int row) {
+		if (isUtility()) {
+			return "the utility is " + get(row, 0);
+		}
 		for (int s = 0; s < getStateCount(); s++) {
 			float value = get(row, s);
 			if (!isProbability(value)) {
@@ -176,6 +198,13 @@ final class CptLayout {
 	int repairRows() {
 		int changed = 0;
 		for (int r = 0; r < rows; r++) {
+			if (isUtility()) { // utilities need no sum: only a value that isn't a number becomes 0
+				if (!isUtilityValue(get(r, 0))) {
+					set(r, 0, 0f);
+					changed++;
+				}
+				continue;
+			}
 			double sum = 0;
 			boolean bad = false;
 			for (int s = 0; s < getStateCount(); s++) {
@@ -194,11 +223,11 @@ final class CptLayout {
 		return changed;
 	}
 
-	/** Sets every row to the uniform distribution. */
+	/** Sets every row to the uniform distribution; a utility table to 0 everywhere. */
 	void setUniform() {
 		for (int r = 0; r < rows; r++) {
 			for (int s = 0; s < getStateCount(); s++) {
-				set(r, s, 1f / getStateCount());
+				set(r, s, isUtility() ? 0f : 1f / getStateCount());
 			}
 		}
 	}

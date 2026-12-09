@@ -126,6 +126,17 @@ public class AssistantPanel extends JPanel {
 		default boolean open() {
 			return false;
 		}
+
+		/**
+		 * Opens a network a lesson starts from (#914), a file in {@link unbbayes.assistant.Lesson#FOLDER},
+		 * in the editor and selects it.
+		 *
+		 * @param resource the file's name in the lessons folder, e.g. "asia.net"
+		 * @return the network as a target, or null if this host cannot open it
+		 */
+		default Target openLesson(String resource) {
+			return null;
+		}
 	}
 
 	/** Moves the assistant between a side panel of the main window and a window of its own. */
@@ -199,6 +210,12 @@ public class AssistantPanel extends JPanel {
 	private final JCheckBox stepBox = new JCheckBox();
 	/** Shown when a turn paused after a step: a note and the Next button. */
 	private final JPanel nextPanel = new JPanel(new BorderLayout(6, 0));
+	/** The lesson in progress (#914), or null. */
+	private unbbayes.assistant.LessonRun lesson;
+	/** Above the message box while a lesson runs: the step, and Check, Hint and End. */
+	private final JPanel lessonPanel = new JPanel(new BorderLayout(6, 4));
+	private final JLabel lessonLabel = new JLabel();
+	private final JButton lessonCheck = new JButton();
 	private final JButton nextButton = new JButton();
 	/** The reply being written, shown grey at the end of the conversation; null if none. */
 	private String draft;
@@ -426,6 +443,9 @@ public class AssistantPanel extends JPanel {
 		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		JButton newChat = quietButton(text("newChat"));
 		newChat.addActionListener(e -> newChat());
+		JButton lessons = quietButton(text("lessons"));
+		lessons.setToolTipText(text("lessonsHint"));
+		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
 		dockButton.addActionListener(e -> {
@@ -443,6 +463,7 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		closeButton.setVisible(false);
+		headerButtons.add(lessons);
 		headerButtons.add(newChat);
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
@@ -482,6 +503,26 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setVisible(false);
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
+
+		// a lesson in progress (#914): the step, Check (or Next for a step with nothing to check), Hint, End
+		lessonPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
+				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
+		lessonPanel.add(lessonLabel, BorderLayout.CENTER);
+		JPanel lessonButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		lessonButtons.setOpaque(false);
+		JButton lessonHint = new JButton(text("lessonHint"));
+		JButton lessonEnd = new JButton(text("lessonEnd"));
+		lessonCheck.putClientProperty(FlatClientProperties.STYLE, "font: bold");
+		lessonCheck.addActionListener(e -> checkLesson());
+		lessonHint.addActionListener(e -> lessonHint());
+		lessonEnd.addActionListener(e -> endLesson());
+		lessonButtons.add(lessonEnd);
+		lessonButtons.add(lessonHint);
+		lessonButtons.add(lessonCheck);
+		lessonPanel.add(lessonButtons, BorderLayout.SOUTH);
+		lessonPanel.setVisible(false);
+		lessonPanel.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(lessonPanel);
 
 		// after a step-by-step pause: what happened and the Next button (issue #723)
 		nextPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
@@ -627,6 +668,120 @@ public class AssistantPanel extends JPanel {
 		append(examples.append("</div>").toString());
 	}
 
+	// ------------------------------------------------------------------------------------
+	// lessons (#914)
+
+	/** Lists the lessons in the conversation, each a link that starts it. */
+	void showLessons() {
+		StringBuilder list = new StringBuilder("<div class='msg'><b>" + escape(text("lessonsTitle")) + "</b><br>"
+				+ escape(text("lessonsIntro")));
+		for (unbbayes.assistant.Lesson l : unbbayes.assistant.Lesson.all()) {
+			list.append("<p><a href='").append(LINK).append("lesson/").append(l.getId()).append("'>")
+					.append(escape(l.getTitle(locale))).append("</a><br>").append(escape(l.getSummary(locale))).append("</p>");
+		}
+		append(list.append("</div>").toString());
+	}
+
+	/**
+	 * Starts a lesson: opens the network it starts from (a new one, an example, or the one open),
+	 * begins a new conversation with it, and posts the first step.
+	 */
+	void startLesson(String id) {
+		if (busy) {
+			return;
+		}
+		unbbayes.assistant.Lesson chosen;
+		try {
+			chosen = unbbayes.assistant.Lesson.load(id);
+		} catch (IllegalArgumentException e) {
+			return;
+		}
+		String start = chosen.getStart();
+		Target opened = unbbayes.assistant.Lesson.START_EMPTY.equals(start) ? targets.create()
+				: unbbayes.assistant.Lesson.START_CURRENT.equals(start) ? (targets.current() != null ? targets.current() : targets.create())
+						: targets.openLesson(start);
+		if (opened == null) {
+			note(text("lessonNoStart"));
+			return;
+		}
+		assistant = null; // a new conversation, with the lesson in its instructions
+		target = null;
+		lesson = new unbbayes.assistant.LessonRun(chosen);
+		append("<div class='msg'><b>" + escape(chosen.getTitle(locale)) + "</b><br>" + escape(chosen.getSummary(locale))
+				+ " <a href='" + chosen.getTutorial(locale) + "'>" + escape(text("lessonTutorial")) + "</a></div>");
+		postStep();
+	}
+
+	/** Posts the current step and updates the lesson bar. */
+	private void postStep() {
+		unbbayes.assistant.Lesson.Step step = lesson.current();
+		int total = lesson.getLesson().getSteps().size();
+		append("<div class='msg'><b>" + escape(text("lessonStep", lesson.getIndex() + 1, total)) + "</b>"
+				+ markdown(step.getDo(locale)) + "</div>");
+		lessonLabel.setText("<html><b>" + escape(lesson.getLesson().getTitle(locale)) + "</b> &middot; "
+				+ escape(text("lessonStep", lesson.getIndex() + 1, total)) + "</html>");
+		lessonCheck.setText(text(step.isReadOnly() ? "lessonNext" : "lessonCheck"));
+		lessonPanel.setVisible(true);
+		if (assistant != null) {
+			assistant.setLesson(lesson.context(locale));
+		}
+		revalidate();
+	}
+
+	/**
+	 * Checks the current step in the window (code, not the model, decides): when it passes, the
+	 * next step is posted; otherwise what is still missing.
+	 */
+	void checkLesson() {
+		if (lesson == null || busy) {
+			return;
+		}
+		Target current = targets.current();
+		java.util.List<String> missing = current == null ? java.util.Collections.singletonList(text("noNetwork"))
+				: lesson.check(current.getWorkspace(), locale);
+		if (!missing.isEmpty()) {
+			append("<div class='note'>" + escape(text("lessonNotYet")) + " " + escape(String.join(" ", missing)) + "</div>");
+			return;
+		}
+		boolean checked = !lesson.current().isReadOnly();
+		lesson.advance();
+		if (checked) {
+			append("<div class='note'>&#10003; " + escape(text("lessonPassed")) + "</div>");
+		}
+		if (lesson.isFinished()) {
+			append("<div class='msg'>&#127881; " + escape(text("lessonFinished", lesson.getLesson().getTitle(locale)))
+					+ "</div>");
+			endLesson();
+			return;
+		}
+		postStep();
+	}
+
+	/** Posts the current step's hint. */
+	void lessonHint() {
+		if (lesson == null || lesson.current() == null) {
+			return;
+		}
+		String hint = lesson.current().getHint(locale);
+		append("<div class='note'>" + escape(text("lessonHint")) + ": " + (hint.isEmpty() ? escape(text("lessonNoHint"))
+				: markdown(hint).replaceAll("^<p>|</p>$", "")) + "</div>");
+	}
+
+	/** Ends the lesson; the conversation and the network stay. */
+	void endLesson() {
+		lesson = null;
+		lessonPanel.setVisible(false);
+		if (assistant != null) {
+			assistant.setLesson(null);
+		}
+		revalidate();
+	}
+
+	/** The lesson in progress, or null (for tests). */
+	unbbayes.assistant.LessonRun getLessonForTest() {
+		return lesson;
+	}
+
 	/** Forgets the conversation; the network is unchanged. */
 	public void newChat() {
 		if (busy) {
@@ -637,6 +792,8 @@ public class AssistantPanel extends JPanel {
 		parts.clear();
 		hideProposal();
 		nextPanel.setVisible(false);
+		lesson = null;
+		lessonPanel.setVisible(false);
 		welcome();
 	}
 
@@ -669,6 +826,9 @@ public class AssistantPanel extends JPanel {
 					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
 			assistant.setStepName(text("stepName"));
 			assistant.setStepByStep(stepBox.isSelected());
+			if (lesson != null) {
+				assistant.setLesson(lesson.context(locale));
+			}
 		}
 		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
 		input.setText("");
@@ -753,6 +913,10 @@ public class AssistantPanel extends JPanel {
 			return;
 		}
 		if (what.length < 2) {
+			return;
+		}
+		if ("lesson".equals(what[0])) {
+			startLesson(what[1]);
 			return;
 		}
 		if ("ask".equals(what[0])) {
@@ -866,6 +1030,11 @@ public class AssistantPanel extends JPanel {
 			}
 
 			public void step(final Assistant.Step step) {
+				if (step.isOk() && "suggest_cpt".equals(step.getTool()) && step.getData() != null) {
+					// #919: the user decides on these numbers, so they see the table, not a tool line
+					later(() -> parts.add(suggestion(step.getData())));
+					return;
+				}
 				later(() -> parts.add("<div class='steps'><div class='step'>" + (step.isOk() ? "&#10003; " : "&#10007; ")
 						+ escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool()))
 						+ " &middot; " + escape(step.getSummary()) + "</div></div>"));
@@ -1091,6 +1260,53 @@ public class AssistantPanel extends JPanel {
 				+ "'><tr><td>&nbsp;<a href='" + href + "'>" + escape(label) + "</a>&nbsp;</td></tr></table></td></tr></table>";
 	}
 
+	/**
+	 * A table the assistant suggests (suggest_cpt, #919), as the user reads it before deciding:
+	 * a heading that says it is not set yet, then one row per combination of the parents' states
+	 * with each state's probability in percent, drawn like a Markdown table.
+	 *
+	 * @param table suggest_cpt's data: node, states, parents and rows (given, probabilities)
+	 */
+	String suggestion(JSONObject table) {
+		org.json.JSONArray states = table.getJSONArray("states");
+		org.json.JSONArray rows = table.getJSONArray("rows");
+		boolean parents = table.optJSONArray("parents") != null && table.getJSONArray("parents").length() > 0;
+		StringBuilder md = new StringBuilder("|");
+		md.append(parents ? " " + text("suggestedGiven") + " |" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append(' ').append(table.getString("node")).append(" = ").append(states.getString(s)).append(" |");
+		}
+		md.append("\n|").append(parents ? "---|" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append("---:|");
+		}
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject row = rows.getJSONObject(r);
+			md.append("\n|");
+			if (parents) {
+				List<String> given = new ArrayList<String>();
+				JSONObject config = row.getJSONObject("given");
+				for (Object parent : table.getJSONArray("parents")) {
+					given.add(parent + " = " + config.get(String.valueOf(parent)));
+				}
+				md.append(' ').append(String.join(", ", given)).append(" |");
+			}
+			org.json.JSONArray p = row.getJSONArray("probabilities");
+			for (int s = 0; s < p.length(); s++) {
+				md.append(' ').append(percent(p.getDouble(s))).append(" |");
+			}
+		}
+		return "<div class='msg'><b>" + escape(text("suggestedTable", table.getString("node"))) + "</b>"
+				+ markdown(md.toString()) + "</div>";
+	}
+
+	/** A probability in percent with at most one decimal, in the panel's language ("12.5%", "12,5%"). */
+	String percent(double p) {
+		java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(locale);
+		f.setMaximumFractionDigits(1);
+		return f.format(p * 100) + "%";
+	}
+
 	/** A flagged number (or other warning) in a tinted box, harder to miss than red text (issue #718). */
 	static String flagBox(String message) {
 		Color red = errorColor();
@@ -1142,6 +1358,8 @@ public class AssistantPanel extends JPanel {
 			return text("did.set_cpt", node);
 		case "set_cpt_noisy_or":
 			return text("did.set_cpt_noisy_or", node);
+		case "move_node":
+			return text("did.move_node", name);
 		default:
 			return call.getName() + " " + args;
 		}
