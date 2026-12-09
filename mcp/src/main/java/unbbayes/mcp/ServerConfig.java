@@ -24,7 +24,7 @@ public final class ServerConfig {
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
 			"  --max-networks N        most networks kept open; the least recently used is closed (default 8)",
-			"  --timeout-seconds N     time limit of open_network and query (default 30)",
+			"  --timeout-seconds N     time limit of every tool call (default 30)",
 			"  --read-only             only tools that change no network and no file (open, describe, query, ...)",
 			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
 			"                          (0 picks a free port)",
@@ -277,6 +277,10 @@ public final class ServerConfig {
 		return maxNetworks;
 	}
 
+	/**
+	 * The time limit of every tool call, not only open_network and query. After a call times out,
+	 * the server refuses calls until its thread ends ({@link McpTools#BUSY}).
+	 */
 	public long getTimeoutMillis() {
 		return timeoutMillis;
 	}

@@ -298,7 +298,11 @@ limits and protocol details.
   `Authorization: Bearer <token>`.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
-- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
+- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
+  which applies to every tool call.
+- **`busy`.** An earlier call timed out and its inference is still running in the background; the
+  server refuses every call until it ends, because two inferences at once could corrupt each
+  other. Retry later, or restart the server.
 
 ## Making the downloads
 
