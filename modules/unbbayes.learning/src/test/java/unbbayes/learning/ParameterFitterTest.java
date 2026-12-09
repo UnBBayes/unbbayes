@@ -217,7 +217,7 @@ public class ParameterFitterTest {
 				null);
 
 		// the per-family EM of Tools > Learning on the same partial data, for comparison
-		ProbabilisticNetwork legacy = legacyParameterLearning(truth, partial);
+		ProbabilisticNetwork legacy = toolkitParameterLearning(truth, partial, true);
 
 		double completeError = KnownNetworks.meanTableDistance(complete, truth);
 		double emError = KnownNetworks.meanTableDistance(em, truth);
@@ -401,10 +401,15 @@ public class ParameterFitterTest {
 	}
 
 	/**
-	 * Parameter learning as Tools &gt; Learning runs it, on the true structure: its per-family EM
-	 * for missing values (LearningToolkit, issue #363).
+	 * Parameter learning as Tools &gt; Learning runs it ({@link TextModeLearningToolkit}), on Asia's
+	 * true structure.
+	 *
+	 * @param legacy true for the per-family EM that Tools &gt; Learning used for missing values
+	 *        before issue #803 (LearningToolkit, issue #363; see {@link LegacyEm}); false for the
+	 *        network EM of {@link ParameterFitter} it uses now.
+	 * @return a copy of Asia with the learned tables.
 	 */
-	private static ProbabilisticNetwork legacyParameterLearning(ProbabilisticNetwork truth, int[][] data)
+	static ProbabilisticNetwork toolkitParameterLearning(ProbabilisticNetwork truth, int[][] data, boolean legacy)
 			throws Exception {
 		List<Node> variables = KnownNetworks.learningVariables(truth);
 		for (Node variable : variables) {
@@ -420,7 +425,7 @@ public class ParameterFitterTest {
 		for (Node variable : variables) {
 			learning.add((unbbayes.prs.bn.LearningNode) variable);
 		}
-		TextModeLearningToolkit learner = new TextModeLearningToolkit(null, learning);
+		TextModeLearningToolkit learner = legacy ? new LegacyEm(learning) : new TextModeLearningToolkit(null, learning);
 		learner.setData(learning, data, null, data.length, false);
 		learner.buildNet(false);
 		// buildNet(false) drops the learned arcs: put the true ones back before counting

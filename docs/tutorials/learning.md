@@ -163,6 +163,15 @@ gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't 
 
 To keep the network, choose **File > Save as...** and save it as a `.net` file.
 
+**Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
+`contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
+round propagates every incomplete row through the network and counts what its known values make likely, until
+the tables stop changing. So a row with an unknown parent still counts, by what its other values say about that
+parent. This is the EM of `ParameterFitter` ([Learn a network from data with the API](learning-api.md)); Tools > Learning
+uses it since version 1.14.10 of the plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)).
+The structure search still fills in missing values one family at a time. `Chest_Clinic.txt` has no missing
+values, so the numbers above don't change.
+
 ## PC-stable
 
 *PC-stable* (paradigm *IC*) removes the arc between two variables when a G-squared test finds them

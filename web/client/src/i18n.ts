@@ -27,6 +27,17 @@ export interface Messages {
   colourLabel: string;
   colourApply: string;
   colourDefault: string;
+  arrangeMenu: string;
+  arrangeHint: string;
+  arrangeStep: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignTop: string;
+  alignMiddle: string;
+  alignBottom: string;
+  distributeHorizontally: string;
+  distributeVertically: string;
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
@@ -324,6 +335,17 @@ const messages: Record<Locale, Messages> = {
     colourLabel: 'Node color',
     colourApply: 'Apply color',
     colourDefault: 'Default color',
+    arrangeMenu: 'Arrange',
+    arrangeHint: 'Align or distribute the selected nodes (select two or more)',
+    arrangeStep: 'Arrange nodes',
+    alignLeft: 'Align left',
+    alignCenter: 'Align centers',
+    alignRight: 'Align right',
+    alignTop: 'Align top',
+    alignMiddle: 'Align middles',
+    alignBottom: 'Align bottom',
+    distributeHorizontally: 'Distribute horizontally',
+    distributeVertically: 'Distribute vertically',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
     saveDetails: 'Save',
@@ -592,6 +614,17 @@ const messages: Record<Locale, Messages> = {
     colourLabel: 'Cor do nó',
     colourApply: 'Aplicar cor',
     colourDefault: 'Cor padrão',
+    arrangeMenu: 'Organizar',
+    arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
+    arrangeStep: 'Organizar nós',
+    alignLeft: 'Alinhar à esquerda',
+    alignCenter: 'Alinhar centros',
+    alignRight: 'Alinhar à direita',
+    alignTop: 'Alinhar no topo',
+    alignMiddle: 'Alinhar no meio',
+    alignBottom: 'Alinhar na base',
+    distributeHorizontally: 'Distribuir horizontalmente',
+    distributeVertically: 'Distribuir verticalmente',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
     saveDetails: 'Salvar',

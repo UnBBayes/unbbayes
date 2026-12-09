@@ -47,6 +47,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
     (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
+    A network may have up to `unbbayes.web.max-nodes` nodes (1000 by default, #960; the action
+    layer's own default of 200 is for the assistant). 1000 nodes open in a browser in about 2 s.
   - `unbbayes.web.rest` is the REST API (#747), documented by OpenAPI at `/v3/api-docs` and a
     Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
     (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
