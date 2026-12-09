@@ -90,3 +90,58 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: web/client
+
+  e2e:
+    # The editor in a real browser against the service's jar (#959). Same rule as the other jobs:
+    # a same-repository PR is built by its push event.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/client/package-lock.json
+
+      - name: Install the core
+        run: mvn -B -q -DskipTests install
+
+      # -Pclient builds the editor into the jar, as people get it
+      - name: Build the service with the editor
+        run: mvn -B -q -DskipTests -Pclient package -f web/server/pom.xml
+
+      - name: Install
+        run: npm ci
+        working-directory: web/client
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: web/client
+
+      - name: Browser tests
+        run: npm run e2e -- --trace off
+        working-directory: web/client
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-e2e-report
+          path: |
+            web/client/playwright-report
+            web/client/test-results
+          if-no-files-found: ignore
+          retention-days: 14

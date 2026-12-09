@@ -202,4 +202,23 @@ describe('AnalysisPanel (#907)', () => {
     setup({ ...garden, evidence: { Rain: 'yes', Sprinkler: 'on', WetGrass: 'wet' } });
     expect(screen.getByText('Every chance node has evidence, so there is nothing to explain.')).toBeTruthy();
   });
+
+  it('shows the junction tree and the log, and rings a clique’s nodes (#965)', async () => {
+    const { socket, reply, onHighlight } = setup();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+    fireEvent.click(panel.getByRole('tab', { name: 'Junction tree' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Compile and show' }));
+    expect(socket().ops().at(-1)).toMatchObject({ action: 'junction_tree' });
+    await act(async () =>
+      reply({
+        log: 'Moralized with arcs:', logTruncated: false,
+        cliques: [{ index: 0, nodes: ['Rain', 'Sprinkler', 'WetGrass'], entries: 8 }],
+        separators: [],
+      }),
+    );
+    expect(panel.getByText('1 clique, 0 separators.')).toBeTruthy();
+    expect(panel.getByText('Moralized with arcs:')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Clique 0: Rain, Sprinkler, WetGrass (8 entries)' }));
+    expect(onHighlight).toHaveBeenLastCalledWith(['Rain', 'Sprinkler', 'WetGrass']);
+  });
 });

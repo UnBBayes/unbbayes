@@ -63,6 +63,7 @@ describe('importWarnings', () => {
 describe('URLs', () => {
   it('escapes the network id', () => {
     expect(exportUrl('a b/c', 'xml')).toBe('/api/networks/a%20b%2Fc/export?format=xml');
+    expect(exportUrl('n1', 'net.gz')).toBe('/api/networks/n1/export?format=net.gz');
     expect(editorUrl('a&b')).toBe('?network=a%26b');
   });
 });

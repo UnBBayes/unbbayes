@@ -9,7 +9,7 @@
 // leaves it out (the server will answer), and for an accepted op the store resyncs.
 
 import { EVIDENCE_TYPES } from './types';
-import type { Edge, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
+import type { ConditionalRow, Edge, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
 
 export interface Applied {
   ok: boolean;
@@ -124,7 +124,54 @@ function fits(finding: Finding, states: string[]): boolean {
   if ('not' in finding) {
     return states.includes(finding.not);
   }
+  if ('conditional' in finding) {
+    return finding.conditional.every((r) => r.weights.length === states.length);
+  }
   return ('soft' in finding ? finding.soft : finding.likelihood).length === states.length;
+}
+
+/**
+ * True if a conditional finding (#966) can still be built, as Finding.conditionalTable checks on
+ * the server: every given node is a chance or decision node, every row names one of its states,
+ * and the rows cover every combination of the given nodes' states.
+ */
+function conditionalFits(doc: NetworkDoc, finding: { conditional: ConditionalRow[] }): boolean {
+  const givenNames = Object.keys(finding.conditional[0]?.given ?? {});
+  const given = givenNames.map((g) => node(doc, g));
+  if (given.some((g) => !g || (g.type !== 'chance' && g.type !== 'decision'))) {
+    return false;
+  }
+  const combinations = given.reduce((n, g) => n * g!.states.length, 1);
+  const seen = new Set<string>();
+  for (const row of finding.conditional) {
+    if (!givenNames.every((g, i) => given[i]!.states.includes(row.given[g]))) {
+      return false;
+    }
+    seen.add(JSON.stringify(givenNames.map((g) => row.given[g])));
+  }
+  return seen.size === combinations;
+}
+
+/** Like NetworkSession.pruneEvidence: drops conditional findings that can no longer be built. */
+function pruneConditional(doc: NetworkDoc) {
+  for (const [name, finding] of Object.entries(doc.evidence)) {
+    if (typeof finding === 'object' && 'conditional' in finding && !conditionalFits(doc, finding)) {
+      delete doc.evidence[name];
+    }
+  }
+}
+
+/** Like Finding.renameGiven: a renamed node keeps its place as a given node of conditional findings. */
+function renameGiven(doc: NetworkDoc, from: string, to: string) {
+  for (const finding of Object.values(doc.evidence)) {
+    if (typeof finding === 'object' && 'conditional' in finding) {
+      for (const row of finding.conditional) {
+        if (from in row.given) {
+          row.given = Object.fromEntries(Object.entries(row.given).map(([g, state]) => [g === from ? to : g, state]));
+        }
+      }
+    }
+  }
 }
 
 /** Flags a node's table as a default (or not), in the node and in the network's list, as describe_network does. */
@@ -247,6 +294,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         other.children = other.children.filter((c) => c !== target.name);
       }
       delete next.evidence[target.name];
+      pruneConditional(next);
       markDefault(next, target.name, false);
       return ok();
     }
@@ -282,6 +330,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         next.evidence[to] = next.evidence[from];
         delete next.evidence[from];
       }
+      renameGiven(next, from, to);
       listDefaults(next);
       return ok();
     }
@@ -333,6 +382,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (finding !== undefined && !fits(finding, states)) {
         delete next.evidence[target.name];
       }
+      pruneConditional(next);
       return ok();
     }
     case 'set_cpt': {

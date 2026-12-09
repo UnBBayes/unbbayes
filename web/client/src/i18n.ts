@@ -145,6 +145,13 @@ export interface Messages {
   softEvidenceFor: (node: string) => string;
   softEvidenceTitle: (node: string) => string;
   softEvidenceHint: string;
+  conditionalOpen: string;
+  conditionalTitle: (node: string) => string;
+  conditionalHint: string;
+  conditionalGiven: string;
+  conditionalNeedsGiven: string;
+  conditionalWeightLabel: (node: string, state: string, given: string) => string;
+  findingConditional: (given: string) => string;
   softModeLabel: string;
   softModeLikelihood: string;
   softModeJeffrey: string;
@@ -204,6 +211,14 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  treeTab: string;
+  treeHint: string;
+  treeRun: string;
+  treeSummary: (cliques: number, separators: number) => string;
+  treeClique: (index: number, nodes: string, entries: number) => string;
+  treeSeparator: string;
+  treeLog: string;
+  treeLogTruncated: string;
   analysisRunning: string;
   analysisFailed: (error: string) => string;
   analysisOutdated: string;
@@ -313,6 +328,8 @@ export interface Messages {
   changedAgo: (when: string, now?: Date) => string;
   exportNet: string;
   exportXml: string;
+  exportNetGz: string;
+  exportDne: string;
   exportHint: string;
   /** Theme switch (#897): the label names the theme it switches to. */
   switchToDark: string;
@@ -495,6 +512,13 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
     softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
     softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    conditionalOpen: 'Conditional likelihood…',
+    conditionalTitle: (node: string) => `Conditional likelihood: ${node}`,
+    conditionalHint: 'Choose the nodes the evidence depends on, then give each state a weight for every combination of their states. They must share a clique with the node, such as its parents.',
+    conditionalGiven: 'Given',
+    conditionalNeedsGiven: 'Choose at least one node to condition on.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Weight of ${node} = ${state} given ${given}`,
+    findingConditional: (given: string) => `Conditional likelihood given ${given}`,
     softModeLabel: 'Kind of soft evidence',
     softModeLikelihood: 'Likelihood (weights)',
     softModeJeffrey: "Target probabilities (Jeffrey's rule)",
@@ -551,6 +575,14 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    treeTab: 'Junction tree',
+    treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
+    treeRun: 'Compile and show',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separator' : 'separators'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entries)`,
+    treeSeparator: 'Separator: the nodes this clique shares with the one above',
+    treeLog: 'Compilation log',
+    treeLogTruncated: 'The log is cut here; it lists every table value of a large network.',
     analysisRunning: 'Working…',
     analysisFailed: (error: string) => `The service could not answer: ${error}`,
     analysisOutdated: 'The network changed since this ran.',
@@ -651,7 +683,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Open a file…',
     openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
     working: 'Working…',
-    unsupportedFile: (name: string) => `${name} is not a .net, .dne or .xml file.`,
+    unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
@@ -659,7 +691,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Bayesian networks, in the browser',
     homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
     newNetworkHint: 'Start from an empty canvas',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) or .dne (Netica)',
+    openFileFormats: '.net or .net.gz (Hugin), .xml (XMLBIF) or .dne (Netica)',
     dropFile: 'Drop a file here',
     dropFileHint: 'or anywhere on this page',
     examplesHeading: 'Examples',
@@ -679,6 +711,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'en-US'),
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
+    exportNetGz: 'Export .net.gz',
+    exportDne: 'Export .dne (Netica)',
     exportHint: 'Downloads the network as the service has it, without evidence.',
     switchToDark: 'Dark theme',
     switchToLight: 'Light theme',
@@ -831,6 +865,13 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
     softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
     softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    conditionalOpen: 'Verossimilhança condicional…',
+    conditionalTitle: (node: string) => `Verossimilhança condicional: ${node}`,
+    conditionalHint: 'Escolha os nós de que a evidência depende e dê a cada estado um peso para cada combinação dos estados deles. Eles precisam estar num mesmo clique com o nó, como os pais dele.',
+    conditionalGiven: 'Dado',
+    conditionalNeedsGiven: 'Escolha pelo menos um nó para condicionar.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Peso de ${node} = ${state} dado ${given}`,
+    findingConditional: (given: string) => `Verossimilhança condicional dado ${given}`,
     softModeLabel: 'Tipo de evidência suave',
     softModeLikelihood: 'Verossimilhança (pesos)',
     softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
@@ -887,6 +928,14 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    treeTab: 'Árvore de junção',
+    treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
+    treeRun: 'Compilar e mostrar',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separador' : 'separadores'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entradas)`,
+    treeSeparator: 'Separador: os nós que este clique compartilha com o de cima',
+    treeLog: 'Log de compilação',
+    treeLogTruncated: 'O log foi cortado aqui; ele lista todos os valores das tabelas de uma rede grande.',
     analysisRunning: 'Calculando…',
     analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
     analysisOutdated: 'A rede mudou depois desta análise.',
@@ -987,7 +1036,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
-    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .dne ou .xml.`,
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
@@ -995,7 +1044,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Redes bayesianas, no navegador',
     homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',
     newNetworkHint: 'Comece com uma tela vazia',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) ou .dne (Netica)',
+    openFileFormats: '.net ou .net.gz (Hugin), .xml (XMLBIF) ou .dne (Netica)',
     dropFile: 'Solte um arquivo aqui',
     dropFileHint: 'ou em qualquer lugar desta página',
     examplesHeading: 'Exemplos',
@@ -1015,6 +1064,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'pt-BR'),
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
+    exportNetGz: 'Exportar .net.gz',
+    exportDne: 'Exportar .dne (Netica)',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
     switchToDark: 'Tema escuro',
     switchToLight: 'Tema claro',

@@ -278,7 +278,7 @@ public class NetworkService {
 	 * result's data is describe_network's, plus the reader's {@code warnings}.
 	 *
 	 * @param author   who imports it; anonymous when null
-	 * @param fileName the client's file name: .net (Hugin), .dne (Netica) or .xml (XMLBIF)
+	 * @param fileName the client's file name: .net (Hugin), .net.gz, .dne (Netica) or .xml (XMLBIF)
 	 * @param content  the file's bytes
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content) {
