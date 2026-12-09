@@ -649,7 +649,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           doc
             ? [
                 { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
+                { label: messages.exportNetGz, href: exportUrl(doc.networkId, 'net.gz') },
                 { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
+                { label: messages.exportDne, href: exportUrl(doc.networkId, 'dne') },
                 { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
                 { label: messages.exportPng, onSelect: () => void exportImage('png') },
               ]

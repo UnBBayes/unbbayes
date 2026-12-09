@@ -952,5 +952,7 @@ describe('Canvas', () => {
     expect(net.getAttribute('href')).toBe('/api/networks/n1/export?format=net');
     expect(net.hasAttribute('download')).toBe(true);
     expect(screen.getByRole('menuitem', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+    expect(screen.getByRole('menuitem', { name: 'Export .net.gz' }).getAttribute('href')).toBe('/api/networks/n1/export?format=net.gz');
+    expect(screen.getByRole('menuitem', { name: 'Export .dne (Netica)' }).getAttribute('href')).toBe('/api/networks/n1/export?format=dne');
   });
 });
