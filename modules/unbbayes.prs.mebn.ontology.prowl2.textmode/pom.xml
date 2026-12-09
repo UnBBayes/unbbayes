@@ -7,7 +7,7 @@
 	<name>Non-GUI PR-OWL 2 Ontology Reasoner</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.3-SNAPSHOT</version>
+	<version>1.0.3</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	<licenses>
 		<license>
@@ -208,14 +208,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.19-SNAPSHOT</version>
+				<version>1.20.19</version>
 				<scope>provided</scope>
 			</dependency>
 			
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.46.66-alpha1</version>
 				<scope>provided</scope>
 			</dependency>
 	
@@ -288,7 +288,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.46.66-SNAPSHOT</version>
+			<version>4.46.66-alpha1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
