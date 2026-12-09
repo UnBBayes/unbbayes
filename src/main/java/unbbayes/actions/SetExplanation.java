@@ -76,7 +76,8 @@ final class SetExplanation extends AbstractAction {
 			throw new ActionException(ActionException.TOO_LARGE,
 					"the explanation text has " + description.length() + " characters; the limit is " + MAX_DESCRIPTION);
 		}
-		List<ExplanationPhrase> phrases = phraseArgs == null ? null : phrases(session, node, phraseArgs);
+		List<JSONObject> warnings = new ArrayList<JSONObject>();
+		List<ExplanationPhrase> phrases = phraseArgs == null ? null : phrases(session, node, phraseArgs, warnings);
 
 		ExplanationEdit.State before = ExplanationEdit.capture(node);
 		JSONObject back = argsOf(node.getName(), before);
@@ -103,12 +104,17 @@ final class SetExplanation extends AbstractAction {
 				? node.getName() + " is an explanation node with " + node.getPhrasesMap().size()
 						+ (node.getPhrasesMap().size() == 1 ? " phrase." : " phrases.")
 				: node.getName() + " is a plain node.";
+		if (!warnings.isEmpty()) {
+			data.put("warnings", new JSONArray(warnings));
+			summary += " Note: " + warnings.size() + (warnings.size() == 1 ? " phrase names" : " phrases name")
+					+ " no chance node here.";
+		}
 		return ok(summary, data, edit != null).withInverse("set_explanation", back);
 	}
 
 	/** The checked phrases. */
-	private static List<ExplanationPhrase> phrases(NetworkSession session, Node node, JSONArray list)
-			throws ActionException {
+	private static List<ExplanationPhrase> phrases(NetworkSession session, Node node, JSONArray list,
+			List<JSONObject> warnings) throws ActionException {
 		List<ExplanationPhrase> ret = new ArrayList<ExplanationPhrase>();
 		Set<String> seen = new HashSet<String>();
 		for (int i = 0; i < list.length(); i++) {
@@ -119,20 +125,33 @@ final class SetExplanation extends AbstractAction {
 			}
 			Args phrase = new Args("set_explanation", (JSONObject) item);
 			String name = phrase.string("node");
-			String key;
-			if (session.getNetwork().getNode(name) == null && node.getPhrasesMap() != null
-					&& node.getPhrasesMap().containsKey(name)) {
-				// a phrase the node already has for a node since renamed or removed (issue #970): phrases
-				// stay keyed by name, as in the core, so it can be sent back as describe_network lists it
-				key = name;
-			} else {
-				Node evidence = StructureActions.chanceNode(session, name);
-				if (evidence == node) {
-					throw new ActionException(ActionException.INVALID_ARGUMENTS,
-							"a node gives no evidence about itself: " + node.getName(), "Name another chance node.");
-				}
-				key = evidence.getName();
+			// phrases are keyed by name, as in the core and .net, and stay when their node is renamed
+			// or removed; whatever describe_network lists is taken back (issue #970), so a name that
+			// is not a chance node here is kept as it is, with a warning
+			if (name.isEmpty()) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "phrase " + (i + 1) + " names no node",
+						"Give the evidence node's name.");
 			}
+			Node evidence = session.getNetwork().getNode(name);
+			if (evidence == null) {
+				try {
+					evidence = session.node(name); // a node's label also names it, unless exact names are on
+				} catch (ActionException unknown) {
+					evidence = null;
+				}
+			}
+			if (evidence == node) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"a node gives no evidence about itself: " + node.getName(), "Name another chance node.");
+			}
+			if (evidence == null) {
+				warnings.add(new JSONObject().put("code", "unknown_node").put("node", name).put("message",
+						"there is no node named " + name + "; its phrase is kept under that name"));
+			} else if (!"chance".equals(NetworkSession.typeOf(evidence))) {
+				warnings.add(new JSONObject().put("code", "unsupported_node").put("node", name).put("message",
+						name + " is a " + NetworkSession.typeOf(evidence) + " node; its phrase is kept but means nothing"));
+			}
+			String key = evidence == null ? name : evidence.getName();
 			if (!seen.add(key)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"two phrases for " + key, "Give at most one phrase per evidence node.");

@@ -153,7 +153,7 @@ function stale(target: NetworkNode, out: string[]) {
 }
 
 /** set_explanation's phrases, checked as the action layer checks them; null if it would refuse them. */
-function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown, kept: readonly ExplanationPhrase[] = []): ExplanationPhrase[] | null {
+function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): ExplanationPhrase[] | null {
   if (!Array.isArray(value)) {
     return null;
   }
@@ -164,13 +164,15 @@ function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown, kept
       return null;
     }
     const { node: name, type, phrase } = item as Record<string, unknown>;
-    const evidence = node(doc, name);
-    // a phrase the node already has for a node since renamed or removed stays, keyed by that name (as SetExplanation)
-    const stale = !evidence && typeof name === 'string' && kept.some((p) => p.node === name);
-    if (!stale && (!evidence || evidence.type !== 'chance' || evidence.name === owner)) {
+    // phrases are keyed by name and stay when their node is renamed or removed; whatever
+    // describe_network lists is taken back, only a phrase about the node itself is refused (as SetExplanation)
+    if (typeof name !== 'string' || name === '') {
       return null;
     }
-    const key = stale ? (name as string) : evidence!.name;
+    const key = node(doc, name)?.name ?? name;
+    if (key === owner) {
+      return null;
+    }
     if (seen.has(key)) {
       return null;
     }
@@ -398,7 +400,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (description !== undefined && typeof description !== 'string') {
         return fail(doc);
       }
-      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases, target.explanation?.phrases);
+      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases);
       if (phrases === null) {
         return fail(doc);
       }
