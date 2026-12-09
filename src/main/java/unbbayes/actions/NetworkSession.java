@@ -87,6 +87,9 @@ public class NetworkSession {
 	private CompoundEdit group;
 	private String groupName;
 
+	/** The calls running now, innermost first: a batch runs its actions as calls inside its own. */
+	private final java.util.Deque<Call> calls = new java.util.ArrayDeque<Call>();
+
 	/** A session with no network yet and its own undo history. */
 	public NetworkSession() {
 		this(null, new SessionUndoManager(), null);
@@ -537,6 +540,12 @@ public class NetworkSession {
 	void record(UndoableEdit edit) {
 		invalidate();
 		if (edit != null) {
+			if (!calls.isEmpty()) {
+				// endCall() tells this wrapper what the call did to the flags and evidence
+				BookkeepingEdit wrapped = new BookkeepingEdit(edit, this);
+				calls.peek().edits.add(wrapped);
+				edit = wrapped;
+			}
 			if (group != null) {
 				group.addEdit(edit);
 			} else {
@@ -669,6 +678,222 @@ public class NetworkSession {
 	/** True while a group is open. */
 	public boolean isGroupOpen() {
 		return group != null;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// calls: flags and evidence follow undo, redo and failures (issue #810)
+
+	/** One action call running now; see {@link #beginCall()}. */
+	private static final class Call {
+		/** The flags and evidence when the call began. */
+		final Bookkeeping before;
+		/** The network when the call began, to tell new_network or open_network replaced it. */
+		final ProbabilisticNetwork network;
+		/** The edits this call recorded itself (not those of calls inside it), in order. */
+		final List<BookkeepingEdit> edits = new ArrayList<BookkeepingEdit>();
+
+		Call(Bookkeeping before, ProbabilisticNetwork network) {
+			this.before = before;
+			this.network = network;
+		}
+	}
+
+	/**
+	 * Marks the start of an action call; {@link ActionRegistry#run} calls it around every action.
+	 * The default-table flags and the evidence are kept here beside the network, outside the undo
+	 * records, so the session remembers them as they were when the call began, to give them back
+	 * on failure or on undo (see {@link #endCall(boolean)}). Calls nest: a batch runs each of its
+	 * actions as a call inside its own.
+	 */
+	void beginCall() {
+		calls.push(new Call(new Bookkeeping(defaultTables, evidence), network));
+	}
+
+	/**
+	 * Marks the end of the call {@link #beginCall()} began.
+	 * <ul>
+	 * <li>If it failed, the flags and evidence are put back as they were when it began (a failed
+	 * call changes nothing; the network itself was already restored by the action, or by
+	 * {@link #cancelGroup()} for a batch).</li>
+	 * <li>If it succeeded and recorded edits itself, what it changed in the flags and evidence
+	 * (e.g. the finding remove_node dropped, the key rename_node moved, the flag add_edge set) is
+	 * attached to the last of them, so undo takes it back and redo does it again, also when the
+	 * edit is undone as part of a group. Each call inside a batch keeps its own change: undoing
+	 * the batch takes them back one by one, in reverse, so a flag that changed several times
+	 * inside the batch comes back as it was before it (#861).</li>
+	 * </ul>
+	 * Nothing is restored if the call replaced the network (new_network, open_network,
+	 * create_network): the old flags and evidence belong to the old network.
+	 *
+	 * @param succeeded true if the call returned a successful result
+	 */
+	void endCall(boolean succeeded) {
+		Call call = calls.poll();
+		if (call == null || network != call.network) {
+			return;
+		}
+		if (!succeeded) {
+			call.before.restore(this);
+		} else if (!call.edits.isEmpty()) {
+			Bookkeeping.Delta delta = call.before.deltaTo(new Bookkeeping(defaultTables, evidence));
+			if (!delta.isEmpty()) {
+				call.edits.get(call.edits.size() - 1).setDelta(delta);
+			}
+		}
+	}
+
+	/** The default-table flags and the evidence at one moment. */
+	static final class Bookkeeping {
+		private final Set<Node> flags;
+		private final LinkedHashMap<String, Finding> findings;
+
+		Bookkeeping(Set<Node> flags, Map<String, Finding> findings) {
+			this.flags = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			this.flags.addAll(flags);
+			this.findings = new LinkedHashMap<String, Finding>(findings);
+		}
+
+		/** Puts these flags and this evidence back into the session, replacing what is there. */
+		void restore(NetworkSession session) {
+			session.defaultTables.clear();
+			session.defaultTables.addAll(flags);
+			session.evidence.clear();
+			session.evidence.putAll(findings);
+		}
+
+		/** What changed from this moment to {@code after}. */
+		Delta deltaTo(Bookkeeping after) {
+			Delta ret = new Delta();
+			for (Node node : after.flags) {
+				if (!flags.contains(node)) {
+					ret.flagged.add(node);
+				}
+			}
+			for (Node node : flags) {
+				if (!after.flags.contains(node)) {
+					ret.unflagged.add(node);
+				}
+			}
+			// findings are compared by identity: rename and prune move or drop the same object
+			for (Map.Entry<String, Finding> entry : after.findings.entrySet()) {
+				if (findings.get(entry.getKey()) != entry.getValue()) {
+					ret.added.put(entry.getKey(), entry.getValue());
+				}
+			}
+			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
+				if (after.findings.get(entry.getKey()) != entry.getValue()) {
+					ret.removed.put(entry.getKey(), entry.getValue());
+				}
+			}
+			return ret;
+		}
+
+		/**
+		 * The flags and findings one call added and removed. It is applied as a change, not as a
+		 * snapshot, so undo leaves alone evidence entered after the edit (undo takes back edits to
+		 * the network, not later evidence).
+		 */
+		static final class Delta {
+			final List<Node> flagged = new ArrayList<Node>();
+			final List<Node> unflagged = new ArrayList<Node>();
+			final LinkedHashMap<String, Finding> added = new LinkedHashMap<String, Finding>();
+			final LinkedHashMap<String, Finding> removed = new LinkedHashMap<String, Finding>();
+
+			boolean isEmpty() {
+				return flagged.isEmpty() && unflagged.isEmpty() && added.isEmpty() && removed.isEmpty();
+			}
+
+			/** Takes the change back ({@code forward} false) or does it again (true). */
+			void apply(NetworkSession session, boolean forward) {
+				for (Node node : forward ? unflagged : flagged) {
+					session.defaultTables.remove(node);
+				}
+				for (Node node : forward ? flagged : unflagged) {
+					session.defaultTables.add(node);
+				}
+				for (Map.Entry<String, Finding> entry : (forward ? removed : added).entrySet()) {
+					// only if it is still the same finding: one entered since is the user's
+					if (session.evidence.get(entry.getKey()) == entry.getValue()) {
+						session.evidence.remove(entry.getKey());
+					}
+				}
+				for (Map.Entry<String, Finding> entry : (forward ? added : removed).entrySet()) {
+					if (!session.evidence.containsKey(entry.getKey())) {
+						session.evidence.put(entry.getKey(), entry.getValue());
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * An edit recorded by an action, with what the action did to the session's flags and
+	 * evidence: undo takes back both, redo does both again. The name and significance are the
+	 * wrapped edit's, so the Edit menu and the assistant see no difference.
+	 */
+	static final class BookkeepingEdit extends javax.swing.undo.AbstractUndoableEdit {
+		private static final long serialVersionUID = 1L;
+		private final UndoableEdit edit;
+		private final transient NetworkSession session;
+		private transient Bookkeeping.Delta delta;
+
+		BookkeepingEdit(UndoableEdit edit, NetworkSession session) {
+			this.edit = edit;
+			this.session = session;
+		}
+
+		void setDelta(Bookkeeping.Delta delta) {
+			this.delta = delta;
+		}
+
+		/** The edit wrapped. */
+		UndoableEdit getEdit() {
+			return edit;
+		}
+
+		@Override
+		public void undo() {
+			super.undo();
+			edit.undo();
+			if (delta != null) {
+				delta.apply(session, false);
+			}
+		}
+
+		@Override
+		public void redo() {
+			super.redo();
+			edit.redo();
+			if (delta != null) {
+				delta.apply(session, true);
+			}
+		}
+
+		@Override
+		public void die() {
+			edit.die();
+			super.die();
+		}
+
+		@Override
+		public boolean isSignificant() {
+			return edit.isSignificant();
+		}
+
+		@Override
+		public String getPresentationName() {
+			return edit.getPresentationName();
+		}
+
+		@Override
+		public String getUndoPresentationName() {
+			return edit.getUndoPresentationName();
+		}
+
+		@Override
+		public String getRedoPresentationName() {
+			return edit.getRedoPresentationName();
+		}
 	}
 
 	// ------------------------------------------------------------------------------------
