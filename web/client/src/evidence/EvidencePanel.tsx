@@ -2,7 +2,7 @@
 // and bars, where a click observes a state and Alt-click rules it out, with P(evidence) and Clear
 // all; and a Nodes outline with a filter that finds a node on the canvas.
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
 import type { EvidenceHandler } from '../canvas/evidence';
@@ -26,6 +26,10 @@ export interface EvidencePanelProps {
   pEvidence: string | null;
   /** Clears all evidence; null when there is none or the editor can't send. */
   onClearAll: (() => void) | null;
+  /** Enters the findings of an evidence file (#962); null when the editor can't send. */
+  onLoadEvidence?: ((file: File) => void) | null;
+  /** Downloads the evidence as a file (#962); null when there is none. */
+  onSaveEvidence?: (() => void) | null;
   /** Selects a node and brings it into view. */
   onFind: (node: string) => void;
   onClose: () => void;
@@ -89,7 +93,8 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
   );
 }
 
-export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onFind, onClose }: EvidencePanelProps) {
+export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose }: EvidencePanelProps) {
+  const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
   const [filter, setFilter] = useState('');
   const query = filter.trim().toLowerCase();
@@ -151,6 +156,30 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
               <Icon name="bn-reset-evidence" />
               {messages.clearAll}
             </button>
+          </div>
+          <div className="evidence-files">
+            <button type="button" className="ub-button" disabled={!onLoadEvidence} onClick={() => picker.current?.click()}>
+              <Icon name="folder-open" size={14} />
+              {messages.evidenceLoad}
+            </button>
+            <button type="button" className="ub-button" disabled={!onSaveEvidence} onClick={() => onSaveEvidence?.()}>
+              <Icon name="save" size={14} />
+              {messages.evidenceSave}
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              hidden
+              accept=".txt,.in"
+              aria-label={messages.evidenceLoad}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) {
+                  onLoadEvidence?.(file);
+                }
+              }}
+            />
           </div>
           <p className="evidence-hint">{messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>

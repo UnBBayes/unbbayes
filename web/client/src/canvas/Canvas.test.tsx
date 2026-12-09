@@ -603,6 +603,29 @@ describe('Canvas', () => {
       expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
     });
 
+    it('prints a node table from the palette, alone on the page (#958)', async () => {
+      let printed = '';
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {
+        printed = document.querySelector('.ub-print-root')?.textContent ?? '';
+      });
+      const rows = [
+        { given: { Rain: 'yes' }, probabilities: [0.9, 0.1] },
+        { given: { Rain: 'no' }, probabilities: [0.2, 0.8] },
+      ];
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden, nodes: garden.nodes.map((n) => (n.name === 'WetGrass' ? { ...n, table: { rows, defaultTable: false } } : n)) });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'wetgrass print' } });
+      fireEvent.click(screen.getByRole('option', { name: /Print table/ }));
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      expect(printed).toContain('WetGrass');
+      expect(printed).toContain('0.9000');
+      window.dispatchEvent(new Event('afterprint'));
+      expect(document.querySelector('.ub-print-root')).toBeNull();
+      print.mockRestore();
+    });
+
     it('clears evidence with Ctrl+R, selects all with Ctrl+A and lists the shortcuts with ?', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();
@@ -790,6 +813,19 @@ describe('Canvas', () => {
         ],
       });
       expect(panel().getByText('Likelihood of the evidence = 1.4')).toBeTruthy();
+    });
+
+    it('loads an evidence file in the desktop format and saves the observed states (#962)', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(true);
+      const file = new File(['Rain: yes\nMoon: full\n'], 'case.txt');
+      await act(async () => {
+        fireEvent.change(panel().getByLabelText('Load evidence…'), { target: { files: [file] } });
+      });
+      await waitFor(() => expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } }));
+      expect(screen.getByText('Loaded 1 finding. Skipped: Moon.')).toBeTruthy();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('orders the tree as chosen and keeps the choice (#963)', () => {
