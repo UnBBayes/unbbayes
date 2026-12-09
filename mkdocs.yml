@@ -138,7 +138,7 @@ nav:
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Novidades: pt/novidades.md
-          - Aviso de segurança do XMLBIF: pt/seguranca-xmlbif.md
+          - Aviso de segurança: pt/seguranca-xmlbif.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
