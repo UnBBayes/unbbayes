@@ -51,6 +51,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   const classes = [
     'belief-node',
     `kind-${kind(data.type)}`,
+    data.explanation ? 'explanation' : '',
     view === 'compact' ? 'compact' : '',
     selected ? 'selected' : '',
     data.stale ? 'stale' : '',

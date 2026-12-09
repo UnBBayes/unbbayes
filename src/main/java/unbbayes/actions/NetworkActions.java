@@ -271,6 +271,10 @@ public final class NetworkActions {
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
 			}
+			JSONObject explanation = SetExplanation.describe(node);
+			if (explanation != null) {
+				entry.put("explanation", explanation);
+			}
 			String color = NetworkSession.customColorOf(node);
 			if (color != null) {
 				entry.put("color", color);

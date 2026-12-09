@@ -8,7 +8,8 @@
 // An op they cannot apply, or don't know, gives ok: false: for a pending op the view simply
 // leaves it out (the server will answer), and for an accepted op the store resyncs.
 
-import type { ConditionalRow, Edge, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
+import { EVIDENCE_TYPES } from './types';
+import type { ConditionalRow, Edge, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, TableRow } from './types';
 
 export interface Applied {
   ok: boolean;
@@ -196,6 +197,39 @@ function stale(target: NetworkNode, out: string[]) {
     target.table = null;
     out.push(target.name);
   }
+}
+
+/** set_explanation's phrases, checked as the action layer checks them; null if it would refuse them. */
+function explanationPhrases(doc: NetworkDoc, owner: string, value: unknown): ExplanationPhrase[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const ret: ExplanationPhrase[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
+    const { node: name, type, phrase } = item as Record<string, unknown>;
+    // phrases are keyed by name and stay when their node is renamed or removed; whatever
+    // describe_network lists is taken back, only a phrase about the node itself is refused (as SetExplanation)
+    if (typeof name !== 'string' || name === '') {
+      return null;
+    }
+    const key = node(doc, name)?.name ?? name;
+    if (key === owner) {
+      return null;
+    }
+    if (seen.has(key)) {
+      return null;
+    }
+    if (!(EVIDENCE_TYPES as readonly unknown[]).includes(type) || (phrase !== undefined && typeof phrase !== 'string')) {
+      return null;
+    }
+    seen.add(key);
+    ret.push({ node: key, type: type as ExplanationPhrase['type'], phrase: (phrase as string | undefined) ?? '' });
+  }
+  return ret;
 }
 
 /** Applies one op to a copy of {@code doc}; the version is not changed. */
@@ -404,6 +438,33 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       }
       target.x = x;
       target.y = y;
+      return ok();
+    }
+    case 'set_explanation': {
+      // StructureActions' SetExplanation: chance nodes only; false clears the text and phrases
+      const target = node(next, args.name);
+      if (!target || target.type !== 'chance' || typeof args.explanation !== 'boolean') {
+        return fail(doc);
+      }
+      const description = args.description;
+      if (description !== undefined && typeof description !== 'string') {
+        return fail(doc);
+      }
+      const phrases = args.phrases === undefined ? undefined : explanationPhrases(next, target.name, args.phrases);
+      if (phrases === null) {
+        return fail(doc);
+      }
+      if (!args.explanation) {
+        if ((description !== undefined && description !== '') || (phrases !== undefined && phrases.length > 0)) {
+          return fail(doc);
+        }
+        delete target.explanation;
+        return ok();
+      }
+      target.explanation = {
+        description: description ?? target.explanation?.description ?? '',
+        phrases: phrases ?? target.explanation?.phrases ?? [],
+      };
       return ok();
     }
     case 'set_node_color': {

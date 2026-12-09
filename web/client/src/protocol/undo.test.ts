@@ -64,6 +64,7 @@ describe('inverseOf', () => {
     ['set_cpt', { action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.5, 0.5] }] } }],
     ['set_evidence', { action: 'set_evidence', args: { evidence: { Rain: 'no', WetGrass: 'dry' } } }],
     ['clear_evidence', { action: 'clear_evidence', args: {} }],
+    ['set_explanation', { action: 'set_explanation', args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'trigger', phrase: 'Wet grass' }] } }],
   ];
 
   it.each(edits)('takes back %s', (_name, op) => {
@@ -98,6 +99,18 @@ describe('inverseOf', () => {
     const inverse = inverseOf(garden, { action: 'remove_node', args: { name: 'WetGrass' } })!;
     const actions = (inverse.args.actions as Op[]).map((a) => a.action);
     expect(actions).toEqual(['add_node', 'add_edge', 'set_cpt', 'set_evidence']);
+  });
+
+  it('takes back an explanation, and puts it back with a removed node (#970)', () => {
+    const explained = run(garden, { action: 'set_explanation', args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'necessary', phrase: 'Wet' }] } });
+    expect(inverseOf(explained, { action: 'set_explanation', args: { name: 'Rain', explanation: false } })).toEqual({
+      action: 'set_explanation',
+      args: { name: 'Rain', explanation: true, description: 'Why', phrases: [{ node: 'WetGrass', type: 'necessary', phrase: 'Wet' }] },
+    });
+    const remove: Op = { action: 'remove_node', args: { name: 'Rain' } };
+    const inverse = inverseOf(explained, remove)!;
+    expect((inverse.args.actions as Op[]).map((a) => a.action)).toContain('set_explanation');
+    expect(shape(run(run(explained, remove), inverse))).toEqual(shape(explained));
   });
 
   it('takes back a move with one move_node', () => {

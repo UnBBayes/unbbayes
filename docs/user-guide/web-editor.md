@@ -83,6 +83,11 @@ Click a node's name to open its inspector on the right.
   columns**): one header row per parent, one column per combination of the parents' states. Each column
   must sum to 1. **Uniform**, **Normalize table** and **Zeros → uniform** work as on the desktop.
   **Apply table** sends it; **Reset** goes back to the network's table.
+- **Explanation** (chance nodes): tick **Explanation node** to make it an explanation node, as in the
+  desktop's explanation properties. Write the **Explanation text**, then **Add phrase** for each other
+  chance node whose evidence matters: pick the node, the evidence type (**Trigger**, **Necessary**,
+  **Complementary**, **Exclusive** or **Not applicable**) and the phrase. **Save explanation** sends it;
+  the card turns the explanation colour. Text and phrases are kept in `.net` files.
 
 ## Influence diagrams
 

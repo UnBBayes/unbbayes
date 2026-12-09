@@ -86,6 +86,11 @@ Clique no nome de um nó para abrir o inspetor à direita.
   colunas**): uma linha de cabeçalho por pai, uma coluna por combinação de estados dos pais. Cada coluna
   deve somar 1. **Uniforme**, **Normalizar tabela** e **Zeros → uniforme** funcionam como no desktop.
   **Aplicar tabela** envia a tabela; **Desfazer** volta à tabela da rede.
+- **Explicação** (nós de probabilidade): marque **Nó de explicação** para torná-lo um nó de explicação,
+  como nas propriedades de explicação do desktop. Escreva o **Texto da explicação** e use **Adicionar
+  frase** para cada outro nó de probabilidade cuja evidência importa: escolha o nó, o tipo de evidência
+  (**Gatilho**, **Necessária**, **Complementar**, **Exclusiva** ou **Não se aplica**) e a frase. **Salvar
+  explicação** envia; o cartão passa à cor de explicação. Texto e frases ficam nos arquivos `.net`.
 
 ## Diagramas de influência
 

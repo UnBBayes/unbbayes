@@ -63,6 +63,20 @@ export interface Messages {
   statesInvalid: string;
   statesDuplicate: string;
   statesResetTable: string;
+  /** Explanation nodes (#970). */
+  explanationHeading: string;
+  explanationToggle: string;
+  explanationText: string;
+  explanationPhrases: string;
+  explanationNoPhrases: string;
+  explanationAddPhrase: string;
+  explanationEvidenceNode: string;
+  explanationType: string;
+  explanationRemovePhrase: (node: string) => string;
+  explanationPhraseText: (node: string) => string;
+  explanationDuplicate: (node: string) => string;
+  explanationSave: string;
+  evidenceTypeName: (type: string) => string;
   tableHeading: string;
   /** Influence diagrams (#908). */
   utilityTableHeading: string;
@@ -444,6 +458,20 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
     statesDuplicate: 'Each state needs a different name.',
     statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    explanationHeading: 'Explanation',
+    explanationToggle: 'Explanation node',
+    explanationText: 'Explanation text',
+    explanationPhrases: 'Phrases',
+    explanationNoPhrases: 'No phrases yet. A phrase says what evidence on another node means for this one.',
+    explanationAddPhrase: 'Add phrase',
+    explanationEvidenceNode: 'Evidence node',
+    explanationType: 'Evidence type',
+    explanationRemovePhrase: (node: string) => `Remove the phrase for ${node}`,
+    explanationPhraseText: (node: string) => `Phrase for ${node}`,
+    explanationDuplicate: (node: string) => `Two phrases name ${node}; keep one.`,
+    explanationSave: 'Save explanation',
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Trigger', necessary: 'Necessary', complementary: 'Complementary', exclusive: 'Exclusive', na: 'Not applicable' })[type] ?? type,
     tableHeading: 'Probability table',
     utilityTableHeading: 'Utility table',
     decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
@@ -806,6 +834,20 @@ const messages: Record<Locale, Messages> = {
     statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
     statesDuplicate: 'Cada estado precisa de um nome diferente.',
     statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    explanationHeading: 'Explicação',
+    explanationToggle: 'Nó de explicação',
+    explanationText: 'Texto da explicação',
+    explanationPhrases: 'Frases',
+    explanationNoPhrases: 'Nenhuma frase ainda. Uma frase diz o que a evidência em outro nó significa para este.',
+    explanationAddPhrase: 'Adicionar frase',
+    explanationEvidenceNode: 'Nó de evidência',
+    explanationType: 'Tipo de evidência',
+    explanationRemovePhrase: (node: string) => `Remover a frase de ${node}`,
+    explanationPhraseText: (node: string) => `Frase de ${node}`,
+    explanationDuplicate: (node: string) => `Duas frases citam ${node}; mantenha uma.`,
+    explanationSave: 'Salvar explicação',
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Gatilho', necessary: 'Necessária', complementary: 'Complementar', exclusive: 'Exclusiva', na: 'Não se aplica' })[type] ?? type,
     tableHeading: 'Tabela de probabilidades',
     utilityTableHeading: 'Tabela de utilidades',
     decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
