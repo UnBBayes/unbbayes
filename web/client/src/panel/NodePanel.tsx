@@ -125,7 +125,9 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
         ? messages.findingObserved(finding)
         : 'not' in finding
           ? messages.findingRuledOut(finding.not)
-          : messages.findingSoft(likelihoodText(finding) ?? '');
+          : 'soft' in finding
+            ? messages.findingJeffrey(likelihoodText(finding) ?? '')
+            : messages.findingSoft(likelihoodText(finding) ?? '');
   return (
     <section>
       <h2>{messages.evidenceHeading}</h2>

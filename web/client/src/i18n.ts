@@ -127,6 +127,12 @@ export interface Messages {
   softEvidenceFor: (node: string) => string;
   softEvidenceTitle: (node: string) => string;
   softEvidenceHint: string;
+  softModeLabel: string;
+  softModeLikelihood: string;
+  softModeJeffrey: string;
+  softEvidenceHintJeffrey: string;
+  targetHeading: string;
+  findingJeffrey: (targets: string) => string;
   stateHeading: string;
   weightHeading: string;
   shareHeading: string;
@@ -422,6 +428,12 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
     softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
     softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    softModeLabel: 'Kind of soft evidence',
+    softModeLikelihood: 'Likelihood (weights)',
+    softModeJeffrey: "Target probabilities (Jeffrey's rule)",
+    softEvidenceHintJeffrey: 'Give each state the probability it should end up with, given the other evidence. Values are normalized.',
+    targetHeading: 'Target',
+    findingJeffrey: (targets: string) => `Soft evidence, target probabilities (${targets})`,
     stateHeading: 'State',
     weightHeading: 'Weight',
     shareHeading: 'Share',
@@ -697,6 +709,12 @@ const messages: Record<Locale, Messages> = {
     softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
     softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
     softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    softModeLabel: 'Tipo de evidência suave',
+    softModeLikelihood: 'Verossimilhança (pesos)',
+    softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
+    softEvidenceHintJeffrey: 'Dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências. Os valores são normalizados.',
+    targetHeading: 'Alvo',
+    findingJeffrey: (targets: string) => `Evidência suave, probabilidades-alvo (${targets})`,
     stateHeading: 'Estado',
     weightHeading: 'Peso',
     shareHeading: 'Proporção',

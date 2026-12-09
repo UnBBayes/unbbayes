@@ -183,7 +183,12 @@ over 8 MiB is not read. When an arc or a state changed since a table's provenanc
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
-out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
+out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
+or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end
+up with given the other findings; the desktop's junction tree option "use soft evidence instead of
+likelihood evidence", #967). Soft findings are worked out from one propagation of the other
+findings, as on the desktop, so several soft findings that depend on each other land near their
+targets rather than on them.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

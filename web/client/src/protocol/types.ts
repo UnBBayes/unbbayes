@@ -2,7 +2,8 @@
 // (unbbayes.web.editing.EditingHandler, unbbayes.web.network.NetworkState; issues #755, #765).
 
 /** A finding: an observed state, a ruled-out state, or soft evidence (one weight per state). */
-export type Finding = string | { not: string } | { likelihood: number[] };
+/** A finding: a state, a ruled-out state, likelihood weights, or soft evidence targets by Jeffrey's rule (#967). */
+export type Finding = string | { not: string } | { likelihood: number[] } | { soft: number[] };
 
 /** One row of a chance node's table: the parents' states and one probability per state. */
 export interface TableRow {

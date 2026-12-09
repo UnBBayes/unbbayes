@@ -491,7 +491,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
-        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        Object.values(doc.evidence).some((f) => typeof f === 'object' && ('likelihood' in f || 'soft' in f))
         ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
