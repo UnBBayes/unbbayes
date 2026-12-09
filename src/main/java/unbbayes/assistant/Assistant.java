@@ -52,14 +52,39 @@ import unbbayes.actions.StepUndo;
  */
 public class Assistant {
 
-	/** Actions the model may run at once: they never change the network or the evidence. */
-	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
-			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
-					"check_network", "evidence_impact", "suggest_cpt")));
-	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
-	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
-			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt",
-					"set_cpt_noisy_or")));
+	/**
+	 * Actions the assistant never offers the model, whatever {@link Action#isReadOnly()} says
+	 * (#862). Every other action is offered: read-only ones as {@link #READ_TOOLS}, the rest as
+	 * {@link #EDIT_TOOLS}, so a new action reaches the assistant without editing a list here.
+	 * <ul>
+	 * <li>{@code new_network}, {@code create_network}, {@code open_network}: the assistant works on
+	 * the network open in the user's window; replacing it would also drop the window's undo
+	 * history.</li>
+	 * <li>{@code save_network}: saving is the user's (File &gt; Save); the model has no file to
+	 * name.</li>
+	 * <li>{@code set_evidence}, {@code clear_evidence}: evidence goes through
+	 * {@code show_in_window}, which shows it in the user's window; what-ifs go through
+	 * {@code query}'s own evidence.</li>
+	 * <li>{@code compile}: {@code query} compiles when needed; one tool fewer for small models.</li>
+	 * <li>{@code undo}, {@code redo}: the user undoes a change from its card or with Edit &gt; Undo,
+	 * and the model is told.</li>
+	 * <li>{@code batch}: the edits of one model reply already run as one undo step.</li>
+	 * </ul>
+	 */
+	public static final Set<String> NOT_OFFERED = Collections.unmodifiableSet(new LinkedHashSet<String>(
+			Arrays.asList("new_network", "create_network", "open_network", "save_network", "set_evidence",
+					"clear_evidence", "compile", "undo", "redo", "batch")));
+	/**
+	 * Actions of the standard registry the model may run at once: the read-only ones
+	 * ({@link Action#isReadOnly()}) not in {@link #NOT_OFFERED}. An assistant built on another
+	 * registry derives its own the same way.
+	 */
+	public static final Set<String> READ_TOOLS = readTools(ActionRegistry.standard());
+	/**
+	 * Actions of the standard registry that change the network, run at once as a {@link Change}
+	 * or proposed with askFirst: those that are not read-only and not in {@link #NOT_OFFERED}.
+	 */
+	public static final Set<String> EDIT_TOOLS = editTools(ActionRegistry.standard());
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/**
@@ -473,6 +498,9 @@ public class Assistant {
 	private final ChatClient client;
 	private final Workspace workspace;
 	private final ActionRegistry registry;
+	/** The read and edit tools of {@link #registry}, which may hold more than the standard actions. */
+	private final Set<String> readTools;
+	private final Set<String> editTools;
 	private final DocsSearch docs;
 	private final Locale locale;
 	private final List<JSONObject> messages = new ArrayList<JSONObject>();
@@ -530,9 +558,37 @@ public class Assistant {
 		this.client = client;
 		this.workspace = workspace;
 		this.registry = registry;
+		this.readTools = readTools(registry);
+		this.editTools = editTools(registry);
 		this.docs = docs;
 		this.locale = locale == null ? Locale.ENGLISH : locale;
 		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
+	}
+
+	/**
+	 * The read tools of {@code registry}: its read-only actions not in {@link #NOT_OFFERED}, in
+	 * registration order.
+	 */
+	public static Set<String> readTools(ActionRegistry registry) {
+		return tools(registry, true);
+	}
+
+	/**
+	 * The edit tools of {@code registry}: its actions that are not read-only and not in
+	 * {@link #NOT_OFFERED}, in registration order.
+	 */
+	public static Set<String> editTools(ActionRegistry registry) {
+		return tools(registry, false);
+	}
+
+	private static Set<String> tools(ActionRegistry registry, boolean readOnly) {
+		Set<String> ret = new LinkedHashSet<String>();
+		for (Action action : registry.getActions()) {
+			if (action.isReadOnly() == readOnly && !NOT_OFFERED.contains(action.getName())) {
+				ret.add(action.getName());
+			}
+		}
+		return Collections.unmodifiableSet(ret);
 	}
 
 	/**
@@ -679,8 +735,8 @@ public class Assistant {
 	JSONArray tools() {
 		JSONArray ret = new JSONArray();
 		for (Action action : registry.getActions()) {
-			boolean read = READ_TOOLS.contains(action.getName());
-			if (!read && !EDIT_TOOLS.contains(action.getName())) {
+			boolean read = readTools.contains(action.getName());
+			if (!read && !editTools.contains(action.getName())) {
 				continue;
 			}
 			String description = action.getDescription() + (read ? ""
@@ -1069,7 +1125,7 @@ public class Assistant {
 			List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 			List<JSONObject> results = new ArrayList<JSONObject>();
 			for (ChatClient.ToolCall call : reply.getToolCalls()) {
-				if (EDIT_TOOLS.contains(call.getName())) {
+				if (editTools.contains(call.getName())) {
 					edits.add(call);
 				} else {
 					results.add(stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
@@ -1123,7 +1179,7 @@ public class Assistant {
 			List<Change> made) {
 		List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 		for (ChatClient.ToolCall call : calls) {
-			if (EDIT_TOOLS.contains(call.getName())) {
+			if (editTools.contains(call.getName())) {
 				edits.add(call);
 			}
 		}
@@ -1146,7 +1202,7 @@ public class Assistant {
 		}
 		List<JSONObject> ret = new ArrayList<JSONObject>();
 		for (ChatClient.ToolCall call : calls) {
-			ret.add(EDIT_TOOLS.contains(call.getName()) ? toolMessage(call, editOutcome)
+			ret.add(editTools.contains(call.getName()) ? toolMessage(call, editOutcome)
 					: stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
 		}
 		return ret;
@@ -1180,7 +1236,7 @@ public class Assistant {
 			}
 			ok = false;
 			summary = summary(result);
-		} else if (READ_TOOLS.contains(call.getName())) {
+		} else if (readTools.contains(call.getName())) {
 			ActionResult result = workspace.read(call.getName(), call.getArguments());
 			content = result.toJSON().toString();
 			ok = result.isOk();

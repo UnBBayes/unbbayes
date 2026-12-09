@@ -137,6 +137,7 @@ nav:
           - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
@@ -245,6 +246,7 @@ nav:
   - Project:
       - project/index.md
       - What's new: project/whats-new.md
+      - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md

@@ -32,11 +32,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -67,11 +66,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -105,11 +103,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+          scope: core
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
       - name: Test on Java ${{ matrix.java }}
@@ -158,11 +155,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: modules
 
       - name: Load the PRM.ru test databases
         run: |
@@ -219,11 +215,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: launchers
 
       - name: Build the download
         run: mvn -B -DskipTests package assembly:single
@@ -266,11 +261,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: plugins
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh

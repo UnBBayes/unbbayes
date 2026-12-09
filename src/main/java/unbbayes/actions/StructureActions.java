@@ -272,7 +272,8 @@ public final class StructureActions {
 		RemoveNode() {
 			super("remove_node",
 					"Removes a node and every arc touching it. Its children lose it as a parent (their "
-							+ "tables shrink). Evidence on it is removed. Undo puts it all back.",
+							+ "tables shrink). Evidence on it is removed. Undo puts it all back, the evidence and "
+							+ "the default-table flag included.",
 					Schema.object().required("name", Schema.string("The node to remove")), false);
 		}
 
@@ -293,7 +294,8 @@ public final class StructureActions {
 					new CptLayout(child).repairRows();
 				}
 			}
-			session.markTableSet(node);
+			// the node keeps its default flag while it is out of the network (nodesWithDefaultTables
+			// lists only nodes in it), so undo brings it back flagged as it was (#810)
 			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
 					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
 					RESOURCES.getString("removeNodeEdit")));

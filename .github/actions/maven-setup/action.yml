@@ -1,0 +1,53 @@
+name: Set up Java and Maven for CI
+description: >-
+  Java, a Maven repository cache that only main writes, and a mvn shim that retries failed
+  downloads (issue #1242). Run it after actions/checkout.
+
+inputs:
+  java-version:
+    description: Java version to install
+    default: '21'
+  scope:
+    description: >-
+      Name of the job family, so jobs that resolve different dependencies (core, modules, web, ...)
+      keep separate caches instead of one job's cache hiding the others' downloads
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # No cache here: setup-java would save one per branch and per pom change, which filled the
+    # repository's 10 GB cache limit and evicted the caches of main (#1242).
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+        cache: ''
+
+    # Pushes to main save the cache; every other run only restores it, from its own earlier
+    # save or, failing that, from the newest cache of main (restore-keys), so the first job
+    # after a pom change downloads only what changed.
+    - name: Maven repository cache (main saves)
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository
+        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Maven repository cache (read only)
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository
+        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+
+    # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
+    # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.
+    - name: Retry failed Maven downloads
+      if: runner.os != 'Windows'
+      shell: bash
+      run: echo "$GITHUB_WORKSPACE/tools/ci" >> "$GITHUB_PATH"

@@ -70,9 +70,9 @@ public class AnalysisActionsTest extends ActionTestSupport {
 		assertTrue(fixed.getBoolean("fixedByEvidence"));
 		assertEquals("steering", fixed.getString("best"));
 		fails(ActionException.INVALID_EVIDENCE, "expected_utilities", "{'evidence': {'D1': {'not': 'steering'}}}");
-		// query still works on an influence diagram, without a probability of evidence
+		// query on an influence diagram reports P(evidence) too (#936)
 		JSONObject q = ok("query", "{'evidence': {'C7': 'peach'}}");
-		assertTrue(q.isNull("probabilityOfEvidence"));
+		assertFalse(q.isNull("probabilityOfEvidence"));
 	}
 
 	/** A plain Bayesian network has no decisions. */
