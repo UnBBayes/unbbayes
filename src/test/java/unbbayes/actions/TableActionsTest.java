@@ -10,7 +10,8 @@ import org.junit.Test;
 
 /**
  * Tests of get_cpt and set_cpt (issue #486): both input forms, the row order, validation,
- * normalising and undo; and of set_cpt_noisy_or (issue #721), against values worked out by hand.
+ * normalising and undo; of set_cpt_noisy_or (issue #721), against values worked out by hand; and of
+ * suggest_cpt (issue #919).
  */
 public class TableActionsTest extends ActionTestSupport {
 
@@ -310,5 +311,52 @@ public class TableActionsTest extends ActionTestSupport {
 		assertTrue(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
 		ok("redo", null);
 		assertTrue(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
+	}
+
+	/**
+	 * suggest_cpt checks a table like set_cpt and returns it marked as a suggestion, but writes
+	 * nothing: the stored table, its default flag and the undo history stay as they were (#919).
+	 */
+	@Test
+	public void suggestChecksAndWritesNothing() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Wet', 'states': ['yes', 'no']}");
+		ok("add_edge", "{'from': 'Rain', 'to': 'Wet'}");
+		boolean couldUndo = session.getUndoManager().canUndo();
+		String before = session.getUndoManager().getUndoPresentationName();
+		JSONObject suggested = ok("suggest_cpt", "{'node': 'Wet', 'rows': ["
+				+ "{'given': {'Rain': 'no'}, 'probabilities': [0.15, 0.85]},"
+				+ "{'given': {'Rain': 'yes'}, 'probabilities': [0.9, 0.1]}]}");
+		assertTrue(suggested.getBoolean("suggested"));
+		JSONArray rows = suggested.getJSONArray("rows");
+		assertEquals(2, rows.length());
+		for (int r = 0; r < 2; r++) { // in get_cpt's order, whatever order they came in
+			String rain = rows.getJSONObject(r).getJSONObject("given").getString("Rain");
+			assertEquals("yes".equals(rain) ? 0.9 : 0.15, rows.getJSONObject(r).getJSONArray("probabilities").getDouble(0), EPS);
+		}
+		// nothing written
+		JSONObject stored = ok("get_cpt", "{'node': 'Wet'}");
+		assertTrue(stored.getBoolean("defaultTable"));
+		assertEquals(0.5, stored.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertEquals(couldUndo, session.getUndoManager().canUndo());
+		assertEquals(before, session.getUndoManager().getUndoPresentationName());
+	}
+
+	/** A suggestion is checked like set_cpt: bad rows, partial tables and unknown nodes are refused (#919). */
+	@Test
+	public void suggestRefusesWhatSetCptRefuses() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		fails(ActionException.INVALID_TABLE, "suggest_cpt", "{'node': 'Rain', 'probabilities': [0.3, 0.3]}");
+		fails(ActionException.INVALID_ARGUMENTS, "suggest_cpt", "{'node': 'Rain'}");
+		assertFalse(actions.run(session, "suggest_cpt", json("{'node': 'Nope', 'probabilities': [0.3, 0.7]}")).isOk());
+		// normalize works as in set_cpt
+		JSONObject normalized = ok("suggest_cpt", "{'node': 'Rain', 'probabilities': [1, 3], 'normalize': true}");
+		assertEquals(0.25, normalized.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		// a suggestion is a whole table: no 'partial' in its schema
+		assertFalse(actions.get("suggest_cpt").getInputSchema().getJSONObject("properties").has("partial"));
+		assertTrue(actions.get("set_cpt").getInputSchema().getJSONObject("properties").has("partial"));
+		assertTrue(actions.get("suggest_cpt").isReadOnly());
 	}
 }

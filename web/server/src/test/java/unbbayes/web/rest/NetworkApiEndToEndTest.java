@@ -160,7 +160,7 @@ class NetworkApiEndToEndTest {
 	@Test
 	void exportedFilesImportAgainWithTheSamePosteriors() throws Exception {
 		String id = importAsia();
-		for (String format : new String[] { "net", "xml" }) {
+		for (String format : new String[] { "net", "net.gz", "xml", "dne" }) {
 			HttpResponse<byte[]> export = http.send(
 					HttpRequest.newBuilder(uri("/api/networks/" + id + "/export?format=" + format)).GET().build(),
 					HttpResponse.BodyHandlers.ofByteArray());
@@ -174,6 +174,36 @@ class NetworkApiEndToEndTest {
 			String copy = new JSONObject(again.body()).getString("id");
 			assertEquals(P_CANCER, probability(query(copy, "{\"targets\":[\"L\"]}", null), "L"), EPS, format);
 		}
+	}
+
+	@Test
+	void listsNetworksByNameTheLatestChangeFirst() throws Exception {
+		String asia = importAsia();
+		HttpResponse<String> created = postJson("/api/networks", "{\"name\":\"Listed\"}");
+		assertEquals(201, created.statusCode(), created.body());
+		String empty = new JSONObject(created.body()).getString("id");
+
+		HttpResponse<String> response = get("/api/networks?limit=200");
+		assertEquals(200, response.statusCode(), response.body());
+		JSONArray list = new JSONArray(response.body());
+		int asiaAt = -1;
+		int emptyAt = -1;
+		for (int i = 0; i < list.length(); i++) {
+			JSONObject entry = list.getJSONObject(i);
+			if (entry.getString("id").equals(asia)) {
+				asiaAt = i;
+				assertEquals("Chest-clinic", entry.getString("name"));
+				assertEquals(1, entry.getLong("version"));
+				assertTrue(entry.getString("lastChange").endsWith("Z"), entry.toString());
+			} else if (entry.getString("id").equals(empty)) {
+				emptyAt = i;
+				assertEquals("Listed", entry.getString("name"));
+			}
+		}
+		assertTrue(emptyAt >= 0 && asiaAt > emptyAt, "the newer network comes first: " + response.body());
+
+		assertEquals(400, get("/api/networks?limit=0").statusCode());
+		assertEquals(400, get("/api/networks?limit=201").statusCode());
 	}
 
 	@Test

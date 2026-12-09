@@ -198,6 +198,82 @@ suggested fix:
 
 The UnBBayes Assistant runs the same check (#720).
 
+## 5. Over HTTP: ChatGPT, claude.ai and other remote clients
+
+Some apps don't start a program on your computer: they connect to a URL. ChatGPT ("Add custom MCP
+server") and claude.ai custom connectors are like that. For them, start the server with `--http`:
+it then serves MCP's Streamable HTTP transport at `http://127.0.0.1:PORT/mcp` instead of stdio.
+
+```sh
+export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"   # a long random token; keep it secret
+java -Djava.awt.headless=true -jar /absolute/path/to/unbbayes-mcp.jar \
+  --root /absolute/path/to/bayes-networks --http 8765
+```
+
+The server prints its address on stderr. Every request must carry the header
+`Authorization: Bearer <token>`. Without `UNBBAYES_MCP_TOKEN` or `--token`, the server makes a
+token and prints it. It listens on this computer only (`127.0.0.1`) unless you give `--host`.
+
+**Claude Code** can use it directly:
+
+```sh
+claude mcp add --transport http unbbayes http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $UNBBAYES_MCP_TOKEN"
+```
+
+**ChatGPT** can't start a local server itself ("Not directly. ChatGPT connects to remote MCP
+servers", [OpenAI](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)).
+Where your workspace offers it, OpenAI's
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) is the
+simplest route. Its `tunnel-client` runs on your computer and starts the stdio server itself
+(`--mcp-command "java -Djava.awt.headless=true -jar ... --root ..."`), so you don't need `--http`
+or a public URL.
+
+**claude.ai, and ChatGPT without the tunnel,** reach your server from their own computers, so it
+needs a public **HTTPS** address. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
+Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel's URL ending in
+`/mcp` and the token. Before you do:
+
+- Use a folder with only the networks you want to share as `--root`: whoever has the URL and the
+  token can open every network in it.
+- Add `--read-only` unless the model must build or save networks.
+- Stop the server (Ctrl-C) when you are done.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
+| `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
+| `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
+| `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
+
+How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).
+
+## Where the numbers come from
+
+When the model fills tables from several kinds of evidence (your data, published studies and its
+own judgement), it can record where each number came from, so you can see which rest on data,
+which on research and which on a guess:
+
+- `set_cpt` takes `source` (`data`, `literature`, `llm` or `user`), an optional `reference` (a
+  query, a citation or a URL) and an optional `range` (`[low, high]`), for the whole table or per
+  row.
+- `set_cpt_from_counts` builds a table from counts, such as the result of a SQL `GROUP BY` the
+  model ran through another connector: `counts: [{given, state, count}]`. With `prior_weight`, the
+  current table counts as that many pseudo-cases per row, so a handful of cases does not override a
+  sensible estimate. It records `source: data` and the counts behind each row, and lists the rows it
+  found no counts for.
+- `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
+  and `check_network` count the rows per source for each node.
+- `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
+  back. The `.net` file itself is unchanged.
+
+Try: "Build a network for click-through rate by device. Here are the counts by device and click:
+mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me
+where each number came from."
+
+The [action layer page](action-layer.md) has the details.
+
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
@@ -218,7 +294,15 @@ limits and protocol details.
   `server/unbbayes-mcp --help`.
 - **`path_not_allowed`.** The file is outside the `--root` folders. Move it in, or add another
   `--root`.
-- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
+- **`401` over HTTP.** The token is missing or wrong: the header must be exactly
+  `Authorization: Bearer <token>`.
+- **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
+  Add that origin with `--allow-origin` if you trust it.
+- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
+  which applies to every tool call.
+- **`busy`.** An earlier call timed out and its inference is still running in the background; the
+  server refuses every call until it ends, because two inferences at once could corrupt each
+  other. Retry later, or restart the server.
 
 ## Making the downloads
 

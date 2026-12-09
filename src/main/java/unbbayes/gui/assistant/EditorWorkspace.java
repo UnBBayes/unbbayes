@@ -177,6 +177,20 @@ public class EditorWorkspace implements Workspace {
 		return ret;
 	}
 
+	/**
+	 * Whether the window is compiled and the evidence it shows (#914), read on the Swing thread.
+	 * The network is copied to be read, so describe_network can't see either.
+	 */
+	@Override
+	public JSONObject windowState() {
+		try {
+			return onSwingThread(() -> new JSONObject().put("compiled", window.isCompiled())
+					.put("evidence", windowEvidence()));
+		} catch (Exception e) {
+			return new JSONObject().put("compiled", false).put("evidence", new JSONObject());
+		}
+	}
+
 	/** Nodes whose window evidence the last {@link #windowEvidence()} could not pass on. */
 	private final List<String> skippedEvidence = new ArrayList<String>();
 

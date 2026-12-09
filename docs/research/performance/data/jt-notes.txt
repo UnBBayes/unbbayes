@@ -1,0 +1,21 @@
+# asia nodes=8 edges=8 cliques=6 maxCliqueVars=3 maxCliqueCells=8 totalCliqueCells=40 totalSepCells=16
+# asia flat JT vs UnBBayes on 50 cases: max |diff| = 2.38e-07; work/span = 1.64 (cliques=6, depth-weighted span)
+# alarm nodes=37 edges=46 cliques=27 maxCliqueVars=5 maxCliqueCells=144 totalCliqueCells=1065 totalSepCells=247
+# alarm flat JT vs UnBBayes on 50 cases: max |diff| = 9.54e-07; work/span = 3.75 (cliques=27, depth-weighted span)
+# mildew3 nodes=10 edges=12 cliques=4 maxCliqueVars=5 maxCliqueCells=1792 totalCliqueCells=2517 totalSepCells=183
+# AirID_2009_new3_rnc nodes=11 edges=18 cliques=6 maxCliqueVars=4 maxCliqueCells=1080 totalCliqueCells=3326 totalSepCells=242
+# AirID_2009_new3_rnc flat JT vs UnBBayes on 50 cases: max |diff| = 7.03e-06; work/span = 1.66 (cliques=6, depth-weighted span)
+# syn-n100-k2-p3-w6-s1 nodes=100 edges=294 cliques=80 maxCliqueVars=7 maxCliqueCells=128 totalCliqueCells=6032 totalSepCells=2656
+# syn-n100-k2-p3-w6-s1 flat JT vs UnBBayes on 50 cases: max |diff| = 5.30e-06; work/span = 1.25 (cliques=80, depth-weighted span)
+# syn-n200-k2-p3-w8-s1 nodes=200 edges=594 cliques=145 maxCliqueVars=11 maxCliqueCells=2048 totalCliqueCells=37200 totalSepCells=13624
+# syn-n200-k2-p3-w8-s1 flat JT vs UnBBayes on 50 cases: max |diff| = 7.63e-06; work/span = 1.55 (cliques=145, depth-weighted span)
+# Pathfinder nodes=135 edges=200 cliques=118 maxCliqueVars=5 maxCliqueCells=10395 totalCliqueCells=178741 totalSepCells=28960
+# Pathfinder flat JT vs UnBBayes on 50 cases: max |diff| = 6.50e-06; work/span = 33.00 (cliques=118, depth-weighted span)
+# syn-n400-k2-p3-w12-s1 nodes=400 edges=1194 cliques=268 maxCliqueVars=16 maxCliqueCells=65536 totalCliqueCells=859232 totalSepCells=212784
+# syn-n400-k2-p3-w12-s1 flat JT vs UnBBayes on 50 cases: max |diff| = 3.46e-05; work/span = 2.34 (cliques=268, depth-weighted span)
+# syn-n200-k3-p3-w8-s1 nodes=200 edges=594 cliques=143 maxCliqueVars=11 maxCliqueCells=177147 totalCliqueCells=1786293 totalSepCells=324000
+# syn-n200-k3-p3-w8-s1 flat JT vs UnBBayes on 40 cases: max |diff| = 8.82e-06; work/span = 1.57 (cliques=143, depth-weighted span)
+# syn-n200-k3-p3-w10-s1 nodes=200 edges=594 cliques=144 maxCliqueVars=12 maxCliqueCells=531441 totalCliqueCells=6246234 totalSepCells=1061721
+# syn-n200-k3-p3-w10-s1 flat JT vs UnBBayes on 10 cases: max |diff| = 0.000214; work/span = 1.73 (cliques=144, depth-weighted span)
+# syn-n200-k3-p3-w12-s1 nodes=200 edges=594 cliques=129 maxCliqueVars=15 maxCliqueCells=14348907 totalCliqueCells=99879399 totalSepCells=11315970
+# syn-n200-k3-p3-w12-s1 flat JT vs UnBBayes on 2 cases: max |diff| = 0.0342; work/span = 3.34 (cliques=129, depth-weighted span)

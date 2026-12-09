@@ -14,6 +14,8 @@ COPY lib lib
 COPY src src
 RUN mvn -B -q -DskipTests install
 
+# the home page's examples (#904) are bundled from examples/bn
+COPY examples/bn examples/bn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
 RUN cd web/server \
@@ -24,5 +26,8 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system --create-home unbbayes
 USER unbbayes
 COPY --from=build /unbbayes-web.jar /opt/unbbayes/unbbayes-web.jar
+# inside the container the service must listen on every interface; compose.yaml publishes it on
+# 127.0.0.1 only (the jar alone listens on 127.0.0.1, #973)
+ENV SERVER_ADDRESS=0.0.0.0
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/opt/unbbayes/unbbayes-web.jar"]

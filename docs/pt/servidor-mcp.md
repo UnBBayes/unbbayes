@@ -141,6 +141,58 @@ um com uma sugestão de correção:
 
 O Assistente do UnBBayes usa a mesma verificação (#720).
 
+`check_network` também conta, para cada nó, as linhas da tabela por fonte (`provenance`), quando o
+modelo registrou de onde vieram os números: veja [De onde vêm os números](procedencia-das-tabelas.md).
+
+## 5. Por HTTP: ChatGPT, claude.ai e outros aplicativos remotos
+
+Alguns aplicativos não iniciam um programa no seu computador: eles se conectam a um endereço. O
+ChatGPT ("Add custom MCP server") e os conectores personalizados do claude.ai funcionam assim.
+Para eles, inicie o servidor com `--http`: ele passa a atender o transporte Streamable HTTP do MCP
+em `http://127.0.0.1:PORTA/mcp`, em vez do stdio.
+
+```sh
+export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"   # um token longo e aleatório; guarde em segredo
+~/Applications/unbbayes-mcp/unbbayes-mcp --root ~/redes-bayesianas --http 8765
+```
+
+O servidor mostra o endereço na saída de erro (stderr). Toda requisição precisa do cabeçalho
+`Authorization: Bearer <token>`. Sem `UNBBAYES_MCP_TOKEN` nem `--token`, o servidor cria um token e
+o mostra. Ele só aceita conexões deste computador (`127.0.0.1`), a menos que você use `--host`.
+
+O **Claude Code** pode usá-lo diretamente:
+
+```sh
+claude mcp add --transport http unbbayes http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $UNBBAYES_MCP_TOKEN"
+```
+
+O **ChatGPT** não inicia um servidor local ("Not directly. ChatGPT connects to remote MCP
+servers", [OpenAI](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)).
+Se o seu workspace oferecer, o caminho mais simples é o
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) da OpenAI:
+o `tunnel-client` roda no seu computador e inicia o servidor stdio
+(`--mcp-command "java -Djava.awt.headless=true -jar ... --root ..."`), sem `--http` nem endereço
+público.
+
+O **claude.ai**, e o ChatGPT sem o túnel, acessam o servidor a partir dos computadores deles,
+então ele precisa de um endereço **HTTPS** público. Coloque um túnel na frente (por exemplo Cloudflare Tunnel,
+ngrok ou Tailscale Funnel; o ChatGPT também oferece um túnel próprio) e informe ao aplicativo o
+endereço do túnel terminado em `/mcp` e o token. Antes disso:
+
+- Use como `--root` uma pasta só com as redes que você quer compartilhar: quem tiver o endereço e o
+  token pode abrir qualquer rede dela.
+- Acrescente `--read-only`, a menos que o modelo precise montar ou salvar redes.
+- Pare o servidor (Ctrl-C) quando terminar.
+
+| Opção | Padrão | Significado |
+|---|---|---|
+| `--http PORTA` | desligado (stdio) | atende Streamable HTTP nesta porta; `0` escolhe uma livre |
+| `--host HOST` | `127.0.0.1` | endereço em que escuta; `0.0.0.0` deixa outros computadores conectarem |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, senão um novo | token de acesso, com pelo menos 16 caracteres |
+| `--no-auth` | desligado | sem token; só permitido com um endereço de loopback. Nunca use com um túnel: o túnel encaminha para `127.0.0.1`, e qualquer pessoa com o endereço dele poderia usar o servidor |
+| `--allow-origin ORIGEM` | só origens de loopback | uma origem de navegador a aceitar (repetível); as outras recebem 403 |
+
 ## Se não funcionar
 
 - **O aplicativo diz que o servidor não iniciou.** Rode o mesmo comando (o lançador com
@@ -150,3 +202,8 @@ O Assistente do UnBBayes usa a mesma verificação (#720).
   `UNBBAYES_JAVA`, ou baixe o zip do seu sistema, que já traz o Java.
 - **`path_not_allowed`.** O arquivo está fora das pastas `--root`. Mova-o para dentro ou
   acrescente outro `--root`.
+- **`401` por HTTP.** O token falta ou está errado: o cabeçalho deve ser exatamente
+  `Authorization: Bearer <token>`.
+- **`403` por HTTP.** A requisição veio de uma página de outro site (cabeçalho `Origin`).
+  Acrescente essa origem com `--allow-origin` se confiar nela.
+- **`timeout`.** A rede é grande demais para o limite de tempo (`--timeout-seconds`, 30 por padrão).

@@ -75,6 +75,8 @@ def _write(path, text):
 _BLOCK = re.compile(r"<(dependency|parent)>.*?</\1>", re.S)
 _ARTIFACT = re.compile(r"<artifactId>\s*([^<\s]+)\s*</artifactId>")
 _VERSION = re.compile(r"(<version>)\s*([^<\s]+)\s*(</version>)")
+#: the core version as a pom property, for poms that are not modules of the reactor (web/server)
+_CORE_PROPERTY = re.compile(r"(<unbbayes\.version>)\s*([^<\s]+)\s*(</unbbayes\.version>)")
 
 
 def update_pom(text, versions):
@@ -97,6 +99,14 @@ def update_pom(text, versions):
         return body[:version.start(2)] + versions[artifact.group(1)] + body[version.end(2):]
 
     text = _BLOCK.sub(block, text)
+
+    # a pom outside the reactor (web/server, #716) names the core through a property,
+    # <unbbayes.version>, which its dependency block reads as ${unbbayes.version} (#781 follow-up)
+    if CORE in versions:
+        def prop(match):
+            found.setdefault(CORE, set()).add(match.group(2))
+            return match.group(1) + versions[CORE] + match.group(3)
+        text = _CORE_PROPERTY.sub(prop, text)
 
     # the project's own coordinates: mask nested blocks so their tags aren't picked
     masked = re.sub(r"<(parent|dependencies|dependencyManagement|build|profiles|"

@@ -8,7 +8,407 @@ export interface Messages {
   subtitle: string;
   checking: string;
   connected: (actions: number) => string;
+  /** The build, for bug reports (#990): the web service's and the core's versions. */
+  versions: (web: string, core: string) => string;
   unreachable: string;
+  /** The canvas (#795). */
+  canvasLabel: string;
+  canvasHint: string;
+  /** New nodes are named newNodeBase1, newNodeBase2, ... and get these states. */
+  newNodeBase: string;
+  newNodeStates: string[];
+  statusConnecting: string;
+  statusReady: string;
+  statusClosed: string;
+  cycle: (from: string, to: string) => string;
+  rejected: (action: string, message: string) => string;
+  /** Undo step names for gestures sent as one batch. */
+  deleteStep: string;
+  moveStep: string;
+  colourHeading: string;
+  colourLabel: string;
+  colourApply: string;
+  colourDefault: string;
+  arrangeMenu: string;
+  arrangeHint: string;
+  arrangeStep: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignTop: string;
+  alignMiddle: string;
+  alignBottom: string;
+  distributeHorizontally: string;
+  distributeVertically: string;
+  /** The node panel (#797). */
+  panelLabel: (node: string) => string;
+  nameLabel: string;
+  saveDetails: string;
+  descriptionLabel: string;
+  /** The node's type ("chance", "decision" or "utility") in words. */
+  nodeKind: (type: string) => string;
+  /** Hint for screen readers on a state chip. */
+  stateMoveHint: string;
+  revert: string;
+  reorderKeepsTables: string;
+  reorderNeedsTables: string;
+  invalidName: string;
+  statesHeading: string;
+  stateLabel: (n: number) => string;
+  removeState: (state: string) => string;
+  addState: string;
+  applyStates: string;
+  /** New states are named newStateBase3, newStateBase4, ... */
+  newStateBase: string;
+  statesTooFew: string;
+  statesEmpty: string;
+  statesInvalid: string;
+  statesDuplicate: string;
+  statesResetTable: string;
+  /** Explanation nodes (#970). */
+  explanationHeading: string;
+  explanationToggle: string;
+  explanationText: string;
+  explanationPhrases: string;
+  explanationNoPhrases: string;
+  explanationAddPhrase: string;
+  explanationEvidenceNode: string;
+  explanationType: string;
+  explanationRemovePhrase: (node: string) => string;
+  explanationPhraseText: (node: string) => string;
+  explanationDuplicate: (node: string) => string;
+  explanationSave: string;
+  /** The hierarchy of folders (#969). */
+  folderLabel: string;
+  folderTopLevel: string;
+  folderMove: string;
+  folderTaken: (name: string) => string;
+  evidenceTypeName: (type: string) => string;
+  tableHeading: string;
+  /** Influence diagrams (#908). */
+  utilityTableHeading: string;
+  decisionNoTable: string;
+  utilityDefault: string;
+  utilityHeading: string;
+  utilityCellLabel: (row: number) => string;
+  utilityMustBeNumber: string;
+  optionsHeading: string;
+  toolDecision: string;
+  toolUtility: string;
+  newDecisionBase: string;
+  newUtilityBase: string;
+  utilityNoChildren: (name: string) => string;
+  expectedUtilityOf: (node: string, option: string, value: string) => string;
+  bestOption: string;
+  noExpectedUtilities: (error: string) => string;
+  tableLoading: string;
+  tableDefault: string;
+  cellLabel: (state: string, row: number) => string;
+  /** A cell in the desktop layout: its state and the parents' states ("" with no parents). */
+  cellGivenLabel: (state: string, given: string) => string;
+  probabilityHeading: string;
+  tableLayout: string;
+  layoutStatesAsRows: string;
+  layoutStatesAsColumns: string;
+  tableFunctions: string;
+  uniform: string;
+  uniformHint: string;
+  normalizeTable: string;
+  normalizeTableHint: string;
+  fillZeros: string;
+  fillZerosHint: string;
+  columnsMustSumToOne: string;
+  sumHeading: string;
+  normalize: string;
+  normalizeRow: (row: number) => string;
+  applyTable: string;
+  resetTable: string;
+  rowsMustSumToOne: string;
+  /** Evidence (#798). */
+  observe: (node: string, state: string) => string;
+  clearFinding: (node: string, state: string) => string;
+  ruledOut: (node: string, state: string) => string;
+  /** Added to a state's tooltip: how to rule it out (#900). */
+  ruleOutHint: string;
+  leftPanelLabel: string;
+  evidenceTab: string;
+  nodesTab: string;
+  filterNodes: string;
+  noEvidence: string;
+  clearAll: string;
+  evidenceHint: string;
+  noMatch: string;
+  evidenceOrder: string;
+  orderGraph: string;
+  orderAlphabetical: string;
+  orderEvidenceFirst: string;
+  orderFile: string;
+  showLeftPanel: string;
+  hideLeftPanel: string;
+  softEvidence: string;
+  clearEvidence: string;
+  /** Soft (likelihood) evidence dialog (#906). */
+  softEvidenceOpen: string;
+  softEvidenceFor: (node: string) => string;
+  softEvidenceTitle: (node: string) => string;
+  softEvidenceHint: string;
+  conditionalOpen: string;
+  conditionalTitle: (node: string) => string;
+  conditionalHint: string;
+  conditionalGiven: string;
+  conditionalNeedsGiven: string;
+  conditionalWeightLabel: (node: string, state: string, given: string) => string;
+  findingConditional: (given: string) => string;
+  softModeLabel: string;
+  softModeLikelihood: string;
+  softModeJeffrey: string;
+  softEvidenceHintJeffrey: string;
+  targetHeading: string;
+  findingJeffrey: (targets: string) => string;
+  stateHeading: string;
+  weightHeading: string;
+  shareHeading: string;
+  weightLabel: (node: string, state: string) => string;
+  weightsInvalid: string;
+  weightsAllZero: string;
+  applyEvidence: string;
+  clearNodeEvidence: string;
+  cancel: string;
+  evidenceHeading: string;
+  findingNone: string;
+  findingObserved: (state: string) => string;
+  findingRuledOut: (state: string) => string;
+  findingSoft: (weights: string) => string;
+  /** Command palette and shortcuts (#905). */
+  paletteLabel: string;
+  /** Copy, cut, paste and image export (#909). */
+  exportSvg: string;
+  exportPng: string;
+  imageFailed: (error: string) => string;
+  /** Printing (#958). */
+  printNetwork: string;
+  printTable: string;
+  printFailed: (error: string) => string;
+  cutStep: string;
+  pasteStep: string;
+  pasteTooLarge: string;
+  shortcutCopy: string;
+  shortcutCut: string;
+  shortcutPaste: string;
+  paletteOpen: string;
+  palettePlaceholder: string;
+  paletteNothing: string;
+  paletteFooter: string;
+  shortcutsTitle: string;
+  shortcutFind: string;
+  shortcutFilter: string;
+  shortcutSelectAll: string;
+  shortcutDelete: string;
+  shortcutEscape: string;
+  shortcutRuleOut: string;
+  close: string;
+  helpMenu: string;
+  cmdGoTo: string;
+  cmdEditTable: string;
+  cmdClearNode: string;
+  cmdImpact: string;
+  cmdSeparation: string;
+  cmdBeliefsView: string;
+  cmdCompactView: string;
+  /** Analysis panel (#907). */
+  analysisLabel: string;
+  showAnalysis: string;
+  hideAnalysis: string;
+  impactTab: string;
+  separationTab: string;
+  checkTab: string;
+  scenariosTab: string;
+  scenariosHint: string;
+  scenariosLoad: string;
+  scenariosLoaded: (file: string, rows: number) => string;
+  scenariosTargets: string;
+  scenariosRun: string;
+  scenariosDownload: string;
+  scenariosImpossible: string;
+  scenariosNoRows: string;
+  scenariosUnknownColumn: (column: string) => string;
+  scenariosUnknownState: (row: number, node: string, value: string) => string;
+  scenariosMoreProblems: (n: number) => string;
+  scenariosTooMany: (rows: number, max: number) => string;
+  scenariosFileTooLarge: (megabytes: number) => string;
+  scenariosTooBig: string;
+  evidenceLoad: string;
+  evidenceSave: string;
+  evidenceLoaded: (n: number, skipped: string[], more?: number) => string;
+  evidenceSaved: (skipped: string[]) => string;
+  treeTab: string;
+  treeHint: string;
+  treeRun: string;
+  treeSummary: (cliques: number, separators: number) => string;
+  treeClique: (index: number, nodes: string, entries: number) => string;
+  treeSeparator: string;
+  treeLog: string;
+  treeLogTruncated: string;
+  analysisRunning: string;
+  analysisFailed: (error: string) => string;
+  analysisOutdated: string;
+  analysisRerun: string;
+  impactHint: string;
+  impactNoTarget: string;
+  impactTarget: string;
+  impactState: string;
+  impactRun: string;
+  impactHeadline: (target: string, state: string, withAll: string, prior: string) => string;
+  impactNoEvidence: string;
+  impactFinding: string;
+  impactWithout: string;
+  impactChange: string;
+  impactSeparated: string;
+  percentagePoints: (value: string) => string;
+  separationHint: string;
+  nodeHeading: string;
+  separationRole: (role: 'x' | 'y' | 'z') => string;
+  separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => string;
+  separationRun: string;
+  separationNeedsX: string;
+  separationYes: (x: string, y: string, z: string) => string;
+  separationNo: (x: string, y: string, z: string) => string;
+  separationFromX: (x: string) => string;
+  separationNone: string;
+  checkHint: string;
+  checkRun: string;
+  checkClean: string;
+  checkFound: (count: number) => string;
+  checkCompiles: string;
+  checkDoesNotCompile: string;
+  problemKind: (kind: string) => string;
+  checkMore: (count: number) => string;
+  /** The evaluation tab (#968): the desktop's Evaluate network. */
+  evaluationTab: string;
+  evaluationHint: string;
+  evaluationTarget: string;
+  evaluationEvidence: string;
+  evaluationCondition: string;
+  evaluationCost: string;
+  evaluationEvidenceOf: (node: string) => string;
+  evaluationConditionOf: (node: string) => string;
+  evaluationCostOf: (node: string) => string;
+  evaluationNoCondition: string;
+  evaluationMethod: string;
+  evaluationApproximate: string;
+  evaluationExact: string;
+  evaluationSampleSize: string;
+  evaluationSeed: string;
+  evaluationRun: string;
+  evaluationProblem: (problem: 'target' | 'evidence' | 'sampleSize' | 'seed' | 'cost') => string;
+  evaluationPcc: (pcc: string) => string;
+  evaluationStandardError: (error: string) => string;
+  evaluationExactNote: string;
+  evaluationUnsampled: (states: string) => string;
+  evaluationMatrix: string;
+  evaluationMatrixHint: string;
+  evaluationPointsTo: (state: string) => string;
+  evaluationTrue: (state: string) => string;
+  evaluationRanking: string;
+  evaluationPccWithout: string;
+  evaluationImprovement: string;
+  evaluationPccAlone: string;
+  evaluationCostRate: string;
+  undo: string;
+  redo: string;
+  undoHint: string;
+  redoHint: string;
+  /** Undo or redo was refused because someone else changed this node since. */
+  undoChanged: (node: string) => string;
+  /** The last edit can't be taken back, so undo starts again after it. */
+  undoReset: string;
+  updating: string;
+  probabilityOfEvidence: (p: number) => string;
+  /** The same number when some evidence is soft: the weights' scale makes it a likelihood (#906). */
+  likelihoodOfEvidence: (p: number) => string;
+  beliefsError: (message: string) => string;
+  /** New network, open a file, export (#800). */
+  newNetwork: string;
+  newNetworkName: string;
+  openFile: string;
+  openFileHint: string;
+  working: string;
+  unsupportedFile: (name: string) => string;
+  fileTooLarge: string;
+  serviceRefused: (message: string, hint: string | null) => string;
+  importWarnings: (fileName: string) => string;
+  openNetwork: string;
+  /** The home page (#904). */
+  homeHeading: string;
+  homeLead: string;
+  newNetworkHint: string;
+  openFileFormats: string;
+  dropFile: string;
+  dropFileHint: string;
+  examplesHeading: string;
+  /** An example's title and what it is about. */
+  example: (id: 'asia' | 'sprinkler' | 'oil' | 'alarm') => { title: string; about: string };
+  nodeCount: (n: number) => string;
+  networksHeading: string;
+  networksEmpty: string;
+  networksUnavailable: string;
+  untitled: string;
+  editCount: (n: number) => string;
+  /** When something last changed, relative to now. */
+  changedAgo: (when: string, now?: Date) => string;
+  exportNet: string;
+  exportXml: string;
+  exportNetGz: string;
+  exportDne: string;
+  exportHint: string;
+  /** Theme switch (#897): the label names the theme it switches to. */
+  switchToDark: string;
+  switchToLight: string;
+  /** App shell (#898). */
+  toolsLabel: string;
+  toolSelect: string;
+  toolChance: string;
+  zoomIn: string;
+  zoomOut: string;
+  fitView: string;
+  exportMenu: string;
+  userGuide: string;
+  userGuideUrl: string;
+  sizeSummary: (nodes: number, arcs: number) => string;
+  dismiss: string;
+  /** Node view and minimap (#899). */
+  viewLabel: string;
+  viewBeliefs: string;
+  viewCompact: string;
+  minimapLabel: string;
+  /** Auto layout (#903). */
+  autoLayout: string;
+  layoutStep: string;
+  layoutFailed: (message: string) => string;
+}
+
+/** How long ago {@code when} (an ISO time) was, such as "3 minutes ago" or "yesterday". */
+function relativeTime(when: string, now: Date, language: string): string {
+  const seconds = (new Date(when).getTime() - now.getTime()) / 1000;
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 365 * 24 * 3600],
+    ['month', 30 * 24 * 3600],
+    ['day', 24 * 3600],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) {
+      return format.format(Math.round(seconds / size), unit);
+    }
+  }
+  return format.format(0, 'second');
+}
+
+/** A probability with four significant digits, in the locale's number format. */
+function formatProbability(p: number, locale: Locale): string {
+  return p.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumSignificantDigits: 4 });
 }
 
 const messages: Record<Locale, Messages> = {
@@ -17,14 +417,762 @@ const messages: Record<Locale, Messages> = {
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
     connected: (actions: number) => `Connected to the service: ${actions} actions available.`,
+    versions: (web, core) => `UnBBayes Web ${web} · core ${core}`,
     unreachable: 'The service cannot be reached. Start it with mvn spring-boot:run in web/server.',
+    canvasLabel: 'Network canvas',
+    canvasHint: 'Double-click to add a node. Drag from the bottom of a node to another to add an arc. Select and press Delete to remove.',
+    newNodeBase: 'Node',
+    newNodeStates: ['yes', 'no'],
+    statusConnecting: 'Connecting…',
+    statusReady: 'Connected',
+    statusClosed: 'Disconnected',
+    cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
+    rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
+    deleteStep: 'Delete',
+    moveStep: 'Move nodes',
+    colourHeading: 'Color',
+    colourLabel: 'Node color',
+    colourApply: 'Apply color',
+    colourDefault: 'Default color',
+    arrangeMenu: 'Arrange',
+    arrangeHint: 'Align or distribute the selected nodes (select two or more)',
+    arrangeStep: 'Arrange nodes',
+    alignLeft: 'Align left',
+    alignCenter: 'Align centers',
+    alignRight: 'Align right',
+    alignTop: 'Align top',
+    alignMiddle: 'Align middles',
+    alignBottom: 'Align bottom',
+    distributeHorizontally: 'Distribute horizontally',
+    distributeVertically: 'Distribute vertically',
+    panelLabel: (node: string) => `Node ${node}`,
+    nameLabel: 'Name',
+    saveDetails: 'Save',
+    descriptionLabel: 'Description',
+    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node' })[type] ?? type,
+    stateMoveHint: 'Drag, or press Alt with an arrow key, to move this state.',
+    revert: 'Revert',
+    reorderKeepsTables: 'The new order keeps every probability with its state, in this table and in the children\'s.',
+    reorderNeedsTables: 'States can be reordered once every table here and in the children is loaded, and only when all children are chance nodes.',
+    invalidName: 'Use letters, digits and _ only, starting with a letter or _, at most 64 characters.',
+    statesHeading: 'States',
+    stateLabel: (n: number) => `State ${n}`,
+    removeState: (state: string) => `Remove state ${state}`,
+    addState: 'Add state',
+    applyStates: 'Apply states',
+    newStateBase: 'state',
+    statesTooFew: 'A node needs at least two states.',
+    statesEmpty: 'A state needs a name.',
+    statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
+    statesDuplicate: 'Each state needs a different name.',
+    statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    explanationHeading: 'Explanation',
+    explanationToggle: 'Explanation node',
+    explanationText: 'Explanation text',
+    explanationPhrases: 'Phrases',
+    explanationNoPhrases: 'No phrases yet. A phrase says what evidence on another node means for this one.',
+    explanationAddPhrase: 'Add phrase',
+    explanationEvidenceNode: 'Evidence node',
+    explanationType: 'Evidence type',
+    explanationRemovePhrase: (node: string) => `Remove the phrase for ${node}`,
+    explanationPhraseText: (node: string) => `Phrase for ${node}`,
+    explanationDuplicate: (node: string) => `Two phrases name ${node}; keep one.`,
+    explanationSave: 'Save explanation',
+    folderLabel: 'Folder',
+    folderTopLevel: 'Top level (type Folder / Subfolder to make one)',
+    folderMove: 'Move to folder',
+    folderTaken: (name: string) => `"${name}" is a node's name or description; pick another folder name.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Trigger', necessary: 'Necessary', complementary: 'Complementary', exclusive: 'Exclusive', na: 'Not applicable' })[type] ?? type,
+    tableHeading: 'Probability table',
+    utilityTableHeading: 'Utility table',
+    decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityHeading: 'Utility',
+    utilityCellLabel: (row: number) => `Utility, row ${row}`,
+    utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
+    optionsHeading: 'Options',
+    toolDecision: 'Decision node (D): click the canvas to place it',
+    toolUtility: 'Utility node (U): click the canvas to place it',
+    newDecisionBase: 'Decision',
+    newUtilityBase: 'Utility',
+    utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
+    bestOption: 'best',
+    noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
+    tableLoading: 'Loading the table…',
+    tableDefault: 'This is still the default table: every row is uniform.',
+    cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probability',
+    tableLayout: 'Table layout',
+    layoutStatesAsRows: 'States as rows',
+    layoutStatesAsColumns: 'States as columns',
+    tableFunctions: 'Table functions',
+    uniform: 'Uniform',
+    uniformHint: 'Make every column uniform.',
+    normalizeTable: 'Normalize table',
+    normalizeTableHint: 'Divide every column by its sum.',
+    fillZeros: 'Zeros → uniform',
+    fillZerosHint: 'Share what each column lacks to sum to 1 equally among its zero cells.',
+    columnsMustSumToOne: 'Each column must sum to 1 before the table can be applied.',
+    sumHeading: 'Sum',
+    normalize: 'Normalize',
+    normalizeRow: (row: number) => `Normalize row ${row}`,
+    applyTable: 'Apply table',
+    resetTable: 'Reset',
+    rowsMustSumToOne: 'Each row must sum to 1 before the table can be applied.',
+    observe: (node: string, state: string) => `Observe ${node} = ${state}`,
+    clearFinding: (node: string, state: string) => `${node} = ${state} is observed. Click to clear it.`,
+    ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
+    ruleOutHint: '(Alt-click: rule it out)',
+    leftPanelLabel: 'Evidence and nodes',
+    evidenceTab: 'Evidence',
+    nodesTab: 'Nodes',
+    filterNodes: 'Filter nodes',
+    noEvidence: 'No evidence',
+    clearAll: 'Clear all',
+    evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
+    noMatch: 'No node matches the filter.',
+    evidenceOrder: 'Order',
+    orderGraph: 'Graph position',
+    orderAlphabetical: 'Alphabetical',
+    orderEvidenceFirst: 'Evidence first',
+    orderFile: 'File order',
+    showLeftPanel: 'Show the evidence panel',
+    hideLeftPanel: 'Hide the evidence panel',
+    softEvidence: 'soft evidence',
+    clearEvidence: 'Clear evidence',
+    softEvidenceOpen: 'Soft evidence…',
+    softEvidenceFor: (node: string) => `Soft evidence on ${node}…`,
+    softEvidenceTitle: (node: string) => `Soft evidence: ${node}`,
+    softEvidenceHint: 'Give each state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.',
+    conditionalOpen: 'Conditional likelihood…',
+    conditionalTitle: (node: string) => `Conditional likelihood: ${node}`,
+    conditionalHint: 'Choose the nodes the evidence depends on, then give each state a weight for every combination of their states. They must share a clique with the node, such as its parents.',
+    conditionalGiven: 'Given',
+    conditionalNeedsGiven: 'Choose at least one node to condition on.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Weight of ${node} = ${state} given ${given}`,
+    findingConditional: (given: string) => `Conditional likelihood given ${given}`,
+    softModeLabel: 'Kind of soft evidence',
+    softModeLikelihood: 'Likelihood (weights)',
+    softModeJeffrey: "Target probabilities (Jeffrey's rule)",
+    softEvidenceHintJeffrey: 'Give each state the probability it should end up with, given the other evidence. Values are normalized.',
+    targetHeading: 'Target',
+    findingJeffrey: (targets: string) => `Soft evidence, target probabilities (${targets})`,
+    stateHeading: 'State',
+    weightHeading: 'Weight',
+    shareHeading: 'Share',
+    weightLabel: (node: string, state: string) => `Weight of ${node} = ${state}`,
+    weightsInvalid: 'Each weight must be a number of 0 or more.',
+    weightsAllZero: 'At least one weight must be more than 0.',
+    applyEvidence: 'Apply',
+    clearNodeEvidence: 'Clear',
+    cancel: 'Cancel',
+    evidenceHeading: 'Evidence',
+    findingNone: 'No evidence on this node.',
+    findingObserved: (state: string) => `Observed: ${state}`,
+    findingRuledOut: (state: string) => `Ruled out: ${state}`,
+    findingSoft: (weights: string) => `Soft evidence (${weights})`,
+    paletteLabel: 'Command palette',
+    exportSvg: 'Export image (.svg)',
+    exportPng: 'Export image (.png)',
+    imageFailed: (error: string) => `The image could not be made: ${error}`,
+    printNetwork: 'Print network…',
+    printTable: 'Print table…',
+    printFailed: (error: string) => `The network could not be printed: ${error}`,
+    cutStep: 'Cut',
+    pasteStep: 'Paste',
+    pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
+    shortcutCopy: 'Copy the selected nodes and the arcs between them',
+    shortcutCut: 'Cut the selected nodes',
+    shortcutPaste: 'Paste nodes, with their arcs and tables',
+    paletteOpen: 'Find',
+    palettePlaceholder: 'Find a node or a command…',
+    paletteNothing: 'No node or command matches.',
+    paletteFooter: '↑↓ to move · Enter to run · Esc to close',
+    shortcutsTitle: 'Keyboard shortcuts',
+    shortcutFind: 'Find a node (the command palette)',
+    shortcutFilter: 'Filter the nodes in the evidence panel',
+    shortcutSelectAll: 'Select all nodes',
+    shortcutDelete: 'Delete the selection',
+    shortcutEscape: 'Back to the select tool; close a dialog',
+    shortcutRuleOut: 'Rule a state out',
+    close: 'Close',
+    helpMenu: 'Help',
+    cmdGoTo: 'Go to node',
+    cmdEditTable: 'Edit node and table',
+    cmdClearNode: 'Clear its evidence',
+    cmdImpact: 'Evidence impact on it',
+    cmdSeparation: 'What is d-separated from it',
+    cmdBeliefsView: 'Show beliefs on the nodes',
+    cmdCompactView: 'Show compact nodes',
+    analysisLabel: 'Analysis',
+    showAnalysis: 'Show the analysis panel',
+    hideAnalysis: 'Hide the analysis panel',
+    impactTab: 'Evidence impact',
+    separationTab: 'Independence',
+    checkTab: 'Check',
+    scenariosTab: 'Scenarios',
+    scenariosHint: 'Load a CSV of cases (a header of node names, one state per cell, ? for unknown; tab, comma or semicolon separated). Each row runs on its own, without the evidence on the network.',
+    scenariosLoad: 'Load CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'scenario' : 'scenarios'}`,
+    scenariosTargets: 'Show the probabilities of',
+    scenariosRun: 'Run scenarios',
+    scenariosDownload: 'Download results',
+    scenariosImpossible: 'impossible',
+    scenariosNoRows: 'The file needs a header row and at least one scenario.',
+    scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    scenariosTooMany: (rows: number, max: number) => `The file has ${rows.toLocaleString('en-US')} scenarios; at most ${max.toLocaleString('en-US')} run at once. Split it into smaller files.`,
+    scenariosFileTooLarge: (megabytes: number) => `The file is larger than ${megabytes} MB, so it was not read.`,
+    scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
+    evidenceLoad: 'Load evidence…',
+    evidenceSave: 'Save evidence',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}${more > 0 ? ` …and ${more} more` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
+    treeTab: 'Junction tree',
+    treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
+    treeRun: 'Compile and show',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separator' : 'separators'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entries)`,
+    treeSeparator: 'Separator: the nodes this clique shares with the one above',
+    treeLog: 'Compilation log',
+    treeLogTruncated: 'The log is cut here; it lists every table value of a large network.',
+    analysisRunning: 'Working…',
+    analysisFailed: (error: string) => `The service could not answer: ${error}`,
+    analysisOutdated: 'The network changed since this ran.',
+    analysisRerun: 'Run again',
+    impactHint: 'Why a probability moved: each finding’s share of the change, and the paths it takes.',
+    impactNoTarget: 'Every chance node has evidence, so there is nothing to explain.',
+    impactTarget: 'Target',
+    impactState: 'State',
+    impactRun: 'Explain',
+    impactHeadline: (target: string, state: string, withAll: string, prior: string) =>
+      `P(${target} = ${state} | evidence) = ${withAll}, prior ${prior}.`,
+    impactNoEvidence: 'There is no evidence, so nothing moved it.',
+    impactFinding: 'Finding',
+    impactWithout: 'Without it',
+    impactChange: 'Change',
+    impactSeparated: 'd-separated: no effect',
+    percentagePoints: (value: string) => `${value} pp`,
+    separationHint: 'Which nodes are independent given the observed ones, from the graph alone. Mark X, and optionally Y and the given nodes Z.',
+    nodeHeading: 'Node',
+    separationRole: (role: 'x' | 'y' | 'z') => (role === 'x' ? 'The nodes asked about' : role === 'y' ? 'The nodes to test against X' : 'The observed (given) nodes'),
+    separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => `${node} in ${role.toUpperCase()}`,
+    separationRun: 'Test',
+    separationNeedsX: 'Mark at least one node as X.',
+    separationYes: (x: string, y: string, z: string) => `${x} and ${y} are d-separated${z ? ` given ${z}` : ''}.`,
+    separationNo: (x: string, y: string, z: string) => `${x} and ${y} are not d-separated${z ? ` given ${z}` : ''}.`,
+    separationFromX: (x: string) => `Nodes d-separated from ${x}:`,
+    separationNone: 'None.',
+    checkHint: 'Looks for tables left at their defaults, rows that don’t sum to 1, unnamed states, isolated nodes and more. Changes nothing.',
+    checkRun: 'Check network',
+    checkClean: 'No problems found.',
+    checkFound: (count: number) => (count === 1 ? '1 problem found.' : `${count} problems found.`),
+    checkCompiles: 'It compiles.',
+    checkDoesNotCompile: 'It does not compile.',
+    problemKind: (kind: string) =>
+      ({
+        default_table: 'Table never filled in',
+        uniform_table: 'Uniform table',
+        rows_not_summing: 'Rows that don’t sum to 1',
+        unnamed_state: 'States without names',
+        isolated_node: 'Isolated node',
+        large_table: 'Very large table',
+        does_not_compile: 'Does not compile',
+        duplicate_rows: 'Parent with no effect',
+        extreme_probability: 'Probability near 0 or 1',
+        unreachable_nodes: 'Disconnected part',
+        large_clique: 'Very large clique',
+      })[kind] ?? kind,
+    checkMore: (count: number) => `${count} more not listed.`,
+    evaluationTab: 'Evaluation',
+    evaluationHint: 'How well observing some nodes would identify the target’s true state, as the desktop’s Evaluate network. Pick the target, mark the evidence nodes, and optionally a condition and a cost per node. Changes nothing.',
+    evaluationTarget: 'Target',
+    evaluationEvidence: 'Evidence',
+    evaluationCondition: 'Condition',
+    evaluationCost: 'Cost',
+    evaluationEvidenceOf: (node: string) => `${node} is evidence`,
+    evaluationConditionOf: (node: string) => `Condition on ${node}`,
+    evaluationCostOf: (node: string) => `Cost of observing ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Method',
+    evaluationApproximate: 'Approximate (sampling)',
+    evaluationExact: 'Exact',
+    evaluationSampleSize: 'Trials',
+    evaluationSeed: 'Seed (optional)',
+    evaluationRun: 'Evaluate',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Pick a target.',
+        evidence: 'Mark at least one evidence node.',
+        sampleSize: 'Trials must be a whole number from 1 to 1,000,000.',
+        seed: 'The seed must be a whole number.',
+        cost: 'A cost must be a number, 0 or more.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probability of correct classification (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Standard error ${error}.`,
+    evaluationExactNote: 'Exact: no sampling error.',
+    evaluationUnsampled: (states: string) => `Never sampled: ${states}. Their columns are zeros; use more trials.`,
+    evaluationMatrix: 'Confusion matrix',
+    evaluationMatrixHint: 'Each column is a true state of the target; each row, the state the evidence points to.',
+    evaluationPointsTo: (state: string) => `Points to ${state}`,
+    evaluationTrue: (state: string) => `True: ${state}`,
+    evaluationRanking: 'Evidence nodes, most useful first',
+    evaluationPccWithout: 'PCC without it',
+    evaluationImprovement: 'Marginal improvement',
+    evaluationPccAlone: 'PCC alone',
+    evaluationCostRate: 'Cost rate',
+    undo: 'Undo',
+    redo: 'Redo',
+    undoHint: 'Undo (⌘Z / Ctrl+Z)',
+    redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
+    undoReset: "That edit can't be undone here, so undo starts again after it.",
+    undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
+    updating: 'Updating beliefs…',
+    probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
+    likelihoodOfEvidence: (p: number) => `Likelihood of the evidence = ${formatProbability(p, 'en')}`,
+    beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
+    newNetwork: 'New network',
+    newNetworkName: 'Untitled',
+    openFile: 'Open a file…',
+    openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
+    working: 'Working…',
+    unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
+    fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
+    openNetwork: 'Open the network',
+    homeHeading: 'Bayesian networks, in the browser',
+    homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
+    newNetworkHint: 'Start from an empty canvas',
+    openFileFormats: '.net or .net.gz (Hugin), .xml (XMLBIF) or .dne (Netica)',
+    dropFile: 'Drop a file here',
+    dropFileHint: 'or anywhere on this page',
+    examplesHeading: 'Examples',
+    example: (id) =>
+      ({
+        asia: { title: 'Chest clinic (Asia)', about: 'diagnosis' },
+        sprinkler: { title: 'Sprinkler', about: 'first steps' },
+        oil: { title: 'Oil wildcatter', about: 'influence diagram' },
+        alarm: { title: 'Alarm', about: 'monitoring' },
+      })[id],
+    nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
+    networksHeading: 'Networks on this server',
+    networksEmpty: 'No networks yet. Start one above, or open an example.',
+    networksUnavailable: 'The list of networks could not be read.',
+    untitled: 'Untitled',
+    editCount: (n: number) => (n === 1 ? '1 edit' : `${n} edits`),
+    changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'en-US'),
+    exportNet: 'Export .net',
+    exportXml: 'Export .xml',
+    exportNetGz: 'Export .net.gz',
+    exportDne: 'Export .dne (Netica)',
+    exportHint: 'Downloads the network as the service has it, without evidence.',
+    switchToDark: 'Dark theme',
+    switchToLight: 'Light theme',
+    toolsLabel: 'Tools',
+    toolSelect: 'Select (V)',
+    toolChance: 'Chance node (N): click the canvas to place it',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fitView: 'Fit the network on screen',
+    exportMenu: 'Export',
+    userGuide: 'User guide',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
+    dismiss: 'Dismiss',
+    viewLabel: 'Node view',
+    viewBeliefs: 'Beliefs',
+    viewCompact: 'Compact',
+    minimapLabel: 'Overview of the network',
+    autoLayout: 'Auto layout (L)',
+    layoutStep: 'Auto layout',
+    layoutFailed: (message: string) => `The layout failed: ${message}`,
   },
   pt: {
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
     connected: (actions: number) => `Conectado ao serviço: ${actions} ações disponíveis.`,
+    versions: (web, core) => `UnBBayes Web ${web} · núcleo ${core}`,
     unreachable: 'Não foi possível acessar o serviço. Inicie-o com mvn spring-boot:run em web/server.',
+    canvasLabel: 'Área de edição da rede',
+    canvasHint: 'Clique duas vezes para adicionar um nó. Arraste da parte de baixo de um nó até outro para adicionar um arco. Selecione e pressione Delete para remover.',
+    newNodeBase: 'No',
+    newNodeStates: ['sim', 'não'],
+    statusConnecting: 'Conectando…',
+    statusReady: 'Conectado',
+    statusClosed: 'Desconectado',
+    cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
+    rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
+    deleteStep: 'Remover',
+    moveStep: 'Mover nós',
+    colourHeading: 'Cor',
+    colourLabel: 'Cor do nó',
+    colourApply: 'Aplicar cor',
+    colourDefault: 'Cor padrão',
+    arrangeMenu: 'Organizar',
+    arrangeHint: 'Alinhar ou distribuir os nós selecionados (selecione dois ou mais)',
+    arrangeStep: 'Organizar nós',
+    alignLeft: 'Alinhar à esquerda',
+    alignCenter: 'Alinhar centros',
+    alignRight: 'Alinhar à direita',
+    alignTop: 'Alinhar no topo',
+    alignMiddle: 'Alinhar no meio',
+    alignBottom: 'Alinhar na base',
+    distributeHorizontally: 'Distribuir horizontalmente',
+    distributeVertically: 'Distribuir verticalmente',
+    panelLabel: (node: string) => `Nó ${node}`,
+    nameLabel: 'Nome',
+    saveDetails: 'Salvar',
+    descriptionLabel: 'Descrição',
+    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade' })[type] ?? type,
+    stateMoveHint: 'Arraste, ou pressione Alt com uma seta, para mover este estado.',
+    revert: 'Reverter',
+    reorderKeepsTables: 'A nova ordem mantém cada probabilidade com o seu estado, nesta tabela e nas dos filhos.',
+    reorderNeedsTables: 'Os estados podem ser reordenados quando todas as tabelas daqui e dos filhos estiverem carregadas, e só se todos os filhos forem nós de probabilidade.',
+    invalidName: 'Use apenas letras, dígitos e _, começando com letra ou _, com até 64 caracteres.',
+    statesHeading: 'Estados',
+    stateLabel: (n: number) => `Estado ${n}`,
+    removeState: (state: string) => `Remover o estado ${state}`,
+    addState: 'Adicionar estado',
+    applyStates: 'Aplicar estados',
+    newStateBase: 'estado',
+    statesTooFew: 'Um nó precisa de pelo menos dois estados.',
+    statesEmpty: 'Um estado precisa de um nome.',
+    statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
+    statesDuplicate: 'Cada estado precisa de um nome diferente.',
+    statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    explanationHeading: 'Explicação',
+    explanationToggle: 'Nó de explicação',
+    explanationText: 'Texto da explicação',
+    explanationPhrases: 'Frases',
+    explanationNoPhrases: 'Nenhuma frase ainda. Uma frase diz o que a evidência em outro nó significa para este.',
+    explanationAddPhrase: 'Adicionar frase',
+    explanationEvidenceNode: 'Nó de evidência',
+    explanationType: 'Tipo de evidência',
+    explanationRemovePhrase: (node: string) => `Remover a frase de ${node}`,
+    explanationPhraseText: (node: string) => `Frase de ${node}`,
+    explanationDuplicate: (node: string) => `Duas frases citam ${node}; mantenha uma.`,
+    explanationSave: 'Salvar explicação',
+    folderLabel: 'Pasta',
+    folderTopLevel: 'Nível principal (digite Pasta / Subpasta para criar uma)',
+    folderMove: 'Mover para a pasta',
+    folderTaken: (name: string) => `"${name}" é o nome ou a descrição de um nó; escolha outro nome de pasta.`,
+    evidenceTypeName: (type: string) =>
+      ({ trigger: 'Gatilho', necessary: 'Necessária', complementary: 'Complementar', exclusive: 'Exclusiva', na: 'Não se aplica' })[type] ?? type,
+    tableHeading: 'Tabela de probabilidades',
+    utilityTableHeading: 'Tabela de utilidades',
+    decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityHeading: 'Utilidade',
+    utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
+    utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
+    optionsHeading: 'Opções',
+    toolDecision: 'Nó de decisão (D): clique no canvas para colocá-lo',
+    toolUtility: 'Nó de utilidade (U): clique no canvas para colocá-lo',
+    newDecisionBase: 'Decisao',
+    newUtilityBase: 'Utilidade',
+    utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
+    bestOption: 'melhor',
+    noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
+    tableLoading: 'Carregando a tabela…',
+    tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
+    cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probabilidade',
+    tableLayout: 'Disposição da tabela',
+    layoutStatesAsRows: 'Estados nas linhas',
+    layoutStatesAsColumns: 'Estados nas colunas',
+    tableFunctions: 'Funções da tabela',
+    uniform: 'Uniforme',
+    uniformHint: 'Torna cada coluna uniforme.',
+    normalizeTable: 'Normalizar tabela',
+    normalizeTableHint: 'Divide cada coluna pela sua soma.',
+    fillZeros: 'Zeros → uniforme',
+    fillZerosHint: 'Divide o que falta para cada coluna somar 1 igualmente entre as suas células zeradas.',
+    columnsMustSumToOne: 'Cada coluna precisa somar 1 antes de aplicar a tabela.',
+    sumHeading: 'Soma',
+    normalize: 'Normalizar',
+    normalizeRow: (row: number) => `Normalizar a linha ${row}`,
+    applyTable: 'Aplicar tabela',
+    resetTable: 'Desfazer',
+    rowsMustSumToOne: 'Cada linha precisa somar 1 para aplicar a tabela.',
+    observe: (node: string, state: string) => `Observar ${node} = ${state}`,
+    clearFinding: (node: string, state: string) => `${node} = ${state} está observado. Clique para limpar.`,
+    ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,
+    ruleOutHint: '(Alt+clique: descartar)',
+    leftPanelLabel: 'Evidências e nós',
+    evidenceTab: 'Evidências',
+    nodesTab: 'Nós',
+    filterNodes: 'Filtrar nós',
+    noEvidence: 'Sem evidências',
+    clearAll: 'Limpar tudo',
+    evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
+    noMatch: 'Nenhum nó corresponde ao filtro.',
+    evidenceOrder: 'Ordem',
+    orderGraph: 'Posição no grafo',
+    orderAlphabetical: 'Alfabética',
+    orderEvidenceFirst: 'Evidências primeiro',
+    orderFile: 'Ordem do arquivo',
+    showLeftPanel: 'Mostrar o painel de evidências',
+    hideLeftPanel: 'Ocultar o painel de evidências',
+    softEvidence: 'evidência suave',
+    clearEvidence: 'Limpar evidências',
+    softEvidenceOpen: 'Evidência suave…',
+    softEvidenceFor: (node: string) => `Evidência suave em ${node}…`,
+    softEvidenceTitle: (node: string) => `Evidência suave: ${node}`,
+    softEvidenceHint: 'Dê um peso a cada estado: quão provável é o que você viu se o nó estiver nesse estado. Só as proporções importam.',
+    conditionalOpen: 'Verossimilhança condicional…',
+    conditionalTitle: (node: string) => `Verossimilhança condicional: ${node}`,
+    conditionalHint: 'Escolha os nós de que a evidência depende e dê a cada estado um peso para cada combinação dos estados deles. Eles precisam estar num mesmo clique com o nó, como os pais dele.',
+    conditionalGiven: 'Dado',
+    conditionalNeedsGiven: 'Escolha pelo menos um nó para condicionar.',
+    conditionalWeightLabel: (node: string, state: string, given: string) => `Peso de ${node} = ${state} dado ${given}`,
+    findingConditional: (given: string) => `Verossimilhança condicional dado ${given}`,
+    softModeLabel: 'Tipo de evidência suave',
+    softModeLikelihood: 'Verossimilhança (pesos)',
+    softModeJeffrey: 'Probabilidades-alvo (regra de Jeffrey)',
+    softEvidenceHintJeffrey: 'Dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências. Os valores são normalizados.',
+    targetHeading: 'Alvo',
+    findingJeffrey: (targets: string) => `Evidência suave, probabilidades-alvo (${targets})`,
+    stateHeading: 'Estado',
+    weightHeading: 'Peso',
+    shareHeading: 'Proporção',
+    weightLabel: (node: string, state: string) => `Peso de ${node} = ${state}`,
+    weightsInvalid: 'Cada peso deve ser um número maior ou igual a 0.',
+    weightsAllZero: 'Pelo menos um peso deve ser maior que 0.',
+    applyEvidence: 'Aplicar',
+    clearNodeEvidence: 'Limpar',
+    cancel: 'Cancelar',
+    evidenceHeading: 'Evidência',
+    findingNone: 'Nenhuma evidência neste nó.',
+    findingObserved: (state: string) => `Observado: ${state}`,
+    findingRuledOut: (state: string) => `Descartado: ${state}`,
+    findingSoft: (weights: string) => `Evidência suave (${weights})`,
+    paletteLabel: 'Paleta de comandos',
+    exportSvg: 'Exportar imagem (.svg)',
+    exportPng: 'Exportar imagem (.png)',
+    imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
+    printNetwork: 'Imprimir rede…',
+    printTable: 'Imprimir tabela…',
+    printFailed: (error: string) => `Não foi possível imprimir a rede: ${error}`,
+    cutStep: 'Recortar',
+    pasteStep: 'Colar',
+    pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
+    shortcutCopy: 'Copiar os nós selecionados e os arcos entre eles',
+    shortcutCut: 'Recortar os nós selecionados',
+    shortcutPaste: 'Colar nós, com seus arcos e tabelas',
+    paletteOpen: 'Buscar',
+    palettePlaceholder: 'Encontre um nó ou um comando…',
+    paletteNothing: 'Nenhum nó ou comando corresponde.',
+    paletteFooter: '↑↓ para mover · Enter para executar · Esc para fechar',
+    shortcutsTitle: 'Atalhos de teclado',
+    shortcutFind: 'Encontrar um nó (a paleta de comandos)',
+    shortcutFilter: 'Filtrar os nós no painel de evidências',
+    shortcutSelectAll: 'Selecionar todos os nós',
+    shortcutDelete: 'Excluir a seleção',
+    shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
+    shortcutRuleOut: 'Descartar um estado',
+    close: 'Fechar',
+    helpMenu: 'Ajuda',
+    cmdGoTo: 'Ir para o nó',
+    cmdEditTable: 'Editar o nó e a tabela',
+    cmdClearNode: 'Limpar a evidência dele',
+    cmdImpact: 'Impacto das evidências nele',
+    cmdSeparation: 'O que é d-separado dele',
+    cmdBeliefsView: 'Mostrar as crenças nos nós',
+    cmdCompactView: 'Mostrar nós compactos',
+    analysisLabel: 'Análise',
+    showAnalysis: 'Mostrar o painel de análise',
+    hideAnalysis: 'Ocultar o painel de análise',
+    impactTab: 'Impacto da evidência',
+    separationTab: 'Independência',
+    checkTab: 'Verificar',
+    scenariosTab: 'Cenários',
+    scenariosHint: 'Carregue um CSV de casos (cabeçalho com os nomes dos nós, um estado por célula, ? para desconhecido; separado por tabulação, vírgula ou ponto e vírgula). Cada linha roda sozinha, sem a evidência da rede.',
+    scenariosLoad: 'Carregar CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'cenário' : 'cenários'}`,
+    scenariosTargets: 'Mostrar as probabilidades de',
+    scenariosRun: 'Rodar cenários',
+    scenariosDownload: 'Baixar resultados',
+    scenariosImpossible: 'impossível',
+    scenariosNoRows: 'O arquivo precisa de uma linha de cabeçalho e de pelo menos um cenário.',
+    scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    scenariosTooMany: (rows: number, max: number) => `O arquivo tem ${rows.toLocaleString('pt-BR')} cenários; no máximo ${max.toLocaleString('pt-BR')} rodam de uma vez. Divida-o em arquivos menores.`,
+    scenariosFileTooLarge: (megabytes: number) => `O arquivo tem mais de ${megabytes} MB, então não foi lido.`,
+    scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
+    evidenceLoad: 'Carregar evidências…',
+    evidenceSave: 'Salvar evidências',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}${more > 0 ? ` …e mais ${more}` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
+    treeTab: 'Árvore de junção',
+    treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
+    treeRun: 'Compilar e mostrar',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separador' : 'separadores'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entradas)`,
+    treeSeparator: 'Separador: os nós que este clique compartilha com o de cima',
+    treeLog: 'Log de compilação',
+    treeLogTruncated: 'O log foi cortado aqui; ele lista todos os valores das tabelas de uma rede grande.',
+    analysisRunning: 'Calculando…',
+    analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
+    analysisOutdated: 'A rede mudou depois desta análise.',
+    analysisRerun: 'Rodar de novo',
+    impactHint: 'Por que uma probabilidade mudou: a parte de cada achado na mudança e os caminhos que ele percorre.',
+    impactNoTarget: 'Todo nó de chance tem evidência, então não há o que explicar.',
+    impactTarget: 'Alvo',
+    impactState: 'Estado',
+    impactRun: 'Explicar',
+    impactHeadline: (target: string, state: string, withAll: string, prior: string) =>
+      `P(${target} = ${state} | evidências) = ${withAll}, a priori ${prior}.`,
+    impactNoEvidence: 'Não há evidências, então nada a mudou.',
+    impactFinding: 'Achado',
+    impactWithout: 'Sem ele',
+    impactChange: 'Mudança',
+    impactSeparated: 'd-separado: sem efeito',
+    percentagePoints: (value: string) => `${value} p.p.`,
+    separationHint: 'Quais nós são independentes dados os observados, só pelo grafo. Marque X e, se quiser, Y e os nós dados Z.',
+    nodeHeading: 'Nó',
+    separationRole: (role: 'x' | 'y' | 'z') => (role === 'x' ? 'Os nós perguntados' : role === 'y' ? 'Os nós a testar contra X' : 'Os nós observados (dados)'),
+    separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => `${node} em ${role.toUpperCase()}`,
+    separationRun: 'Testar',
+    separationNeedsX: 'Marque pelo menos um nó como X.',
+    separationYes: (x: string, y: string, z: string) => `${x} e ${y} são d-separados${z ? ` dado ${z}` : ''}.`,
+    separationNo: (x: string, y: string, z: string) => `${x} e ${y} não são d-separados${z ? ` dado ${z}` : ''}.`,
+    separationFromX: (x: string) => `Nós d-separados de ${x}:`,
+    separationNone: 'Nenhum.',
+    checkHint: 'Procura tabelas deixadas no padrão, linhas que não somam 1, estados sem nome, nós isolados e mais. Não muda nada.',
+    checkRun: 'Verificar a rede',
+    checkClean: 'Nenhum problema encontrado.',
+    checkFound: (count: number) => (count === 1 ? '1 problema encontrado.' : `${count} problemas encontrados.`),
+    checkCompiles: 'Ela compila.',
+    checkDoesNotCompile: 'Ela não compila.',
+    problemKind: (kind: string) =>
+      ({
+        default_table: 'Tabela nunca preenchida',
+        uniform_table: 'Tabela uniforme',
+        rows_not_summing: 'Linhas que não somam 1',
+        unnamed_state: 'Estados sem nome',
+        isolated_node: 'Nó isolado',
+        large_table: 'Tabela muito grande',
+        does_not_compile: 'Não compila',
+        duplicate_rows: 'Pai sem efeito',
+        extreme_probability: 'Probabilidade perto de 0 ou 1',
+        unreachable_nodes: 'Parte desconectada',
+        large_clique: 'Clique muito grande',
+      })[kind] ?? kind,
+    checkMore: (count: number) => `Mais ${count} não listados.`,
+    evaluationTab: 'Avaliação',
+    evaluationHint: 'Quão bem observar alguns nós identificaria o estado verdadeiro do alvo, como o Avaliar rede do desktop. Escolha o alvo, marque os nós de evidência e, se quiser, uma condição e um custo por nó. Não muda nada.',
+    evaluationTarget: 'Alvo',
+    evaluationEvidence: 'Evidência',
+    evaluationCondition: 'Condição',
+    evaluationCost: 'Custo',
+    evaluationEvidenceOf: (node: string) => `${node} é evidência`,
+    evaluationConditionOf: (node: string) => `Condição em ${node}`,
+    evaluationCostOf: (node: string) => `Custo de observar ${node}`,
+    evaluationNoCondition: '—',
+    evaluationMethod: 'Método',
+    evaluationApproximate: 'Aproximado (amostragem)',
+    evaluationExact: 'Exato',
+    evaluationSampleSize: 'Amostras',
+    evaluationSeed: 'Semente (opcional)',
+    evaluationRun: 'Avaliar',
+    evaluationProblem: (problem) =>
+      ({
+        target: 'Escolha um alvo.',
+        evidence: 'Marque pelo menos um nó de evidência.',
+        sampleSize: 'Amostras deve ser um número inteiro de 1 a 1.000.000.',
+        seed: 'A semente deve ser um número inteiro.',
+        cost: 'Um custo deve ser um número, 0 ou mais.',
+      })[problem],
+    evaluationPcc: (pcc: string) => `Probabilidade de classificação correta (PCC): ${pcc}`,
+    evaluationStandardError: (error: string) => `Erro padrão ${error}.`,
+    evaluationExactNote: 'Exato: sem erro de amostragem.',
+    evaluationUnsampled: (states: string) => `Nunca amostrados: ${states}. As colunas deles são zeros; use mais amostras.`,
+    evaluationMatrix: 'Matriz de confusão',
+    evaluationMatrixHint: 'Cada coluna é um estado verdadeiro do alvo; cada linha, o estado para o qual a evidência aponta.',
+    evaluationPointsTo: (state: string) => `Aponta ${state}`,
+    evaluationTrue: (state: string) => `Verdadeiro: ${state}`,
+    evaluationRanking: 'Nós de evidência, mais úteis primeiro',
+    evaluationPccWithout: 'PCC sem ele',
+    evaluationImprovement: 'Melhora marginal',
+    evaluationPccAlone: 'PCC sozinho',
+    evaluationCostRate: 'Taxa de custo',
+    undo: 'Desfazer',
+    redo: 'Refazer',
+    undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
+    redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
+    undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
+    undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
+    updating: 'Atualizando crenças…',
+    probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
+    likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
+    beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
+    newNetwork: 'Nova rede',
+    newNetworkName: 'Sem título',
+    openFile: 'Abrir um arquivo…',
+    openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
+    working: 'Processando…',
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
+    fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
+    openNetwork: 'Abrir a rede',
+    homeHeading: 'Redes bayesianas, no navegador',
+    homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',
+    newNetworkHint: 'Comece com uma tela vazia',
+    openFileFormats: '.net ou .net.gz (Hugin), .xml (XMLBIF) ou .dne (Netica)',
+    dropFile: 'Solte um arquivo aqui',
+    dropFileHint: 'ou em qualquer lugar desta página',
+    examplesHeading: 'Exemplos',
+    example: (id) =>
+      ({
+        asia: { title: 'Clínica de tórax (Asia)', about: 'diagnóstico' },
+        sprinkler: { title: 'Irrigador', about: 'primeiros passos' },
+        oil: { title: 'Prospecção de petróleo', about: 'diagrama de influência' },
+        alarm: { title: 'Alarm', about: 'monitoramento' },
+      })[id],
+    nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
+    networksHeading: 'Redes neste servidor',
+    networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    networksUnavailable: 'Não foi possível ler a lista de redes.',
+    untitled: 'Sem título',
+    editCount: (n: number) => (n === 1 ? '1 edição' : `${n} edições`),
+    changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'pt-BR'),
+    exportNet: 'Exportar .net',
+    exportXml: 'Exportar .xml',
+    exportNetGz: 'Exportar .net.gz',
+    exportDne: 'Exportar .dne (Netica)',
+    exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
+    switchToDark: 'Tema escuro',
+    switchToLight: 'Tema claro',
+    toolsLabel: 'Ferramentas',
+    toolSelect: 'Selecionar (V)',
+    toolChance: 'Nó de chance (N): clique no canvas para colocá-lo',
+    zoomIn: 'Aproximar',
+    zoomOut: 'Afastar',
+    fitView: 'Ajustar a rede à tela',
+    exportMenu: 'Exportar',
+    userGuide: 'Guia do usuário',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
+    dismiss: 'Fechar',
+    viewLabel: 'Exibição dos nós',
+    viewBeliefs: 'Crenças',
+    viewCompact: 'Compacta',
+    minimapLabel: 'Visão geral da rede',
+    autoLayout: 'Organizar automaticamente (L)',
+    layoutStep: 'Organizar automaticamente',
+    layoutFailed: (message: string) => `Não foi possível organizar a rede: ${message}`,
   },
 };
 

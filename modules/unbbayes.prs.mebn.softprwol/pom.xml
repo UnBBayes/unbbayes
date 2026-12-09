@@ -94,14 +94,14 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.46.66-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- TutorialPage, for Prowl2RlPageTest (#606) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.46.66-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
