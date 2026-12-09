@@ -128,14 +128,24 @@ final class SetExplanation extends AbstractAction {
 						"Give each phrase as {\"node\": ..., \"type\": ..., \"phrase\": ...}.");
 			}
 			Args phrase = new Args("set_explanation", (JSONObject) item);
-			Node evidence = StructureActions.chanceNode(session, phrase.string("node"));
-			if (evidence == node) {
-				throw new ActionException(ActionException.INVALID_ARGUMENTS,
-						"a node gives no evidence about itself: " + node.getName(), "Name another chance node.");
+			String name = phrase.string("node");
+			String key;
+			if (session.getNetwork().getNode(name) == null && node.getPhrasesMap() != null
+					&& node.getPhrasesMap().containsKey(name)) {
+				// a phrase the node already has for a node since renamed or removed (issue #970): phrases
+				// stay keyed by name, as in the core, so it can be sent back as describe_network lists it
+				key = name;
+			} else {
+				Node evidence = StructureActions.chanceNode(session, name);
+				if (evidence == node) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"a node gives no evidence about itself: " + node.getName(), "Name another chance node.");
+				}
+				key = evidence.getName();
 			}
-			if (!seen.add(evidence.getName())) {
+			if (!seen.add(key)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
-						"two phrases for " + evidence.getName(), "Give at most one phrase per evidence node.");
+						"two phrases for " + key, "Give at most one phrase per evidence node.");
 			}
 			int type = typeOf(phrase.string("type"));
 			String text = phrase.optString("phrase");
@@ -143,10 +153,10 @@ final class SetExplanation extends AbstractAction {
 				text = "";
 			}
 			if (text.length() > MAX_PHRASE) {
-				throw new ActionException(ActionException.TOO_LARGE, "the phrase for " + evidence.getName() + " has "
+				throw new ActionException(ActionException.TOO_LARGE, "the phrase for " + key + " has "
 						+ text.length() + " characters; the limit is " + MAX_PHRASE);
 			}
-			ret.add(new ExplanationPhrase(text, evidence.getName(), type));
+			ret.add(new ExplanationPhrase(text, key, type));
 		}
 		return ret;
 	}
