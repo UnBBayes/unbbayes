@@ -166,22 +166,25 @@ describe('set_explanation (#970)', () => {
     expect(cleared.stale).toEqual([]);
   });
 
-  it('takes back a phrase for a renamed node, keyed by its old name, as the action layer does', () => {
+  it('takes back whatever describe_network lists, as the action layer does', () => {
     const set = applyOp(doc, 'set_explanation', { name: 'A', explanation: true, description: 'Why A', phrases: [phrase] });
     const renamed = applyOp(set.doc, 'rename_node', { name: 'B', new_name: 'C' });
     expect(renamed.doc.nodes[0].explanation?.phrases).toEqual([phrase]);
     const again = applyOp(renamed.doc, 'set_explanation', { name: 'A', explanation: true, description: 'Edited', phrases: [phrase] });
     expect(again.ok).toBe(true);
     expect(again.doc.nodes[0].explanation).toEqual({ description: 'Edited', phrases: [phrase] });
-    // a missing node the explanation has no phrase for is still refused
-    expect(applyOp(renamed.doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'Gone' }] }).ok).toBe(false);
+    // the inverse of taking the stale phrase out puts it back
+    const cleared = applyOp(renamed.doc, 'set_explanation', { name: 'A', explanation: true, phrases: [] });
+    expect(applyOp(cleared.doc, 'set_explanation', { name: 'A', explanation: true, phrases: [phrase] }).doc.nodes[0].explanation?.phrases).toEqual([phrase]);
+    // any name is kept, a decision node's too; only the node itself is refused
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'D' }] }).ok).toBe(true);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'Gone' }] }).ok).toBe(true);
   });
 
   it('refuses what the action layer refuses', () => {
     expect(applyOp(doc, 'set_explanation', { name: 'A' }).ok).toBe(false);
     expect(applyOp(doc, 'set_explanation', { name: 'D', explanation: true }).ok).toBe(false);
     expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'A' }] }).ok).toBe(false);
-    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'D' }] }).ok).toBe(false);
     expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, type: 'sometimes' }] }).ok).toBe(false);
     expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [phrase, phrase] }).ok).toBe(false);
     expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: false, description: 'x' }).ok).toBe(false);

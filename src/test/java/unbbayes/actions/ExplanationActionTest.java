@@ -57,29 +57,45 @@ public class ExplanationActionTest extends ActionTestSupport {
 	}
 
 	/**
-	 * A phrase whose evidence node was renamed or removed stays keyed by the old name, as in the
-	 * core; sending back what describe_network lists must still work (TL review of #993).
+	 * Whatever describe_network lists, set_explanation takes back (TL review of #993): phrases stay
+	 * keyed by name, as in the core, so one whose node was renamed or removed is kept, with a
+	 * warning. The inverses the web client sends as plain edits must work too.
 	 */
 	@Test
-	public void phrasesForARenamedOrRemovedNodeCanBeSentBack() {
+	public void phrasesForARenamedOrRemovedNodeAreTakenBack() {
 		buildDiseaseTest();
 		ok("set_explanation", SET);
 		ok("rename_node", "{'name': 'Test', 'new_name': 'Lab'}");
 		JSONObject listed = explanationOf("Disease");
 		assertEquals("Test", listed.getJSONArray("phrases").getJSONObject(0).getString("node"));
-		ok("set_explanation", new JSONObject().put("name", "Disease").put("explanation", true)
-				.put("description", "Edited").put("phrases", listed.getJSONArray("phrases")).toString());
-		assertEquals("Edited", explanationOf("Disease").getString("description"));
+		String resend = new JSONObject().put("name", "Disease").put("explanation", true).put("description", "Edited")
+				.put("phrases", listed.getJSONArray("phrases")).toString();
+		JSONObject data = ok("set_explanation", resend);
+		assertEquals("unknown_node", data.getJSONArray("warnings").getJSONObject(0).getString("code"));
 		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
-		ok("undo", null);
-		assertEquals("Line one\nline #2", explanationOf("Disease").getString("description"));
-		// a name the node has no phrase for is still refused
-		fails(ActionException.UNKNOWN_NODE, "set_explanation",
-				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Nope', 'type': 'na', 'phrase': 'a'}]}");
-		// and the old phrase can sit beside one for the renamed node
-		ok("set_explanation", "{'name': 'Disease', 'explanation': true, 'phrases': ["
-				+ "{'node': 'Test', 'type': 'trigger', 'phrase': 'old'}, {'node': 'Lab', 'type': 'necessary', 'phrase': 'new'}]}");
-		assertEquals(2, explanationOf("Disease").getJSONArray("phrases").length());
+
+		// the inverses of taking the stale phrase out, and of making the node plain, put it back
+		JSONObject inverse = actions.run(session, "set_explanation",
+				json("{'name': 'Disease', 'explanation': true, 'phrases': []}")).getInverse();
+		assertEquals(0, explanationOf("Disease").getJSONArray("phrases").length());
+		ok(inverse.getString("action"), inverse.getJSONObject("args").toString());
+		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+		inverse = actions.run(session, "set_explanation", json("{'name': 'Disease', 'explanation': false}")).getInverse();
+		assertNull(explanationOf("Disease"));
+		ok(inverse.getString("action"), inverse.getJSONObject("args").toString());
+		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+
+		// remove the node and restore it as the web client's undo does: add_node, then set_explanation
+		JSONObject before = explanationOf("Disease");
+		ok("remove_node", "{'name': 'Disease'}");
+		ok("add_node", "{'name': 'Disease', 'states': ['yes', 'no']}");
+		ok("set_explanation", new JSONObject().put("name", "Disease").put("explanation", true)
+				.put("description", before.getString("description")).put("phrases", before.getJSONArray("phrases")).toString());
+		assertEquals("Test", explanationOf("Disease").getJSONArray("phrases").getJSONObject(0).getString("node"));
+
+		// a phrase about the node itself is still refused
+		fails(ActionException.INVALID_ARGUMENTS, "set_explanation",
+				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Disease', 'type': 'na', 'phrase': 'a'}]}");
 	}
 
 	@Test
@@ -162,8 +178,6 @@ public class ExplanationActionTest extends ActionTestSupport {
 						+ " {'node': 'Test', 'type': 'trigger', 'phrase': 'b'}]}");
 		fails(ActionException.INVALID_ARGUMENTS, "set_explanation",
 				"{'name': 'Disease', 'explanation': false, 'description': 'text'}");
-		fails(ActionException.UNKNOWN_NODE, "set_explanation",
-				"{'name': 'Disease', 'explanation': true, 'phrases': [{'node': 'Nope', 'type': 'na', 'phrase': 'a'}]}");
 		StringBuilder longText = new StringBuilder();
 		for (int i = 0; i <= SetExplanation.MAX_DESCRIPTION; i++) {
 			longText.append('x');
