@@ -2,6 +2,7 @@ package unbbayes.actions;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -213,5 +214,54 @@ public class ActionInverseTest extends ActionTestSupport {
 		assertTrue(actions.run(session, "remove_edge", json("{'from': 'B', 'to': 'C'}")).toJSON().has("inverse"));
 		assertTrue(actions.run(session, "set_states", json("{'name': 'B', 'states': ['p', 'q']}")).toJSON().has("inverse"));
 		assertTrue(actions.run(session, "remove_node", json("{'name': 'A'}")).toJSON().has("inverse"));
+	}
+
+	/** A batch whose inner actions all have inverses gets one: applying it restores the network (#1210). */
+	@Test
+	public void batchInverse() throws ActionException {
+		build();
+		// a mix: a new node and arc, a table, a rename, and removing a node (whose inverse is itself a batch)
+		ActionResult r = roundTrip("batch", "{'name': 'Edit', 'actions': ["
+				+ "{'action': 'add_node', 'args': {'name': 'E', 'states': ['e1', 'e2']}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'E', 'to': 'B'}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'A', 'probabilities': [0.9, 0.1]}},"
+				+ "{'action': 'set_states', 'args': {'name': 'B', 'states': ['b1', 'b2']}},"
+				+ "{'action': 'remove_node', 'args': {'name': 'C'}},"
+				+ "{'action': 'rename_node', 'args': {'name': 'A', 'new_name': 'A2'}}]}");
+		assertEquals("batch", r.getInverse().getString("action"));
+		// the inner inverses are in reverse order and none is a batch (a batch cannot nest)
+		org.json.JSONArray calls = r.getInverse().getJSONObject("args").getJSONArray("actions");
+		assertEquals("rename_node", calls.getJSONObject(0).getString("action"));
+		for (int i = 0; i < calls.length(); i++) {
+			assertTrue(!"batch".equals(calls.getJSONObject(i).getString("action")));
+		}
+	}
+
+	/** The inverse of a batch is one undo step. */
+	@Test
+	public void batchInverseIsOneUndoStep() throws ActionException {
+		build();
+		String start = snapshot();
+		ActionResult r = actions.run(session, "batch", json("{'actions': ["
+				+ "{'action': 'remove_edge', 'args': {'from': 'A', 'to': 'B'}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'B', 'probabilities': [[0.2, 0.3, 0.5]]}}]}"));
+		assertTrue(r.toString(), r.isOk());
+		String changed = snapshot();
+		undoWith(r);
+		assertEquals(start, snapshot());
+		ok("undo", null);
+		assertEquals(changed, snapshot());
+	}
+
+	/** A batch with an inner action that has no inverse has none either. */
+	@Test
+	public void batchWithoutInverse() throws ActionException {
+		build();
+		ActionResult r = actions.run(session, "batch", json("{'actions': ["
+				+ "{'action': 'set_cpt', 'args': {'node': 'A', 'probabilities': [0.6, 0.4]}},"
+				+ "{'action': 'set_evidence', 'args': {'evidence': {'A': 'a1'}}}]}"));
+		assertTrue(r.toString(), r.isOk());
+		assertNull(r.getInverse());
+		assertTrue(!r.toJSON().has("inverse"));
 	}
 }

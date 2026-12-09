@@ -77,6 +77,11 @@ may differ from before). Not brought back: a table's provenance, the flag that a
 default, evidence on a removed node, and its folder, colour and explanation. An action has no
 inverse when a table it must write back is not valid.
 
+A `batch` has an inverse too (#1210), but only when every action inside it has one: a `batch` of
+the inner inverses in reverse order, so the last change is taken back first. A batch cannot hold
+a batch, so an inner inverse that is itself a batch (`remove_node`'s) contributes its own calls.
+If one inner action has none (`set_evidence`, for example), the batch has none.
+
 **Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
 text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:
 - no white space; object keys sorted by UTF-16 code unit; arrays keep their order;
