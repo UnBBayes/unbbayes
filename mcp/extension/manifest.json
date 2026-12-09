@@ -55,6 +55,7 @@
     { "name": "set_cpt_noisy_or", "description": "Fill a two-state node's whole table with noisy-OR, from one number per cause and a leak." },
     { "name": "set_cpt_from_counts", "description": "Build a node's table from counts (e.g. a SQL GROUP BY), recording the counts behind each row." },
     { "name": "compile", "description": "Compile the network into a junction tree." },
+    { "name": "junction_tree", "description": "Show the compilation log and the junction tree's cliques and separators." },
     { "name": "set_evidence", "description": "Set findings (hard or soft evidence) on nodes." },
     { "name": "clear_evidence", "description": "Remove findings." },
     { "name": "query", "description": "Compute exact posterior probabilities given the evidence." },

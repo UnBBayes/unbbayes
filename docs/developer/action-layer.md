@@ -122,6 +122,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
 | `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
+| `junction_tree` | — | Compiles with the log on and returns the desktop's compilation log (#965) and the junction tree: cliques and separators with their nodes and table sizes. Log cut at 200,000 characters. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
@@ -193,6 +194,11 @@ up with given the other findings; the desktop's junction tree option "use soft e
 likelihood evidence", #967). Soft findings are worked out from one propagation of the other
 findings, as on the desktop, so several soft findings that depend on each other land near their
 targets rather than on them.
+A finding can also be a conditional likelihood (#966): `{"conditional": [{"given": {"Disease": "yes"},
+"weights": [0.9, 0.1]}, {"given": {"Disease": "no"}, "weights": [0.3, 0.7]}]}`, one row per
+combination of the given nodes' states. As in the desktop's dialog, it becomes a virtual node whose
+parents are the node and the given nodes, so they must share a clique of the junction tree (e.g. the
+node's parents); weights above 1 are divided by their sum.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

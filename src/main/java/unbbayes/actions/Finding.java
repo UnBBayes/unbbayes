@@ -1,5 +1,14 @@
 package unbbayes.actions;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -18,6 +27,9 @@ import unbbayes.prs.id.UtilityNode;
  * {"state": "yes"}             the same
  * {"not": "yes"}               the node is not in state yes
  * {"likelihood": [0.8, 0.2]}   one weight &gt;= 0 per state, in the node's state order
+ * {"conditional": [            conditional likelihood (issue #966): weights per state for
+ *   {"given": {"B": "b1"}, "weights": [0.9, 0.1]},   each combination of states of other
+ *   {"given": {"B": "b2"}, "weights": [0.2, 0.8]}]}   nodes, as the desktop's dialog enters
  * {"soft": [0.7, 0.3]}         soft evidence by Jeffrey's rule (issue #967): the probability
  *                              each state should end up with, given the other findings
  * </pre>
@@ -38,17 +50,43 @@ public final class Finding {
 		 * Soft evidence by Jeffrey's rule, the desktop's "use soft evidence instead of likelihood
 		 * evidence" option: {@link Finding#getLikelihood()} holds the target probabilities.
 		 */
-		SOFT
+		SOFT,
+		/**
+		 * Conditional likelihood: weights per state of the node for each combination of states
+		 * of {@link Finding#getGiven()}, the desktop's conditional likelihood evidence.
+		 */
+		CONDITIONAL
 	}
 
 	private final Kind kind;
 	private final String state;
 	private final double[] likelihood;
+	/** For CONDITIONAL: the condition nodes, in the order first given. */
+	private final List<String> given;
+	/** For CONDITIONAL: the rows, each a combination of the given nodes' states and its weights. */
+	private final List<Row> rows;
+
+	/** One row of a conditional likelihood. */
+	static final class Row {
+		final Map<String, String> given;
+		final double[] weights;
+
+		Row(Map<String, String> given, double[] weights) {
+			this.given = Collections.unmodifiableMap(new LinkedHashMap<String, String>(given));
+			this.weights = weights.clone();
+		}
+	}
 
 	private Finding(Kind kind, String state, double[] likelihood) {
+		this(kind, state, likelihood, null, null);
+	}
+
+	private Finding(Kind kind, String state, double[] likelihood, List<String> given, List<Row> rows) {
 		this.kind = kind;
 		this.state = state;
 		this.likelihood = likelihood;
+		this.given = given == null ? null : Collections.unmodifiableList(new ArrayList<String>(given));
+		this.rows = rows == null ? null : Collections.unmodifiableList(new ArrayList<Row>(rows));
 	}
 
 	/** The node is in {@code state}. */
@@ -64,6 +102,31 @@ public final class Finding {
 	/** Soft evidence: one weight per state, in the node's state order. */
 	public static Finding likelihood(double... weights) {
 		return new Finding(Kind.LIKELIHOOD, null, weights.clone());
+	}
+
+	/** The condition nodes of a conditional likelihood; null for other kinds. */
+	public List<String> getGiven() {
+		return given;
+	}
+
+	/** The same finding with a condition node renamed (after rename_node). */
+	Finding renameGiven(String from, String to) {
+		if (kind != Kind.CONDITIONAL || !given.contains(from)) {
+			return this;
+		}
+		List<String> names = new ArrayList<String>();
+		for (String name : given) {
+			names.add(name.equals(from) ? to : name);
+		}
+		List<Row> renamed = new ArrayList<Row>();
+		for (Row row : rows) {
+			Map<String, String> states = new LinkedHashMap<String, String>();
+			for (Map.Entry<String, String> e : row.given.entrySet()) {
+				states.put(e.getKey().equals(from) ? to : e.getKey(), e.getValue());
+			}
+			renamed.add(new Row(states, row.weights));
+		}
+		return new Finding(Kind.CONDITIONAL, null, null, names, renamed);
 	}
 
 	/**
@@ -108,6 +171,9 @@ public final class Finding {
 			if (object.length() == 1 && object.opt("not") instanceof String) {
 				return notState(object.getString("not"));
 			}
+			if (object.length() == 1 && object.opt("conditional") instanceof JSONArray) {
+				return parseConditional(node, object.getJSONArray("conditional"));
+			}
 			for (String key : new String[] { "likelihood", "soft" }) {
 				if (object.length() == 1 && object.opt(key) instanceof JSONArray) {
 					JSONArray array = object.getJSONArray(key);
@@ -122,8 +188,111 @@ public final class Finding {
 		throw new ActionException(ActionException.INVALID_EVIDENCE,
 				"the finding for " + node + " is not one of the accepted forms",
 				"Give a state name (\"yes\"), {\"not\": \"yes\"}, {\"likelihood\": [w1, w2, ...]} "
-						+ "with one weight per state, or {\"soft\": [p1, p2, ...]} with the probability "
-						+ "each state should end up with.");
+						+ "with one weight per state, {\"soft\": [p1, p2, ...]} with the probability "
+						+ "each state should end up with, or {\"conditional\": [{\"given\": {\"B\": \"b1\"}, "
+						+ "\"weights\": [w1, w2, ...]}, ...]} with a row per combination of the given nodes' states.");
+	}
+
+	private static Finding parseConditional(String node, JSONArray array) throws ActionException {
+		if (array.length() == 0) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the conditional likelihood of " + node + " has no rows");
+		}
+		List<String> names = null;
+		List<Row> rows = new ArrayList<Row>();
+		Set<Map<String, String>> seen = new HashSet<Map<String, String>>();
+		for (int r = 0; r < array.length(); r++) {
+			Object value = array.get(r);
+			JSONObject row = value instanceof JSONObject ? (JSONObject) value : null;
+			if (row == null || !(row.opt("given") instanceof JSONObject) || !(row.opt("weights") instanceof JSONArray)
+					|| row.length() != 2) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"row " + (r + 1) + " of the conditional likelihood of " + node + " is not {given, weights}");
+			}
+			JSONObject givenStates = row.getJSONObject("given");
+			Map<String, String> states = new LinkedHashMap<String, String>();
+			for (Iterator<String> keys = givenStates.keys(); keys.hasNext();) {
+				String key = keys.next();
+				if (!(givenStates.get(key) instanceof String)) {
+					throw new ActionException(ActionException.INVALID_EVIDENCE,
+							"row " + (r + 1) + " of the conditional likelihood of " + node + " gives " + key
+									+ " a state that is not a string");
+				}
+				states.put(key, givenStates.getString(key));
+			}
+			if (names == null) {
+				names = new ArrayList<String>(states.keySet());
+				if (names.isEmpty()) {
+					throw new ActionException(ActionException.INVALID_EVIDENCE,
+							"the conditional likelihood of " + node + " is given no node",
+							"Use {\"likelihood\": [...]} for a likelihood that depends on no other node.");
+				}
+			} else if (!new HashSet<String>(names).equals(states.keySet())) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"row " + (r + 1) + " of the conditional likelihood of " + node + " is given "
+								+ states.keySet() + "; the first row is given " + names);
+			}
+			if (!seen.add(states)) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"the conditional likelihood of " + node + " has two rows for " + states);
+			}
+			JSONArray weights = row.getJSONArray("weights");
+			double[] values = new double[weights.length()];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = Args.number(weights.get(i), "the conditional likelihood of " + node);
+			}
+			rows.add(new Row(states, values));
+		}
+		return new Finding(Kind.CONDITIONAL, null, null, names, rows);
+	}
+
+	/**
+	 * The conditional likelihood as the desktop's flat table: the node's states fastest, then
+	 * each given node in {@code givenNodes} order, as {@code JunctionTreeAlgorithm.addVirtualNode}
+	 * reads it. Every combination of the given nodes' states needs a row. Like the desktop's
+	 * dialog, the weights are divided by their sum when any is above 1, so the virtual node's
+	 * table stays in [0, 1].
+	 *
+	 * @param givenNodes the nodes of {@link #getGiven()}, in that order
+	 * @throws ActionException if a row names a state the node lacks, or a combination is missing
+	 */
+	float[] conditionalTable(Node node, List<Node> givenNodes) throws ActionException {
+		int combinations = 1;
+		for (Node g : givenNodes) {
+			combinations *= g.getStatesSize();
+		}
+		int states = node.getStatesSize();
+		float[] table = new float[states * combinations];
+		boolean[] filled = new boolean[combinations];
+		boolean above = false;
+		double sum = 0;
+		for (Row row : rows) {
+			int index = 0;
+			int stride = 1;
+			for (Node g : givenNodes) {
+				index += stride * NetworkSession.stateIndex(g, row.given.get(g.getName()));
+				stride *= g.getStatesSize();
+			}
+			filled[index] = true;
+			for (int s = 0; s < states; s++) {
+				table[index * states + s] = (float) row.weights[s];
+				above |= row.weights[s] > 1;
+				sum += row.weights[s];
+			}
+		}
+		for (int c = 0; c < combinations; c++) {
+			if (!filled[c]) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"the conditional likelihood of " + node.getName() + " has " + rows.size() + " rows; it needs one for each of the "
+								+ combinations + " combinations of " + given + "'s states");
+			}
+		}
+		if (above) {
+			for (int i = 0; i < table.length; i++) {
+				table[i] = (float) (table[i] / sum);
+			}
+		}
+		return table;
 	}
 
 	/**
@@ -137,7 +306,32 @@ public final class Finding {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE,
 					node.getName() + " cannot take evidence (it is not a chance or decision node)");
 		}
-		if (kind == Kind.LIKELIHOOD || kind == Kind.SOFT) {
+		if (kind == Kind.CONDITIONAL) {
+			if (given.contains(node.getName())) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"the conditional likelihood of " + node.getName() + " is given the node itself");
+			}
+			boolean positive = false;
+			for (Row row : rows) {
+				if (row.weights.length != node.getStatesSize()) {
+					throw new ActionException(ActionException.INVALID_EVIDENCE,
+							"a row of the conditional likelihood of " + node.getName() + " has " + row.weights.length
+									+ " weights; it needs " + node.getStatesSize(),
+							"Give one weight per state, in this order: " + NetworkSession.states(node) + ".");
+				}
+				for (double weight : row.weights) {
+					if (weight < 0 || Double.isNaN(weight) || Double.isInfinite(weight)) {
+						throw new ActionException(ActionException.INVALID_EVIDENCE,
+								"the conditional likelihood of " + node.getName() + " has a negative or non-finite weight");
+					}
+					positive |= weight > 0;
+				}
+			}
+			if (!positive) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						"the conditional likelihood of " + node.getName() + " is all zeros");
+			}
+		} else if (kind == Kind.LIKELIHOOD || kind == Kind.SOFT) {
 			String what = kind == Kind.SOFT ? "the soft evidence" : "the likelihood";
 			if (likelihood.length != node.getStatesSize()) {
 				throw new ActionException(ActionException.INVALID_EVIDENCE,
@@ -175,6 +369,8 @@ public final class Finding {
 		case NOT_STATE:
 			variable.addFinding(NetworkSession.stateIndex(node, state), true);
 			break;
+		case CONDITIONAL:
+			throw new IllegalStateException("a conditional likelihood is entered by NetworkSession, which knows the given nodes");
 		case SOFT:
 			throw new IllegalStateException("soft evidence is entered by NetworkSession, as a likelihood ratio");
 		default:
@@ -193,6 +389,12 @@ public final class Finding {
 			return state;
 		case NOT_STATE:
 			return new JSONObject().put("not", state);
+		case CONDITIONAL:
+			JSONArray array = new JSONArray();
+			for (Row row : rows) {
+				array.put(new JSONObject().put("given", new JSONObject(row.given)).put("weights", new JSONArray(row.weights)));
+			}
+			return new JSONObject().put("conditional", array);
 		case SOFT:
 			return new JSONObject().put("soft", new JSONArray(likelihood));
 		default:
@@ -207,6 +409,8 @@ public final class Finding {
 			return state;
 		case NOT_STATE:
 			return "not " + state;
+		case CONDITIONAL:
+			return "conditional likelihood given " + given;
 		case SOFT:
 			return "soft " + java.util.Arrays.toString(likelihood);
 		default:

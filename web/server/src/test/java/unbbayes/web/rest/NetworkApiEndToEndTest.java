@@ -160,7 +160,7 @@ class NetworkApiEndToEndTest {
 	@Test
 	void exportedFilesImportAgainWithTheSamePosteriors() throws Exception {
 		String id = importAsia();
-		for (String format : new String[] { "net", "xml" }) {
+		for (String format : new String[] { "net", "net.gz", "xml", "dne" }) {
 			HttpResponse<byte[]> export = http.send(
 					HttpRequest.newBuilder(uri("/api/networks/" + id + "/export?format=" + format)).GET().build(),
 					HttpResponse.BodyHandlers.ofByteArray());

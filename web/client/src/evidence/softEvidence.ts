@@ -95,8 +95,16 @@ export function softEvidenceOp(node: string, texts: string[], mode: SoftMode = '
   return { action: 'set_evidence', args: { evidence: { [node]: mode === 'soft' ? { soft: values } : { likelihood: values } } } };
 }
 
-/** "0.8 : 0.2" for a card's tooltip, or null when the finding isn't soft. */
+/** "0.8 : 0.2" for a card's tooltip ("| A, B" for a conditional likelihood), or null when the finding isn't soft. */
 export function likelihoodText(finding: Finding | null | undefined): string | null {
+  if (finding !== null && finding !== undefined && typeof finding === 'object' && 'conditional' in finding) {
+    return `| ${Object.keys(finding.conditional[0]?.given ?? {}).join(', ')}`;
+  }
   const values = softValues(finding);
   return values ? values.map((w) => String(Number(w.toPrecision(4)))).join(' : ') : null;
+}
+
+/** True for likelihood, Jeffrey or conditional likelihood evidence: evidence that marks no single state. */
+export function isSoft(finding: Finding | null | undefined): boolean {
+  return finding !== null && finding !== undefined && typeof finding === 'object' && ('likelihood' in finding || 'soft' in finding || 'conditional' in finding);
 }

@@ -90,6 +90,9 @@ export function findingText(finding: Finding, softLabel: string): string {
   if ('not' in finding) {
     return `≠ ${finding.not}`;
   }
+  if ('conditional' in finding) {
+    return `${softLabel} | ${Object.keys(finding.conditional[0]?.given ?? {}).join(', ')}`;
+  }
   const values = 'soft' in finding ? finding.soft : finding.likelihood;
   return `${softLabel} ${values.map((w) => String(Number(w.toPrecision(3)))).join(' : ')}`;
 }

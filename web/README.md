@@ -57,10 +57,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
-    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.dne` or `.xml` file |
+    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
-    | `GET /api/networks/{id}/export?format=net\|xml` | download it; `X-Network-Version` says which version |
+    | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
@@ -88,15 +88,15 @@ mvn -B -Pclient package             # builds the editor into the jar; downloads 
 java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
-The editor, on its own or inside the jar:
+Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
+on port 18080 (`UB_E2E_PORT`, `UB_E2E_JAR` to change). They check the beliefs the browser receives
+against `e2e/fixtures/desktop.json`, the desktop core's numbers, which web/server's
+`E2eFixtureTest` checks against the core on every build:
 
 ```sh
-cd web/client
-npm ci && npm test                  # Node 20.19 or later
-npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
-cd ../server
-mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
+npx playwright install chromium     # once
+npm run e2e
 ```
 
 ### Storage
