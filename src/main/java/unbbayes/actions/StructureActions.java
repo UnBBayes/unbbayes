@@ -272,7 +272,8 @@ public final class StructureActions {
 		RemoveNode() {
 			super("remove_node",
 					"Removes a node and every arc touching it. Its children lose it as a parent (their "
-							+ "tables shrink). Evidence on it is removed. Undo puts it all back.",
+							+ "tables shrink). Evidence on it is removed. Undo puts it all back, the evidence and "
+							+ "the default-table flag included.",
 					Schema.object().required("name", Schema.string("The node to remove")), false);
 		}
 
@@ -293,7 +294,8 @@ public final class StructureActions {
 					new CptLayout(child).repairRows();
 				}
 			}
-			session.markTableSet(node);
+			// the node keeps its default flag while it is out of the network (nodesWithDefaultTables
+			// lists only nodes in it), so undo brings it back flagged as it was (#810)
 			session.record(HierarchyActions.withHierarchy(session, net, new NodeGroupEdit(snapshot, net, true,
 					RESOURCES.getString("removeNodeEdit"), session.refreshHook()), hierarchy,
 					RESOURCES.getString("removeNodeEdit")));
@@ -354,12 +356,15 @@ public final class StructureActions {
 			}
 			// a node keeps its folder when its description changes (#969)
 			HierarchyActions.relabel(net, node, oldDescription);
-			session.record(HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
+			javax.swing.undo.UndoableEdit edit = HierarchyActions.withHierarchy(session, net, NodeEdit.between(before,
 					RESOURCES.getString("renameNodeEdit"), null, session.refreshHook()), hierarchy,
-					RESOURCES.getString("renameNodeEdit")));
+					RESOURCES.getString("renameNodeEdit"));
+			session.record(edit);
 			session.renameEvidence(oldName, newName);
+			// undoable only if a step was recorded: renaming a node to its own name records none,
+			// and an undo after it would take back the edit before (#861)
 			return ok("Renamed " + oldName + " to " + newName + ".",
-					new JSONObject().put("name", newName).put("oldName", oldName), true)
+					new JSONObject().put("name", newName).put("oldName", oldName), edit != null)
 							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}

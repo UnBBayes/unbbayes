@@ -88,6 +88,14 @@ export interface Messages {
   /** Influence diagrams (#908). */
   utilityTableHeading: string;
   decisionNoTable: string;
+  distributionHeading: string;
+  distributionReadOnly: string;
+  distributionFormula: (continuousParents: string[]) => string;
+  distributionGiven: (given: string) => string;
+  distributionNoParents: string;
+  distributionMean: string;
+  distributionVariance: string;
+  distributionConstant: (parent: string) => string;
   utilityDefault: string;
   utilityHeading: string;
   utilityCellLabel: (row: number) => string;
@@ -449,7 +457,7 @@ const messages: Record<Locale, Messages> = {
     nameLabel: 'Name',
     saveDetails: 'Save',
     descriptionLabel: 'Description',
-    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node' })[type] ?? type,
+    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node', continuous: 'Continuous node' })[type] ?? type,
     stateMoveHint: 'Drag, or press Alt with an arrow key, to move this state.',
     revert: 'Revert',
     reorderKeepsTables: 'The new order keeps every probability with its state, in this table and in the children\'s.',
@@ -487,6 +495,14 @@ const messages: Record<Locale, Messages> = {
     tableHeading: 'Probability table',
     utilityTableHeading: 'Utility table',
     decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    distributionHeading: 'Distribution',
+    distributionReadOnly: 'This node is continuous. The web editor shows it but cannot change it yet; edit it in the desktop app.',
+    distributionFormula: (parents: string[]) => (parents.length === 0 ? '~ N(mean, variance)' : `~ ${parents.map((p, i) => `k${i + 1} * ${p}`).join(' + ')} + N(mean, variance)`),
+    distributionGiven: (given: string) => `Given ${given}`,
+    distributionNoParents: 'Always',
+    distributionMean: 'Mean',
+    distributionVariance: 'Variance',
+    distributionConstant: (parent: string) => `Multiplier of ${parent}`,
     utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
     utilityHeading: 'Utility',
     utilityCellLabel: (row: number) => `Utility, row ${row}`,
@@ -830,7 +846,7 @@ const messages: Record<Locale, Messages> = {
     nameLabel: 'Nome',
     saveDetails: 'Salvar',
     descriptionLabel: 'Descrição',
-    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade' })[type] ?? type,
+    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade', continuous: 'Nó contínuo' })[type] ?? type,
     stateMoveHint: 'Arraste, ou pressione Alt com uma seta, para mover este estado.',
     revert: 'Reverter',
     reorderKeepsTables: 'A nova ordem mantém cada probabilidade com o seu estado, nesta tabela e nas dos filhos.',
@@ -868,6 +884,14 @@ const messages: Record<Locale, Messages> = {
     tableHeading: 'Tabela de probabilidades',
     utilityTableHeading: 'Tabela de utilidades',
     decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    distributionHeading: 'Distribuição',
+    distributionReadOnly: 'Este nó é contínuo. O editor web o mostra, mas ainda não o altera; edite-o no aplicativo desktop.',
+    distributionFormula: (parents: string[]) => (parents.length === 0 ? '~ N(média, variância)' : `~ ${parents.map((p, i) => `k${i + 1} * ${p}`).join(' + ')} + N(média, variância)`),
+    distributionGiven: (given: string) => `Dado ${given}`,
+    distributionNoParents: 'Sempre',
+    distributionMean: 'Média',
+    distributionVariance: 'Variância',
+    distributionConstant: (parent: string) => `Multiplicador de ${parent}`,
     utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
     utilityHeading: 'Utilidade',
     utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
