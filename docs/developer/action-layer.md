@@ -19,7 +19,7 @@ It is useful without any LLM: it is also UnBBayes's scripting layer.
 | **Evidence lives in the session, not in the nodes** | Each query resets the network, enters the findings, propagates, reads and resets. Editing never leaves stale findings behind. |
 | **Compilation is a cache** | A fingerprint of the structure and tables tells whether the junction tree is still good, so edits made in the editor are noticed too. `query` compiles by itself. |
 | **Default tables are flagged** | `add_node`, `add_edge` and state changes leave tables the user did not set. They are flagged until `set_cpt` sets them, and `compile` and `query` warn about them (principle 4 of the plan: ask, don't invent). |
-| **Small Bayesian networks first** (decision 6) | Chance nodes only for editing; decision and utility nodes in opened files are listed. Limits on nodes, states and junction-tree size. |
+| **Small Bayesian networks first** (decision 6) | Chance, decision and utility nodes can be edited (influence diagrams since #908); `create_network` still builds chance nodes only. Limits on nodes, states and junction-tree size. |
 | **Java 8, no new dependency** | The core compiles for Java 8. |
 
 ## Using it from Java
@@ -57,7 +57,7 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
-**Inverse.** `add_node`, `add_edge`, `rename_node` and `move_node` also return an `"inverse"`:
+**Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy` and `set_node_color` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
@@ -106,23 +106,31 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
-| `add_node` | `name`, `states`, `description`, `x`, `y` | Adds a chance node with a uniform, flagged table. | yes |
+| `add_node` | `name`, `type`, `states`, `description`, `x`, `y` | Adds a node. `type` is `chance` (the default: a uniform, flagged table), `decision` (`states` are its options; no table) or `utility` (no `states`; a table of zeros, flagged). | yes |
 | `remove_node` | `name` | Removes the node and its arcs; its children's tables shrink. | yes |
 | `rename_node` | `name`, `new_name`, `description` | Renames; arcs, tables and evidence follow. | yes |
-| `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
-| `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
+| `set_states` | `name`, `states` | Replaces the states of a chance node or the options of a decision by position: renames keep the tables; adding or removing resizes and flags them (a utility child's table goes back to zeros). | yes |
+| `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates, and arcs out of a utility node. The child's table grows and is flagged; an arc into a decision is informational and touches no table. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
-| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. | yes |
+| `set_explanation` | `name`, `explanation`, `description`, `phrases` | Makes a chance node an explanation node (or a plain one again) with its explanation text and phrases (`{node, type, phrase}`, type `trigger`, `necessary`, `complementary`, `exclusive` or `na`, one per evidence node), saved in `.net`. `describe_network` lists `explanation` only for explanation nodes. Phrases stay keyed by node name, as in the core: one for a node since renamed or removed keeps the old name. Whatever `describe_network` lists is taken back; a name that is not a chance node gets a `warnings` entry, and only a phrase about the node itself is refused. | yes |
+| `set_hierarchy` | `hierarchy` | Replaces the folders that group the chance nodes (the desktop's hierarchy, `tree` in `.net`): a list of node names and `{folder, items}`. Unlisted chance nodes go at the top level; explanation, decision and utility nodes are not in it; `[]` removes every folder. `describe_network` lists `hierarchy` only while it has a folder. Renaming a node keeps it in its folder; removing it or making it an explanation node takes it out (undo puts it back). | yes |
+| `set_node_color` | `name`, `color` | Sets the colour the node is drawn in (`#rrggbb`, saved in `.net`); without `color` it gets its type's default again. `describe_network` lists `color` only for nodes with a picked colour. | yes |
+| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
+| `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
+| `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
+| `junction_tree` | — | Compiles with the log on and returns the desktop's compilation log (#965) and the junction tree: cliques and separators with their nodes and table sizes. Log cut at 200,000 characters. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
+| `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
+| `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
 | `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
@@ -146,8 +154,52 @@ the chance of the effect when that is the only cause present. `leak` is the chan
 number (Henrion's form). A parent may list several states, but must keep one state that is not a cause.
 For effects with more than two states, use the Noisy-MAX plug-in ([tutorial](../tutorials/noisy-max.md)).
 
+**Provenance** (issue #735): where a table's numbers came from. `source` is `data` (counts or
+rates from the user's data), `literature` (published research), `llm` (the model's own
+judgement) or `user` (numbers the user gave); `reference` is a query, a citation or a URL;
+`range` is `[low, high]` for the probability of the node's first state, or one `[low, high]` per
+state, and must contain the numbers. Given at the top level of `set_cpt`, it covers the whole
+table; given in a row of `rows`, it overrides the table for that row (a row that gives only a
+`range` or `reference` keeps the table's `source`). New numbers without a source drop the old
+source, and undo restores it together with the numbers, as one step; `set_cpt_noisy_or` drops it the
+same way. With `partial`, the rows given get the new source and the others keep theirs. These
+actions have no `inverse` (see **Inverse**): they are taken back with `undo`. The `inverse` of
+`add_edge` (`remove_edge`) gives back the table's layout, and with it the provenance.
+`set_cpt_from_counts` computes each row as
+`(count(s) + w * current(s)) / (total + w)`, with `w` = `prior_weight` (default 0); rows without
+counts keep their numbers and their earlier source (`"provenance": null` in `get_cpt` if they had
+none). `describe_network` counts the rows per source for each node (`{"data": 3, "none": 1}`),
+and `check_network` adds the same counts as `provenance`, by node name.
+After an arc or a state is added or removed, the rows mean something else, so the provenance is
+no longer reported or saved (undoing the change brings it back).
+
+`save_network` writes the provenance next to the network, in `<file>.provenance.json` (for
+example `asia.net.provenance.json`), keyed by node name and by the parents' states; the network
+file itself does not change, so other tools read it as before. `open_network` reads the side file
+when it is there and reports parts that no longer fit as warnings with the code `provenance`. A
+save without any provenance removes an earlier side file, which would describe old numbers. The
+editor does not read or write the side file yet.
+
+The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
+editor) changed a row since the save, `open_network` drops that row's source and says so, since a
+wrong record is worse than none. The side file must be a regular file inside the allowed folders:
+a symbolic link is never followed, so `save_network` refuses it (`path_not_allowed`, after the
+network itself was saved) and `open_network` skips it with a `provenance` warning. A side file
+over 8 MiB is not read. When an arc or a state changed since a table's provenance was recorded,
+`save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
+
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
-out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
+out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
+or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end
+up with given the other findings; the desktop's junction tree option "use soft evidence instead of
+likelihood evidence", #967). Soft findings are worked out from one propagation of the other
+findings, as on the desktop, so several soft findings that depend on each other land near their
+targets rather than on them.
+A finding can also be a conditional likelihood (#966): `{"conditional": [{"given": {"Disease": "yes"},
+"weights": [0.9, 0.1]}, {"given": {"Disease": "no"}, "weights": [0.3, 0.7]}]}`, one row per
+combination of the given nodes' states. As in the desktop's dialog, it becomes a virtual node whose
+parents are the node and the given nodes, so they must share a clique of the junction tree (e.g. the
+node's parents); weights above 1 are divided by their sum.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,
@@ -157,8 +209,7 @@ out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weigh
 
 ## Not yet
 
-- Decision and utility nodes as editing targets (opened influence diagrams can be queried and
-  `expected_utilities` works on them).
+- Decision and utility nodes in `create_network` (the other actions edit them since #908).
 - Learning from data, sensitivity, value of information, most probable explanation (plan
   section 5.2) — as plug-in actions registered with `ActionRegistry.register`.
 - MEBN (decision 6: later).

@@ -19,7 +19,7 @@ import unbbayes.util.dseparation.impl.MSeparationUtility;
 /**
  * Read-only analyses (issue #486), moved into the core from the MCP prototype (#186) so every
  * client gets them (decision 8 of the LLM plan: the engine lives upstream):
- * {@code d_separated} and {@code expected_utilities}.
+ * {@code d_separated}, {@code expected_utilities} and {@code evaluate} (#968).
  */
 public final class AnalysisActions {
 
@@ -31,6 +31,7 @@ public final class AnalysisActions {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new DSeparated());
 		ret.add(new ExpectedUtilities());
+		ret.add(new Evaluate());
 		return ret;
 	}
 

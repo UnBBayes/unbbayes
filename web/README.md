@@ -5,13 +5,68 @@ issue #525). Phase 1, the service, is tracked in #715.
 
 - `server/`: the service, Spring Boot on Java 21. It depends on the core only through its
   Maven coordinates (decision D12), so it can move to its own repository later.
+- `client/`: the editor (phase 2, #764), Vite + React + TypeScript, tested with Vitest. Every
+  UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
+  server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
+  get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/theme/`: the design tokens (`tokens.css`, the desktop's `CanvasPalette` as CSS variables,
+    checked by `tokens.test.ts`), light and dark themes (`theme.ts`: the user's choice or the
+    system's), and Inter (design `docs/design/web-editor-ux.md`, #897).
+  - `src/shell/`: the app shell (#898): top bar with the export menu (Radix), the tool rail
+    (select, chance node with N, zoom, fit), the status bar, and `Icon`, which reads the desktop's
+    SVG icons from `src/main/resources/icons/svg` at build time.
+  - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
+    (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
+    `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
+    `undo.ts` (#902) gives each tab its own undo and redo: an edit is taken back by sending an
+    inverse op worked out from the network before it, and undo is refused when someone else has
+    changed a node the edit touched since.
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes are the desktop's cards (#899:
+    type dot, azul→verde bars, green ring and check for evidence) or, in the Compact view, pills; double-click
+    adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
+    selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/home/`: the home page (#904): new network, open or drop a file, the repository's examples
+    (`examples/bn`, bundled as small chunks), and the networks on the server as links.
+  - `src/evidence/`: the left panel (#900): every node with its states and beliefs (click observes,
+    Alt-click rules out, also on the cards), P(evidence), Clear all, and a Nodes outline with a filter.
+    `SoftEvidenceDialog` (#906) enters soft (likelihood) evidence, one weight per state, from the
+    inspector, the panel or a card's soft evidence badge.
+  - `src/analysis/`: the analysis panel (#907), opened from the rail: evidence impact
+    (`evidence_impact`), independence (`d_separated`) and the network check (`check_network`), run
+    as reads; node names find the node and the nodes a result is about are ringed on the canvas.
+  - `src/palette/`: the command palette (#905, ⌘K / Ctrl+K or Ctrl+F) finds nodes by name or
+    description and lists their commands, and the keyboard shortcuts dialog (`?`, or Help).
+  - `src/print/`: printing (#958): the network (⌘P / Ctrl+P, or Export > Print network) on white,
+    fitted to the page, and a node's table in the desktop's orientation (the command palette).
+  - `src/canvas/clipboard.ts` copies, cuts and pastes nodes with the arcs between them and their
+    tables (#909) through the system clipboard; `exportImage.ts` saves the canvas as SVG or PNG
+    with html-to-image (MIT).
+  - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
+    probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
+    probabilities). Each Apply sends one op.
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
     (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
+    A network may have up to `unbbayes.web.max-nodes` nodes (1000 by default, #960; the action
+    layer's own default of 200 is for the assistant). 1000 nodes open in a browser in about 2 s.
+  - `unbbayes.web.rest` is the REST API (#747), documented by OpenAPI at `/v3/api-docs` and a
+    Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
+    (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
+
+    | Call | What it does |
+    |------|--------------|
+    | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
+    | `POST /api/networks` `{"name": "..."}` | create an empty network |
+    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
+    | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
-    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
+    whole `state`; other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
@@ -21,7 +76,29 @@ issue #525). Phase 1, the service, is tracked in #715.
 mvn -q -DskipTests install          # the core, from the repository root
 cd web/server
 mvn -B test                         # the service's tests
-mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info
+mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+```
+
+Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
+on port 18080 (`UB_E2E_PORT`, `UB_E2E_JAR` to change). They check the beliefs the browser receives
+against `e2e/fixtures/desktop.json`, the desktop core's numbers, which web/server's
+`E2eFixtureTest` checks against the core on every build:
+
+```sh
+cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
+npx playwright install chromium     # once
+npm run e2e
 ```
 
 ### Storage
@@ -44,7 +121,23 @@ the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often sna
 The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
-`web/`, the core's sources, the root `pom.xml` or the workflow itself.
+`web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
+`web/client` (Rommel gave the go on 2026-12-08, #764).
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
 
 ## Run everything with Docker
 

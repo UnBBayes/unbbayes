@@ -61,25 +61,25 @@ public class IoOddStringHuntTest {
 	 * unquoted, so the .net file it just wrote cannot be loaded (NetIO name handling; only
 	 * parentheses were fixed, see NetNodeNameRoundTripTest).
 	 */
-	@Ignore("#775") @Test public void netNodeNameWithSpaceRoundTrips() throws Exception { one("net", "N a b", ""); }
+	@Test public void netNodeNameWithSpaceRoundTrips() throws Exception { one("net", "N a b", ""); }
 
 	/* Same as above for a comma in the name: expected same name back, actual LoadException. */
-	@Ignore("#775") @Test public void netNodeNameWithCommaRoundTrips() throws Exception { one("net", "N a,b", ""); }
+	@Test public void netNodeNameWithCommaRoundTrips() throws Exception { one("net", "N a,b", ""); }
 
 	/* Same for a quote in the name: expected same name back, actual LoadException. */
-	@Ignore("#775") @Test public void netNodeNameWithQuoteRoundTrips() throws Exception { one("net", "N a\"b", ""); }
+	@Test public void netNodeNameWithQuoteRoundTrips() throws Exception { one("net", "N a\"b", ""); }
 
 	/*
 	 * Expected: state "yes a<TAB>b" is read back unchanged. Actual: "yes a b" (tab became a
 	 * space), apparently XML attribute/text whitespace normalisation in XMLBIFIO.
 	 */
-	@Ignore("#777") @Test public void xmlbifStateWithTabRoundTrips() throws Exception { one("xmlbif", "N", "a\tb"); }
+	@Test public void xmlbifStateWithTabRoundTrips() throws Exception { one("xmlbif", "N", "a\tb"); }
 
 	/* Expected: state "yes a<LF>b" unchanged. Actual: the line feed becomes a space. */
-	@Ignore("#777") @Test public void xmlbifStateWithNewlineRoundTrips() throws Exception { one("xmlbif", "N", "a\nb"); }
+	@Test public void xmlbifStateWithNewlineRoundTrips() throws Exception { one("xmlbif", "N", "a\nb"); }
 
 	/* Expected: name "N a<TAB>b" unchanged. Actual: the node is not found by that name after loading. */
-	@Ignore("#777") @Test public void xmlbifNodeNameWithTabRoundTrips() throws Exception { one("xmlbif", "N a\tb", ""); }
+	@Test public void xmlbifNodeNameWithTabRoundTrips() throws Exception { one("xmlbif", "N a\tb", ""); }
 
 	/* Control, passes on main: Unicode, ampersand, angle brackets, backslash in states of both formats. */
 	@Test public void controlStatesWithSpecialCharacters() throws Exception {

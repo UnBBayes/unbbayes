@@ -287,4 +287,37 @@ public class AssistantPacingTest {
 		List<JSONObject> messages = assistant.getMessages();
 		assertEquals("user", messages.get(messages.size() - 1).getString("role"));
 	}
+
+	/**
+	 * Stop while a request that is not streamed waits for a slow model (issue #913): the turn
+	 * ends as stopped within about a second, the request is aborted, and the history ends with the
+	 * user's message.
+	 */
+	@Test(timeout = 10000)
+	public void stopCancelsAWaitingRequestThatIsNotStreamed() throws Exception {
+		final HangingTransport slow = new HangingTransport(false);
+		final Assistant waiting = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), slow),
+				new SessionWorkspace(session, registry), registry, null, Locale.ENGLISH, false);
+		final long[] clicked = { 0 };
+		Thread user = new Thread(() -> {
+			try {
+				slow.sent.await();
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				return;
+			}
+			clicked[0] = System.currentTimeMillis();
+			waiting.stop();
+		});
+		user.start();
+		Assistant.Turn turn = waiting.ask("Add fever.");
+		long took = System.currentTimeMillis() - clicked[0];
+		user.join();
+		assertTrue(turn.isStopped());
+		assertTrue("Stop took " + took + " ms", took < 1000);
+		assertTrue(slow.aborted.await(1, java.util.concurrent.TimeUnit.SECONDS));
+		List<JSONObject> messages = waiting.getMessages();
+		assertEquals("user", messages.get(messages.size() - 1).getString("role"));
+		assertFalse(waiting.isStopping());
+	}
 }

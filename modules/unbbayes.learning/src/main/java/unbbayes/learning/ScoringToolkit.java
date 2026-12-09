@@ -4,6 +4,8 @@ import java.util.ArrayList;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
+import unbbayes.learning.score.LocalScore;
+import unbbayes.learning.score.Scores;
 
 public abstract class ScoringToolkit extends LearningToolkit{
   	
@@ -11,6 +13,11 @@ public abstract class ScoringToolkit extends LearningToolkit{
     private final int MDL = 1;
     private final int GHS = 2;    
     private final int BDEU = 3;
+    /** BIC, AIC or K2 through {@link #localScore} (#829). */
+    private final int LOCAL_SCORE = 4;
+
+    /** The score of {@link AlgorithmController.METRICS#BIC}, {@code AIC} or {@code K2}; null otherwise. */
+    private LocalScore localScore;
 
     /** Equivalent sample size used by {@link AlgorithmController.METRICS#BDEU} when the metric names none (#377). */
     public static final double DEFAULT_EQUIVALENT_SAMPLE_SIZE = 1.0;
@@ -172,12 +179,31 @@ public abstract class ScoringToolkit extends LearningToolkit{
        771.32342877765313, -176.61502916214059, 12.507343278686905,
        -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7 };
 
+   /**
+    * Scores a family with {@link #localScore} (BIC, AIC or K2, issue #829) from the counts of
+    * {@link #getFrequencies}, so missing values are handled as for the other metrics. Unlike them,
+    * the result is a natural logarithm.
+    */
+   protected double gLocalScore(LearningNode variable, ArrayList<Node> parents){
+       float[][] arrayNijk = getFrequencies(variable, parents);
+       int ri = arrayNijk.length;
+       int qi = ri == 0 ? 0 : arrayNijk[0].length;
+       double[][] counts = new double[qi][ri];
+       for (int k = 0; k < ri; k++){
+           for (int j = 0; j < qi; j++){
+               counts[j][k] = arrayNijk[k][j];
+           }
+       }
+       return localScore.score(counts);
+   }
+
    protected double getG(LearningNode variable , ArrayList<Node> parents){
        switch(metric){       
            case 0 : return gGH(variable, parents);
            case 1 : return gMDL(variable, parents);
            case 2 : return gGHS(variable, parents);                  	
            case 3 : return gBDeu(variable, parents);
+           case 4 : return gLocalScore(variable, parents);
        }
        return 0;	   	
    }
@@ -219,6 +245,15 @@ public abstract class ScoringToolkit extends LearningToolkit{
            this.equivalentSampleSize = DEFAULT_EQUIVALENT_SAMPLE_SIZE;
            this.metric = BDEU;
            return;
+       }
+       localScore = null;
+       for (AlgorithmController.METRICS local : new AlgorithmController.METRICS[] {
+               AlgorithmController.METRICS.BIC, AlgorithmController.METRICS.AIC, AlgorithmController.METRICS.K2 }){
+           if (metric != null && metric.trim().equalsIgnoreCase(local.name())){
+               localScore = Scores.parse(local.name());
+               this.metric = LOCAL_SCORE;
+               return;
+           }
        }
        if(metric.equalsIgnoreCase(AlgorithmController.METRICS.GH.name())){
            this.metric = 0;       	

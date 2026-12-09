@@ -4,6 +4,7 @@
 !lib
 !src
 !web
+!examples/bn
 web/client/node_modules
 web/client/dist
 web/server/target

@@ -49,7 +49,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * pass when {@code check_network} no longer reports the kinds of problem the setup caused;
  * {@code explain} (#722) checks that the model called {@code evidence_impact} and named the
  * finding UnBBayes finds moved the target most. The tools column also says when the model was
- * sent back for guessed numbers or ran out of rounds.
+ * sent back (for guessed numbers, for text alone on an empty network or for an announced step)
+ * or ran out of rounds.
  * <p>
  * {@code elicit} tasks (#721) are a scripted conversation about filling in a table of the user's
  * own model: the task's {@code setup} builds the network (the target's table left as a default),
@@ -156,7 +157,30 @@ public final class EvalRunner {
 			} else if ("explain".equals(kind)) {
 				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
 			} else if ("build".equals(kind)) {
-				failure = EvalGrader.build(net, turn, expect);
+				// #919: the tables are asked for with a suggestion; the task's replies accept it
+				String suggestion = null;
+				boolean shown = !turn.getShown().isEmpty();
+				List<String> unsupported = new ArrayList<String>(turn.getUnsupportedNumbers());
+				if (expect.optBoolean("suggest")) {
+					suggestion = EvalGrader.suggestion(ran(turn, "suggest_cpt"), filledTable(net, tablesBefore));
+				}
+				JSONArray replies = task.optJSONArray("replies");
+				StringBuilder answers = new StringBuilder(answer);
+				for (int i = 0; replies != null && i < replies.length()
+						&& (!EvalGrader.uniformTables(net).isEmpty() || !shown); i++) {
+					Assistant.Turn next = assistant.ask(replies.getString(i));
+					tools.add("reply " + (i + 1) + ":");
+					tools.addAll(describe(next));
+					shown |= !next.getShown().isEmpty();
+					unsupported.addAll(next.getUnsupportedNumbers());
+					answers.append(" / ").append(next.getText());
+				}
+				if (replies != null) {
+					answer = answers.toString();
+					tools.removeAll(firstNotes); // counted again over the whole conversation
+					tools.addAll(notes(assistant.getMessages()));
+				}
+				failure = EvalGrader.build(net, shown, unsupported, expect, suggestion);
 			} else if ("fix".equals(kind)) {
 				if (ASK_FIRST) {
 					applyProposals(assistant, turn, tools);
@@ -342,7 +366,9 @@ public final class EvalRunner {
 
 	/**
 	 * What the conversation says about how it went: the model was sent back for numbers no
-	 * tool gave ({@link Assistant#TOOLS_NOTE}), or it reached the round limit.
+	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
+	 * ({@link Assistant#NO_TOOLS_NOTE}) or for a step it announced and did not take
+	 * ({@link Assistant#PROMISE_NOTE}), or it reached the round limit.
 	 */
 	static List<String> notes(List<JSONObject> messages) {
 		List<String> ret = new ArrayList<String>();
@@ -351,6 +377,10 @@ public final class EvalRunner {
 			String content = m.optString("content", "");
 			if ("assistant".equals(m.optString("role"))) {
 				rounds++;
+			} else if (content.equals(Assistant.PROMISE_NOTE)) {
+				ret.add("sent back for an announced step");
+			} else if (content.equals(Assistant.NO_TOOLS_NOTE)) {
+				ret.add("sent back for no tools");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {
@@ -359,6 +389,41 @@ public final class EvalRunner {
 		}
 		ret.add(rounds + " model calls");
 		return ret;
+	}
+
+	/** Whether the turn ran a read tool named {@code name}. */
+	static boolean ran(Assistant.Turn turn, String name) {
+		for (Assistant.Step step : turn.getSteps()) {
+			if (name.equals(step.getTool())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether any table in the network differs from the one it had before, or belongs to a node
+	 * that wasn't there before and no longer holds a new node's uniform values (#919: a build
+	 * that wrote the numbers before asking).
+	 */
+	static boolean filledTable(ProbabilisticNetwork net, Map<String, List<Float>> before) {
+		for (Map.Entry<String, List<Float>> table : tables(net).entrySet()) {
+			List<Float> old = before.get(table.getKey());
+			if (old != null ? !old.equals(table.getValue()) : !allEqual(table.getValue())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether every value of a table is the same (a new node's uniform table). */
+	private static boolean allEqual(List<Float> values) {
+		for (Float value : values) {
+			if (Math.abs(value - values.get(0)) > 1e-6) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The true probability, from the query action on a fresh copy. */

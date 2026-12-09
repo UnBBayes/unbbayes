@@ -26,7 +26,8 @@ The UnBBayes-Learning plug-in provides support for the following Bayesian networ
 1. Algorithms for BN structure learning, which includes:
     * Scoring algorithms, like the greedy algorithm K2 and B, with some options for different metrics/scores, like MDL, GH, and GHS. 
         * The greedy algorithm also has support for missing values (marked as "?" in data), which is handled with Expectation Maximization (EM) algorithm.
-    * Algorithms which explore conditional independence (CBL-A and CBL-B).
+    * Greedy equivalence search (GES), which searches over equivalence classes and returns one, like PC-stable.
+    * Algorithms which explore conditional independence (CBL-A, CBL-B and PC-stable).
 2. General parameter learning on discrete nodes, based on Dirichlet distribution. This is triggered automatically after structure learning.
 3. Tree-Augmented Naive-Bayes (TAN) learning, combined with the structure/parameter learning algorithms shown above.
 4. Bayes net Augmented Naive-Bayes (BAN) learning, also combined with the structure/parameter learning algorithms shown above.
@@ -108,8 +109,8 @@ The type of arguments requested in this form are:
     * *Scoring* (shown as "Ponctuation" in older versions and in the screenshot above): this is the option for scoring algorithms. Implementations/algorithms under this paradigm generally support EM (missing values).
     * *IC* : this is the option for algorithms which explore conditional independence.  Implementations/algorithms under this paradigm generally do **not** support EM (missing values). This class of algorithms usually perform statistical tests (such as mutual information or chi-square tests) to determine presence of arcs.
 * **Algorithm**: this option may differ accordingly to the chosen paradigm.
-    * If *Scoring* is chosen, then you may choose *K2* (original greedy scoring algorithm) or *B* (Buntine's generalization of K2).
-    * If *IC* is chosen, then you may choose *CBL-A* (computes mutual information of pairs of variables) or *CBL-B* (can infer the order of the variables).
+    * If *Scoring* is chosen, then you may choose *K2* (original greedy scoring algorithm), *B* (Buntine's generalization of K2), *HillClimbing*, *Tabu*, *GES* (greedy equivalence search; returns the equivalence class, with undirected arcs as in CBL-B; use BIC, MDL, AIC or BDEU) or *GES_DAG* (the same, with every arc oriented).
+    * If *IC* is chosen, then you may choose *CBL-A* (computes mutual information of pairs of variables), *CBL-B* (can infer the order of the variables), *PC-stable* (G-squared tests at the significance level in the parameter box, 0.05 if empty; returns the equivalence class, with undirected arcs as in CBL-B) or *PC-stable-DAG* (the same, with every arc oriented).
 * **Metric**: this option is available in *Scoring* algorithms. This can be used to choose the formula to be used for the scoring. Possible options are:
     * *MDL* : Minimum Description Length.
     * *GH* :  the logarithm of the metric used in the original *K2* algorithm

@@ -8,6 +8,39 @@
 	</properties>
 	<body>
 	
+		<release version="4.46.66" date="unreleased" description="The UnBBayes Assistant (alpha), and bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="444">
+				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="719">
+				The assistant shows evidence in your window and builds networks with you, each change with Undo. (719)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="720">
+				The assistant checks a network and fixes it, asking for any numbers it needs. (720)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="721">
+				The assistant helps fill in tables with your numbers, including noisy-OR for three or more causes. (721)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="722">
+				The assistant explains which finding moved a probability most, and along which path. (722)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="723">
+				Step by step: the assistant pauses after each change; Stop ends a turn. (723)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="919">
+				When building, the assistant suggests table numbers, shows them, and asks before writing them. (919)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="914">
+				Lessons built from the tutorials, with checkpoints that code decides. (914)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="245">
+				The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network". (245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="242">
+				Menus that plug-ins add for their own categories came after Help; Help is now always the last menu. (242)
+			</action>
+		</release>
+
 		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)

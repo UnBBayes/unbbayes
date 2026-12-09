@@ -187,6 +187,26 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("Not from UnBBayes: 0.37"));
 	}
 
+	/**
+	 * A suggested table (suggest_cpt, #919) is drawn as a table the user can read, marked as not
+	 * set yet, instead of a "Ran" line; the network doesn't change.
+	 */
+	@Test
+	public void aSuggestedTableIsShownAsATable() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "suggest_cpt", "{'node': 'Flu', 'probabilities': [0.125, 0.875]}")
+				.text("Shall I use these, or would you give me your own?");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Help me fill in Flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Suggested numbers for Flu, not set yet"));
+		assertTrue(html, html.contains("12.5%"));
+		assertTrue(html, html.contains("87.5%"));
+		assertTrue(html, html.contains("<table class='md'"));
+		assertFalse(html, html.contains("Ran suggest_cpt"));
+		assertFalse(html, html.contains("Changed your network"));
+	}
+
 	/** Live mode (the default): the change happens at once and shows as a card with Undo (#702). */
 	@Test
 	public void changesHappenAtOnceWithAnUndoLink() throws Exception {
@@ -290,6 +310,60 @@ public class AssistantPanelTest {
 		settle(panel);
 		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));
 		assertTrue(panel.getConversationHtml().contains("About 49%."));
+	}
+
+	/**
+	 * Lessons (#914): the list links each lesson; a lesson opens a new network, posts its first
+	 * step and shows the lesson bar; Check says what is missing until the network has it, then
+	 * posts the next step; the model is told about the lesson; End hides the bar.
+	 */
+	@Test
+	public void aLessonRunsFromTheLessonBar() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.showLessons());
+		String html = panel.getConversationHtml();
+		for (unbbayes.assistant.Lesson lesson : unbbayes.assistant.Lesson.all()) {
+			assertTrue(lesson.getId(), html.contains(AssistantPanel.LINK + "lesson/" + lesson.getId()));
+		}
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/build-it"));
+		assertTrue("the lesson starts with a new network", editor.created);
+		assertTrue(panel.getConversationHtml().contains("Step 1 of 6"));
+		assertTrue(panel.getConversationHtml().contains("<b>Rain</b>"));
+		assertEquals(0, panel.getLessonForTest().getIndex());
+
+		SwingUtilities.invokeAndWait(() -> panel.checkLesson());
+		assertTrue(panel.getConversationHtml().contains("There is no node Rain yet."));
+		assertEquals("not done: the step stays", 0, panel.getLessonForTest().getIndex());
+
+		SwingUtilities.invokeAndWait(() -> panel.lessonHint());
+		assertTrue(panel.getConversationHtml().contains("C1 or similar"));
+
+		run("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		SwingUtilities.invokeAndWait(() -> panel.checkLesson());
+		assertEquals(1, panel.getLessonForTest().getIndex());
+		assertTrue(panel.getConversationHtml().contains("Step 2 of 6"));
+
+		// a question during the lesson: the model hears which step the user is on
+		model.text("Click the node tool, then below Rain.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How do I add it?"));
+		settle(panel);
+		JSONObject request = new JSONObject(model.bodies.get(model.bodies.size() - 1));
+		String system = request.getJSONArray("messages").getJSONObject(0).getString("content");
+		assertTrue(system, system.contains("A lesson is in progress") && system.contains("step 2 of 6"));
+
+		SwingUtilities.invokeAndWait(() -> panel.endLesson());
+		assertEquals(null, panel.getLessonForTest());
+	}
+
+	/** A lesson whose network cannot be opened says so and doesn't start. */
+	@Test
+	public void aLessonThatCannotOpenItsNetworkDoesNotStart() throws Exception {
+		AssistantPanel panel = emptyPanel(new EmptyEditor(false));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network"));
+		assertEquals(null, panel.getLessonForTest());
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/no-such-lesson"));
+		assertEquals(null, panel.getLessonForTest());
 	}
 
 	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */
@@ -429,6 +503,27 @@ public class AssistantPanelTest {
 	}
 
 	/**
+	 * A show with a target draws its probability as a bar with UnBBayes's number (issue #718);
+	 * the evidence node itself gets no bar.
+	 */
+	@Test
+	public void shownCardDrawsTargetsAsBars() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		run("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		run("add_edge", "{'from': 'Flu', 'to': 'Fever'}");
+		run("set_cpt", "{'node': 'Fever', 'probabilities': [[0.8, 0.2], [0.1, 0.9]]}");
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}, 'targets': ['Fever']}").text("There.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("class='bars'"));
+		assertTrue(html, html.contains("Fever = yes"));
+		assertTrue(html, html.contains("80.0%"));
+		assertTrue(html, html.contains("<td width='80%'"));
+		assertFalse("no bar for the evidence", html.contains("Flu = yes</td>"));
+	}
+
+	/**
 	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
 	 * card still comes before the answer.
 	 */
@@ -500,11 +595,56 @@ public class AssistantPanelTest {
 	@Test
 	public void markdownTables() {
 		String html = AssistantPanel.markdown("| Lung cancer | Before |\n|---|---:|\n| yes | 5.5% |");
-		assertTrue(html, html.startsWith("<table class='md' cellspacing='0' cellpadding='3'>"));
+		assertTrue(html, html.startsWith("<table class='md' width='100%' cellspacing='0' cellpadding='5'"));
 		assertTrue(html, html.contains("<th>Lung cancer</th>"));
 		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
 		assertFalse(html, html.contains("thead"));
 		assertFalse(html, html.contains("tbody"));
+	}
+
+	/**
+	 * Tables (issue #718): a shaded header row, then striped rows; a cell holding only a number
+	 * is aligned right even when the Markdown didn't say so.
+	 */
+	@Test
+	public void markdownTablesAreStripedWithNumbersRight() {
+		String html = AssistantPanel.markdown("| Disease | Before |\n|---|---|\n| Lung cancer | 5.5% |\n"
+				+ "| Tuberculosis | 0.0104 |\n| Bronchitis | 45% |");
+		java.util.List<String> colours = new java.util.ArrayList<String>();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<tr bgcolor='([^']+)'>").matcher(html);
+		while (m.find()) {
+			colours.add(m.group(1));
+		}
+		assertEquals(html, 4, colours.size());
+		assertFalse("header differs from rows", colours.get(0).equals(colours.get(1)));
+		assertFalse("stripes alternate", colours.get(1).equals(colours.get(2)));
+		assertEquals("and come back", colours.get(1), colours.get(3));
+		assertTrue(html, html.contains("<td align='right'>5.5%</td>"));
+		assertTrue(html, html.contains("<td align='right'>0.0104</td>"));
+		assertTrue(html, html.contains("<td>Lung cancer</td>"));
+	}
+
+	/** Fenced code becomes a shaded box with its language above it; the code stays escaped. */
+	@Test
+	public void markdownCodeBlocks() {
+		String html = AssistantPanel.markdown("```java\nint x = a < b ? 1 : 2;\n```");
+		assertTrue(html, html.startsWith("<table class='code' width='100%'"));
+		assertTrue(html, html.contains("<div class='lang'>java</div>"));
+		assertTrue(html, html.contains("<pre>int x = a &lt; b ? 1 : 2;\n</pre>"));
+		String plain = AssistantPanel.markdown("```\nplain\n```");
+		assertTrue(plain, plain.contains("<pre>plain\n</pre>"));
+		assertFalse(plain, plain.contains("class='lang'"));
+	}
+
+	/** Undo and Clear are framed like small buttons, and a flagged number sits in a tinted box. */
+	@Test
+	public void pillsAndFlagBox() {
+		String pill = AssistantPanel.pill(AssistantPanel.LINK + "undo/3", "Undo", java.awt.Color.WHITE);
+		assertTrue(pill, pill.startsWith("<table class='pill'"));
+		assertTrue(pill, pill.contains("<a href='" + AssistantPanel.LINK + "undo/3'>Undo</a>"));
+		String flag = AssistantPanel.flagBox("Not from UnBBayes: 0.37 <b>");
+		assertTrue(flag, flag.startsWith("<table class='flag' width='100%'"));
+		assertTrue(flag, flag.contains("0.37 &lt;b&gt;"));
 	}
 
 	@Test

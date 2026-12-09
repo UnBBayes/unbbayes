@@ -1,0 +1,173 @@
+/* Page-wide styles on the tokens (#897): type, colours and the controls every view uses. */
+
+html,
+body {
+  margin: 0;
+  background: var(--ub-chrome);
+  color: var(--ub-text);
+  font-family: var(--ub-font);
+  font-size: var(--ub-font-size);
+  line-height: 1.4;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ub-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ub-accent);
+  outline-offset: 1px;
+}
+
+.ub-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ub-muted);
+  cursor: pointer;
+}
+
+.ub-icon-button:hover:not(:disabled) {
+  background: var(--ub-hover);
+  color: var(--ub-text);
+}
+
+.ub-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* redo is the undo arrow mirrored: the desktop's icon set has no redo */
+.ub-flip svg {
+  transform: scaleX(-1);
+}
+
+/* buttons and fields (#898): every view uses these, so no browser-default control shows */
+button:not([class]),
+.ub-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 7px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:not([class]):hover:not(:disabled),
+.ub-button:hover:not(:disabled) {
+  background: var(--ub-hover);
+}
+
+button:not([class]):disabled,
+.ub-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ub-button.primary {
+  border-color: var(--ub-accent);
+  background: var(--ub-accent);
+  color: var(--ub-on-accent);
+}
+
+/* the hover above would turn a primary button's fill pale under its light text */
+.ub-button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ub-accent) 85%, var(--ub-text));
+}
+
+input[type='text'],
+input[type='number'],
+input:not([type]),
+select,
+textarea {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 6px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--ub-accent);
+  box-shadow: 0 0 0 3px var(--ub-selection);
+}
+
+a.ub-icon-button {
+  text-decoration: none;
+}
+
+/* modal dialogs (#906, #905): a frame over a dimmed page */
+.ub-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 24, 40, 0.32);
+}
+
+.ub-dialog {
+  min-width: 340px;
+  max-width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 10px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.24);
+}
+
+.ub-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.ub-dialog .ub-hint {
+  margin: 0 0 12px;
+  color: var(--ub-muted);
+  white-space: normal;
+}
+
+.ub-dialog-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--ub-node-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--ub-chrome);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
