@@ -484,6 +484,42 @@ describe('Canvas', () => {
     expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
   });
 
+  it('enters a conditional likelihood from the inspector (#966)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-WetGrass').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node WetGrass' }));
+    fireEvent.click(inspector.getByRole('button', { name: 'Conditional likelihood…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Conditional likelihood: WetGrass' }));
+    fireEvent.change(dialog.getByLabelText('Weight of WetGrass = dry given Rain = yes'), { target: { value: '3' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(socket.ops()[0]).toMatchObject({
+      action: 'set_evidence',
+      args: { evidence: { WetGrass: { conditional: [{ given: { Rain: 'yes' }, weights: [1, 3] }, { given: { Rain: 'no' }, weights: [1, 1] }] } } },
+    });
+    expect(inspector.getByText('Conditional likelihood given Rain')).toBeTruthy();
+  });
+
+  it('colours a node from the inspector and puts the default back (#964)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    const picker = inspector.getByLabelText('Node color') as HTMLInputElement;
+    expect(picker.value).toBe('#ffff00');
+    expect((inspector.getByRole('button', { name: 'Default color' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(picker, { target: { value: '#336699' } });
+    fireEvent.click(inspector.getByRole('button', { name: 'Apply color' }));
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_node_color', args: { name: 'Rain', color: '#336699' } });
+    const card = screen.getByTestId('node-Rain');
+    expect(card.classList.contains('coloured')).toBe(true);
+    expect(card.style.getPropertyValue('--ub-node-color')).toBe('#336699');
+
+    fireEvent.click(inspector.getByRole('button', { name: 'Default color' }));
+    expect(socket.ops()[1]).toMatchObject({ action: 'set_node_color', args: { name: 'Rain', color: null } });
+    expect(screen.getByTestId('node-Rain').classList.contains('coloured')).toBe(false);
+  });
+
   it('enters soft evidence from the inspector and reopens it from the card badge (#906)', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
@@ -955,5 +991,7 @@ describe('Canvas', () => {
     expect(net.getAttribute('href')).toBe('/api/networks/n1/export?format=net');
     expect(net.hasAttribute('download')).toBe(true);
     expect(screen.getByRole('menuitem', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+    expect(screen.getByRole('menuitem', { name: 'Export .net.gz' }).getAttribute('href')).toBe('/api/networks/n1/export?format=net.gz');
+    expect(screen.getByRole('menuitem', { name: 'Export .dne (Netica)' }).getAttribute('href')).toBe('/api/networks/n1/export?format=dne');
   });
 });

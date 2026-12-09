@@ -18,11 +18,13 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -408,6 +410,23 @@ public class NetworkSession {
 		return ret;
 	}
 
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
+	 * the desktop's colour for its type, and for an explanation node the explanation colour.
+	 */
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
+	}
+
+	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
+	public static String customColorOf(Node node) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
+			return null;
+		}
+		return String.format("#%06x", color.intValue() & 0xffffff);
+	}
+
 	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */
 	public static String typeOf(Node node) {
 		if (node instanceof DecisionNode) {
@@ -690,6 +709,9 @@ public class NetworkSession {
 			} else {
 				try {
 					entry.getValue().check(node);
+					if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+						entry.getValue().conditionalTable(node, givenNodes(node, entry.getValue()));
+					}
 				} catch (ActionException e) {
 					why = e.getMessage();
 				}
@@ -704,12 +726,10 @@ public class NetworkSession {
 
 	/** Renames the key of a finding after a node was renamed. */
 	void renameEvidence(String from, String to) {
-		if (!evidence.containsKey(from)) {
-			return;
-		}
 		LinkedHashMap<String, Finding> copy = new LinkedHashMap<String, Finding>();
 		for (Map.Entry<String, Finding> entry : evidence.entrySet()) {
-			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue());
+			// a conditional likelihood names its given nodes too (#966)
+			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue().renameGiven(from, to));
 		}
 		evidence.clear();
 		evidence.putAll(copy);
@@ -784,6 +804,27 @@ public class NetworkSession {
 		}
 		compile();
 		return true;
+	}
+
+	/**
+	 * Compiles with the network's compilation log on, as the desktop does when its "create log"
+	 * option is set (issue #965), and returns the log. The option is put back afterwards.
+	 */
+	public String compileWithLog() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		boolean before = net.isCreateLog();
+		boolean toDisk = net.isWriteLogToDisk();
+		net.setCreateLog(true);
+		// the desktop also writes "<network>.txt" to the working folder; a server must not
+		net.setWriteLogToDisk(false);
+		try {
+			compile();
+			net.finishLog();
+			return net.getLog();
+		} finally {
+			net.setCreateLog(before);
+			net.setWriteLogToDisk(toDisk);
+		}
 	}
 
 	/**
@@ -885,8 +926,15 @@ public class NetworkSession {
 		}
 		try {
 			algorithm.reset();
+			Map<Node, float[]> soft = softEvidenceRatios(apply);
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				entry.getValue().apply(entry.getKey());
+				if (soft.containsKey(entry.getKey())) {
+					((TreeVariable) entry.getKey()).addLikeliHood(soft.get(entry.getKey()));
+				} else if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else {
+					entry.getValue().apply(entry.getKey());
+				}
 			}
 			try {
 				algorithm.propagate();
@@ -907,6 +955,110 @@ public class NetworkSession {
 				// the next query compiles again rather than use a tree in an unknown state
 				invalidate();
 			}
+		}
+	}
+
+	/** The given nodes of a conditional likelihood, in its order; fails if one is missing or takes no evidence. */
+	List<Node> givenNodes(Node node, Finding finding) throws ActionException {
+		List<Node> ret = new ArrayList<Node>();
+		for (String name : finding.getGiven()) {
+			Node given = node(name);
+			if (!(given instanceof TreeVariable) || given instanceof UtilityNode) {
+				throw new ActionException(ActionException.UNSUPPORTED_NODE,
+						"the conditional likelihood of " + node.getName() + " is given " + name
+								+ ", which is not a chance or decision node");
+			}
+			ret.add(given);
+		}
+		return ret;
+	}
+
+	/**
+	 * Enters a conditional likelihood (issue #966) as the desktop's dialog does: the flat table
+	 * and the given nodes go to {@link TreeVariable#addLikeliHood(float[], List)}, and the
+	 * propagation adds a virtual node whose parents are the node and the given nodes. Those must
+	 * share a clique of the junction tree, as the desktop requires too.
+	 */
+	private void applyConditional(Node node, Finding finding) throws ActionException {
+		List<Node> given = givenNodes(node, finding);
+		float[] table = finding.conditionalTable(node, given);
+		List<INode> all = new ArrayList<INode>();
+		all.add(node);
+		all.addAll(given);
+		if (network.getJunctionTree() == null
+				|| network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the conditional likelihood of " + node.getName() + " is given " + finding.getGiven()
+							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
+					"Condition on nodes close to it, such as its parents.");
+		}
+		((TreeVariable) node).addLikeliHood(table, new ArrayList<INode>(given));
+	}
+
+	/**
+	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
+	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
+	 * soft finding becomes the likelihood ratio target / current probability, so that the node
+	 * ends up with the target. All soft findings are worked out from the same propagation, like
+	 * the desktop's; when several soft findings depend on each other, each lands near its target
+	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 *
+	 * @return the ratio for each node with soft evidence; empty when there is none
+	 */
+	private Map<Node, float[]> softEvidenceRatios(Map<Node, Finding> apply) throws ActionException {
+		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
+		boolean any = false;
+		for (Finding finding : apply.values()) {
+			any |= finding.getKind() == Finding.Kind.SOFT;
+		}
+		if (!any) {
+			return ratios;
+		}
+		try {
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					entry.getValue().apply(entry.getKey());
+				}
+			}
+			try {
+				algorithm.propagate();
+			} catch (RuntimeException e) {
+				throw impossible(e);
+			}
+			if (!evidenceIsPossible()) {
+				throw impossible(null);
+			}
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					continue;
+				}
+				Node node = entry.getKey();
+				TreeVariable variable = (TreeVariable) node;
+				double[] target = entry.getValue().getLikelihood();
+				double total = 0;
+				for (double t : target) {
+					total += t;
+				}
+				float[] ratio = new float[target.length];
+				for (int i = 0; i < target.length; i++) {
+					double now = variable.getMarginalAt(i);
+					double wanted = target[i] / total;
+					if (now <= 0 && wanted > 0) {
+						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+								"the soft evidence on " + node.getName() + " gives probability to "
+										+ node.getStateAt(i) + ", which the other findings make impossible",
+								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
+					}
+					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
+				}
+				ratios.put(node, ratio);
+			}
+			return ratios;
+		} finally {
+			algorithm.clearVirtualNodes();
+			algorithm.reset();
 		}
 	}
 

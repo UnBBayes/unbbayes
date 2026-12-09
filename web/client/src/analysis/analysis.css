@@ -143,3 +143,68 @@
 .belief-node.highlighted {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ub-accent) 45%, transparent), var(--ub-shadow);
 }
+
+/* junction tree (#965) */
+.junction-tree {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.junction-tree li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 2px;
+}
+
+.junction-tree button[aria-pressed='true'] {
+  background: var(--ub-selection);
+}
+
+.junction-separator {
+  color: var(--ub-muted);
+  font-size: 0.9em;
+}
+
+.junction-log pre {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
+/* the evaluation tab (#968) */
+.evaluation-options {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.evaluation-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.evaluation-options input {
+  width: 7em;
+}
+
+.evaluation-cost {
+  width: 5em;
+}
+
+.evaluation-matrix caption,
+.analysis-result table caption {
+  caption-side: top;
+  text-align: start;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+.evaluation-diagonal {
+  font-weight: 600;
+}

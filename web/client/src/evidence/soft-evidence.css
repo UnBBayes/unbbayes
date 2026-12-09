@@ -44,3 +44,34 @@
 .soft-evidence-open {
   margin-left: auto;
 }
+
+/* likelihood weights or target probabilities (#967) */
+.soft-evidence-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: none;
+}
+
+.soft-evidence-mode legend {
+  margin-bottom: 4px;
+  color: var(--ub-muted);
+}
+
+.soft-evidence-mode label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* conditional likelihood (#966) */
+.conditional-grid {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.conditional-grid input {
+  width: 6em;
+}

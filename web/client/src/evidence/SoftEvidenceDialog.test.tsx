@@ -33,6 +33,26 @@ describe('SoftEvidenceDialog (#906)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("sends target probabilities by Jeffrey's rule, and remembers the choice (#967)", () => {
+    localStorage.removeItem('unbbayes.softEvidenceMode');
+    const { onSend } = open();
+    expect((screen.getByLabelText('Likelihood (weights)') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByLabelText("Target probabilities (Jeffrey's rule)"));
+    expect(screen.getByRole('columnheader', { name: 'Target' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Weight of Rain = yes'), { target: { value: '0.7' } });
+    fireEvent.change(screen.getByLabelText('Weight of Rain = no'), { target: { value: '0.3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onSend).toHaveBeenCalledWith({ action: 'set_evidence', args: { evidence: { Rain: { soft: [0.7, 0.3] } } } });
+    expect(localStorage.getItem('unbbayes.softEvidenceMode')).toBe('soft');
+    localStorage.removeItem('unbbayes.softEvidenceMode');
+  });
+
+  it('opens a soft finding in its own mode', () => {
+    open({ soft: [0.25, 0.75] });
+    expect((screen.getByLabelText("Target probabilities (Jeffrey's rule)") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Weight of Rain = no') as HTMLInputElement).value).toBe('0.75');
+  });
+
   it('says why weights can not be sent, and disables Apply', () => {
     const { onSend } = open();
     const apply = screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement;

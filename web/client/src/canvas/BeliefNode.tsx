@@ -9,7 +9,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { createContext, useContext, type CSSProperties } from 'react';
 
 import { Icon } from '../shell/Icon';
-import { likelihoodText } from '../evidence/softEvidence';
+import { isSoft, likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
 
@@ -41,7 +41,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   const view = useContext(NodeViewContext);
   const highlighted = useContext(HighlightContext).has(data.name);
   const observed = data.finding !== null;
-  const soft = data.finding !== null && typeof data.finding === 'object' && 'likelihood' in data.finding;
+  const soft = isSoft(data.finding);
   const hard = observed && !soft && typeof data.finding === 'string';
   const marks = stateMarks(
     data.bars.map((b) => b.state),
@@ -56,6 +56,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     data.stale ? 'stale' : '',
     observed ? 'observed' : '',
     highlighted ? 'highlighted' : '',
+    data.color ? 'coloured' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -63,6 +64,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   return (
     <div
       className={classes}
+      style={data.color ? ({ '--ub-node-color': data.color } as CSSProperties) : undefined}
       data-testid={`node-${data.name}`}
       aria-busy={data.stale}
       title={data.stale && evidence ? evidence.messages.updating : undefined}
