@@ -4,12 +4,15 @@
 // (check_network), and Evaluation is the desktop's Evaluate network (evaluate, #968). Node names in the results find the node on the canvas, and the nodes a result
 // is about are highlighted there. A result says so when the network changed after it was run.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
+import { download } from '../canvas/exportImage';
+import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
+import { MAX_OP_CHARS, opChars } from '../canvas/clipboard';
 import { treeRows, type JunctionTreeData } from './junctionTree';
 import {
   findingText,
@@ -28,7 +31,7 @@ import {
 import { chanceNodes, evaluationArgs, initialSetup, type EvaluationResult, type EvaluationSetup } from './evaluation';
 import './analysis.css';
 
-export type AnalysisTab = 'impact' | 'separation' | 'check' | 'tree' | 'evaluation';
+export type AnalysisTab = 'impact' | 'separation' | 'check' | 'scenarios' | 'tree' | 'evaluation';
 
 export interface AnalysisPanelProps {
   store: NetworkStore;
@@ -84,6 +87,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
     ['separation', messages.separationTab],
     ['check', messages.checkTab],
     ['evaluation', messages.evaluationTab],
+    ['scenarios', messages.scenariosTab],
     ['tree', messages.treeTab],
   ];
   return (
@@ -104,6 +108,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
         {tab === 'separation' && <SeparationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'evaluation' && <EvaluationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'check' && <CheckTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'scenarios' && <ScenariosTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'tree' && <TreeTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
       </div>
     </aside>
@@ -390,6 +395,136 @@ function CheckTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPro
             ))}
           </ul>
           {result.notListed > 0 && <p className="ub-hint">{messages.checkMore(result.notListed)}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Evidence scenarios from a CSV (#962): one row per case, each run alone with query_scenarios,
+ * with the posteriors of the chosen nodes per row and a CSV of the results to download.
+ */
+function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
+  const read = useRead<ScenariosData>(store, doc);
+  const picker = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<{ name: string; parsed: ScenarioFile } | null>(null);
+  const chance = doc.nodes.filter((n) => n.type === 'chance').map((n) => n.name);
+  const [targets, setTargets] = useState<string[]>([]);
+  const chosen = targets.filter((t) => chance.includes(t));
+  const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
+  const args = file ? { scenarios: file.parsed.scenarios, targets: chosen } : null;
+  // an op over the socket's message limit would close it (and be sent again on reconnect)
+  const tooBig = args !== null && opChars({ action: 'query_scenarios', args }) > MAX_OP_CHARS;
+  const runnable = enabled && file !== null && file.parsed.problemCount === 0 && file.parsed.scenarios.length > 0 && chosen.length > 0 && !tooBig;
+  const run = () => args && !tooBig && read.start('query_scenarios', args);
+
+  const load = async (picked: File) => {
+    const texts = {
+      unknownColumn: messages.scenariosUnknownColumn,
+      unknownState: messages.scenariosUnknownState,
+      noRows: messages.scenariosNoRows,
+      tooMany: messages.scenariosTooMany,
+    };
+    const parsed: ScenarioFile =
+      picked.size > MAX_FILE_BYTES
+        ? { columns: [], scenarios: [], problems: [messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000)], problemCount: 1 }
+        : parseScenarioCsv(await picked.text(), doc, texts);
+    setFile({ name: picked.name, parsed });
+    read.clear();
+    // until chosen, report the nodes the file has no column for
+    setTargets((t) => (t.length > 0 ? t : chance.filter((n) => !parsed.columns.includes(n))));
+  };
+
+  return (
+    <>
+      <p className="ub-hint">{messages.scenariosHint}</p>
+      <div className="panel-row">
+        <button type="button" className="ub-button" onClick={() => picker.current?.click()}>
+          <Icon name="folder-open" size={14} />
+          {messages.scenariosLoad}
+        </button>
+        {file && <span className="ub-hint">{messages.scenariosLoaded(file.name, file.parsed.scenarios.length)}</span>}
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          accept=".csv,.txt,.tsv"
+          aria-label={messages.scenariosLoad}
+          onChange={(event) => {
+            const picked = event.target.files?.[0];
+            event.target.value = '';
+            if (picked) {
+              void load(picked);
+            }
+          }}
+        />
+      </div>
+      {file && file.parsed.problemCount > 0 && (
+        <ul className="panel-problem" role="alert">
+          {file.parsed.problems.slice(0, 5).map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+          {file.parsed.problemCount > 5 && <li>{messages.scenariosMoreProblems(file.parsed.problemCount - 5)}</li>}
+        </ul>
+      )}
+      {tooBig && file && file.parsed.problemCount === 0 && (
+        <p className="panel-problem" role="alert">
+          {messages.scenariosTooBig}
+        </p>
+      )}
+      <fieldset className="scenario-targets">
+        <legend>{messages.scenariosTargets}</legend>
+        {chance.map((n) => (
+          <label key={n}>
+            <input
+              type="checkbox"
+              checked={chosen.includes(n)}
+              onChange={(e) => setTargets((t) => (e.target.checked ? [...t.filter((x) => chance.includes(x)), n] : t.filter((x) => x !== n)))}
+            />
+            {n}
+          </label>
+        ))}
+      </fieldset>
+      <div className="panel-row">
+        <button type="button" className="ub-button primary" disabled={!runnable} onClick={run}>
+          {messages.scenariosRun}
+        </button>
+        <button
+          type="button"
+          className="ub-button"
+          disabled={!result || !file}
+          onClick={() => result && file && download(new Blob([resultsCsv(file.parsed, result, messages.scenariosImpossible)], { type: 'text/csv' }), `${doc.name ?? 'network'}-scenarios.csv`)}
+        >
+          <Icon name="save" size={14} />
+          {messages.scenariosDownload}
+        </button>
+      </div>
+      <Status run={read.run} outdated={read.outdated} messages={messages} onRerun={run} />
+      {result && file && (
+        <div className="analysis-result scenario-results">
+          <table className="analysis-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                {result.targets.flatMap((t) => t.states.map((s) => <th key={`${t.node}=${s}`} scope="col">{`P(${t.node}=${s})`}</th>))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.scenarios.map((row, i) => {
+                const byNode = new Map((row.posteriors ?? []).map((p) => [p.node, p.probabilities]));
+                const evidence = Object.entries(file.parsed.scenarios[i] ?? {}).map(([n, s]) => `${n} = ${s}`).join(', ');
+                return (
+                  <tr key={i}>
+                    <th scope="row" title={evidence || messages.noEvidence}>{i + 1}</th>
+                    {row.error !== undefined
+                      ? <td colSpan={result.targets.reduce((a, t) => a + t.states.length, 0)}>{messages.scenariosImpossible}</td>
+                      : result.targets.flatMap((t) => (byNode.get(t.node) ?? []).map((p, s) => <td key={`${t.node}-${s}`}>{percent(p)}</td>))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </>

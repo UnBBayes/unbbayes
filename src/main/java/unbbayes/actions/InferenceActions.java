@@ -37,6 +37,7 @@ public final class InferenceActions {
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
 		ret.add(new EvidenceImpact());
+		ret.add(new QueryScenarios());
 		return ret;
 	}
 

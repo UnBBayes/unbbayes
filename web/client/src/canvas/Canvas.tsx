@@ -25,6 +25,8 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
+import { capped, evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
+import { MAX_FILE_BYTES, MAX_PROBLEMS } from '../analysis/scenarios';
 import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
 import { ConditionalLikelihoodDialog } from '../evidence/ConditionalLikelihoodDialog';
 import { isSoft } from '../evidence/softEvidence';
@@ -414,6 +416,37 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
+  /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
+  const loadEvidence = useCallback(
+    async (file: File) => {
+      if (!doc) {
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        setNotice(messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000));
+        return;
+      }
+      const parsed = parseEvidenceFile(await file.text(), doc);
+      const count = Object.keys(parsed.evidence).length;
+      if (count > 0) {
+        send({ action: 'set_evidence', args: { evidence: parsed.evidence } });
+      }
+      const { shown, more } = capped([...parsed.unknownNodes, ...parsed.unknownStates], MAX_PROBLEMS);
+      setNotice(messages.evidenceLoaded(count, shown, more));
+    },
+    [doc, messages, send],
+  );
+  /** Saves the observed states as an evidence file the desktop can load (#962). */
+  const saveEvidence = useCallback(() => {
+    if (!doc) {
+      return;
+    }
+    const { text, skipped } = evidenceFileText(doc);
+    download(new Blob([text], { type: 'text/plain' }), `${doc.name ?? 'network'}-evidence.txt`);
+    if (skipped.length > 0) {
+      setNotice(messages.evidenceSaved(skipped));
+    }
+  }, [doc, messages]);
   /** Aligns or distributes the selected nodes as one step (#964). */
   const arrangeSelection = useCallback(
     (arrangement: Arrangement) => {
@@ -765,6 +798,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             messages={messages}
             pEvidence={pEvidence}
             onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
+            onLoadEvidence={status !== 'closed' ? (file) => void loadEvidence(file) : null}
+            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
             onFind={findNode}
             onClose={toggleLeftPanel}
           />

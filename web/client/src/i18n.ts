@@ -197,6 +197,25 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  scenariosTab: string;
+  scenariosHint: string;
+  scenariosLoad: string;
+  scenariosLoaded: (file: string, rows: number) => string;
+  scenariosTargets: string;
+  scenariosRun: string;
+  scenariosDownload: string;
+  scenariosImpossible: string;
+  scenariosNoRows: string;
+  scenariosUnknownColumn: (column: string) => string;
+  scenariosUnknownState: (row: number, node: string, value: string) => string;
+  scenariosMoreProblems: (n: number) => string;
+  scenariosTooMany: (rows: number, max: number) => string;
+  scenariosFileTooLarge: (megabytes: number) => string;
+  scenariosTooBig: string;
+  evidenceLoad: string;
+  evidenceSave: string;
+  evidenceLoaded: (n: number, skipped: string[], more?: number) => string;
+  evidenceSaved: (skipped: string[]) => string;
   treeTab: string;
   treeHint: string;
   treeRun: string;
@@ -547,6 +566,26 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    scenariosTab: 'Scenarios',
+    scenariosHint: 'Load a CSV of cases (a header of node names, one state per cell, ? for unknown; tab, comma or semicolon separated). Each row runs on its own, without the evidence on the network.',
+    scenariosLoad: 'Load CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'scenario' : 'scenarios'}`,
+    scenariosTargets: 'Show the probabilities of',
+    scenariosRun: 'Run scenarios',
+    scenariosDownload: 'Download results',
+    scenariosImpossible: 'impossible',
+    scenariosNoRows: 'The file needs a header row and at least one scenario.',
+    scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    scenariosTooMany: (rows: number, max: number) => `The file has ${rows.toLocaleString('en-US')} scenarios; at most ${max.toLocaleString('en-US')} run at once. Split it into smaller files.`,
+    scenariosFileTooLarge: (megabytes: number) => `The file is larger than ${megabytes} MB, so it was not read.`,
+    scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
+    evidenceLoad: 'Load evidence…',
+    evidenceSave: 'Save evidence',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}${more > 0 ? ` …and ${more} more` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Only observed states fit the evidence file; left out: ${skipped.join(', ')}.`,
     treeTab: 'Junction tree',
     treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
     treeRun: 'Compile and show',
@@ -886,6 +925,26 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    scenariosTab: 'Cenários',
+    scenariosHint: 'Carregue um CSV de casos (cabeçalho com os nomes dos nós, um estado por célula, ? para desconhecido; separado por tabulação, vírgula ou ponto e vírgula). Cada linha roda sozinha, sem a evidência da rede.',
+    scenariosLoad: 'Carregar CSV…',
+    scenariosLoaded: (file: string, rows: number) => `${file}: ${rows} ${rows === 1 ? 'cenário' : 'cenários'}`,
+    scenariosTargets: 'Mostrar as probabilidades de',
+    scenariosRun: 'Rodar cenários',
+    scenariosDownload: 'Baixar resultados',
+    scenariosImpossible: 'impossível',
+    scenariosNoRows: 'O arquivo precisa de uma linha de cabeçalho e de pelo menos um cenário.',
+    scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
+    scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
+    scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    scenariosTooMany: (rows: number, max: number) => `O arquivo tem ${rows.toLocaleString('pt-BR')} cenários; no máximo ${max.toLocaleString('pt-BR')} rodam de uma vez. Divida-o em arquivos menores.`,
+    scenariosFileTooLarge: (megabytes: number) => `O arquivo tem mais de ${megabytes} MB, então não foi lido.`,
+    scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
+    evidenceLoad: 'Carregar evidências…',
+    evidenceSave: 'Salvar evidências',
+    evidenceLoaded: (n: number, skipped: string[], more = 0) =>
+      `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}${more > 0 ? ` …e mais ${more}` : ''}.` : ''}`,
+    evidenceSaved: (skipped: string[]) => `Só estados observados cabem no arquivo de evidências; ficaram de fora: ${skipped.join(', ')}.`,
     treeTab: 'Árvore de junção',
     treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
     treeRun: 'Compilar e mostrar',
