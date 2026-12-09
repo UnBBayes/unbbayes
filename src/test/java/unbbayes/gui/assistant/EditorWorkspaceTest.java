@@ -6,6 +6,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -255,6 +256,25 @@ public class EditorWorkspaceTest {
 		assertNull(net.getNode("Fever"));
 		assertTrue(workspace.redo(step));
 		assertNotNull(net.getNode("Fever"));
+	}
+
+	/**
+	 * Issue #1175: after the assistant fills in a table, the editor shows that node's name and
+	 * table, as a click would, so "check the table" has something to check.
+	 */
+	@Test
+	public void aChangedTableIsShownInTheEditor() throws Exception {
+		String parent = net.getNodes().get(0).getName();
+		ActionResult result = workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': '" + parent + "', 'to': 'Fever'}}")),
+				"Assistant change");
+		assertTrue(result.toString(), result.isOk());
+		assertEquals("Fever", EditorWorkspace.tableNode(result));
+		SwingUtilities.invokeAndWait(() -> {
+			assertSame(net.getNode("Fever"), window.getTableOwner());
+			assertEquals("Fever", window.getTxtName().getText());
+		});
 	}
 
 	/** The user's own edit came after: the card's undo refuses and leaves both. */
