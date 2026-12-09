@@ -54,6 +54,9 @@ import unbbayes.gui.Theme;
 public class AssistantDemoGif {
 
 	/** Output scale over the window's own size: 1360 x 820 becomes about 1700 x 1000. */
+	/** Multiplies every frame's display time, so readers have time for each caption (1.75 after Rommel's review). */
+	static final double PACE = 1.75;
+
 	static final double SCALE = 1.25;
 	/** Height of the caption band, in output pixels. */
 	static final int BAND = 84;
@@ -423,7 +426,7 @@ public class AssistantDemoGif {
 				control.setAttribute("disposalMethod", "none");
 				control.setAttribute("userInputFlag", "FALSE");
 				control.setAttribute("transparentColorFlag", "FALSE");
-				control.setAttribute("delayTime", Integer.toString(f.centis));
+				control.setAttribute("delayTime", Long.toString(Math.round(f.centis * PACE)));
 				control.setAttribute("transparentColorIndex", "0");
 				if (first) {
 					// NETSCAPE2.0 application extension: loop count 0 = forever
