@@ -498,9 +498,9 @@ classes.
 
 Likelihood weighting on the unrolled network degenerates: by $T = 30$ the 1000 samples are worth
 about 36, and by $T = 100$ about 2, with an L1 error of 0.81 out of a maximum 2. The particle filter's
-error stays flat. For short sequences, resampling costs a little accuracy (at $T = 3$, 0.045 vs 0.039),
-the known price of resampling when weights are still balanced; practical filters resample only when
-the ESS falls below a threshold. **This is the evidence behind option (c) below.** UnBBayes's
+error stays flat. For short sequences the two are within noise (at $T = 3$, 0.045 vs 0.039, with standard
+deviations near 0.03); resampling when weights are still balanced adds some variance, which is why
+practical filters resample only when the ESS falls below a threshold. **This is the evidence behind option (c) below.** UnBBayes's
 `LikelihoodWeightingSampling` uses the same scheme as the Python LW here, so it would degenerate the same
 way *(inference from the algorithm, not a run of the Java class)*, and its `float` weights would also
 underflow to zero near $T = 100$.
