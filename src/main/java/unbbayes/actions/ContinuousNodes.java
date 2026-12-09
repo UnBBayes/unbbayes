@@ -23,6 +23,25 @@ final class ContinuousNodes {
 	private ContinuousNodes() {
 	}
 
+	/** The message every refusal of an edit to a continuous node carries (#1208). */
+	static final String READ_ONLY = "continuous nodes are read-only in the web editor";
+
+	/**
+	 * Refuses an edit to a continuous node (#1208): {@code node} must not be one.
+	 *
+	 * @param node   the node an action is about to change, or use as an arc end
+	 * @param action what the action would do, for the message ("set_states", "an arc into a node")
+	 * @throws ActionException {@link ActionException#UNSUPPORTED_NODE} saying {@link #READ_ONLY}
+	 */
+	static void requireEditable(Node node, String action) throws ActionException {
+		if (is(node)) {
+			throw new ActionException(ActionException.UNSUPPORTED_NODE,
+					node.getName() + " is a continuous node; " + action + " is refused: " + READ_ONLY,
+					"Continuous nodes are shown with their distribution but cannot be changed here; "
+							+ "change them in the desktop app.");
+		}
+	}
+
 	/** True for a continuous node, which the actions only read. */
 	static boolean is(Node node) {
 		return node instanceof ContinuousNode;

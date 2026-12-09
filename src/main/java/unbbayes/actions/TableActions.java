@@ -318,6 +318,7 @@ public final class TableActions {
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ContinuousNodes.requireEditable(session.node(args.string("node")), "set_cpt");
 			Node node = StructureActions.nodeOf(session, args.string("node"), "set_cpt", "chance", "utility");
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
@@ -624,7 +625,7 @@ public final class TableActions {
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "suggest_cpt");
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			JSONArray probabilities = args.optArray("probabilities");
@@ -691,7 +692,7 @@ public final class TableActions {
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "set_cpt_noisy_or");
 			CptLayout layout = new CptLayout(node);
 			if (layout.getStateCount() != 2) {
 				throw new ActionException(ActionException.INVALID_TABLE,
@@ -831,7 +832,7 @@ public final class TableActions {
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "set_cpt_from_counts");
 			CptLayout layout = new CptLayout(node);
 			JSONArray counts = args.optArray("counts");
 			if (counts == null) {
