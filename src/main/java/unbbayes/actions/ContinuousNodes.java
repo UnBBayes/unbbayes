@@ -24,7 +24,7 @@ final class ContinuousNodes {
 	}
 
 	/** The message every refusal of an edit to a continuous node carries (#1208). */
-	static final String READ_ONLY = "continuous nodes are read-only in the web editor";
+	static final String READ_ONLY = "continuous nodes are read-only here";
 
 	/**
 	 * Refuses an edit to a continuous node (#1208): {@code node} must not be one.
@@ -39,6 +39,27 @@ final class ContinuousNodes {
 					node.getName() + " is a continuous node; " + action + " is refused: " + READ_ONLY,
 					"Continuous nodes are shown with their distribution but cannot be changed here; "
 							+ "change them in the desktop app.");
+		}
+	}
+
+	/**
+	 * Refuses a change to a node that has a continuous child (#1208): removing the node, or changing
+	 * its states, would rewrite the child's distribution (reset it, or leave a state without a
+	 * function) and save without a warning, so the node is protected like the child.
+	 *
+	 * @param node   the node an action is about to remove or whose states it would change
+	 * @param action what the action would do, for the message
+	 * @throws ActionException {@link ActionException#UNSUPPORTED_NODE} naming the continuous child
+	 */
+	static void requireNoContinuousChild(Node node, String action) throws ActionException {
+		for (Node child : node.getChildren()) {
+			if (is(child)) {
+				throw new ActionException(ActionException.UNSUPPORTED_NODE,
+						node.getName() + " is a parent of the continuous node " + child.getName() + "; " + action
+								+ " is refused: " + READ_ONLY,
+						"Changing " + node.getName() + " would rewrite the distribution of " + child.getName()
+								+ ". Change it in the desktop app.");
+			}
 		}
 	}
 

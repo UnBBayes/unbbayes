@@ -22,7 +22,7 @@ public class ContinuousReadOnlyTest extends ActionTestSupport {
 		ok("open_network", "{'path': '" + CN + "'}");
 	}
 
-	/** The refusal names the node, the action and says continuous nodes are read-only in the web editor. */
+	/** The refusal names the node, the action and says continuous nodes are read-only. */
 	private void refused(String action, String args, String node) {
 		ActionException e = fails(ActionException.UNSUPPORTED_NODE, action, args);
 		assertTrue(e.getMessage(), e.getMessage().contains(node));
@@ -38,6 +38,20 @@ public class ContinuousReadOnlyTest extends ActionTestSupport {
 		refused("remove_edge", "{'from': 'C0', 'to': 'C2'}", "C0");
 		refused("add_edge", "{'from': 'C3', 'to': 'C1'}", "C1");
 		refused("add_edge", "{'from': 'C0', 'to': 'C3'}", "C0");
+	}
+
+	/** C3 is the discrete parent of C2: removing it or changing its states would rewrite C2, so both are refused. */
+	@Test
+	public void aParentOfAContinuousNodeCannotBeRemovedOrResized() {
+		open();
+		String before = ok("describe_network", "{}").toString();
+		ActionException removed = fails(ActionException.UNSUPPORTED_NODE, "remove_node", "{'name': 'C3'}");
+		assertTrue(removed.getMessage(), removed.getMessage().contains("C2"));
+		ActionException resized = fails(ActionException.UNSUPPORTED_NODE, "set_states",
+				"{'name': 'C3', 'states': ['s0', 's1', 's2']}");
+		assertTrue(resized.getMessage(), resized.getMessage().contains("C2"));
+		// nothing changed: C2's distribution (and the rest) is as the file gave it
+		assertEquals(before, ok("describe_network", "{}").toString());
 	}
 
 	@Test

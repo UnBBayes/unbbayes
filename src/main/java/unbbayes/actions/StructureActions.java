@@ -288,6 +288,7 @@ public final class StructureActions {
 			ProbabilisticNetwork net = session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			ContinuousNodes.requireEditable(node, "remove_node");
+			ContinuousNodes.requireNoContinuousChild(node, "remove_node");
 			List<String> children = NetworkSession.names(node.getChildren());
 			// the inverse needs the node, its arcs and the tables as they are now (#1209)
 			JSONObject inverse = Inverses.forRemoveNode(node);
@@ -395,6 +396,7 @@ public final class StructureActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			ContinuousNodes.requireEditable(session.node(args.string("name")), "set_states");
+			ContinuousNodes.requireNoContinuousChild(session.node(args.string("name")), "set_states");
 			Node node = nodeOf(session, args.string("name"), "set_states", "chance", "decision");
 			List<String> states = args.strings("states");
 			checkStates(session, node.getName(), states);
