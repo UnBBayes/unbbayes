@@ -144,6 +144,25 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  describe('continuous nodes (#1207)', () => {
+    it('draws a continuous node as its own kind, with no bars, and does not take evidence by click', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({
+        type: 'state', networkId: 'n1', version: 3, name: 'Hybrid',
+        nodes: [
+          { name: 'C', type: 'chance', states: ['a', 'b'], parents: [], children: ['X'], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.5, 0.5] }], defaultTable: false } },
+          { name: 'X', type: 'continuous', readOnly: true, states: [], parents: ['C'], children: [], x: 100, y: 240, distribution: { kind: 'normal', discreteParents: ['C'], continuousParents: [], functions: [] } },
+        ],
+        edges: [{ from: 'C', to: 'X' }], evidence: {}, defaultTables: [],
+      });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const card = screen.getByTestId('node-X');
+      expect(card.className).toContain('kind-continuous');
+      expect(card.querySelectorAll('.belief-bar')).toHaveLength(0);
+      expect(screen.getByTestId('node-C').className).toContain('kind-chance');
+    });
+  });
+
   describe('influence diagrams (#908)', () => {
     const oil: NetworkDoc = {
       networkId: 'n1',

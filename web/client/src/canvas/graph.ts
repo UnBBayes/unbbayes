@@ -69,8 +69,8 @@ export function toFlowNodes(
     const posterior = posteriors.get(node.name);
     const matches = posterior && posterior.states.length === node.states.length && posterior.states.every((s, i) => s === node.states[i]);
     const bars =
-      node.type === 'utility'
-        ? [] // its one state is a placeholder; the table holds the utilities
+      node.type === 'utility' || node.type === 'continuous'
+        ? [] // its one state is a placeholder; the table holds the utilities (a continuous node has no states, #1207)
         : node.type === 'decision'
           ? decisionBars(node.states, utilities?.get(node.name))
           : node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));

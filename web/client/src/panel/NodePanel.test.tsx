@@ -435,4 +435,51 @@ describe('NodePanel in the desktop layout', () => {
     expect(screen.getByLabelText('P(yes)')).toBeTruthy();
     expect(Array.from(screen.getAllByRole('row')[0].children).map((c) => c.textContent)).toEqual(['Rain', 'Probability']);
   });
+
+  describe('a continuous node (#1207)', () => {
+    const hybrid: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { name: 'C', type: 'chance', states: ['a', 'b'], parents: [], children: ['Y'], x: 0, y: 0, table: { rows: [{ given: {}, probabilities: [0.5, 0.5] }], defaultTable: false } },
+        { name: 'X', type: 'continuous', readOnly: true, states: [], parents: [], children: ['Y'], x: 100, y: 0, distribution: { kind: 'normal', discreteParents: [], continuousParents: [], functions: [{ given: {}, mean: 10, variance: 4, constants: [] }] } },
+        {
+          name: 'Y', type: 'continuous', readOnly: true, states: [], parents: ['C', 'X'], children: [], x: 100, y: 100,
+          distribution: {
+            kind: 'normal', discreteParents: ['C'], continuousParents: ['X'],
+            functions: [
+              { given: { C: 'a' }, mean: 1, variance: 2, constants: [0.5] },
+              { given: { C: 'b' }, mean: 3, variance: 4, constants: [0.25] },
+            ],
+          },
+        },
+      ],
+      edges: [],
+    };
+
+    function setup(doc: NetworkDoc, node: string) {
+      const { store, join } = connectedStore();
+      render(<NodePanel store={store} messages={en} node={node} />);
+      join(doc);
+    }
+
+    it('shows the distribution, one block per combination of discrete parents, and offers no states or table to edit', () => {
+      setup(hybrid, 'Y');
+      expect(screen.getByText('Continuous node')).toBeTruthy();
+      expect(screen.getByText('~ k1 * X + N(mean, variance)')).toBeTruthy();
+      const blocks = screen.getAllByTestId('distribution-function');
+      expect(blocks).toHaveLength(2);
+      expect(blocks[0].textContent).toContain('Given C = a');
+      expect(blocks[0].querySelector('.distribution-mean')!.textContent).toBe('1');
+      expect(blocks[0].querySelector('.distribution-constant')!.textContent).toBe('0.5');
+      expect(blocks[1].querySelector('.distribution-variance')!.textContent).toBe('4');
+      expect(screen.queryByRole('heading', { name: 'States' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /apply (table|states)|normalize/i })).toBeNull();
+    });
+
+    it('shows a node without parents as always N(mean, variance)', () => {
+      setup(hybrid, 'X');
+      expect(screen.getByText('Always')).toBeTruthy();
+      expect(screen.getByText('~ N(mean, variance)')).toBeTruthy();
+    });
+  });
 });
