@@ -8,7 +8,8 @@ export interface ConditionalRow {
   weights: number[];
 }
 
-export type Finding = string | { not: string } | { likelihood: number[] } | { conditional: ConditionalRow[] };
+/** A finding: a state, a ruled-out state, likelihood weights, soft evidence targets by Jeffrey's rule (#967), or a conditional likelihood (#966). */
+export type Finding = string | { not: string } | { likelihood: number[] } | { soft: number[] } | { conditional: ConditionalRow[] };
 
 /** One row of a chance node's table: the parents' states and one probability per state. */
 export interface TableRow {

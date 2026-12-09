@@ -129,6 +129,8 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditiona
           ? messages.findingRuledOut(finding.not)
           : 'conditional' in finding
             ? messages.findingConditional(Object.keys(finding.conditional[0]?.given ?? {}).join(', '))
+          : 'soft' in finding
+            ? messages.findingJeffrey(likelihoodText(finding) ?? '')
             : messages.findingSoft(likelihoodText(finding) ?? '');
   return (
     <section>

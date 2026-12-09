@@ -58,6 +58,7 @@
     { "name": "d_separated", "description": "Check whether two sets of nodes are d-separated given a third." },
     { "name": "evidence_impact", "description": "Explain why a probability changed: how much each finding moves a target state." },
     { "name": "expected_utilities", "description": "Compute the expected utility of each decision option." },
+    { "name": "evaluate", "description": "Evaluate how well evidence nodes identify a target: confusion matrix, PCC and the value of each node." },
     { "name": "check_network", "description": "List problems in a network (default tables, extreme probabilities, cut-off nodes, ...) with a fix for each." },
     { "name": "undo", "description": "Undo the last change to a network." },
     { "name": "redo", "description": "Redo the last undone change." },

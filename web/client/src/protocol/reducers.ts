@@ -126,7 +126,7 @@ function fits(finding: Finding, states: string[]): boolean {
   if ('conditional' in finding) {
     return finding.conditional.every((r) => r.weights.length === states.length);
   }
-  return finding.likelihood.length === states.length;
+  return ('soft' in finding ? finding.soft : finding.likelihood).length === states.length;
 }
 
 /**

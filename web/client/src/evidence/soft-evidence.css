@@ -45,7 +45,7 @@
   margin-left: auto;
 }
 
-/* conditional likelihood (#966) */
+/* likelihood weights or target probabilities (#967) */
 .soft-evidence-mode {
   display: flex;
   flex-wrap: wrap;
@@ -66,6 +66,7 @@
   gap: 6px;
 }
 
+/* conditional likelihood (#966) */
 .conditional-grid {
   max-height: 50vh;
   overflow: auto;

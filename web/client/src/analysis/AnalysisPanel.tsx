@@ -1,7 +1,7 @@
 // The analysis panel (issue #907): the desktop's analysis tools over the action layer's read-only
 // actions. Evidence impact explains why a probability moved (evidence_impact), Independence asks
 // whether nodes are d-separated (d_separated), and Check lists the network's problems
-// (check_network). Node names in the results find the node on the canvas, and the nodes a result
+// (check_network), and Evaluation is the desktop's Evaluate network (evaluate, #968). Node names in the results find the node on the canvas, and the nodes a result
 // is about are highlighted there. A result says so when the network changed after it was run.
 
 import { useEffect, useState } from 'react';
@@ -24,9 +24,10 @@ import {
   type Role,
   type SeparationResult,
 } from './analysis';
+import { chanceNodes, evaluationArgs, initialSetup, type EvaluationResult, type EvaluationSetup } from './evaluation';
 import './analysis.css';
 
-export type AnalysisTab = 'impact' | 'separation' | 'check';
+export type AnalysisTab = 'impact' | 'separation' | 'check' | 'evaluation';
 
 export interface AnalysisPanelProps {
   store: NetworkStore;
@@ -81,6 +82,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
     ['impact', messages.impactTab],
     ['separation', messages.separationTab],
     ['check', messages.checkTab],
+    ['evaluation', messages.evaluationTab],
   ];
   return (
     <aside className="analysis-panel" aria-label={messages.analysisLabel}>
@@ -98,6 +100,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
       <div role="tabpanel" aria-label={tabs.find(([id]) => id === tab)![1]} className="analysis-body">
         {tab === 'impact' && <ImpactTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'separation' && <SeparationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'evaluation' && <EvaluationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'check' && <CheckTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
       </div>
     </aside>
@@ -384,6 +387,205 @@ function CheckTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPro
             ))}
           </ul>
           {result.notListed > 0 && <p className="ub-hint">{messages.checkMore(result.notListed)}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function EvaluationTab({ store, doc, messages, enabled, onFind, onHighlight, node: asked }: TabProps) {
+  const [setup, setSetup] = useState<EvaluationSetup>(() => initialSetup(doc, asked));
+  const read = useRead<EvaluationResult>(store, doc);
+  const built = evaluationArgs(doc, setup);
+  const change = (next: Partial<EvaluationSetup>) => {
+    setSetup((s) => ({ ...s, ...next }));
+    read.clear();
+  };
+  const run = () => {
+    if ('args' in built) {
+      read.start('evaluate', built.args);
+    }
+  };
+  const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
+  useEffect(() => {
+    onHighlight(result ? [result.target, ...result.evidence.map((e) => e.node)] : []);
+  }, [result, onHighlight]);
+  const chance = chanceNodes(doc);
+  const others = doc.nodes.filter((n) => n.type === 'chance' && n.name !== setup.target);
+
+  return (
+    <>
+      <p className="ub-hint">{messages.evaluationHint}</p>
+      <form
+        className="evaluation-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run();
+        }}
+      >
+        <label className="panel-row">
+          <span>{messages.evaluationTarget}</span>
+          <select value={setup.target} onChange={(e) => change({ target: e.target.value, evidence: { ...setup.evidence, [e.target.value]: false }, conditions: { ...setup.conditions, [e.target.value]: '' } })}>
+            {chance.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <table className="analysis-table analysis-roles">
+          <thead>
+            <tr>
+              <th scope="col">{messages.nodeHeading}</th>
+              <th scope="col">{messages.evaluationEvidence}</th>
+              <th scope="col">{messages.evaluationCondition}</th>
+              <th scope="col">{messages.evaluationCost}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {others.map((n) => {
+              const isEvidence = !!setup.evidence[n.name];
+              return (
+                <tr key={n.name}>
+                  <th scope="row">{n.name}</th>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={messages.evaluationEvidenceOf(n.name)}
+                      checked={isEvidence}
+                      onChange={(e) => change({ evidence: { ...setup.evidence, [n.name]: e.target.checked } })}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      aria-label={messages.evaluationConditionOf(n.name)}
+                      value={isEvidence || setup.method === 'exact' ? '' : (setup.conditions[n.name] ?? '')}
+                      disabled={isEvidence || setup.method === 'exact'}
+                      onChange={(e) => change({ conditions: { ...setup.conditions, [n.name]: e.target.value } })}
+                    >
+                      <option value="">{messages.evaluationNoCondition}</option>
+                      {n.states.map((state) => (
+                        <option key={state} value={state}>
+                          {state}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      className="evaluation-cost"
+                      aria-label={messages.evaluationCostOf(n.name)}
+                      value={setup.costs[n.name] ?? ''}
+                      placeholder="0"
+                      disabled={!isEvidence}
+                      onChange={(e) => change({ costs: { ...setup.costs, [n.name]: e.target.value } })}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="panel-row evaluation-options">
+          <label>
+            <span>{messages.evaluationMethod}</span>
+            <select value={setup.method} onChange={(e) => change({ method: e.target.value as EvaluationSetup['method'] })}>
+              <option value="approximate">{messages.evaluationApproximate}</option>
+              <option value="exact">{messages.evaluationExact}</option>
+            </select>
+          </label>
+          {setup.method === 'approximate' && (
+            <>
+              <label>
+                <span>{messages.evaluationSampleSize}</span>
+                <input type="number" min={1} max={1000000} step={1} value={setup.sampleSize} onChange={(e) => change({ sampleSize: e.target.value })} />
+              </label>
+              <label>
+                <span>{messages.evaluationSeed}</span>
+                <input type="number" step={1} value={setup.seed} onChange={(e) => change({ seed: e.target.value })} />
+              </label>
+            </>
+          )}
+        </div>
+        <div className="panel-row">
+          <button type="submit" className="ub-button primary" disabled={!enabled || !('args' in built)}>
+            {messages.evaluationRun}
+          </button>
+          {'problem' in built && <span className="ub-hint">{messages.evaluationProblem(built.problem)}</span>}
+        </div>
+      </form>
+      <Status run={read.run} outdated={read.outdated} messages={messages} onRerun={run} />
+      {result && (
+        <div className="analysis-result">
+          <p className="analysis-headline">{messages.evaluationPcc(percent(result.pcc))}</p>
+          <p className="ub-hint">
+            {result.method === 'exact'
+              ? messages.evaluationExactNote
+              : result.standardError != null && messages.evaluationStandardError(percent(result.standardError))}
+          </p>
+          {result.unsampledStates && result.unsampledStates.length > 0 && (
+            <p role="alert" className="panel-problem">
+              {messages.evaluationUnsampled(result.unsampledStates.join(', '))}
+            </p>
+          )}
+          <table className="analysis-table evaluation-matrix">
+            <caption>
+              {messages.evaluationMatrix}
+              <span className="ub-hint"> {messages.evaluationMatrixHint}</span>
+            </caption>
+            <thead>
+              <tr>
+                <td />
+                {result.states.map((state) => (
+                  <th key={state} scope="col">
+                    {messages.evaluationTrue(state)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.confusionMatrix.map((row, i) => (
+                <tr key={i}>
+                  <th scope="row">{messages.evaluationPointsTo(result.states[i])}</th>
+                  {row.map((value, j) => (
+                    <td key={j} className={i === j ? 'evaluation-diagonal' : undefined}>
+                      {percent(value)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="analysis-table">
+            <caption>{messages.evaluationRanking}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{messages.nodeHeading}</th>
+                <th scope="col">{messages.evaluationPccWithout}</th>
+                <th scope="col">{messages.evaluationImprovement}</th>
+                <th scope="col">{messages.evaluationPccAlone}</th>
+                <th scope="col">{messages.evaluationCost}</th>
+                <th scope="col">{messages.evaluationCostRate}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.evidence.map((row) => (
+                <tr key={row.node}>
+                  <th scope="row">
+                    <NodeLink name={row.node} onFind={onFind} />
+                  </th>
+                  <td>{percent(row.marginalPcc)}</td>
+                  <td>{messages.percentagePoints(points(row.marginalImprovement))}</td>
+                  <td>{percent(row.individualPcc)}</td>
+                  <td>{row.cost}</td>
+                  <td>{Number(row.costRate.toPrecision(4))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </>

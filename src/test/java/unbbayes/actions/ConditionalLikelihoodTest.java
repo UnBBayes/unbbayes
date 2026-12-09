@@ -41,6 +41,24 @@ public class ConditionalLikelihoodTest extends ActionTestSupport {
 		assertEquals(positive / (yes + no), posterior(q, "Test")[0], EPS);
 	}
 
+	/**
+	 * A conditional likelihood and Jeffrey's soft evidence (#967) together: the soft finding is
+	 * worked out after the conditional one is in, so its node still lands on its target.
+	 */
+	@Test
+	public void worksWithJeffreySoftEvidence() {
+		buildDiseaseTest();
+		ok("add_node", "{'name': 'Age', 'states': ['old', 'young']}");
+		ok("add_edge", "{'from': 'Age', 'to': 'Disease'}");
+		ok("set_cpt", "{'node': 'Age', 'probabilities': [0.3, 0.7]}");
+		ok("set_evidence", "{'evidence': {'Test': {'conditional': ["
+				+ "{'given': {'Disease': 'yes'}, 'weights': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'no'}, 'weights': [0.3, 0.7]}]},"
+				+ "'Age': {'soft': [0.6, 0.4]}}}");
+		JSONObject q = ok("query", "{}");
+		assertEquals(0.6, posterior(q, "Age")[0], 1e-5);
+	}
+
 	/** The same numbers as the desktop's dialog: addLikeliHood with the given nodes, then propagate. */
 	@Test
 	public void matchesTheDesktop() throws Exception {

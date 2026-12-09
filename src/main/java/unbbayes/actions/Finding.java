@@ -18,7 +18,8 @@ import unbbayes.prs.id.UtilityNode;
 
 /**
  * One piece of evidence on one node (issue #486): a state that was observed, a state that
- * was ruled out, or a likelihood (soft, "virtual" evidence) with one weight per state.
+ * was ruled out, a likelihood ("virtual" evidence) with one weight per state, or soft evidence
+ * by Jeffrey's rule with the probability each state should end up with.
  * <p>
  * The JSON forms, the same as the MCP prototype's (#139):
  * <pre>
@@ -29,6 +30,8 @@ import unbbayes.prs.id.UtilityNode;
  * {"conditional": [            conditional likelihood (issue #966): weights per state for
  *   {"given": {"B": "b1"}, "weights": [0.9, 0.1]},   each combination of states of other
  *   {"given": {"B": "b2"}, "weights": [0.2, 0.8]}]}   nodes, as the desktop's dialog enters
+ * {"soft": [0.7, 0.3]}         soft evidence by Jeffrey's rule (issue #967): the probability
+ *                              each state should end up with, given the other findings
  * </pre>
  * A finding is kept by state name, not index, so it still means the same after the node's
  * states are reordered; {@link #check(Node)} tells whether it still fits the node.
@@ -41,8 +44,13 @@ public final class Finding {
 		STATE,
 		/** The node is not in {@link Finding#getState()}. */
 		NOT_STATE,
-		/** Soft evidence: {@link Finding#getLikelihood()}. */
+		/** Likelihood (virtual) evidence: {@link Finding#getLikelihood()}. */
 		LIKELIHOOD,
+		/**
+		 * Soft evidence by Jeffrey's rule, the desktop's "use soft evidence instead of likelihood
+		 * evidence" option: {@link Finding#getLikelihood()} holds the target probabilities.
+		 */
+		SOFT,
 		/**
 		 * Conditional likelihood: weights per state of the node for each combination of states
 		 * of {@link Finding#getGiven()}, the desktop's conditional likelihood evidence.
@@ -121,6 +129,14 @@ public final class Finding {
 		return new Finding(Kind.CONDITIONAL, null, null, names, renamed);
 	}
 
+	/**
+	 * Soft evidence by Jeffrey's rule: the probability each state should have once the other
+	 * findings are in, in the node's state order. Normalised when entered.
+	 */
+	public static Finding soft(double... probabilities) {
+		return new Finding(Kind.SOFT, null, probabilities.clone());
+	}
+
 	/** The kind of finding. */
 	public Kind getKind() {
 		return kind;
@@ -131,7 +147,7 @@ public final class Finding {
 		return state;
 	}
 
-	/** The weights of a likelihood (a copy); null otherwise. */
+	/** The weights of a likelihood, or the target probabilities of soft evidence (a copy); null otherwise. */
 	public double[] getLikelihood() {
 		return likelihood == null ? null : likelihood.clone();
 	}
@@ -158,19 +174,22 @@ public final class Finding {
 			if (object.length() == 1 && object.opt("conditional") instanceof JSONArray) {
 				return parseConditional(node, object.getJSONArray("conditional"));
 			}
-			if (object.length() == 1 && object.opt("likelihood") instanceof JSONArray) {
-				JSONArray array = object.getJSONArray("likelihood");
-				double[] weights = new double[array.length()];
-				for (int i = 0; i < weights.length; i++) {
-					weights[i] = Args.number(array.get(i), "the likelihood of " + node + "[" + i + "]");
+			for (String key : new String[] { "likelihood", "soft" }) {
+				if (object.length() == 1 && object.opt(key) instanceof JSONArray) {
+					JSONArray array = object.getJSONArray(key);
+					double[] values = new double[array.length()];
+					for (int i = 0; i < values.length; i++) {
+						values[i] = Args.number(array.get(i), "the " + key + " of " + node + "[" + i + "]");
+					}
+					return "soft".equals(key) ? soft(values) : likelihood(values);
 				}
-				return likelihood(weights);
 			}
 		}
 		throw new ActionException(ActionException.INVALID_EVIDENCE,
 				"the finding for " + node + " is not one of the accepted forms",
 				"Give a state name (\"yes\"), {\"not\": \"yes\"}, {\"likelihood\": [w1, w2, ...]} "
-						+ "with one weight per state, or {\"conditional\": [{\"given\": {\"B\": \"b1\"}, "
+						+ "with one weight per state, {\"soft\": [p1, p2, ...]} with the probability "
+						+ "each state should end up with, or {\"conditional\": [{\"given\": {\"B\": \"b1\"}, "
 						+ "\"weights\": [w1, w2, ...]}, ...]} with a row per combination of the given nodes' states.");
 	}
 
@@ -312,24 +331,25 @@ public final class Finding {
 				throw new ActionException(ActionException.INVALID_EVIDENCE,
 						"the conditional likelihood of " + node.getName() + " is all zeros");
 			}
-		} else if (kind == Kind.LIKELIHOOD) {
+		} else if (kind == Kind.LIKELIHOOD || kind == Kind.SOFT) {
+			String what = kind == Kind.SOFT ? "the soft evidence" : "the likelihood";
 			if (likelihood.length != node.getStatesSize()) {
 				throw new ActionException(ActionException.INVALID_EVIDENCE,
-						"the likelihood of " + node.getName() + " has " + likelihood.length
-								+ " weights; it needs " + node.getStatesSize(),
-						"Give one weight per state, in this order: " + NetworkSession.states(node) + ".");
+						what + " of " + node.getName() + " has " + likelihood.length
+								+ " values; it needs " + node.getStatesSize(),
+						"Give one value per state, in this order: " + NetworkSession.states(node) + ".");
 			}
 			boolean positive = false;
 			for (double weight : likelihood) {
-				if (weight < 0) {
+				if (weight < 0 || Double.isNaN(weight) || Double.isInfinite(weight)) {
 					throw new ActionException(ActionException.INVALID_EVIDENCE,
-							"the likelihood of " + node.getName() + " has a negative weight");
+							what + " of " + node.getName() + " has a negative or non-finite value");
 				}
 				positive |= weight > 0;
 			}
 			if (!positive) {
 				throw new ActionException(ActionException.INVALID_EVIDENCE,
-						"the likelihood of " + node.getName() + " is all zeros");
+						what + " of " + node.getName() + " is all zeros");
 			}
 		} else {
 			NetworkSession.stateIndex(node, state);
@@ -351,6 +371,8 @@ public final class Finding {
 			break;
 		case CONDITIONAL:
 			throw new IllegalStateException("a conditional likelihood is entered by NetworkSession, which knows the given nodes");
+		case SOFT:
+			throw new IllegalStateException("soft evidence is entered by NetworkSession, as a likelihood ratio");
 		default:
 			float[] weights = new float[likelihood.length];
 			for (int i = 0; i < weights.length; i++) {
@@ -360,7 +382,7 @@ public final class Finding {
 		}
 	}
 
-	/** The JSON form: a state name, {@code {"not": ...}} or {@code {"likelihood": [...]}}. */
+	/** The JSON form: a state name, {@code {"not": ...}}, {@code {"likelihood": [...]}} or {@code {"soft": [...]}}. */
 	public Object toJSON() {
 		switch (kind) {
 		case STATE:
@@ -373,6 +395,8 @@ public final class Finding {
 				array.put(new JSONObject().put("given", new JSONObject(row.given)).put("weights", new JSONArray(row.weights)));
 			}
 			return new JSONObject().put("conditional", array);
+		case SOFT:
+			return new JSONObject().put("soft", new JSONArray(likelihood));
 		default:
 			return new JSONObject().put("likelihood", new JSONArray(likelihood));
 		}
@@ -387,6 +411,8 @@ public final class Finding {
 			return "not " + state;
 		case CONDITIONAL:
 			return "conditional likelihood given " + given;
+		case SOFT:
+			return "soft " + java.util.Arrays.toString(likelihood);
 		default:
 			return "likelihood " + java.util.Arrays.toString(likelihood);
 		}
