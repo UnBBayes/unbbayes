@@ -109,9 +109,30 @@ Testing is better. These numbers already assume she will then make the best dril
 result, and they count the cost of the test. Without a test, the best she can do is drill blind (the *no* row);
 with it, she can skip the dry holes the test warns her about, which is worth more than the cost of the test.
 
-Read the first decision first. `Drill` and `Seismic` also show numbers now, but they come before the test is
-decided: UnBBayes counts both options of `Test` as equally likely and leaves out its cost
-([#627](https://github.com/UnBBayes/unbbayes/issues/627)). Enter the decision, then read the next one.
+Read the first decision first, and enter it before you read anything after it.
+
+### What the numbers show before a decision is entered
+
+Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided, and
+UnBBayes does not use any plan for `Test` there. It treats both options of `Test` as equally likely (as if she
+chose by tossing a coin) and, for `Drill`, leaves out the cost of the test. For example:
+
+- `Drill` shows 20 for *yes* and 0 for *no*. These are the numbers of "no test": the cost of the test (-10) is
+  missing. After `Test = yes` the same options are 10 and -10 (step 4).
+- `Seismic` shows closed 28.67 %, open 34.17 %, diffuse 37.17 %. That is the average of "tested" (24, 35 and
+  41 %) and "not tested" (one third each). It is neither the result of the best plan (testing: 24, 35, 41 %)
+  nor anything she could act on.
+
+The numbers are not wrong for what they compute, they just answer a question nobody asked. Only the first
+decision of the diagram has numbers that are final after Compile (`Test`: 22.5 and 20). So:
+
+- **Read a decision only after you have entered every decision and observation before it**, in the order of
+  the story: `Test`, then `Seismic`, then `Drill`. After that, every number is right (steps 4 and 5).
+- **Do not read the other nodes right after Compile** to choose a plan, and do not copy those numbers into a
+  report.
+- The editor does not mark these nodes as "not decided yet" today. Whether it should show the numbers of the
+  best plan instead, or hide them, is still open ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); this
+  page will change when it is decided.
 
 ## 4. Decide to test
 
@@ -167,7 +188,8 @@ UnBBayes solved the diagram.
 - [#626](https://github.com/UnBBayes/unbbayes/issues/626): in compiled mode, decision and utility nodes show
   only their names in the drawing; read the expected utilities in the evidence tree.
 - [#627](https://github.com/UnBBayes/unbbayes/issues/627): before a decision is entered, the nodes after it show
-  numbers that do not use it; enter the decisions and observations in order.
+  numbers that do not use it; enter the decisions and observations in order (see "What the numbers show before a
+  decision is entered" in step 3).
 - [#291](https://github.com/UnBBayes/unbbayes/issues/291): right-clicking a state of a decision node in the
   evidence tree shows an error. Double-click instead.
 
