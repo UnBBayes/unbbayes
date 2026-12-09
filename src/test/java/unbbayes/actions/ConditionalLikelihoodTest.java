@@ -155,4 +155,15 @@ public class ConditionalLikelihoodTest extends ActionTestSupport {
 		assertEquals(ActionException.INVALID_EVIDENCE, far.getError().getCode());
 		assertTrue(far.getError().getMessage(), far.getError().getMessage().contains("clique"));
 	}
+
+	/** After remove_edge the conditional finding is dropped at the next compile, with a note (#992). */
+	@Test
+	public void staleConditionalIsDroppedAtCompile() {
+		buildDiseaseTest();
+		ok("set_evidence", "{'evidence': " + FINDING + "}");
+		ok("remove_edge", "{'from': 'Disease', 'to': 'Test'}");
+		JSONObject q = ok("query", "{}");
+		assertTrue(q.toString(), q.getJSONArray("notes").getString(0).contains("Test"));
+		assertEquals(0, q.getJSONObject("evidence").length());
+	}
 }
