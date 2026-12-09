@@ -54,6 +54,7 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       return [
         { action: 'add_node', args: add },
         ...(node.explanation ? [{ action: 'set_explanation', args: explanationArgs(node) }] : []),
+        ...(node.color ? [{ action: 'set_node_color', args: { name: node.name, color: node.color } }] : []),
         ...node.parents.map((p) => ({ action: 'add_edge', args: { from: p, to: node.name } })),
         ...node.children.map((c) => ({ action: 'add_edge', args: { from: node.name, to: c } })),
       ];
@@ -69,6 +70,10 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
     case 'set_explanation': {
       const node = find(before, args.name);
       return node ? [{ action: 'set_explanation', args: explanationArgs(node) }] : null;
+    }
+    case 'set_node_color': {
+      const node = find(before, args.name);
+      return node ? [{ action: 'set_node_color', args: { name: node.name, color: node.color ?? null } }] : null;
     }
     case 'rename_node': {
       const node = find(before, args.name);
@@ -173,8 +178,8 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
   if (!structure) {
     return null;
   }
-  // a rename moves the tables and findings with the node, and a move or an explanation touches neither
-  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation';
+  // a rename moves the tables and findings with the node, and a move, an explanation or a colour touches neither
+  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation' || op.action === 'set_node_color';
   const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;

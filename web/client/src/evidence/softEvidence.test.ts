@@ -1,4 +1,4 @@
-import { likelihoodText, parseWeight, shares, softEvidenceOp, weightsOf, weightsProblem } from './softEvidence';
+import { likelihoodText, modeOf, parseWeight, shares, softEvidenceOp, softValues, weightsOf, weightsProblem } from './softEvidence';
 
 describe('soft evidence (#906)', () => {
   const states = ['yes', 'no', 'maybe'];
@@ -49,5 +49,17 @@ describe('soft evidence (#906)', () => {
     expect(likelihoodText({ likelihood: [1 / 3, 2 / 3] })).toBe('0.3333 : 0.6667');
     expect(likelihoodText('yes')).toBeNull();
     expect(likelihoodText(null)).toBeNull();
+  });
+});
+
+describe('soft evidence by Jeffrey\'s rule (#967)', () => {
+  it('reads and writes {soft}', () => {
+    expect(softEvidenceOp('Rain', ['0.7', '0.3'], 'soft')).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { soft: [0.7, 0.3] } } } });
+    expect(softValues({ soft: [1, 2] })).toEqual([1, 2]);
+    expect(softValues('yes')).toBeNull();
+    expect(likelihoodText({ soft: [0.7, 0.3] })).toBe('0.7 : 0.3');
+    expect(weightsOf(['a', 'b'], { soft: [0.7, 0.3] })).toEqual(['0.7', '0.3']);
+    expect(modeOf({ soft: [1, 1] })).toBe('soft');
+    expect(modeOf({ likelihood: [1, 1] })).toBe('likelihood');
   });
 });

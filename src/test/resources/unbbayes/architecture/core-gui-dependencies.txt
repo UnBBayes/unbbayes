@@ -47,6 +47,9 @@ unbbayes.prs.id.UtilityNode -> java.awt.Color
 unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.AbstractUndoableEdit
 unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.CannotRedoException
 unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.CannotUndoException
+unbbayes.prs.undo.NodeColorEdit -> javax.swing.undo.AbstractUndoableEdit
+unbbayes.prs.undo.NodeColorEdit -> javax.swing.undo.CannotRedoException
+unbbayes.prs.undo.NodeColorEdit -> javax.swing.undo.CannotUndoException
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.AbstractUndoableEdit
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.CannotRedoException
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.CannotUndoException
