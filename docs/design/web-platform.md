@@ -286,13 +286,15 @@ the op stream changes the network.
   McpServer refactor in `mcp/`, then phase 1 slice 7 (#851).
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
-- **Question:** which licence for `web/`, and who pays?
+- **Resolved (2026-12-09):** `web/` is LGPL-3.0, like the root `LICENSE.txt`. **Question:** who pays?
 - **Question: hosting is undecided** (Rommel approved the design for now, 2026-12-05). Options
   for a Spring Boot service plus PostgreSQL, with rough monthly costs that are estimates:
   one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);
   a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
   traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
-  One instance is enough for phase 1. Decide before the public deploy.
+  One instance is enough for phase 1. Decide before the public deploy. Before any public
+  deploy, `GET /api/networks` (#904) must list only the caller's networks (login, D10): today it
+  lists every network, which is fine only while the server is local.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,

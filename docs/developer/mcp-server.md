@@ -12,8 +12,12 @@ later.)
 
 ## 1. Get it
 
-**Download (no Maven).** Each release on the
-[releases page](https://github.com/UnBBayes/unbbayes/releases) has these zips (issue #739):
+**Download (no Maven).** Releases from `mcp-1.0.0` on have these zips on the
+[releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
+
+> **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
+> attached to a release yet (the first is planned with `mcp-1.0.0`). Until then, build from the
+> source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
 
 | File | For | Needs Java? |
 |---|---|---|
@@ -249,6 +253,31 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 
 How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).
 
+## Where the numbers come from
+
+When the model fills tables from several kinds of evidence (your data, published studies and its
+own judgement), it can record where each number came from, so you can see which rest on data,
+which on research and which on a guess:
+
+- `set_cpt` takes `source` (`data`, `literature`, `llm` or `user`), an optional `reference` (a
+  query, a citation or a URL) and an optional `range` (`[low, high]`), for the whole table or per
+  row.
+- `set_cpt_from_counts` builds a table from counts, such as the result of a SQL `GROUP BY` the
+  model ran through another connector: `counts: [{given, state, count}]`. With `prior_weight`, the
+  current table counts as that many pseudo-cases per row, so a handful of cases does not override a
+  sensible estimate. It records `source: data` and the counts behind each row, and lists the rows it
+  found no counts for.
+- `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
+  and `check_network` count the rows per source for each node.
+- `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
+  back. The `.net` file itself is unchanged.
+
+Try: "Build a network for click-through rate by device. Here are the counts by device and click:
+mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me
+where each number came from."
+
+The [action layer page](action-layer.md) has the details.
+
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
@@ -273,7 +302,11 @@ limits and protocol details.
   `Authorization: Bearer <token>`.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
-- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
+- **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
+  which applies to every tool call.
+- **`busy`.** An earlier call timed out and its inference is still running in the background; the
+  server refuses every call until it ends, because two inferences at once could corrupt each
+  other. Retry later, or restart the server.
 
 ## Making the downloads
 
@@ -305,7 +338,9 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts. Releases attach the zips by hand, from the Mac.
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+`extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
+them by hand, from the Mac.
 
 **MCP registry.** Not listed yet. For a server like this one the
 [MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`

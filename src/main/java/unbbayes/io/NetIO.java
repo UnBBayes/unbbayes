@@ -253,10 +253,22 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @param net
 	 * @param networkBuilder
 	 * @throws IOException
-	 * @throws LoadException
+	 * @throws LoadException if the file is truncated, damaged or not a NET file: a damaged file is
+	 * never reported as an unchecked exception (a missing token, a number that is not one, an unknown
+	 * node) and never hangs (issue #1034)
 	 * @see #getReaderBuilder()
 	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
+				throws IOException, LoadException {
+		try {
+			loadDeclarations(input, net, networkBuilder);
+		} catch (RuntimeException e) {
+			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		}
+	}
+
+	/** The loading proper: see {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)}. */
+	private void loadDeclarations(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
 		this.loadWarnings = new ArrayList<LoadWarning>();
@@ -611,7 +623,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String full = getDefaultNodeNamePrefix() + name;
 		for (int i = 0; i < full.length(); i++) {
 			char c = full.charAt(i);
-			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\') {
+			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')') {
 				return "\"" + escapeString(full) + "\"";
 			}
 		}
@@ -677,20 +689,56 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	* Reads and skips all tokens before next end of line token.
 	*
 	* @param tokenizer Stream tokenizer
-	* @throws IOException EOF not found
+	* @throws IOException if the stream cannot be read (a missing end of line at the end of the stream is not an error here)
 	*/
 	protected void readTillEOL(StreamTokenizer tokenizer) throws IOException {
-		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL) {
-		};
+		// Stop at the end of the stream too (#846): a file cut inside a comment line has no end of
+		// line, and TT_EOF repeats forever, so waiting for TT_EOL alone would hang. The caller then
+		// meets the same TT_EOF and reports the truncated file.
+		int type;
+		while ((type = tokenizer.nextToken()) != StreamTokenizer.TT_EOL && type != StreamTokenizer.TT_EOF) {
+		}
 		tokenizer.pushBack();
 	}
 
+	/**
+	 * Line breaks are written as '#' (as before #109). So that a literal '#' (#879) and a literal
+	 * backslash survive, they are written as "\\#" and "\\\\" at this level.
+	 * @see #unformatString(String)
+	 */
 	protected String formatString(String string) {
-		return string.replace('\n', '#');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\n') {
+				sb.append('#');
+			} else if (c == '#' || c == '\\') {
+				sb.append('\\').append(c);
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 
+	/**
+	 * Reverts {@link #formatString(String)}: '#' is a line break, "\\#" a '#' and "\\\\" a backslash.
+	 * A backslash followed by anything else is kept (files written before #879).
+	 */
 	protected String unformatString(String string) {
-		return string.replace('#', '\n');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\' && i + 1 < string.length()
+					&& (string.charAt(i + 1) == '#' || string.charAt(i + 1) == '\\')) {
+				sb.append(string.charAt(++i));
+			} else if (c == '#') {
+				sb.append('\n');
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 	
 	/**
@@ -929,7 +977,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			while (!st.sval.startsWith("{")) {
 				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 				if (auxNo2 == null || auxNode1 == null) {
-					throw new LoadException(ERROR_NET + " l." + st.lineno() + ": unknown node " + st.sval);
+					throw new LoadException(ERROR_NET + " l." + st.lineno() + resource.getString("unknownNode") + st.sval);
 				}
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {

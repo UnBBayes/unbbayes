@@ -15,6 +15,9 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
   actions with JSON in and out; the API behind the UnBBayes Assistant and the MCP server.
 - [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop, ChatGPT, claude.ai and
   other MCP clients ([em português](../pt/servidor-mcp.md)); its [design](mcp-server-design.md).
+- [Releasing the web editor](web-release.md): version numbers, changelog, artifacts and the release
+  checklist for `web/`.
+- [Assistant lessons](assistant-lessons.md): how lessons are written and checked, and how to add one.
 - [Assistant evaluation](assistant-evaluation.md): graded tasks that measure how well a model answers
   through the UnBBayes Assistant, and the latest results.
 - [Learning benchmark](learning-benchmark.md): structure learning measured on known networks against

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,6 +101,13 @@ public class NetworkService {
 	/** How many rejected ops each network remembers for resends. */
 	static final int REMEMBERED_REJECTIONS = 1000;
 
+	/**
+	 * Default for the most nodes a network may have here, {@code unbbayes.web.max-nodes}: above the
+	 * action layer's own default (200, kept small for the assistant), so the desktop's larger
+	 * networks open in the web too (#960).
+	 */
+	public static final int DEFAULT_MAX_NODES = 1000;
+
 	private final OpLog oplog;
 	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
 	private final SnapshotStore snapshots;
@@ -108,6 +116,7 @@ public class NetworkService {
 	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
 	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
 	private final int queueCapacity;
+	private final int maxNodes;
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
@@ -161,16 +170,36 @@ public class NetworkService {
 	}
 
 	/**
+	 * A service with the default node limit, {@link #DEFAULT_MAX_NODES}.
+	 *
 	 * @param log           where accepted ops go
 	 * @param snapshots     where snapshots go
 	 * @param coreSetup     taken so the static buffers are off before any network runs
 	 * @param queueCapacity how many ops may wait for each network before it answers busy
 	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
 	 */
+	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup, int queueCapacity,
+			int snapshotEvery) {
+		this(log, snapshots, coreSetup, queueCapacity, snapshotEvery, DEFAULT_MAX_NODES);
+	}
+
+	/**
+	 * @param log           where accepted ops go
+	 * @param snapshots     where snapshots go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
+	 * @param maxNodes      the most nodes a network may have (imported, built or opened)
+	 */
 	@Autowired
 	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup,
 			@Value("${unbbayes.web.queue-capacity:64}") int queueCapacity,
-			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery) {
+			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery,
+			@Value("${unbbayes.web.max-nodes:" + DEFAULT_MAX_NODES + "}") int maxNodes) {
+		if (maxNodes < 1) {
+			throw new IllegalArgumentException("maxNodes must be at least 1");
+		}
+		this.maxNodes = maxNodes;
 		if (queueCapacity < 1) {
 			throw new IllegalArgumentException("queueCapacity must be at least 1");
 		}
@@ -249,13 +278,13 @@ public class NetworkService {
 	 * result's data is describe_network's, plus the reader's {@code warnings}.
 	 *
 	 * @param author   who imports it; anonymous when null
-	 * @param fileName the client's file name: .net (Hugin), .dne (Netica) or .xml (XMLBIF)
+	 * @param fileName the client's file name: .net (Hugin), .net.gz, .dne (Netica) or .xml (XMLBIF)
 	 * @param content  the file's bytes
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content) {
 		NetworkFiles.Loaded loaded;
 		try {
-			loaded = NetworkFiles.read(fileName, content, new NetworkSession().getMaxNodes());
+			loaded = NetworkFiles.read(fileName, content, maxNodes);
 		} catch (ActionException e) {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
@@ -317,6 +346,49 @@ public class NetworkService {
 				return OpResult.rejected(net.id, net.version, null, e.getCode(), e.getMessage(), e.getHint());
 			}
 		});
+	}
+
+	/**
+	 * A network as the home page lists it (#904).
+	 *
+	 * @param id         the network's id
+	 * @param name       its name, from the op that started it (new_network or an import)
+	 * @param version    its latest version: how many edits it has had
+	 * @param created    when it was created
+	 * @param lastChange when it last changed
+	 */
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	}
+
+	/**
+	 * The networks, the most recently changed first, at most {@code limit}. Read from the log
+	 * alone, so no network is opened. Every network is listed while there is no login (D10).
+	 */
+	public List<Listed> list(int limit) {
+		List<Listed> listed = new ArrayList<>();
+		for (OpLog.Entry e : oplog.list(limit)) {
+			listed.add(new Listed(e.networkId(), nameOf(e.first()), e.version(), e.created(), e.lastChange()));
+		}
+		return listed;
+	}
+
+	/** The name a network's first op gave it; null if it has none. */
+	static String nameOf(OpRecord first) {
+		if (first == null) {
+			return null;
+		}
+		try {
+			if (IMPORT.equals(first.action()) && first.result() != null) {
+				JSONObject data = new JSONObject(first.result()).optJSONObject("data");
+				return data == null ? null : data.optString("name", null);
+			}
+			if (first.args() != null) {
+				return new JSONObject(first.args()).optString("name", null);
+			}
+		} catch (RuntimeException e) {
+			log.debug("network {}: no name in its first op", first.networkId(), e);
+		}
+		return null;
 	}
 
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
@@ -495,6 +567,7 @@ public class NetworkService {
 	/** A session on {@code network} (null for none), with no file and no file access. */
 	private NetworkSession newSession(ProbabilisticNetwork network) {
 		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
+		session.setMaxNodes(maxNodes);
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);

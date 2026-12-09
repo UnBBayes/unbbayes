@@ -55,14 +55,21 @@ public class McpServer {
 			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
 			+ " open_network, or build one: create_network builds a whole network in one call (or step by step:"
 			+ " new_network, add_node, add_edge, set_cpt). Ask the user for numbers you do not have; never invent"
-			+ " them. Then run check_network and query with evidence. describe_network shows what is there;"
+			+ " them. Say where each table's numbers come from with set_cpt's source (data, literature, llm, user),"
+			+ " reference and range; set_cpt_from_counts takes counts such as a SQL GROUP BY. Then run"
+			+ " check_network and query with evidence. describe_network shows what is there;"
 			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
 			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 
-	private final McpTools tools;
+	private final ToolBackend tools;
 	private final ServerConfig config;
 
-	public McpServer(McpTools tools, ServerConfig config) {
+	/**
+	 * @param tools  the tool backend: {@link McpTools} for stdio and HTTP, or another one, such as
+	 *               the web server's (#890)
+	 * @param config the server's limits and allowed folders
+	 */
+	public McpServer(ToolBackend tools, ServerConfig config) {
 		this.tools = tools;
 		this.config = config;
 	}
@@ -96,8 +103,14 @@ public class McpServer {
 		}
 	}
 
-	/** @return the response (a JSONObject, or a JSONArray for a batch), or null if there is none */
-	Object handleLine(String line) {
+	/**
+	 * Handles one JSON-RPC message (or batch) given as text, the entry point for any transport,
+	 * such as a web controller passing a request body. Never throws: bad input gets an error response.
+	 *
+	 * @param line the message, one JSON text
+	 * @return the response (a JSONObject, or a JSONArray for a batch), or null if there is none
+	 */
+	public Object handleLine(String line) {
 		Object message;
 		try {
 			message = new JSONTokener(line).nextValue();

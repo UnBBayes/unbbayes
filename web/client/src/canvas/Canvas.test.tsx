@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { messagesFor } from '../i18n';
 import { NetworkStore } from '../protocol/store';
@@ -46,6 +47,8 @@ describe('Canvas', () => {
   let store: NetworkStore;
 
   beforeEach(() => {
+    // these tests click the cards; the evidence panel, which repeats the states, has its own below
+    localStorage.setItem('unbbayes.leftPanel', 'closed');
     let ids = 0;
     store = new NetworkStore({
       networkId: 'n1',
@@ -96,6 +99,226 @@ describe('Canvas', () => {
     expect(screen.getByTestId('node-Node1')).toBeTruthy();
   });
 
+  it('places a node with the chance tool on one click, then goes back to select (#898)', () => {
+    const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const pane = container.querySelector('.react-flow__pane')!;
+
+    fireEvent.click(pane, { clientX: 300, clientY: 200 });
+    expect(socket.ops()).toHaveLength(0);
+
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+    fireEvent.click(chance);
+    expect(chance.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(pane, { clientX: 300, clientY: 200 });
+    expect(socket.ops()[0]).toMatchObject({ action: 'add_node', args: { name: 'Node1' } });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Select (V)' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('picks the chance tool with N and drops it with Escape, but not while typing', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps the chance tool off without a network or a connection', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+
+    join();
+    act(() => store.close());
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+    expect(socket.ops()).toHaveLength(0);
+  });
+
+  describe('continuous nodes (#1207)', () => {
+    it('draws a continuous node as its own kind, with no bars, and does not take evidence by click', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({
+        type: 'state', networkId: 'n1', version: 3, name: 'Hybrid',
+        nodes: [
+          { name: 'C', type: 'chance', states: ['a', 'b'], parents: [], children: ['X'], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.5, 0.5] }], defaultTable: false } },
+          { name: 'X', type: 'continuous', readOnly: true, states: [], parents: ['C'], children: [], x: 100, y: 240, distribution: { kind: 'normal', discreteParents: ['C'], continuousParents: [], functions: [] } },
+        ],
+        edges: [{ from: 'C', to: 'X' }], evidence: {}, defaultTables: [],
+      });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const card = screen.getByTestId('node-X');
+      expect(card.className).toContain('kind-continuous');
+      expect(card.querySelectorAll('.belief-bar')).toHaveLength(0);
+      expect(screen.getByTestId('node-C').className).toContain('kind-chance');
+    });
+  });
+
+  describe('influence diagrams (#908)', () => {
+    const oil: NetworkDoc = {
+      networkId: 'n1',
+      version: 3,
+      name: 'Oil',
+      nodes: [
+        { name: 'Oil', type: 'chance', states: ['dry', 'wet'], parents: [], children: ['Pay'], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.6, 0.4] }], defaultTable: false } },
+        { name: 'Drill', type: 'decision', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 300, y: 80 },
+        {
+          name: 'Pay', type: 'utility', states: ['Utility'], parents: ['Drill', 'Oil'], children: [], x: 200, y: 240,
+          table: { rows: [{ given: { Drill: 'yes', Oil: 'dry' }, probabilities: [-70] }, { given: { Drill: 'yes', Oil: 'wet' }, probabilities: [150] }, { given: { Drill: 'no', Oil: 'dry' }, probabilities: [0] }, { given: { Drill: 'no', Oil: 'wet' }, probabilities: [0] }], defaultTable: false },
+        },
+      ],
+      edges: [{ from: 'Oil', to: 'Pay' }, { from: 'Drill', to: 'Pay' }],
+      evidence: {},
+      defaultTables: [],
+    };
+
+    function joinOil() {
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    }
+
+    it('places decision and utility nodes from the rail and with D and U', () => {
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const pane = container.querySelector('.react-flow__pane')!;
+      fireEvent.click(screen.getByRole('button', { name: /^Decision node/ }));
+      fireEvent.click(pane, { clientX: 300, clientY: 200 });
+      const adds = () => socket.ops().filter((o) => o.action === 'add_node');
+      expect(adds().at(-1)).toMatchObject({ action: 'add_node', args: { name: 'Decision1', type: 'decision', states: ['yes', 'no'] } });
+      fireEvent.keyDown(window, { key: 'u' });
+      expect(screen.getByRole('button', { name: /^Utility node/ }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(pane, { clientX: 300, clientY: 300 });
+      const added = adds().at(-1)!;
+      expect(added).toMatchObject({ action: 'add_node', args: { name: 'Utility1', type: 'utility' } });
+      expect(added.args).not.toHaveProperty('states');
+      fireEvent.keyDown(window, { key: 'd' });
+      expect(screen.getByRole('button', { name: /^Decision node/ }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows each option\'s expected utility on the decision card, the best one marked, and no bars on a utility card', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      expect(read).toBeTruthy();
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [18, 0], best: 'yes', fixedByEvidence: false }] } } }),
+      );
+      const drill = screen.getByTestId('node-Drill');
+      const rows = drill.querySelectorAll('.belief-bar');
+      expect(rows[0].className).toContain('best');
+      expect(rows[0].querySelector('.belief-value')!.textContent).toBe('18');
+      expect(rows[1].querySelector('.belief-value')!.textContent).toBe('0');
+      expect(rows[1].className).not.toContain('best');
+      expect(screen.getByTestId('node-Pay').querySelector('.belief-bars')).toBeNull();
+      // nothing leaves a utility node
+      expect(screen.getByTestId('node-Pay').querySelector('.react-flow__handle.source')).toBeNull();
+    });
+
+    it('shows the expected utilities in the evidence panel too, not as percentages', async () => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [18.25, -4], best: 'yes', fixedByEvidence: false }] } } }),
+      );
+      const panel = within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+      expect(panel.getByLabelText('Observe Drill = yes').textContent).toContain('18.25');
+      expect(panel.getByLabelText('Observe Drill = no').textContent).toContain('-4');
+      expect(panel.getByLabelText('Observe Drill = no').textContent).not.toContain('%');
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it('says why there are no expected utilities when the read fails', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () => socket.answer('rejected', read, 3, { error: { code: 'unsupported_node', message: 'no utility node' } }));
+      expect(screen.getByText('No expected utilities yet: no utility node')).toBeTruthy();
+    });
+
+    it('edits a utility table: one number per row, negative values fine', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      fireEvent.click(screen.getByTestId('node-Pay').querySelector('.belief-title')!);
+      const panel = within(screen.getByRole('complementary', { name: 'Node Pay' }));
+      expect(panel.getByRole('heading', { name: 'Utility table' })).toBeTruthy();
+      expect(panel.queryByRole('heading', { name: 'States' })).toBeNull();
+      const cell = panel.getByLabelText('Utility, row 2');
+      fireEvent.change(cell, { target: { value: 'x' } });
+      expect(panel.getByText('Each utility must be a number (negative values are fine).')).toBeTruthy();
+      expect((panel.getByRole('button', { name: 'Apply table' }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(cell, { target: { value: '-12,5' } });
+      fireEvent.click(panel.getByRole('button', { name: 'Apply table' }));
+      expect(socket.ops().filter((o) => o.action === 'set_cpt').at(-1)).toEqual(
+        expect.objectContaining({
+          action: 'set_cpt',
+          args: {
+            node: 'Pay',
+            rows: [
+              { given: { Drill: 'yes', Oil: 'dry' }, probabilities: [-70] },
+              { given: { Drill: 'yes', Oil: 'wet' }, probabilities: [-12.5] },
+              { given: { Drill: 'no', Oil: 'dry' }, probabilities: [0] },
+              { given: { Drill: 'no', Oil: 'wet' }, probabilities: [0] },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('shows a decision\'s options and says it has no table', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      expect(screen.getByTestId('node-Drill').querySelector('.react-flow__handle.source')).not.toBeNull();
+      fireEvent.click(screen.getByTestId('node-Drill').querySelector('.belief-title')!);
+      const panel = within(screen.getByRole('complementary', { name: 'Node Drill' }));
+      expect(panel.getByRole('heading', { name: 'Options' })).toBeTruthy();
+      expect(panel.getByText(/A decision has no table/)).toBeTruthy();
+    });
+  });
+
+  it('lays the network out as one step with the Auto layout button and L (#903)', async () => {
+    const layouter = vi.fn(async (nodes: { name: string }[], _edges: unknown) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 500 }])));
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    const button = screen.getByRole('button', { name: 'Auto layout (L)' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    join();
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(button);
+    await waitFor(() => expect(socket.ops()).toHaveLength(1));
+    const [op] = socket.ops();
+    expect(op.action).toBe('batch');
+    expect(op.args).toMatchObject({ name: 'Auto layout' });
+    const moves = (op.args as { actions: { action: string; args: { name: string; y: number } }[] }).actions;
+    expect(moves.length).toBeGreaterThan(0);
+    expect(moves.every((m) => m.action === 'move_node' && m.args.y === 500)).toBe(true);
+    expect(layouter.mock.calls[0][1]).toEqual(garden.edges);
+
+    fireEvent.keyDown(window, { key: 'l' });
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
+  });
+
+  it('says why when the layout fails', async () => {
+    const layouter = vi.fn(async () => {
+      throw new Error('ELK broke');
+    });
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    join();
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The layout failed: ELK broke');
+    expect(socket.ops()).toHaveLength(0);
+  });
+
   it('names and fills new nodes in Portuguese', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('pt')} />);
     join();
@@ -112,6 +335,42 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  it('undoes and redoes with the top bar buttons and with Ctrl+Z / Ctrl+Y, and says when it can not', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    const redo = screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    expect(redo.disabled).toBe(true);
+
+    // each op is answered before the next undo or redo, which waits for it (#941 review)
+    const last = () => socket.answer('accepted', socket.ops()[socket.ops().length - 1], 3 + socket.ops().length);
+    act(() => void store.edit('move_node', { name: 'Rain', x: 5, y: 6 }));
+    expect(undo.disabled).toBe(true); // not answered yet
+    last();
+    expect(undo.disabled).toBe(false);
+    fireEvent.click(undo);
+    expect(socket.ops()[1]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } }));
+    last();
+    expect(redo.disabled).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    expect(socket.ops()[2]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } }));
+    last();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(socket.ops()).toHaveLength(4);
+    last();
+    fireEvent.keyDown(window, { key: 'Z', metaKey: true, shiftKey: true });
+    expect(socket.ops()).toHaveLength(5);
+    last();
+
+    // someone else moves Rain: undoing our move would overwrite theirs
+    socket.push({ type: 'op', networkId: 'n1', version: 9, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 7, y: 7 } });
+    fireEvent.click(undo);
+    expect(socket.ops()).toHaveLength(5);
+    expect(screen.getByRole('alert').textContent).toContain('Rain was changed by someone else');
+  });
+
   it('opens the panel of the one selected node, and keeps it open across a rename', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
@@ -121,7 +380,7 @@ describe('Canvas', () => {
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Storm' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(socket.ops()).toEqual([expect.objectContaining({ action: 'rename_node', args: { name: 'Rain', new_name: 'Storm' } })]);
     expect(screen.getByRole('complementary', { name: 'Node Storm' })).toBeTruthy();
   });
@@ -147,6 +406,22 @@ describe('Canvas', () => {
       globalThis.ResizeObserver = NoResize as unknown as typeof ResizeObserver;
       Object.defineProperty(HTMLElement.prototype, 'offsetHeight', sizes.pop()!);
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', sizes.pop()!);
+    });
+
+    it('aligns the selection by its edges as one step (#964)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const arrange = screen.getByRole('button', { name: 'Arrange' }) as HTMLButtonElement;
+      expect(arrange.disabled).toBe(true);
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      expect(arrange.disabled).toBe(false);
+      fireEvent.keyDown(arrange, { key: 'Enter' });
+      // two nodes: aligning works, distributing needs three
+      expect(screen.getByRole('menuitem', { name: 'Distribute horizontally' }).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Align top' }));
+      // Rain's top edge is 80 - 40 = 40, so WetGrass's centre moves up to 80; Rain stays
+      expect(socket.ops()).toHaveLength(1);
+      expect(socket.ops()[0]).toMatchObject({ action: 'move_node', args: { name: 'WetGrass', x: 100, y: 80 } });
     });
 
     it("places a node by its centre, as the core stores it", () => {
@@ -217,6 +492,414 @@ describe('Canvas', () => {
     socket.push({ type: 'accepted', networkId: 'n1', version, clientOpId: op.clientOpId, logged: true, duplicate: false });
   }
 
+  it('rules a state out with Alt-click on a card, and clears it with another', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByLabelText('Observe WetGrass = wet'), { altKey: true });
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { not: 'wet' } } } });
+    const ruled = screen.getByLabelText('WetGrass = wet is ruled out. Click to observe it instead.');
+    expect(ruled.title).toContain('Alt-click');
+    fireEvent.click(ruled, { altKey: true });
+    expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
+  });
+
+  it('enters a conditional likelihood from the inspector (#966)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-WetGrass').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node WetGrass' }));
+    fireEvent.click(inspector.getByRole('button', { name: 'Conditional likelihood…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Conditional likelihood: WetGrass' }));
+    fireEvent.change(dialog.getByLabelText('Weight of WetGrass = dry given Rain = yes'), { target: { value: '3' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(socket.ops()[0]).toMatchObject({
+      action: 'set_evidence',
+      args: { evidence: { WetGrass: { conditional: [{ given: { Rain: 'yes' }, weights: [1, 3] }, { given: { Rain: 'no' }, weights: [1, 1] }] } } },
+    });
+    expect(inspector.getByText('Conditional likelihood given Rain')).toBeTruthy();
+  });
+
+  it('colours a node from the inspector and puts the default back (#964)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    const picker = inspector.getByLabelText('Node color') as HTMLInputElement;
+    expect(picker.value).toBe('#ffff00');
+    expect((inspector.getByRole('button', { name: 'Default color' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(picker, { target: { value: '#336699' } });
+    fireEvent.click(inspector.getByRole('button', { name: 'Apply color' }));
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_node_color', args: { name: 'Rain', color: '#336699' } });
+    const card = screen.getByTestId('node-Rain');
+    expect(card.classList.contains('coloured')).toBe(true);
+    expect(card.style.getPropertyValue('--ub-node-color')).toBe('#336699');
+
+    fireEvent.click(inspector.getByRole('button', { name: 'Default color' }));
+    expect(socket.ops()[1]).toMatchObject({ action: 'set_node_color', args: { name: 'Rain', color: null } });
+    expect(screen.getByTestId('node-Rain').classList.contains('coloured')).toBe(false);
+  });
+
+  it('enters soft evidence from the inspector and reopens it from the card badge (#906)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    expect(inspector.getByText('No evidence on this node.')).toBeTruthy();
+    fireEvent.click(inspector.getByRole('button', { name: 'Soft evidence…' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
+    fireEvent.change(dialog.getByLabelText('Weight of Rain = yes'), { target: { value: '0.8' } });
+    fireEvent.change(dialog.getByLabelText('Weight of Rain = no'), { target: { value: '0.2' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: { likelihood: [0.8, 0.2] } } } });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // shown at once: on the card as a badge with the ratios, and in the inspector
+    expect(inspector.getByText('Soft evidence (0.8 : 0.2)')).toBeTruthy();
+    const badge = within(screen.getByTestId('node-Rain')).getByLabelText('Soft evidence on Rain…');
+    expect(badge.textContent).toBe('soft evidence');
+    expect(badge.title).toContain('0.8 : 0.2');
+    fireEvent.click(badge);
+    const again = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
+    expect((again.getByLabelText('Weight of Rain = yes') as HTMLInputElement).value).toBe('0.8');
+    fireEvent.click(again.getByRole('button', { name: 'Clear' }));
+    expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+    expect(inspector.getByText('No evidence on this node.')).toBeTruthy();
+  });
+
+  it('offers no soft evidence while disconnected (#906)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    act(() => store.close());
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    expect((inspector.getByRole('button', { name: 'Soft evidence…' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('opens the analysis panel from the rail in place of the inspector, and rings the nodes a result is about (#907)', async () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the analysis panel' }));
+    expect(screen.queryByRole('complementary', { name: 'Node Rain' })).toBeNull();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+
+    fireEvent.click(panel.getByRole('tab', { name: 'Check' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Check network' }));
+    const op = socket.sent.filter((m) => m.action === 'check_network').at(-1)!;
+    await act(async () =>
+      socket.answer('accepted', op, 3, { logged: false, result: { ok: true, action: 'check_network', data: { count: 1, compiles: true, notListed: 0, problems: [{ node: 'WetGrass', kind: 'default_table', problem: 'p', fix: 'f' }] } } }),
+    );
+    expect(screen.getByTestId('node-WetGrass').className).toContain('highlighted');
+    expect(screen.getByTestId('node-Rain').className).not.toContain('highlighted');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the analysis panel', pressed: true }));
+    expect(screen.getByTestId('node-WetGrass').className).not.toContain('highlighted');
+    expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+  });
+
+  describe('command palette and shortcuts (#905)', () => {
+    it('opens with Ctrl+K, finds a node and asks for its evidence impact', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      const input = screen.getByRole('combobox', { name: 'Command palette' });
+      fireEvent.change(input, { target: { value: 'rain impact' } });
+      fireEvent.click(screen.getByRole('option', { name: /Evidence impact on it/ }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+      expect((panel.getByLabelText('Target') as HTMLSelectElement).value).toBe('Rain');
+      expect(socket.sent.filter((m) => m.action === 'evidence_impact').at(-1)).toMatchObject({ args: { target: 'Rain', state: 'yes' } });
+    });
+
+    it('goes to a node from the palette, which opens its inspector', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByRole('button', { name: /^Find/ }));
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'wetgrass' } });
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+      expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
+    });
+
+    it('prints a node table from the palette, alone on the page (#958)', async () => {
+      let printed = '';
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {
+        printed = document.querySelector('.ub-print-root')?.textContent ?? '';
+      });
+      const rows = [
+        { given: { Rain: 'yes' }, probabilities: [0.9, 0.1] },
+        { given: { Rain: 'no' }, probabilities: [0.2, 0.8] },
+      ];
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden, nodes: garden.nodes.map((n) => (n.name === 'WetGrass' ? { ...n, table: { rows, defaultTable: false } } : n)) });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'wetgrass print' } });
+      fireEvent.click(screen.getByRole('option', { name: /Print table/ }));
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      expect(printed).toContain('WetGrass');
+      expect(printed).toContain('0.9000');
+      window.dispatchEvent(new Event('afterprint'));
+      expect(document.querySelector('.ub-print-root')).toBeNull();
+      print.mockRestore();
+    });
+
+    it('clears evidence with Ctrl+R, selects all with Ctrl+A and lists the shortcuts with ?', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+      fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
+      expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: {} });
+
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      expect(screen.getByTestId('node-Rain').className).toContain('selected');
+      expect(screen.getByTestId('node-WetGrass').className).toContain('selected');
+
+      fireEvent.keyDown(window, { key: '?' });
+      const dialog = within(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }));
+      expect(dialog.getByText('Find a node (the command palette)')).toBeTruthy();
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('leaves Ctrl+R and Ctrl+A to a field being typed in', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'a', ctrlKey: true });
+      expect(screen.getByTestId('node-WetGrass').className).not.toContain('selected');
+    });
+  });
+
+  describe('copy, cut and paste (#909)', () => {
+    /** A clipboard event with its own data, as the browser gives one. */
+    function clipboardEvent(type: 'copy' | 'cut' | 'paste', text = '') {
+      const store: Record<string, string> = { 'text/plain': text };
+      const event = new Event(type, { bubbles: true, cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', {
+        value: { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? '' },
+      });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+      return { event, text: () => store['text/plain'] };
+    }
+
+    it('copies the selected nodes with the arcs between them and pastes them as one batch, selected', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      const copy = clipboardEvent('copy');
+      expect(copy.event.defaultPrevented).toBe(true);
+      expect(JSON.parse(copy.text())).toMatchObject({ kind: 'unbbayes/nodes', edges: [{ from: 'Rain', to: 'WetGrass' }] });
+
+      const paste = clipboardEvent('paste', copy.text());
+      expect(paste.event.defaultPrevented).toBe(true);
+      const op = socket.ops().at(-1)!;
+      expect(op).toMatchObject({ action: 'batch', args: { name: 'Paste' } });
+      const actions = (op.args as { actions: { action: string; args: Record<string, unknown> }[] }).actions;
+      expect(actions.map((a) => a.action)).toEqual(['add_node', 'add_node', 'add_edge']);
+      expect(actions[0].args).toMatchObject({ name: 'Rain_copy', x: 140, y: 120 });
+      expect(actions[2].args).toEqual({ from: 'Rain_copy', to: 'WetGrass_copy' });
+
+      // the copies show at once, selected, and the originals are not
+      expect(screen.getByTestId('node-Rain_copy').className).toContain('selected');
+      expect(screen.getByTestId('node-WetGrass_copy').className).toContain('selected');
+      expect(screen.getByTestId('node-Rain').className).not.toContain('selected');
+    });
+
+    it('cuts as one delete step, and ignores clipboard text that is not nodes', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      clipboardEvent('cut');
+      expect(socket.ops().at(-1)).toMatchObject({ action: 'remove_node', args: { name: 'Rain' } });
+      const sent = socket.ops().length;
+      expect(clipboardEvent('paste', 'hello').event.defaultPrevented).toBe(false);
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('refuses a paste too large to send, with a notice, and sends nothing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const sent = socket.ops().length;
+      // small enough to read, too large to send: a huge table
+      const probabilities = Array.from({ length: 90_000 }, () => 0.0123456789);
+      const nodes = [{ name: 'Big', states: ['a'], x: 0, y: 0, rows: [{ given: {}, probabilities }] }];
+      const text = JSON.stringify({ kind: 'unbbayes/nodes', nodes, edges: [] });
+      expect(text.length).toBeLessThan(2_000_000);
+      expect(clipboardEvent('paste', text).event.defaultPrevented).toBe(true);
+      expect(socket.ops()).toHaveLength(sent);
+      expect(screen.getByText(messagesFor('en').pasteTooLarge)).toBeTruthy();
+
+      // and a clip too long to read at all says the same
+      const huge = JSON.stringify({ kind: 'unbbayes/nodes', nodes: [{ name: 'A', states: ['a'], x: 0, y: 0, description: 'x'.repeat(2_000_000) }], edges: [] });
+      expect(clipboardEvent('paste', huge).event.defaultPrevented).toBe(true);
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('ignores a malformed clip without throwing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const sent = socket.ops().length;
+      for (const text of ['{"kind":"unbbayes/nodes","nodes":[{"name":"A","states":["a"],"x":0,"y":0,"rows":5}],"edges":[]}', '{"kind":"unbbayes/nodes","nodes":[],"edges":[null]}']) {
+        expect(() => clipboardEvent('paste', text)).not.toThrow();
+      }
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('copies selected page text as text, not as nodes', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      const text = document.createElement('p');
+      text.textContent = 'some text';
+      document.body.appendChild(text);
+      window.getSelection()!.selectAllChildren(text);
+      try {
+        expect(clipboardEvent('copy').event.defaultPrevented).toBe(false);
+      } finally {
+        window.getSelection()!.removeAllRanges();
+        text.remove();
+      }
+    });
+
+    it('leaves copy and paste to a field being typed in', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      const field = screen.getByLabelText('Name');
+      const event = new Event('copy', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { setData: () => {}, getData: () => '' } });
+      act(() => {
+        field.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('evidence panel (#900)', () => {
+    beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
+    afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
+    const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+
+    it('lists every node with its beliefs; click observes, Alt-click rules out, Clear all clears', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      expect(panel().getByText('No evidence')).toBeTruthy();
+      expect((panel().getByRole('button', { name: 'Clear all' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(panel().getByLabelText('Observe Rain = no').textContent).toContain('80.0%');
+
+      fireEvent.click(panel().getByLabelText('Observe Rain = yes'));
+      expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } });
+      // the card shows it too
+      expect(within(screen.getByTestId('node-Rain')).getByLabelText('Rain = yes is observed. Click to clear it.')).toBeTruthy();
+
+      fireEvent.click(panel().getByLabelText('Observe WetGrass = dry'), { altKey: true });
+      expect(socket.ops()[1]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { not: 'dry' } } } });
+      expect(panel().getByLabelText('WetGrass = dry is ruled out. Click to observe it instead.')).toBeTruthy();
+
+      socket.ops().forEach((op, i) => accept(op, 4 + i));
+      socket.push({
+        type: 'beliefs', networkId: 'n1', version: 5, probabilityOfEvidence: 0.07,
+        posteriors: [
+          { node: 'Rain', states: ['yes', 'no'], probabilities: [1, 0] },
+          { node: 'WetGrass', states: ['wet', 'dry'], probabilities: [1, 0] },
+        ],
+      });
+      expect(panel().getByText('P(evidence) = 0.07')).toBeTruthy();
+      fireEvent.click(panel().getByRole('button', { name: 'Clear all' }));
+      expect(socket.ops()[2]).toMatchObject({ action: 'clear_evidence', args: {} });
+    });
+
+    it('opens the soft evidence dialog from a node in the panel (#906)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(panel().getByRole('button', { name: 'Soft evidence on WetGrass…' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Soft evidence: WetGrass' }));
+      fireEvent.change(dialog.getByLabelText('Weight of WetGrass = dry'), { target: { value: '3' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+      expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { likelihood: [1, 3] } } } });
+
+      // the weights are not probabilities, so the service's number is called a likelihood
+      accept(socket.ops()[0], 4);
+      socket.push({
+        type: 'beliefs', networkId: 'n1', version: 4, probabilityOfEvidence: 1.4,
+        posteriors: [
+          { node: 'Rain', states: ['yes', 'no'], probabilities: [0.3, 0.7] },
+          { node: 'WetGrass', states: ['wet', 'dry'], probabilities: [0.2, 0.8] },
+        ],
+      });
+      expect(panel().getByText('Likelihood of the evidence = 1.4')).toBeTruthy();
+    });
+
+    it('loads an evidence file in the desktop format and saves the observed states (#962)', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(true);
+      const file = new File(['Rain: yes\nMoon: full\n'], 'case.txt');
+      await act(async () => {
+        fireEvent.change(panel().getByLabelText('Load evidence…'), { target: { files: [file] } });
+      });
+      await waitFor(() => expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } }));
+      expect(screen.getByText('Loaded 1 finding. Skipped: Moon.')).toBeTruthy();
+      expect((panel().getByRole('button', { name: 'Save evidence' }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('orders the tree as chosen and keeps the choice (#963)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const tree = () => panel().getByRole('tabpanel', { name: 'Evidence' });
+      const order = () => Array.from(tree().querySelectorAll(':scope > li')).map((li) => (li.textContent ?? '').match(/^(Rain|WetGrass)/)?.[1]);
+      const select = panel().getByLabelText('Order') as HTMLSelectElement;
+      expect(select.value).toBe('graph');
+      expect(order()).toEqual(['Rain', 'WetGrass']);
+
+      fireEvent.change(select, { target: { value: 'evidenceFirst' } });
+      fireEvent.click(panel().getByLabelText('Observe WetGrass = dry'));
+      expect(order()).toEqual(['WetGrass', 'Rain']);
+      expect(localStorage.getItem('unbbayes.evidenceOrder')).toBe('evidenceFirst');
+      localStorage.removeItem('unbbayes.evidenceOrder');
+    });
+
+    it('groups the nodes by the hierarchy\'s folders, and lists matches flat while filtering (#969)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden, hierarchy: [{ folder: 'Lawn', items: ['WetGrass'] }, 'Rain'] });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      const tree = () => panel().getByRole('tabpanel', { name: 'Evidence' });
+      const folder = tree().querySelector(':scope > li.evidence-folder')!;
+      expect(folder.querySelector('summary')?.textContent).toBe('Lawn');
+      expect(within(folder as HTMLElement).getByLabelText('Observe WetGrass = wet')).toBeTruthy();
+      expect(within(folder as HTMLElement).queryByLabelText('Observe Rain = yes')).toBeNull();
+      fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+      expect(panel().getByText('Lawn')).toBeTruthy();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'wet' } });
+      expect(panel().queryByText('Lawn')).toBeNull();
+      expect(panel().getByRole('button', { name: 'WetGrass' })).toBeTruthy();
+    });
+
+    it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {
+      const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'wet' } });
+      expect(panel().queryByText('Rain')).toBeNull();
+      fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+      fireEvent.click(panel().getByRole('button', { name: 'WetGrass' }));
+      expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'zzz' } });
+      expect(panel().getByText('No node matches the filter.')).toBeTruthy();
+
+      fireEvent.click(panel().getByRole('button', { name: 'Hide the evidence panel' }));
+      expect(screen.queryByRole('complementary', { name: 'Evidence and nodes' })).toBeNull();
+      unmount();
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      expect(screen.queryByRole('complementary', { name: 'Evidence and nodes' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show the evidence panel' }));
+      expect(screen.getByRole('complementary', { name: 'Evidence and nodes' })).toBeTruthy();
+    });
+  });
+
   it('observes a clicked state at once, and clears it when clicked again', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
@@ -266,6 +949,36 @@ describe('Canvas', () => {
     expect(socket.ops()).toEqual([expect.objectContaining({ action: 'clear_evidence', args: {} })]);
     expect(clear.disabled).toBe(true);
     expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
+  });
+
+  it('draws an observed node as the desktop does: green ring and check, bars on the ramp (#899)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const rain = screen.getByTestId('node-Rain');
+    expect(rain.className).toContain('kind-chance');
+    expect(rain.querySelector('.belief-check')).toBeNull();
+    // the fill carries its probability for the azul→verde ramp
+    expect((rain.querySelector('.belief-fill') as HTMLElement).style.getPropertyValue('--p')).toBe('0.2');
+
+    fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+    expect(screen.getByTestId('node-Rain').className).toContain('observed');
+    expect(screen.getByTestId('node-Rain').querySelector('.belief-check')).toBeTruthy();
+  });
+
+  it('switches to the compact view without beliefs and keeps the choice (#899)', () => {
+    localStorage.removeItem('unbbayes.nodeView');
+    const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    expect(screen.getByTestId('node-Rain').className).toContain('compact');
+    expect(screen.getByTestId('node-Rain').textContent).not.toContain('20.0%');
+    expect(localStorage.getItem('unbbayes.nodeView')).toBe('compact');
+    unmount();
+
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Beliefs' }));
+    localStorage.removeItem('unbbayes.nodeView');
   });
 
   it('rolls back refused evidence and says why', () => {
@@ -320,9 +1033,13 @@ describe('Canvas', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
 
-    const net = screen.getByRole('link', { name: 'Export .net' });
+    // the links are in the top bar's Export menu (#898)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Export' }), { key: 'Enter' });
+    const net = screen.getByRole('menuitem', { name: 'Export .net' });
     expect(net.getAttribute('href')).toBe('/api/networks/n1/export?format=net');
     expect(net.hasAttribute('download')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+    expect(screen.getByRole('menuitem', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+    expect(screen.getByRole('menuitem', { name: 'Export .net.gz' }).getAttribute('href')).toBe('/api/networks/n1/export?format=net.gz');
+    expect(screen.getByRole('menuitem', { name: 'Export .dne (Netica)' }).getAttribute('href')).toBe('/api/networks/n1/export?format=dne');
   });
 });

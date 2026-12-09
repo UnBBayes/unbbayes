@@ -56,6 +56,14 @@ No run starts between 06:00 and 09:00 Pacific, when scheduled runs are often del
 - **Threads end with their PR.** A project thread is resolved once its PRs have merged, and it
   doesn't report merges made by other sessions.
 
+### Hand-offs happen now
+
+An agent whose step is done starts or messages the next agent straight away (AGENTS.md rule 13):
+the worker that owns a PR when a review asks for changes, the workers of stacked PRs when the PR
+under them merges, and the review run when a PR is ready (below). Schedules are a fallback for
+when nobody is there to hand off, not a queue to wait in. Each hand-off leaves a comment on the
+PR or issue, and the agent that receives it still acts only within its own role and ownership.
+
 ### Review on demand
 
 The scheduled slot is the fallback, not the only way in (AGENTS.md rule 11). As soon as a PR is
@@ -135,7 +143,8 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
+| core GUI tests | `AssistantPanelTest.evidenceCardOrderInTheEditor` fails in the `headless` job | #870 |
+| MarkovEngine | `testGetLinkStrengthComplexityAll` compares millisecond timings and fails on one clock tick | #882 |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 

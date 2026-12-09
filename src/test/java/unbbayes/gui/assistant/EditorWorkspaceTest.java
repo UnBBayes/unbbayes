@@ -6,6 +6,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -257,6 +258,25 @@ public class EditorWorkspaceTest {
 		assertNotNull(net.getNode("Fever"));
 	}
 
+	/**
+	 * Issue #1175: after the assistant fills in a table, the editor shows that node's name and
+	 * table, as a click would, so "check the table" has something to check.
+	 */
+	@Test
+	public void aChangedTableIsShownInTheEditor() throws Exception {
+		String parent = net.getNodes().get(0).getName();
+		ActionResult result = workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': '" + parent + "', 'to': 'Fever'}}")),
+				"Assistant change");
+		assertTrue(result.toString(), result.isOk());
+		assertEquals("Fever", EditorWorkspace.tableNode(result));
+		SwingUtilities.invokeAndWait(() -> {
+			assertSame(net.getNode("Fever"), window.getTableOwner());
+			assertEquals("Fever", window.getTxtName().getText());
+		});
+	}
+
 	/** The user's own edit came after: the card's undo refuses and leaves both. */
 	@Test
 	public void theStepDoesNotUndoTheUsersLaterEdit() throws Exception {
@@ -300,5 +320,17 @@ public class EditorWorkspaceTest {
 		// the window's evidence plus a what-if given in the call
 		ActionResult whatIf = workspace.read("evidence_impact", json("{'target': 'LungCancer', 'evidence': {'Asia': 'recent'}}"));
 		assertEquals(4, whatIf.getData().getJSONArray("impacts").length());
+	}
+
+	/** A lesson's checkpoints read the window (#914): not compiled, then compiled with the evidence shown. */
+	@Test
+	public void windowStateIsWhatTheWindowShows() throws Exception {
+		assertFalse(workspace.windowState().getBoolean("compiled"));
+		String state = net.getNode("Dyspnoea").getStateAt(0);
+		ActionResult shown = workspace.show(json("{'evidence': {'Dyspnoea': '" + state + "'}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		JSONObject window = workspace.windowState();
+		assertTrue(window.getBoolean("compiled"));
+		assertEquals(state, window.getJSONObject("evidence").get("Dyspnoea"));
 	}
 }

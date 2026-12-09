@@ -76,11 +76,20 @@ The next dialog sets how the structure is learned.
 ![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
-  independence instead (algorithms CBL-A and CBL-B).
+  independence instead (algorithms CBL-A, CBL-B, PC-stable and PC-stable-DAG; see
+  [PC-stable](#pc-stable) below).
 - **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
-  best arc anywhere in the network at each step.
+  best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
+  order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
+  better network. *GES* and *GES_DAG* search over equivalence classes instead of networks (see
+  [GES](#ges) below). *MMHC* first finds which variables are linked at all with independence tests, then
+  hill climbs only among those links (see [MMHC](#mmhc) below).
 - **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
-  complex tables; *GH* and *GHS* are Bayesian scores.
+  complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
+  less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
+  *K2* is GH in natural logarithms. The algorithm K2 keeps a parent only if it raises the score by more
+  than 10 to the power of its parameter (1 by default). The natural-log scores are 2.3 times the base-10
+  ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
 - **Ordenation** (the list on the left): K2 only lets a variable have parents that come before it in this
   list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
 
@@ -153,6 +162,55 @@ gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't 
 `Asia → Tuberculose` arc, the learned network can't reason from tuberculosis back to the visit.
 
 To keep the network, choose **File > Save as...** and save it as a `.net` file.
+
+**Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
+`contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
+round propagates every incomplete row through the network and counts what its known values make likely, until
+the tables stop changing. So a row with an unknown parent still counts, by what its other values say about that
+parent. This is the EM of `ParameterFitter` ([Learn a network from data with the API](learning-api.md)); Tools > Learning
+uses it since version 1.14.10 of the plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)).
+The structure search still fills in missing values one family at a time. `Chest_Clinic.txt` has no missing
+values, so the numbers above don't change.
+
+## PC-stable
+
+*PC-stable* (paradigm *IC*) removes the arc between two variables when a G-squared test finds them
+independent given some of their neighbours, then orients arcs only where the data decide the direction
+(v-structures and Meek's rules). The **Parameter** box is the significance level: leave it empty for 0.05,
+or type a smaller value such as 0.01 to keep more arcs. The result is the *equivalence class*: an arc whose
+direction the data cannot tell is drawn without a direction, as CBL-B does, so orient it yourself before
+compiling. *PC-stable-DAG* orients those arcs for you, picking one network of the class. The result does not
+depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
+finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
+tuberculosis changes "either", only a little.
+
+## GES
+
+*GES* (greedy equivalence search, paradigm *Scoring*) adds arcs while the score rises, then removes them
+while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
+equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
+direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
+choose *GES_DAG*, which picks one network of the class. Use a score that gives equivalent networks the same
+score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
+after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
+required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
+class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
+in a fraction of a second.
+
+## MMHC
+
+*MMHC* (max-min hill climbing, paradigm *Scoring*) combines both approaches. First, for each variable, G-squared
+tests find its candidate neighbours: the variables that stay dependent on it whatever subset of the others
+is held fixed. Two variables can be joined only if each is a candidate of the other. Then hill climbing
+with the chosen **Metric** adds, deletes and reverses arcs, but only between joined variables. The search
+is much smaller, and on small samples usually more accurate: on 2,000 cases of the 37-variable Alarm
+network it finds a structure 22 arc changes from the true one with BDEU, where hill climbing over every
+arc is 63 changes away. Required and forbidden arcs (**Relations**) still hold; a required arc is kept
+even if the tests did not join its variables.
+
+The **Parameter** box takes options separated by commas: `alpha=0.01` sets the tests' significance level
+(0.05 by default; smaller keeps fewer links), `maxCond=3` limits how many variables a test may hold fixed,
+and `tabu=10` runs tabu search instead of hill climbing. Leave it empty for the defaults.
 
 ## Known issues
 

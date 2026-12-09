@@ -131,6 +131,32 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	@Override
+	public List<Entry> list(int limit) {
+		try {
+			// one round trip: each network with its latest op's version and time, and its first op
+			return jdbc.query("SELECT n.id, n.created_at, l.version, l.created_at AS last_change, "
+					+ "f.author, f.client_op_id, f.base_version, f.action, f.args, f.result, f.created_at AS first_at "
+					+ "FROM network n "
+					+ "LEFT JOIN LATERAL (SELECT version, created_at FROM op WHERE op.network_id = n.id "
+					+ "ORDER BY version DESC LIMIT 1) l ON true "
+					+ "LEFT JOIN op f ON f.network_id = n.id AND f.version = 1 "
+					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
+						String id = rs.getString("id");
+						Instant created = instant(rs, "created_at");
+						Instant last = instant(rs, "last_change");
+						long version = rs.getLong("version");
+						OpRecord first = version == 0 ? null
+								: new OpRecord(id, 1, rs.getString("author"), rs.getString("client_op_id"),
+										rs.getLong("base_version"), rs.getString("action"), rs.getString("args"),
+										rs.getString("result"), instant(rs, "first_at"));
+						return new Entry(id, created, version, last == null ? created : last, first);
+					}, Math.max(limit, 0));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot list networks: " + e.getMessage(), e);
+		}
+	}
+
 	private long latest(String networkId) {
 		Long max = jdbc.queryForObject("SELECT max(version) FROM op WHERE network_id = ?", Long.class, networkId);
 		return max == null ? 0 : max;

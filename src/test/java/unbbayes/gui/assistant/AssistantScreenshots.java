@@ -61,6 +61,10 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		lesson(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-lesson-pt-light.png"));
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -168,7 +172,8 @@ public class AssistantScreenshots {
 	/**
 	 * The main window with the assistant docked on the right (issue #711): nothing is open, the
 	 * user asks for a network to learn from, and the assistant starts one and builds it live, in
-	 * three explained steps. A second question waits, typed over several lines, in the taller
+	 * explained steps; for the tables it suggests numbers and asks (#919), and writes them once
+	 * the user agrees. A second question waits, typed over several lines, in the taller
 	 * message box.
 	 */
 	private static void docked(Theme theme, Locale locale, File file) throws Exception {
@@ -184,14 +189,24 @@ public class AssistantScreenshots {
 				"add_edge", "{'from': 'Rain', 'to': 'Sprinkler'}",
 				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}",
 				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
-		model.calls(pt ? "Passo 3: as tabelas, com números ilustrativos." : "Step 3: the tables, with illustrative numbers.",
+		// #919: the numbers are the user's call, so it suggests them and asks
+		model.calls(pt ? "Passo 3: as tabelas. Os números são decisão sua, então aqui vai uma sugestão."
+				: "Step 3: the tables. The numbers are your call, so here is a suggestion.",
+				"suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
+				"suggest_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
+				"suggest_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+		model.text(pt ? "Chuva é incomum; quase ninguém rega quando chove; e a grama quase sempre fica molhada com "
+				+ "chuva ou com o regador. Uso esses números, ou você me diz os seus?"
+				: "Rain is uncommon, people rarely water when it rains, and the grass is almost always wet when "
+						+ "either is on. Shall I use these numbers, or would you give me your own?");
+		model.calls(pt ? "Combinado: escrevo os números nas tabelas." : "Agreed: I'll write them into the tables.",
 				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
 				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
 				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
-		model.text(pt ? "Pronto: **Rain** causa **Sprinkler** (quem rega menos quando chove) e as duas molham a grama. "
-				+ "Os números são ilustrativos; mude-os no editor de tabelas. Quer perguntar algo à rede?"
-				: "Done: **Rain** affects **Sprinkler** (people water less when it rains) and both wet the grass. "
-						+ "The numbers are illustrative; change them in the table editor. Want to ask the network something?");
+		model.text(pt ? "Pronto: **Rain** afeta **Sprinkler** e as duas molham a grama. Mude qualquer número no "
+				+ "editor de tabelas. Quer perguntar algo à rede?"
+				: "Done: **Rain** affects **Sprinkler** and both wet the grass. Change any number in the table "
+						+ "editor. Want to ask the network something?");
 
 		File home = Files.createTempDirectory("assistant-shots").toFile();
 		System.setProperty("user.home", home.getPath());
@@ -214,6 +229,7 @@ public class AssistantScreenshots {
 		Thread.sleep(300); // the divider is placed after the layout
 		ask(assistant[0].getPanel(), pt ? "Você pode criar uma rede média para mim e me ensinar a fazer isso? Explique como para uma criança de 5 anos."
 				: "Can you create a moderate BN for me and help me understand how to do it? ELI5, like a live tutorial.");
+		ask(assistant[0].getPanel(), pt ? "Pode usar esses." : "Yes, use those.");
 		SwingUtilities.invokeAndWait(() -> {
 			javax.swing.JInternalFrame window = frame[0].getSelectedWindow();
 			try {
@@ -487,6 +503,41 @@ public class AssistantScreenshots {
 			AssistantWindow.preferences = saved;
 			node.removeNode();
 		}
+	}
+
+	/**
+	 * A lesson (issue #914): "Your first network" started from the Lessons list opens asia, the
+	 * user read step 1 and pressed Next, pressed Check on step 2 before compiling, and asked
+	 * for the hint. The lesson bar is above the message box.
+	 */
+	private static void lesson(Theme theme, Locale locale, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		AssistantPanel panel = assistant.getPanel();
+		SwingUtilities.invokeAndWait(() -> {
+			for (javax.swing.JInternalFrame w : frame.getDesktop().getAllFrames()) {
+				w.dispose(); // the lesson opens its own copy of asia
+			}
+			panel.showLessons();
+			panel.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network");
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.getDesktop().getSelectedFrame().setMaximum(true);
+			} catch (java.beans.PropertyVetoException e) {
+				throw new RuntimeException(e);
+			}
+			panel.checkLesson(); // step 1 only asks to look: Next
+			panel.checkLesson(); // step 2 before compiling: not yet
+			panel.lessonHint();
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(panel::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
 	}
 
 	/** Opens the main window with asia maximized and the assistant docked; returns {frame, assistant}. */

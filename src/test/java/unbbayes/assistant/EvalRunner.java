@@ -157,7 +157,30 @@ public final class EvalRunner {
 			} else if ("explain".equals(kind)) {
 				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
 			} else if ("build".equals(kind)) {
-				failure = EvalGrader.build(net, turn, expect);
+				// #919: the tables are asked for with a suggestion; the task's replies accept it
+				String suggestion = null;
+				boolean shown = !turn.getShown().isEmpty();
+				List<String> unsupported = new ArrayList<String>(turn.getUnsupportedNumbers());
+				if (expect.optBoolean("suggest")) {
+					suggestion = EvalGrader.suggestion(ran(turn, "suggest_cpt"), filledTable(net, tablesBefore));
+				}
+				JSONArray replies = task.optJSONArray("replies");
+				StringBuilder answers = new StringBuilder(answer);
+				for (int i = 0; replies != null && i < replies.length()
+						&& (!EvalGrader.uniformTables(net).isEmpty() || !shown); i++) {
+					Assistant.Turn next = assistant.ask(replies.getString(i));
+					tools.add("reply " + (i + 1) + ":");
+					tools.addAll(describe(next));
+					shown |= !next.getShown().isEmpty();
+					unsupported.addAll(next.getUnsupportedNumbers());
+					answers.append(" / ").append(next.getText());
+				}
+				if (replies != null) {
+					answer = answers.toString();
+					tools.removeAll(firstNotes); // counted again over the whole conversation
+					tools.addAll(notes(assistant.getMessages()));
+				}
+				failure = EvalGrader.build(net, shown, unsupported, expect, suggestion);
 			} else if ("fix".equals(kind)) {
 				if (ASK_FIRST) {
 					applyProposals(assistant, turn, tools);
@@ -366,6 +389,41 @@ public final class EvalRunner {
 		}
 		ret.add(rounds + " model calls");
 		return ret;
+	}
+
+	/** Whether the turn ran a read tool named {@code name}. */
+	static boolean ran(Assistant.Turn turn, String name) {
+		for (Assistant.Step step : turn.getSteps()) {
+			if (name.equals(step.getTool())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether any table in the network differs from the one it had before, or belongs to a node
+	 * that wasn't there before and no longer holds a new node's uniform values (#919: a build
+	 * that wrote the numbers before asking).
+	 */
+	static boolean filledTable(ProbabilisticNetwork net, Map<String, List<Float>> before) {
+		for (Map.Entry<String, List<Float>> table : tables(net).entrySet()) {
+			List<Float> old = before.get(table.getKey());
+			if (old != null ? !old.equals(table.getValue()) : !allEqual(table.getValue())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether every value of a table is the same (a new node's uniform table). */
+	private static boolean allEqual(List<Float> values) {
+		for (Float value : values) {
+			if (Math.abs(value - values.get(0)) > 1e-6) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The true probability, from the query action on a fresh copy. */

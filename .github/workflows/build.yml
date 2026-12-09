@@ -32,11 +32,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -67,11 +66,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: core
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -82,6 +80,49 @@ jobs:
         with:
           name: surefire-reports-headless
           path: target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
+  # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
+  # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
+  # like 21 but warned about APIs marked for removal; see #705.
+  newer-java:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['25', '27']
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.java != '25' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: ${{ matrix.java }}
+          scope: core
+
+      # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
+      - name: Test on Java ${{ matrix.java }}
+        run: xvfb-run -a mvn -B test
+
+      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+        run: tools/plugin-check/check-plugins.sh
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-java-${{ matrix.java }}
+          path: |
+            target/surefire-reports
+            target/plugin-check/check/*/check.err
           if-no-files-found: ignore
           retention-days: 14
 
@@ -114,11 +155,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: modules
 
       - name: Load the PRM.ru test databases
         run: |
@@ -175,11 +215,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: launchers
 
       - name: Build the download
         run: mvn -B -DskipTests package assembly:single
@@ -222,11 +261,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: plugins
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh

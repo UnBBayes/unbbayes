@@ -30,7 +30,8 @@ public final class HistoryActions {
 	/** {@code undo}. */
 	static final class Undo extends AbstractAction {
 		Undo() {
-			super("undo", "Takes back the last edit to the network (not evidence), like Edit > Undo.",
+			super("undo", "Takes back the last edit to the network, like Edit > Undo. Evidence the edit "
+					+ "removed or moved comes back; evidence set since is kept.",
 					Schema.object(), false);
 		}
 

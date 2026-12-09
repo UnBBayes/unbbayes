@@ -12,8 +12,8 @@ import unbbayes.prs.Node;
 
 /**
  * A network's whole state as one JSON document, for a client that starts from scratch
- * (issue #765): {@code {networkId, version, name, nodes, edges, evidence, defaultTables,
- * dataNotice}}, where each node has {@code name, type, states, parents, children, description?,
+ * (issue #765): {@code {networkId, version, name, nodes, edges, hierarchy?, evidence, defaultTables,
+ * dataNotice}} (the hierarchy of folders only while it has one, #969), where each node has {@code name, type, states, parents, children, description?,
  * x, y} and, for a chance node, {@code table: {rows: [{given, probabilities}], defaultTable}} in
  * {@code get_cpt}'s row order. It is built from the action layer's own reads, so it says what
  * {@code describe_network} and {@code get_cpt} say.
@@ -38,7 +38,7 @@ final class NetworkState {
 			Node node = session.getNetwork().getNode(entry.getString("name"));
 			Point2D.Double position = node.getPosition();
 			entry.put("x", position.getX()).put("y", position.getY());
-			if ("chance".equals(entry.getString("type"))) {
+			if ("chance".equals(entry.getString("type")) || "utility".equals(entry.getString("type"))) {
 				JSONObject table = read(actions, session, "get_cpt", new JSONObject().put("node", node.getName()));
 				entry.put("table", new JSONObject().put("rows", table.get("rows")).put("defaultTable",
 						table.getBoolean("defaultTable")));
@@ -46,6 +46,9 @@ final class NetworkState {
 		}
 		ret.put("nodes", nodes);
 		ret.put("edges", described.get("edges"));
+		if (described.has("hierarchy")) {
+			ret.put("hierarchy", described.get("hierarchy"));
+		}
 		ret.put("evidence", described.get("evidence"));
 		ret.put("defaultTables", described.get("defaultTables"));
 		ret.put("dataNotice", described.opt("dataNotice"));

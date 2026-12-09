@@ -52,14 +52,39 @@ import unbbayes.actions.StepUndo;
  */
 public class Assistant {
 
-	/** Actions the model may run at once: they never change the network or the evidence. */
-	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
-			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
-					"check_network", "evidence_impact")));
-	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
-	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
-			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt",
-					"set_cpt_noisy_or")));
+	/**
+	 * Actions the assistant never offers the model, whatever {@link Action#isReadOnly()} says
+	 * (#862). Every other action is offered: read-only ones as {@link #READ_TOOLS}, the rest as
+	 * {@link #EDIT_TOOLS}, so a new action reaches the assistant without editing a list here.
+	 * <ul>
+	 * <li>{@code new_network}, {@code create_network}, {@code open_network}: the assistant works on
+	 * the network open in the user's window; replacing it would also drop the window's undo
+	 * history.</li>
+	 * <li>{@code save_network}: saving is the user's (File &gt; Save); the model has no file to
+	 * name.</li>
+	 * <li>{@code set_evidence}, {@code clear_evidence}: evidence goes through
+	 * {@code show_in_window}, which shows it in the user's window; what-ifs go through
+	 * {@code query}'s own evidence.</li>
+	 * <li>{@code compile}: {@code query} compiles when needed; one tool fewer for small models.</li>
+	 * <li>{@code undo}, {@code redo}: the user undoes a change from its card or with Edit &gt; Undo,
+	 * and the model is told.</li>
+	 * <li>{@code batch}: the edits of one model reply already run as one undo step.</li>
+	 * </ul>
+	 */
+	public static final Set<String> NOT_OFFERED = Collections.unmodifiableSet(new LinkedHashSet<String>(
+			Arrays.asList("new_network", "create_network", "open_network", "save_network", "set_evidence",
+					"clear_evidence", "compile", "undo", "redo", "batch")));
+	/**
+	 * Actions of the standard registry the model may run at once: the read-only ones
+	 * ({@link Action#isReadOnly()}) not in {@link #NOT_OFFERED}. An assistant built on another
+	 * registry derives its own the same way.
+	 */
+	public static final Set<String> READ_TOOLS = readTools(ActionRegistry.standard());
+	/**
+	 * Actions of the standard registry that change the network, run at once as a {@link Change}
+	 * or proposed with askFirst: those that are not read-only and not in {@link #NOT_OFFERED}.
+	 */
+	public static final Set<String> EDIT_TOOLS = editTools(ActionRegistry.standard());
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/**
@@ -153,12 +178,27 @@ public class Assistant {
 		private final JSONObject arguments;
 		private final boolean ok;
 		private final String summary;
+		private final JSONObject data;
 
 		Step(String tool, JSONObject arguments, boolean ok, String summary) {
+			this(tool, arguments, ok, summary, null);
+		}
+
+		/**
+		 * @param data the tool result's data, for the panel to draw (#919: a suggested table);
+		 *             null when the step failed or has nothing to draw
+		 */
+		Step(String tool, JSONObject arguments, boolean ok, String summary, JSONObject data) {
 			this.tool = tool;
 			this.arguments = arguments;
 			this.ok = ok;
 			this.summary = summary;
+			this.data = data;
+		}
+
+		/** The result's data when the step succeeded (a suggested table, for example), or null. */
+		public JSONObject getData() {
+			return data;
 		}
 
 		public String getTool() {
@@ -458,6 +498,9 @@ public class Assistant {
 	private final ChatClient client;
 	private final Workspace workspace;
 	private final ActionRegistry registry;
+	/** The read and edit tools of {@link #registry}, which may hold more than the standard actions. */
+	private final Set<String> readTools;
+	private final Set<String> editTools;
 	private final DocsSearch docs;
 	private final Locale locale;
 	private final List<JSONObject> messages = new ArrayList<JSONObject>();
@@ -515,9 +558,49 @@ public class Assistant {
 		this.client = client;
 		this.workspace = workspace;
 		this.registry = registry;
+		this.readTools = readTools(registry);
+		this.editTools = editTools(registry);
 		this.docs = docs;
 		this.locale = locale == null ? Locale.ENGLISH : locale;
 		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
+	}
+
+	/**
+	 * The read tools of {@code registry}: its read-only actions not in {@link #NOT_OFFERED}, in
+	 * registration order.
+	 */
+	public static Set<String> readTools(ActionRegistry registry) {
+		return tools(registry, true);
+	}
+
+	/**
+	 * The edit tools of {@code registry}: its actions that are not read-only and not in
+	 * {@link #NOT_OFFERED}, in registration order.
+	 */
+	public static Set<String> editTools(ActionRegistry registry) {
+		return tools(registry, false);
+	}
+
+	private static Set<String> tools(ActionRegistry registry, boolean readOnly) {
+		Set<String> ret = new LinkedHashSet<String>();
+		for (Action action : registry.getActions()) {
+			if (action.isReadOnly() == readOnly && !NOT_OFFERED.contains(action.getName())) {
+				ret.add(action.getName());
+			}
+		}
+		return Collections.unmodifiableSet(ret);
+	}
+
+	/**
+	 * Adds a lesson's context to the instructions (#914), replacing any earlier one; null removes
+	 * it. The panel calls it when a lesson starts, moves to the next step or ends, so the model
+	 * knows what the user is doing without deciding when a step is done.
+	 *
+	 * @param context {@link LessonRun#context(Locale)}, or null when no lesson runs
+	 */
+	public void setLesson(String context) {
+		String base = systemPrompt(locale, askFirst);
+		messages.get(0).put("content", context == null ? base : base + "\n" + context);
 	}
 
 	/** Hears each part of a turn as it happens; null for none. */
@@ -534,7 +617,8 @@ public class Assistant {
 	/**
 	 * Asks the running turn to stop (issue #723): the tool that is running finishes, the rest of
 	 * the reply's tools do not run (the model is told so), and no more model calls are made. A
-	 * streamed reply is cut off where it is. Changes already made stay. Safe to call from any
+	 * request to the model, streamed or not, is dropped within {@link ChatClient#CANCEL_POLL_MS}
+	 * ms (issue #913). Changes already made stay. Safe to call from any
 	 * thread; does nothing if no turn is running.
 	 */
 	public void stop() {
@@ -610,8 +694,8 @@ public class Assistant {
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables, never invent them, unless the user asked you to "
-				+ "build the network for them (see below). To fill in a table of the user's own model, ask one "
+				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to; to "
+				+ "offer your own, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
 				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
@@ -629,12 +713,15 @@ public class Assistant {
 								+ "An edit takes the window back to edit mode. ")
 				+ "When the user names a new node, use exactly that name.\n"
 				+ "If the network is empty and the user wants one built, build it in a few steps they can "
-				+ "follow: first the nodes with their states, then the edges, then the tables (realistic "
-				+ "numbers you say are illustrative, which they can change). Give each node x and y so causes "
-				+ "sit above their effects, about 150 pixels apart, and no arrow passes behind a node. "
-				+ "Before each step, explain in plain words why, and how they would do the same by hand in "
-				+ "UnBBayes. Do every step in the same message, without stopping to ask, unless the user asked "
-				+ "you to wait between steps; then show it working with show_in_window.\n"
+				+ "follow: first the nodes with their states, then the edges, without stopping to ask unless "
+				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
+				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
+				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
+				+ "the numbers are the user's call, so ask for them, with a suggestion. Call suggest_cpt for "
+				+ "every table, all in one reply, with realistic numbers from what you know so far (what the "
+				+ "user said, what the nodes mean); then say in a sentence why each makes sense and ask the "
+				+ "user to accept them or give their own. When they answer, write the agreed numbers with "
+				+ "set_cpt and show it working with show_in_window.\n"
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				// #720: one place, so the sessions editing the other rules don't collide
@@ -648,8 +735,8 @@ public class Assistant {
 	JSONArray tools() {
 		JSONArray ret = new JSONArray();
 		for (Action action : registry.getActions()) {
-			boolean read = READ_TOOLS.contains(action.getName());
-			if (!read && !EDIT_TOOLS.contains(action.getName())) {
+			boolean read = readTools.contains(action.getName());
+			if (!read && !editTools.contains(action.getName())) {
 				continue;
 			}
 			String description = action.getDescription() + (read ? ""
@@ -1038,7 +1125,7 @@ public class Assistant {
 			List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 			List<JSONObject> results = new ArrayList<JSONObject>();
 			for (ChatClient.ToolCall call : reply.getToolCalls()) {
-				if (EDIT_TOOLS.contains(call.getName())) {
+				if (editTools.contains(call.getName())) {
 					edits.add(call);
 				} else {
 					results.add(stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
@@ -1067,7 +1154,15 @@ public class Assistant {
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
 				LIMIT_NOTE));
-		ChatClient.Reply reply = client.complete(messages, null);
+		ChatClient.Reply reply;
+		try {
+			reply = client.complete(messages, null, progress());
+		} catch (ChatClient.CancelledException e) {
+			// Stop while the last answer was asked for (issue #913)
+			listener.draft("");
+			return stopped(steps, made, sources);
+		}
+		listener.draft("");
 		messages.add(reply.getMessage());
 		return finish(reply.getText(), steps, null, made, sources);
 	}
@@ -1084,7 +1179,7 @@ public class Assistant {
 			List<Change> made) {
 		List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 		for (ChatClient.ToolCall call : calls) {
-			if (EDIT_TOOLS.contains(call.getName())) {
+			if (editTools.contains(call.getName())) {
 				edits.add(call);
 			}
 		}
@@ -1107,7 +1202,7 @@ public class Assistant {
 		}
 		List<JSONObject> ret = new ArrayList<JSONObject>();
 		for (ChatClient.ToolCall call : calls) {
-			ret.add(EDIT_TOOLS.contains(call.getName()) ? toolMessage(call, editOutcome)
+			ret.add(editTools.contains(call.getName()) ? toolMessage(call, editOutcome)
 					: stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
 		}
 		return ret;
@@ -1118,6 +1213,7 @@ public class Assistant {
 		String content;
 		boolean ok;
 		String summary;
+		JSONObject data = null;
 		if (SEARCH_DOCS.equals(call.getName()) && docs != null) {
 			String query = call.getArguments().optString("query", "");
 			try {
@@ -1140,17 +1236,18 @@ public class Assistant {
 			}
 			ok = false;
 			summary = summary(result);
-		} else if (READ_TOOLS.contains(call.getName())) {
+		} else if (readTools.contains(call.getName())) {
 			ActionResult result = workspace.read(call.getName(), call.getArguments());
 			content = result.toJSON().toString();
 			ok = result.isOk();
 			summary = summary(result);
+			data = ok ? result.getData() : null;
 		} else {
 			content = error("unknown_tool", "There is no tool named " + call.getName() + " here.");
 			ok = false;
 			summary = "no such tool";
 		}
-		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary));
+		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary, data));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}

@@ -1,81 +1,157 @@
-// A node on the canvas (issues #795, #798): its name, a mark when it has a finding, and one belief
-// bar per state. Clicking a state enters it as evidence; clicking the observed state clears it.
+// A node on the canvas (issues #795, #798, #899), drawn as the desktop draws it (NodeStyle and
+// CanvasPalette): a card with the type dot and the name, then one row per state with its belief
+// and a bar on the desktop's azul→verde ramp. Evidence is the desktop's green ring, check and row
+// tint. Clicking a state enters it as evidence; clicking the observed state clears it; Alt-click
+// rules a state out (#900). In the
+// Compact view (#899) a node is the desktop's small edit-mode pill: the dot and the name.
 
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { useContext } from 'react';
+import { createContext, useContext, type CSSProperties } from 'react';
 
+import { Icon } from '../shell/Icon';
+import { isSoft, likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
-import { stateMarks, takesEvidence, type BeliefFlowNode } from './graph';
+import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
+
+/** How nodes are drawn: full cards with beliefs, or compact pills for structure work. */
+export type NodeView = 'beliefs' | 'compact';
+export const NodeViewContext = createContext<NodeView>('beliefs');
+
+/** Nodes an analysis result is about (#907), drawn with a ring. */
+export const HighlightContext = createContext<ReadonlySet<string>>(new Set());
 
 function percent(p: number): string {
+  // as the desktop's cards: whole numbers at the ends, one decimal elsewhere
+  if (p >= 0.99995) {
+    return '100%';
+  }
+  if (p <= 0.00005) {
+    return '0%';
+  }
   return `${(p * 100).toFixed(1)}%`;
+}
+
+/** The node's kind for its dot and fill; anything unknown is drawn as a chance node. */
+function kind(type: string): 'chance' | 'decision' | 'utility' | 'continuous' {
+  return type === 'decision' || type === 'utility' || type === 'continuous' ? type : 'chance';
 }
 
 export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   const evidence = useContext(EvidenceContext);
+  const view = useContext(NodeViewContext);
+  const highlighted = useContext(HighlightContext).has(data.name);
   const observed = data.finding !== null;
-  const soft = data.finding !== null && typeof data.finding === 'object' && 'likelihood' in data.finding;
+  const soft = isSoft(data.finding);
+  const hard = observed && !soft && typeof data.finding === 'string';
   const marks = stateMarks(
     data.bars.map((b) => b.state),
     data.finding,
   );
   const clickable = !!evidence && evidence.enabled && takesEvidence(data.type);
+  const classes = [
+    'belief-node',
+    `kind-${kind(data.type)}`,
+    data.explanation ? 'explanation' : '',
+    view === 'compact' ? 'compact' : '',
+    selected ? 'selected' : '',
+    data.stale ? 'stale' : '',
+    observed ? 'observed' : '',
+    highlighted ? 'highlighted' : '',
+    data.color ? 'coloured' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div
-      className={`belief-node${selected ? ' selected' : ''}${data.stale ? ' stale' : ''}${observed ? ' observed' : ''}`}
+      className={classes}
+      style={data.color ? ({ '--ub-node-color': data.color } as CSSProperties) : undefined}
       data-testid={`node-${data.name}`}
       aria-busy={data.stale}
       title={data.stale && evidence ? evidence.messages.updating : undefined}
     >
       <Handle type="target" position={Position.Top} />
       <div className="belief-node-name">
-        {data.name}
-        {soft && evidence && <span className="belief-soft">{evidence.messages.softEvidence}</span>}
+        <span className="belief-dot" aria-hidden="true" />
+        <span className="belief-title">{data.name}</span>
+        {soft && evidence &&
+          (clickable && evidence.onSoft ? (
+            <button
+              type="button"
+              className="belief-soft nodrag"
+              aria-label={evidence.messages.softEvidenceFor(data.name)}
+              title={`${likelihoodText(data.finding)} · ${evidence.messages.softEvidenceFor(data.name)}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                evidence.onSoft?.(data.name);
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              {evidence.messages.softEvidence}
+            </button>
+          ) : (
+            <span className="belief-soft" title={likelihoodText(data.finding) ?? undefined}>
+              {evidence.messages.softEvidence}
+            </span>
+          ))}
+        {hard && (
+          <span className="belief-check" aria-hidden="true">
+            <Icon name="check" size={10} />
+          </span>
+        )}
       </div>
-      <ul className="belief-bars">
-        {data.bars.map((bar, i) => {
-          const mark = marks[i];
-          const row = (
-            <>
-              <span className="belief-state">{bar.state}</span>
-              <span className="belief-track">
-                <span className="belief-fill" style={{ width: bar.probability === null ? 0 : `${bar.probability * 100}%` }} />
-              </span>
-              <span className="belief-value">{bar.probability === null ? '–' : percent(bar.probability)}</span>
-            </>
-          );
-          const label =
-            evidence &&
-            (mark === 'observed'
-              ? evidence.messages.clearFinding(data.name, bar.state)
-              : mark === 'ruledOut'
-                ? evidence.messages.ruledOut(data.name, bar.state)
-                : evidence.messages.observe(data.name, bar.state));
-          return (
-            <li key={bar.state} className={`belief-bar${mark ? ` ${mark}` : ''}`}>
-              {clickable ? (
-                <button
-                  type="button"
-                  className="belief-state-button nodrag"
-                  aria-pressed={mark === 'observed'}
-                  aria-label={label ?? undefined}
-                  title={label ?? undefined}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    evidence.onState(data.name, bar.state);
-                  }}
-                  onDoubleClick={(event) => event.stopPropagation()}
-                >
-                  {row}
-                </button>
-              ) : (
-                row
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <Handle type="source" position={Position.Bottom} />
+      {view === 'beliefs' && data.bars.length > 0 && (
+        <ul className="belief-bars">
+          {data.bars.map((bar, i) => {
+            const mark = marks[i];
+            const p = bar.probability;
+            const row = (
+              <>
+                <span className="belief-state">{bar.state}</span>
+                <span className="belief-value">{bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
+                <span className="belief-track">
+                  <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
+                </span>
+              </>
+            );
+            const label =
+              evidence &&
+              (mark === 'observed'
+                ? evidence.messages.clearFinding(data.name, bar.state)
+                : mark === 'ruledOut'
+                  ? evidence.messages.ruledOut(data.name, bar.state)
+                  : evidence.messages.observe(data.name, bar.state));
+            return (
+              <li
+                key={bar.state}
+                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}`}
+                title={bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
+              >
+                {clickable ? (
+                  <button
+                    type="button"
+                    className="belief-state-button nodrag"
+                    aria-pressed={mark === 'observed'}
+                    aria-label={label ?? undefined}
+                    title={label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      evidence.onState(data.name, bar.state, event.altKey);
+                    }}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  row
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {/* nothing leaves a utility node (#908) */}
+      {data.type !== 'utility' && <Handle type="source" position={Position.Bottom} />}
     </div>
   );
 }

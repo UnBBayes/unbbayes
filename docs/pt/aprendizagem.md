@@ -84,11 +84,22 @@ A janela seguinte define como a estrutura é aprendida.
 ![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
 
 - **Paradigm** (paradigma): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
-  independência condicional (algoritmos CBL-A e CBL-B).
+  independência condicional (algoritmos CBL-A, CBL-B, PC-stable e PC-stable-DAG; veja
+  [PC-stable](#pc-stable) abaixo).
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
-  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede.
+  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
+  apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
+  para, aceitando alguns passos piores para achar uma rede melhor. O *GES* e o *GES_DAG* procuram entre
+  classes de equivalência em vez de redes (veja [GES](#ges) abaixo). O *MMHC* primeiro descobre, com testes
+  de independência, quais variáveis estão ligadas, e depois faz o hill climbing só entre essas ligações
+  (veja [MMHC](#mmhc) abaixo).
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
-  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas.
+  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
+  *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
+  redes equivalentes, e *K2* é o GH em logaritmos naturais. O algoritmo K2 só mantém um pai se ele aumenta
+  a pontuação em mais de 10 elevado ao seu parâmetro (1 por padrão). As pontuações em logaritmos naturais
+  valem 2,3 vezes as de base 10, então o mesmo limiar é mais fácil de passar e o K2 pode manter mais arcos
+  com elas do que com o MDL ou o GH.
 - **Ordenation** (a lista à esquerda, a ordem das variáveis): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Up** (subir) ou **Down** (descer) para movê-la.
   **Relations** permite exigir arcos.
@@ -163,6 +174,87 @@ que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visi
 
 Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
 
+**Valores faltantes.** Um arquivo de dados marca um valor faltante com `?` (a pasta `examples` do plug-in tem
+`contact-lenses_missing.txt`). As tabelas de probabilidade são então aprendidas com EM sobre a rede inteira:
+cada rodada propaga cada linha incompleta pela rede e conta o que os seus valores conhecidos tornam provável,
+até que as tabelas parem de mudar. Assim uma linha com um pai desconhecido ainda conta, pelo que os outros
+valores dizem sobre esse pai. É o EM do `ParameterFitter` (veja a API em
+[Learn a network from data with the API](../tutorials/learning-api.md), em inglês); Ferramentas > Aprendizagem o usa desde a
+versão 1.14.10 do plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)). A busca da
+estrutura ainda preenche os valores faltantes uma família de cada vez. O `Chest_Clinic.txt` não tem valores
+faltantes, então os números acima não mudam.
+
+## PC-stable
+
+O *PC-stable* (paradigma *IC*) remove o arco entre duas variáveis quando um teste G-quadrado as acha
+independentes dados alguns dos seus vizinhos; depois orienta os arcos só onde os dados decidem a direção
+(estruturas em V e regras de Meek). A caixa **Parameter** (parâmetro) é o nível de significância: deixe-a
+vazia para 0,05, ou digite um valor menor, como 0.01 (com ponto decimal), para manter mais arcos. O resultado é a
+*classe de equivalência*: um arco cuja direção os dados não decidem aparece sem direção, como no CBL-B, e
+você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos por você, escolhendo uma rede da
+classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
+neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
+à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
+
+## GES
+
+O *GES* (busca gulosa por equivalência, paradigma *Scoring*) acrescenta arcos enquanto a pontuação sobe e
+depois os remove enquanto a pontuação sobe, mas anda entre *classes de equivalência*, os conjuntos de redes
+que se ajustam igualmente bem a quaisquer dados, em vez de entre redes isoladas. Como o PC-stable, ele
+devolve a classe: um arco cuja direção os dados não decidem aparece sem direção, e você deve orientá-lo antes
+de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. Use uma pontuação que dê a mesma
+pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parameter**
+pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
+e os arcos obrigatórios e proibidos do botão **Relations** são mantidos. Em dados amostrados da rede Ásia, o
+GES com BIC acha a classe verdadeira a partir de cerca de 50.000 linhas; na rede Alarm, de 37 variáveis, ele
+acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.
+
+## MMHC
+
+O *MMHC* (max-min hill climbing, paradigma *Scoring*) junta as duas abordagens. Primeiro, para cada
+variável, testes G-quadrado acham seus vizinhos candidatos: as variáveis que continuam dependentes dela
+qualquer que seja o subconjunto das outras mantido fixo. Duas variáveis só podem ser ligadas se cada uma é
+candidata da outra. Depois o hill climbing com a **Metric** escolhida acrescenta, apaga e inverte arcos,
+mas só entre variáveis ligadas. A busca fica muito menor e, com poucos dados, em geral mais precisa: com
+2.000 casos da rede Alarm, de 37 variáveis, ela acha uma estrutura a 22 mudanças de arco da verdadeira com
+BDEU, enquanto o hill climbing sobre todos os arcos fica a 63 mudanças. Os arcos exigidos e proibidos
+(**Relations**) continuam valendo; um arco exigido é mantido mesmo se os testes não ligaram suas variáveis.
+
+A caixa **Parameter** recebe opções separadas por vírgulas: `alpha=0.01` define o nível de significância
+dos testes (0.05 por padrão; menor mantém menos ligações), `maxCond=3` limita quantas variáveis um teste pode
+manter fixas, e `tabu=10` usa a busca tabu em vez do hill climbing. Deixe-a vazia para os padrões.
+
+## Quão certos estão os dados sobre cada arco? (bootstrap)
+
+Uma aprendizagem dá uma rede, mas não diz quanto cada arco depende dos casos que calharam de estar no arquivo.
+O *bootstrap* responde a isso ([#833](https://github.com/UnBBayes/unbbayes/issues/833)): sorteia muitas
+reamostras dos dados (com reposição, do mesmo tamanho do arquivo), aprende uma estrutura de cada uma e conta com
+que frequência cada par de variáveis fica ligado (a *força*) e, quando fica, para que lado aponta o arco (a
+*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. Por enquanto isso é
+feito pela API, em Java, ainda não pela janela: veja
+[How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) (em inglês).
+
+Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
+
+| Arco | Força | Direção |
+|---|---:|---:|
+| Bronquite → Dispneia | 1,00 | 1,00 |
+| Cance → TbOrca | 1,00 | 0,99 |
+| TbOrca → XRay | 1,00 | 0,99 |
+| Fumante → Bronquite | 1,00 | 0,51 |
+| Cance — Fumante | 0,99 | 0,50 |
+| Tuberculose → TbOrca | 0,98 | 1,00 |
+| Cance → Dispneia | 0,56 | 1,00 |
+| TbOrca → Dispneia | 0,43 | 1,00 |
+
+- Força 1,00: todas as 200 redes têm a ligação; os dados têm certeza dela.
+- `Asia → Tuberculose` não aparece (menos de 10 % das redes): 11 visitas à Ásia são poucas demais.
+- O segundo pai de Dispneia é incerto: `Cance → Dispneia` e `TbOrca → Dispneia` dividem as redes entre si. Uma
+  aprendizagem só mostraria um dos dois arcos e esconderia a dúvida.
+- A direção é contada na classe de equivalência de cada rede, então diz o que os *dados* decidem. O K2 sempre põe
+  `Fumante → Bronquite`, porque Fumante vem antes no arquivo, mas a direção 0,51 mostra que os dados não
+  distinguem esse arco de `Bronquite → Fumante`.
+
 ## Problemas conhecidos
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é
@@ -173,6 +265,7 @@ Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) 
 ## Próximos passos
 
 - [Learn a network from data with the API](../tutorials/learning-api.md) (em inglês): os mesmos passos em
-  código Java.
+  código Java, e como acrescentar o que você sabe: arcos obrigatórios e proibidos, uma ordem das variáveis,
+  probabilidades *a priori* tiradas de uma rede, tabelas a partir de contagens e valores ausentes (EM).
 - [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos, TAN e BAN, valores ausentes e
   arquivos compactados.

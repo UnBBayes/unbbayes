@@ -17,8 +17,9 @@ actions the UnBBayes Assistant uses, documented in
 
 Every action is a tool: `new_network`, `create_network`, `open_network`, `save_network`,
 `describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
-`remove_edge`, `move_node`, `get_cpt`, `set_cpt`, `compile`, `set_evidence`, `clear_evidence`,
-`query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`.
+`remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
+`query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
+`set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`.
 
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734) and `open_network` return the network's id as
@@ -96,9 +97,13 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 stdout carries only JSON-RPC messages, one per line. Logs, the core's console output and `--debug`
 output go to stderr.
 
-**Time limit:** the core cannot cancel an inference. A call that times out is reported as a
-`timeout` error; the network it ran on is closed (the abandoned thread may still be using it) and
-later calls run on a new thread.
+**Time limit:** the limit applies to every tool call. The core cannot cancel an inference, so a call
+that times out is reported as a `timeout` error, the network it ran on is closed (the abandoned
+thread may still be using it), and until that thread ends every call, on any network, is refused
+with a `busy` error: junction-tree propagation shares buffers within the process, so two inferences
+at once could corrupt each other's results (issue #812). Retry later; if `busy` persists, restart
+the server (most MCP clients restart it when it exits or on reconnect) and use a smaller network or
+a longer `--timeout-seconds`.
 
 **Start-up:** on an Apple silicon Mac (Java 21), `initialize` answers about 0.08 s after the
 process starts, and opening asia.net plus the first query take 0.03 s more (3 runs, measured with a

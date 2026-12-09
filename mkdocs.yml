@@ -126,6 +126,7 @@ nav:
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
+          - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -133,9 +134,13 @@ nav:
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
+          - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
+          - Aviso de segurança: pt/seguranca-xmlbif.md
+          - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
@@ -162,6 +167,7 @@ nav:
       - A first MEBN query with the API: tutorials/mebn-api.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
+      - Build and learn with the assistant: tutorials/assistant.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
@@ -180,6 +186,7 @@ nav:
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
   - Modelling:
       - modelling/index.md
@@ -198,7 +205,9 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
+      - Releasing the web editor: developer/web-release.md
       - Assistant evaluation: developer/assistant-evaluation.md
+      - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md
       - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
@@ -220,6 +229,7 @@ nav:
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+      - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -228,14 +238,20 @@ nav:
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
           - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+          - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
+      - Strategy notes:
+          - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
       - project/index.md
       - What's new: project/whats-new.md
+      - "Why your numbers changed": project/why-your-numbers-changed.md
+      - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
       - SVN history: project/svn-history.md
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
+      - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md

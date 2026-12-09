@@ -6,11 +6,16 @@ import { createContext } from 'react';
 import type { Messages } from '../i18n';
 
 export interface EvidenceHandler {
-  /** Clicks on a state: observe it, or clear the node if it is already observed. */
-  onState: (node: string, state: string) => void;
+  /**
+   * Clicks on a state: observe it, or clear the node if it is already observed. With
+   * {@code ruleOut} (Alt-click) rule the state out, or clear it if it is already ruled out.
+   */
+  onState: (node: string, state: string, ruleOut?: boolean) => void;
+  /** Opens the soft evidence dialog for a node (#906). */
+  onSoft?: (node: string) => void;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'softEvidence' | 'updating'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);

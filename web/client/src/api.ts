@@ -6,6 +6,10 @@ export interface ServiceInfo {
   service: string;
   actions: string[];
   staticBuffersOff: boolean;
+  /** The web service's version (absent from servers older than #980). */
+  version?: string;
+  /** The UnBBayes core's version (absent from servers older than #980). */
+  coreVersion?: string;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {
@@ -25,8 +29,8 @@ export interface NetworkView {
 }
 
 /** The file types the service imports, and the formats it exports. */
-export const IMPORT_EXTENSIONS = ['.net', '.dne', '.xml'];
-export type ExportFormat = 'net' | 'xml';
+export const IMPORT_EXTENSIONS = ['.net', '.net.gz', '.dne', '.xml'];
+export type ExportFormat = 'net' | 'net.gz' | 'xml' | 'dne';
 
 /** A refusal from the service: its {code, message, hint}, and the HTTP status. */
 export class ServiceError extends Error {
@@ -70,6 +74,26 @@ export async function createNetwork(name: string, fetcher: typeof fetch = fetch)
       body: JSON.stringify({ name }),
     }),
   );
+}
+
+/** A network as GET /api/networks lists it (NetworkService.Listed, #904). */
+export interface ListedNetwork {
+  id: string;
+  name: string | null;
+  /** How many edits it has had. */
+  version: number;
+  created: string;
+  lastChange: string;
+}
+
+/** The networks on the service, the most recently changed first. */
+export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): Promise<ListedNetwork[]> {
+  const response = await fetcher(`/api/networks?limit=${limit}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`GET /api/networks answered ${response.status}`);
+  }
+  const list: unknown = await response.json();
+  return Array.isArray(list) ? (list as ListedNetwork[]) : [];
 }
 
 /** Reads a .net, .dne or .xml file into a new network. */

@@ -364,26 +364,31 @@ public class EvalKit {
 		Set<String> t = edges(truth);
 		Set<String> o = edges(other);
 		int directedHits = 0, skeletonHits = 0, reversed = 0, missing = 0;
-		for (String e : t) {
+		JSONArray missingEdges = new JSONArray(), extraEdges = new JSONArray(), reversedEdges = new JSONArray();
+		for (String e : new java.util.TreeSet<String>(t)) {
 			if (o.contains(e)) {
 				directedHits++;
 				skeletonHits++;
 			} else if (o.contains(reverse(e))) {
 				reversed++;
 				skeletonHits++;
+				reversedEdges.put(e);
 			} else {
 				missing++;
+				missingEdges.put(e);
 			}
 		}
 		int extra = 0;
-		for (String e : o) {
+		for (String e : new java.util.TreeSet<String>(o)) {
 			if (!t.contains(e) && !t.contains(reverse(e))) {
 				extra++;
+				extraEdges.put(e);
 			}
 		}
 		return new JSONObject().put("trueEdges", t.size()).put("otherEdges", o.size())
 				.put("shd", missing + extra + reversed).put("missing", missing).put("extra", extra)
-				.put("reversed", reversed)
+				.put("reversed", reversed).put("missingEdges", missingEdges).put("extraEdges", extraEdges)
+				.put("reversedEdges", reversedEdges)
 				.put("precision", o.isEmpty() ? 0 : (double) directedHits / o.size())
 				.put("recall", t.isEmpty() ? 0 : (double) directedHits / t.size())
 				.put("skeletonPrecision", o.isEmpty() ? 0 : (double) skeletonHits / o.size())

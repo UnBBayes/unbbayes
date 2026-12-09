@@ -14,8 +14,13 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 
 ## 1. Baixe
 
-Cada versão na [página de releases](https://github.com/UnBBayes/unbbayes/releases) tem estes
-arquivos zip:
+As versões a partir da `mcp-1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
+terão estes arquivos zip:
+
+> **Situação (09/12/2026):** os zips são montados pelo workflow *MCP packages*, mas ainda nenhum
+> está anexado a uma versão (o primeiro está previsto para a `mcp-1.0.0`). Até lá, compile a partir
+> do código (guia em inglês) ou pegue os zips na execução do workflow na `main` (Actions, MCP
+> packages, artefatos).
 
 | Arquivo | Para | Precisa de Java? |
 |---|---|---|
@@ -140,6 +145,9 @@ um com uma sugestão de correção:
 | `large_clique` | a rede compilada tem um clique com mais de 100.000 entradas, e as consultas ficam lentas |
 
 O Assistente do UnBBayes usa a mesma verificação (#720).
+
+`check_network` também conta, para cada nó, as linhas da tabela por fonte (`provenance`), quando o
+modelo registrou de onde vieram os números: veja [De onde vêm os números](procedencia-das-tabelas.md).
 
 ## 5. Por HTTP: ChatGPT, claude.ai e outros aplicativos remotos
 

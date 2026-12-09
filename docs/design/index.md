@@ -7,6 +7,7 @@ any large piece of work, so contributors can challenge the design before code ex
 |---|---|---|---|
 | [Modernization strategy](strategy.md) | How the desktop app, action layer, MCP server, assistant and web platform fit together | Draft | #444, #525 |
 | [Web platform](web-platform.md) | A collaborative, AI-native web version of UnBBayes | In review | #525 |
+| [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 

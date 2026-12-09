@@ -2,6 +2,7 @@ import type { NetworkDoc } from '../protocol/types';
 import {
   asOne,
   clearAllOp,
+  decisionBars,
   deleteOps,
   edgeId,
   evidenceOp,
@@ -10,6 +11,8 @@ import {
   stateMarks,
   toFlowEdges,
   toFlowNodes,
+  utilitiesOf,
+  utilityText,
   wouldCycle,
   type BeliefFlowNode,
 } from './graph';
@@ -64,6 +67,13 @@ describe('toFlowNodes', () => {
     expect(toFlowNodes(garden, beliefs, true)[0].data.stale).toBe(true);
   });
 
+  it('marks an explanation node, so it is drawn in the explanation colour (#970)', () => {
+    const explained = { ...garden, nodes: [{ ...garden.nodes[0], explanation: { description: '', phrases: [] } }, ...garden.nodes.slice(1)] };
+    const nodes = toFlowNodes(explained, null, false);
+    expect(nodes[0].data.explanation).toBe(true);
+    expect(nodes[1].data.explanation).toBeUndefined();
+  });
+
   it('keeps the selection and the position of a node being dragged', () => {
     const previous = toFlowNodes(garden, null, false) as BeliefFlowNode[];
     previous[1] = { ...previous[1], selected: true };
@@ -84,6 +94,7 @@ describe('toFlowEdges', () => {
       ['Sprinkler->WetGrass', 'Sprinkler', 'WetGrass'],
       ['WetGrass->Slippery', 'WetGrass', 'Slippery'],
     ]);
+    expect(first.every((e) => e.type === 'straight')).toBe(true);
     const next = toFlowEdges(garden, [{ ...first[2], selected: true }]);
     expect(next.map((e) => e.selected)).toEqual([false, false, true]);
   });
@@ -149,6 +160,14 @@ describe('evidence', () => {
     expect(evidenceOp(garden, 'Rain', 'no')).toEqual({ action: 'set_evidence', args: { evidence: { Rain: 'no' } } });
   });
 
+  it('rules a state out with Alt-click, over any other finding, and clears it the second time (#900)', () => {
+    expect(evidenceOp(garden, 'Rain', 'no', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'no' } } } });
+    expect(evidenceOp(garden, 'Rain', 'yes', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'yes' } } } });
+    const ruled = { ...garden, evidence: { Rain: { not: 'yes' } } };
+    expect(evidenceOp(ruled, 'Rain', 'yes', true)).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+    expect(evidenceOp(ruled, 'Rain', 'no', true)).toEqual({ action: 'set_evidence', args: { evidence: { Rain: { not: 'no' } } } });
+  });
+
   it('clears the node when its observed state is clicked again', () => {
     expect(evidenceOp(garden, 'Rain', 'yes')).toEqual({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
   });
@@ -179,5 +198,44 @@ describe('evidence', () => {
     expect(stateMarks(['yes', 'no'], { not: 'yes' })).toEqual(['ruledOut', null]);
     expect(stateMarks(['yes', 'no'], { likelihood: [0.5, 0.5] })).toEqual([null, null]);
     expect(stateMarks(['yes', 'no'], null)).toEqual([null, null]);
+  });
+});
+
+describe('expected utilities on decision cards (#908)', () => {
+  it('shows each option between the worst and the best, the best marked', () => {
+    const bars = decisionBars(['drill', 'wait', 'sell'], { options: ['drill', 'wait', 'sell'], expectedUtilities: [20, -10, 5], best: 'drill' });
+    expect(bars).toEqual([
+      { state: 'drill', utility: 20, probability: 1, best: true },
+      { state: 'wait', utility: -10, probability: 0, best: false },
+      { state: 'sell', utility: 5, probability: 0.5, best: false },
+    ]);
+    // equal utilities fill every bar; other options than the decision's show nothing
+    expect(decisionBars(['a', 'b'], { options: ['a', 'b'], expectedUtilities: [3, 3], best: 'a' }).map((b) => b.probability)).toEqual([1, 1]);
+    expect(decisionBars(['a', 'b'], { options: ['a', 'c'], expectedUtilities: [3, 3], best: 'a' })).toEqual([
+      { state: 'a', probability: null },
+      { state: 'b', probability: null },
+    ]);
+    expect(decisionBars(['a'], undefined)).toEqual([{ state: 'a', probability: null }]);
+  });
+
+  it('reads the expected_utilities result and formats a utility', () => {
+    const map = utilitiesOf({ decisions: [{ node: 'D', options: ['a'], expectedUtilities: [1], best: 'a', fixedByEvidence: false }, { node: 7 }] })!;
+    expect([...map.keys()]).toEqual(['D']);
+    expect(utilitiesOf({})).toBeNull();
+    expect(utilityText(32.866722)).toBe('32.87');
+    expect(utilityText(-70)).toBe('-70');
+  });
+
+  it('draws decision cards with the utilities and utility cards without bars', () => {
+    const id: NetworkDoc = {
+      networkId: 'n', version: 1, name: 'N', evidence: {}, defaultTables: [], edges: [],
+      nodes: [
+        { name: 'D', type: 'decision', states: ['a', 'b'], parents: [], children: [], x: 0, y: 0 },
+        { name: 'U', type: 'utility', states: ['Utility'], parents: [], children: [], x: 0, y: 0 },
+      ],
+    };
+    const nodes = toFlowNodes(id, null, false, [], new Map([['D', { options: ['a', 'b'], expectedUtilities: [1, 2], best: 'b' }]]));
+    expect(nodes[0].data.bars.map((b) => b.utility)).toEqual([1, 2]);
+    expect(nodes[1].data.bars).toEqual([]);
   });
 });
