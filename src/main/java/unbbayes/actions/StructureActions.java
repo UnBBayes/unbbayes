@@ -52,6 +52,7 @@ public final class StructureActions {
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
+		ret.add(new SetExplanation());
 		return ret;
 	}
 

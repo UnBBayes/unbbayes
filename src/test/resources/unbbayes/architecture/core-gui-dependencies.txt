@@ -44,6 +44,9 @@ unbbayes.prs.hybridbn.GaussianMixture -> unbbayes.controller.INetworkMediator
 unbbayes.prs.id.DecisionNode -> java.awt.Color
 unbbayes.prs.id.DecisionNode -> java.awt.geom.Point2D
 unbbayes.prs.id.UtilityNode -> java.awt.Color
+unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.AbstractUndoableEdit
+unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.CannotRedoException
+unbbayes.prs.undo.ExplanationEdit -> javax.swing.undo.CannotUndoException
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.AbstractUndoableEdit
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.CannotRedoException
 unbbayes.prs.undo.NodeEdit -> javax.swing.undo.CannotUndoException

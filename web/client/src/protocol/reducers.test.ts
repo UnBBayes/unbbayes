@@ -126,3 +126,42 @@ describe('reducers on their own', () => {
     expect(bad.doc).toBe(started);
   });
 });
+
+describe('set_explanation (#970)', () => {
+  const doc: NetworkDoc = {
+    networkId: 'n1',
+    version: 1,
+    name: 'X',
+    nodes: [
+      { name: 'A', type: 'chance', states: ['a', 'b'], parents: [], children: [], x: 0, y: 0 },
+      { name: 'B', type: 'chance', states: ['a', 'b'], parents: [], children: [], x: 0, y: 0 },
+      { name: 'D', type: 'decision', states: ['go', 'stay'], parents: [], children: [], x: 0, y: 0 },
+    ],
+    edges: [],
+    evidence: {},
+    defaultTables: [],
+  };
+  const phrase = { node: 'B', type: 'trigger', phrase: 'B says so' };
+
+  it('sets, keeps and clears the explanation as the action layer does', () => {
+    const set = applyOp(doc, 'set_explanation', { name: 'A', explanation: true, description: 'Why A', phrases: [phrase] });
+    expect(set.ok).toBe(true);
+    expect(set.doc.nodes[0].explanation).toEqual({ description: 'Why A', phrases: [phrase] });
+    // without description or phrases the current ones stay
+    const kept = applyOp(set.doc, 'set_explanation', { name: 'A', explanation: true, phrases: [] });
+    expect(kept.doc.nodes[0].explanation).toEqual({ description: 'Why A', phrases: [] });
+    const cleared = applyOp(set.doc, 'set_explanation', { name: 'A', explanation: false });
+    expect(cleared.doc.nodes[0].explanation).toBeUndefined();
+    expect(cleared.stale).toEqual([]);
+  });
+
+  it('refuses what the action layer refuses', () => {
+    expect(applyOp(doc, 'set_explanation', { name: 'A' }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'D', explanation: true }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'A' }] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, node: 'D' }] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [{ ...phrase, type: 'sometimes' }] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: true, phrases: [phrase, phrase] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_explanation', { name: 'A', explanation: false, description: 'x' }).ok).toBe(false);
+  });
+});

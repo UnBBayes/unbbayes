@@ -22,6 +22,13 @@ function find(doc: NetworkDoc, name: unknown): NetworkNode | undefined {
   return typeof name === 'string' ? doc.nodes.find((n) => n.name === name) : undefined;
 }
 
+/** The set_explanation arguments that give a node the explanation it has in this document. */
+function explanationArgs(node: NetworkNode): Args {
+  return node.explanation
+    ? { name: node.name, explanation: true, description: node.explanation.description, phrases: node.explanation.phrases }
+    : { name: node.name, explanation: false };
+}
+
 /**
  * The ops that put the structure back (nodes, arcs, names, positions, states) after {@code op}
  * ran on {@code before}, in the order to send them; null if this editor can't take it back.
@@ -46,6 +53,7 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       }
       return [
         { action: 'add_node', args: add },
+        ...(node.explanation ? [{ action: 'set_explanation', args: explanationArgs(node) }] : []),
         ...node.parents.map((p) => ({ action: 'add_edge', args: { from: p, to: node.name } })),
         ...node.children.map((c) => ({ action: 'add_edge', args: { from: node.name, to: c } })),
       ];
@@ -57,6 +65,10 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
     case 'move_node': {
       const node = find(before, args.name);
       return node ? [{ action: 'move_node', args: { name: node.name, x: node.x, y: node.y } }] : null;
+    }
+    case 'set_explanation': {
+      const node = find(before, args.name);
+      return node ? [{ action: 'set_explanation', args: explanationArgs(node) }] : null;
     }
     case 'rename_node': {
       const node = find(before, args.name);
@@ -161,8 +173,8 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
   if (!structure) {
     return null;
   }
-  // a rename moves the tables and findings with the node, and a move touches neither
-  const renames = op.action === 'rename_node' || op.action === 'move_node';
+  // a rename moves the tables and findings with the node, and a move or an explanation touches neither
+  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation';
   const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;

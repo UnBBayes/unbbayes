@@ -67,6 +67,13 @@ describe('toFlowNodes', () => {
     expect(toFlowNodes(garden, beliefs, true)[0].data.stale).toBe(true);
   });
 
+  it('marks an explanation node, so it is drawn in the explanation colour (#970)', () => {
+    const explained = { ...garden, nodes: [{ ...garden.nodes[0], explanation: { description: '', phrases: [] } }, ...garden.nodes.slice(1)] };
+    const nodes = toFlowNodes(explained, null, false);
+    expect(nodes[0].data.explanation).toBe(true);
+    expect(nodes[1].data.explanation).toBeUndefined();
+  });
+
   it('keeps the selection and the position of a node being dragged', () => {
     const previous = toFlowNodes(garden, null, false) as BeliefFlowNode[];
     previous[1] = { ...previous[1], selected: true };
