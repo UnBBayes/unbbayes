@@ -1,0 +1,779 @@
+package unbbayes.web.network;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import jakarta.annotation.PreDestroy;
+import unbbayes.actions.Action;
+import unbbayes.actions.ActionException;
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.FileAccess;
+import unbbayes.actions.NetworkSession;
+import unbbayes.actions.SessionUndoManager;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.web.CoreSetup;
+
+/**
+ * Runs ops on networks (design: docs/design/web-platform.md, D7 and D8; issue #745).
+ * <p>
+ * Each open network has one single-thread executor with a bounded queue, so the ops of one
+ * network run one at a time and in order, while different networks run in parallel (the
+ * static buffers are off, see {@link CoreSetup}). An op runs through the core's action layer:
+ * <ul>
+ * <li>an edit that succeeds is appended to the {@link OpLog} as the next version, and is
+ * acknowledged only after the append returns;</li>
+ * <li>an edit that fails changes nothing (the action layer guarantees it) and is not
+ * logged;</li>
+ * <li>a read-only action (query, describe_network, ...) is not logged and keeps the version;</li>
+ * <li>an edit resent with the same author and client op id returns its first answer;</li>
+ * <li>a full queue answers {@link OpResult.Status#BUSY busy}.</li>
+ * </ul>
+ * A network that is not open is loaded on its first op: its latest {@link Snapshot}, if any,
+ * then the ops logged after it (issue #746). Every {@code snapshotEvery} versions the service
+ * takes a new snapshot, after the op is committed; a snapshot that cannot be taken or loaded only
+ * costs time, since the whole log is always kept.
+ * REST, WebSocket and MCP (issue #715, slices 4, 5 and 7) all call this class.
+ */
+@Service
+public class NetworkService {
+
+	/** The author of ops sent without one: there are no logins yet. */
+	public static final String ANONYMOUS = "anonymous";
+
+	/** The network's queue is full. */
+	public static final String BUSY = "busy";
+	/** No network has this id. */
+	public static final String UNKNOWN_NETWORK = "unknown_network";
+	/** The op is malformed: no action, no client op id, or a base version that is not valid. */
+	public static final String INVALID_OP = "invalid_op";
+	/** The action exists but the service does not run it. */
+	public static final String NOT_ALLOWED = "not_allowed";
+	/** The op ran but could not be written to the log, so it was taken back. */
+	public static final String NOT_COMMITTED = "not_committed";
+	/** The network's log could not be replayed. */
+	public static final String LOAD_FAILED = "load_failed";
+	/** The network is closing, or the service is shutting down. */
+	public static final String CLOSED = "closed";
+
+	/**
+	 * Actions refused as ops. Files on the server are not the client's: import and export
+	 * come with REST (#715, slice 4). Undo and redo of the session take back the latest edit
+	 * of anyone, while the design (D4) undoes the author's own latest op, with inverse
+	 * actions (#613).
+	 */
+	static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+
+	/**
+	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
+	 * bytes in base64, so a replay reads the same file again (#747). Clients cannot send it.
+	 */
+	public static final String IMPORT = "import_network";
+
+	/** How many rejected ops each network remembers for resends. */
+	static final int REMEMBERED_REJECTIONS = 1000;
+
+	/**
+	 * Default for the most nodes a network may have here, {@code unbbayes.web.max-nodes}: above the
+	 * action layer's own default (200, kept small for the assistant), so the desktop's larger
+	 * networks open in the web too (#960).
+	 */
+	public static final int DEFAULT_MAX_NODES = 1000;
+
+	private final OpLog oplog;
+	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
+	private final SnapshotStore snapshots;
+	private final NetworkSnapshots codec;
+	private final int snapshotEvery;
+	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
+	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
+	private final int queueCapacity;
+	private final int maxNodes;
+	private final FileAccess noFiles;
+	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
+	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
+	private volatile boolean shutDown;
+
+	/** One open network. Its session, version and remembered rejections belong to its executor's thread. */
+	private static final class OpenNetwork {
+		final String id;
+		final ThreadPoolExecutor executor;
+		/** Null until loaded, and again after a failed commit, so the next op reloads from the log. */
+		NetworkSession session;
+		long version;
+		final Map<String, OpResult> rejections = new LinkedHashMap<>(16, 0.75f, false) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<String, OpResult> eldest) {
+				return size() > REMEMBERED_REJECTIONS;
+			}
+		};
+
+		OpenNetwork(String id, int queueCapacity) {
+			this.id = id;
+			this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+					new ArrayBlockingQueue<>(queueCapacity), runnable -> {
+						Thread thread = new Thread(runnable, "network-" + id);
+						thread.setDaemon(true);
+						return thread;
+					}, new ThreadPoolExecutor.AbortPolicy());
+		}
+	}
+
+	/** Thrown on an executor's thread when a network cannot be loaded. */
+	private static final class LoadException extends Exception {
+		private static final long serialVersionUID = 1L;
+
+		LoadException(String message) {
+			super(message);
+		}
+	}
+
+	/**
+	 * A service that takes no snapshots: networks load from their whole log.
+	 *
+	 * @param log           where accepted ops go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 */
+	public NetworkService(OpLog log, CoreSetup coreSetup, int queueCapacity) {
+		this(log, new InMemorySnapshotStore(), coreSetup, queueCapacity, 0);
+	}
+
+	/**
+	 * A service with the default node limit, {@link #DEFAULT_MAX_NODES}.
+	 *
+	 * @param log           where accepted ops go
+	 * @param snapshots     where snapshots go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
+	 */
+	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup, int queueCapacity,
+			int snapshotEvery) {
+		this(log, snapshots, coreSetup, queueCapacity, snapshotEvery, DEFAULT_MAX_NODES);
+	}
+
+	/**
+	 * @param log           where accepted ops go
+	 * @param snapshots     where snapshots go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
+	 * @param maxNodes      the most nodes a network may have (imported, built or opened)
+	 */
+	@Autowired
+	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup,
+			@Value("${unbbayes.web.queue-capacity:64}") int queueCapacity,
+			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery,
+			@Value("${unbbayes.web.max-nodes:" + DEFAULT_MAX_NODES + "}") int maxNodes) {
+		if (maxNodes < 1) {
+			throw new IllegalArgumentException("maxNodes must be at least 1");
+		}
+		this.maxNodes = maxNodes;
+		if (queueCapacity < 1) {
+			throw new IllegalArgumentException("queueCapacity must be at least 1");
+		}
+		if (snapshotEvery < 0) {
+			throw new IllegalArgumentException("snapshotEvery must be 0 (never) or more");
+		}
+		this.oplog = log;
+		this.snapshots = snapshots;
+		// its own full registry: snapshots go through open_network, which the service refuses as an op
+		// and may leave out of its own registry (#749)
+		this.codec = new NetworkSnapshots(ActionRegistry.standard());
+		this.snapshotEvery = snapshotEvery;
+		this.queueCapacity = queueCapacity;
+		this.noFiles = emptyFolder();
+	}
+
+	/**
+	 * A file access that allows only an empty, read-only folder: a second fence behind
+	 * {@link #REFUSED}, should a file action slip through.
+	 */
+	private static FileAccess emptyFolder() {
+		try {
+			File folder = Files.createTempDirectory("unbbayes-web-nofiles-").toFile();
+			folder.setWritable(false, false);
+			folder.deleteOnExit();
+			return FileAccess.within(List.of(folder));
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	// ------------------------------------------------------------------------------------
+	// API
+
+	/** Creates an empty network at version 0 and returns its id. Its first op is usually {@code new_network}. */
+	public String create() {
+		String id = UUID.randomUUID().toString();
+		oplog.create(id);
+		return id;
+	}
+
+	/**
+	 * Runs an op on a network's executor. The future always completes normally: failures come
+	 * back as a rejected or busy {@link OpResult}.
+	 */
+	public CompletableFuture<OpResult> submit(String networkId, Op op) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> apply(net, op));
+	}
+
+	/**
+	 * Runs a read-only action on the network as it was at {@code version}, by replaying its log
+	 * up to that version on a scratch session. The open network is not touched.
+	 */
+	public CompletableFuture<OpResult> readAt(String networkId, long version, String action, JSONObject args) {
+		return onExecutor(networkId, null, net -> {
+			Action found = actions.get(action);
+			if (found == null || !found.isReadOnly()) {
+				return OpResult.rejected(net.id, net.version, null, INVALID_OP,
+						"readAt runs only read-only actions, and " + action + " is not one", null);
+			}
+			if (version < 0 || version > net.version) {
+				return OpResult.rejected(net.id, net.version, null, INVALID_OP,
+						"version " + version + " is not between 0 and " + net.version, null);
+			}
+			NetworkSession scratch = replay(net.id, version);
+			ActionResult result = actions.run(scratch, action, args);
+			return result.isOk() ? OpResult.accepted(net.id, version, null, false, result.toJSON())
+					: OpResult.rejected(net.id, version, null, result);
+		});
+	}
+
+	/**
+	 * Imports a network from a file's bytes as a new network (#747): reads it first, so a file that
+	 * cannot be read creates nothing, then logs it as version 1 ({@link #IMPORT}). The accepted
+	 * result's data is describe_network's, plus the reader's {@code warnings}.
+	 *
+	 * @param author   who imports it; anonymous when null
+	 * @param fileName the client's file name: .net (Hugin), .net.gz, .dne (Netica) or .xml (XMLBIF)
+	 * @param content  the file's bytes
+	 */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content) {
+		NetworkFiles.Loaded loaded;
+		try {
+			loaded = NetworkFiles.read(fileName, content, maxNodes);
+		} catch (ActionException e) {
+			return CompletableFuture.completedFuture(
+					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
+		}
+		String id = create();
+		String by = author == null || author.isBlank() ? ANONYMOUS : author;
+		String clientOpId = "import-" + id;
+		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
+				Base64.getEncoder().encodeToString(content));
+		return onExecutor(id, clientOpId, net -> {
+			if (net.version != 0) {
+				return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+						"network " + net.id + " is not empty", null);
+			}
+			NetworkSession session = newSession(loaded.network());
+			ActionResult described = actions.run(session, "describe_network", new JSONObject());
+			if (!described.isOk()) {
+				return OpResult.rejected(net.id, net.version, clientOpId, described);
+			}
+			JSONObject result = described.toJSON().put("action", IMPORT);
+			result.getJSONObject("data").put("warnings", loaded.warnings());
+			result.put("summary", "Imported " + fileName + ": " + loaded.network().getNodeCount() + " nodes and "
+					+ loaded.network().getEdges().size() + " arcs.");
+			OpRecord record = new OpRecord(net.id, 1, by, clientOpId, 0, IMPORT, args.toString(), result.toString(),
+					Instant.now());
+			try {
+				oplog.append(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: the import could not be logged", net.id, e);
+				return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
+						"the import could not be saved", "Import the file again.");
+			}
+			net.session = session;
+			net.version = 1;
+			return OpResult.accepted(net.id, 1, clientOpId, true, result);
+		});
+	}
+
+	/**
+	 * Exports a network's current version as a file (#747). The accepted result's data has the
+	 * file's {@code fileName}, its {@code format} and its bytes in base64 under {@code content};
+	 * the result's version is the version exported. Evidence is not exported.
+	 *
+	 * @param format {@code net} (Hugin) or {@code xml} (XMLBIF)
+	 */
+	public CompletableFuture<OpResult> exportNetwork(String networkId, String format) {
+		return onExecutor(networkId, null, net -> {
+			try {
+				ProbabilisticNetwork network = net.session.requireNetwork();
+				byte[] content = NetworkFiles.write(network, format);
+				String fileName = NetworkFiles.fileName(network, format);
+				JSONObject data = new JSONObject().put("fileName", fileName).put("format", format).put("content",
+						Base64.getEncoder().encodeToString(content));
+				JSONObject result = new JSONObject().put("ok", true).put("action", "export_network")
+						.put("summary", "Exported " + network.getName() + " as " + fileName + ".").put("data", data)
+						.put("undoable", false);
+				return OpResult.accepted(net.id, net.version, null, false, result);
+			} catch (ActionException e) {
+				return OpResult.rejected(net.id, net.version, null, e.getCode(), e.getMessage(), e.getHint());
+			}
+		});
+	}
+
+	/**
+	 * A network as the home page lists it (#904).
+	 *
+	 * @param id         the network's id
+	 * @param name       its name, from the op that started it (new_network or an import)
+	 * @param version    its latest version: how many edits it has had
+	 * @param created    when it was created
+	 * @param lastChange when it last changed
+	 */
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	}
+
+	/**
+	 * The networks, the most recently changed first, at most {@code limit}. Read from the log
+	 * alone, so no network is opened. Every network is listed while there is no login (D10).
+	 */
+	public List<Listed> list(int limit) {
+		List<Listed> listed = new ArrayList<>();
+		for (OpLog.Entry e : oplog.list(limit)) {
+			listed.add(new Listed(e.networkId(), nameOf(e.first()), e.version(), e.created(), e.lastChange()));
+		}
+		return listed;
+	}
+
+	/** The name a network's first op gave it; null if it has none. */
+	static String nameOf(OpRecord first) {
+		if (first == null) {
+			return null;
+		}
+		try {
+			if (IMPORT.equals(first.action()) && first.result() != null) {
+				JSONObject data = new JSONObject(first.result()).optJSONObject("data");
+				return data == null ? null : data.optString("name", null);
+			}
+			if (first.args() != null) {
+				return new JSONObject(first.args()).optString("name", null);
+			}
+		} catch (RuntimeException e) {
+			log.debug("network {}: no name in its first op", first.networkId(), e);
+		}
+		return null;
+	}
+
+	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
+	public List<OpRecord> opsAfter(String networkId, long version) {
+		return oplog.read(networkId, version);
+	}
+
+	/** The network's latest version, from the log; 0 for an unknown network. */
+	public long version(String networkId) {
+		return oplog.latestVersion(networkId);
+	}
+
+	/** True if a network with this id was created. */
+	public boolean exists(String networkId) {
+		return networkId != null && oplog.exists(networkId);
+	}
+
+	/**
+	 * Adds a listener told of every accepted, logged op, whichever API sent it. It runs on the
+	 * network's executor right after the op is committed, so a network's ops reach it one at a
+	 * time and in version order. It must return quickly and never block; an exception it
+	 * throws is logged and ignored.
+	 */
+	public void addListener(Consumer<OpRecord> listener) {
+		listeners.add(listener);
+	}
+
+	/** What {@link #atCurrentVersion} runs between two ops. */
+	public interface AtVersion {
+		/**
+		 * @param version the network's current version
+		 * @param state   computes the network's state ({@link #state}) at that version, if needed
+		 */
+		void run(long version, Supplier<JSONObject> state);
+	}
+
+	/**
+	 * Runs {@code work} on the network's executor, between two ops, with the network's current
+	 * version. Nothing is accepted on the network while it runs, so work that reads the log or
+	 * the state up to that version and then starts listening misses no op and sees none twice.
+	 * It must be quick and never block. Busy, unknown and closing networks come back as the
+	 * {@link OpResult} of a rejected or busy op; otherwise an accepted, unlogged result with the
+	 * version.
+	 */
+	public CompletableFuture<OpResult> atCurrentVersion(String networkId, AtVersion work) {
+		return onExecutor(networkId, null, net -> {
+			work.run(net.version, () -> NetworkState.of(actions, net.session, net.id, net.version));
+			return OpResult.accepted(net.id, net.version, null, false, null);
+		});
+	}
+
+	/**
+	 * The network's whole state at its current version, as one JSON document (see
+	 * {@link NetworkState}), in the result of an accepted, unlogged op.
+	 */
+	public CompletableFuture<OpResult> state(String networkId) {
+		return onExecutor(networkId, null, net -> OpResult.accepted(net.id, net.version, null, false,
+				NetworkState.of(actions, net.session, net.id, net.version)));
+	}
+
+	/** True if the network is open (loaded in memory). */
+	public boolean isOpen(String networkId) {
+		return open.containsKey(networkId);
+	}
+
+	/**
+	 * Closes a network: lets its queued ops finish, then frees it. Its log stays, so the next op
+	 * opens it again.
+	 */
+	public void close(String networkId) {
+		OpenNetwork net = open.get(networkId);
+		if (net != null) {
+			stop(net);
+			open.remove(networkId, net);
+		}
+	}
+
+	/** Closes every network. */
+	@PreDestroy
+	public void shutdown() {
+		shutDown = true;
+		for (OpenNetwork net : open.values()) {
+			stop(net);
+		}
+		open.clear();
+	}
+
+	// ------------------------------------------------------------------------------------
+	// executors
+
+	private interface Task {
+		OpResult run(OpenNetwork net) throws LoadException;
+	}
+
+	private CompletableFuture<OpResult> onExecutor(String networkId, String clientOpId, Task task) {
+		if (shutDown) {
+			return CompletableFuture.completedFuture(
+					OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the service is shutting down", null));
+		}
+		OpenNetwork net = networkId == null ? null : open.computeIfAbsent(networkId, this::openOrNull);
+		if (net == null) {
+			return CompletableFuture.completedFuture(OpResult.rejected(networkId, -1, clientOpId, UNKNOWN_NETWORK,
+					"no network " + networkId, "Create the network first."));
+		}
+		CompletableFuture<OpResult> future = new CompletableFuture<>();
+		try {
+			net.executor.execute(() -> future.complete(guarded(net, clientOpId, () -> {
+				ensureLoaded(net);
+				return task.run(net);
+			})));
+		} catch (RejectedExecutionException e) {
+			future.complete(net.executor.isShutdown()
+					? OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the network is closing",
+							"Send the op again: the network reopens.")
+					: OpResult.busy(networkId, clientOpId,
+							"network " + networkId + " already has " + queueCapacity + " ops waiting"));
+		}
+		return future;
+	}
+
+	private interface Body {
+		OpResult run() throws LoadException;
+	}
+
+	/** Runs {@code body}, turning a failed load or a bug into a rejection. */
+	private OpResult guarded(OpenNetwork net, String clientOpId, Body body) {
+		try {
+			return body.run();
+		} catch (LoadException e) {
+			return OpResult.rejected(net.id, -1, clientOpId, LOAD_FAILED, e.getMessage(), null);
+		} catch (RuntimeException e) {
+			net.session = null; // the next op reloads from the log
+			log.warn("network {}: op failed unexpectedly", net.id, e);
+			return OpResult.rejected(net.id, net.version, clientOpId, "internal",
+					"the server failed to run the op", "Send it again; if it keeps failing, report it.");
+		}
+	}
+
+	private OpenNetwork openOrNull(String networkId) {
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+	}
+
+	private static void stop(OpenNetwork net) {
+		net.executor.shutdown();
+		try {
+			if (!net.executor.awaitTermination(30, TimeUnit.SECONDS)) {
+				net.executor.shutdownNow();
+			}
+		} catch (InterruptedException e) {
+			net.executor.shutdownNow();
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/** For tests: the actions ops can run. */
+	ActionRegistry actions() {
+		return actions;
+	}
+
+	/** For tests: runs {@code work} on the network's executor, as an op would. */
+	CompletableFuture<Void> runOnExecutor(String networkId, Runnable work) {
+		OpenNetwork net = open.computeIfAbsent(networkId, this::openOrNull);
+		if (net == null) {
+			throw new IllegalArgumentException("no network " + networkId);
+		}
+		return CompletableFuture.runAsync(work, net.executor);
+	}
+
+	// ------------------------------------------------------------------------------------
+	// on a network's executor
+
+	private NetworkSession newSession() {
+		return newSession(null);
+	}
+
+	/** A session on {@code network} (null for none), with no file and no file access. */
+	private NetworkSession newSession(ProbabilisticNetwork network) {
+		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
+		session.setMaxNodes(maxNodes);
+		session.setFileAccess(noFiles);
+		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
+		session.setExactNodeNames(true);
+		return session;
+	}
+
+	/** Reads the network an {@link #IMPORT} op logged. */
+	private NetworkSession imported(OpRecord record) throws LoadException {
+		JSONObject args = new JSONObject(record.args());
+		try {
+			return newSession(NetworkFiles.read(args.getString("fileName"),
+					Base64.getDecoder().decode(args.getString("content")), Integer.MAX_VALUE).network());
+		} catch (ActionException e) {
+			throw new LoadException("network " + record.networkId() + ": the imported file of version "
+					+ record.version() + " no longer reads: " + e.getMessage());
+		}
+	}
+
+	/**
+	 * A new session at {@code version}: the latest snapshot not above it, then the logged ops up to
+	 * it. If the snapshot cannot be loaded, the whole log is replayed instead.
+	 */
+	private NetworkSession replay(String networkId, long version) throws LoadException {
+		Optional<Snapshot> snapshot = Optional.empty();
+		try {
+			snapshot = snapshots.latestAtOrBefore(networkId, version)
+					.filter(s -> NetworkSnapshots.FORMAT.equals(s.format()));
+		} catch (RuntimeException e) {
+			log.warn("network {}: cannot read its snapshots, replaying its whole log: {}", networkId, e.getMessage());
+		}
+		if (snapshot.isPresent()) {
+			try {
+				NetworkSession session = codec.decode(snapshot.get().content(), newSession());
+				return replay(networkId, session, snapshot.get().version(), version);
+			} catch (NetworkSnapshots.SnapshotException | LoadException e) {
+				log.warn("network {}: snapshot at version {} did not load, replaying its whole log: {}", networkId,
+						snapshot.get().version(), e.getMessage());
+			}
+		}
+		return replay(networkId, newSession(), 0, version);
+	}
+
+	/** Applies the logged ops after {@code from} and up to {@code version} to {@code session}. */
+	private NetworkSession replay(String networkId, NetworkSession session, long from, long version)
+			throws LoadException {
+		for (OpRecord record : oplog.read(networkId, from)) {
+			if (record.version() > version) {
+				break;
+			}
+			if (IMPORT.equals(record.action())) {
+				session = imported(record);
+				continue;
+			}
+			ActionResult result = actions.run(session, record.action(),
+					record.args() == null ? null : new JSONObject(record.args()));
+			if (!result.isOk()) {
+				throw new LoadException("network " + networkId + ": op " + record.version() + " (" + record.action()
+						+ ") no longer applies: " + result.getError().getMessage());
+			}
+		}
+		return session;
+	}
+
+	private void ensureLoaded(OpenNetwork net) throws LoadException {
+		if (net.session == null) {
+			long latest = oplog.latestVersion(net.id);
+			net.session = replay(net.id, latest);
+			net.version = latest;
+		}
+	}
+
+	private static String key(String author, String clientOpId) {
+		return author + '\u0000' + clientOpId;
+	}
+
+	private OpResult apply(OpenNetwork net, Op op) {
+		if (op == null || op.action() == null || op.action().isBlank()) {
+			return OpResult.rejected(net.id, net.version, op == null ? null : op.clientOpId(), INVALID_OP,
+					"the op names no action", null);
+		}
+		String clientOpId = op.clientOpId();
+		if ("batch".equals(op.action()) && op.args() != null && op.args().has("actions")
+				&& !(op.args().opt("actions") instanceof JSONArray)) {
+			// the core may accept other forms, such as the list as JSON text (#656); refusing
+			// them keeps the check below in step with what the batch actually runs
+			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+					"a batch's 'actions' must be a JSON array", "Send the calls as an array of objects.");
+		}
+		String refused = refusedAction(op);
+		if (refused != null) {
+			return OpResult.rejected(net.id, net.version, clientOpId, NOT_ALLOWED,
+					refused + " is not allowed here",
+					refused.endsWith("_network") ? "Import and export networks through the service's API."
+							: "Undo is not available yet on shared networks.");
+		}
+		Action action = actions.get(op.action());
+		if (action != null && action.isReadOnly()) {
+			ActionResult result = actions.run(net.session, op.action(), op.args());
+			return result.isOk() ? OpResult.accepted(net.id, net.version, clientOpId, false, result.toJSON())
+					: OpResult.rejected(net.id, net.version, clientOpId, result);
+		}
+
+		// an edit (or an unknown action, which the action layer rejects)
+		if (clientOpId == null || clientOpId.isBlank()) {
+			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP, "an edit needs a clientOpId",
+					"Give each op a new id, e.g. a UUID, and reuse it only to resend that op.");
+		}
+		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
+		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
+		if (logged.isPresent()) {
+			OpRecord record = logged.get();
+			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
+					.asDuplicate();
+		}
+		OpResult rejectedBefore = net.rejections.get(key(author, clientOpId));
+		if (rejectedBefore != null) {
+			return rejectedBefore.asDuplicate();
+		}
+		if (op.baseVersion() < 0 || op.baseVersion() > net.version) {
+			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+					"baseVersion " + op.baseVersion() + " is not between 0 and " + net.version,
+					"Send the version of the network the op was made on.");
+		}
+
+		ActionResult result = actions.run(net.session, op.action(), op.args());
+		if (!result.isOk()) {
+			OpResult rejected = OpResult.rejected(net.id, net.version, clientOpId, result);
+			net.rejections.put(key(author, clientOpId), rejected);
+			return rejected;
+		}
+		long version = net.version + 1;
+		JSONObject resultJson = result.toJSON();
+		OpRecord record = new OpRecord(net.id, version, author, clientOpId, op.baseVersion(), op.action(),
+				op.args() == null ? null : op.args().toString(), resultJson.toString(), Instant.now());
+		try {
+			oplog.append(record);
+		} catch (RuntimeException e) {
+			// the session has an edit the log does not: drop it, the next op reloads from the log
+			net.session = null;
+			log.warn("network {}: op {} could not be logged", net.id, version, e);
+			return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
+					"the op could not be saved, so it was not applied", "Send the op again.");
+		}
+		net.version = version;
+		for (Consumer<OpRecord> listener : listeners) {
+			try {
+				listener.accept(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: a listener failed on op {}", net.id, version, e);
+			}
+		}
+		if (snapshotEvery > 0 && version % snapshotEvery == 0) {
+			takeSnapshot(net);
+		}
+		return OpResult.accepted(net.id, version, clientOpId, true, resultJson);
+	}
+
+	/**
+	 * Stores a snapshot of the open network at its current version. It runs after the op is
+	 * committed, so a failure here is only logged: the op stands, and loads replay more ops.
+	 */
+	private void takeSnapshot(OpenNetwork net) {
+		try {
+			String content = codec.encode(net.session, this::newSession);
+			if (content == null) {
+				log.info("network {}: version {} does not survive a snapshot; it loads from its log", net.id,
+						net.version);
+				return;
+			}
+			snapshots.save(new Snapshot(net.id, net.version, NetworkSnapshots.FORMAT, content, Instant.now()));
+		} catch (IOException | RuntimeException e) {
+			log.warn("network {}: no snapshot at version {}: {}", net.id, net.version, e.getMessage());
+		}
+	}
+
+	/** For tests: takes a snapshot of the network now, on its executor. */
+	CompletableFuture<Void> snapshotNow(String networkId) {
+		OpenNetwork net = open.get(networkId);
+		if (net == null) {
+			throw new IllegalArgumentException("network " + networkId + " is not open");
+		}
+		return CompletableFuture.runAsync(() -> {
+			try {
+				ensureLoaded(net);
+			} catch (LoadException e) {
+				throw new IllegalStateException(e.getMessage());
+			}
+			takeSnapshot(net);
+		}, net.executor);
+	}
+
+	/** The refused action that {@code op} would run, at the top or inside a batch; null if none. */
+	private static String refusedAction(Op op) {
+		if (REFUSED.contains(op.action())) {
+			return op.action();
+		}
+		if ("batch".equals(op.action()) && op.args() != null) {
+			JSONArray calls = op.args().optJSONArray("actions");
+			for (int i = 0; calls != null && i < calls.length(); i++) {
+				JSONObject call = calls.optJSONObject(i);
+				String name = call == null ? null : call.optString("action", null);
+				if (name != null && REFUSED.contains(name)) {
+					return name;
+				}
+			}
+		}
+		return null;
+	}
+}

@@ -8,7 +8,91 @@
 	</properties>
 	<body>
 	
-		<release version="4.37.62" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.46.66" date="unreleased" description="The UnBBayes Assistant (alpha), and bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="444">
+				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="719">
+				The assistant shows evidence in your window and builds networks with you, each change with Undo. (719)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="720">
+				The assistant checks a network and fixes it, asking for any numbers it needs. (720)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="721">
+				The assistant helps fill in tables with your numbers, including noisy-OR for three or more causes. (721)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="722">
+				The assistant explains which finding moved a probability most, and along which path. (722)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="723">
+				Step by step: the assistant pauses after each change; Stop ends a turn. (723)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="919">
+				When building, the assistant suggests table numbers, shows them, and asks before writing them. (919)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="914">
+				Lessons built from the tutorials, with checkpoints that code decides. (914)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="245">
+				The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network". (245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="242">
+				Menus that plug-ins add for their own categories came after Help; Help is now always the last menu. (242)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="752">
+				The XMLBIF readers resolved external XML entities (XXE): a crafted file could read local files; they are blocked now. (752)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="760">
+				Inference no longer depends on object identity hash codes: a separator without an id equals only itself. (760)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="775">
+				Saving a .net network whose node name has a space, comma or quote wrote a file that could not be opened again. (775)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="776">
+				A truncated .net file threw NullPointerException; it now reports that the file does not conform. (776)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="777">
+				A tab or line feed in an XMLBIF node or state name came back as a space. (777)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="789">
+				remove_node failed with an array index error after set_states on a compiled network. (789)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="714">
+				Networks whose stored tables carry tiny float noise (Pathfinder.net) were refused as not a distribution; they compile now. (714)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="815">
+				Junction tree: absorbing a message was wrong when the variable orders of the tables differed. (815)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="816">
+				Junction tree propagations in one JVM shared static temporary tables and could corrupt each other. (816)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="838">
+				After one huge table, every later propagation in the same session was up to 228 times slower. (838)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="847">
+				Junction tree marginals lost precision on very large cliques; sums now accumulate in double. (847)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="879">
+				A .net round trip lost node names with a backslash or an open parenthesis, and a # in explanation texts. (879)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="192">
+				getAllDSeparatedNodes missed d-separated nodes when given every node of the network. (192)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="193">
+				Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not normalised. (193)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="920">
+				Joint probability of "not state" on a node with three or more states was wrong (it multiplied instead of adding). (920)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="921">
+				Soft evidence: entering a new likelihood without a reset applied both the old and the new one. (921)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="922">
+				Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error. (922)
+			</action>
+		</release>
+
+		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
 			</action>
@@ -53,6 +137,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="449">
 				Help &gt; User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed. (449)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="486">
+				Action layer: a GUI-free Java API to build, edit and query networks. (486)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3">
 				Node labels used a misspelled font name ("SanSerif"). (3)
@@ -185,6 +272,12 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="630">
 				Two Portuguese tooltips were wrong: "Inserir variavel de decisao" and "Remove evidencia do no selecionado". (630)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="532">
+				The Global Option dialog cut algorithm names and listed the algorithms in a random order. (532)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="334">
+				The MLN plug-in had no toolbar icon of its own. (334)
 			</action>
 		</release>
 

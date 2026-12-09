@@ -1,0 +1,11 @@
+# The build context is the repository root; send only what web/Dockerfile copies.
+*
+!pom.xml
+!lib
+!src
+!web
+!examples/bn
+web/client/node_modules
+web/client/dist
+web/server/target
+web/compose.yaml

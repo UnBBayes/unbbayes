@@ -99,7 +99,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		List<ContextNode> scheduleList = new ArrayList<ContextNode>(); 
 		
 		//Algorithm for find a perfect order to evaluate the context nodes
-		System.out.println("Build schedule list for context nodes evaluation");
+		Debug.println("Build schedule list for context nodes evaluation");
 		boolean[] evaluatedOV = new boolean[mFragInstance.getOvList().length]; 
 		boolean[] evaluatedContextNode = new boolean[mFragInstance.getContextNodeList().size()]; 
 		int[] complexityContextNode = new int[mFragInstance.getContextNodeList().size()]; 
@@ -117,7 +117,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 				complexityContextNode[i] = 1; 
 			}
 			
-			System.out.println("ContextNode " + contextNodeOfMFrag[i] + ", Complexity = " + complexityContextNode[i]);
+			Debug.println("ContextNode " + contextNodeOfMFrag[i] + ", Complexity = " + complexityContextNode[i]);
 			
 		}
 		
@@ -129,7 +129,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 				evaluatedOV[i] = true; 
 			}
 			
-			System.out.println("Evaluated ov " + i + ": " + evaluatedOV[i] + ". OV = " + mFragInstance.getOvList()[i]);
+			Debug.println("Evaluated ov " + i + ": " + evaluatedOV[i] + ". OV = " + mFragInstance.getOvList()[i]);
 			
 		}
 		
@@ -218,7 +218,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 			
 			if(!scheduleFinish){
 				
-				System.out.println("Selected Node = " + selectedNode + ". OVFault = " + minOVFault + ", OV = " + maxOV);
+				Debug.println("Selected Node = " + selectedNode + ". OVFault = " + minOVFault + ", OV = " + maxOV);
 				
 				scheduleList.add(selectedNode); 
 				evaluatedContextNode[selectedIndex] = true; 
@@ -228,16 +228,16 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 					for (int j = 0; j < mFragInstance.getOvList().length; j++){
 						if(mFragInstance.getOvList()[j].equals(ov)){
 							evaluatedOV[j] = true; 
-							System.out.println("Evaluated ov " + j + ": " + evaluatedOV[j]);
+							Debug.println("Evaluated ov " + j + ": " + evaluatedOV[j]);
 						}
 					}
 				}
 			}
 		}
 		
-		System.out.println("Final Schedule List for evaluation of context nodes: ");
+		Debug.println("Final Schedule List for evaluation of context nodes: ");
 		for(ContextNode contextNode: scheduleList){
-			System.out.println(contextNode);
+			Debug.println("" + contextNode);
 		}
 		
 		
@@ -398,7 +398,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 							OVInstance ovInstance = OVInstance.getInstance(ovSetB.get(i), 
 									LiteralEntityInstance.getInstance(resultLine[i], ovSetB.get(i).getValueType())); 
 
-							System.out.println("OVInstance = " + ovInstance);
+							Debug.println("OVInstance = " + ovInstance);
 							newOVInstanceList.add(ovInstance); 
 
 						}
@@ -504,7 +504,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 								OrdinaryVariable[] ovEvaluationArray = new OrdinaryVariable[newOVInstanceList.size()];
 								String[] entityValueArray = new String[newOVInstanceList.size()]; 
 
-								System.out.println("Evaluation return false: remove the path of the tree. ");
+								Debug.println("Evaluation return false: remove the path of the tree. ");
 								
 								for(int i = 0; i < newOVInstanceList.size(); i++){
 									ovEvaluationArray[i] = newOVInstanceList.get(i).getOv();
@@ -512,7 +512,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 								}
 
 								for(int i = 0; i < ovEvaluationArray.length; i++){
-									System.out.println("Deleted ov = " + ovEvaluationArray[i] + " Instance = " + entityValueArray[i] );
+									Debug.println("Deleted ov = " + ovEvaluationArray[i] + " Instance = " + entityValueArray[i] );
 								}
 								// This line of evaluation don't is more possible because we don't have evaluation for the new nodes 
 								// If the tree don't have more valid ways, a exception MFragContextFailException will be throw, 
@@ -681,12 +681,12 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		//***********                    4 - EVALUATE UNCERTAINTY REFERENCE NODES                     *****************************
 		//*************************************************************************************************************************
 		
-		System.out.println("Evaluate context nodes with the possibility use of reference uncertain nodes");
+		Debug.println("Evaluate context nodes with the possibility use of reference uncertain nodes");
 		
 		if((possibleReferenceUncertainNodes.size() > 0)&&(!mFragInstance.isUsingDefaultDistribution())) {
 			tryUncertainReferenceStrategy(mFragInstance, possibleReferenceUncertainNodes);
 		}else{
-			System.out.println("No nodes fill the requiriments.");
+			Debug.println("No nodes fill the requiriments.");
 		}
 
 		
@@ -715,7 +715,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		}
 		
 		if(ovDontFoundYetList.isEmpty() || mFragInstance.isUsingDefaultDistribution()){
-			System.out.println("No isA context node need to be evaluated.");
+			Debug.println("No isA context node need to be evaluated.");
 		}else{
 
 			//Evaluate this ordinary variables
@@ -756,7 +756,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		
 		// Display results 
 		if(mFragInstance.isUsingDefaultDistribution()){
-			System.out.println("MFrag Instance will use the default distribution!");
+			Debug.println("MFrag Instance will use the default distribution!");
 		}else{
 			List<String[]> possibleCombinationsList = mFragInstance.recoverAllCombinationsEntitiesPossibles(); 
 			if (logManager != null) {
@@ -948,7 +948,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 				
 				boolean evaluated = false; 
 
-				System.out.println("ContextNode: " + contextNode);
+				Debug.println("ContextNode: " + contextNode);
 
 				List<OrdinaryVariable> ovInstancesFaultList = contextNode.getOVFaultForOVInstanceSet(ovInstances); 
 				if (ovInstancesFaultList == null || ovInstancesFaultList.isEmpty()) {
@@ -1042,7 +1042,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 			MFragInstance mFragInstance, List<ContextNode> possibleReferenceUncertainNodes)
 			throws MFragContextFailException {
 		
-		System.out.println("trySearchStrategyForPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
+		Debug.println("trySearchStrategyForPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
 
 		ISSBNLogManager logManager = ssbn.getLogManager();
 
@@ -1052,7 +1052,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 
 		for(ContextNode contextNode: possibleReferenceUncertainNodes) {
 
-			System.out.println("ContextNode: " + contextNode);
+			Debug.println("ContextNode: " + contextNode);
 			
 				//---> 2) Use the Entity Tree Strategy. 
 				SearchResult searchResult = kb.evaluateSearchContextNodeFormula(contextNode, ovInstances); 
@@ -1119,7 +1119,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 	private void tryUncertainReferenceStrategy(MFragInstance mFragInstance,
 			List<ContextNode> possibleReferenceUncertainNodes) {
 		
-		System.out.println("tryUncertainReferenceStrategy " + possibleReferenceUncertainNodes );
+		Debug.println("tryUncertainReferenceStrategy " + possibleReferenceUncertainNodes );
 		
 		ISSBNLogManager logManager = ssbn.getLogManager();
 		
@@ -1127,11 +1127,11 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		                                                                      //and this is a mistake of the previous algorithm also! 
 		
 		for(ContextNode contextNode: possibleReferenceUncertainNodes){
-			System.out.println("ContextNode: " + contextNode);
+			Debug.println("ContextNode: " + contextNode);
 
 			List<OrdinaryVariable> ovInstancesFault = contextNode.getOVFaultForOVInstanceSet(ovInstances); 
 			
-			System.out.println("OVFault" + ovInstancesFault);
+			Debug.println("OVFault" + ovInstancesFault);
 
 			NodeFormulaTree formulaTree = (NodeFormulaTree) contextNode.getFormulaTree(); 
 			ArrayList<NodeFormulaTree> listChildren = 
@@ -1261,8 +1261,8 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 			
 			mFragInstance.setContextNodeForOrdinaryVariable(referenceUncertainOV, contextParent); 
 			
-			System.out.println("Add context Parent for referenceUncertainOV: ");
-			System.out.println("OV: " + referenceUncertainOV + "; ContextNode: " + contextParent);
+			Debug.println("Add context Parent for referenceUncertainOV: ");
+			Debug.println("OV: " + referenceUncertainOV + "; ContextNode: " + contextParent);
 			
 			return contextParent; 
 			

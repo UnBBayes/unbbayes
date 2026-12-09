@@ -90,6 +90,7 @@ public class DecisionTreeMain extends JInternalFrame
   { super("Id3 Classifier",true,true,true,true);
     resource = unbbayes.util.ResourceController.newInstance().getBundle(
     		unbbayes.datamining.gui.id3.resources.DecisiontreeResource.class.getName());
+    setTitle(resource.getString("windowTitle"));
     enableEvents(AWTEvent.WINDOW_EVENT_MASK);
     try
     {
@@ -316,7 +317,7 @@ public class DecisionTreeMain extends JInternalFrame
               jTabbedPane.setEnabledAt(i,false);
           learnButton.setEnabled(false);
           jMenuFileBuild.setEnabled(false);
-          this.setTitle("Id3 Decision Tree - "+selectedFile.getName());
+          this.setTitle(resource.getString("treeWindowTitle")+selectedFile.getName());
           jTabbedPane.setEnabledAt(0,true);
           jTabbedPane.setSelectedIndex(0);
           attributeFrame.setInstances(inst);
@@ -327,7 +328,7 @@ public class DecisionTreeMain extends JInternalFrame
         }
         else
         {
-          statusBar.setText("Opera��o cancelada");
+          statusBar.setText(resource.getString("operationCancelled"));
         }
       }
       catch (NullPointerException npe)

@@ -1,6 +1,7 @@
 package unbbayes.learning;
 
 import java.util.ArrayList;
+import java.util.Map;
 
 import unbbayes.controller.MainController;
 import unbbayes.gui.LearningPNEditionDialog;
@@ -41,9 +42,11 @@ public class ProbabilisticController extends LearningToolkit{
         }
     	//LearningPNEditionDialog window = new LearningPNEditionDialog(net);
         new LearningPNEditionDialog(net);
+        // EM over the whole network when a family has missing values; null when it has none (#803)
+        Map<LearningNode, float[][]> expected = getExpectedCounts(variables);
         for(int i = 0; i < length; i++) {
             variable  = (LearningNode)variables.get(i);
-            arrayNijk = getFrequencies(variable,variable.getParents());                        
+            arrayNijk = getFrequencies(variable, variable.getParents(), expected);                        
             table     = variable.getProbabilityFunction();
             parentsLength = variable.getParentsSize();
 for2:       for (int j = 0; j < parentsLength; j++) {

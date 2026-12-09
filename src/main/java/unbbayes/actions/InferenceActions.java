@@ -15,7 +15,8 @@ import unbbayes.prs.bn.TreeVariable;
 
 /**
  * Inference actions (issue #486): {@code compile}, {@code set_evidence},
- * {@code clear_evidence} and {@code query}. Every number they return comes from the junction
+ * {@code clear_evidence}, {@code query} and {@code evidence_impact} ({@link EvidenceImpact},
+ * issue #722). Every number they return comes from the junction
  * tree algorithm (principle 1 of the LLM plan). Evidence is not an undoable edit, as in the
  * editor.
  */
@@ -31,9 +32,12 @@ public final class InferenceActions {
 	public static List<Action> all() {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new Compile());
+		ret.add(new JunctionTreeView());
 		ret.add(new SetEvidence());
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
+		ret.add(new EvidenceImpact());
+		ret.add(new QueryScenarios());
 		return ret;
 	}
 
@@ -97,11 +101,12 @@ public final class InferenceActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			session.compile();
+			List<String> notes = session.takeCompileNotes();
 			List<String> defaults = session.nodesWithDefaultTables();
-			JSONObject data = new JSONObject().put("nodes", net.getNodeCount()).put("cliques", session.getCliqueCount())
+			JSONObject data = new JSONObject().put("notes", new JSONArray(notes)).put("nodes", net.getNodeCount()).put("cliques", session.getCliqueCount())
 					.put("cliqueTableEntries", session.getCliqueEntries()).put("defaultTables", new JSONArray(defaults));
 			return ok("Compiled " + net.getName() + ": " + net.getNodeCount() + " nodes in " + session.getCliqueCount()
-					+ " cliques." + (defaults.isEmpty() ? ""
+					+ " cliques." + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""
 							: " Warning: the tables of " + defaults + " are still defaults; ask for the real numbers."),
 					data, false);
 		}
@@ -114,7 +119,11 @@ public final class InferenceActions {
 					"Enters evidence (findings) that stays in this session for later queries: for each "
 							+ "node, a state that was observed (\"yes\"), a state ruled out ({\"not\": "
 							+ "\"yes\"}), or soft evidence ({\"likelihood\": [0.8, 0.2]}, one weight per "
-							+ "state). Replaces earlier evidence on the same nodes. Refuses evidence that is "
+							+ "state), or a conditional likelihood that depends on other nodes ({\"conditional\": "
+							+ "[{\"given\": {\"Disease\": \"yes\"}, \"weights\": [0.9, 0.1]}, {\"given\": "
+							+ "{\"Disease\": \"no\"}, \"weights\": [0.2, 0.8]}]}: one row per combination of the "
+							+ "given nodes' states, which must share a clique with the node). Replaces earlier "
+							+ "evidence on the same nodes. Refuses evidence that is "
 							+ "impossible in the network.",
 					Schema.object().required("evidence", Schema.anyObject(
 							"Node name to finding, e.g. {\"Test\": \"positive\", \"Age\": {\"not\": \"young\"}}")),
@@ -133,15 +142,19 @@ public final class InferenceActions {
 			// propagate once with the new findings, so impossible evidence is refused here
 			Double pEvidence = session.withEvidence(findings, new NetworkSession.Work<Double>() {
 				public Double call() {
-					return session.isInfluenceDiagram() ? null : NetworkSession.decimal(session.getNetwork().PET());
+					return NetworkSession.decimal(session.getNetwork().PET());
 				}
 			});
 			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
 				session.putEvidence(entry.getKey(), entry.getValue());
 			}
 			JSONObject data = new JSONObject().put("evidence", evidenceJSON(session))
-					.put("probabilityOfEvidence", pEvidence == null ? JSONObject.NULL : (Object) pEvidence);
-			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + ".", data, false);
+					.put("probabilityOfEvidence", pEvidence);
+			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
+			String note = session.probabilityOfEvidenceNote(session.getEvidence());
+			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
+			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
+					+ (note == null ? "" : " " + note), data, false);
 		}
 	}
 
@@ -163,10 +176,12 @@ public final class InferenceActions {
 				cleared.addAll(session.getEvidence().keySet());
 				session.clearEvidence();
 			} else {
+				// resolve labels to names first, so a bad name changes nothing
+				List<String> names = new ArrayList<String>();
 				for (String name : nodes) {
-					session.node(name);
+					names.add(session.node(name).getName());
 				}
-				for (String name : nodes) {
+				for (String name : names) {
 					if (session.removeEvidence(name)) {
 						cleared.add(name);
 					}
@@ -213,6 +228,9 @@ public final class InferenceActions {
 				}
 			}
 			final boolean compiledNow = !session.isCompiled();
+			// compile first: it may drop conditional findings that no longer fit (#992)
+			session.ensureCompiled();
+			final List<String> notes = new ArrayList<String>(session.takeCompileNotes());
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			JSONObject data = session.withEvidence(extra, new NetworkSession.Work<JSONObject>() {
@@ -230,10 +248,10 @@ public final class InferenceActions {
 						posteriors.put(new JSONObject().put("node", node.getName())
 								.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", values));
 					}
-					// in an influence diagram PET() is not the probability of the evidence
+					// in an influence diagram this is P(evidence) with the decisions that have a finding
+					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
 					return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-							session.isInfluenceDiagram() ? JSONObject.NULL
-									: (Object) NetworkSession.decimal(session.getNetwork().PET()));
+							NetworkSession.decimal(session.getNetwork().PET()));
 				}
 			});
 			data.put("evidence", evidenceJSON(used));
@@ -241,7 +259,13 @@ public final class InferenceActions {
 			data.put("compiledNow", compiledNow);
 			List<String> defaults = session.nodesWithDefaultTables();
 			data.put("defaultTables", new JSONArray(defaults));
-			return ok(summary(data, used) + (defaults.isEmpty() ? ""
+			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
+			String pNote = session.probabilityOfEvidenceNote(used);
+			if (pNote != null) {
+				notes.add(pNote);
+			}
+			data.put("notes", new JSONArray(notes));
+			return ok(summary(data, used) + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""
 					: " Warning: the tables of " + defaults + " are still defaults, so these numbers are not "
 							+ "the model's yet."), data, false);
 		}

@@ -6,6 +6,7 @@ package unbbayes.prs.oobn.compiler.impl;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import unbbayes.prs.Edge;
@@ -139,7 +140,7 @@ public class DisconnectedNetworkToMultipleSubnetworkConverterImpl implements
 	 */
 	public Collection<SubNetwork> generateSubnetworks(Network net) {
 		
-		Set<SubNetwork> ret = new HashSet<SubNetwork>();
+		Set<SubNetwork> ret = new LinkedHashSet<SubNetwork>();	// keeps the order in which sections are found
 		
 		// set of already analyzed nodes
 		// this is an array list in order to use equals() to compare 2 nodes

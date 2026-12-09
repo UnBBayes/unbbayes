@@ -88,7 +88,7 @@ Os pacientes novos foram sorteados da rede *Asia* com duas mudanças: metade del
 
 5. Como em [Aprender uma rede a partir de dados](aprendizagem.md#1-escolha-os-dados-e-as-variáveis), mantenha
    todas as colunas (**Ok**) e responda **No** a *Do you want to use compacted file?*
-6. A janela **Edição da Rede de Aprendizagem** (*Net Learning Edition*) mostra a estrutura: os mesmos arcos da rede, porque não havia com o que
+6. A janela **Edição da Rede de Aprendizagem** (*Edit the Learned Network*) mostra a estrutura: os mesmos arcos da rede, porque não havia com o que
    comparar. Alguns nós ficam fora de vista à direita: role ou aumente a janela
    ([#491](https://github.com/UnBBayes/unbbayes/issues/491)). Clique no segundo botão da barra,
    **Rebuild net structure and return to edit mode**.

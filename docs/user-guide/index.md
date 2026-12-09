@@ -6,6 +6,8 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 - [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
   keyboard shortcuts.
+- [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
+  editing networks, evidence, influence diagrams, analysis, export and print.
 
 ## Planned
 

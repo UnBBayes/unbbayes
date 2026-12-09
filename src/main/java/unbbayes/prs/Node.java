@@ -169,11 +169,16 @@ public abstract class Node implements Serializable,
 	 */
 	public void setInformationType(int informationType) /* throws Exception */{
 		if ((informationType > 2) && (informationType < 5)) {
+			int old = this.informationType;
 			this.informationType = informationType;
 			// a node still in the description colour takes the explanation colour. Compared by value:
 			// the colour objects are not shared by every node (issue #130)
 			if (informationType == Node.EXPLANATION_TYPE && getNodeDescriptionColor().equals(getColor())) {
 				this.setColor(getNodeExplanationColor());
+			} else if (old == Node.EXPLANATION_TYPE && informationType == Node.DESCRIPTION_TYPE
+					&& getNodeExplanationColor().equals(getColor())) {
+				// and back: a former explanation node still in the explanation colour (issue #970)
+				this.setColor(getNodeDescriptionColor());
 			}
 		}
 
@@ -712,6 +717,29 @@ public abstract class Node implements Serializable,
 	//by young
 	public void setColor(Color c) {
 		backColor = c;
+	}
+
+	/**
+	 * The colour as {@link Color#getRGB()} (alpha in the top byte), or null if the node has none:
+	 * for headless code that must not use AWT, such as the action layer (issue #964).
+	 */
+	public Integer getColorRGB() {
+		// through getColor(), which wrappers override (ProbabilisticNodeWrapper, medg's SSIDNode)
+		Color color = getColor();
+		return color == null ? null : Integer.valueOf(color.getRGB());
+	}
+
+	/** Sets the colour from {@link Color#getRGB()}, or none if null; see {@link #getColorRGB()}. */
+	public void setColorRGB(Integer rgb) {
+		setColor(rgb == null ? null : new Color(rgb.intValue(), true));
+	}
+
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964), as
+	 * {@link Color#getRGB()}: white here; node types with a colour of their own override it.
+	 */
+	public int getDefaultColorRGB() {
+		return Color.white.getRGB();
 	}
 	
 	/**

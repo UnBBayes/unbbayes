@@ -1,4 +1,4 @@
-# Experimente as redes bayesianas subjetivas
+# Experimentar as redes bayesianas subjetivas
 
 Uma rede bayesiana comum diz "a probabilidade é 30 %" e para por aí. Ela não diz se esses 30 % vêm de três
 observações ou de três mil. Uma *rede bayesiana subjetiva* (SBN) guarda as contagens por trás de cada

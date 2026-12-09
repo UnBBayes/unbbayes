@@ -166,14 +166,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- TutorialPage, to check the numbers of docs/tutorials/prm.md (#502, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.62-SNAPSHOT</version>
+			<version>4.46.66-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

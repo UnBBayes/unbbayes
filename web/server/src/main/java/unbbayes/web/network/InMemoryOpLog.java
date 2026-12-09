@@ -1,0 +1,116 @@
+package unbbayes.web.network;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * An {@link OpLog} in memory: it lasts as long as the process. It enforces the same rules as
+ * the PostgreSQL log will: one op per {@code (network, version)}, versions without gaps, and
+ * one op per {@code (network, author, clientOpId)}.
+ */
+@Component
+public class InMemoryOpLog implements OpLog {
+
+	private static final class NetworkLog {
+		final List<OpRecord> ops = new ArrayList<>();
+		final Map<String, OpRecord> byClientOp = new HashMap<>();
+		final Instant created = Instant.now();
+	}
+
+	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
+
+	private static String key(String author, String clientOpId) {
+		return author + '\u0000' + clientOpId;
+	}
+
+	@Override
+	public void create(String networkId) {
+		if (networks.putIfAbsent(networkId, new NetworkLog()) != null) {
+			throw new OpLogException("network " + networkId + " exists already");
+		}
+	}
+
+	@Override
+	public boolean exists(String networkId) {
+		return networks.containsKey(networkId);
+	}
+
+	@Override
+	public void append(OpRecord record) {
+		NetworkLog log = networks.get(record.networkId());
+		if (log == null) {
+			throw new OpLogException("no network " + record.networkId());
+		}
+		synchronized (log) {
+			long expected = log.ops.size() + 1L;
+			if (record.version() != expected) {
+				throw new OpLogException("network " + record.networkId() + ": version " + record.version()
+						+ " is not the next one (" + expected + ")");
+			}
+			String key = key(record.author(), record.clientOpId());
+			if (log.byClientOp.containsKey(key)) {
+				throw new OpLogException("network " + record.networkId() + ": op " + record.clientOpId() + " of "
+						+ record.author() + " is logged already");
+			}
+			log.ops.add(record);
+			log.byClientOp.put(key, record);
+		}
+	}
+
+	@Override
+	public List<OpRecord> read(String networkId, long afterVersion) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return Collections.emptyList();
+		}
+		synchronized (log) {
+			int from = (int) Math.max(0, Math.min(afterVersion, log.ops.size()));
+			return new ArrayList<>(log.ops.subList(from, log.ops.size()));
+		}
+	}
+
+	@Override
+	public Optional<OpRecord> find(String networkId, String author, String clientOpId) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return Optional.empty();
+		}
+		synchronized (log) {
+			return Optional.ofNullable(log.byClientOp.get(key(author, clientOpId)));
+		}
+	}
+
+	@Override
+	public long latestVersion(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return 0;
+		}
+		synchronized (log) {
+			return log.ops.size();
+		}
+	}
+
+	@Override
+	public List<Entry> list(int limit) {
+		List<Entry> entries = new ArrayList<>();
+		networks.forEach((id, log) -> {
+			synchronized (log) {
+				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
+				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
+						log.ops.isEmpty() ? null : log.ops.get(0)));
+			}
+		});
+		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));
+		return new ArrayList<>(entries.subList(0, Math.min(Math.max(limit, 0), entries.size())));
+	}
+}

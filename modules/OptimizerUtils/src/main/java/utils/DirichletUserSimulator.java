@@ -36,7 +36,6 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 import au.com.bytecode.opencsv.CSVReader;
-import cc.mallet.types.Alphabet;
 import cc.mallet.types.Dirichlet;
 import cc.mallet.util.Randoms;
 
@@ -163,7 +162,8 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		}
 		
 		// prepare the object which will be used to sample an individual from some distribution (e.g. uniform, or dirichlet)
-		Randoms random = new Randoms();	
+		// use the shared generator, so that a fixed seed (see setSeed and -seed) makes runs repeatable
+		Randoms random = getRandom();
 		
 		// randomly choose a joint prob distribution (assuming uniform distribution)
 		PotentialTable table = jointProbabilities.get(random.nextInt(jointProbabilities.size()));
@@ -234,10 +234,12 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 			printer.close();
 			throw new IllegalArgumentException("No positive probability found.");
 		}
-		Alphabet dictionary = new Alphabet(jointStates.toArray(new Object[jointStates.size()]));
+		// Index i of the Dirichlet sample is jointStates.get(i). Don't use a mallet Alphabet as the dictionary here:
+		// mallet 2.0.8 keeps every Alphabet it creates in a static map, so one per run piles up until the heap is gone (issue #619).
+		int dictionarySize = jointStates.size();
 		
 		// remove zeros from tentative alpha
-		double[] alpha = new double[dictionary.size()];
+		double[] alpha = new double[dictionarySize];
 		for (int indexTentative = 0, indexAlpha = 0; indexTentative < tentativeAlpha.length; indexTentative++) {
 			if (tentativeAlpha[indexTentative] > 0) {
 				alpha[indexAlpha] = tentativeAlpha[indexTentative] * getVirtualCountCoefficient();
@@ -248,11 +250,8 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		double[] distribution = null;
 		if (isToUseDirichletMultinomial()) {
 			
-			// instantiate a dirichlet sampler
-			Dirichlet dirichlet = new Dirichlet(alpha, dictionary);
-			
-			// sample dirichlet distribution
-			distribution = dirichlet.nextDistribution();
+			// sample a distribution from a dirichlet with parameters alpha (uses the seeded generator; see getRandom())
+			distribution = nextDirichletDistribution(alpha);
 		} else {
 			// sample directly from original distribution
 			distribution = new double[alpha.length];
@@ -264,7 +263,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		// generate and print samples
 		for (int i = 0; i < numSimulation; i++) {
 			// generate sample, use alphabet (dictionary) to translate it to joint state, and then print joint state
-			printer.println(dictionary.lookupObject(random.nextDiscrete(distribution)));
+			printer.println(jointStates.get(random.nextDiscrete(distribution)));
 		}
 		
 		printer.close();
@@ -421,11 +420,8 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		
 		double[] distribution = null;	// the distribution to sample from. It will be initialized in the if-clause below
 		if (isToUseDirichletMultinomial()) {	// need to sample from dirichlet distribution
-			// instantiate a dirichlet sampler (which only considers possible states -- i.e. excludes states with 0% probability)
-			Dirichlet dirichlet = new Dirichlet(alpha);
-			
-			// sample dirichlet distribution
-			distribution = dirichlet.nextDistribution();
+			// sample a distribution from a dirichlet with parameters alpha (uses the seeded generator; see getRandom())
+			distribution = nextDirichletDistribution(alpha);
 			
 		} else {
 			
@@ -605,11 +601,8 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 			
 			double[] distribution = null;	// the distribution to sample from. It will be initialized in the if-clause below
 			if (isToUseDirichletMultinomial()) {	// need to sample from dirichlet distribution
-				// instantiate a dirichlet sampler (which only considers possible states -- i.e. excludes states with 0% probability)
-				Dirichlet dirichlet = new Dirichlet(alpha);
-				
-				// sample dirichlet distribution
-				distribution = dirichlet.nextDistribution();
+				// sample a distribution from a dirichlet with parameters alpha (uses the seeded generator; see getRandom())
+				distribution = nextDirichletDistribution(alpha);
 				
 			} else {
 				
@@ -1363,6 +1356,30 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 	}
 
 	/**
+	 * Samples a distribution from a Dirichlet with parameters alpha, the way
+	 * {@link Dirichlet#nextDistribution()} does (gamma samples, a floor of 1e-4, then normalization),
+	 * but with {@link #getRandom()}. mallet's {@link Dirichlet} makes its own unseeded generator,
+	 * so with it a fixed {@link #setSeed(Long)} could not make runs repeatable (#619).
+	 * @param alpha : parameters of the Dirichlet distribution (all greater than 0)
+	 * @return the sampled distribution, which adds up to 1
+	 */
+	protected double[] nextDirichletDistribution(double[] alpha) {
+		double[] distribution = new double[alpha.length];
+		double sum = 0;
+		for (int i = 0; i < alpha.length; i++) {
+			distribution[i] = getRandom().nextGamma(alpha[i], 1);
+			if (distribution[i] <= 0) {
+				distribution[i] = 0.0001;
+			}
+			sum += distribution[i];
+		}
+		for (int i = 0; i < distribution.length; i++) {
+			distribution[i] /= sum;
+		}
+		return distribution;
+	}
+
+	/**
 	 * @return the random number generator
 	 * @see #sampleJunctionTreeRecursive(IJunctionTree, Clique, float)
 	 */
@@ -1409,6 +1426,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 				+ " the clique name in the format <CLIQUE_NAME>_<NUMBER_TO_AVOID_DUPLICATE>.csv. For instance, C0_1.csv");
 		options.addOption("cond","conditional-probability-file-name", true, "Name of file (hugin .net file) containing conditional probabilities.");
 		options.addOption("virtCoef","virtual-counts-coefficient", true, "This real number will be multiplied to number of users for the virtual counts of dirichlet distribution.");
+		options.addOption("seed","random-seed", true, "Seed of the random number generator, to make runs repeatable. Default: current time.");
 		
 		
 		CommandLine cmd = null;
@@ -1440,6 +1458,9 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		DirichletUserSimulator sim = DirichletUserSimulator.getInstance();
 		sim.setToConsiderDetectors(!cmd.hasOption("s"));
 		sim.setToUseDirichletMultinomial(!cmd.hasOption("q"));
+		if (cmd.hasOption("seed")) {
+			sim.setSeed(Long.parseLong(cmd.getOptionValue("seed")));
+		}
 		if (cmd.hasOption("u")) {
 			sim.setNumUsers(Integer.parseInt(cmd.getOptionValue("u")));
 		}
