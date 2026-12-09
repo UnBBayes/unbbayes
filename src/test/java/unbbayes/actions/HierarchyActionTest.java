@@ -78,6 +78,22 @@ public class HierarchyActionTest extends ActionTestSupport {
 				text(hierarchy()));
 	}
 
+	/** A node can't take a folder's label (TL review of #994): the folder would quietly become its entry. */
+	@Test
+	public void nodesCannotTakeAFoldersName() {
+		build();
+		ok("set_hierarchy", TREE);
+		String expected = text(hierarchy());
+		fails(ActionException.DUPLICATE_NAME, "add_node", "{'name': 'Patient', 'states': ['a', 'b']}");
+		fails(ActionException.DUPLICATE_NAME, "add_node", "{'name': 'P2', 'description': 'Body', 'states': ['a', 'b']}");
+		fails(ActionException.DUPLICATE_NAME, "rename_node", "{'name': 'Disease', 'new_name': 'Body'}");
+		fails(ActionException.DUPLICATE_NAME, "rename_node", "{'name': 'Disease', 'new_name': 'Disease', 'description': 'Patient'}");
+		assertEquals(expected, text(hierarchy()));
+		// a label no folder uses is fine, and so is keeping a node's own name
+		ok("rename_node", "{'name': 'Age', 'new_name': 'Age', 'description': 'Age in years'}");
+		ok("add_node", "{'name': 'Other', 'states': ['a', 'b']}");
+	}
+
 	@Test
 	public void renameKeepsTheFolderAndUndoTakesBothBack() {
 		build();

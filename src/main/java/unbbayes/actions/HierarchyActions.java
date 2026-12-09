@@ -123,6 +123,24 @@ final class HierarchyActions {
 		return both;
 	}
 
+	/**
+	 * Refuses a node name or description that a folder already uses (TL review of #994): files
+	 * and readers tell nodes from folders by label, so the folder would quietly turn into the
+	 * node's entry. {@code own} is a label the node already has, which is always fine.
+	 */
+	static void checkNotAFolder(ProbabilisticNetwork net, String label, String own) throws ActionException {
+		if (label == null || label.equals(own)) {
+			return;
+		}
+		NodeHierarchy.Entry root = net.getNodeHierarchy().getRoot();
+		for (NodeHierarchy.Entry entry : root.breadthFirst()) {
+			if (entry != root && !entry.isLeaf() && label.equals(entry.getLabel())) {
+				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a folder named " + label,
+						"Files tell nodes from folders by name: pick another name, or rename the folder with set_hierarchy.");
+			}
+		}
+	}
+
 	/** Takes the node's entry out of the hierarchy (when it is removed or becomes an explanation node). */
 	static void forget(ProbabilisticNetwork net, Node node) {
 		// found by label, as a reader links it; linking the whole hierarchy here would add every

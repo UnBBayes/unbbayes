@@ -79,6 +79,11 @@ export function folderPaths(items: HierarchyItem[] | undefined, prefix: string[]
   return (items ?? []).flatMap((item) => (isFolder(item) ? [[...prefix, item.folder], ...folderPaths(item.items, [...prefix, item.folder])] : []));
 }
 
+/** True if a folder anywhere in the tree has this name; nodes can't take it (HierarchyActions.checkNotAFolder). */
+export function isFolderName(items: HierarchyItem[] | undefined, label: unknown): boolean {
+  return typeof label === 'string' && folderPaths(items).some((path) => path[path.length - 1] === label);
+}
+
 /** The items with {@code name} moved to the end of the folder at {@code path}, created if missing. */
 export function moveTo(items: HierarchyItem[] | undefined, name: string, path: string[]): HierarchyItem[] {
   const rest = without(items ?? [], name);

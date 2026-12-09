@@ -206,6 +206,8 @@ public final class StructureActions {
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
+			HierarchyActions.checkNotAFolder(net, name, null);
+			HierarchyActions.checkNotAFolder(net, description, null);
 
 			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
 			Node node = "decision".equals(type) ? new DecisionNode()
@@ -336,6 +338,8 @@ public final class StructureActions {
 			}
 			String description = args.optString("description");
 			String oldDescription = node.getDescription();
+			HierarchyActions.checkNotAFolder(net, newName, oldName);
+			HierarchyActions.checkNotAFolder(net, description, oldDescription);
 			NodeEdit.State before = NodeEdit.capture(net, node);
 			NodeHierarchy hierarchy = HierarchyEdit.capture(net);
 			node.setName(newName);

@@ -8,7 +8,7 @@
 // An op they cannot apply, or don't know, gives ok: false: for a pending op the view simply
 // leaves it out (the server will answer), and for an accepted op the store resyncs.
 
-import { inHierarchy, normalize, renameIn, without } from './hierarchy';
+import { inHierarchy, isFolderName, normalize, renameIn, without } from './hierarchy';
 import { EVIDENCE_TYPES } from './types';
 import type { Edge, ExplanationPhrase, Finding, HierarchyItem, NetworkDoc, NetworkNode, TableRow } from './types';
 
@@ -272,6 +272,10 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       if (typeof args.name !== 'string' || node(next, args.name) || !states || (type !== 'utility' && states.length < 2)) {
         return fail(doc);
       }
+      // a node can't take a folder's name or description (#969)
+      if (isFolderName(next.hierarchy, args.name) || isFolderName(next.hierarchy, args.description)) {
+        return fail(doc);
+      }
       const given = num(args.x) !== undefined || num(args.y) !== undefined;
       const position = given ? { x: num(args.x) ?? 100, y: num(args.y) ?? 100 } : freePosition(next);
       const added: NetworkNode = { name: args.name, type, states, parents: [], children: [], ...position };
@@ -309,6 +313,11 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       const target = node(next, args.name);
       const to = args.new_name;
       if (!target || typeof to !== 'string' || (to !== target.name && node(next, to))) {
+        return fail(doc);
+      }
+      // a node can't take a folder's name or description (#969); keeping its own is fine
+      if ((to !== target.name && isFolderName(next.hierarchy, to))
+        || (args.description !== (target.description ?? target.name) && isFolderName(next.hierarchy, args.description))) {
         return fail(doc);
       }
       const from = target.name;

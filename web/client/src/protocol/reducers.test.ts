@@ -218,6 +218,14 @@ describe('the hierarchy (#969)', () => {
     expect(applyOp(explained, 'set_explanation', { name: 'B', explanation: false }).doc.hierarchy).toEqual([{ folder: 'F', items: ['A'] }, 'B']);
   });
 
+  it("refuses a node name or description that a folder uses, as the action layer does", () => {
+    expect(applyOp(grouped, 'add_node', { name: 'F', states: ['a', 'b'] }).ok).toBe(false);
+    expect(applyOp(grouped, 'add_node', { name: 'C', description: 'F', states: ['a', 'b'] }).ok).toBe(false);
+    expect(applyOp(grouped, 'rename_node', { name: 'B', new_name: 'F' }).ok).toBe(false);
+    expect(applyOp(grouped, 'rename_node', { name: 'B', new_name: 'B', description: 'F' }).ok).toBe(false);
+    expect(applyOp(grouped, 'rename_node', { name: 'B', new_name: 'B', description: 'Bee' }).ok).toBe(true);
+  });
+
   it('refuses what the action layer refuses', () => {
     const bad = (hierarchy: unknown) => applyOp(doc, 'set_hierarchy', { hierarchy }).ok;
     expect(bad(undefined)).toBe(false);
