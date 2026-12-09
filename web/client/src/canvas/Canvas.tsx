@@ -524,7 +524,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
-        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        Object.values(doc.evidence).some((f) => typeof f === 'object' && ('likelihood' in f || 'soft' in f))
         ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
@@ -638,6 +638,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     add('impact', messages.impactTab, () => openAnalysis('impact'));
     add('separation', messages.separationTab, () => openAnalysis('separation'));
     add('check', messages.checkRun, () => openAnalysis('check'));
+    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
     add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));

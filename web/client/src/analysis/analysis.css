@@ -165,7 +165,39 @@
   gap: 4px;
 }
 
+/* the evaluation tab (#968) */
+.evaluation-options {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.evaluation-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .scenario-results {
   max-height: 50vh;
   overflow: auto;
+}
+
+.evaluation-options input {
+  width: 7em;
+}
+
+.evaluation-cost {
+  width: 5em;
+}
+
+.evaluation-matrix caption,
+.analysis-result table caption {
+  caption-side: top;
+  text-align: start;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+.evaluation-diagonal {
+  font-weight: 600;
 }

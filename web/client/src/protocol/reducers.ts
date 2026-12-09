@@ -123,7 +123,7 @@ function fits(finding: Finding, states: string[]): boolean {
   if ('not' in finding) {
     return states.includes(finding.not);
   }
-  return finding.likelihood.length === states.length;
+  return ('soft' in finding ? finding.soft : finding.likelihood).length === states.length;
 }
 
 /** Flags a node's table as a default (or not), in the node and in the network's list, as describe_network does. */
