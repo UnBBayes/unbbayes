@@ -39,11 +39,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: server
 
       # web/server depends on the core by its Maven coordinates (D12), so install it first
       - name: Install the core
@@ -104,11 +103,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: e2e
 
       - uses: actions/setup-node@v6
         with:

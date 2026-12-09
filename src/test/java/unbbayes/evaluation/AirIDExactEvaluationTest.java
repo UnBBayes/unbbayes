@@ -8,12 +8,15 @@ import java.util.List;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.evaluation.exception.EvaluationException;
 
-@Ignore("Ignoring because it timesout when initializing class.")
+/**
+ * Exact confusion matrix of AirID with five evidence nodes. It was ignored because the
+ * evaluation took about 6 minutes; since #840 it compiles the network once instead of three times
+ * per row and takes about 10 s.
+ */
 public class AirIDExactEvaluationTest {
 	
 	private static IEvaluation evaluationExact;

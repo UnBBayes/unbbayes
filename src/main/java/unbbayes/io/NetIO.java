@@ -253,10 +253,22 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @param net
 	 * @param networkBuilder
 	 * @throws IOException
-	 * @throws LoadException
+	 * @throws LoadException if the file is truncated, damaged or not a NET file: a damaged file is
+	 * never reported as an unchecked exception (a missing token, a number that is not one, an unknown
+	 * node) and never hangs (issue #1034)
 	 * @see #getReaderBuilder()
 	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
+				throws IOException, LoadException {
+		try {
+			loadDeclarations(input, net, networkBuilder);
+		} catch (RuntimeException e) {
+			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		}
+	}
+
+	/** The loading proper: see {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)}. */
+	private void loadDeclarations(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
 		this.loadWarnings = new ArrayList<LoadWarning>();
