@@ -90,6 +90,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="922">
 				Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error. (922)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="554">
+				A plug-in can name a resource bundle for the name and description of the probability-function panels it adds (the optional parameter resourceBundle of the ProbabilityFunctionPanel extension point), so their tab names follow the user's language. (554)
+			</action>
 		</release>
 
 		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

@@ -180,6 +180,13 @@
     	 	icon: an image (usually gif or png) to be used as an icon. This will be used tab's icons.
     	 	      if not set, an empty will be used.
     	 	       
+    	 	resourceBundle: optional name of a java.util.ResourceBundle class (loaded by the declaring plugin's class
+    	 	      loader), for plugins that show their texts in the user's language. When set, name and description
+    	 	      are looked up as keys in that bundle (in the current default locale); a value that is not a key
+    	 	      of the bundle is used as it is. When not set, name and description are used as they are.
+    	 	      Every parameter an extension uses must be declared here: JPF leaves out an extension that
+    	 	      uses an undeclared one, so the panel would silently not be offered.
+    	 	       
     -->
     <extension-point id="ProbabilityFunctionPanel">
         <parameter-def id="class"/>
@@ -187,5 +194,6 @@
 		<parameter-def id="panelBuilder"/>
 		<parameter-def id="description" multiplicity="none-or-one" />
 		<parameter-def id="icon" multiplicity="none-or-one" />
+		<parameter-def id="resourceBundle" multiplicity="none-or-one" />
     </extension-point>
 </plugin>
