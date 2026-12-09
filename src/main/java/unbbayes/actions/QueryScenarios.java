@@ -109,7 +109,20 @@ final class QueryScenarios extends AbstractAction {
 					.put("states", new JSONArray(NetworkSession.states(node))));
 		}
 		JSONObject data = new JSONObject().put("targets", states).put("scenarios", results);
+		// an influence diagram: say what P(evidence) assumes in the scenarios that leave a decision
+		// undecided (each scenario uses exactly its own findings); one note per distinct wording (#936)
+		JSONArray notes = new JSONArray();
+		List<String> noteTexts = new ArrayList<String>();
+		for (Map<String, Finding> row : rows) {
+			String note = session.probabilityOfEvidenceNote(row);
+			if (note != null && !noteTexts.contains(note)) {
+				noteTexts.add(note);
+				notes.put(note);
+			}
+		}
+		data.put("notes", notes);
 		return ok("Ran " + rows.size() + " scenario" + (rows.size() == 1 ? "" : "s")
-				+ (impossible == 0 ? "." : "; " + impossible + " had impossible evidence."), data, false);
+				+ (impossible == 0 ? "." : "; " + impossible + " had impossible evidence.")
+				+ (noteTexts.isEmpty() ? "" : " " + String.join(" ", noteTexts)), data, false);
 	}
 }

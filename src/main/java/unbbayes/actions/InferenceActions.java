@@ -150,7 +150,11 @@ public final class InferenceActions {
 			}
 			JSONObject data = new JSONObject().put("evidence", evidenceJSON(session))
 					.put("probabilityOfEvidence", pEvidence);
-			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + ".", data, false);
+			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
+			String note = session.probabilityOfEvidenceNote(session.getEvidence());
+			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
+			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
+					+ (note == null ? "" : " " + note), data, false);
 		}
 	}
 
@@ -226,7 +230,7 @@ public final class InferenceActions {
 			final boolean compiledNow = !session.isCompiled();
 			// compile first: it may drop conditional findings that no longer fit (#992)
 			session.ensureCompiled();
-			final List<String> notes = session.takeCompileNotes();
+			final List<String> notes = new ArrayList<String>(session.takeCompileNotes());
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			JSONObject data = session.withEvidence(extra, new NetworkSession.Work<JSONObject>() {
@@ -255,6 +259,11 @@ public final class InferenceActions {
 			data.put("compiledNow", compiledNow);
 			List<String> defaults = session.nodesWithDefaultTables();
 			data.put("defaultTables", new JSONArray(defaults));
+			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
+			String pNote = session.probabilityOfEvidenceNote(used);
+			if (pNote != null) {
+				notes.add(pNote);
+			}
 			data.put("notes", new JSONArray(notes));
 			return ok(summary(data, used) + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + (defaults.isEmpty() ? ""
 					: " Warning: the tables of " + defaults + " are still defaults, so these numbers are not "
