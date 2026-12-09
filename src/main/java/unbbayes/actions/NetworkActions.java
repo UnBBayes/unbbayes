@@ -271,6 +271,10 @@ public final class NetworkActions {
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
 			}
+			String color = NetworkSession.customColorOf(node);
+			if (color != null) {
+				entry.put("color", color);
+			}
 			JSONObject provenance = session.provenanceSummary(node);
 			if (provenance != null) {
 				entry.put("provenance", provenance);

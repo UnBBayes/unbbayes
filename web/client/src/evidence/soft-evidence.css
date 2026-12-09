@@ -65,3 +65,13 @@
   align-items: center;
   gap: 6px;
 }
+
+/* conditional likelihood (#966) */
+.conditional-grid {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.conditional-grid input {
+  width: 6em;
+}

@@ -69,19 +69,21 @@ export interface NodePanelProps {
   onRenamed?: (newName: string) => void;
   /** Opens the soft evidence dialog for the node (#906); absent while edits can't be sent. */
   onSoftEvidence?: (node: string) => void;
+  /** Opens the conditional likelihood dialog (#966). */
+  onConditional?: (node: string) => void;
 }
 
-export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence }: NodePanelProps) {
+export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
   const { doc } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
 }
 
-function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
@@ -96,9 +98,10 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
           onRenamed?.(newName);
         }
       }} />
+      <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
       {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
-        <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
+        <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       <section>
         <h2>{node.type === 'utility' ? messages.utilityTableHeading : messages.tableHeading}</h2>
@@ -117,7 +120,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence }: { stor
 }
 
 /** The node's finding in words, with the soft evidence dialog and Clear (#906). */
-function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onClear: () => void }) {
+function EvidenceSection({ finding, node, messages, onSoftEvidence, onConditional, onClear }: { finding: Finding | null; node: NetworkNode; messages: Messages; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void; onClear: () => void }) {
   const text =
     finding === null
       ? messages.findingNone
@@ -125,6 +128,8 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
         ? messages.findingObserved(finding)
         : 'not' in finding
           ? messages.findingRuledOut(finding.not)
+          : 'conditional' in finding
+            ? messages.findingConditional(Object.keys(finding.conditional[0]?.given ?? {}).join(', '))
           : 'soft' in finding
             ? messages.findingJeffrey(likelihoodText(finding) ?? '')
             : messages.findingSoft(likelihoodText(finding) ?? '');
@@ -136,6 +141,9 @@ function EvidenceSection({ finding, node, messages, onSoftEvidence, onClear }: {
         <button type="button" className="ub-button" disabled={!onSoftEvidence} onClick={() => onSoftEvidence?.(node.name)}>
           <Icon name="gauge" size={14} />
           {messages.softEvidenceOpen}
+        </button>
+        <button type="button" className="ub-button" disabled={!onConditional} onClick={() => onConditional?.(node.name)}>
+          {messages.conditionalOpen}
         </button>
         <button type="button" className="ub-button" disabled={finding === null || !onSoftEvidence} onClick={onClear}>
           {messages.clearNodeEvidence}
@@ -179,6 +187,31 @@ function DetailsSection({ node, messages, onSave }: { node: NetworkNode; message
         </div>
       </form>
       {!ok && <p className="panel-problem">{messages.invalidName}</p>}
+    </section>
+  );
+}
+
+/** The desktop's colour for each node type, shown in the picker while a node has no colour of its own. */
+const DESKTOP_COLOURS: Record<string, string> = { chance: '#ffff00', decision: '#ffc800', utility: '#00ffff' };
+
+/** The node's colour (#964): a picker with Apply, and Default to go back to the type's colour. */
+function ColourSection({ node, messages, onApply }: { node: NetworkNode; messages: Messages; onApply: (color: string | null) => void }) {
+  const current = node.color ?? DESKTOP_COLOURS[node.type] ?? '#ffffff';
+  const [draft, setDraft] = useState(current);
+  // a colour changed on the service (by anyone, or by undo) shows at once
+  useEffect(() => setDraft(current), [current]);
+  return (
+    <section>
+      <h2>{messages.colourHeading}</h2>
+      <div className="panel-row">
+        <input type="color" aria-label={messages.colourLabel} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button type="button" className="ub-button" disabled={draft.toLowerCase() === current} onClick={() => onApply(draft.toLowerCase())}>
+          {messages.colourApply}
+        </button>
+        <button type="button" className="ub-button" disabled={node.color === undefined} onClick={() => onApply(null)}>
+          {messages.colourDefault}
+        </button>
+      </div>
     </section>
   );
 }

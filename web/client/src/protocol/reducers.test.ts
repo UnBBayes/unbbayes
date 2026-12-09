@@ -52,6 +52,17 @@ describe('reducers on their own', () => {
   const empty: NetworkDoc = { networkId: 'n', version: 0, name: null, nodes: [], edges: [], evidence: {}, defaultTables: [] };
   const started = applyOp(empty, 'new_network', { name: 'N' }).doc;
 
+  it('sets and clears a node colour, refusing bad ones (#964)', () => {
+    const one = applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] }).doc;
+    const coloured = applyOp(one, 'set_node_color', { name: 'A', color: '#AABBCC' });
+    expect(coloured.ok).toBe(true);
+    expect(coloured.doc.nodes[0].color).toBe('#aabbcc');
+    expect(applyOp(coloured.doc, 'set_node_color', { name: 'A', color: null }).doc.nodes[0].color).toBeUndefined();
+    expect(applyOp(coloured.doc, 'set_node_color', { name: 'A' }).doc.nodes[0].color).toBeUndefined();
+    expect(applyOp(one, 'set_node_color', { name: 'A', color: 'red' }).ok).toBe(false);
+    expect(applyOp(one, 'set_node_color', { name: 'Z', color: '#000000' }).ok).toBe(false);
+  });
+
   it('refuses ops on a network that is not started, and ops it does not know', () => {
     expect(applyOp(empty, 'add_node', { name: 'A', states: ['a', 'b'] }).ok).toBe(false);
     expect(applyOp(started, 'import_network', {}).ok).toBe(false);
@@ -66,6 +77,42 @@ describe('reducers on their own', () => {
     expect(applyOp(doc, 'add_edge', { from: 'B', to: 'A' }).ok).toBe(false);
     expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [0.3, 0.3] }).ok).toBe(false);
     expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [3, 1], normalize: true }).doc.nodes[0].table?.rows[0].probabilities).toEqual([0.75, 0.25]);
+  });
+
+  describe('conditional findings (#966), as NetworkSession.renameEvidence and pruneEvidence', () => {
+    // Test given Disease, a row per state of Disease
+    const conditional = {
+      conditional: [
+        { given: { Disease: 'yes' }, weights: [0.9, 0.1] },
+        { given: { Disease: 'no' }, weights: [0.2, 0.8] },
+      ],
+    };
+    let base = applyOp(started, 'add_node', { name: 'Disease', states: ['yes', 'no'] }).doc;
+    base = applyOp(base, 'add_node', { name: 'Test', states: ['pos', 'neg'] }).doc;
+    base = applyOp(base, 'add_edge', { from: 'Disease', to: 'Test' }).doc;
+    base = applyOp(base, 'set_evidence', { evidence: { Test: conditional } }).doc;
+
+    it('renames the given node in every row', () => {
+      const doc = applyOp(base, 'rename_node', { name: 'Disease', new_name: 'Illness' }).doc;
+      expect(doc.evidence.Test).toEqual({
+        conditional: [
+          { given: { Illness: 'yes' }, weights: [0.9, 0.1] },
+          { given: { Illness: 'no' }, weights: [0.2, 0.8] },
+        ],
+      });
+      expect(base.evidence.Test).toEqual(conditional);
+    });
+
+    it('drops the finding when its given node is removed', () => {
+      expect(applyOp(base, 'remove_node', { name: 'Disease' }).doc.evidence).toEqual({});
+    });
+
+    it('drops the finding when the given node loses a state the rows use, or gains one they miss', () => {
+      expect(applyOp(base, 'set_states', { name: 'Disease', states: ['yes', 'maybe'] }).doc.evidence).toEqual({});
+      expect(applyOp(base, 'set_states', { name: 'Disease', states: ['yes', 'no', 'maybe'] }).doc.evidence).toEqual({});
+      // renaming nothing the rows use keeps it
+      expect(applyOp(base, 'set_states', { name: 'Test', states: ['positive', 'negative'] }).doc.evidence.Test).toEqual(conditional);
+    });
   });
 
   it('builds influence diagrams as the action layer does (#908)', () => {

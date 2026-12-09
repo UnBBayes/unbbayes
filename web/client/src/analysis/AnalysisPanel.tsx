@@ -13,6 +13,7 @@ import { Icon } from '../shell/Icon';
 import { download } from '../canvas/exportImage';
 import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
 import { MAX_OP_CHARS, opChars } from '../canvas/clipboard';
+import { treeRows, type JunctionTreeData } from './junctionTree';
 import {
   findingText,
   impactTargets,
@@ -30,7 +31,7 @@ import {
 import { chanceNodes, evaluationArgs, initialSetup, type EvaluationResult, type EvaluationSetup } from './evaluation';
 import './analysis.css';
 
-export type AnalysisTab = 'impact' | 'separation' | 'check' | 'scenarios' | 'evaluation';
+export type AnalysisTab = 'impact' | 'separation' | 'check' | 'scenarios' | 'tree' | 'evaluation';
 
 export interface AnalysisPanelProps {
   store: NetworkStore;
@@ -87,6 +88,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
     ['check', messages.checkTab],
     ['evaluation', messages.evaluationTab],
     ['scenarios', messages.scenariosTab],
+    ['tree', messages.treeTab],
   ];
   return (
     <aside className="analysis-panel" aria-label={messages.analysisLabel}>
@@ -107,6 +109,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
         {tab === 'evaluation' && <EvaluationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'check' && <CheckTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'scenarios' && <ScenariosTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'tree' && <TreeTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
       </div>
     </aside>
   );
@@ -522,6 +525,59 @@ function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The junction tree and the desktop's compilation log (#965): the cliques as a tree, linked by
+ * their separators; clicking a clique rings its nodes on the canvas.
+ */
+function TreeTab({ store, doc, messages, onHighlight }: TabProps) {
+  const read = useRead<JunctionTreeData>(store, doc);
+  const run = () => read.start('junction_tree', null);
+  const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
+  const [picked, setPicked] = useState<number | null>(null);
+  const rows = result ? treeRows(result) : [];
+  useEffect(() => {
+    const clique = result?.cliques.find((c) => c.index === picked);
+    onHighlight(clique ? clique.nodes : []);
+  }, [result, picked, onHighlight]);
+
+  return (
+    <>
+      <p className="ub-hint">{messages.treeHint}</p>
+      <div className="panel-row">
+        <button type="button" className="ub-button primary" disabled={doc.nodes.length === 0} onClick={() => { setPicked(null); run(); }}>
+          {messages.treeRun}
+        </button>
+      </div>
+      <Status run={read.run} outdated={read.outdated} messages={messages} onRerun={run} />
+      {result && (
+        <div className="analysis-result">
+          <p className="analysis-headline">{messages.treeSummary(result.cliques.length, result.separators.length)}</p>
+          <ul className="junction-tree" aria-label={messages.treeTab}>
+            {rows.map(({ clique, depth, separator }) => (
+              <li key={clique.index} style={{ paddingLeft: `${depth * 16}px` }}>
+                {separator && <span className="junction-separator" title={messages.treeSeparator}>{`[${separator.nodes.join(', ')}]`}</span>}
+                <button
+                  type="button"
+                  className="analysis-node"
+                  aria-pressed={picked === clique.index}
+                  onClick={() => setPicked((p) => (p === clique.index ? null : clique.index))}
+                >
+                  {messages.treeClique(clique.index, clique.nodes.join(', '), clique.entries)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <details className="junction-log">
+            <summary>{messages.treeLog}</summary>
+            <pre>{result.log}</pre>
+            {result.logTruncated && <p className="ub-hint">{messages.treeLogTruncated}</p>}
+          </details>
         </div>
       )}
     </>
