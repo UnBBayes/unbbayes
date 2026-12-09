@@ -1114,6 +1114,30 @@ public class NetworkSession {
 		}
 	}
 
+	/**
+	 * The note to add to a result that reports P(evidence) when the network is an influence diagram
+	 * and some decision has no finding, or null when there is nothing to say (no decisions, or every
+	 * decision fixed). With an undecided decision the number is not "the" probability of the
+	 * evidence: it is P(evidence) with the undecided decisions chosen uniformly at random, the
+	 * same weighting the chance marginals use (#935, #936). Clients quote the number, so the
+	 * assumption has to travel with it.
+	 *
+	 * @param findings the findings the probability was computed with, by node name
+	 */
+	public String probabilityOfEvidenceNote(Map<String, Finding> findings) {
+		List<String> undecided = new ArrayList<String>();
+		for (Node node : network.getNodes()) {
+			if (node instanceof DecisionNode && !findings.containsKey(node.getName())) {
+				undecided.add(node.getName());
+			}
+		}
+		if (undecided.isEmpty()) {
+			return null;
+		}
+		return "For an influence diagram, P(evidence) assumes the undecided decisions " + undecided
+				+ " are chosen uniformly at random.";
+	}
+
 	/** True if the network has a decision node (an influence diagram). */
 	public boolean isInfluenceDiagram() {
 		for (Node node : network.getNodes()) {
