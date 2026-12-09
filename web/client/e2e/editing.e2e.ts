@@ -84,7 +84,7 @@ test('export the network as .net and as an image', async ({ page }) => {
     ['Export image (.png)', /\.png$/],
   ] as const) {
     await page.getByRole('button', { name: /^Export/ }).click();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: item }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: item, exact: true }).click()]);
     expect(download.suggestedFilename()).toMatch(pattern);
     const path = await download.path();
     expect(path).toBeTruthy();
