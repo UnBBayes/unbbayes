@@ -88,15 +88,15 @@ mvn -B -Pclient package             # builds the editor into the jar; downloads 
 java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
-The editor, on its own or inside the jar:
+Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
+on port 18080 (`UB_E2E_PORT`, `UB_E2E_JAR` to change). They check the beliefs the browser receives
+against `e2e/fixtures/desktop.json`, the desktop core's numbers, which web/server's
+`E2eFixtureTest` checks against the core on every build:
 
 ```sh
-cd web/client
-npm ci && npm test                  # Node 20.19 or later
-npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
-cd ../server
-mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
+npx playwright install chromium     # once
+npm run e2e
 ```
 
 ### Storage
