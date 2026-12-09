@@ -126,6 +126,17 @@ public class AssistantPanel extends JPanel {
 		default boolean open() {
 			return false;
 		}
+
+		/**
+		 * Opens a network a lesson starts from (#914), a file in {@link unbbayes.assistant.Lesson#FOLDER},
+		 * in the editor and selects it.
+		 *
+		 * @param resource the file's name in the lessons folder, e.g. "asia.net"
+		 * @return the network as a target, or null if this host cannot open it
+		 */
+		default Target openLesson(String resource) {
+			return null;
+		}
 	}
 
 	/** Moves the assistant between a side panel of the main window and a window of its own. */
@@ -199,6 +210,12 @@ public class AssistantPanel extends JPanel {
 	private final JCheckBox stepBox = new JCheckBox();
 	/** Shown when a turn paused after a step: a note and the Next button. */
 	private final JPanel nextPanel = new JPanel(new BorderLayout(6, 0));
+	/** The lesson in progress (#914), or null. */
+	private unbbayes.assistant.LessonRun lesson;
+	/** Above the message box while a lesson runs: the step, and Check, Hint and End. */
+	private final JPanel lessonPanel = new JPanel(new BorderLayout(6, 4));
+	private final JLabel lessonLabel = new JLabel();
+	private final JButton lessonCheck = new JButton();
 	private final JButton nextButton = new JButton();
 	/** The reply being written, shown grey at the end of the conversation; null if none. */
 	private String draft;
@@ -426,6 +443,9 @@ public class AssistantPanel extends JPanel {
 		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		JButton newChat = quietButton(text("newChat"));
 		newChat.addActionListener(e -> newChat());
+		JButton lessons = quietButton(text("lessons"));
+		lessons.setToolTipText(text("lessonsHint"));
+		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
 		dockButton.addActionListener(e -> {
@@ -443,6 +463,7 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		closeButton.setVisible(false);
+		headerButtons.add(lessons);
 		headerButtons.add(newChat);
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
@@ -482,6 +503,26 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setVisible(false);
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
+
+		// a lesson in progress (#914): the step, Check (or Next for a step with nothing to check), Hint, End
+		lessonPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
+				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
+		lessonPanel.add(lessonLabel, BorderLayout.CENTER);
+		JPanel lessonButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		lessonButtons.setOpaque(false);
+		JButton lessonHint = new JButton(text("lessonHint"));
+		JButton lessonEnd = new JButton(text("lessonEnd"));
+		lessonCheck.putClientProperty(FlatClientProperties.STYLE, "font: bold");
+		lessonCheck.addActionListener(e -> checkLesson());
+		lessonHint.addActionListener(e -> lessonHint());
+		lessonEnd.addActionListener(e -> endLesson());
+		lessonButtons.add(lessonEnd);
+		lessonButtons.add(lessonHint);
+		lessonButtons.add(lessonCheck);
+		lessonPanel.add(lessonButtons, BorderLayout.SOUTH);
+		lessonPanel.setVisible(false);
+		lessonPanel.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(lessonPanel);
 
 		// after a step-by-step pause: what happened and the Next button (issue #723)
 		nextPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
@@ -627,6 +668,120 @@ public class AssistantPanel extends JPanel {
 		append(examples.append("</div>").toString());
 	}
 
+	// ------------------------------------------------------------------------------------
+	// lessons (#914)
+
+	/** Lists the lessons in the conversation, each a link that starts it. */
+	void showLessons() {
+		StringBuilder list = new StringBuilder("<div class='msg'><b>" + escape(text("lessonsTitle")) + "</b><br>"
+				+ escape(text("lessonsIntro")));
+		for (unbbayes.assistant.Lesson l : unbbayes.assistant.Lesson.all()) {
+			list.append("<p><a href='").append(LINK).append("lesson/").append(l.getId()).append("'>")
+					.append(escape(l.getTitle(locale))).append("</a><br>").append(escape(l.getSummary(locale))).append("</p>");
+		}
+		append(list.append("</div>").toString());
+	}
+
+	/**
+	 * Starts a lesson: opens the network it starts from (a new one, an example, or the one open),
+	 * begins a new conversation with it, and posts the first step.
+	 */
+	void startLesson(String id) {
+		if (busy) {
+			return;
+		}
+		unbbayes.assistant.Lesson chosen;
+		try {
+			chosen = unbbayes.assistant.Lesson.load(id);
+		} catch (IllegalArgumentException e) {
+			return;
+		}
+		String start = chosen.getStart();
+		Target opened = unbbayes.assistant.Lesson.START_EMPTY.equals(start) ? targets.create()
+				: unbbayes.assistant.Lesson.START_CURRENT.equals(start) ? (targets.current() != null ? targets.current() : targets.create())
+						: targets.openLesson(start);
+		if (opened == null) {
+			note(text("lessonNoStart"));
+			return;
+		}
+		assistant = null; // a new conversation, with the lesson in its instructions
+		target = null;
+		lesson = new unbbayes.assistant.LessonRun(chosen);
+		append("<div class='msg'><b>" + escape(chosen.getTitle(locale)) + "</b><br>" + escape(chosen.getSummary(locale))
+				+ " <a href='" + chosen.getTutorial(locale) + "'>" + escape(text("lessonTutorial")) + "</a></div>");
+		postStep();
+	}
+
+	/** Posts the current step and updates the lesson bar. */
+	private void postStep() {
+		unbbayes.assistant.Lesson.Step step = lesson.current();
+		int total = lesson.getLesson().getSteps().size();
+		append("<div class='msg'><b>" + escape(text("lessonStep", lesson.getIndex() + 1, total)) + "</b>"
+				+ markdown(step.getDo(locale)) + "</div>");
+		lessonLabel.setText("<html><b>" + escape(lesson.getLesson().getTitle(locale)) + "</b> &middot; "
+				+ escape(text("lessonStep", lesson.getIndex() + 1, total)) + "</html>");
+		lessonCheck.setText(text(step.isReadOnly() ? "lessonNext" : "lessonCheck"));
+		lessonPanel.setVisible(true);
+		if (assistant != null) {
+			assistant.setLesson(lesson.context(locale));
+		}
+		revalidate();
+	}
+
+	/**
+	 * Checks the current step in the window (code, not the model, decides): when it passes, the
+	 * next step is posted; otherwise what is still missing.
+	 */
+	void checkLesson() {
+		if (lesson == null || busy) {
+			return;
+		}
+		Target current = targets.current();
+		java.util.List<String> missing = current == null ? java.util.Collections.singletonList(text("noNetwork"))
+				: lesson.check(current.getWorkspace(), locale);
+		if (!missing.isEmpty()) {
+			append("<div class='note'>" + escape(text("lessonNotYet")) + " " + escape(String.join(" ", missing)) + "</div>");
+			return;
+		}
+		boolean checked = !lesson.current().isReadOnly();
+		lesson.advance();
+		if (checked) {
+			append("<div class='note'>&#10003; " + escape(text("lessonPassed")) + "</div>");
+		}
+		if (lesson.isFinished()) {
+			append("<div class='msg'>&#127881; " + escape(text("lessonFinished", lesson.getLesson().getTitle(locale)))
+					+ "</div>");
+			endLesson();
+			return;
+		}
+		postStep();
+	}
+
+	/** Posts the current step's hint. */
+	void lessonHint() {
+		if (lesson == null || lesson.current() == null) {
+			return;
+		}
+		String hint = lesson.current().getHint(locale);
+		append("<div class='note'>" + escape(text("lessonHint")) + ": " + (hint.isEmpty() ? escape(text("lessonNoHint"))
+				: markdown(hint).replaceAll("^<p>|</p>$", "")) + "</div>");
+	}
+
+	/** Ends the lesson; the conversation and the network stay. */
+	void endLesson() {
+		lesson = null;
+		lessonPanel.setVisible(false);
+		if (assistant != null) {
+			assistant.setLesson(null);
+		}
+		revalidate();
+	}
+
+	/** The lesson in progress, or null (for tests). */
+	unbbayes.assistant.LessonRun getLessonForTest() {
+		return lesson;
+	}
+
 	/** Forgets the conversation; the network is unchanged. */
 	public void newChat() {
 		if (busy) {
@@ -637,6 +792,8 @@ public class AssistantPanel extends JPanel {
 		parts.clear();
 		hideProposal();
 		nextPanel.setVisible(false);
+		lesson = null;
+		lessonPanel.setVisible(false);
 		welcome();
 	}
 
@@ -669,6 +826,9 @@ public class AssistantPanel extends JPanel {
 					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
 			assistant.setStepName(text("stepName"));
 			assistant.setStepByStep(stepBox.isSelected());
+			if (lesson != null) {
+				assistant.setLesson(lesson.context(locale));
+			}
 		}
 		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
 		input.setText("");
@@ -753,6 +913,10 @@ public class AssistantPanel extends JPanel {
 			return;
 		}
 		if (what.length < 2) {
+			return;
+		}
+		if ("lesson".equals(what[0])) {
+			startLesson(what[1]);
 			return;
 		}
 		if ("ask".equals(what[0])) {
@@ -866,6 +1030,11 @@ public class AssistantPanel extends JPanel {
 			}
 
 			public void step(final Assistant.Step step) {
+				if (step.isOk() && "suggest_cpt".equals(step.getTool()) && step.getData() != null) {
+					// #919: the user decides on these numbers, so they see the table, not a tool line
+					later(() -> parts.add(suggestion(step.getData())));
+					return;
+				}
 				later(() -> parts.add("<div class='steps'><div class='step'>" + (step.isOk() ? "&#10003; " : "&#10007; ")
 						+ escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool()))
 						+ " &middot; " + escape(step.getSummary()) + "</div></div>"));
@@ -942,9 +1111,7 @@ public class AssistantPanel extends JPanel {
 			body.append(markdown(turn.getText()));
 		}
 		if (!turn.getUnsupportedNumbers().isEmpty()) {
-			body.append("<div class='flag'>&#9888; ")
-					.append(escape(text("unsupportedNumbers", String.join(", ", turn.getUnsupportedNumbers()))))
-					.append("</div>");
+			body.append(flagBox(text("unsupportedNumbers", String.join(", ", turn.getUnsupportedNumbers()))));
 		}
 		if (!turn.getSources().isEmpty()) {
 			body.append("<div class='step'>").append(escape(text("sources"))).append(":");
@@ -999,8 +1166,7 @@ public class AssistantPanel extends JPanel {
 				.append(escape(text(undone ? "changeUndone" : "changed"))).append("</b></td><td align='right'>");
 		if (change.isUndoable()) {
 			String action = undone ? "redo" : "undo";
-			ret.append("<a href='").append(LINK).append(action).append('/').append(change.getId()).append("'>")
-					.append(escape(text(action))).append("</a>");
+			ret.append(pill(LINK + action + '/' + change.getId(), text(action), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
 				.append("</td></tr></table>");
@@ -1029,12 +1195,124 @@ public class AssistantPanel extends JPanel {
 				+ "cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee")).append("'><tr><td").append(style)
 				.append("><b>&#9673; ").append(escape(text("shown"))).append("</b></td><td align='right'>");
 		if (evidence.length() > 0) {
-			ret.append("<a href='").append(LINK).append("clear/").append(shown.getId()).append("'>")
-					.append(escape(text("clearEvidence"))).append("</a>");
+			ret.append(pill(LINK + "clear/" + shown.getId(), text("clearEvidence"), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
-				.append("</td></tr></table>");
+				.append(bars(shown, colours)).append("</td></tr></table>");
 		return ret.toString();
+	}
+
+	/** Most targets drawn as bars in a shown card; more would crowd it (a show with no targets lists every node). */
+	static final int MAX_BARS = 4;
+
+	/**
+	 * The targets' probabilities after a show, as small bars (issue #718): for each node that is
+	 * not part of the evidence, its first state, e.g. "L = yes" and 48.9%. The numbers are the
+	 * workspace's own posteriors. Empty when there are none, or more than {@link #MAX_BARS}.
+	 */
+	String bars(Assistant.Shown shown, Color[] colours) {
+		JSONArray posteriors = shown.getPosteriors();
+		List<JSONObject> rows = new ArrayList<JSONObject>();
+		for (int i = 0; i < posteriors.length(); i++) {
+			JSONObject p = posteriors.getJSONObject(i);
+			if (!shown.getEvidence().has(p.optString("node")) && p.optJSONArray("probabilities") != null
+					&& p.getJSONArray("probabilities").length() > 0 && p.optJSONArray("states") != null) {
+				rows.add(p);
+			}
+		}
+		if (rows.isEmpty() || rows.size() > MAX_BARS) {
+			return "";
+		}
+		java.text.NumberFormat percent = java.text.NumberFormat.getPercentInstance(locale);
+		percent.setMinimumFractionDigits(1);
+		percent.setMaximumFractionDigits(1);
+		String track = hex(mix(colours[0], UIManager.getColor("Label.foreground"), 0.10), "#dddddd");
+		String fill = hex(mix(colours[1], colours[0], 0.15), "#2f6fd6");
+		StringBuilder ret = new StringBuilder("<table class='bars' width='100%' cellspacing='0' cellpadding='2'>");
+		for (JSONObject p : rows) {
+			double value = Math.max(0, Math.min(1, p.getJSONArray("probabilities").getDouble(0)));
+			int width = (int) Math.round(value * 100);
+			ret.append("<tr><td width='34%'>").append(escape(text("evidenceLine", p.getString("node"),
+					p.getJSONArray("states").getString(0)))).append("</td><td width='50%'>")
+					.append("<table width='100%' cellspacing='0' cellpadding='0' bgcolor='").append(track).append("'><tr>");
+			// Swing draws a cell with width 0% at its content's width: leave it out instead
+			if (width > 0) {
+				ret.append("<td width='").append(width).append("%' bgcolor='").append(fill).append("' class='bar'>&nbsp;</td>");
+			}
+			if (width < 100) {
+				ret.append("<td class='bar'>&nbsp;</td>");
+			}
+			ret.append("</tr></table></td><td align='right' width='16%'>").append(escape(percent.format(value)))
+					.append("</td></tr>");
+		}
+		return ret.append("</table>").toString();
+	}
+
+	/**
+	 * A link drawn as a small button (issue #718): a soft 1-pixel frame around the link, a third
+	 * of the way from the card's colour to the text colour. Swing's HTML view has no rounded corners or CSS borders on links, so the
+	 * frame is a table in a table.
+	 */
+	static String pill(String href, String label, Color background) {
+		Color frame = mix(background, UIManager.getColor("Label.foreground"), 0.3);
+		return "<table class='pill' cellspacing='0' cellpadding='1' bgcolor='" + hex(frame, "#bbbbbb")
+				+ "'><tr><td><table cellspacing='0' cellpadding='2' bgcolor='" + hex(background, "#ffffff")
+				+ "'><tr><td>&nbsp;<a href='" + href + "'>" + escape(label) + "</a>&nbsp;</td></tr></table></td></tr></table>";
+	}
+
+	/**
+	 * A table the assistant suggests (suggest_cpt, #919), as the user reads it before deciding:
+	 * a heading that says it is not set yet, then one row per combination of the parents' states
+	 * with each state's probability in percent, drawn like a Markdown table.
+	 *
+	 * @param table suggest_cpt's data: node, states, parents and rows (given, probabilities)
+	 */
+	String suggestion(JSONObject table) {
+		org.json.JSONArray states = table.getJSONArray("states");
+		org.json.JSONArray rows = table.getJSONArray("rows");
+		boolean parents = table.optJSONArray("parents") != null && table.getJSONArray("parents").length() > 0;
+		StringBuilder md = new StringBuilder("|");
+		md.append(parents ? " " + text("suggestedGiven") + " |" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append(' ').append(table.getString("node")).append(" = ").append(states.getString(s)).append(" |");
+		}
+		md.append("\n|").append(parents ? "---|" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append("---:|");
+		}
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject row = rows.getJSONObject(r);
+			md.append("\n|");
+			if (parents) {
+				List<String> given = new ArrayList<String>();
+				JSONObject config = row.getJSONObject("given");
+				for (Object parent : table.getJSONArray("parents")) {
+					given.add(parent + " = " + config.get(String.valueOf(parent)));
+				}
+				md.append(' ').append(String.join(", ", given)).append(" |");
+			}
+			org.json.JSONArray p = row.getJSONArray("probabilities");
+			for (int s = 0; s < p.length(); s++) {
+				md.append(' ').append(percent(p.getDouble(s))).append(" |");
+			}
+		}
+		return "<div class='msg'><b>" + escape(text("suggestedTable", table.getString("node"))) + "</b>"
+				+ markdown(md.toString()) + "</div>";
+	}
+
+	/** A probability in percent with at most one decimal, in the panel's language ("12.5%", "12,5%"). */
+	String percent(double p) {
+		java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(locale);
+		f.setMaximumFractionDigits(1);
+		return f.format(p * 100) + "%";
+	}
+
+	/** A flagged number (or other warning) in a tinted box, harder to miss than red text (issue #718). */
+	static String flagBox(String message) {
+		Color red = errorColor();
+		Color tint = mix(panelBackground(), red == null ? new Color(0xb0, 0x00, 0x20) : red, 0.12);
+		return "<table class='flag' width='100%' cellspacing='0' cellpadding='6' bgcolor='" + hex(tint, "#fbe9eb")
+				+ "'><tr><td valign='top' width='1%'>&#9888;</td><td>" + escape(message) + "</td></tr></table>";
 	}
 
 	/** A card's background and text colours: green for a change, red for a removal, grey when undone, blue when shown. */
@@ -1326,7 +1604,6 @@ public class AssistantPanel extends JPanel {
 		Color fg = UIManager.getColor("Label.foreground");
 		Color bg = panelBackground();
 		Color muted = UIManager.getColor("Label.disabledForeground");
-		Color line = borderColor();
 		return "body { font-family: '" + family + "'; font-size: " + size + "pt; color: " + hex(fg, "#000000")
 				+ "; background: " + hex(bg, "#ffffff") + "; margin: 4px 6px 4px 2px; }"
 				+ " p { margin-top: 0; margin-bottom: 6px; } ul, ol { margin-top: 0; margin-bottom: 6px; margin-left: 18px; }"
@@ -1336,10 +1613,12 @@ public class AssistantPanel extends JPanel {
 				+ " .examples { margin-bottom: 12px; }"
 				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
 				+ " .draft { color: " + hex(muted, "#777777") + "; margin-bottom: 10px; }"
-				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; }"
+				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; margin-bottom: 6px; }"
 				+ " .card { margin-bottom: 12px; } .cardbody { font-size: " + (size - 1) + "pt; }"
-				+ " table.md { margin-bottom: 6px; } table.md th { text-align: left; font-weight: bold;"
-				+ " border-bottom: 1px solid " + hex(line, "#cccccc") + "; }"
+				+ " table.md { margin-top: 2px; margin-bottom: 8px; } table.md th { text-align: left; font-weight: bold; }"
+				+ " .code { margin-bottom: 8px; } pre { margin-top: 0; margin-bottom: 0; font-family: Monospaced; }"
+				+ " .lang { color: " + hex(muted, "#777777") + "; font-size: " + (size - 2) + "pt; margin-bottom: 4px; }"
+				+ " .bars { margin-top: 4px; } .bar { font-size: " + Math.max(6, size - 6) + "pt; }"
 				+ " a { color: " + hex(linkColor(), "#2962ff") + "; text-decoration: none; }"
 				+ " code { font-family: Monospaced; }";
 	}
@@ -1356,10 +1635,77 @@ public class AssistantPanel extends JPanel {
 	 */
 	static String markdown(String s) {
 		String html = HTML.render(MARKDOWN.parse(s == null ? "" : s));
-		return html.replace("<strong>", "<b>").replace("</strong>", "</b>").replace("<em>", "<i>")
-				.replace("</em>", "</i>").replace("<table>", "<table class='md' cellspacing='0' cellpadding='3'>")
-				.replace("<thead>", "").replace("</thead>", "").replace("<tbody>", "").replace("</tbody>", "")
-				.replaceAll("<(th|td) align=\"(left|right|center)\">", "<$1 align='$2'>").trim();
+		html = html.replace("<strong>", "<b>").replace("</strong>", "</b>").replace("<em>", "<i>")
+				.replace("</em>", "</i>").replace("<thead>", "").replace("</thead>", "").replace("<tbody>", "")
+				.replace("</tbody>", "").replaceAll("<(th|td) align=\"(left|right|center)\">", "<$1 align='$2'>");
+		return codeBlocks(tables(html)).trim();
+	}
+
+	/** A cell that holds only a number, a percentage or a probability ("5.5%", "0.055", "-3"). */
+	private static final java.util.regex.Pattern NUMBER_CELL = java.util.regex.Pattern
+			.compile("<td>\\s*[-+\u2212]?[0-9][0-9.,]*\\s*%?\\s*</td>");
+
+	/**
+	 * Markdown tables as Swing can draw them well (issue #718): full width, with a shaded header
+	 * row (no frame: Swing drops the bottom edge of a framed table), striped rows, padding, and numbers aligned right when the
+	 * Markdown didn't say. All as HTML attributes, which Swing's HTML 3.2 view honours where it
+	 * ignores most CSS on tables.
+	 */
+	static String tables(String html) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<table>(.*?)</table>", java.util.regex.Pattern.DOTALL)
+				.matcher(html);
+		StringBuffer ret = new StringBuffer();
+		Color bg = panelBackground();
+		Color fg = UIManager.getColor("Label.foreground");
+		String header = hex(mix(bg, fg, 0.10), "#e8e8e8");
+		String stripe = hex(mix(bg, fg, 0.04), "#f6f6f6");
+		String plain = hex(bg, "#ffffff");
+		while (m.find()) {
+			StringBuilder rows = new StringBuilder();
+			java.util.regex.Matcher row = java.util.regex.Pattern.compile("<tr>(.*?)</tr>", java.util.regex.Pattern.DOTALL)
+					.matcher(m.group(1));
+			int body = 0;
+			while (row.find()) {
+				String cells = row.group(1);
+				boolean head = cells.contains("<th");
+				String colour = head ? header : body++ % 2 == 1 ? stripe : plain;
+				java.util.regex.Matcher number = NUMBER_CELL.matcher(cells);
+				StringBuffer aligned = new StringBuffer();
+				while (number.find()) {
+					number.appendReplacement(aligned,
+							java.util.regex.Matcher.quoteReplacement(number.group().replaceFirst("<td>", "<td align='right'>")));
+				}
+				number.appendTail(aligned);
+				rows.append("<tr bgcolor='").append(colour).append("'>").append(aligned).append("</tr>\n");
+			}
+			m.appendReplacement(ret, java.util.regex.Matcher.quoteReplacement(
+					"<table class='md' width='100%' cellspacing='0' cellpadding='5' bgcolor='" + plain + "'>\n"
+							+ rows + "</table>"));
+		}
+		m.appendTail(ret);
+		return ret.toString();
+	}
+
+	/**
+	 * Fenced code as a shaded box with its language, if given, above it (issue #718). Long lines
+	 * still don't wrap: HTML 3.2 has no scrolling box.
+	 */
+	static String codeBlocks(String html) {
+		java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("<pre><code(?: class=\"language-([^\"]+)\")?>(.*?)</code></pre>", java.util.regex.Pattern.DOTALL)
+				.matcher(html);
+		StringBuffer ret = new StringBuffer();
+		Color bg = panelBackground();
+		Color fg = UIManager.getColor("Label.foreground");
+		String shade = hex(mix(bg, fg, 0.07), "#f0f0f0");
+		while (m.find()) {
+			String language = m.group(1) == null ? "" : "<div class='lang'>" + m.group(1) + "</div>";
+			m.appendReplacement(ret, java.util.regex.Matcher.quoteReplacement(
+					"<table class='code' width='100%' cellspacing='0' cellpadding='8' bgcolor='" + shade + "'><tr><td>"
+							+ language + "<pre>" + m.group(2) + "</pre></td></tr></table>"));
+		}
+		m.appendTail(ret);
+		return ret.toString();
 	}
 
 	/** HTML escaping for text shown in the conversation. */

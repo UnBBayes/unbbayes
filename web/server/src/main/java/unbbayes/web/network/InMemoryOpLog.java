@@ -1,7 +1,9 @@
 package unbbayes.web.network;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ public class InMemoryOpLog implements OpLog {
 	private static final class NetworkLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
+		final Instant created = Instant.now();
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
@@ -95,5 +98,19 @@ public class InMemoryOpLog implements OpLog {
 		synchronized (log) {
 			return log.ops.size();
 		}
+	}
+
+	@Override
+	public List<Entry> list(int limit) {
+		List<Entry> entries = new ArrayList<>();
+		networks.forEach((id, log) -> {
+			synchronized (log) {
+				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
+				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
+						log.ops.isEmpty() ? null : log.ops.get(0)));
+			}
+		});
+		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));
+		return new ArrayList<>(entries.subList(0, Math.min(Math.max(limit, 0), entries.size())));
 	}
 }

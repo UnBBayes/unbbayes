@@ -157,8 +157,11 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2` or `B`; `CBL-A` or `CBL-B` for IC), the metric (`MDL`, `GH` or
-   `GHS`) and a parameter (empty for the default). K2 follows the order of the columns.
+   (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES`, `GES_DAG` or `MMHC`; `CBL-A`,
+   `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
+   parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
+   rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
+   threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
    as the **Rebuild net structure and return to edit mode** button does. Until then every table is uniform.
@@ -169,6 +172,381 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    marginals, as **Propagate evidence** does.
 
 To try another algorithm, change the four strings: for example `{ "Scoring", "B", "GHS", "" }`.
+
+## Add what you know: constraints, priors, counts and missing values
+
+Data alone often aren't enough: rare cases are missing, and a search can point arcs the wrong way. When you
+(or a language model) know something about the domain, give it to the learner. The second program learns from
+the same file with four kinds of knowledge (issue [#737](https://github.com/UnBBayes/unbbayes/issues/737)):
+
+- **Arc constraints.** `StructureConstraints` holds arcs the network must have (`require`), arcs it must not
+  have (`forbid`, or `forbidEither` for both directions) and an order of the variables, either total
+  (`setOrder`) or in tiers (`addTier`): no arc may go from a later tier to an earlier one. Hill climbing
+  applies all of them; K2 applies the arcs and takes its variable order from the tiers. Give them to
+  `TextModeLearningToolkit.setStructureConstraints`, or to `new HillClimbing(..., constraints)` and
+  `new K2(..., constraints)` directly. Other algorithms reject them.
+- **A prior from a network's tables.** `ParameterFitter` learns the tables of a fixed structure. With
+  `setPrior(network, weight)` each table column is a Dirichlet prior made of that network's numbers, worth
+  `weight` cases: the fitted probability is `(count + weight × prior) / (cases + weight)`. With few cases the
+  result stays near the prior; as cases grow, the data win. The prior network may be the network being fitted.
+  The default is add-one smoothing, as **Tools > Learning** does; `setUniformPrior(0)` gives plain frequencies.
+- **Counts.** `fitFromCounts(node, counts)` sets a table from a table of counts, one row per parent
+  configuration (the first parent's state changes fastest), with the same prior. `fit(columns, rows, counts)`
+  also takes a count per row, so the result of a `GROUP BY` query is data too.
+- **Missing values.** In `fit`, a missing value is `-1` in the matrix (`?`, empty or `null` in rows of state
+  names). Rows with missing values are filled in by EM: each round propagates every distinct incomplete row
+  through the network with its current tables and adds the expected counts, until the tables stop changing.
+  The report says how many rows had missing values and how many rounds EM took, and `getCounts(node)` gives
+  the counts each table was made from. **Tools > Learning** and `TextModeLearningToolkit.runParameterLearning`
+  use this same EM for their tables (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)), and save
+  these counts as the network's count tables.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=LearnWithKnowledge args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="LearnWithKnowledge.java"
+import java.io.File;
+import java.util.Arrays;
+import java.util.Locale;
+
+import unbbayes.learning.ParameterFitter;
+import unbbayes.learning.StructureConstraints;
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.TextModeLearningToolkit;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/** Learns Chest_Clinic.txt with what an expert knows: arc constraints, a prior, counts, missing values. */
+public class LearnWithKnowledge {
+
+    public static void main(String[] args) throws Exception {
+        File data = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt");
+        TextModeConstructionController reader = new TextModeConstructionController(data, null);
+        int[] counts = reader.isCompacted() ? reader.getRepeatingRows() : null;
+
+        // 1. What we know before looking at the data: causes before effects, and two arcs
+        StructureConstraints knowledge = new StructureConstraints()
+                .addTier(Arrays.asList("Asia", "Fumante"))
+                .addTier(Arrays.asList("Tuberculose", "Cance", "Bronquite"))
+                .addTier(Arrays.asList("TbOrca"))
+                .addTier(Arrays.asList("XRay", "Dispneia"))
+                .require("Asia", "Tuberculose")    // too rare in the data to be found
+                .forbid("Cance", "Dispneia");      // breathlessness comes through TbOrca
+
+        // 2. Hill climbing with BDeu, under that knowledge, then the tables from the data
+        TextModeLearningToolkit learner = new TextModeLearningToolkit(null, reader.getVariablesList());
+        learner.setData(reader.getVariablesList(), reader.getMatrix(), reader.getRepeatingRows(),
+                reader.getCaseNumber(), reader.isCompacted());
+        learner.setParadigmAlgorithmMetricParam(new String[] { "Scoring", "HillClimbing", "BDEU", "" });
+        learner.setStructureConstraints(knowledge);
+        learner.buildNet(true);
+        learner.runParameterLearning(reader.getVariablesList(), reader.getMatrix(),
+                reader.getRepeatingRows(), reader.getCaseNumber());
+        ProbabilisticNetwork net = learner.getLearnedNet();
+        System.out.println("Learned arcs:");
+        for (Edge arc : net.getEdges()) {
+            System.out.println("  " + arc.getOriginNode().getName() + " -> " + arc.getDestinationNode().getName());
+        }
+
+        // 3. The data alone say little about tuberculosis after a visit to Asia: 10 visits, no case
+        ParameterFitter fitter = new ParameterFitter(net);
+        fitter.setUniformPrior(0);                 // maximum likelihood
+        fitter.fit(reader.getVariablesList(), reader.getMatrix(), counts);
+        print(net, "Data alone (maximum likelihood)");
+
+        // 4. An expert says 5% after a visit, and that this is worth 20 cases
+        ProbabilisticNode tb = (ProbabilisticNode) net.getNode("Tuberculose");
+        tb.getProbabilityFunction().setValue(new int[] { state(tb, "Present"), state(net, "Asia", "Visit") }, 0.05f);
+        tb.getProbabilityFunction().setValue(new int[] { state(tb, "Absent"), state(net, "Asia", "Visit") }, 0.95f);
+        fitter.setPrior(net, 20);                  // the network's current numbers are the prior
+        System.out.println(fitter.fit(reader.getVariablesList(), reader.getMatrix(), counts));
+        print(net, "Data with the expert's prior");
+
+        // 5. A published table of counts for XRay given TbOrca (False, then True; Normal before Abnormal)
+        fitter.setUniformPrior(1);
+        fitter.fitFromCounts("XRay", new double[][] { { 950, 50 }, { 2, 98 } });
+        ProbabilisticNode xray = (ProbabilisticNode) net.getNode("XRay");
+        System.out.println(String.format(Locale.ROOT, "P(XRay = Abnormal | TbOrca = True) = %.4f from counts",
+                xray.getProbabilityFunction().getValue(new int[] { state(xray, "Abnormal"), state(net, "TbOrca", "True") })));
+
+        // 6. Missing values: hide smoking in every third case; EM fills it in from the other columns
+        int[][] partial = new int[reader.getMatrix().length][];
+        int fumante = reader.getVariablesList().get(2).getPos();
+        for (int row = 0; row < partial.length; row++) {
+            partial[row] = reader.getMatrix()[row].clone();
+            if (row % 3 == 0) {
+                partial[row][fumante] = -1;
+            }
+        }
+        fitter.setUniformPrior(1);
+        System.out.println(fitter.fit(reader.getVariablesList(), partial, counts));
+        ProbabilisticNode smoker = (ProbabilisticNode) net.getNode("Fumante");
+        System.out.println(String.format(Locale.ROOT, "P(Fumante = Smoker) = %.4f with a third of it hidden",
+                smoker.getProbabilityFunction().getValue(new int[] { state(smoker, "Smoker") })));
+    }
+
+    private static void print(ProbabilisticNetwork net, String title) {
+        ProbabilisticNode tb = (ProbabilisticNode) net.getNode("Tuberculose");
+        float present = tb.getProbabilityFunction().getValue(
+                new int[] { state(tb, "Present"), state(net, "Asia", "Visit") });
+        System.out.println(String.format(Locale.ROOT, "%s: P(Tuberculose = Present | Asia = Visit) = %.4f",
+                title, present));
+    }
+
+    private static int state(ProbabilisticNetwork net, String node, String state) {
+        return state((ProbabilisticNode) net.getNode(node), state);
+    }
+
+    private static int state(ProbabilisticNode node, String state) {
+        for (int i = 0; i < node.getStatesSize(); i++) {
+            if (node.getStateAt(i).equals(state)) {
+                return i;
+            }
+        }
+        throw new IllegalArgumentException(node.getName() + " has no state " + state);
+    }
+}
+```
+
+Compile and run it as the first program, with `LearnWithKnowledge` in place of `LearnFromData`.
+
+```text title="Output"
+Learned arcs:
+  Asia -> Tuberculose
+  Fumante -> Cance
+  Cance -> TbOrca
+  Tuberculose -> TbOrca
+  TbOrca -> XRay
+  Fumante -> Bronquite
+  Bronquite -> Dispneia
+  TbOrca -> Dispneia
+Data alone (maximum likelihood): P(Tuberculose = Present | Asia = Visit) = 0.0000
+Fitted 8 tables from 1000 rows
+Data with the expert's prior: P(Tuberculose = Present | Asia = Visit) = 0.0333
+P(XRay = Abnormal | TbOrca = True) = 0.9706 from counts
+Fitted 8 tables from 1000 rows; 334 rows with missing values, EM converged in 6 iterations
+P(Fumante = Smoker) = 0.4952 with a third of it hidden
+```
+
+What the output shows:
+
+1. With the causal tiers, the arc from Asia and the forbidden arc from Cance to Dispneia, hill climbing learns
+   the eight arcs of the network the data came from. K2 without them, in the first program, missed
+   Asia -> Tuberculose and drew Cance -> Dispneia.
+2. Ten patients visited Asia and none had tuberculosis, so the data alone say 0%.
+3. The expert's 5%, worth 20 cases, against 0 of 10 cases: (0 + 20 × 0.05) / (10 + 20) = 3.33%.
+4. From the published counts, 98 of 100, with add-one smoothing: (98 + 1) / (100 + 2) = 97.06%.
+5. With smoking hidden in 334 cases, EM estimates 49.5% smokers; all 1,000 cases give 48.7%.
+
+`ParameterFitter` changes the network's tables in place, and leaves it compiled when EM ran. Its `Report`
+lists the nodes fitted, the columns that matched no node, and any node whose prior fell back to uniform
+because the prior network has other parents or states for it.
+
+## Choose the score and the search
+
+Since issue [#829](https://github.com/UnBBayes/unbbayes/issues/829) the scores and the local searches are also
+classes of their own, for programs that hold their data as arrays of state indexes:
+
+- **Scores** (`unbbayes.learning.score`). `Scores.parse` reads `BIC`, `AIC`, `K2` or `BDEU` (`BDEU:10` sets
+  the equivalent sample size). They are natural logarithms, larger is better, as in bnlearn and pgmpy. A
+  `DataScore` scores a `DiscreteData` table (one column per variable, optional row weights) and keeps every
+  family's score in a cache, so a search rescores only what a move changes. `-1` marks a missing value, and
+  a row with one is left out of every family (`getDroppedRowCount` says how many), so all families are
+  scored on the same rows. Fill missing values in first if you need those rows.
+  MDL is BIC and GH is K2 in base-10 logarithms; the old names still work in `setParadigmAlgorithmMetricParam`.
+- **Searches** (`unbbayes.learning.search`). `TabuSearch` applies the best move that is not tabu, even a
+  worse one, and returns the best network it saw; `HillClimbingSearch` climbs and, with `setRestarts`,
+  perturbs the best network with a few random moves and climbs again. Both take the `StructureConstraints`
+  above, a parent limit, a start network and candidate parents. The result has the parents, the score and
+  the score after every move (`getTrace`).
+
+```java
+DiscreteData data = new DiscreteData(names, arities, rows, null); // rows[r][c]: state index; rows with -1 are left out
+DecomposableScore bic = new DataScore(data, Scores.parse("BIC"));
+SearchResult tabu = new TabuSearch(bic).setTabuSize(10).setMaxNoImprovement(10)
+        .setConstraints(constraints).setMaxParents(4).search();
+SearchResult climb = new HillClimbingSearch(bic).setRestarts(10).setPerturbation(3).setSeed(1).search();
+System.out.println(tabu);              // score, arcs and moves
+int[][] parents = tabu.getParents();   // parents[i]: the parents of column i
+```
+
+In `TextModeLearningToolkit` the same searches are the algorithm `Tabu`, and `HillClimbing` with options in
+the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
+`{ "Scoring", "HillClimbing", "BDEU:10", "restarts=10, perturb=3, seed=1" }`. Without options, `HillClimbing`
+runs as before. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
+hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
+
+## PC-stable without the toolkit
+
+The PC-stable learner (`unbbayes.learning.constraint`) also works on a plain matrix of state indexes, and
+returns the equivalence class (a CPDAG) instead of changing learning nodes:
+
+```java
+// rows[r][v] is the state index of variable v in row r (-1 if missing); arities[v] its number of states
+ContingencyTest test = new ContingencyTest(rows, arities, null, ContingencyTest.Statistic.G_SQUARED);
+PCStable pc = new PCStable(test, Arrays.asList(names)).setAlpha(0.01);
+Pdag cpdag = pc.learn();
+System.out.println(cpdag.getEdges());        // e.g. [A -- T, B -> D, ...]; "--" is undirected
+Pdag dag = cpdag.toDag().getDag();           // one DAG of the class, every edge directed
+```
+
+`ContingencyTest` is the G-squared or chi-squared test of conditional independence, with the degrees of
+freedom adjusted for empty cells; `pc.getSepset("A", "E")` gives the set that separated two variables.
+
+## GES: search over equivalence classes
+
+Greedy equivalence search (issue [#830](https://github.com/UnBBayes/unbbayes/issues/830), Chickering 2002)
+moves between Markov equivalence classes instead of networks: it inserts arcs while the score rises, then
+deletes them while it rises, and returns the class as a CPDAG, the same `Pdag` type PC-stable returns. It
+works with any `DecomposableScore`; use a score-equivalent one (`BIC`, `AIC` or `BDEU`). It takes the
+`StructureConstraints` above and a parent limit, and breaks ties by variable name, so the column order does
+not matter.
+
+```java
+DecomposableScore bic = new DataScore(data, Scores.parse("BIC"));
+GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
+        .setConstraints(constraints)             // optional
+        .search();
+System.out.println(ges.getCpdag().getEdges()); // e.g. [A -- T, B -> D, ...]; "--" is undirected
+Pdag dag = ges.getDag();                       // one DAG of the class
+double[] trace = ges.getTrace();               // the score after every Insert and Delete
+```
+
+In `TextModeLearningToolkit` it is the algorithm `GES` (the class, undirected edges as mutual parents) or
+`GES_DAG` (one DAG), with any metric; the parameter may be `maxMoves=N`. Parents the variables already
+have are kept as required arcs. On data sampled from Alarm (37 variables, 10,000 cases), GES with BIC
+finds 44 of the 46 edges with 4 extra in about 0.15 seconds, and ends at a higher BIC than hill climbing
+and tabu search.
+
+## MMHC without the toolkit
+
+`MaxMinHillClimbing` (`unbbayes.learning.search`, issue [#832](https://github.com/UnBBayes/unbbayes/issues/832))
+learns a skeleton with max-min parents and children (`MaxMinParentsChildren`, G-squared tests), then runs
+hill climbing or tabu search with any score above, adding arcs only inside the skeleton:
+
+```java
+MaxMinHillClimbing mmhc = new MaxMinHillClimbing(names, arities, rows, null) // null: no row counts
+        .setAlpha(0.05).setScore(Scores.parse("BDEU:10")).setTabu(true)
+        .setConstraints(constraints);
+SearchResult result = mmhc.learn();
+boolean[][] skeleton = mmhc.getSkeleton();   // [x][y]: whether the tests joined x and y
+System.out.println(result + ", " + mmhc.getTestCount() + " tests");
+```
+
+Rows with a missing value are left out of both phases. In `TextModeLearningToolkit` it is the algorithm
+`MMHC`, with options such as `{ "Scoring", "MMHC", "BIC", "alpha=0.01, tabu=10" }` (`maxCond=N` limits the
+conditioning sets). On 2,000 cases of Alarm it scores about 180 families where hill climbing over every
+arc scores over 3,000, and its network is 25 arc changes from Alarm's with BIC instead of 36.
+
+## How sure is each arc? Bootstrap arc strength
+
+One data set gives one learned network, but not how much each arc depends on the particular cases that
+happened to be in the file. The bootstrap answers that ([#833](https://github.com/UnBBayes/unbbayes/issues/833)):
+`BootstrapArcStrength` draws many resamples of the data (as many cases as the file has, with replacement), learns
+a structure from each, and counts how often each pair of variables is connected (the *strength*) and, when it
+is, how often the arc points each way (the *direction*). These are the numbers of R bnlearn's `boot.strength`.
+The connections found in more than half of the networks make the *averaged network*.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=BootstrapArcs args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="BootstrapArcs.java"
+import java.io.File;
+import java.util.Locale;
+
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.bench.Dag;
+import unbbayes.learning.bench.Dataset;
+import unbbayes.learning.bench.UnBBayesLearner;
+import unbbayes.learning.bootstrap.ArcStrength;
+import unbbayes.learning.bootstrap.ArcStrengths;
+import unbbayes.learning.bootstrap.BootstrapArcStrength;
+
+/** How sure are the data about each arc? Learns 200 networks from resamples of Chest_Clinic.txt. */
+public class BootstrapArcs {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Read the data, as in LearnFromData, and keep it as a table of state indexes
+        File file = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt");
+        TextModeConstructionController reader = new TextModeConstructionController(file, null);
+        Dataset data = Dataset.fromLearningData(reader.getVariablesList(), reader.getMatrix(),
+                reader.getRepeatingRows(), reader.isCompacted());
+
+        // 2. Learn with K2 and MDL (in the file's column order) on 200 resamples drawn with seed 1
+        ArcStrengths strengths = new BootstrapArcStrength(UnBBayesLearner.k2(), data)
+                .setReplicates(200).setSeed(1).run();
+
+        // 3. Each connection seen in at least 10% of the networks, in its more frequent direction;
+        //    "--" when both directions are equally frequent
+        System.out.println(String.format("%-26s %8s %10s", "Arc", "Strength", "Direction"));
+        for (ArcStrength arc : strengths.list()) {
+            boolean tie = arc.getDirection() == 0.5;
+            if (arc.getStrength() >= 0.1 && (arc.getDirection() > 0.5 || tie && arc.getFrom().compareTo(arc.getTo()) < 0)) {
+                System.out.println(String.format(Locale.ROOT, "%-26s %8.2f %10.2f",
+                        arc.getFrom() + (tie ? " -- " : " -> ") + arc.getTo(), arc.getStrength(), arc.getDirection()));
+            }
+        }
+
+        // 4. The averaged network: the connections found in more than half of the networks
+        Dag averaged = strengths.averagedNetwork(0.5);
+        System.out.println("Averaged network:");
+        for (int[] arc : averaged.arcs()) {
+            boolean undirected = averaged.hasEdge(arc[0], arc[1]);
+            if (!undirected || arc[0] < arc[1]) {
+                System.out.println("  " + averaged.getName(arc[0]) + (undirected ? " -- " : " -> ")
+                        + averaged.getName(arc[1]));
+            }
+        }
+    }
+}
+```
+
+Compile and run it as `LearnFromData` above, with `BootstrapArcs` in place of `LearnFromData`. It takes under a
+second. The output:
+
+```text title="Output"
+Arc                        Strength  Direction
+Bronquite -> Dispneia          1.00       1.00
+Cance -> TbOrca                1.00       0.99
+TbOrca -> XRay                 1.00       0.99
+Fumante -> Bronquite           1.00       0.51
+Cance -- Fumante               0.99       0.50
+Tuberculose -> TbOrca          0.98       1.00
+Cance -> Dispneia              0.56       1.00
+TbOrca -> Dispneia             0.43       1.00
+Averaged network:
+  Tuberculose -> TbOrca
+  Fumante -- Cance
+  Fumante -> Bronquite
+  Cance -> TbOrca
+  Cance -> Dispneia
+  TbOrca -> XRay
+  Bronquite -> Dispneia
+```
+
+How to read it:
+
+- **Strength 1.00** means every one of the 200 networks has the connection: the data are sure of it.
+- **Asia → Tuberculose is missing**: it is in fewer than 10% of the networks. With 11 visits to Asia in 1,000
+  patients, the data cannot show the link, whatever the search.
+- **Dyspnoea's second parent is uncertain**: `Cance → Dispneia` (0.56) and `TbOrca → Dispneia` (0.43) share the
+  networks between them, because tuberculosis is so rare that "tuberculosis or cancer" is almost "cancer". A
+  single run shows one of the two arcs and hides the doubt; here the doubt shows up as two medium strengths.
+- **Direction** is counted on each network's equivalence class (as bnlearn does), so it says what the *data*
+  decide. `Fumante → Bronquite` comes out of K2 that way every time, because Fumante is earlier in the file, but
+  its direction is 0.51: the data cannot tell it from `Bronquite → Fumante`. A direction near 1, as for
+  `Bronquite → Dispneia`, comes from a v-structure the data do show. `Cance -- Fumante` is undecided (0.50),
+  so the averaged network leaves it undirected.
+
+Options: `setReplicates` (default 200), `setSeed` (default 1; the same seed gives the same result),
+`setSampleSize` (cases per resample), `setOrder` (the variable order for K2) and `setCpdag(false)` to count the
+arcs as the learner returns them. Any learner works: `UnBBayesLearner.b()`, `tabuBic()`, `hillClimbingBdeu()`, or
+your own `StructureLearner`. `averagedNetwork(t)` keeps the connections with strength above `t`, in their more
+frequent direction; if those directions would close a cycle, the weakest arc of the cycle is left undirected.
+`averagedNetwork(t, 0.75)` orients only the arcs whose direction is above 0.75 and leaves the others undirected,
+which avoids v-structures the data do not show (see the benchmark page).
+`writeCsv` writes the whole table. The data must be complete: a missing value stops `Dataset.fromLearningData`.
+How well the strengths match the truth on the benchmark networks is on the
+[learning benchmark](../developer/learning-benchmark.md#bootstrap-arc-strength) page.
 
 ## Next steps
 

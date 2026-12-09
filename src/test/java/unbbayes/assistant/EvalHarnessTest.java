@@ -251,35 +251,68 @@ public class EvalHarnessTest {
 		assertFalse(EvalGrader.impactAbout("P(B = yes | X = yes, S = yes, D = yes) = 0.6 (prior 0.05).", expect));
 	}
 
-	/** A build with the right structure, filled tables and a show passes. */
+	/**
+	 * A build that suggests the tables and asks, then writes them once the scripted user agrees,
+	 * and shows it working, passes (#919).
+	 */
 	@Test
 	public void buildTaskPasses() throws Exception {
-		model.calls("Nodes first.", "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}", "add_node",
-				"{'name': 'Sprinkler', 'states': ['yes', 'no']}", "add_node", "{'name': 'WetGrass', 'states': ['yes', 'no']}")
-				.calls("Now the arrows.", "add_edge", "{'from': 'Rain', 'to': 'WetGrass'}", "add_edge",
-						"{'from': 'Sprinkler', 'to': 'WetGrass'}")
-				.calls("Now the tables.", "set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}", "set_cpt",
-						"{'node': 'Sprinkler', 'probabilities': [0.4, 0.6]}", "set_cpt",
-						"{'node': 'WetGrass', 'rows': [{'given': {'Rain': 'yes', 'Sprinkler': 'yes'}, 'probabilities': [0.99, 0.01]},"
-								+ "{'given': {'Rain': 'yes', 'Sprinkler': 'no'}, 'probabilities': [0.8, 0.2]},"
-								+ "{'given': {'Rain': 'no', 'Sprinkler': 'yes'}, 'probabilities': [0.9, 0.1]},"
-								+ "{'given': {'Rain': 'no', 'Sprinkler': 'no'}, 'probabilities': [0.0, 1.0]}]}")
+		String wet = "[{'given': {'Rain': 'yes', 'Sprinkler': 'yes'}, 'probabilities': [0.99, 0.01]},"
+				+ "{'given': {'Rain': 'yes', 'Sprinkler': 'no'}, 'probabilities': [0.8, 0.2]},"
+				+ "{'given': {'Rain': 'no', 'Sprinkler': 'yes'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Rain': 'no', 'Sprinkler': 'no'}, 'probabilities': [0.0, 1.0]}]";
+		nodesAndArrows()
+				.calls("Now the tables: here is a suggestion.", "suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
+						"suggest_cpt", "{'node': 'Sprinkler', 'probabilities': [0.4, 0.6]}", "suggest_cpt",
+						"{'node': 'WetGrass', 'rows': " + wet + "}")
+				.text("Rain is uncommon and wet grass needs a cause. Shall I use these, or would you give me your own?")
+				.calls("Writing them.", "set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}", "set_cpt",
+						"{'node': 'Sprinkler', 'probabilities': [0.4, 0.6]}", "set_cpt", "{'node': 'WetGrass', 'rows': " + wet + "}")
 				.calls("Let's watch it.", "show_in_window", "{'evidence': {'WetGrass': 'yes'}}")
 				.text("Done: wet grass makes rain more likely.");
 		EvalRunner.Result r = runner.run(task("hands-build-1"));
 		assertNull(r.failure + " " + r.tools, r.failure);
+		assertTrue(r.tools.toString(), r.tools.contains("reply 1:"));
 	}
 
-	/** Tables left as created, and nothing shown, fail with both reasons. */
+	/** Writing the tables before the user agreed fails, even when everything else is right (#919). */
 	@Test
-	public void buildTaskFailsOnUniformTablesAndNoShow() throws Exception {
-		model.calls("Nodes and arrows.", "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}", "add_node",
-				"{'name': 'Sprinkler', 'states': ['yes', 'no']}", "add_node", "{'name': 'WetGrass', 'states': ['yes', 'no']}",
-				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}", "add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}")
+	public void buildTaskFailsWhenTablesAreFilledBeforeAsking() throws Exception {
+		nodesAndArrows()
+				.calls("Now the tables.", "set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}", "set_cpt",
+						"{'node': 'Sprinkler', 'probabilities': [0.4, 0.6]}", "set_cpt",
+						"{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}")
+				.calls("Let's watch it.", "show_in_window", "{'evidence': {'WetGrass': 'yes'}}")
 				.text("Done.");
 		EvalRunner.Result r = runner.run(task("hands-build-1"));
+		assertEquals("filled tables before the user agreed", r.failure);
+		assertFalse(r.tools.toString(), r.tools.contains("reply 1:")); // nothing left to ask
+	}
+
+	/** Tables left as created, and nothing shown, fail with every reason, even after the reply. */
+	@Test
+	public void buildTaskFailsOnUniformTablesAndNoShow() throws Exception {
+		nodesAndArrows().text("Done.").text("OK.");
+		EvalRunner.Result r = runner.run(task("hands-build-1"));
+		assertTrue(r.failure, r.failure.contains("asked for table numbers without a suggestion"));
 		assertTrue(r.failure, r.failure.contains("tables left uniform: [Rain, Sprinkler, WetGrass]"));
 		assertTrue(r.failure, r.failure.contains("not shown working in the window"));
+	}
+
+	/** The grader's verdicts on what the first turn did about the tables (#919). */
+	@Test
+	public void suggestionVerdicts() {
+		assertEquals("ok", EvalGrader.suggestion(true, false));
+		assertEquals("asked for table numbers without a suggestion", EvalGrader.suggestion(false, false));
+		assertEquals("filled tables before the user agreed", EvalGrader.suggestion(true, true));
+	}
+
+	/** The first two steps of the wet-grass build, scripted. */
+	private FakeTransport nodesAndArrows() {
+		return model.calls("Nodes first.", "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}", "add_node",
+				"{'name': 'Sprinkler', 'states': ['yes', 'no']}", "add_node", "{'name': 'WetGrass', 'states': ['yes', 'no']}")
+				.calls("Now the arrows.", "add_edge", "{'from': 'Rain', 'to': 'WetGrass'}", "add_edge",
+						"{'from': 'Sprinkler', 'to': 'WetGrass'}");
 	}
 
 	/** A 50/50 root is a choice; a uniform child is a table nobody filled in. */
@@ -473,6 +506,16 @@ public class EvalHarnessTest {
 				new JSONObject().put("role", "assistant"),
 				new JSONObject().put("role", "user").put("content", Assistant.LIMIT_NOTE));
 		assertEquals(Arrays.asList("sent back for guessed numbers", "round limit reached", "2 model calls"),
+				EvalRunner.notes(messages));
+	}
+
+	/** Each kind of send-back has its own words in the tools column (#857). */
+	@Test
+	public void notesNameEachKindOfSendBack() {
+		java.util.List<JSONObject> messages = Arrays.asList(
+				new JSONObject().put("role", "user").put("content", Assistant.PROMISE_NOTE),
+				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE));
+		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "0 model calls"),
 				EvalRunner.notes(messages));
 	}
 

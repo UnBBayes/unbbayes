@@ -58,6 +58,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * </ul>
  * Issue #720 wrote the first seven kinds for the Assistant; #734 added the last four for
  * {@code create_network} and the MCP server, so both use this one class.
+ * <p>
+ * The result also has {@code provenance} (#735) when some table has one: for each such node,
+ * how many rows have each source ({@link NetworkSession#provenanceSummary}). It is not a
+ * problem kind, since a network without any provenance (every file made before) is fine.
  */
 public final class CheckActions {
 
@@ -95,6 +99,8 @@ public final class CheckActions {
 	public static final double EXTREME = 0.001;
 	/** A clique with more entries than this (product of its nodes' state counts) is a {@code large_clique}. */
 	public static final long LARGE_CLIQUE_ENTRIES = 100000L;
+	/** How far a float may be from the double it stands for, when comparing with {@link #EXTREME}. */
+	private static final double FLOAT_SLACK = 1e-7;
 	/** Two values closer than this are the same, when comparing rows. */
 	private static final double SAME = 1e-6;
 
@@ -135,7 +141,8 @@ public final class CheckActions {
 							+ "rows that don't sum to 1, parents that make no difference (duplicate rows), "
 							+ "probabilities very close to 0 or 1, states without names, isolated nodes and "
 							+ "parts cut off from the rest, very large tables or cliques, and whether it "
-							+ "compiles. Use it after building a network and when the user asks to check or "
+							+ "compiles. Also counts, per node, the table rows by source (data, literature, llm, "
+							+ "user, none) where set_cpt recorded one. Use it after building a network and when the user asks to check or "
 							+ "fix it, then fix one problem at a time with the edit tools.",
 					Schema.object(), true);
 		}
@@ -159,6 +166,17 @@ public final class CheckActions {
 					.put("compiles", compiles == null ? JSONObject.NULL : (Object) compiles);
 			if (problems.size() > MAX_LISTED) {
 				data.put("notListed", problems.size() - MAX_LISTED);
+			}
+			// where the numbers came from (#735): rows per source, for the tables that have any
+			JSONObject provenance = new JSONObject();
+			for (Node node : net.getNodes()) {
+				JSONObject sources = session.provenanceSummary(node);
+				if (sources != null) {
+					provenance.put(node.getName(), sources);
+				}
+			}
+			if (provenance.length() > 0) {
+				data.put("provenance", provenance);
 			}
 			return ok(summary(problems), data, false);
 		}
@@ -402,9 +420,14 @@ public final class CheckActions {
 							+ "extreme value with set_cpt, or 0 or 1 if the event is really impossible or certain.");
 		}
 
-		/** True if {@code value} is within {@link #EXTREME} of 0 or 1 but not 0 or 1. */
+		/**
+		 * True if {@code value} is within {@link #EXTREME} of 0 or 1 but not 0 or 1. Tables hold
+		 * floats and 0.001f is a little above 0.001, so the bounds allow {@link #FLOAT_SLACK}
+		 * (#881).
+		 */
 		static boolean isExtreme(float value) {
-			return value != 0f && value != 1f && (value <= EXTREME || value >= 1 - EXTREME);
+			double v = value;
+			return v != 0 && v != 1 && (v <= EXTREME + FLOAT_SLACK || v >= 1 - EXTREME - FLOAT_SLACK);
 		}
 
 		/**

@@ -301,4 +301,16 @@ public class EditorWorkspaceTest {
 		ActionResult whatIf = workspace.read("evidence_impact", json("{'target': 'LungCancer', 'evidence': {'Asia': 'recent'}}"));
 		assertEquals(4, whatIf.getData().getJSONArray("impacts").length());
 	}
+
+	/** A lesson's checkpoints read the window (#914): not compiled, then compiled with the evidence shown. */
+	@Test
+	public void windowStateIsWhatTheWindowShows() throws Exception {
+		assertFalse(workspace.windowState().getBoolean("compiled"));
+		String state = net.getNode("Dyspnoea").getStateAt(0);
+		ActionResult shown = workspace.show(json("{'evidence': {'Dyspnoea': '" + state + "'}}"));
+		assertTrue(shown.toString(), shown.isOk());
+		JSONObject window = workspace.windowState();
+		assertTrue(window.getBoolean("compiled"));
+		assertEquals(state, window.getJSONObject("evidence").get("Dyspnoea"));
+	}
 }

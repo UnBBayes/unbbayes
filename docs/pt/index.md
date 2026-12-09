@@ -10,5 +10,6 @@ Páginas em português para quem está começando com o UnBBayes. O restante da 
 
 3. [Novidades](novidades.md): o que mudou desde a 4.22.18; o anúncio, com imagens
    de antes e depois, está no [site principal](https://unbbayes.github.io/news/2026-12-new-editor/) (em inglês).
+4. [O editor web](editor-web.md): o editor no navegador, rodando no seu computador.
 
 *In English: [Get started](../get-started/index.md).*

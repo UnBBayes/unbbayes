@@ -1,5 +1,6 @@
 package unbbayes.web.network;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,4 +41,20 @@ public interface OpLog {
 
 	/** The latest version; 0 for a new or unknown network. */
 	long latestVersion(String networkId);
+
+	/**
+	 * A network as a list shows it (#904): when it was created, its latest version and when that
+	 * was logged, and its first op, which names it.
+	 *
+	 * @param networkId  the network
+	 * @param created    when it was created
+	 * @param version    its latest version; 0 while empty
+	 * @param lastChange when its latest op was logged; {@code created} while empty
+	 * @param first      its first op; null while empty
+	 */
+	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord first) {
+	}
+
+	/** The networks, the most recently changed first, at most {@code limit} of them. */
+	List<Entry> list(int limit);
 }

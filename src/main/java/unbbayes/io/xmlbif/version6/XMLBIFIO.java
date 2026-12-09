@@ -331,8 +331,36 @@ public class XMLBIFIO {
 		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlbif.version6.xmlclasses");    	
 		Marshaller marshaller = context.createMarshaller();
 		marshaller.setProperty(Marshaller.JAXB_ENCODING, "US-ASCII");
-		marshaller.marshal(xmlBif , arq); 	
+		java.io.StringWriter buffer = new java.io.StringWriter();
+		marshaller.marshal(xmlBif , buffer);
+		arq.print(escapeAttributeWhitespace(buffer.toString()));
+		arq.flush();
 	}    
+
+	/**
+	 * Writes tab, line feed and carriage return inside attribute values as character references,
+	 * because an XML parser would otherwise normalise them to spaces (see #777).
+	 */
+	static String escapeAttributeWhitespace(String xml) {
+		StringBuilder out = new StringBuilder(xml.length());
+		boolean inTag = false;
+		char quote = 0;
+		for (int i = 0; i < xml.length(); i++) {
+			char c = xml.charAt(i);
+			if (quote != 0) {
+				if (c == quote) { quote = 0; }
+				if (c == '\t') { out.append("&#9;"); continue; }
+				if (c == '\n') { out.append("&#10;"); continue; }
+				if (c == '\r') { out.append("&#13;"); continue; }
+			} else if (inTag) {
+				if (c == '"' || c == '\'') { quote = c; } else if (c == '>') { inTag = false; }
+			} else if (c == '<') {
+				inTag = true;
+			}
+			out.append(c);
+		}
+		return out.toString();
+	}
 	
 	
 	private static void writeXMLBIFNetwork(XMLBIFType.NetworkType XMLBIFNetwork, SingleEntityNetwork net) throws JAXBException{
