@@ -26,7 +26,11 @@ class SafetyLimitsRestTest {
 	private final HttpClient http = HttpClient.newHttpClient();
 
 	private HttpResponse<String> create() throws Exception {
-		URI uri = URI.create("http://localhost:" + environment.getRequiredProperty("local.server.port") + "/api/networks");
+		return create("/api/networks");
+	}
+
+	private HttpResponse<String> create(String path) throws Exception {
+		URI uri = URI.create("http://localhost:" + environment.getRequiredProperty("local.server.port") + path);
 		return http.send(HttpRequest.newBuilder(uri).header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString());
 	}
@@ -44,5 +48,13 @@ class SafetyLimitsRestTest {
 		assertEquals(429, fast.statusCode(), fast.body());
 		assertNotNull(fast.headers().firstValue("Retry-After").orElse(null));
 		assertTrue(Long.parseLong(fast.headers().firstValue("Retry-After").get()) >= 1);
+		// the limit is in the service, not on the URL's spelling: a path parameter reaches the same
+		// controller, so the same limit
+		HttpResponse<String> matrix = create("/api/networks;x=1");
+		assertEquals(429, matrix.statusCode(), matrix.body());
+		assertEquals("rate_limited", new JSONObject(matrix.body()).getString("code"));
+		// a trailing slash matches no endpoint at all, so it cannot create past the limit either
+		HttpResponse<String> slash = create("/api/networks/");
+		assertTrue(slash.statusCode() == 429 || slash.statusCode() == 404, slash.statusCode() + " " + slash.body());
 	}
 }
