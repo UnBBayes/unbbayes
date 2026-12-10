@@ -61,7 +61,14 @@ class LimitsUnitTest {
 	@Test
 	void theClientIsTheRemoteAddressUnlessAProxyIsTrusted() {
 		assertEquals("10.0.0.5", ClientAddress.of("10.0.0.5", "1.2.3.4", false));
-		assertEquals("1.2.3.4", ClientAddress.of("10.0.0.5", "1.2.3.4, 10.0.0.9", true));
+		// one trusted proxy appends the address it saw: the rightmost entry
+		assertEquals("10.0.0.9", ClientAddress.of("10.0.0.5", "1.2.3.4, 10.0.0.9", true));
+		assertEquals("1.2.3.4", ClientAddress.of("10.0.0.5", "1.2.3.4", true));
+		// a forged leftmost value does not change the key, so it cannot buy a fresh rate-limit bucket
+		assertEquals(ClientAddress.of("10.0.0.5", "203.0.113.7", true),
+				ClientAddress.of("10.0.0.5", "forged-1, 203.0.113.7", true));
+		assertEquals(ClientAddress.of("10.0.0.5", "203.0.113.7", true),
+				ClientAddress.of("10.0.0.5", "9.9.9.9, forged-2,203.0.113.7", true));
 		assertEquals("10.0.0.5", ClientAddress.of("10.0.0.5", null, true));
 		assertEquals("10.0.0.5", ClientAddress.of("10.0.0.5", " ", true));
 		assertEquals("unknown", ClientAddress.of(null, null, false));
