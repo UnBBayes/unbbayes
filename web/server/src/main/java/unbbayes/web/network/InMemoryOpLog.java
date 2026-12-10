@@ -100,6 +100,16 @@ public class InMemoryOpLog implements OpLog {
 		}
 	}
 
+	/** The latest rename of these ops, else the first op; null when there are none (#1262). */
+	private static OpRecord named(List<OpRecord> ops) {
+		for (int i = ops.size() - 1; i > 0; i--) {
+			if (RENAME.equals(ops.get(i).action())) {
+				return ops.get(i);
+			}
+		}
+		return ops.isEmpty() ? null : ops.get(0);
+	}
+
 	@Override
 	public List<Entry> list(int limit) {
 		List<Entry> entries = new ArrayList<>();
@@ -107,7 +117,7 @@ public class InMemoryOpLog implements OpLog {
 			synchronized (log) {
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						log.ops.isEmpty() ? null : log.ops.get(0)));
+						named(log.ops)));
 			}
 		});
 		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));

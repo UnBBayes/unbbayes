@@ -116,6 +116,8 @@ class NetworkServiceTest {
 		// a blank name is refused and logs nothing
 		assertTrue(edit(service, id, "rename_network", "{\"name\":\"   \"}").status() == OpResult.Status.REJECTED);
 		assertEquals(5, service.version(id));
+		// the start page's list shows the new name, not the one it was created with
+		assertEquals("Rede do jardim", service.list(10).stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow().name());
 	}
 
 	@Test

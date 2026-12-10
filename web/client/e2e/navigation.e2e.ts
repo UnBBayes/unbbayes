@@ -27,3 +27,22 @@ test('the File menu starts a new network and opens a file without leaving throug
   await waitForEditor(page);
   await expect(page.getByTestId('node-D')).toBeVisible();
 });
+
+test('renaming in the editor shows the new name on the start page and survives a reload (#1262)', async ({ page }) => {
+  await openFile(page, 'asia.net');
+  const editor = page.url();
+  await page.keyboard.press('F2');
+  const field = page.getByRole('textbox', { name: 'Network name' });
+  await field.fill('Chest clinic rc');
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chest clinic rc');
+
+  // the service kept it: a reload reads the new name back
+  await page.reload();
+  await waitForEditor(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chest clinic rc');
+
+  await page.getByRole('link', { name: /start page/i }).click();
+  await page.waitForURL((url) => url.href !== editor && !url.search.includes('network='));
+  await expect(page.getByText('Chest clinic rc').first()).toBeVisible();
+});

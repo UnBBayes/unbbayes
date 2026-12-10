@@ -88,6 +88,57 @@ describe('Canvas', () => {
     expect(screen.getByTestId('node-WetGrass').textContent).toContain('65.0%');
   });
 
+  describe('renaming the network in place (#1262)', () => {
+    it('renames from the title: Enter keeps the trimmed name as one rename_network edit', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByRole('button', { name: 'Rename network: Garden' }));
+      const field = screen.getByRole('textbox', { name: 'Network name' }) as HTMLInputElement;
+      expect(field.value).toBe('Garden');
+      fireEvent.change(field, { target: { value: '  Chest clinic ' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(socket.ops()).toHaveLength(1);
+      expect(socket.ops()[0]).toMatchObject({ action: 'rename_network', args: { name: 'Chest clinic' } });
+      // the preview shows the new name before the service answers
+      expect(screen.getByRole('heading').textContent).toBe('Chest clinic');
+      expect(screen.queryByRole('textbox', { name: 'Network name' })).toBeNull();
+    });
+
+    it('Esc cancels, and an empty or unchanged name sends nothing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'F2' });
+      let field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: 'Other' } });
+      fireEvent.keyDown(field, { key: 'Escape' });
+      expect(screen.getByRole('heading').textContent).toBe('Garden');
+
+      fireEvent.keyDown(window, { key: 'F2' });
+      field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: '   ' } });
+      fireEvent.blur(field);
+
+      fireEvent.keyDown(window, { key: 'F2' });
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Network name' }), { key: 'Enter' });
+      expect(socket.ops()).toHaveLength(0);
+      expect(screen.getByRole('heading').textContent).toBe('Garden');
+    });
+
+    it('the palette offers Rename network, and ⌘Z takes the rename back', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', metaKey: true });
+      fireEvent.click(await screen.findByRole('option', { name: /Rename network/ }));
+      const field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: 'Jardim' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(socket.ops()[0]).toMatchObject({ action: 'rename_network', args: { name: 'Jardim' } });
+      act(() => socket.push({ type: 'accepted', networkId: 'n1', version: 4, clientOpId: socket.ops()[0].clientOpId, logged: true, duplicate: false }));
+      fireEvent.keyDown(window, { key: 'z', metaKey: true });
+      await waitFor(() => expect(socket.ops()[1]).toMatchObject({ action: 'rename_network', args: { name: 'Garden' } }));
+    });
+  });
+
   it('adds a node where the empty canvas is double-clicked', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
