@@ -6,7 +6,7 @@ import { NetworkStore } from '../protocol/store';
 import { FakeSocket } from '../test/fakeSocket';
 import type { NetworkDoc } from '../protocol/types';
 import { Canvas } from './Canvas';
-import { spreadFor, fromView } from './spread';
+import { cardSize, spreadFor, fromView } from './spread';
 
 // React Flow measures with ResizeObserver and DOMMatrixReadOnly, which jsdom lacks.
 class NoResize {
@@ -307,6 +307,24 @@ describe('Canvas', () => {
 
     fireEvent.keyDown(window, { key: 'l' });
     await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
+  });
+
+  it('sizes the nodes of the Auto layout by the card of the current view (#1257)', async () => {
+    const layouter = vi.fn(async (nodes: { name: string }[], _edges: unknown) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 500 }])));
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    join();
+    const sizes = (call: number) => (layouter.mock.calls[call][0] as { name: string; width: number; height: number }[]).map((n) => [n.name, n.width, n.height]);
+    // jsdom measures no card, so the sizes are the estimates of the view's cards
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(1));
+    expect(sizes(0)).toEqual(garden.nodes.map((n) => [n.name, cardSize(n, 'beliefs').width, cardSize(n, 'beliefs').height]));
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
+    expect(sizes(1)).toEqual(garden.nodes.map((n) => [n.name, cardSize(n, 'compact').width, cardSize(n, 'compact').height]));
+    expect(cardSize(garden.nodes[0], 'beliefs').height).toBeGreaterThan(cardSize(garden.nodes[0], 'compact').height);
+    fireEvent.click(screen.getByRole('button', { name: 'Beliefs' })); // the view is remembered: leave it as the other tests expect
   });
 
   it('says why when the layout fails', async () => {
