@@ -602,3 +602,24 @@ button.belief-soft:hover {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* a file dragged over the editor (#1256) */
+.editor.dropping {
+  position: relative;
+}
+
+.editor.dropping::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  inset: 8px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--ub-accent);
+  border-radius: 8px;
+  background: var(--ub-selection);
+  color: var(--ub-text);
+  font-weight: 600;
+  pointer-events: none;
+}

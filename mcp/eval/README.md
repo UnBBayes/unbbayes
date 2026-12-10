@@ -84,6 +84,9 @@ parallel; Ollama runs one model at a time.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
+- `demo_medical.py`: the scripted medical base-rate demo (#741): published inputs through the MCP
+  tools, checked against Bayes' rule and the published answers; `results/demo-medical-scripted.md`
+  is its report. Page: `docs/developer/mcp-demo-medical.md` (and `docs/pt/demo-medico.md`).
 - `report.py`: tables for `results/summary.md`.
 - `results/`: the raw runs (`compute.jsonl`, `build.jsonl`, `converse.jsonl`) and the summary.
   Knowledge and messy runs keep the model's arcs, and messy runs also keep the SQL queries and
