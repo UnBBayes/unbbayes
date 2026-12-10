@@ -471,6 +471,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public boolean purgeDeletedBefore(String networkId, java.time.Instant cutoff) {
+				return store.purgeDeletedBefore(networkId, cutoff);
+			}
+
+			@Override
 			public boolean markDeleted(String networkId, java.time.Instant at) {
 				return store.markDeleted(networkId, at);
 			}
