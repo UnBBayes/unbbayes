@@ -115,9 +115,16 @@ export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): P
   return Array.isArray(list) ? (list as ListedNetwork[]) : [];
 }
 
-/** Reads a .net, .dne or .xml file into a new network. */
-export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+/**
+ * Reads a .net, .dne or .xml file into a new network. With `example` (a start-page example's id,
+ * #1260) the service reopens the newest unedited copy of that example holding the same file, if
+ * there is one, instead of importing another.
+ */
+export async function importNetwork(file: File, fetcher: typeof fetch = fetch, example?: string): Promise<NetworkView> {
   const form = new FormData();
+  if (example) {
+    form.append('example', example);
+  }
   form.append('file', file, file.name);
   return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
 }

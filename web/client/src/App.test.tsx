@@ -164,6 +164,17 @@ describe('Home', () => {
     const file = (calls[0].init!.body as FormData).get('file') as File;
     expect(file.name).toBe('asia.net');
     expect(await file.text()).toContain('Dyspnoea');
+    // marked as the example, so opening it again reuses an unedited copy (#1260)
+    expect((calls[0].init!.body as FormData).get('example')).toBe('asia');
+  });
+
+  it('a file dropped or picked is not marked as an example', async () => {
+    const { calls, fetcher } = service(() => Response.json({ id: 'w', version: 1, data: { warnings: [] } }, { status: 201 }));
+    const { container } = render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+    const page = container.querySelector('.home-page')!;
+    fireEvent.drop(page, { dataTransfer: { files: [new File(['net {}'], 'asia.net')] } });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect((calls[0].init!.body as FormData).get('example')).toBeNull();
   });
 
   it('imports a file dropped anywhere on the page', async () => {

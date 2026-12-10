@@ -58,14 +58,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     }
   };
 
-  const openFile = async (file: File) => {
+  // `example` marks a start-page example, so opening it again reuses its unedited copy (#1260)
+  const openFile = async (file: File, example?: string) => {
     if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
       return;
     }
     setWork({ kind: 'busy' });
     try {
-      const network = await importNetwork(file, fetcher);
+      const network = await importNetwork(file, fetcher, example);
       const warnings = importWarnings(network);
       if (warnings.length === 0) {
         open(network.id);
@@ -86,7 +87,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       setWork({ kind: 'failed', message: messages.unreachable });
       return;
     }
-    await openFile(new File([text], example.fileName, { type: 'text/plain' }));
+    await openFile(new File([text], example.fileName, { type: 'text/plain' }), example.id);
   };
 
   const onDrop = (event: DragEvent) => {
