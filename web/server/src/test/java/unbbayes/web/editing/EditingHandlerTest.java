@@ -330,4 +330,20 @@ class EditingHandlerTest {
 		assertNotNull(code);
 		assertEquals(EditingHandler.UNKNOWN_NETWORK, code.intValue());
 	}
+
+	@Test
+	void deletingANetworkClosesItsEditorsWithDeletedAndItStaysGone() throws Exception {
+		String id = service.create();
+		Client ana = connect(id, "author=ana");
+		ana.next("ready");
+		ana.send(op("d1", 0, "new_network", "{\"name\":\"Doomed\"}"));
+		ana.next("accepted");
+		assertTrue(service.delete(id));
+		// the editor is told why, so it shows "This network was deleted" instead of reconnecting
+		assertEquals(EditingHandler.DELETED, ana.closed.get(30, TimeUnit.SECONDS).intValue());
+		// and reconnecting is told it was deleted (#1283), so it can offer Restore
+		Client again = connect(id, "author=ana");
+		assertEquals(EditingHandler.DELETED, again.closed.get(30, TimeUnit.SECONDS).intValue());
+		assertFalse(service.delete(id));
+	}
 }

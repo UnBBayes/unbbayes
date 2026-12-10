@@ -10,7 +10,7 @@ when it starts.
 | Property (`unbbayes.web.limits.`) | Default | When it is exceeded |
 |---|---|---|
 | `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks |
-| `create-per-minute` | 10 | per client, for create and import: `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
+| `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
 | `edits-per-second` / `edit-burst` | 20 / 50 | per client, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs` |
 | `connections-per-client` | 10 | the connection is closed (1008) with the reason |
 | `ops-per-network` | 20 000 | the edit is refused: `507`, code `op_limit`, hint to export and import as a new network |

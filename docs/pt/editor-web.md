@@ -188,3 +188,7 @@ podem ser forjados). Isso supõe um único proxy confiável na frente. O servido
 `unbbayes.web.allow-remote=true` (a imagem Docker já define isso, e o `compose.yaml` publica a porta só em
 `127.0.0.1`). Detalhes em inglês: `docs/developer/web-limits.md`.
 
+**Excluir redes** (#1261, #1283). Ainda não há login: só o navegador que criou uma rede pode excluí-la, e
+uma rede excluída pode ser restaurada por 7 dias (`unbbayes.web.delete.retention`); depois disso some de
+vez. Uma cópia de exemplo que ninguém editou não pode ser excluída.
+

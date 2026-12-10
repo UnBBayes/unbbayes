@@ -103,6 +103,9 @@ class NetworkApiEndToEndTest {
 		String id = new JSONObject(first.body()).getString("id");
 		assertEquals(id, new JSONObject(again.body()).getString("id"));
 		assertEquals("/api/networks/" + id, again.headers().firstValue("Location").orElse(null));
+		// only the import that made the copy gets its owner token (#1283)
+		assertTrue(new JSONObject(first.body()).has("ownerToken"));
+		assertFalse(new JSONObject(again.body()).has("ownerToken"), again.body());
 		assertEquals(400, importFile("asia.net", asia(), "Not An Id").statusCode());
 	}
 

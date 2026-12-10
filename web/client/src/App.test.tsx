@@ -39,11 +39,11 @@ describe('Home', () => {
    * A fetch that answers /api/info and the list of networks, and {@code other} for every other
    * call, which it records.
    */
-  function service(other: () => Response, networks: () => Response = () => Response.json([])) {
+  function service(other: () => Response, networks: () => Response = () => Response.json([]), served: Record<string, unknown> = info) {
     const calls: { url: string; init?: RequestInit }[] = [];
     const fetcher = ((url: string, init?: RequestInit) => {
       if (url === '/api/info') {
-        return Promise.resolve(Response.json(info));
+        return Promise.resolve(Response.json(served));
       }
       if (url.startsWith('/api/networks?')) {
         return Promise.resolve(networks());
@@ -139,6 +139,58 @@ describe('Home', () => {
     expect(first.textContent).toContain('12 edits');
     expect(first.textContent).toContain('3 minutes ago');
     expect(screen.getByRole('link', { name: /Untitled/ }).textContent).toContain('1 edit');
+  });
+
+  it('deletes a network this browser made after asking, then restores it (#1261, #1283)', async () => {
+    const listed = [
+      { id: 'n1', name: 'Doomed', version: 3, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+      { id: 'n2', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+      { id: 'n3', name: 'Elsewhere', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+    ];
+    localStorage.setItem('unbbayes.owner.n1', 'token-1');
+    localStorage.setItem('unbbayes.owner.n2', 'token-2');
+    let answer = () => new Response(null, { status: 204 });
+    const { calls, fetcher } = service(() => answer(), () => Response.json(listed), { ...info, deleteAllowed: true });
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete: Kept' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('Delete “Kept”?');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls).toHaveLength(0);
+    // a network made in another browser offers no Delete: this one holds no token for it
+    expect(screen.queryByRole('button', { name: 'Delete: Elsewhere' })).toBeNull();
+
+    answer = () => Response.json({ code: 'example_copy', message: 'unedited', hint: null }, { status: 403 });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/an example's copy that nobody has edited/)).toBeTruthy();
+
+    answer = () => new Response(null, { status: 204 });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/“Doomed” was deleted/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Doomed/ })).toBeNull();
+
+    answer = () => Response.json({ id: 'n1', version: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByRole('link', { name: /Doomed/ })).toBeTruthy();
+
+    expect(calls.map((c) => [c.url, c.init?.method, (c.init?.headers as Record<string, string>)['X-Owner-Token']])).toEqual([
+      ['/api/networks/n1', 'DELETE', 'token-1'],
+      ['/api/networks/n1', 'DELETE', 'token-1'],
+      ['/api/networks/n1/restore', 'POST', 'token-1'],
+    ]);
+    localStorage.clear();
+  });
+
+  it('hides Delete when the server does not allow it (#1261)', async () => {
+    const listed = [{ id: 'n1', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' }];
+    const { fetcher } = service(() => Response.json({}), () => Response.json(listed), { ...info, deleteAllowed: false });
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: /Kept/ })).toBeTruthy();
+    // let the info answer arrive, then check: no Delete on any row
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
   });
 
   it('says when there are no networks yet, or the list cannot be read', async () => {

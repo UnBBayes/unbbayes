@@ -21,7 +21,7 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
-import { IMPORT_EXTENSIONS, exportUrl, homeUrl } from '../api';
+import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
@@ -136,7 +136,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history } = useNetwork(store);
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -1010,7 +1010,28 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               {messages.viewCompact}
             </button>
           </div>
-          {(notice ?? beliefsError) && (
+          {deleted && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.networkDeleted}</span>
+              {ownerToken(store.networkId) && (
+                // this browser made it: it can bring it back while the server keeps it (#1283)
+                <button
+                  type="button"
+                  onClick={() =>
+                    void restoreNetwork(store.networkId).then(
+                      () => window.location.reload(),
+                      () => setNotice(messages.restoreFailed),
+                    )
+                  }
+                >
+                  {messages.restoreNetwork}
+                </button>
+              )}
+              <a href={homeUrl()}>{messages.deletedBackToStart}</a>
+            </div>
+          )}
+          {(notice ?? (deleted ? null : beliefsError)) && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />
               <span>{notice ?? beliefsError}</span>

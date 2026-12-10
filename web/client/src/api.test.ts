@@ -1,4 +1,4 @@
-import { ServiceError, createNetwork, editorUrl, exportUrl, importNetwork, importWarnings } from './api';
+import { ServiceError, canDeleteHere, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownerToken, restoreNetwork } from './api';
 
 /** A fetch that records each call and answers with {@code response}. */
 function recording(response: () => Response) {
@@ -73,5 +73,51 @@ describe('URLs', () => {
     expect(exportUrl('a b/c', 'xml')).toBe('/api/networks/a%20b%2Fc/export?format=xml');
     expect(exportUrl('n1', 'net.gz')).toBe('/api/networks/n1/export?format=net.gz');
     expect(editorUrl('a&b')).toBe('?network=a%26b');
+  });
+});
+
+describe('owner tokens (#1283)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('keeps the token the service gives once, and sends it to delete and restore', async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const fetcher = ((url: string, init?: RequestInit) => {
+      seen.push({ url, init });
+      if (url === '/api/networks') {
+        return Promise.resolve(Response.json({ id: 'n9', version: 1, ownerToken: 'secret-9' }, { status: 201 }));
+      }
+      return Promise.resolve(new Response(null, { status: url.endsWith('/restore') ? 200 : 204 }));
+    }) as unknown as typeof fetch;
+
+    expect(ownerToken('n9')).toBeNull();
+    await createNetwork('N', fetcher);
+    expect(ownerToken('n9')).toBe('secret-9');
+    await deleteNetwork('n9', fetcher);
+    await restoreNetwork('n9', fetcher);
+    expect(seen.slice(1).map((c) => (c.init?.headers as Record<string, string>)['X-Owner-Token'])).toEqual([
+      'secret-9',
+      'secret-9',
+    ]);
+  });
+
+  it('sends no token for a network another browser made, and reports the refusal', async () => {
+    const fetcher = (() =>
+      Promise.resolve(Response.json({ code: 'not_owner', message: 'not yours', hint: null }, { status: 403 }))) as unknown as typeof fetch;
+    await expect(deleteNetwork('other', fetcher)).rejects.toMatchObject({ status: 403, code: 'not_owner' });
+  });
+});
+
+describe('canDeleteHere (#1283)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('offers Delete only with the token, and not on an unedited example copy', async () => {
+    expect(canDeleteHere('n1', 3)).toBe(false);
+    const fetcher = (() =>
+      Promise.resolve(Response.json({ id: 'n1', version: 1, ownerToken: 't1' }, { status: 201 }))) as unknown as typeof fetch;
+    await importNetwork(new File(['net {}'], 'asia.net'), fetcher, 'asia');
+    expect(canDeleteHere('n1', 1)).toBe(false);
+    expect(canDeleteHere('n1', 2)).toBe(true);
+    localStorage.setItem('unbbayes.owner.n2', 't2');
+    expect(canDeleteHere('n2', 1)).toBe(true);
   });
 });

@@ -466,6 +466,41 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public boolean delete(String networkId) {
+				return store.delete(networkId);
+			}
+
+			@Override
+			public boolean markDeleted(String networkId, java.time.Instant at) {
+				return store.markDeleted(networkId, at);
+			}
+
+			@Override
+			public boolean restore(String networkId) {
+				return store.restore(networkId);
+			}
+
+			@Override
+			public java.util.Optional<java.time.Instant> deletedAt(String networkId) {
+				return store.deletedAt(networkId);
+			}
+
+			@Override
+			public List<String> deletedBefore(java.time.Instant cutoff) {
+				return store.deletedBefore(cutoff);
+			}
+
+			@Override
+			public void setOwnerHash(String networkId, String hash) {
+				store.setOwnerHash(networkId, hash);
+			}
+
+			@Override
+			public java.util.Optional<String> ownerHash(String networkId) {
+				return store.ownerHash(networkId);
+			}
+
+			@Override
 			public List<Entry> list(int limit) {
 				return store.list(limit);
 			}
