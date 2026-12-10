@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.network.NetworkService;
 
 /**
  * {@code GET /api/info}: this service's version and the core's it was built with (#973), and the
@@ -23,9 +24,12 @@ public class InfoController {
 	private final ActionRegistry actions = ActionRegistry.standard();
 	/** From META-INF/build-info.properties; missing when run from an IDE without a Maven build. */
 	private final BuildProperties build;
+	/** Whether deleting is allowed (#1261); null in tests that build the controller alone. */
+	private final NetworkService networks;
 
-	public InfoController(ObjectProvider<BuildProperties> build) {
+	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks) {
 		this.build = build.getIfAvailable();
+		this.networks = networks.getIfAvailable();
 	}
 
 	@GetMapping("/api/info")
@@ -40,6 +44,8 @@ public class InfoController {
 		info.put("coreVersion", build == null ? null : build.get("core.version"));
 		info.put("actions", names);
 		info.put("staticBuffersOff", CoreSetup.buffersOff());
+		// the start page shows Delete only when the server allows it (#1261)
+		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
 		return info;
 	}
 }

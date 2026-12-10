@@ -10,6 +10,8 @@ export interface ServiceInfo {
   version?: string;
   /** The UnBBayes core's version (absent from servers older than #980). */
   coreVersion?: string;
+  /** Whether networks may be deleted (#1261); absent from older servers, which cannot delete. */
+  deleteAllowed?: boolean;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {

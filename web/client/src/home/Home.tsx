@@ -253,6 +253,17 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
   const [confirming, setConfirming] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // Delete only where the server allows it (#1261): a public server without sign-in turns it off
+  const [canDelete, setCanDelete] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetchInfo(fetcher)
+      .then((info) => current && setCanDelete(info.deleteAllowed === true))
+      .catch(() => current && setCanDelete(false));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
   const remove = (id: string) => {
     setConfirming(null);
     deleteNetwork(id, fetcher)
@@ -291,7 +302,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                   {messages.changedAgo(n.lastChange)}
                 </time>
               </a>
-              {confirming === n.id ? (
+              {!canDelete ? null : confirming === n.id ? (
                 <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
                   <span>{messages.deleteNetworkConfirm(n.name || messages.untitled)}</span>
                   <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>

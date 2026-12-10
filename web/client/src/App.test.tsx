@@ -39,11 +39,11 @@ describe('Home', () => {
    * A fetch that answers /api/info and the list of networks, and {@code other} for every other
    * call, which it records.
    */
-  function service(other: () => Response, networks: () => Response = () => Response.json([])) {
+  function service(other: () => Response, networks: () => Response = () => Response.json([]), served: Record<string, unknown> = info) {
     const calls: { url: string; init?: RequestInit }[] = [];
     const fetcher = ((url: string, init?: RequestInit) => {
       if (url === '/api/info') {
-        return Promise.resolve(Response.json(info));
+        return Promise.resolve(Response.json(served));
       }
       if (url.startsWith('/api/networks?')) {
         return Promise.resolve(networks());
@@ -147,7 +147,10 @@ describe('Home', () => {
       { id: 'n2', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
     ];
     let status = 204;
-    const { calls, fetcher } = service(() => new Response(null, { status }), () => Response.json(listed));
+    const { calls, fetcher } = service(() => new Response(null, { status }), () => Response.json(listed), {
+      ...info,
+      deleteAllowed: true,
+    });
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete: Kept' }));
@@ -170,6 +173,16 @@ describe('Home', () => {
       ['/api/networks/n1', 'DELETE'],
       ['/api/networks/n1', 'DELETE'],
     ]);
+  });
+
+  it('hides Delete when the server does not allow it (#1261)', async () => {
+    const listed = [{ id: 'n1', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' }];
+    const { fetcher } = service(() => Response.json({}), () => Response.json(listed), { ...info, deleteAllowed: false });
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: /Kept/ })).toBeTruthy();
+    // let the info answer arrive, then check: no Delete on any row
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
   });
 
   it('says when there are no networks yet, or the list cannot be read', async () => {

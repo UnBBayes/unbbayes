@@ -45,5 +45,6 @@ class DeleteNetworkRestTest {
 		assertEquals(404, again.statusCode());
 		assertEquals("unknown_network", new JSONObject(again.body()).getString("code"));
 		assertEquals(false, send(request("/api/networks").GET().build()).body().contains(id));
+		assertEquals(true, new JSONObject(send(request("/api/info").GET().build()).body()).getBoolean("deleteAllowed"));
 	}
 }

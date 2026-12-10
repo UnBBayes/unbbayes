@@ -143,10 +143,15 @@ public class NetworkController {
 					+ "it open (WebSocket close code 4410). It cannot be undone. There is no sign-in yet, so anyone "
 					+ "who can reach the server can delete any network (#1261).")
 	@ApiResponse(responseCode = "204", description = "Deleted")
+	@ApiResponse(responseCode = "403", description = "Deleting is turned off on this server (code deletes_disabled)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = "Too many deletes from this address (code rate_limited)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	public ResponseEntity<Void> delete(@PathVariable String id) {
-		if (!call(() -> networks.delete(id))) {
+	public ResponseEntity<Void> delete(@PathVariable String id, HttpServletRequest http) {
+		String client = clientOf(http);
+		if (!call(() -> networks.delete(id, client))) {
 			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id: it may be deleted already.");
 		}
 		return ResponseEntity.noContent().build();

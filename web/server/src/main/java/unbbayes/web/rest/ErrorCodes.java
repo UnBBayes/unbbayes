@@ -38,6 +38,8 @@ public final class ErrorCodes {
 			return HttpStatus.INSUFFICIENT_STORAGE;
 		case NetworkService.RATE_LIMITED:
 			return HttpStatus.TOO_MANY_REQUESTS;
+		case NetworkService.DELETES_DISABLED:
+			return HttpStatus.FORBIDDEN;
 		case ActionException.TOO_LARGE:
 			return HttpStatus.CONTENT_TOO_LARGE;
 		case ActionException.NO_NETWORK:

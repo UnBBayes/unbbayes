@@ -94,6 +94,8 @@ public class NetworkService {
 	public static final String NETWORK_LIMIT = "network_limit";
 	/** A client sent more than the rate limit allows (#1263). */
 	public static final String RATE_LIMITED = "rate_limited";
+	/** Deleting networks is turned off on this server ({@code unbbayes.web.allow-delete=false}, #1261). */
+	public static final String DELETES_DISABLED = "deletes_disabled";
 	/** A network's op log is as long as one may be (#1263). */
 	public static final String OP_LIMIT = "op_limit";
 	/** The op logs hold as much as the server may store (#1263). */
@@ -140,6 +142,10 @@ public class NetworkService {
 	private final Limits limits;
 	/** How fast one client may create or import networks (#1263). */
 	private final RateLimiter creations;
+	/** How fast one client may delete networks (#1261): the same rate as creating them. */
+	private final RateLimiter deletions;
+	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
+	private volatile boolean allowDelete = true;
 
 	/** The clock for idle times, in milliseconds; tests replace it. */
 	private volatile LongSupplier clock = System::currentTimeMillis;
@@ -248,6 +254,7 @@ public class NetworkService {
 		this.limits = limits;
 		// createPerMinute at once, then that many a minute, per client (#1263)
 		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
+		this.deletions = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 		if (maxNodes < 1) {
 			throw new IllegalArgumentException("maxNodes must be at least 1");
 		}
@@ -617,6 +624,30 @@ public class NetworkService {
 	 * @return false if there was no such network
 	 */
 	public boolean delete(String networkId) {
+		return delete(networkId, null);
+	}
+
+	/**
+	 * As {@link #delete(String)}, for {@code client} (#1261): refused when deleting is turned off,
+	 * and within the client's delete rate (the creation rate).
+	 *
+	 * @param client the client's address ({@link #clientOf}); null for the server's own use, which
+	 *               is not rate-limited (but is still refused when deleting is off)
+	 * @throws LimitExceededException with {@link #DELETES_DISABLED} or {@link #RATE_LIMITED}
+	 */
+	public boolean delete(String networkId, String client) {
+		if (!allowDelete) {
+			throw new LimitExceededException(DELETES_DISABLED, "deleting networks is turned off on this server",
+					"Ask whoever runs the server; it is off because there is no sign-in yet.");
+		}
+		if (client != null) {
+			long wait = deletions.tryAcquire(client);
+			if (wait > 0) {
+				long seconds = (wait + 999) / 1000;
+				throw new LimitExceededException(RATE_LIMITED, "too many networks deleted from this address (the limit is "
+						+ limits.createPerMinute() + " a minute)", "Try again in " + seconds + " s.", wait);
+			}
+		}
 		if (networkId == null || !oplog.exists(networkId)) {
 			return false;
 		}
@@ -670,6 +701,17 @@ public class NetworkService {
 	/** For tests: waits until the background sweeps already asked for have run. */
 	void awaitSweeps() throws Exception {
 		sweeper.submit(() -> { }).get(60, TimeUnit.SECONDS);
+	}
+
+	/** Turns deleting networks on or off ({@code unbbayes.web.allow-delete}, default on; #1261). */
+	@Value("${unbbayes.web.allow-delete:true}")
+	public void setAllowDelete(boolean allowDelete) {
+		this.allowDelete = allowDelete;
+	}
+
+	/** Whether networks may be deleted here (#1261); the start page hides Delete when not. */
+	public boolean isDeleteAllowed() {
+		return allowDelete;
 	}
 
 	/** For tests: replaces the clock that times idle networks. */
@@ -746,12 +788,26 @@ public class NetworkService {
 		try {
 			return body.run();
 		} catch (LoadException e) {
+			if (!existsQuietly(net.id)) {
+				// deleted between opening and loading (#1261)
+				return OpResult.rejected(net.id, -1, clientOpId, UNKNOWN_NETWORK, "network " + net.id + " was deleted",
+						null);
+			}
 			return OpResult.rejected(net.id, -1, clientOpId, LOAD_FAILED, e.getMessage(), null);
 		} catch (RuntimeException e) {
 			net.session = null; // the next op reloads from the log
 			log.warn("network {}: op failed unexpectedly", net.id, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, "internal",
 					"the server failed to run the op", "Send it again; if it keeps failing, report it.");
+		}
+	}
+
+	/** Whether the network is still in the log; true when the log cannot say, so errors keep their own code. */
+	private boolean existsQuietly(String networkId) {
+		try {
+			return oplog.exists(networkId);
+		} catch (RuntimeException e) {
+			return true;
 		}
 	}
 
@@ -949,6 +1005,11 @@ public class NetworkService {
 		} catch (RuntimeException e) {
 			// the session has an edit the log does not: drop it, the next op reloads from the log
 			net.session = null;
+			if (!existsQuietly(net.id)) {
+				// deleted while this op ran (#1261): say so, not "could not be saved"
+				return OpResult.rejected(net.id, -1, clientOpId, UNKNOWN_NETWORK, "network " + net.id + " was deleted",
+						null);
+			}
 			log.warn("network {}: op {} could not be logged", net.id, version, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
 					"the op could not be saved, so it was not applied", "Send the op again.");
