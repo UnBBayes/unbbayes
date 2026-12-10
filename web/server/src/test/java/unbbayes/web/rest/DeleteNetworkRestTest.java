@@ -36,15 +36,37 @@ class DeleteNetworkRestTest {
 		HttpResponse<String> created = send(request("/api/networks").header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Doomed\"}")).build());
 		assertEquals(201, created.statusCode(), created.body());
-		String id = new JSONObject(created.body()).getString("id");
+		JSONObject made = new JSONObject(created.body());
+		String id = made.getString("id");
+		String token = made.getString("ownerToken");
 
-		HttpResponse<String> deleted = send(request("/api/networks/" + id).DELETE().build());
+		// without the owner token, or with a wrong one: 403, and nothing is deleted (#1283)
+		HttpResponse<String> anonymous = send(request("/api/networks/" + id).DELETE().build());
+		assertEquals(403, anonymous.statusCode());
+		assertEquals("not_owner", new JSONObject(anonymous.body()).getString("code"));
+		assertEquals(403, send(request("/api/networks/" + id).header("X-Owner-Token", "wrong").DELETE().build()).statusCode());
+		assertEquals(200, send(request("/api/networks/" + id).GET().build()).statusCode());
+
+		HttpResponse<String> deleted = send(request("/api/networks/" + id).header("X-Owner-Token", token).DELETE().build());
 		assertEquals(204, deleted.statusCode(), deleted.body());
-		assertEquals(404, send(request("/api/networks/" + id).GET().build()).statusCode());
-		HttpResponse<String> again = send(request("/api/networks/" + id).DELETE().build());
-		assertEquals(404, again.statusCode());
-		assertEquals("unknown_network", new JSONObject(again.body()).getString("code"));
+		HttpResponse<String> gone = send(request("/api/networks/" + id).GET().build());
+		assertEquals(410, gone.statusCode(), gone.body());
+		assertEquals("deleted_network", new JSONObject(gone.body()).getString("code"));
 		assertEquals(false, send(request("/api/networks").GET().build()).body().contains(id));
+
+		// restore needs the token too, and brings it back
+		assertEquals(403, send(request("/api/networks/" + id + "/restore").POST(HttpRequest.BodyPublishers.noBody()).build())
+				.statusCode());
+		HttpResponse<String> restored = send(request("/api/networks/" + id + "/restore").header("X-Owner-Token", token)
+				.POST(HttpRequest.BodyPublishers.noBody()).build());
+		assertEquals(200, restored.statusCode(), restored.body());
+		assertEquals(200, send(request("/api/networks/" + id).GET().build()).statusCode());
+		assertEquals(true, send(request("/api/networks").GET().build()).body().contains(id));
+		assertEquals(409, send(request("/api/networks/" + id + "/restore").header("X-Owner-Token", token)
+				.POST(HttpRequest.BodyPublishers.noBody()).build()).statusCode());
+
+		assertEquals(404, send(request("/api/networks/no-such-network").header("X-Owner-Token", token).DELETE().build())
+				.statusCode());
 		assertEquals(true, new JSONObject(send(request("/api/info").GET().build()).body()).getBoolean("deleteAllowed"));
 	}
 }

@@ -155,7 +155,9 @@ public class EditingHandler extends TextWebSocketHandler {
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
 		if (!service.exists(networkId)) {
-			session.close(new CloseStatus(UNKNOWN_NETWORK, "no such network"));
+			// a deleted network says so (#1283), so the editor offers Restore instead of "not found"
+			session.close(service.isDeleted(networkId) ? new CloseStatus(DELETED, "this network was deleted")
+					: new CloseStatus(UNKNOWN_NETWORK, "no such network"));
 			return;
 		}
 		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();

@@ -110,9 +110,73 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean markDeleted(String networkId, Instant at) {
+		try {
+			return jdbc.update("UPDATE network SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+					OffsetDateTime.ofInstant(at, ZoneOffset.UTC), networkId) > 0;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot delete network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public boolean restore(String networkId) {
+		try {
+			return jdbc.update("UPDATE network SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
+					networkId) > 0;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot restore network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public Optional<Instant> deletedAt(String networkId) {
+		try {
+			List<OffsetDateTime> at = jdbc.queryForList("SELECT deleted_at FROM network WHERE id = ? AND deleted_at IS NOT NULL",
+					OffsetDateTime.class, networkId);
+			return at.isEmpty() ? Optional.empty() : Optional.of(at.get(0).toInstant());
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public List<String> deletedBefore(Instant cutoff) {
+		try {
+			return jdbc.queryForList("SELECT id FROM network WHERE deleted_at < ?", String.class,
+					OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot list deleted networks: " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public void setOwnerHash(String networkId, String hash) {
+		try {
+			if (jdbc.update("UPDATE network SET owner_hash = ? WHERE id = ?", hash, networkId) == 0) {
+				throw new OpLogException("no network " + networkId);
+			}
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot set the owner of " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public Optional<String> ownerHash(String networkId) {
+		try {
+			List<String> hash = jdbc.queryForList("SELECT owner_hash FROM network WHERE id = ? AND owner_hash IS NOT NULL",
+					String.class, networkId);
+			return hash.isEmpty() ? Optional.empty() : Optional.of(hash.get(0));
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read the owner of " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
 	public boolean exists(String networkId) {
 		try {
-			return !jdbc.queryForList("SELECT 1 FROM network WHERE id = ?", Integer.class, networkId).isEmpty();
+			return !jdbc.queryForList("SELECT 1 FROM network WHERE id = ? AND deleted_at IS NULL", Integer.class, networkId)
+					.isEmpty();
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot read network " + networkId + ": " + e.getMessage(), e);
 		}
@@ -122,7 +186,7 @@ public class PostgresOpLog implements OpLog {
 	public void append(OpRecord r) {
 		try {
 			tx.executeWithoutResult(status -> {
-				List<String> locked = jdbc.queryForList("SELECT id FROM network WHERE id = ? FOR UPDATE",
+				List<String> locked = jdbc.queryForList("SELECT id FROM network WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
 						String.class, r.networkId());
 				if (locked.isEmpty()) {
 					throw new OpLogException("no network " + r.networkId());
@@ -193,6 +257,7 @@ public class PostgresOpLog implements OpLog {
 					+ "ORDER BY version DESC LIMIT 1) l ON true "
 					+ "LEFT JOIN LATERAL (SELECT * FROM op WHERE op.network_id = n.id AND (op.version = 1 OR op.action = ?) "
 					+ "ORDER BY version DESC LIMIT 1) f ON true "
+					+ "WHERE n.deleted_at IS NULL "
 					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
 						String id = rs.getString("id");
 						Instant created = instant(rs, "created_at");

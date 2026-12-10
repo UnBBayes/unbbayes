@@ -12,6 +12,8 @@ export interface ServiceInfo {
   coreVersion?: string;
   /** Whether networks may be deleted (#1261); absent from older servers, which cannot delete. */
   deleteAllowed?: boolean;
+  /** How many days a deleted network can be restored (#1283); absent from older servers. */
+  deleteRetentionDays?: number;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {
@@ -28,6 +30,31 @@ export interface NetworkView {
   version: number;
   summary?: string;
   data?: Record<string, unknown>;
+  /** Only in the answer that made the network: the token that may delete or restore it (#1283). */
+  ownerToken?: string;
+}
+
+const OWNER_KEY = 'unbbayes.owner.';
+
+/** The owner token this browser keeps for a network it made (#1283), if any. */
+export function ownerToken(networkId: string): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY + networkId);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a new network's owner token in this browser; the server shows it only once. */
+function keepOwnerToken(network: NetworkView): NetworkView {
+  if (network.ownerToken) {
+    try {
+      localStorage.setItem(OWNER_KEY + network.id, network.ownerToken);
+    } catch {
+      // storage full or off: the network just can't be deleted from here
+    }
+  }
+  return network;
 }
 
 /** The file types the service imports, and the formats it exports. */
@@ -83,7 +110,7 @@ async function view(response: Response): Promise<NetworkView> {
   if (!response.ok) {
     throw await failure(response);
   }
-  return (await response.json()) as NetworkView;
+  return keepOwnerToken((await response.json()) as NetworkView);
 }
 
 /** Starts a new, empty network. */
@@ -117,19 +144,44 @@ export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): P
   return Array.isArray(list) ? (list as ListedNetwork[]) : [];
 }
 
-/** Deletes a network for good (#1261); a network that is already gone counts as deleted. */
+/** The request headers that prove this browser made the network (#1283). */
+function ownerHeaders(networkId: string): Record<string, string> {
+  const token = ownerToken(networkId);
+  return token ? { 'X-Owner-Token': token } : {};
+}
+
+/**
+ * Deletes a network (#1261, #1283). The delete can be undone with {@link restoreNetwork} for a
+ * while; it needs the owner token this browser kept when it made the network.
+ */
 export async function deleteNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
-  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, { method: 'DELETE' });
-  if (!response.ok && response.status !== 404) {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'DELETE',
+    headers: ownerHeaders(networkId),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
+/** Brings back a network this browser deleted, while the server still keeps it (#1283). */
+export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...ownerHeaders(networkId) },
+  });
+  if (!response.ok) {
     throw await failure(response);
   }
 }
 
 /** Reads a .net, .dne or .xml file into a new network. */
-export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+export async function importNetwork(file: File, fetcher: typeof fetch = fetch, example?: string): Promise<NetworkView> {
   const form = new FormData();
   form.append('file', file, file.name);
-  return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
+  // an example's copy says so (#1283): nobody may delete it until someone edits it
+  const url = example ? `/api/networks/import?example=${encodeURIComponent(example)}` : '/api/networks/import';
+  return view(await fetcher(url, { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
 }
 
 /** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */

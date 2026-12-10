@@ -141,38 +141,46 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: /Untitled/ }).textContent).toContain('1 edit');
   });
 
-  it('deletes a network from its row after asking, and keeps it when the delete fails (#1261)', async () => {
+  it('deletes a network this browser made after asking, then restores it (#1261, #1283)', async () => {
     const listed = [
       { id: 'n1', name: 'Doomed', version: 3, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
       { id: 'n2', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+      { id: 'n3', name: 'Elsewhere', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
     ];
-    let status = 204;
-    const { calls, fetcher } = service(() => new Response(null, { status }), () => Response.json(listed), {
-      ...info,
-      deleteAllowed: true,
-    });
+    localStorage.setItem('unbbayes.owner.n1', 'token-1');
+    localStorage.setItem('unbbayes.owner.n2', 'token-2');
+    let answer = () => new Response(null, { status: 204 });
+    const { calls, fetcher } = service(() => answer(), () => Response.json(listed), { ...info, deleteAllowed: true });
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete: Kept' }));
-    expect(screen.getByRole('alertdialog').textContent).toContain('Delete “Kept” for good?');
+    expect(screen.getByRole('alertdialog').textContent).toContain('Delete “Kept”?');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(calls).toHaveLength(0);
+    // a network made in another browser offers no Delete: this one holds no token for it
+    expect(screen.queryByRole('button', { name: 'Delete: Elsewhere' })).toBeNull();
 
-    status = 500;
+    answer = () => Response.json({ code: 'example_copy', message: 'unedited', hint: null }, { status: 403 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText('The network could not be deleted. Try again.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Doomed/ })).toBeTruthy();
+    expect(await screen.findByText(/an example's copy that nobody has edited/)).toBeTruthy();
 
-    status = 204;
+    answer = () => new Response(null, { status: 204 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Doomed/ })).toBeNull());
-    expect(screen.getByRole('link', { name: /Kept/ })).toBeTruthy();
-    expect(calls.map((c) => [c.url, c.init?.method])).toEqual([
-      ['/api/networks/n1', 'DELETE'],
-      ['/api/networks/n1', 'DELETE'],
+    expect(await screen.findByText(/“Doomed” was deleted/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Doomed/ })).toBeNull();
+
+    answer = () => Response.json({ id: 'n1', version: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByRole('link', { name: /Doomed/ })).toBeTruthy();
+
+    expect(calls.map((c) => [c.url, c.init?.method, (c.init?.headers as Record<string, string>)['X-Owner-Token']])).toEqual([
+      ['/api/networks/n1', 'DELETE', 'token-1'],
+      ['/api/networks/n1', 'DELETE', 'token-1'],
+      ['/api/networks/n1/restore', 'POST', 'token-1'],
     ]);
+    localStorage.clear();
   });
 
   it('hides Delete when the server does not allow it (#1261)', async () => {
@@ -204,7 +212,8 @@ describe('Home', () => {
     expect(screen.getByText('37 nodes · monitoring')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith('asia'));
-    expect(calls[0].url).toBe('/api/networks/import');
+    // an example's copy says which example it is, so nobody can delete it unedited (#1283)
+    expect(calls[0].url).toBe('/api/networks/import?example=asia');
     const file = (calls[0].init!.body as FormData).get('file') as File;
     expect(file.name).toBe('asia.net');
     expect(await file.text()).toContain('Dyspnoea');

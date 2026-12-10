@@ -2,16 +2,20 @@ package unbbayes.web.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -20,7 +24,11 @@ import org.junit.jupiter.api.Test;
 import unbbayes.web.CoreSetup;
 import unbbayes.web.limits.Limits;
 
-/** Deleting a network (#1261): its log, its snapshots and its open copy go, and listeners hear of it. */
+/**
+ * Deleting a network (#1261) and guarding it (#1283): only the owner token deletes or restores, a
+ * delete is soft until the purge, an unedited example's copy cannot be deleted, and an op that
+ * races a delete gets unknown_network.
+ */
 class NetworkServiceDeleteTest {
 
 	private final List<NetworkService> services = new CopyOnWriteArrayList<>();
@@ -30,52 +38,127 @@ class NetworkServiceDeleteTest {
 		services.forEach(NetworkService::shutdown);
 	}
 
+	private NetworkService service(OpLog log, SnapshotStore snapshots, Limits limits) {
+		NetworkService service = new NetworkService(log, snapshots, new CoreSetup(), 64, 1, 1000, limits);
+		services.add(service);
+		return service;
+	}
+
 	private static OpResult edit(NetworkService service, String id, String action, String args) throws Exception {
-		return service.submit(id, new Op("ana", UUID.randomUUID().toString(), service.version(id), action,
+		return service.submit(id, new Op("ana", UUID.randomUUID().toString(), Math.max(service.version(id), 0), action,
 				new JSONObject(args.replace('\'', '"')))).get(60, TimeUnit.SECONDS);
 	}
 
-	@Test
-	void aDeletedNetworkIsGoneEverywhere() throws Exception {
-		InMemoryOpLog log = new InMemoryOpLog();
-		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
-		// a snapshot after every op, so there is one to delete
-		NetworkService service = new NetworkService(log, snapshots, new CoreSetup(), 64, 1, 1000, Limits.DEFAULTS);
-		services.add(service);
-		List<String> heard = new CopyOnWriteArrayList<>();
-		service.addDeleteListener(heard::add);
-		String id = service.create();
-		String other = service.create();
-		assertTrue(edit(service, id, "new_network", "{'name': 'N'}").isAccepted());
-		assertTrue(edit(service, id, "add_node", "{'name': 'A', 'states': ['y', 'n']}").isAccepted());
-		assertTrue(snapshots.latest(id).isPresent());
-		assertTrue(service.isOpen(id));
-		long count = log.count();
-
-		assertTrue(service.delete(id));
-		assertFalse(log.exists(id));
-		assertFalse(snapshots.latest(id).isPresent());
-		assertFalse(service.isOpen(id));
-		assertEquals(count - 1, log.count(), "it no longer counts against the network cap");
-		assertEquals(List.of(id), heard);
-		assertTrue(service.list(50).stream().noneMatch(listed -> listed.id().equals(id)));
-		// an op for it now finds no network
-		OpResult after = edit(service, id, "add_node", "{'name': 'B', 'states': ['y', 'n']}");
-		assertEquals(NetworkService.UNKNOWN_NETWORK, after.code());
-		// the other network is untouched; a second delete and an unknown id answer false
-		assertTrue(log.exists(other));
-		assertFalse(service.delete(id));
-		assertFalse(service.delete("no-such-network"));
-		assertFalse(service.delete(null));
-		assertEquals(1, heard.size());
+	private static String code(Runnable call) {
+		return assertThrows(LimitExceededException.class, call::run).getCode();
 	}
 
 	@Test
-	void anOpThatRacesADeleteGetsUnknownNetwork() throws Exception {
+	void onlyTheOwnerDeletesAndRestoresAndTheNetworkComesBackIntact() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		NetworkService service = service(log, snapshots, Limits.DEFAULTS);
+		List<String> heard = new CopyOnWriteArrayList<>();
+		service.addDeleteListener(heard::add);
+		String id = service.create();
+		String token = service.issueOwnerToken(id);
+		assertEquals(22, token.length(), "128 bits, base64url");
+		assertNotEquals(token, log.ownerHash(id).orElseThrow(), "only the hash is kept");
+		assertTrue(edit(service, id, "new_network", "{'name': 'N'}").isAccepted());
+		assertTrue(edit(service, id, "add_node", "{'name': 'A', 'states': ['y', 'n']}").isAccepted());
+		long version = service.version(id);
+
+		assertEquals(NetworkService.NOT_OWNER, code(() -> service.delete(id, "10.0.0.1", null)));
+		assertEquals(NetworkService.NOT_OWNER, code(() -> service.delete(id, "10.0.0.1", "wrong")));
+		assertTrue(log.exists(id), "a refused delete deletes nothing");
+
+		assertTrue(service.delete(id, "10.0.0.1", token));
+		assertEquals(List.of(id), heard);
+		assertFalse(log.exists(id));
+		assertTrue(service.isDeleted(id));
+		assertTrue(service.list(50).stream().noneMatch(l -> l.id().equals(id)));
+		assertEquals(NetworkService.DELETED_NETWORK, edit(service, id, "describe_network", "{}").code());
+		assertEquals(NetworkService.DELETED_NETWORK, code(() -> service.delete(id, null, token)));
+
+		assertEquals(NetworkService.NOT_OWNER, code(() -> service.restore(id, "wrong")));
+		assertTrue(service.restore(id, token));
+		assertEquals(NetworkService.NOT_DELETED, code(() -> service.restore(id, token)));
+		assertEquals(version, service.version(id));
+		assertTrue(snapshots.latest(id).isPresent(), "snapshots stay through a soft delete");
+		OpResult described = edit(service, id, "describe_network", "{}");
+		assertTrue(described.result().toString().contains("\"A\""), described.toString());
+		assertFalse(service.restore("no-such-network", token));
+		assertFalse(service.delete("no-such-network", null, token));
+	}
+
+	@Test
+	void theAdminTokenMayDeleteANetworkWithoutAnOwner() {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), Limits.DEFAULTS);
+		String old = service.create(); // made before #1283: no owner token
+		assertEquals(NetworkService.NOT_OWNER, code(() -> service.delete(old, null, "anything")));
+		service.setAdminToken("operator-secret");
+		assertTrue(service.delete(old, null, "operator-secret"));
+	}
+
+	@Test
+	void thePurgeRemovesDeletedNetworksAfterTheRetention() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		NetworkService service = service(log, snapshots, Limits.DEFAULTS);
+		AtomicLong now = new AtomicLong(1_000_000_000L);
+		service.setClock(now::get);
+		service.setRetention(Duration.ofDays(7));
+		String id = service.create();
+		String token = service.issueOwnerToken(id);
+		assertTrue(edit(service, id, "new_network", "{'name': 'N'}").isAccepted());
+		long count = log.count();
+		assertTrue(service.delete(id, null, token));
+		assertEquals(count, log.count(), "a soft delete still counts against the cap");
+
+		now.addAndGet(Duration.ofDays(6).toMillis());
+		service.purgeExpired(now.get());
+		assertTrue(service.isDeleted(id), "6 days: still restorable");
+		now.addAndGet(Duration.ofDays(2).toMillis());
+		service.purgeExpired(now.get());
+		assertFalse(service.isDeleted(id));
+		assertTrue(log.read(id, 0).isEmpty());
+		assertFalse(snapshots.latest(id).isPresent());
+		assertEquals(count - 1, log.count());
+		assertFalse(service.restore(id, token), "purged: nothing to restore");
+
+		// a retention of zero purges at once
+		service.setRetention(Duration.ZERO);
+		String now0 = service.create();
+		String token0 = service.issueOwnerToken(now0);
+		assertTrue(service.delete(now0, null, token0));
+		assertFalse(service.isDeleted(now0));
+		assertTrue(log.read(now0, 0).isEmpty());
+	}
+
+	@Test
+	void anUneditedExampleCopyCannotBeDeletedButAnEditedOneCan() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), Limits.DEFAULTS);
+		byte[] net = "net { }\nnode A { states = (\"y\" \"n\"); }\npotential (A) { data = (0.5 0.5); }\n".getBytes();
+		OpResult imported = service.importNetwork("ana", "asia.net", net, null, "asia").get(60, TimeUnit.SECONDS);
+		assertTrue(imported.isAccepted(), imported.toString());
+		String id = imported.networkId();
+		String token = service.issueOwnerToken(id);
+		assertEquals(NetworkService.EXAMPLE_COPY, code(() -> service.delete(id, null, token)));
+		assertTrue(edit(service, id, "add_node", "{'name': 'B', 'states': ['y', 'n']}").isAccepted());
+		assertTrue(service.delete(id, null, token), "edited: it is the editor's own now");
+
+		// an ordinary import at version 1 can be deleted
+		OpResult file = service.importNetwork("ana", "mine.net", net, null, null).get(60, TimeUnit.SECONDS);
+		assertTrue(service.delete(file.networkId(), null, service.issueOwnerToken(file.networkId())));
+		assertTrue(Base64.getUrlDecoder().decode(token).length == 16);
+	}
+
+	@Test
+	void anOpThatRacesADeleteGetsUnknownOrDeletedNetwork() throws Exception {
 		InMemoryOpLog store = new InMemoryOpLog();
 		AtomicBoolean deleteFirst = new AtomicBoolean();
-		// a log on which the delete lands just before the op is logged: in PostgreSQL the insert
-		// then fails on the network's foreign key; here it fails on the missing network
+		// a log on which the delete lands just before the op is logged: in PostgreSQL the insert then
+		// finds no live network row; here it fails the same way
 		OpLog racing = (OpLog) Proxy.newProxyInstance(OpLog.class.getClassLoader(), new Class<?>[] { OpLog.class },
 				(proxy, method, args) -> {
 					if (method.getName().equals("append") && deleteFirst.getAndSet(false)) {
@@ -87,9 +170,7 @@ class NetworkServiceDeleteTest {
 						throw e.getCause();
 					}
 				});
-		NetworkService service = new NetworkService(racing, new InMemorySnapshotStore(), new CoreSetup(), 64, 0, 1000,
-				Limits.DEFAULTS);
-		services.add(service);
+		NetworkService service = service(racing, new InMemorySnapshotStore(), Limits.DEFAULTS);
 		String id = service.create();
 		assertTrue(edit(service, id, "new_network", "{'name': 'N'}").isAccepted());
 		deleteFirst.set(true);
@@ -98,22 +179,21 @@ class NetworkServiceDeleteTest {
 	}
 
 	@Test
-	void deletesCanBeTurnedOffAndAreRateLimitedPerClient() throws Exception {
-		NetworkService service = new NetworkService(new InMemoryOpLog(), new InMemorySnapshotStore(), new CoreSetup(),
-				64, 0, 1000, Limits.DEFAULTS.withCreatePerMinute(1));
-		services.add(service);
+	void deletesCanBeTurnedOffAndAreRateLimitedPerClient() {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(),
+				Limits.DEFAULTS.withCreatePerMinute(1));
 		String a = service.create();
 		String b = service.create();
-		assertTrue(service.delete(a, "10.0.0.1"));
-		LimitExceededException fast = assertThrows(LimitExceededException.class, () -> service.delete(b, "10.0.0.1"));
-		assertEquals(NetworkService.RATE_LIMITED, fast.getCode());
-		assertTrue(service.delete(b, "10.0.0.2"), "another client has its own budget");
+		String ta = service.issueOwnerToken(a);
+		String tb = service.issueOwnerToken(b);
+		assertTrue(service.delete(a, "10.0.0.1", ta));
+		assertEquals(NetworkService.RATE_LIMITED, code(() -> service.delete(b, "10.0.0.1", tb)));
+		assertTrue(service.delete(b, "10.0.0.2", tb), "another client has its own budget");
 
 		String c = service.create();
 		service.setAllowDelete(false);
 		assertFalse(service.isDeleteAllowed());
-		LimitExceededException off = assertThrows(LimitExceededException.class, () -> service.delete(c));
-		assertEquals(NetworkService.DELETES_DISABLED, off.getCode());
-		assertTrue(service.version(c) >= 0);
+		assertEquals(NetworkService.DELETES_DISABLED, code(() -> service.delete(c, null, service.issueOwnerToken(c))));
+		assertTrue(service.exists(c));
 	}
 }

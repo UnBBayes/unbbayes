@@ -364,8 +364,13 @@ export interface Messages {
   networksUnavailable: string;
   /** The start page's Delete on a network's row (#1261), its confirmation and its failure. */
   deleteNetwork: string;
-  deleteNetworkConfirm: (name: string) => string;
+  deleteNetworkConfirm: (name: string, days: number) => string;
   deleteNetworkFailed: string;
+  /** #1283: an example's unedited copy, a deleted row with Restore, and a failed restore. */
+  deleteExampleCopy: string;
+  networkDeletedRow: (name: string, days: number) => string;
+  restoreNetwork: string;
+  restoreFailed: string;
   /** The editor's notice when its network was deleted elsewhere (#1261). */
   networkDeleted: string;
   /** The deleted notice's link to the start page. */
@@ -798,8 +803,14 @@ const messages: Record<Locale, Messages> = {
     networksHeading: 'Networks on this server',
     networksEmpty: 'No networks yet. Start one above, or open an example.',
     deleteNetwork: 'Delete',
-    deleteNetworkConfirm: (name) => `Delete “${name}” for good? This can't be undone, and anyone editing it is disconnected.`,
+    deleteNetworkConfirm: (name, days) =>
+      `Delete “${name}”? Anyone editing it is disconnected. ${days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone."}`,
     deleteNetworkFailed: 'The network could not be deleted. Try again.',
+    deleteExampleCopy: "This is an example's copy that nobody has edited: others opening the example may be using it.",
+    networkDeletedRow: (name, days) =>
+      `“${name}” was deleted.${days > 0 ? ` You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : ''}`,
+    restoreNetwork: 'Restore',
+    restoreFailed: 'The network could not be restored. It may have been removed for good.',
     networkDeleted: 'This network was deleted.',
     deletedBackToStart: 'Back to the start page',
     networksUnavailable: 'The list of networks could not be read.',
@@ -1200,8 +1211,14 @@ const messages: Record<Locale, Messages> = {
     networksHeading: 'Redes neste servidor',
     networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
     deleteNetwork: 'Excluir',
-    deleteNetworkConfirm: (name) => `Excluir “${name}” para sempre? Não dá para desfazer, e quem a estiver editando é desconectado.`,
+    deleteNetworkConfirm: (name, days) =>
+      `Excluir “${name}”? Quem a estiver editando é desconectado. ${days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não dá para desfazer.'}`,
     deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
+    deleteExampleCopy: 'Esta é uma cópia de um exemplo que ninguém editou: outras pessoas que abriram o exemplo podem estar usando.',
+    networkDeletedRow: (name, days) =>
+      `“${name}” foi excluída.${days > 0 ? ` Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : ''}`,
+    restoreNetwork: 'Restaurar',
+    restoreFailed: 'Não foi possível restaurar a rede. Ela pode ter sido removida de vez.',
     networkDeleted: 'Esta rede foi excluída.',
     deletedBackToStart: 'Voltar à página inicial',
     networksUnavailable: 'Não foi possível ler a lista de redes.',

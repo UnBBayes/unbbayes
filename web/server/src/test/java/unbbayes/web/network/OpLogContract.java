@@ -248,6 +248,48 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void aSoftDeleteHidesTheNetworkUntilARestoreOrThePurge() {
+		String id = newId();
+		log().create(id);
+		log().append(op(id, 1, "ana", "s1"));
+		long count = log().count();
+		Instant at = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+		assertTrue(log().markDeleted(id, at));
+		assertFalse(log().markDeleted(id, at), "deleted already");
+		assertFalse(log().exists(id));
+		assertEquals(at, log().deletedAt(id).orElseThrow());
+		assertTrue(log().list(Integer.MAX_VALUE).stream().noneMatch(e -> e.networkId().equals(id)));
+		assertEquals(count, log().count(), "still counted until the purge");
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "s2")), "no ops while deleted");
+		assertTrue(log().deletedBefore(at.plusSeconds(1)).contains(id));
+		assertFalse(log().deletedBefore(at).contains(id), "deleted at, not before");
+
+		assertTrue(log().restore(id));
+		assertFalse(log().restore(id), "not deleted");
+		assertTrue(log().exists(id));
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertEquals(1, log().latestVersion(id), "its ops came back");
+		log().append(op(id, 2, "ana", "s2"));
+
+		assertTrue(log().markDeleted(id, at));
+		assertTrue(log().delete(id), "the purge");
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertFalse(log().restore(id));
+		assertFalse(log().markDeleted("no-such-network", at));
+	}
+
+	@Test
+	void keepsTheOwnerTokensHash() {
+		String id = newId();
+		log().create(id);
+		assertTrue(log().ownerHash(id).isEmpty(), "networks start without an owner");
+		log().setOwnerHash(id, "ab12");
+		assertEquals("ab12", log().ownerHash(id).orElseThrow());
+		assertThrows(OpLogException.class, () -> log().setOwnerHash("no-such-network", "ab12"));
+	}
+
+	@Test
 	void countsTheNetworks() {
 		long before = log().count();
 		log().create(newId());

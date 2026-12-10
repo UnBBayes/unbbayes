@@ -98,6 +98,11 @@ export class NetworkStore {
   status: StoreStatus = 'connecting';
   /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
   deleted = false;
+
+  /** The network this store edits. */
+  get networkId(): string {
+    return this.options.networkId;
+  }
   /** The network as the server has it; null until the first `state`. */
   confirmed: NetworkDoc | null = null;
   /** This client's ops the server has not answered yet, in the order they were made. */

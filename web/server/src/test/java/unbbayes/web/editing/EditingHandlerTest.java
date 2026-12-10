@@ -341,9 +341,9 @@ class EditingHandlerTest {
 		assertTrue(service.delete(id));
 		// the editor is told why, so it shows "This network was deleted" instead of reconnecting
 		assertEquals(EditingHandler.DELETED, ana.closed.get(30, TimeUnit.SECONDS).intValue());
-		// and reconnecting finds no network
+		// and reconnecting is told it was deleted (#1283), so it can offer Restore
 		Client again = connect(id, "author=ana");
-		assertEquals(EditingHandler.UNKNOWN_NETWORK, again.closed.get(30, TimeUnit.SECONDS).intValue());
+		assertEquals(EditingHandler.DELETED, again.closed.get(30, TimeUnit.SECONDS).intValue());
 		assertFalse(service.delete(id));
 	}
 }

@@ -1,12 +1,19 @@
-// Deleting a network (#1261): from the start page's row, after confirming; an editor that has it
-// open says it was deleted instead of reconnecting.
+// Deleting a network (#1261) and its guard (#1283): only the browser that made it offers Delete,
+// an editor that has it open says it was deleted, and Restore brings it back.
 import { expect, test } from '@playwright/test';
 import { waitForEditor } from './helpers';
 
-test('delete a network from the start page while an editor has it open', async ({ page, context, request }) => {
+test('delete a network from the start page while an editor has it open, then restore it', async ({ page, context, request }) => {
   const created = await request.post('/api/networks', { data: { name: 'Doomed e2e' } });
   expect(created.status()).toBe(201);
-  const id = (await created.json()).id as string;
+  const { id, ownerToken } = (await created.json()) as { id: string; ownerToken: string };
+  expect(ownerToken).toBeTruthy();
+
+  // without the token the service refuses, and the network stays
+  expect((await request.delete(`/api/networks/${encodeURIComponent(id)}`)).status()).toBe(403);
+
+  // this browser "made" it: it holds the token, as the start page keeps it after New network
+  await context.addInitScript(([key, token]) => localStorage.setItem(key, token), [`unbbayes.owner.${id}`, ownerToken]);
 
   const editor = await context.newPage();
   await editor.goto(`/?network=${encodeURIComponent(id)}`);
@@ -14,16 +21,23 @@ test('delete a network from the start page while an editor has it open', async (
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Delete: Doomed e2e' }).click();
-  await expect(page.getByRole('alertdialog')).toContainText("can't be undone");
+  await expect(page.getByRole('alertdialog')).toContainText('You can restore it');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByRole('link', { name: /Doomed e2e/ })).toHaveCount(0);
+  await expect(page.getByText(/“Doomed e2e” was deleted/)).toBeVisible();
 
-  // the open editor is told, and offers the way back
+  // the open editor is told, and offers Restore and the way back
   await expect(editor.getByText('This network was deleted.')).toBeVisible();
-  await expect(editor.getByRole('link', { name: 'Back to the start page' })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Restore' })).toBeVisible();
 
-  // it is gone from the server too, and from the list after a reload
-  expect((await request.get(`/api/networks/${encodeURIComponent(id)}`)).status()).toBe(404);
+  // gone from the server's list, and 410 for its URL
+  expect((await request.get(`/api/networks/${encodeURIComponent(id)}`)).status()).toBe(410);
   await page.reload();
   await expect(page.getByRole('link', { name: /Doomed e2e/ })).toHaveCount(0);
+
+  // the editor restores it: back on the server and in the list
+  await editor.getByRole('button', { name: 'Restore' }).click();
+  await waitForEditor(editor);
+  expect((await request.get(`/api/networks/${encodeURIComponent(id)}`)).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole('link', { name: /Doomed e2e/ })).toBeVisible();
 });

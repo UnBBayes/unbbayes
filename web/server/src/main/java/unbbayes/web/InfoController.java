@@ -46,6 +46,8 @@ public class InfoController {
 		info.put("staticBuffersOff", CoreSetup.buffersOff());
 		// the start page shows Delete only when the server allows it (#1261)
 		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
+		// how long a deleted network can be restored (#1283)
+		info.put("deleteRetentionDays", networks == null ? 7 : networks.retentionDays());
 		return info;
 	}
 }

@@ -90,7 +90,8 @@ public class NetworkController {
 		String client = clientOf(http);
 		String id = call(() -> networks.create(client));
 		run(id, null, "new_network", new JSONObject().put("name", name), false);
-		return created(id, run(id, null, "describe_network", new JSONObject(), true));
+		String token = call(() -> networks.issueOwnerToken(id));
+		return created(id, run(id, null, "describe_network", new JSONObject(), true).withOwnerToken(token));
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -103,6 +104,8 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
 			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file,
+			@Parameter(description = "The example's id when this is an example's copy (#1283): it cannot be deleted "
+					+ "until someone edits it") @RequestParam(name = "example", required = false) String example,
 			HttpServletRequest http) throws IOException {
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
@@ -111,8 +114,9 @@ public class NetworkController {
 		}
 		byte[] content = file.getBytes();
 		String client = clientOf(http);
-		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client)));
-		return created(result.networkId(), view(result.networkId(), result));
+		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client, example)));
+		String token = result.isAccepted() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
+		return created(result.networkId(), view(result.networkId(), result).withOwnerToken(token));
 	}
 
 	/** The client a request comes from, for the creation rate limit (#1263). */
@@ -139,11 +143,15 @@ public class NetworkController {
 
 	@DeleteMapping(path = "/{id}")
 	@Operation(summary = "Delete a network",
-			description = "Deletes the network, its history and its snapshots for good, and closes the editors that have "
-					+ "it open (WebSocket close code 4410). It cannot be undone. There is no sign-in yet, so anyone "
-					+ "who can reach the server can delete any network (#1261).")
+			description = "Deletes the network and closes the editors that have it open (WebSocket close code 4410). "
+					+ "Only whoever made it may: send the ownerToken that creating or importing it returned, in "
+					+ "X-Owner-Token. The delete can be undone with restore until the purge, unbbayes.web.delete.retention "
+					+ "later (7 days by default) (#1261, #1283).")
 	@ApiResponse(responseCode = "204", description = "Deleted")
-	@ApiResponse(responseCode = "403", description = "Deleting is turned off on this server (code deletes_disabled)",
+	@ApiResponse(responseCode = "403", description = "No or wrong owner token (not_owner), an unedited example's copy "
+			+ "(example_copy), or deleting is turned off on this server (deletes_disabled)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "410", description = "Deleted already (code deleted_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "429", description = "Too many deletes from this address (code rate_limited)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -151,10 +159,34 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<Void> delete(@PathVariable String id, HttpServletRequest http) {
 		String client = clientOf(http);
-		if (!call(() -> networks.delete(id, client))) {
-			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id: it may be deleted already.");
+		String token = http.getHeader(OWNER_TOKEN);
+		if (!call(() -> networks.delete(id, client, token))) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id.");
 		}
 		return ResponseEntity.noContent().build();
+	}
+
+	/** The header that carries a network's owner token (#1283). */
+	static final String OWNER_TOKEN = "X-Owner-Token";
+
+	@PostMapping(path = "/{id}/restore", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Restore a deleted network",
+			description = "Brings back a network deleted less than unbbayes.web.delete.retention ago, as it was: same "
+					+ "version, history and snapshots. Needs its owner token in X-Owner-Token, as delete does (#1283).")
+	@ApiResponse(responseCode = "200", description = "Restored; the network as it is now")
+	@ApiResponse(responseCode = "403", description = "No or wrong owner token (code not_owner)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No such network, or purged already (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "409", description = "The network is not deleted (code not_deleted)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView restore(@PathVariable String id, HttpServletRequest http) {
+		String token = http.getHeader(OWNER_TOKEN);
+		if (!call(() -> networks.restore(id, token))) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no deleted network " + id,
+					"It may have been purged: deleted networks are kept for a limited time.");
+		}
+		return run(id, null, "describe_network", new JSONObject(), true);
 	}
 
 	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)

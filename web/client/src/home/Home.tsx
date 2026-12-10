@@ -14,6 +14,8 @@ import {
   importWarnings,
   listNetworks,
   deleteNetwork,
+  ownerToken,
+  restoreNetwork,
   type ListedNetwork,
   type ServiceInfo,
 } from '../api';
@@ -59,14 +61,14 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     }
   };
 
-  const openFile = async (file: File) => {
+  const openFile = async (file: File, example?: string) => {
     if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
       return;
     }
     setWork({ kind: 'busy' });
     try {
-      const network = await importNetwork(file, fetcher);
+      const network = await importNetwork(file, fetcher, example);
       const warnings = importWarnings(network);
       if (warnings.length === 0) {
         open(network.id);
@@ -87,7 +89,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       setWork({ kind: 'failed', message: messages.unreachable });
       return;
     }
-    await openFile(new File([text], example.fileName, { type: 'text/plain' }));
+    await openFile(new File([text], example.fileName, { type: 'text/plain' }), example.id);
   };
 
   const onDrop = (event: DragEvent) => {
@@ -252,13 +254,21 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string; message: string } | null>(null);
+  /** Rows deleted from this page, which offer Restore while the server keeps them (#1283). */
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
   // Delete only where the server allows it (#1261): a public server without sign-in turns it off
   const [canDelete, setCanDelete] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(7);
   useEffect(() => {
     let current = true;
     fetchInfo(fetcher)
-      .then((info) => current && setCanDelete(info.deleteAllowed === true))
+      .then((info) => {
+        if (current) {
+          setCanDelete(info.deleteAllowed === true);
+          setRetentionDays(info.deleteRetentionDays ?? 7);
+        }
+      })
       .catch(() => current && setCanDelete(false));
     return () => {
       current = false;
@@ -269,9 +279,27 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     deleteNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
-        setListing((l) => (l.kind === 'loaded' ? { kind: 'loaded', networks: l.networks.filter((n) => n.id !== id) } : l));
+        setDeleted((d) => new Set(d).add(id));
       })
-      .catch(() => setFailed(id));
+      .catch((error: unknown) =>
+        setFailed({
+          id,
+          message:
+            error instanceof ServiceError && error.code === 'example_copy' ? messages.deleteExampleCopy : messages.deleteNetworkFailed,
+        }),
+      );
+  };
+  const restore = (id: string) => {
+    restoreNetwork(id, fetcher)
+      .then(() => {
+        setFailed(null);
+        setDeleted((d) => {
+          const next = new Set(d);
+          next.delete(id);
+          return next;
+        });
+      })
+      .catch(() => setFailed({ id, message: messages.restoreFailed }));
   };
   useEffect(() => {
     let current = true;
@@ -295,36 +323,48 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
         <ul className="home-networks">
           {listing.networks.map((n) => (
             <li key={n.id} className="home-network">
-              <a href={editorUrl(n.id)}>
-                <span className="home-network-name">{n.name || messages.untitled}</span>
-                <span className="home-network-edits">{messages.editCount(n.version)}</span>
-                <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
-                  {messages.changedAgo(n.lastChange)}
-                </time>
-              </a>
-              {!canDelete ? null : confirming === n.id ? (
-                <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
-                  <span>{messages.deleteNetworkConfirm(n.name || messages.untitled)}</span>
-                  <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>
-                    {messages.deleteNetwork}
-                  </button>
-                  <button type="button" onClick={() => setConfirming(null)}>
-                    {messages.cancel}
+              {deleted.has(n.id) ? (
+                <div className="home-network-confirm" role="status">
+                  <span>{messages.networkDeletedRow(n.name || messages.untitled, retentionDays)}</span>
+                  <button type="button" onClick={() => restore(n.id)}>
+                    {messages.restoreNetwork}
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="home-network-delete"
-                  aria-label={`${messages.deleteNetwork}: ${n.name || messages.untitled}`}
-                  onClick={() => setConfirming(n.id)}
-                >
-                  {messages.deleteNetwork}
-                </button>
+                <>
+                  <a href={editorUrl(n.id)}>
+                    <span className="home-network-name">{n.name || messages.untitled}</span>
+                    <span className="home-network-edits">{messages.editCount(n.version)}</span>
+                    <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
+                      {messages.changedAgo(n.lastChange)}
+                    </time>
+                  </a>
+                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283) */}
+                  {!canDelete || !ownerToken(n.id) ? null : confirming === n.id ? (
+                    <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
+                      <span>{messages.deleteNetworkConfirm(n.name || messages.untitled, retentionDays)}</span>
+                      <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>
+                        {messages.deleteNetwork}
+                      </button>
+                      <button type="button" onClick={() => setConfirming(null)}>
+                        {messages.cancel}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="home-network-delete"
+                      aria-label={`${messages.deleteNetwork}: ${n.name || messages.untitled}`}
+                      onClick={() => setConfirming(n.id)}
+                    >
+                      {messages.deleteNetwork}
+                    </button>
+                  )}
+                </>
               )}
-              {failed === n.id && (
+              {failed?.id === n.id && (
                 <p className="home-note" role="alert">
-                  {messages.deleteNetworkFailed}
+                  {failed.message}
                 </p>
               )}
             </li>
