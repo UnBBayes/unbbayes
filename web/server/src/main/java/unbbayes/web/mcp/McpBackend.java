@@ -111,7 +111,9 @@ public class McpBackend implements ToolBackend {
 		}
 		try {
 			if (STARTERS.contains(name)) {
-				// a new network is an id on the service first, then the action as its first op
+				// a new network is an id on the service first, then the action as its first op. If the
+				// action fails (bad arguments) the empty network stays, as with the REST API's create:
+				// the service has no way to delete one yet
 				String id = networks.create();
 				return run(id, name, args, false);
 			}

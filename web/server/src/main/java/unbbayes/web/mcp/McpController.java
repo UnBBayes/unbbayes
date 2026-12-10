@@ -29,7 +29,8 @@ import unbbayes.web.network.NetworkService;
  * Until there are logins (design D10) a bearer token guards it: the {@code unbbayes.web.mcp.token}
  * property, usually set through the {@code UNBBAYES_WEB_MCP_TOKEN} environment variable. With no
  * token the endpoint answers 404, as if it were not there, so it is never open by accident. The
- * server itself listens on localhost only.
+ * server itself listens on localhost only (the jar's default; in Docker publish the port on
+ * 127.0.0.1, as {@code compose.yaml} does, since the image listens on all addresses in its container).
  */
 @Hidden
 @RestController

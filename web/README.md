@@ -117,7 +117,10 @@ Without the token the endpoint answers 404; with a wrong one, 401. The tools are
 layer's, except `open_network`, `save_network`, `undo` and `redo` (files on the server are not the
 agent's; import and export go through the REST API). There is no "current network" over HTTP: every
 tool but `new_network` and `create_network` takes the `network` id. The service listens on this
-computer only, and the token is the only protection until there are logins (design D10).
+computer only (the jar binds `127.0.0.1`; `compose.yaml` publishes `127.0.0.1:8080`), and the token is the
+only protection until there are logins (design D10). In Docker, publish the port on `127.0.0.1` as
+`compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
+`docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
 
 ### Storage
 
