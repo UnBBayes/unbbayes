@@ -115,6 +115,11 @@ export function exportUrl(networkId: string, format: ExportFormat): string {
 }
 
 /** The editor's URL for a network. */
+/** The start page: this page without its ?network= parameter (#1256). */
+export function homeUrl(): string {
+  return location.pathname;
+}
+
 export function editorUrl(networkId: string): string {
   return `?network=${encodeURIComponent(networkId)}`;
 }

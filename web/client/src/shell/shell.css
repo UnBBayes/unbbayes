@@ -211,3 +211,23 @@
 .ub-notice span {
   color: var(--ub-text);
 }
+
+/* the logo and name, a link to the start page (#1256) */
+.ub-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ub-brand:hover .ub-brand-name {
+  text-decoration: underline;
+}
+
+.ub-brand-name {
+  font-size: 14px;
+  white-space: nowrap;
+}
