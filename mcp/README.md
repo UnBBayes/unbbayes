@@ -127,8 +127,13 @@ small Python client on 2026-12-04).
   with error `-32020`. An unsupported revision is `400` with `-32022` (`data.supported`,
   `data.requested`; also for an unknown `MCP-Protocol-Version` header of a legacy client), an
   unknown method `404` with `-32601`. Legacy clients get exactly what they got before.
-  Not done: a stateless request that omits `clientCapabilities` is accepted (the spec requires it),
-  and the `Mcp-Param-*` headers, `subscriptions/listen` and multi round-trip requests are not
+  A stateless request missing a required `_meta` field (the revision or `clientCapabilities`) is
+  malformed: `-32602`, with `400` over HTTP; under a stateless header a batch (array) body is
+  `400` with `-32600`. Spec pages: [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
+  [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http),
+  [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover),
+  [changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog).
+  Not done: the `Mcp-Param-*` headers, `subscriptions/listen` and multi round-trip requests are not
   used, because the server declares no such tool, subscription or server-initiated request.
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.

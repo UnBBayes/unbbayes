@@ -126,6 +126,14 @@ public class StatelessProtocolTest {
 		assertTrue(error.getJSONObject("data").getJSONArray("supported").toString().contains(VERSION));
 	}
 
+	/** A stateless request without clientCapabilities in _meta is malformed: -32602 (stdio too). */
+	@Test
+	public void testMissingClientCapabilities() {
+		JSONObject params = new JSONObject().put("_meta", new JSONObject().put(META, VERSION));
+		JSONObject response = handle("tools/list", params);
+		assertEquals(McpServer.INVALID_PARAMS, response.getJSONObject("error").getInt("code"));
+	}
+
 	/** server/discover without the stateless marker is a legacy request: method not found. */
 	@Test
 	public void testDiscoverNeedsTheMarker() {
@@ -233,6 +241,28 @@ public class StatelessProtocolTest {
 		HttpResponse<String> disagree = post(message("tools/list", meta), VERSION, "tools/list", null);
 		assertEquals(400, disagree.statusCode());
 		assertEquals(McpServer.HEADER_MISMATCH, errorCode(disagree));
+	}
+
+	/**
+	 * Under a stateless header, a body with no _meta revision or no clientCapabilities is not served
+	 * as legacy: 400 with -32602. A batch body is 400 with -32600.
+	 */
+	@Test
+	public void testHttpMalformedStatelessRequests() throws Exception {
+		startHttp();
+		HttpResponse<String> noMeta = post(message("tools/list", null), VERSION, "tools/list", null);
+		assertEquals(noMeta.body(), 400, noMeta.statusCode());
+		assertEquals(McpServer.INVALID_PARAMS, errorCode(noMeta));
+
+		JSONObject versionOnly = new JSONObject().put("_meta", new JSONObject().put(META, VERSION));
+		HttpResponse<String> noCapabilities = post(message("tools/list", versionOnly), VERSION, "tools/list", null);
+		assertEquals(400, noCapabilities.statusCode());
+		assertEquals(McpServer.INVALID_PARAMS, errorCode(noCapabilities));
+
+		String batch = new JSONArray().put(new JSONObject(message("tools/list", stateless(null)))).toString();
+		HttpResponse<String> batched = post(batch, VERSION, "tools/list", null);
+		assertEquals(400, batched.statusCode());
+		assertEquals(McpServer.INVALID_REQUEST, errorCode(batched));
 	}
 
 	/** An unsupported revision in the header or in _meta is 400 with -32022; an unknown method is 404. */

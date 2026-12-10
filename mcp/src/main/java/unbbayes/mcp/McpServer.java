@@ -57,6 +57,8 @@ public class McpServer {
 
 	/** Key in a request's {@code params._meta} with the revision the client uses (required in 2026-07-28). */
 	static final String META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
+	/** Key in a request's {@code params._meta} with the client's capabilities (required in 2026-07-28). */
+	static final String META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
 	/** Key in a result's {@code _meta} with the server's name and version. */
 	static final String META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
 
@@ -198,6 +200,11 @@ public class McpServer {
 			return unsupportedVersion(id, requested);
 		}
 		boolean stateless = requested != null;
+		if (stateless && !hasClientCapabilities(params)) {
+			// 2026-07-28: a request missing a required _meta field is malformed (-32602; 400 over HTTP)
+			return error(id, INVALID_PARAMS, "params._meta[\"" + META_CLIENT_CAPABILITIES + "\"] is required in revision "
+					+ requested);
+		}
 		try {
 			switch ((String) method) {
 			case "initialize":
@@ -239,6 +246,12 @@ public class McpServer {
 		JSONObject meta = params == null ? null : params.optJSONObject("_meta");
 		return meta == null || !(meta.opt(META_PROTOCOL_VERSION) instanceof String) ? null
 				: meta.getString(META_PROTOCOL_VERSION);
+	}
+
+	/** @return true if {@code params._meta} has the client's capabilities, as an object */
+	static boolean hasClientCapabilities(JSONObject params) {
+		JSONObject meta = params == null ? null : params.optJSONObject("_meta");
+		return meta != null && meta.optJSONObject(META_CLIENT_CAPABILITIES) != null;
 	}
 
 	/** The error for a stateless request that names a revision this server does not speak. */

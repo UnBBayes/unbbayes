@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -40,8 +41,10 @@ import com.sun.net.httpserver.HttpServer;
  * {@code params._meta["io.modelcontextprotocol/protocolVersion"]}, {@code Mcp-Method} must be
  * there and equal the method, and {@code Mcp-Name} must equal {@code params.name} (or
  * {@code params.uri}) for {@code tools/call}, {@code resources/read} and {@code prompts/get};
- * otherwise {@code 400} with error {@code -32020}. An unsupported revision is {@code 400} with
- * {@code -32022}; an unknown method is {@code 404} with {@code -32601}.</li>
+ * otherwise {@code 400} with error {@code -32020}. A body that lacks a required {@code _meta} field
+ * (the revision, the client's capabilities) is {@code 400} with {@code -32602}; a batch (array)
+ * body is {@code 400} with {@code -32600}, since the body must be a single message. An unsupported
+ * revision is {@code 400} with {@code -32022}; an unknown method is {@code 404} with {@code -32601}.</li>
  * <li>An {@code Origin} header must be a loopback origin or one given with
  * {@code --allow-origin}, else {@code 403} (protection against DNS rebinding, required by the
  * spec).</li>
@@ -209,7 +212,9 @@ public final class HttpTransport {
 	/**
 	 * The 2026-07-28 header rules: the version header agrees with {@code _meta}, {@code Mcp-Method}
 	 * is present and equals the method, {@code Mcp-Name} equals the name or URI where it is required.
-	 * A body that does not parse, or is not one request, is left to the JSON-RPC layer's own errors.
+	 * It also refuses what the stateless revision makes malformed: a batch (array) body, and a
+	 * request without the required {@code _meta} fields. A body that does not parse, a response
+	 * from the client, or a message without a method is left to the JSON-RPC layer's own errors.
 	 *
 	 * @return the JSON-RPC error to send with 400, or null if the headers are right
 	 */
@@ -220,6 +225,11 @@ public final class HttpTransport {
 		} catch (org.json.JSONException e) {
 			return null;
 		}
+		if (message instanceof JSONArray) {
+			// "The body of the HTTP POST MUST be a single JSON-RPC request or notification."
+			return McpServer.error(null, McpServer.INVALID_REQUEST, "a batch is not allowed in revision " + version
+					+ ": send one JSON-RPC message per POST");
+		}
 		if (!(message instanceof JSONObject) || !(((JSONObject) message).opt("method") instanceof String)) {
 			return null;
 		}
@@ -228,7 +238,13 @@ public final class HttpTransport {
 		String method = request.getString("method");
 		JSONObject params = request.optJSONObject("params");
 		String inMeta = McpServer.statelessVersion(params);
-		if (inMeta != null && !inMeta.equals(version)) {
+		if (inMeta == null || !McpServer.hasClientCapabilities(params)) {
+			// a required field missing: malformed, -32602 (Invalid params) with 400, not a legacy request
+			return McpServer.error(id, McpServer.INVALID_PARAMS, "params._meta must have \""
+					+ McpServer.META_PROTOCOL_VERSION + "\" and \"" + McpServer.META_CLIENT_CAPABILITIES
+					+ "\" in revision " + version);
+		}
+		if (!inMeta.equals(version)) {
 			return McpServer.error(id, McpServer.HEADER_MISMATCH, PROTOCOL_HEADER + " is " + version
 					+ " but params._meta says " + inMeta);
 		}
