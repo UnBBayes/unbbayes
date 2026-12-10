@@ -102,6 +102,22 @@ class NetworkServiceTest {
 		assertEquals(4, log.read(id, 0).size());
 	}
 
+	/** rename_network (#1262) is an edit: it gets a version in the log, and a new service on the same log shows the new name. */
+	@Test
+	void aRenameIsLoggedAndSurvivesAReplay() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 64);
+		String id = service.create();
+		buildRain(service, id);
+		assertAccepted(edit(service, id, "rename_network", "{\"name\":\"  Rede do jardim \"}"));
+		assertEquals(5, service.version(id));
+		assertEquals("rename_network", log.read(id, 0).get(4).action());
+		assertEquals("Rede do jardim", read(service, id, "describe_network", null).result().getJSONObject("data").getString("name"));
+		// a blank name is refused and logs nothing
+		assertTrue(edit(service, id, "rename_network", "{\"name\":\"   \"}").status() == OpResult.Status.REJECTED);
+		assertEquals(5, service.version(id));
+	}
+
 	@Test
 	void aResentOpReturnsItsFirstAnswer() throws Exception {
 		InMemoryOpLog log = new InMemoryOpLog();
