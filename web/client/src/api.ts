@@ -175,13 +175,19 @@ export async function restoreNetwork(networkId: string, fetcher: typeof fetch = 
   }
 }
 
-/** Reads a .net, .dne or .xml file into a new network. */
+/**
+ * Reads a .net, .dne or .xml file into a new network. With `example` (a start-page example's id,
+ * #1260) the service reopens the newest unedited copy of that example holding the same file, if
+ * there is one, instead of importing another.
+ */
 export async function importNetwork(file: File, fetcher: typeof fetch = fetch, example?: string): Promise<NetworkView> {
   const form = new FormData();
+  if (example) {
+    form.append('example', example);
+  }
   form.append('file', file, file.name);
-  // an example's copy says so (#1283): nobody may delete it until someone edits it
-  const url = example ? `/api/networks/import?example=${encodeURIComponent(example)}` : '/api/networks/import';
-  return view(await fetcher(url, { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
+  // the example's id also keeps its unedited copy from being deleted (#1283)
+  return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
 }
 
 /** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,6 +72,12 @@ class NetworkControllerTest {
 		return http.send(HttpRequest.newBuilder(uri(path))
 				.header("Content-Type", "multipart/form-data; boundary=" + boundary)
 				.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+	}
+
+	/** The same answer, as logged: a new import is logged, a reused example copy (#1260) is not. */
+	private static OpResult logged(OpResult r) {
+		return new OpResult(r.status(), r.networkId(), r.version(), r.clientOpId(), true, r.duplicate(), r.result(),
+				r.code(), r.message(), r.hint());
 	}
 
 	private static CompletableFuture<OpResult> accepted(long version, String action, String summary, JSONObject data) {
@@ -158,7 +165,8 @@ class NetworkControllerTest {
 	void importSendsTheFileToTheServiceAndReturnsTheNetwork() throws Exception {
 		String net = "net { }\nnode A { states = (\"yes\" \"no\"); }\n";
 		when(networks.importNetwork(anyString(), anyString(), any(), any(), any()))
-				.thenReturn(accepted(1, "import_network", "Imported asia.net", new JSONObject().put("name", "asia")));
+				.thenReturn(accepted(1, "import_network", "Imported asia.net", new JSONObject().put("name", "asia"))
+						.thenApply(NetworkControllerTest::logged));
 
 		HttpResponse<String> response = postFile("/api/networks/import", "asia.net", net);
 
@@ -166,7 +174,7 @@ class NetworkControllerTest {
 		assertEquals("/api/networks/" + ID, response.headers().firstValue("Location").orElse(null));
 		assertEquals(1, new JSONObject(response.body()).getLong("version"));
 		ArgumentCaptor<byte[]> content = ArgumentCaptor.forClass(byte[].class);
-		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture(), any(), any());
+		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture(), any(), isNull());
 		assertArrayEquals(net.getBytes(StandardCharsets.UTF_8), content.getValue());
 	}
 

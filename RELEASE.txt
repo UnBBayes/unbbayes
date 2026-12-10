@@ -13,6 +13,7 @@ Number	Request ID	Summary
 45	919		When building, the assistant suggests table numbers, shows them, and asks before writing them.
 46	914		Lessons built from the tutorials, with checkpoints that code decides.
 47	554		A plug-in can name a resource bundle for the name and description of the probability-function panels it adds (the new optional parameter resourceBundle of the ProbabilityFunctionPanel extension point), so their tab names follow the user's language.
+48	1271		The window, Dock, About dialog and launcher icons show the new UnBBayes brand mark, the same as the website's, rendered from one SVG at every size.
 
 BUG LIST
 Number	Request ID	Summary

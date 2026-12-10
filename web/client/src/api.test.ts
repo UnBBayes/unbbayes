@@ -35,6 +35,14 @@ describe('importNetwork', () => {
     expect(body).toBeInstanceOf(FormData);
     expect((body.get('file') as File).name).toBe('asia.net');
     expect(importWarnings(network)).toEqual(['w1']);
+    // an ordinary import names no example
+    expect(body.get('example')).toBeNull();
+  });
+
+  it('names the start-page example it opens, so the service can reuse its copy (#1260)', async () => {
+    const { calls, fetcher } = recording(() => Response.json({ ...created, data: { warnings: [] } }, { status: 200 }));
+    await importNetwork(new File(['net {}'], 'asia.net'), fetcher, 'asia');
+    expect((calls[0].init.body as FormData).get('example')).toBe('asia');
   });
 
   it('turns the service error body into a ServiceError', async () => {
