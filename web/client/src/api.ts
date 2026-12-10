@@ -39,10 +39,27 @@ export class ServiceError extends Error {
     readonly code: string,
     message: string,
     readonly hint: string | null = null,
+    /** Seconds the service asked to wait (Retry-After on a 429, #1263); null when it gave none. */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = 'ServiceError';
   }
+}
+
+/** A ServiceError in the user's words: a file too large, creating too fast, or the service's own message. */
+export function explainServiceError(error: ServiceError, messages: {
+  fileTooLarge: string;
+  creatingTooFast: (seconds: number | null) => string;
+  serviceRefused: (message: string, hint: string | null) => string;
+}): string {
+  if (error.status === 413) {
+    return messages.fileTooLarge;
+  }
+  if (error.status === 429) {
+    return messages.creatingTooFast(error.retryAfter);
+  }
+  return messages.serviceRefused(error.message, error.hint);
 }
 
 /** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
@@ -50,7 +67,9 @@ async function failure(response: Response): Promise<ServiceError> {
   try {
     const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown };
     if (typeof body.code === 'string' && typeof body.message === 'string') {
-      return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null);
+      const wait = Number(response.headers.get('Retry-After'));
+      return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null,
+        Number.isFinite(wait) && wait > 0 ? wait : null);
     }
   } catch {
     // not JSON: fall through

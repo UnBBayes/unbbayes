@@ -16,10 +16,14 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.LongSupplier;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -39,8 +43,11 @@ import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
 import unbbayes.actions.SessionUndoManager;
+import unbbayes.web.limits.ClientAddress;
+import unbbayes.web.limits.RateLimiter;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.web.CoreSetup;
+import unbbayes.web.limits.Limits;
 
 /**
  * Runs ops on networks (design: docs/design/web-platform.md, D7 and D8; issue #745).
@@ -83,6 +90,14 @@ public class NetworkService {
 	public static final String LOAD_FAILED = "load_failed";
 	/** The network is closing, or the service is shutting down. */
 	public static final String CLOSED = "closed";
+	/** The server already has as many networks as it keeps (#1263). */
+	public static final String NETWORK_LIMIT = "network_limit";
+	/** A client sent more than the rate limit allows (#1263). */
+	public static final String RATE_LIMITED = "rate_limited";
+	/** A network's op log is as long as one may be (#1263). */
+	public static final String OP_LIMIT = "op_limit";
+	/** The op logs hold as much as the server may store (#1263). */
+	public static final String STORAGE_LIMIT = "storage_limit";
 
 	/**
 	 * Actions refused as ops. Files on the server are not the client's: import and export
@@ -121,6 +136,18 @@ public class NetworkService {
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
+	private final Limits limits;
+	/** How fast one client may create or import networks (#1263). */
+	private final RateLimiter creations;
+
+	/** The clock for idle times, in milliseconds; tests replace it. */
+	private volatile LongSupplier clock = System::currentTimeMillis;
+	/** Unloads idle networks (#1263); a daemon thread, stopped at shutdown. */
+	private final ScheduledExecutorService sweeper = Executors.newSingleThreadScheduledExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "network-sweeper");
+		thread.setDaemon(true);
+		return thread;
+	});
 
 	/** One open network. Its session, version and remembered rejections belong to its executor's thread. */
 	private static final class OpenNetwork {
@@ -129,6 +156,13 @@ public class NetworkService {
 		/** Null until loaded, and again after a failed commit, so the next op reloads from the log. */
 		NetworkSession session;
 		long version;
+		/** When the network was last used (service clock, ms): the order of unloading (#1263). */
+		volatile long lastUsed;
+		/**
+		 * Ops submitted and not yet finished (#1263): exact, unlike {@code getActiveCount()}, so the
+		 * sweep never unloads a network with work in hand, and never skips one that is really idle.
+		 */
+		final AtomicInteger inFlight = new AtomicInteger();
 		final Map<String, OpResult> rejections = new LinkedHashMap<>(16, 0.75f, false) {
 			private static final long serialVersionUID = 1L;
 
@@ -191,11 +225,28 @@ public class NetworkService {
 	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
 	 * @param maxNodes      the most nodes a network may have (imported, built or opened)
 	 */
+	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup, int queueCapacity,
+			int snapshotEvery, int maxNodes) {
+		this(log, snapshots, coreSetup, queueCapacity, snapshotEvery, maxNodes, Limits.DEFAULTS);
+	}
+
+	/**
+	 * @param log           where accepted ops go
+	 * @param snapshots     where snapshots go
+	 * @param coreSetup     taken so the static buffers are off before any network runs
+	 * @param queueCapacity how many ops may wait for each network before it answers busy
+	 * @param snapshotEvery take a snapshot when the version is a multiple of this; 0 for never
+	 * @param maxNodes      the most nodes a network may have (imported, built or opened)
+	 * @param limits        the safety limits (#1263)
+	 */
 	@Autowired
 	public NetworkService(OpLog log, SnapshotStore snapshots, CoreSetup coreSetup,
 			@Value("${unbbayes.web.queue-capacity:64}") int queueCapacity,
 			@Value("${unbbayes.web.snapshot-every:100}") int snapshotEvery,
-			@Value("${unbbayes.web.max-nodes:" + DEFAULT_MAX_NODES + "}") int maxNodes) {
+			@Value("${unbbayes.web.max-nodes:" + DEFAULT_MAX_NODES + "}") int maxNodes, Limits limits) {
+		this.limits = limits;
+		// createPerMinute at once, then that many a minute, per client (#1263)
+		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 		if (maxNodes < 1) {
 			throw new IllegalArgumentException("maxNodes must be at least 1");
 		}
@@ -214,6 +265,18 @@ public class NetworkService {
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
+		// unload idle networks, and the least recently used above the cap (#1263)
+		sweeper.scheduleWithFixedDelay(() -> {
+			try {
+				sweep(clock.getAsLong());
+			} catch (RuntimeException e) {
+				this.log().warn("sweeping idle networks failed", e);
+			}
+		}, 1, 1, TimeUnit.MINUTES);
+	}
+
+	private Logger log() {
+		return log;
 	}
 
 	/**
@@ -236,9 +299,70 @@ public class NetworkService {
 
 	/** Creates an empty network at version 0 and returns its id. Its first op is usually {@code new_network}. */
 	public String create() {
+		return create(null);
+	}
+
+	/**
+	 * Creates an empty network for {@code client}, within its creation rate (#1263). Every way in
+	 * that creates networks for someone outside (REST, MCP) passes the client here, so the limit
+	 * holds whatever the URL looked like.
+	 *
+	 * @param client the client's address ({@link #clientOf}); null for the server's own use, which
+	 *               is not rate-limited
+	 * @throws LimitExceededException with {@link #RATE_LIMITED}, {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
+	 */
+	public String create(String client) {
+		checkCreationRate(client);
+		return createChecked();
+	}
+
+	/** Who a request's client is for the limits: see {@link ClientAddress}. */
+	public String clientOf(String remoteAddress, String forwardedFor) {
+		return ClientAddress.of(remoteAddress, forwardedFor, limits.trustProxy());
+	}
+
+	/** Refuses a creation that comes too fast from one client (#1263). */
+	private void checkCreationRate(String client) {
+		if (client == null) {
+			return;
+		}
+		long wait = creations.tryAcquire(client);
+		if (wait > 0) {
+			long seconds = (wait + 999) / 1000;
+			throw new LimitExceededException(RATE_LIMITED, "too many networks created or imported from this address "
+					+ "(the limit is " + limits.createPerMinute() + " a minute)", "Try again in " + seconds + " s.", wait);
+		}
+	}
+
+	private String createChecked() {
+		checkRoomForNetwork();
 		String id = UUID.randomUUID().toString();
 		oplog.create(id);
 		return id;
+	}
+
+	/**
+	 * Refuses a new network when the server has as many as it keeps, or stores as much as it may
+	 * (#1263).
+	 *
+	 * @throws LimitExceededException with {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
+	 */
+	private void checkRoomForNetwork() {
+		long count = oplog.count();
+		if (count >= limits.networks()) {
+			throw new LimitExceededException(NETWORK_LIMIT,
+					"this server already has " + count + " networks, the most it keeps", "Delete some networks.");
+		}
+		checkStorage();
+	}
+
+	/** @throws LimitExceededException with {@link #STORAGE_LIMIT} when the op logs hold as much as allowed */
+	private void checkStorage() {
+		long stored = oplog.storedBytes();
+		if (stored >= limits.storageBytes()) {
+			throw new LimitExceededException(STORAGE_LIMIT, "this server already stores " + stored
+					+ " bytes of edits, the most it keeps", "Delete some networks.");
+		}
 	}
 
 	/**
@@ -282,6 +406,17 @@ public class NetworkService {
 	 * @param content  the file's bytes
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content) {
+		return importNetwork(author, fileName, content, null);
+	}
+
+	/**
+	 * As {@link #importNetwork(String, String, byte[])}, within {@code client}'s creation rate (#1263).
+	 *
+	 * @param client the client's address; null for the server's own use
+	 * @throws LimitExceededException with {@link #RATE_LIMITED}, {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
+	 */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client) {
+		checkCreationRate(client);
 		NetworkFiles.Loaded loaded;
 		try {
 			loaded = NetworkFiles.read(fileName, content, maxNodes);
@@ -289,7 +424,7 @@ public class NetworkService {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
 		}
-		String id = create();
+		String id = createChecked();
 		String by = author == null || author.isBlank() ? ANONYMOUS : author;
 		String clientOpId = "import-" + id;
 		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
@@ -467,10 +602,50 @@ public class NetworkService {
 		}
 	}
 
+	/**
+	 * Unloads the networks that are idle (#1263): every one not used for {@code idleMinutes}, and
+	 * the least recently used while more than {@code openNetworks} are open. A network with ops
+	 * waiting or running is left alone. Unloading is transparent: the log stays, and the next op
+	 * reloads the network from it (and its latest snapshot).
+	 *
+	 * @param now the service clock's time, in milliseconds
+	 */
+	void sweep(long now) {
+		long idleMillis = limits.idleMinutes() * 60_000L;
+		List<OpenNetwork> quiet = new ArrayList<>();
+		for (OpenNetwork net : open.values()) {
+			if (net.inFlight.get() == 0) {
+				quiet.add(net);
+			}
+		}
+		quiet.sort((a, b) -> Long.compare(a.lastUsed, b.lastUsed));
+		int excess = open.size() - limits.openNetworks();
+		for (OpenNetwork net : quiet) {
+			boolean old = now - net.lastUsed >= idleMillis;
+			if (old || excess > 0) {
+				if (!old) {
+					excess--;
+				}
+				close(net.id);
+			}
+		}
+	}
+
+	/** For tests: waits until the background sweeps already asked for have run. */
+	void awaitSweeps() throws Exception {
+		sweeper.submit(() -> { }).get(60, TimeUnit.SECONDS);
+	}
+
+	/** For tests: replaces the clock that times idle networks. */
+	void setClock(LongSupplier clock) {
+		this.clock = clock;
+	}
+
 	/** Closes every network. */
 	@PreDestroy
 	public void shutdown() {
 		shutDown = true;
+		sweeper.shutdownNow();
 		for (OpenNetwork net : open.values()) {
 			stop(net);
 		}
@@ -494,13 +669,29 @@ public class NetworkService {
 			return CompletableFuture.completedFuture(OpResult.rejected(networkId, -1, clientOpId, UNKNOWN_NETWORK,
 					"no network " + networkId, "Create the network first."));
 		}
+		net.lastUsed = clock.getAsLong();
+		if (open.size() > limits.openNetworks() && !shutDown) {
+			// over the cap: unload the least recently used, off this thread (closing waits for queued ops)
+			sweeper.execute(() -> sweep(clock.getAsLong()));
+		}
 		CompletableFuture<OpResult> future = new CompletableFuture<>();
 		try {
-			net.executor.execute(() -> future.complete(guarded(net, clientOpId, () -> {
-				ensureLoaded(net);
-				return task.run(net);
-			})));
+			net.inFlight.incrementAndGet();
+			net.executor.execute(() -> {
+				OpResult result;
+				try {
+					result = guarded(net, clientOpId, () -> {
+						ensureLoaded(net);
+						return task.run(net);
+					});
+				} finally {
+					// before completing, so whoever awaits the result sees the network idle
+					net.inFlight.decrementAndGet();
+				}
+				future.complete(result);
+			});
 		} catch (RejectedExecutionException e) {
+			net.inFlight.decrementAndGet();
 			future.complete(net.executor.isShutdown()
 					? OpResult.rejected(networkId, -1, clientOpId, CLOSED, "the network is closing",
 							"Send the op again: the network reopens.")
@@ -569,6 +760,9 @@ public class NetworkService {
 	private NetworkSession newSession(ProbabilisticNetwork network) {
 		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
 		session.setMaxNodes(maxNodes);
+		// refuse a compile whose tree would not fit, before allocating it (#1263)
+		session.setMaxEstimatedCells(limits.compileCells());
+		session.setMaxCliqueEntries(limits.compileCells());
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);
@@ -691,6 +885,17 @@ public class NetworkService {
 			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
 					"baseVersion " + op.baseVersion() + " is not between 0 and " + net.version,
 					"Send the version of the network the op was made on.");
+		}
+
+		if (net.version >= limits.opsPerNetwork()) {
+			return OpResult.rejected(net.id, net.version, clientOpId, OP_LIMIT,
+					"this network's log already has " + net.version + " ops, the most one network keeps",
+					"Export the network, then import the file as a new network.");
+		}
+		try {
+			checkStorage();
+		} catch (LimitExceededException e) {
+			return OpResult.rejected(net.id, net.version, clientOpId, e.getCode(), e.getMessage(), e.getHint());
 		}
 
 		ActionResult result = actions.run(net.session, op.action(), op.args());

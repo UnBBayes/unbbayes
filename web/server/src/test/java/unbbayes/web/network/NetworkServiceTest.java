@@ -456,6 +456,16 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public long count() {
+				return store.count();
+			}
+
+			@Override
+			public long storedBytes() {
+				return store.storedBytes();
+			}
+
+			@Override
 			public List<Entry> list(int limit) {
 				return store.list(limit);
 			}

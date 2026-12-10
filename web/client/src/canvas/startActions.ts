@@ -2,7 +2,7 @@
 // the editor, as the start page offers them. Both end by going to the new network's own page, so
 // the open network is left as it is (its edits are already on the service).
 
-import { IMPORT_EXTENSIONS, ServiceError, createNetwork, editorUrl, importNetwork, importWarnings } from '../api';
+import { IMPORT_EXTENSIONS, ServiceError, createNetwork, explainServiceError, editorUrl, importNetwork, importWarnings } from '../api';
 import type { Messages } from '../i18n';
 
 /** What the actions need from the page; tests replace them. */
@@ -23,7 +23,7 @@ export const defaultStartDeps: StartDeps = {
 /** Why a start action failed, in the user's words. */
 function explain(error: unknown, messages: Messages): string {
   if (error instanceof ServiceError) {
-    return error.status === 413 ? messages.fileTooLarge : messages.serviceRefused(error.message, error.hint);
+    return explainServiceError(error, messages);
   }
   return messages.unreachable;
 }
