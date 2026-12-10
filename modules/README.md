@@ -116,3 +116,21 @@ blocker. Test failures, the interactive test and tests that write into the sourc
 - Decide which of the modules that do not build to revive or archive (PLUG-20).
 - Keeping GitHub in sync with SVN while SVN stays canonical.
 - The plug-in backlog (PLUG-01…27) can now be fixed here.
+
+## Checking the plug-in descriptors against the poms
+
+`unbbayes.tools.PluginDescriptorCheck` (#332) reads every `plugin.xml` under `plugins/` and `modules/` and
+fails when a module's own plug-in version is not its pom version without `-SNAPSHOT`, when its library names
+another jar version than the pom, when a `plugins` folder holds two descriptors with the same id, or when a
+copy of a plug-in (for example the core's `unbbayes.io.NetIO`) is at another version than the original. It
+runs with the core's tests, so CI runs it. Locally, from the repository root:
+
+```sh
+xvfb-run -a mvn -q test -Dtest=PluginDescriptorCheckTest
+```
+
+Drifts that exist today are listed in `tools/plugin-check/descriptor-baseline.txt`; a drift that is not listed
+fails the test, and so does a listed drift that was fixed (delete its line). To list every drift, run
+`java -cp target/test-classes unbbayes.tools.PluginDescriptorCheck . --all`.
+
+Copies of the core plug-in (`unbbayes.util.extension.core`) in a module's `plugins` folder are development stand-ins, each pinned on purpose to the core version it was written for (see `tools/release/set_versions.py`, #475), so they are never reported as stale. A module's own plug-in version is written by `set_versions.py` together with its pom, so the documented way of bumping a version (`tools/release/versions.txt`, then `set_versions.py`) keeps this check green. The baseline file is one shared list: when two pull requests each delete a line of it, expect a trivial merge conflict and keep both deletions.
