@@ -252,6 +252,26 @@ class NetworkControllerTest {
 	}
 
 	@Test
+	void patchRenamesThroughRenameNetworkAndAnswersWithTheNetwork() throws Exception {
+		when(networks.version(ID)).thenReturn(4L);
+		when(networks.submit(eq(ID), opNamed("rename_network"))).thenReturn(accepted(5, "rename_network", "Renamed.", new JSONObject().put("name", "Chest clinic")));
+		when(networks.submit(eq(ID), opNamed("describe_network"))).thenReturn(accepted(5, "describe_network", "", new JSONObject().put("name", "Chest clinic")));
+
+		HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri("/api/networks/" + ID))
+				.header("Content-Type", "application/json").method("PATCH", HttpRequest.BodyPublishers.ofString("{\"name\":\"Chest clinic\"}")).build(),
+				HttpResponse.BodyHandlers.ofString());
+
+		assertEquals(200, response.statusCode(), response.body());
+		assertEquals("Chest clinic", new JSONObject(response.body()).getJSONObject("data").getString("name"));
+		ArgumentCaptor<Op> op = ArgumentCaptor.forClass(Op.class);
+		verify(networks, org.mockito.Mockito.times(2)).submit(eq(ID), op.capture());
+		Op rename = op.getAllValues().get(0);
+		assertEquals("rename_network", rename.action());
+		assertEquals("Chest clinic", rename.args().getString("name"));
+		assertTrue(rename.clientOpId() != null && rename.baseVersion() == 4);
+	}
+
+	@Test
 	void queryWithoutABodyAsksForAllNodes() throws Exception {
 		when(networks.submit(eq(ID), opNamed("query"))).thenReturn(accepted(4, "query", "", new JSONObject()));
 

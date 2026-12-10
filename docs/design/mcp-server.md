@@ -71,7 +71,7 @@ explaining away gets missed, and two answers in the same conversation can contra
 UnBBayes has done exact inference on Bayesian networks for twenty years, but only through its
 editor and a Java API, which chat users never see.
 
-The MCP server already lets an LLM open, build and query networks through UnBBayes (34 tools).
+The MCP server already lets an LLM open, build and query networks through UnBBayes (35 tools).
 Rommel's question is whether that is worth building on:
 
 > "Can it use UnBBayes to learn whatever BN would be helpful on the fly, for whatever the person
