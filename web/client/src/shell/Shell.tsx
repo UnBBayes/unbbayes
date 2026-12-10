@@ -6,9 +6,9 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
 import { Tip } from './Tip';
-import mark from '../assets/unbbayes-mark.png';
 
 export interface TopBarProps {
   messages: Messages;
@@ -122,12 +122,12 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       {homeHref ? (
         <Tip label={messages.backToStart}>
           <a className="ub-brand" href={homeHref} aria-label={messages.backToStart}>
-            <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+            <BrandMark className="ub-logo" size={28} />
             <span className="ub-brand-name">{messages.title}</span>
           </a>
         </Tip>
       ) : (
-        <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+        <BrandMark className="ub-logo" size={28} />
       )}
       {onRename && onRenaming ? (
         <TitleEdit messages={messages} title={title} renaming={renaming} onRenaming={onRenaming} onRename={onRename} />
