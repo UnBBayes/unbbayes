@@ -10,6 +10,7 @@ import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
+import { Tip } from '../shell/Tip';
 import { download } from '../canvas/exportImage';
 import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
 import { MAX_OP_CHARS, opChars } from '../canvas/clipboard';
@@ -99,9 +100,11 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
           </button>
         ))}
         <span className="ub-spacer" />
-        <button type="button" className="ub-icon-button" aria-label={messages.hideAnalysis} title={messages.hideAnalysis} onClick={onClose}>
+        <Tip label={messages.hideAnalysis}>
+          <button type="button" className="ub-icon-button" aria-label={messages.hideAnalysis} onClick={onClose}>
           <Icon name="scan-eye" />
         </button>
+        </Tip>
       </div>
       <div role="tabpanel" aria-label={tabs.find(([id]) => id === tab)![1]} className="analysis-body">
         {tab === 'impact' && <ImpactTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
