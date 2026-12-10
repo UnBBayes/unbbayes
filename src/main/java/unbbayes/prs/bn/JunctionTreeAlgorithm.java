@@ -1628,7 +1628,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// use a state with this name if node has no state
 		String stubState = resource.getString("absurdStateName");
 
-		NormalizeTableFunction norm = new NormalizeTableFunction();
+		NormalizeTableFunction norm = new NormalizeTableFunction(true);
 
 		for (Node node : nodes) {
 			// don't handle null entries
