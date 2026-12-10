@@ -311,4 +311,26 @@ public class CountCompatibleNetIOTest {
 		Files.delete(temp.toPath());
 	}
 
+	/**
+	 * A file of probabilities (alarm.net) loads with the very numbers {@link NetIO} reads: the
+	 * count-to-probability normalization must not rewrite columns that already sum to 1 within float
+	 * rounding, or the web service's import would differ from the desktop's in the last bit of
+	 * the posteriors (#863, DesktopParityTest). A table of counts is still normalized.
+	 */
+	@Test
+	public void probabilityFilesKeepTheirNumbersAndCountsAreNormalized() throws Exception {
+		File file = new File("examples/bn/net/alarm.net");
+		ProbabilisticNetwork plain = (ProbabilisticNetwork) new NetIO().load(file);
+		ProbabilisticNetwork counted = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		assertEquals(plain.getNodeCount(), counted.getNodeCount());
+		for (Node node : plain.getNodes()) {
+			PotentialTable expected = ((ProbabilisticNode) node).getProbabilityFunction();
+			PotentialTable actual = ((ProbabilisticNode) counted.getNode(node.getName())).getProbabilityFunction();
+			for (int cell = 0; cell < expected.tableSize(); cell++) {
+				assertEquals(node.getName() + " cell " + cell,
+						Float.floatToIntBits(expected.getValue(cell)), Float.floatToIntBits(actual.getValue(cell)));
+			}
+		}
+	}
+
 }
