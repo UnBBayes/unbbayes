@@ -98,10 +98,14 @@ public class NetworkController {
 			description = "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any "
 					+ "warnings from reading the file under data.warnings.")
 	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
+	@ApiResponse(responseCode = "200", description = "An example's unedited copy reopened (#1260); Location is its URL")
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
 			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file,
+			@Parameter(description = "Set by the start page for one of its examples, e.g. asia (#1260): the newest "
+					+ "unedited copy of that example holding the same file is reopened instead of importing another")
+			@RequestPart(name = "example", required = false) String example,
 			HttpServletRequest http) throws IOException {
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
@@ -110,8 +114,11 @@ public class NetworkController {
 		}
 		byte[] content = file.getBytes();
 		String client = clientOf(http);
-		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client)));
-		return created(result.networkId(), view(result.networkId(), result));
+		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client, example)));
+		NetworkView view = view(result.networkId(), result);
+		// a reused example copy (#1260) was not created now: 200 with its Location
+		return result.logged() ? created(result.networkId(), view)
+				: ResponseEntity.ok().location(URI.create("/api/networks/" + result.networkId())).body(view);
 	}
 
 	/** The client a request comes from, for the creation rate limit (#1263). */
