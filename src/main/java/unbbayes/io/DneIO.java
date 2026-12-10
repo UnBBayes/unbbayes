@@ -201,16 +201,27 @@ public class DneIO implements BaseIO {
 		}
 		
 		// strings are ASCII, with the escapes of escapeString(String); UTF-8 only for characters outside Windows-1252
-		PrintStream stream = new PrintStream(new FileOutputStream(output), false, StandardCharsets.UTF_8);
-		try {
-			this.saveNetHeader(stream, net);
-			for (Node node : nodes) {
-				this.saveNodeDeclaration(stream, node, ids);
+		final SingleEntityNetwork toSave = net;
+		final List<Node> toWrite = nodes;
+		final Map<Node, String> toIds = ids;
+		// written next to the target and renamed over it, so an error half way keeps the old file (#1035)
+		AtomicFileWrite.writeOrNotFound(output, new AtomicFileWrite.Writer() {
+			public void write(File temp) throws IOException {
+				PrintStream stream = new PrintStream(new FileOutputStream(temp), false, StandardCharsets.UTF_8);
+				try {
+					saveNetHeader(stream, toSave);
+					for (Node node : toWrite) {
+						saveNodeDeclaration(stream, node, toIds);
+					}
+					stream.println("};");
+				} finally {
+					stream.close();
+				}
+				if (stream.checkError()) {
+					throw new IOException("could not write " + temp);
+				}
 			}
-			stream.println("};");
-		} finally {
-			stream.close();
-		}
+		});
 	}
 	
 	

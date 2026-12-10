@@ -260,21 +260,25 @@ public class XMLBIFIO implements BaseIO{
 	
 	public void save(File output, Graph graph) throws IOException{
 		
-		SingleEntityNetwork net = (SingleEntityNetwork) graph;
+		final SingleEntityNetwork net = (SingleEntityNetwork) graph;
 		
-		FileWriter outputxml = new FileWriter(output);
-
-		// Saving in older version is not supported.
-		// unbbayes.io.xmlbif.version4.XMLBIFIO.saveXML(outputxml, net); 
-		// unbbayes.io.xmlbif.version5.XMLBIFIO.saveXML(outputxml, net);
-		try {
-			unbbayes.io.xmlbif.version6.XMLBIFIO.saveXML(outputxml, net);
-		} catch (JAXBException e) {
-			throw new UBIOException(e);
-		}
-
-		outputxml.flush();
-		outputxml.close();
+		// written next to the target and renamed over it, so an error half way keeps the old file (#1035)
+		AtomicFileWrite.write(output, new AtomicFileWrite.Writer() {
+			public void write(File temp) throws IOException {
+				FileWriter outputxml = new FileWriter(temp);
+				try {
+					// Saving in older version is not supported.
+					// unbbayes.io.xmlbif.version4.XMLBIFIO.saveXML(outputxml, net); 
+					// unbbayes.io.xmlbif.version5.XMLBIFIO.saveXML(outputxml, net);
+					unbbayes.io.xmlbif.version6.XMLBIFIO.saveXML(outputxml, net);
+					outputxml.flush();
+				} catch (JAXBException e) {
+					throw new UBIOException(e);
+				} finally {
+					outputxml.close();
+				}
+			}
+		});
 	}
 	
 	
