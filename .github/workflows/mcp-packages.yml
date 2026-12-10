@@ -11,11 +11,13 @@ on:
       - 'mcp/**'
       - 'tools/release/mcp/**'
       - '.github/workflows/mcp-packages.yml'
+      - 'tools/ci/unzip-any.sh'
   pull_request:
     paths:
       - 'mcp/**'
       - 'tools/release/mcp/**'
       - '.github/workflows/mcp-packages.yml'
+      - 'tools/ci/unzip-any.sh'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -150,6 +152,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools/release/mcp
+            tools/ci
             examples/bn/net
 
       - uses: actions/download-artifact@v8
@@ -161,7 +164,8 @@ jobs:
         run: |
           # relative folders: Git Bash on Windows can't glob in RUNNER_TEMP (D:\a\_temp)
           mkdir bundle
-          unzip -q packages/unbbayes-mcp-*-${{ matrix.platform }}.zip -d bundle
+          # unzip is not on the Windows images; the helper falls back to 7z or jar (#1279)
+          tools/ci/unzip-any.sh packages/unbbayes-mcp-*-${{ matrix.platform }}.zip bundle
           tools/release/mcp/smoke-test.sh bundle/unbbayes-mcp-* --no-system-java
 
       - uses: actions/setup-java@v6
@@ -173,5 +177,5 @@ jobs:
         run: |
           mkdir plain
           zip=$(ls packages/unbbayes-mcp-*.zip | grep -Ev -- '-(linux|macos|windows)-')
-          unzip -q "$zip" -d plain
+          tools/ci/unzip-any.sh "$zip" plain
           tools/release/mcp/smoke-test.sh plain/unbbayes-mcp-*
