@@ -14,8 +14,8 @@ Sem o editor, em código Java (em inglês):
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa a mesma rede *Asia* e a mesma evidência, um
 raio X positivo. Os nomes de menus e botões abaixo são os da interface em português; entre parênteses, os da
-interface em inglês. Os nomes dos algoritmos do plug-in aparecem em inglês em qualquer idioma
-([#534](https://github.com/UnBBayes/unbbayes/issues/534)).
+interface em inglês. Os nomes dos algoritmos do plug-in também seguem o idioma. As capturas de tela ainda mostram
+os nomes em inglês ([#1248](https://github.com/UnBBayes/unbbayes/issues/1248)).
 
 <!-- tutorial-test: unbbayes.docs.MostProbableExplanationPageTest -->
 <!-- The test runs the plug-in's MPE and LPE algorithms on examples/bn/net/asia.net with X = yes, then reads
@@ -56,17 +56,17 @@ câncer, `X` raio X positivo e `D` dispneia, cada um `yes` ou `no`.
 
 1. Na barra de ferramentas da janela da rede, clique em **Opções Globais** (*Global Option*, o ícone de
    engrenagem; passe o mouse sobre os botões para ver os nomes).
-2. Na aba **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Maximum a Posteriori**. Os parâmetros
+2. Na aba **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Máximo a Posteriori**. Os parâmetros
    listam os nós a considerar; deixe todos marcados: uma explicação sobre *todos* os nós é a MPE. (Com alguns
    nós desmarcados, ele encontra os estados mais prováveis só dos nós marcados, o *máximo a posteriori*, MAP.)
 3. Clique em **Confirmar** (*Confirm*).
 
-![O diálogo Opções Globais: Maximum a Posteriori escolhido e a lista dos oito nós, todos marcados](../assets/tutorials/most-probable-explanation-pt/light/02-algorithm.png#only-light)
-![O diálogo Opções Globais: Maximum a Posteriori escolhido e a lista dos oito nós, todos marcados](../assets/tutorials/most-probable-explanation-pt/dark/02-algorithm.png#only-dark)
+![O diálogo Opções Globais: Máximo a Posteriori escolhido e a lista dos oito nós, todos marcados](../assets/tutorials/most-probable-explanation-pt/light/02-algorithm.png#only-light)
+![O diálogo Opções Globais: Máximo a Posteriori escolhido e a lista dos oito nós, todos marcados](../assets/tutorials/most-probable-explanation-pt/dark/02-algorithm.png#only-dark)
 
-Os outros algoritmos do plug-in são **Junction Tree Least PE** (passo 4), **Árvore de Junção (incremental)**
-(do plug-in da árvore de junção incremental) e duas explicações de arcos, **Entropy-based arc explanation** e
-**Bayes factor arc explanation**. Alguns nomes aparecem cortados no diálogo
+Os outros algoritmos do plug-in são **Árvore de Junção - LPE** (passo 4), **Árvore de Junção (incremental)**
+(do plug-in da árvore de junção incremental) e duas explicações de arcos, **Explicação de arco baseada em entropia** e
+**Explicação de arco por fator de Bayes**. Alguns nomes aparecem cortados no diálogo
 ([#532](https://github.com/UnBBayes/unbbayes/issues/532)).
 
 ## 3. Compile, insira a evidência, leia a explicação
@@ -114,11 +114,11 @@ positivo, o câncer de pulmão sozinho é um pouco menos provável que o contrá
 ## 4. A explicação menos provável
 
 1. Clique em **Retornar ao modo de edição** (*Return to edit mode*).
-2. Clique de novo em **Opções Globais**, escolha **Junction Tree Least PE** e clique em **Confirmar**.
+2. Clique de novo em **Opções Globais**, escolha **Árvore de Junção - LPE** e clique em **Confirmar**.
 3. Compile, dê um duplo clique em **yes** sob **X** e clique em **Propagar as evidências**.
 
-![Depois de X = yes com Junction Tree Least PE: a barra de status lista a explicação menos provável](../assets/tutorials/most-probable-explanation-pt/light/04-lpe.png#only-light)
-![Depois de X = yes com Junction Tree Least PE: a barra de status lista a explicação menos provável](../assets/tutorials/most-probable-explanation-pt/dark/04-lpe.png#only-dark)
+![Depois de X = yes com Árvore de Junção - LPE: a barra de status lista a explicação menos provável](../assets/tutorials/most-probable-explanation-pt/light/04-lpe.png#only-light)
+![Depois de X = yes com Árvore de Junção - LPE: a barra de status lista a explicação menos provável](../assets/tutorials/most-probable-explanation-pt/dark/04-lpe.png#only-dark)
 
 A barra de status lista a explicação menos provável, e em cada nó o estado dela é de novo o que está em 100 %
 (os outros números não têm um significado simples aqui):
@@ -147,9 +147,7 @@ acontecer. Ela é mesmo muito improvável:
   pergunta qual de dois leitores usar; mantenha **NET**.
 - [#532](https://github.com/UnBBayes/unbbayes/issues/532): o diálogo **Opções Globais** corta nomes longos de
   algoritmos e lista os algoritmos numa ordem diferente a cada vez.
-- [#534](https://github.com/UnBBayes/unbbayes/issues/534): os nomes e textos do plug-in (*Maximum a
-  Posteriori*, *Select the nodes to consider*, a LPE na barra de status) estão em inglês em qualquer idioma.
-- [#537](https://github.com/UnBBayes/unbbayes/issues/537): *Junction Tree Least PE* também imprime a LPE, com a
+- [#537](https://github.com/UnBBayes/unbbayes/issues/537): *Árvore de Junção - LPE* também imprime a LPE, com a
   data, na saída padrão.
 
 ## Próximos passos
