@@ -96,6 +96,14 @@ export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): P
   return Array.isArray(list) ? (list as ListedNetwork[]) : [];
 }
 
+/** Deletes a network for good (#1261); a network that is already gone counts as deleted. */
+export async function deleteNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, { method: 'DELETE' });
+  if (!response.ok && response.status !== 404) {
+    throw await failure(response);
+  }
+}
+
 /** Reads a .net, .dne or .xml file into a new network. */
 export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
   const form = new FormData();

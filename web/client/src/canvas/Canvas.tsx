@@ -132,7 +132,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
-  const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history } = useNetwork(store);
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -891,7 +891,14 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
               {messages.viewCompact}
             </button>
           </div>
-          {(notice ?? beliefsError) && (
+          {deleted && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.networkDeleted}</span>
+              <a href="/">{messages.backToStart}</a>
+            </div>
+          )}
+          {!deleted && (notice ?? beliefsError) && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />
               <span>{notice ?? beliefsError}</span>

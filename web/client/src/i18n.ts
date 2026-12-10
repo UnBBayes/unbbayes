@@ -360,6 +360,13 @@ export interface Messages {
   networksHeading: string;
   networksEmpty: string;
   networksUnavailable: string;
+  /** The start page's Delete on a network's row (#1261), its confirmation and its failure. */
+  deleteNetwork: string;
+  deleteNetworkConfirm: (name: string) => string;
+  deleteNetworkFailed: string;
+  /** The editor's notice when its network was deleted elsewhere (#1261). */
+  networkDeleted: string;
+  backToStart: string;
   untitled: string;
   editCount: (n: number) => string;
   /** When something last changed, relative to now. */
@@ -779,6 +786,11 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
     networksHeading: 'Networks on this server',
     networksEmpty: 'No networks yet. Start one above, or open an example.',
+    deleteNetwork: 'Delete',
+    deleteNetworkConfirm: (name) => `Delete “${name}” for good? This can't be undone, and anyone editing it is disconnected.`,
+    deleteNetworkFailed: 'The network could not be deleted. Try again.',
+    networkDeleted: 'This network was deleted.',
+    backToStart: 'Back to the start page',
     networksUnavailable: 'The list of networks could not be read.',
     untitled: 'Untitled',
     editCount: (n: number) => (n === 1 ? '1 edit' : `${n} edits`),
@@ -1168,6 +1180,11 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
     networksHeading: 'Redes neste servidor',
     networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    deleteNetwork: 'Excluir',
+    deleteNetworkConfirm: (name) => `Excluir “${name}” para sempre? Não dá para desfazer, e quem a estiver editando é desconectado.`,
+    deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
+    networkDeleted: 'Esta rede foi excluída.',
+    backToStart: 'Voltar à página inicial',
     networksUnavailable: 'Não foi possível ler a lista de redes.',
     untitled: 'Sem título',
     editCount: (n: number) => (n === 1 ? '1 edição' : `${n} edições`),

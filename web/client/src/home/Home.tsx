@@ -12,6 +12,7 @@ import {
   importNetwork,
   importWarnings,
   listNetworks,
+  deleteNetwork,
   type ListedNetwork,
   type ServiceInfo,
 } from '../api';
@@ -251,6 +252,18 @@ type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
+  /** The row whose Delete waits for confirmation, and a failed delete's row. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const remove = (id: string) => {
+    setConfirming(null);
+    deleteNetwork(id, fetcher)
+      .then(() => {
+        setFailed(null);
+        setListing((l) => (l.kind === 'loaded' ? { kind: 'loaded', networks: l.networks.filter((n) => n.id !== id) } : l));
+      })
+      .catch(() => setFailed(id));
+  };
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
@@ -272,7 +285,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
       {listing.kind === 'loaded' && listing.networks.length > 0 && (
         <ul className="home-networks">
           {listing.networks.map((n) => (
-            <li key={n.id}>
+            <li key={n.id} className="home-network">
               <a href={editorUrl(n.id)}>
                 <span className="home-network-name">{n.name || messages.untitled}</span>
                 <span className="home-network-edits">{messages.editCount(n.version)}</span>
@@ -280,6 +293,31 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                   {messages.changedAgo(n.lastChange)}
                 </time>
               </a>
+              {confirming === n.id ? (
+                <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
+                  <span>{messages.deleteNetworkConfirm(n.name || messages.untitled)}</span>
+                  <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>
+                    {messages.deleteNetwork}
+                  </button>
+                  <button type="button" onClick={() => setConfirming(null)}>
+                    {messages.cancel}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="home-network-delete"
+                  aria-label={`${messages.deleteNetwork}: ${n.name || messages.untitled}`}
+                  onClick={() => setConfirming(n.id)}
+                >
+                  {messages.deleteNetwork}
+                </button>
+              )}
+              {failed === n.id && (
+                <p className="home-note" role="alert">
+                  {messages.deleteNetworkFailed}
+                </p>
+              )}
             </li>
           ))}
         </ul>

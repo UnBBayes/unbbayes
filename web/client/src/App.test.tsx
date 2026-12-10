@@ -133,6 +133,37 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: /Untitled/ }).textContent).toContain('1 edit');
   });
 
+  it('deletes a network from its row after asking, and keeps it when the delete fails (#1261)', async () => {
+    const listed = [
+      { id: 'n1', name: 'Doomed', version: 3, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+      { id: 'n2', name: 'Kept', version: 1, created: '2026-12-08T09:00:00Z', lastChange: '2026-12-08T09:00:00Z' },
+    ];
+    let status = 204;
+    const { calls, fetcher } = service(() => new Response(null, { status }), () => Response.json(listed));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete: Kept' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('Delete “Kept” for good?');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls).toHaveLength(0);
+
+    status = 500;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('The network could not be deleted. Try again.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Doomed/ })).toBeTruthy();
+
+    status = 204;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Doomed/ })).toBeNull());
+    expect(screen.getByRole('link', { name: /Kept/ })).toBeTruthy();
+    expect(calls.map((c) => [c.url, c.init?.method])).toEqual([
+      ['/api/networks/n1', 'DELETE'],
+      ['/api/networks/n1', 'DELETE'],
+    ]);
+  });
+
   it('says when there are no networks yet, or the list cannot be read', async () => {
     const empty = service(() => Response.json({}));
     const { unmount } = render(<App messages={messagesFor('en')} fetcher={empty.fetcher} open={vi.fn()} />);

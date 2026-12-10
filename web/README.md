@@ -63,6 +63,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
+    | `DELETE /api/networks/{id}` | delete it for good, with its history: `204`, or `404` if unknown; open editors are closed with code 4410 (#1261). No sign-in yet, so anyone who can reach the server can delete any network |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's

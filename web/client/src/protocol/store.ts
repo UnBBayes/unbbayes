@@ -52,6 +52,9 @@ export interface Rejection {
 
 export type StoreStatus = 'connecting' | 'ready' | 'closed';
 
+/** The close code of a network deleted while open (EditingHandler.DELETED, #1261). */
+export const NETWORK_DELETED = 4410;
+
 /** One edit this tab made and can take back (or put back), and how it left the nodes it touched. */
 interface Step {
   op: Op;
@@ -93,6 +96,8 @@ function defaultId(): string {
 
 export class NetworkStore {
   status: StoreStatus = 'connecting';
+  /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
+  deleted = false;
   /** The network as the server has it; null until the first `state`. */
   confirmed: NetworkDoc | null = null;
   /** This client's ops the server has not answered yet, in the order they were made. */
@@ -325,8 +330,14 @@ export class NetworkStore {
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
     socket.onmessage = (event) => this.receive(event.data);
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (this.socket !== socket || this.status === 'closed') {
+        return;
+      }
+      if (event?.code === NETWORK_DELETED) {
+        // deleted elsewhere: reconnecting would only find no network
+        this.deleted = true;
+        this.close();
         return;
       }
       this.socket = null;
