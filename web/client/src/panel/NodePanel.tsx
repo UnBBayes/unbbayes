@@ -44,6 +44,7 @@ import {
 } from './nodeEdit';
 import { folderOf, folderPaths, inHierarchy, moveTo, parsePath } from '../protocol/hierarchy';
 import { addPhrase, duplicatePhrase, evidenceNodes, explanationDraft, explanationOp, nextEvidenceNode, sameExplanation, type ExplanationDraft } from './explanation';
+import { Tip } from '../shell/Tip';
 
 /** How the table is laid out: the desktop's (states as rows) or one row per parent combination. */
 export type CptLayout = 'desktop' | 'rows';
@@ -292,9 +293,11 @@ function ExplanationSection({ doc, node, messages, onApply }: { doc: NetworkDoc;
                         </option>
                       ))}
                     </select>
-                    <button type="button" className="chip-remove" aria-label={messages.explanationRemovePhrase(phrase.node)} onClick={() => setDraft({ ...draft, phrases: draft.phrases.filter((_, j) => j !== i) })}>
-                      ×
-                    </button>
+                    <Tip label={messages.explanationRemovePhrase(phrase.node)}>
+                      <button type="button" className="chip-remove" aria-label={messages.explanationRemovePhrase(phrase.node)} onClick={() => setDraft({ ...draft, phrases: draft.phrases.filter((_, j) => j !== i) })}>
+                        ×
+                      </button>
+                    </Tip>
                   </div>
                   <textarea rows={2} aria-label={messages.explanationPhraseText(phrase.node)} value={phrase.phrase} onChange={(e) => setPhrase(i, { phrase: e.target.value })} />
                 </li>
@@ -455,9 +458,11 @@ function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node
                 }
               }}
             />
-            <button type="button" className="chip-remove" aria-label={messages.removeState(state.name)} disabled={draft.length <= 2} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>
-              ×
-            </button>
+            <Tip label={messages.removeState(state.name)}>
+              <button type="button" className="chip-remove" aria-label={messages.removeState(state.name)} disabled={draft.length <= 2} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>
+                ×
+              </button>
+            </Tip>
           </li>
         ))}
       </ol>
