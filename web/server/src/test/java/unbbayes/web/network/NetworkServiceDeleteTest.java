@@ -136,6 +136,49 @@ class NetworkServiceDeleteTest {
 	}
 
 	@Test
+	void aRestoreBetweenThePurgesListingAndItsDeleteKeepsTheNetwork() throws Exception {
+		InMemoryOpLog store = new InMemoryOpLog();
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		AtomicLong now = new AtomicLong(1_000_000_000L);
+		NetworkService[] holder = new NetworkService[1];
+		String[] token = new String[1];
+		// the restore lands right after the purge listed the network and before it purges it (#1286)
+		OpLog racing = (OpLog) Proxy.newProxyInstance(OpLog.class.getClassLoader(), new Class<?>[] { OpLog.class },
+				(proxy, method, args) -> {
+					Object answer;
+					try {
+						answer = method.invoke(store, args);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+					if (method.getName().equals("deletedBefore")) {
+						for (Object id : (List<?>) answer) {
+							assertTrue(holder[0].restore((String) id, token[0]));
+						}
+					}
+					return answer;
+				});
+		NetworkService service = service(racing, snapshots, Limits.DEFAULTS);
+		holder[0] = service;
+		service.setClock(now::get);
+		service.setRetention(Duration.ofDays(7));
+		String id = service.create();
+		token[0] = service.issueOwnerToken(id);
+		assertTrue(edit(service, id, "new_network", "{'name': 'N'}").isAccepted());
+		assertTrue(edit(service, id, "add_node", "{'name': 'A', 'states': ['y', 'n']}").isAccepted());
+		long version = service.version(id);
+		assertTrue(service.delete(id, null, token[0]));
+
+		now.addAndGet(Duration.ofDays(8).toMillis());
+		service.purgeExpired(now.get());
+
+		assertTrue(service.exists(id), "restored, so not purged");
+		assertEquals(version, service.version(id));
+		assertTrue(snapshots.latest(id).isPresent(), "its snapshots stay too");
+		assertTrue(edit(service, id, "describe_network", "{}").isAccepted());
+	}
+
+	@Test
 	void anUneditedExampleCopyCannotBeDeletedButAnEditedOneCan() throws Exception {
 		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), Limits.DEFAULTS);
 		byte[] net = "net { }\nnode A { states = (\"y\" \"n\"); }\npotential (A) { data = (0.5 0.5); }\n".getBytes();

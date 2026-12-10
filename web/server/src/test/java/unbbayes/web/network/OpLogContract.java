@@ -280,6 +280,29 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void thePurgeTakesOnlyANetworkStillDeletedBeforeTheCutoff() {
+		String id = newId();
+		log().create(id);
+		log().append(op(id, 1, "ana", "s1"));
+		Instant at = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)), "live: never purged");
+		assertTrue(log().markDeleted(id, at));
+		assertFalse(log().purgeDeletedBefore(id, at), "deleted at the cutoff, not before");
+		// restored after the purge listed it (#1286): the purge leaves it alone
+		assertTrue(log().restore(id));
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)));
+		assertTrue(log().exists(id));
+		assertEquals(1, log().latestVersion(id));
+
+		assertTrue(log().markDeleted(id, at));
+		long count = log().count();
+		assertTrue(log().purgeDeletedBefore(id, at.plusSeconds(1)));
+		assertEquals(count - 1, log().count());
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)), "gone already");
+	}
+
+	@Test
 	void keepsTheOwnerTokensHash() {
 		String id = newId();
 		log().create(id);

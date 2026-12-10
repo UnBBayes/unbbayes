@@ -78,6 +78,27 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean purgeDeletedBefore(String networkId, Instant cutoff) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		// restore and markDeleted change deletedAt under this lock, so the check and the removal
+		// see one state (#1286)
+		synchronized (log) {
+			if (log.deletedAt == null || !log.deletedAt.isBefore(cutoff) || !networks.remove(networkId, log)) {
+				return false;
+			}
+			long size = 0;
+			for (OpRecord record : log.ops) {
+				size += size(record);
+			}
+			stored.addAndGet(-size);
+			return true;
+		}
+	}
+
+	@Override
 	public boolean exists(String networkId) {
 		NetworkLog log = networks.get(networkId);
 		return log != null && log.deletedAt == null;

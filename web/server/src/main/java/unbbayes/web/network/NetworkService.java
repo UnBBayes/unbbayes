@@ -855,23 +855,29 @@ public class NetworkService {
 				}
 			}
 			if (retention.isZero()) {
-				purge(networkId);
+				purge(networkId, Instant.MAX);
 			}
 		}
 		return deleted;
 	}
 
-	/** Removes a deleted network's snapshots and log for good (#1283). */
-	private void purge(String networkId) {
-		snapshots.delete(networkId);
-		oplog.delete(networkId);
+	/**
+	 * Removes a network deleted before {@code cutoff}, its log and snapshots, for good (#1283). The
+	 * log decides atomically whether it is still deleted (#1286): a network restored after the
+	 * purge listed it is kept, and so are its snapshots, which go only after the log.
+	 */
+	private void purge(String networkId, Instant cutoff) {
+		if (oplog.purgeDeletedBefore(networkId, cutoff)) {
+			snapshots.delete(networkId);
+		}
 	}
 
 	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
 	void purgeExpired(long now) {
-		for (String id : oplog.deletedBefore(Instant.ofEpochMilli(now).minus(retention))) {
+		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
+		for (String id : oplog.deletedBefore(cutoff)) {
 			try {
-				purge(id);
+				purge(id, cutoff);
 			} catch (RuntimeException e) {
 				log.warn("network {}: the purge failed; it is tried again later", id, e);
 			}

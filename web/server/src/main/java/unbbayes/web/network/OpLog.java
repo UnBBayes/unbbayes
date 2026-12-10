@@ -81,6 +81,15 @@ public interface OpLog {
 	boolean delete(String networkId);
 
 	/**
+	 * Purges the network as {@link #delete} does, but only if it is still deleted, and was deleted
+	 * before {@code cutoff}, checked in the same step as the purge (#1286). A network restored
+	 * after the purge listed it is then left alone.
+	 *
+	 * @return true if it was purged
+	 */
+	boolean purgeDeletedBefore(String networkId, Instant cutoff);
+
+	/**
 	 * Soft-deletes a network (#1283): from now on {@link #exists} is false, {@link #list} leaves it
 	 * out and {@link #append} refuses it, but its ops stay until {@link #delete} purges it, and
 	 * {@link #restore} brings it back as it was. It still counts in {@link #count}.

@@ -9,7 +9,7 @@ when it starts.
 
 | Property (`unbbayes.web.limits.`) | Default | When it is exceeded |
 |---|---|---|
-| `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks |
+| `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks. A deleted network still counts until the purge removes it, `unbbayes.web.delete.retention` later (7 days by default, #1283) |
 | `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
 | `edits-per-second` / `edit-burst` | 20 / 50 | per client, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs` |
 | `connections-per-client` | 10 | the connection is closed (1008) with the reason |
@@ -20,6 +20,14 @@ when it starts.
 | `open-networks` / `idle-minutes` | 50 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
 
 Errors keep the `{code, message, hint}` body.
+
+**Deleting.** Only whoever holds a network's owner token can delete or restore it. Creating or
+importing the network returns that token once, and the web client keeps it in the browser's
+`localStorage` (#1283). If the token is lost, for example because the browser's site data was
+cleared, the network can't be deleted any more. Only the operator can then delete it, with
+`unbbayes.web.admin-token`. Until then, it keeps counting against `networks` and `storage-bytes`.
+A restore that comes after the purge has listed a network keeps it: the purge checks that the
+network is still deleted in the same step that removes it (#1286).
 
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
 `unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the

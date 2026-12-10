@@ -110,6 +110,29 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean purgeDeletedBefore(String networkId, Instant cutoff) {
+		try {
+			Boolean purged = tx.execute(status -> {
+				// lock the row and check it is still deleted, so a restore that commits first wins (#1286);
+				// one that comes later waits for the lock and then finds no row
+				List<String> still = jdbc.queryForList(
+						"SELECT id FROM network WHERE id = ? AND deleted_at IS NOT NULL AND deleted_at < ? FOR UPDATE",
+						String.class, networkId, OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC));
+				if (still.isEmpty()) {
+					return false;
+				}
+				jdbc.update("DELETE FROM snapshot WHERE network_id = ?", networkId);
+				jdbc.update("DELETE FROM op WHERE network_id = ?", networkId);
+				return jdbc.update("DELETE FROM network WHERE id = ?", networkId) > 0;
+			});
+			cachedAt = Long.MIN_VALUE; // the stored size may have changed
+			return Boolean.TRUE.equals(purged);
+		} catch (DataAccessException | TransactionException e) {
+			throw new OpLogException("cannot purge network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
 	public boolean markDeleted(String networkId, Instant at) {
 		try {
 			return jdbc.update("UPDATE network SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
