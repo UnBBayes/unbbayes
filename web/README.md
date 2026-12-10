@@ -59,6 +59,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
+    | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
     | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |

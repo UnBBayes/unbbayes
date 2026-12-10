@@ -21,6 +21,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.hybridbn.ContinuousNode;
+import unbbayes.prs.undo.NetworkNameEdit;
 
 /**
  * Actions on the network as a whole (issue #486): {@code new_network},
@@ -41,6 +42,7 @@ public final class NetworkActions {
 		ret.add(new OpenNetwork());
 		ret.add(new SaveNetwork());
 		ret.add(new DescribeNetwork());
+		ret.add(new RenameNetwork());
 		return ret;
 	}
 
@@ -76,6 +78,62 @@ public final class NetworkActions {
 			session.replaceNetwork(new ProbabilisticNetwork(name), null);
 			session.refresh();
 			return ok("Started an empty network named " + name + ".", new JSONObject().put("name", name), false);
+		}
+	}
+
+	/** The longest name {@code rename_network} accepts. */
+	static final int MAX_NETWORK_NAME = 100;
+
+	/**
+	 * Trims a network's new name and checks it (#1262): between 1 and {@link #MAX_NETWORK_NAME}
+	 * characters, no control characters. Unlike node names it may hold spaces, accents and
+	 * punctuation, since people read it ("Chest clinic", "Rede de Asia"); every file format
+	 * escapes it.
+	 */
+	static String checkNetworkName(String given) throws ActionException {
+		String name = given == null ? "" : given.trim();
+		if (name.isEmpty()) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS, "the network's name is empty",
+					"Give a name of 1 to " + MAX_NETWORK_NAME + " characters.");
+		}
+		if (name.length() > MAX_NETWORK_NAME) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"the network's name has " + name.length() + " characters; the limit is " + MAX_NETWORK_NAME,
+					"Use a shorter name.");
+		}
+		for (int i = 0; i < name.length(); i++) {
+			if (Character.isISOControl(name.charAt(i))) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"the network's name has a control character", "Use plain text on one line.");
+			}
+		}
+		return name;
+	}
+
+	/** {@code rename_network}: gives the open network a new name (#1262). */
+	static final class RenameNetwork extends AbstractAction {
+		RenameNetwork() {
+			super("rename_network",
+					"Renames the network (its title, and the name of files exported from it). The name may "
+							+ "hold spaces and punctuation: 1 to " + MAX_NETWORK_NAME + " characters, trimmed. "
+							+ "Nodes, tables and evidence are untouched. Undo puts the old name back.",
+					Schema.object().required("name", Schema.string("The network's new name")), false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			String name = checkNetworkName(args.string("name"));
+			String before = net.getName();
+			net.setName(name);
+			NetworkNameEdit edit = NetworkNameEdit.between(net, before,
+					StructureActions.RESOURCES.getString("networkNameEdit"), session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			return ok("Renamed the network " + (before == null ? "" : before + " ") + "to " + name + ".",
+					new JSONObject().put("name", name), edit != null)
+							.withInverse("rename_network", new JSONObject().put("name", before == null ? "" : before));
 		}
 	}
 
