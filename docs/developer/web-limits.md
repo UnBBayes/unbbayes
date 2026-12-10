@@ -22,8 +22,11 @@ when it starts.
 Errors keep the `{code, message, hint}` body.
 
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
-`unbbayes.web.trust-proxy=true` and the first address of `X-Forwarded-For` is used instead. Never set
-it when clients can reach the server directly, since they could then choose their own address.
+`unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the
+proxy appends the address it saw, while everything to its left is text the client sent and could
+forge to get a fresh rate-limit bucket per request. This assumes exactly one trusted proxy in front
+(Cloud Run's front end, or one nginx). Never set it when clients can reach the server directly,
+since they could then choose their own address.
 
 **Compile cost.** Before compiling, the core estimates the junction tree: it marries the parents,
 eliminates the node with the smallest clique first and adds up the cells of the cliques

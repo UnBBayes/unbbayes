@@ -183,7 +183,8 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 | `open-networks` / `idle-minutes` | 50 / 30 | transparente: a rede menos usada é descarregada e recarregada do registro no próximo uso |
 
 "Cliente" é o endereço remoto da conexão; atrás de um proxy, defina `unbbayes.web.trust-proxy=true` para
-usar o `X-Forwarded-For`. O servidor só escuta em `127.0.0.1` e se recusa a iniciar em outro endereço sem
+usar o último endereço do `X-Forwarded-For` (o que o proxy acrescentou; os anteriores vêm do cliente e
+podem ser forjados). Isso supõe um único proxy confiável na frente. O servidor só escuta em `127.0.0.1` e se recusa a iniciar em outro endereço sem
 `unbbayes.web.allow-remote=true` (a imagem Docker já define isso, e o `compose.yaml` publica a porta só em
 `127.0.0.1`). Detalhes em inglês: `docs/developer/web-limits.md`.
 
