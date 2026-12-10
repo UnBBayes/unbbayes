@@ -57,4 +57,13 @@ public interface OpLog {
 
 	/** The networks, the most recently changed first, at most {@code limit} of them. */
 	List<Entry> list(int limit);
+
+	/** How many networks exist (#1263: the cap on networks). */
+	long count();
+
+	/**
+	 * About how many bytes the logged ops take: the text of their arguments and results (#1263: the
+	 * cap on storage). A database may answer from a short-lived cache.
+	 */
+	long storedBytes();
 }

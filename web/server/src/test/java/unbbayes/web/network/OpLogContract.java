@@ -206,4 +206,24 @@ public abstract class OpLogContract {
 		assertEquals(1, log().list(1).size());
 		assertEquals(List.of(), log().list(0));
 	}
+
+	@Test
+	void countsTheNetworks() {
+		long before = log().count();
+		log().create(newId());
+		log().create(newId());
+		assertEquals(before + 2, log().count());
+	}
+
+	@Test
+	void storedBytesGrowWithEveryOp() {
+		String id = newId();
+		log().create(id);
+		long before = log().storedBytes();
+		OpRecord first = op(id, 1, "ana", "c1");
+		log().append(first);
+		long grown = log().storedBytes() - before;
+		// a database may answer from a short-lived cache: either the new size, or the old one
+		assertTrue(grown == 0 || grown == first.args().length() + first.result().length(), "grew by " + grown);
+	}
 }

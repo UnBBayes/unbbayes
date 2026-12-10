@@ -27,6 +27,8 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
+	/** The characters of every logged op's args and result (#1263). */
+	private final java.util.concurrent.atomic.AtomicLong stored = new java.util.concurrent.atomic.AtomicLong();
 
 	private static String key(String author, String clientOpId) {
 		return author + '\u0000' + clientOpId;
@@ -37,6 +39,21 @@ public class InMemoryOpLog implements OpLog {
 		if (networks.putIfAbsent(networkId, new NetworkLog()) != null) {
 			throw new OpLogException("network " + networkId + " exists already");
 		}
+	}
+
+	/** The characters an op takes: its arguments and its result. */
+	static long size(OpRecord record) {
+		return (record.args() == null ? 0 : record.args().length()) + (record.result() == null ? 0 : record.result().length());
+	}
+
+	@Override
+	public long count() {
+		return networks.size();
+	}
+
+	@Override
+	public long storedBytes() {
+		return stored.get();
 	}
 
 	@Override
@@ -63,6 +80,7 @@ public class InMemoryOpLog implements OpLog {
 			}
 			log.ops.add(record);
 			log.byClientOp.put(key, record);
+			stored.addAndGet(size(record));
 		}
 	}
 

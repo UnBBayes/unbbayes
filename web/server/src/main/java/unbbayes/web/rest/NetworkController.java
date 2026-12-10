@@ -39,6 +39,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import unbbayes.actions.ActionException;
+import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -265,6 +266,9 @@ public class NetworkController {
 		}
 		if (e instanceof ActionException action) {
 			return ApiException.of(action.getCode(), action.getMessage(), action.getHint());
+		}
+		if (e instanceof LimitExceededException limit) {
+			return ApiException.of(limit.getCode(), limit.getMessage(), limit.getHint());
 		}
 		if (e instanceof RejectedExecutionException) {
 			return ApiException.of(ErrorCodes.BUSY, "the network is busy", "Try again in a moment.");

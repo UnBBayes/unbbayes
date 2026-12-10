@@ -60,6 +60,39 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	/** How long a size read from the database is reused, in milliseconds (the sum scans the table). */
+	private static final long SIZE_CACHE_MILLIS = 5_000;
+	private volatile long cachedBytes;
+	private volatile long cachedAt = Long.MIN_VALUE;
+
+	@Override
+	public long count() {
+		try {
+			Long n = jdbc.queryForObject("SELECT count(*) FROM network", Long.class);
+			return n == null ? 0 : n;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot count the networks", e);
+		}
+	}
+
+	@Override
+	public long storedBytes() {
+		long now = System.currentTimeMillis();
+		if (now - cachedAt < SIZE_CACHE_MILLIS) {
+			return cachedBytes;
+		}
+		try {
+			Long n = jdbc.queryForObject(
+					"SELECT coalesce(sum(coalesce(octet_length(args), 0) + coalesce(octet_length(result), 0)), 0) FROM op",
+					Long.class);
+			cachedBytes = n == null ? 0 : n;
+			cachedAt = now;
+			return cachedBytes;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot measure the op log", e);
+		}
+	}
+
 	@Override
 	public boolean exists(String networkId) {
 		try {

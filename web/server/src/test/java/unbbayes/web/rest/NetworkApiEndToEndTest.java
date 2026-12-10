@@ -26,7 +26,8 @@ import unbbayes.web.network.OpResult;
  * The REST API (#747) on the real network service and the in-memory op log: import Asia, query it,
  * edit it, read it at an earlier version, export it, import the export, and reload it from the log.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "unbbayes.web.limits.create-per-minute=1000")
 class NetworkApiEndToEndTest {
 
 	/** Asia's P(L = yes) with no evidence: 0.5 * 0.1 + 0.5 * 0.01. */

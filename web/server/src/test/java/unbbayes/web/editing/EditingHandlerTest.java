@@ -29,7 +29,8 @@ import unbbayes.web.network.Op;
 /** The WebSocket editing protocol with real clients (#755). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		// a long send limit: a stuck client must be cut off by its queue size, not by a timeout
-		properties = { "unbbayes.web.beliefs-debounce-ms=20", "unbbayes.web.ws-send-time-limit-ms=120000" })
+		properties = { "unbbayes.web.beliefs-debounce-ms=20", "unbbayes.web.ws-send-time-limit-ms=120000",
+				"unbbayes.web.limits.edits-per-second=100000", "unbbayes.web.limits.edit-burst=100000" })
 class EditingHandlerTest {
 
 	@Autowired

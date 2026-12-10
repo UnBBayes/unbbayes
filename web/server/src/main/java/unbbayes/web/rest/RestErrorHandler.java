@@ -28,6 +28,12 @@ public class RestErrorHandler {
 	@ExceptionHandler({ MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
 			MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class })
 	public ResponseEntity<ApiError> badRequest(Exception e) {
+		// a body with no Content-Length that grew past the limit (LimitsFilter, #1263)
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof MaxUploadSizeExceededException tooLarge) {
+				return tooLarge(tooLarge);
+			}
+		}
 		return ResponseEntity.badRequest()
 				.body(new ApiError(ActionException.INVALID_ARGUMENTS, e.getMessage(), null));
 	}
