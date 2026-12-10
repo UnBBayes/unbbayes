@@ -343,6 +343,8 @@ export interface Messages {
   working: string;
   unsupportedFile: (name: string) => string;
   fileTooLarge: string;
+  /** A 429 from creating or importing too fast (#1263), with the seconds to wait when known. */
+  creatingTooFast: (seconds: number | null) => string;
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
   openNetwork: string;
@@ -765,6 +767,8 @@ const messages: Record<Locale, Messages> = {
     working: 'Working…',
     unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Too many networks started from here in the last minute. Try again ${seconds ? `in ${seconds} s` : 'in a moment'}.`,
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
     openNetwork: 'Open the network',
@@ -1160,6 +1164,8 @@ const messages: Record<Locale, Messages> = {
     working: 'Processando…',
     unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Muitas redes iniciadas daqui no último minuto. Tente de novo ${seconds ? `em ${seconds} s` : 'daqui a pouco'}.`,
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
     openNetwork: 'Abrir a rede',

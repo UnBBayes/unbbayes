@@ -116,6 +116,14 @@ describe('Home', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe('O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.'),
     );
+
+    // creating too fast (#1263): the wait the service gives, in the user's language
+    answer = Response.json({ code: 'rate_limited', message: 'too many networks', hint: 'Try again in 6 s.' },
+      { status: 429, headers: { 'Retry-After': '6' } });
+    choose(new File(['net {}'], 'c.net'), 'Abrir um arquivo…');
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('Muitas redes iniciadas daqui no último minuto. Tente de novo em 6 s.'),
+    );
   });
 
   it('lists the networks on the server, each a link to its editor', async () => {
