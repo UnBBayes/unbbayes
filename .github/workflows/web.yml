@@ -161,9 +161,6 @@ jobs:
   # The image as Cloud Run runs it (#1266): the postgres profile configured only by environment
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
