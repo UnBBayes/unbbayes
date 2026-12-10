@@ -10,7 +10,10 @@ spec:
   template:
     metadata:
       annotations:
-        # one server, so two instances never edit the same network apart; scale to zero for the free tier
+        # maxScale 1 is REQUIRED FOR CORRECTNESS, not a cost setting: each network's edits are ordered
+        # by one in-memory executor in one server process. Two instances would each load the same
+        # network and append conflicting ops to its log. Never raise it without a shared lock first.
+        # minScale 0 scales to zero for the free tier.
         autoscaling.knative.dev/maxScale: "1"
         autoscaling.knative.dev/minScale: "0"
         run.googleapis.com/sessionAffinity: "true"

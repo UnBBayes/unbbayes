@@ -1,4 +1,4 @@
-# Hospedar a versão web no Google Cloud Run e no Neon
+# Hospedar a versão web: Google Cloud Run e Neon
 
 A versão web roda como um contêiner no **Google Cloud Run**, com as redes num banco PostgreSQL
 gratuito do **Neon**. Com pouco tráfego não custa nada. Ainda não há login: leia antes os
