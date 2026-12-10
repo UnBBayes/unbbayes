@@ -119,5 +119,13 @@ janela, e suas evidências continuam como estavam.
 
 ![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
 
+## Limites conhecidos
+
+- O assistente trabalha na rede que está aberta e não abre uma segunda rede enquanto houver uma
+  aberta. Para montar uma rede nova, abra uma antes com **Arquivo > Novo... > BN** (*File >
+  New... > BN*) (ou o link **Nova rede** do painel). Se você pedir para "começar do zero", ele
+  pode editar a rede aberta; cada mudança pode ser desfeita no seu cartão
+  ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+
 Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
 Mais detalhes na [página em inglês](../user-guide/assistant.md).
