@@ -680,6 +680,56 @@ describe('Canvas', () => {
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
   });
 
+  describe('back to New network and Open a file (#1256)', () => {
+    const created = () => new Response(JSON.stringify({ id: 'n9', version: 1, summary: null, data: {} }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+
+    it('links the logo to the start page and puts New network and Open a file in a File menu and in the palette', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const brand = screen.getByRole('link', { name: /start page/i });
+      expect(brand.getAttribute('href')).toBe(location.pathname);
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'network' } });
+      expect(screen.getByRole('option', { name: /^New network/ })).toBeTruthy();
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'open a file' } });
+      expect(screen.getByRole('option', { name: /^Open a file/ })).toBeTruthy();
+    });
+
+    it('creates a network from the palette and goes to it', async () => {
+      const fetcher = vi.fn(async () => created());
+      const go = vi.fn();
+      render(<Canvas store={store} messages={messagesFor('en')} start={{ fetcher: fetcher as unknown as typeof fetch, go }} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'new network' } });
+      fireEvent.click(screen.getByRole('option', { name: /^New network/ }));
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      expect(fetcher).toHaveBeenCalledWith('/api/networks', expect.objectContaining({ method: 'POST' }));
+    });
+
+    it('opens a chosen or dropped file as a new network, and refuses a file of another kind with a notice', async () => {
+      const fetcher = vi.fn(async () => created());
+      const go = vi.fn();
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} start={{ fetcher: fetcher as unknown as typeof fetch, go }} />);
+      join();
+      // chosen
+      const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(picker, { target: { files: [new File(['<BIF/>'], 'asia.xml')] } });
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      expect(fetcher).toHaveBeenCalledWith('/api/networks/import', expect.objectContaining({ method: 'POST' }));
+      // dropped
+      go.mockClear();
+      const editor = container.querySelector('.editor')!;
+      fireEvent.drop(editor, { dataTransfer: { files: [new File(['x'], 'sprinkler.net')], types: ['Files'] } });
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      // another kind of file
+      go.mockClear();
+      fireEvent.drop(editor, { dataTransfer: { files: [new File(['x'], 'notes.txt')], types: ['Files'] } });
+      await screen.findByText('notes.txt is not a .net, .net.gz, .dne or .xml file.');
+      expect(go).not.toHaveBeenCalled();
+    });
+  });
+
   describe('command palette and shortcuts (#905)', () => {
     it('opens with Ctrl+K, finds a node and asks for its evidence impact', async () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);

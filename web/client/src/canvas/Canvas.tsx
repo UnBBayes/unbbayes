@@ -21,7 +21,8 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
-import { exportUrl } from '../api';
+import { IMPORT_EXTENSIONS, exportUrl, homeUrl } from '../api';
+import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
@@ -103,6 +104,8 @@ export interface CanvasProps {
   fitView?: boolean;
   /** For tests: how the Auto layout button computes positions (default: ELK in a worker). */
   layouter?: Layouter;
+  /** For tests: how New network and Open a file reach the service and the next page (#1256). */
+  start?: Partial<StartDeps>;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -132,13 +135,26 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
+function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // New network and Open a file… (#1256): the way back to the start of things from inside a network
+  const filePicker = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
+  const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, ...start }), [start]);
+  const newNetwork = useCallback(() => {
+    void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
+  }, [messages, startDeps]);
+  const openFileAsNew = useCallback(
+    (file: File) => {
+      void startFromFile(file, messages, startDeps).then((problem) => problem && setNotice(problem));
+    },
+    [messages, startDeps],
+  );
   /** A node just renamed from the panel: select it under its new name once it shows. */
   const renamed = useRef<string | null>(null);
   /** Nodes just pasted (#909): select them once they show. */
@@ -717,6 +733,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         list.push({ id, label, node: null, shortcut, run });
       }
     };
+    add('new-network', messages.newNetwork, newNetwork);
+    add('open-file', messages.openFile, () => filePicker.current?.click());
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
     for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
       add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
@@ -758,15 +776,58 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
+  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
-    <div className={`editor${tool !== 'select' ? ' placing' : ''}`}>
+    <div
+      className={`editor${tool !== 'select' ? ' placing' : ''}${dropping ? ' dropping' : ''}`}
+      data-drop-label={messages.dropToOpen}
+      onDragOver={(event) => {
+        // only a file: dragging a node or text keeps its own behaviour
+        if (hasFiles(event.dataTransfer?.types)) {
+          event.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) {
+          setDropping(false);
+        }
+      }}
+      onDrop={(event) => {
+        setDropping(false);
+        const file = event.dataTransfer?.files?.[0];
+        if (file) {
+          event.preventDefault();
+          openFileAsNew(file);
+        }
+      }}
+    >
+      <input
+        ref={filePicker}
+        type="file"
+        hidden
+        accept={IMPORT_EXTENSIONS.join(',')}
+        aria-label={messages.openFile}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // so that choosing the same file again fires a change
+          event.target.value = '';
+          if (file) {
+            openFileAsNew(file);
+          }
+        }}
+      />
       <TopBar
         messages={messages}
+        homeHref={homeUrl()}
+        fileItems={[
+          { label: messages.newNetwork, onSelect: newNetwork },
+          { label: messages.openFile, onSelect: () => filePicker.current?.click() },
+        ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
         exportHint={messages.exportHint}

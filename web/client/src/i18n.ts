@@ -380,6 +380,9 @@ export interface Messages {
   zoomOut: string;
   fitView: string;
   exportMenu: string;
+  fileMenu: string;
+  backToStart: string;
+  dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
@@ -797,6 +800,9 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Zoom out',
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
+    fileMenu: 'File',
+    backToStart: 'UnBBayes start page: new network, open a file, examples',
+    dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
@@ -1186,6 +1192,9 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Afastar',
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
+    fileMenu: 'Arquivo',
+    backToStart: 'Página inicial do UnBBayes: nova rede, abrir um arquivo, exemplos',
+    dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,

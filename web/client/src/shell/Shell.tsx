@@ -20,15 +20,44 @@ export interface TopBarProps {
   exportHint?: string;
   /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
   onShortcuts?: () => void;
+  /** Where the logo and name lead (the start page, #1256); without it they are not a link. */
+  homeHref?: string;
+  /** The File menu's items (New network, Open a file…, #1256); no menu without any. */
+  fileItems?: { label: string; onSelect: () => void }[];
 }
 
-export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts }: TopBarProps) {
+export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts, homeHref, fileItems }: TopBarProps) {
   return (
     <header className="ub-topbar">
-      <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+      {homeHref ? (
+        <a className="ub-brand" href={homeHref} aria-label={messages.backToStart} title={messages.backToStart}>
+          <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+          <span className="ub-brand-name">{messages.title}</span>
+        </a>
+      ) : (
+        <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+      )}
       <h1 className="ub-title">{title}</h1>
       <div className="ub-spacer" />
       {actions}
+      {fileItems && fileItems.length > 0 && (
+        <Menu.Root>
+          <Menu.Trigger className="ub-button">
+            <Icon name="folder-open" />
+            {messages.fileMenu}
+            <span className="ub-caret" aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              {fileItems.map((item) => (
+                <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.onSelect}>
+                  {item.label}
+                </Menu.Item>
+              ))}
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
       {exports && exports.length > 0 && (
         <Menu.Root>
           <Menu.Trigger className="ub-button" title={exportHint}>
