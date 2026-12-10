@@ -1,0 +1,71 @@
+# Known plug-in descriptor drifts (issue #332), one per line, as printed by
+# unbbayes.tools.PluginDescriptorCheck: "<kind> <path of plugin.xml>".
+# The check fails on a drift that is not listed here, and on a listed drift that is gone, so the list
+# only shrinks. Fix a drift by correcting the plugin.xml (or the pom), then delete its line.
+# Kinds: version (own plug-in version is not the pom's), jar (library names another jar version),
+# duplicate (same plug-in id twice), stale (copy of a plug-in at another version than the original;
+# copies of the core plug-in are exempt: they are pinned stand-ins, see #475).
+duplicate modules/unbbayes.datamining/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml
+duplicate modules/unbbayes.datamining/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml
+stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.datamining/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml
+stale modules/unbbayes.datamining/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.datamining/plugins/unbbayes.learning/plugin.xml
+stale modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.learning/plugin.xml
+stale modules/unbbayes.learning/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.metaphor.afin/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.metaphor/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.oobn.resources.ja/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.oobn.resources.ja/plugins/unbbayes.prs.msbn/plugin.xml
+stale modules/unbbayes.oobn.resources.ja/plugins/unbbayes.prs.oobn/plugin.xml
+stale modules/unbbayes.plugins.examples.helloworld/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.pomc/generationOfPOPlugin/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.pomc/generationOfPOPlugin/plugins/unbbayes.umpst/plugin.xml
+stale modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.bn.inference.extension.NoisyMax/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml
+stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.sampling.GibbsSampling/plugin.xml
+stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml
+stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.prs.mebn.ssbn.noisymax/plugins/unbbayes.prs.bn.inference.extension.NoisyMax/plugin.xml
+stale modules/unbbayes.prs.mebn.ssbn.ssmsbn/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.prs.mebn.ssbn.ssmsbn/plugins/unbbayes.prs.msbn/plugin.xml
+stale modules/unbbayes.prs.medg/plugins/unbbayes.prs.mebn/plugin.xml
+stale modules/unbbayes.prs.mln/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.msbn/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.oobn/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.prm.ru/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.prs.prm/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.sample.helloworld/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.simulation.likelihoodweighting.inference/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.simulation.montecarlo.sampling/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.io.NetIO/plugin.xml
+stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml
+stale modules/unbbayesplugin.hmlp/plugins/unbbayes.prs.mebn/plugin.xml
+version modules/unbbayes.datamining/plugins/unbbayes.datamining/plugin.xml
+version modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml
+version modules/unbbayes.io.xmlbif.version7/plugins/unbbayes.io.XMLBIFIO/plugin.xml
+version modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.learning.incrementalLearning/plugin.xml
+version modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml
+version modules/unbbayes.metaphor.afin/plugins/unbbayes.metaphor.afin/plugin.xml
+version modules/unbbayes.metaphor/plugins/unbbayes.metaphor/plugin.xml
+version modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml
+version modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml
+version modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugin.xml
+version modules/unbbayes.prs.mebn.ontology.prowl2.textmode/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode/plugin.xml
+version modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugin.xml
+version modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml
+version modules/unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml
+version modules/unbbayes.prs.mln/plugins/unbbayes.prs.mln/plugin.xml
+version modules/unbbayes.prs.msbn/plugins/unbbayes.prs.msbn/plugin.xml
+version modules/unbbayes.prs.prm.ru/plugins/unbbayes.prs.prm.ru/plugin.xml
+version modules/unbbayes.prs.sbn/plugin/plugins/unbbayes.prs.sbn/plugin.xml
+version modules/unbbayes.simulation.montecarlo.sampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml

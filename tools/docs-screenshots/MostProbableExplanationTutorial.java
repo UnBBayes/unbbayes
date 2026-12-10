@@ -25,11 +25,18 @@ import unbbayes.gui.UnBBayesFrame;
  */
 public final class MostProbableExplanationTutorial {
 
-	/** The radio button of the MPE algorithm; the plug-in names its algorithms in English only. */
-	static final String MPE = "Maximum a Posteriori";
+	/** The plug-in's own text bundle (#534); it is on the class path once the plug-in is loaded. */
+	private static final String PLUGIN_BUNDLE = "unbbayes.prs.bn.inference.extension.resources.LPEResources";
 
-	/** The radio button of the LPE algorithm. */
-	static final String LPE = "Junction Tree Least PE";
+	/** The radio button of the MPE algorithm, named in the language UnBBayes runs in. */
+	static String mpe() {
+		return pluginText("mapAlgorithmName");
+	}
+
+	/** The radio button of the LPE algorithm, named in the language UnBBayes runs in. */
+	static String lpe() {
+		return pluginText("lpeAlgorithmName");
+	}
 
 	private MostProbableExplanationTutorial() {
 	}
@@ -51,7 +58,7 @@ public final class MostProbableExplanationTutorial {
 		NetworkWindow window = waitForNetworkWindow(frame);
 
 		// 2. The Global Option button: choose Maximum a Posteriori
-		chooseAlgorithm(frame, window, MPE, out, "02-algorithm.png");
+		chooseAlgorithm(frame, window, mpe(), out, "02-algorithm.png");
 
 		// 3. Compile, then X = yes and Propagate evidence
 		Shots.onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
@@ -62,7 +69,7 @@ public final class MostProbableExplanationTutorial {
 		// 4. Back to edit mode, choose Junction Tree Least PE, compile, X = yes again
 		Shots.onEdt(() -> window.getNetWindowCompilation().getEditMode().doClick());
 		Shots.settle();
-		chooseAlgorithm(frame, window, LPE, null, null);
+		chooseAlgorithm(frame, window, lpe(), null, null);
 		Shots.onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
 		Shots.settle();
 		xrayPositive(window);
@@ -94,6 +101,14 @@ public final class MostProbableExplanationTutorial {
 		}
 		Dialogs.click(options, text("confirmLabel"));
 		Shots.settle();
+	}
+
+	/**
+	 * @param key a key of the LPE plug-in's resources
+	 * @return its text in the language UnBBayes runs in
+	 */
+	private static String pluginText(String key) {
+		return unbbayes.util.ResourceController.newInstance().getBundle(PLUGIN_BUNDLE).getString(key);
 	}
 
 	/**

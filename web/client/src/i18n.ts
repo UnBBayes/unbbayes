@@ -88,6 +88,14 @@ export interface Messages {
   /** Influence diagrams (#908). */
   utilityTableHeading: string;
   decisionNoTable: string;
+  distributionHeading: string;
+  distributionReadOnly: string;
+  distributionFormula: (continuousParents: string[]) => string;
+  distributionGiven: (given: string) => string;
+  distributionNoParents: string;
+  distributionMean: string;
+  distributionVariance: string;
+  distributionConstant: (parent: string) => string;
   utilityDefault: string;
   utilityHeading: string;
   utilityCellLabel: (row: number) => string;
@@ -335,6 +343,8 @@ export interface Messages {
   working: string;
   unsupportedFile: (name: string) => string;
   fileTooLarge: string;
+  /** A 429 from creating or importing too fast (#1263), with the seconds to wait when known. */
+  creatingTooFast: (seconds: number | null) => string;
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
   openNetwork: string;
@@ -372,6 +382,12 @@ export interface Messages {
   zoomOut: string;
   fitView: string;
   exportMenu: string;
+  fileMenu: string;
+  renameNetwork: string;
+  renameNetworkHint: string;
+  networkNameLabel: string;
+  backToStart: string;
+  dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
@@ -449,7 +465,7 @@ const messages: Record<Locale, Messages> = {
     nameLabel: 'Name',
     saveDetails: 'Save',
     descriptionLabel: 'Description',
-    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node' })[type] ?? type,
+    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node', continuous: 'Continuous node' })[type] ?? type,
     stateMoveHint: 'Drag, or press Alt with an arrow key, to move this state.',
     revert: 'Revert',
     reorderKeepsTables: 'The new order keeps every probability with its state, in this table and in the children\'s.',
@@ -487,6 +503,14 @@ const messages: Record<Locale, Messages> = {
     tableHeading: 'Probability table',
     utilityTableHeading: 'Utility table',
     decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    distributionHeading: 'Distribution',
+    distributionReadOnly: 'This node is continuous. The web editor shows it but cannot change it yet; edit it in the desktop app.',
+    distributionFormula: (parents: string[]) => (parents.length === 0 ? '~ N(mean, variance)' : `~ ${parents.map((p, i) => `k${i + 1} * ${p}`).join(' + ')} + N(mean, variance)`),
+    distributionGiven: (given: string) => `Given ${given}`,
+    distributionNoParents: 'Always',
+    distributionMean: 'Mean',
+    distributionVariance: 'Variance',
+    distributionConstant: (parent: string) => `Multiplier of ${parent}`,
     utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
     utilityHeading: 'Utility',
     utilityCellLabel: (row: number) => `Utility, row ${row}`,
@@ -743,6 +767,8 @@ const messages: Record<Locale, Messages> = {
     working: 'Working…',
     unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Too many networks started from here in the last minute. Try again ${seconds ? `in ${seconds} s` : 'in a moment'}.`,
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
     openNetwork: 'Open the network',
@@ -781,6 +807,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Zoom out',
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
+    fileMenu: 'File',
+    renameNetwork: 'Rename network',
+    renameNetworkHint: 'Click to rename (F2). Enter keeps the name, Esc cancels.',
+    networkNameLabel: 'Network name',
+    backToStart: 'UnBBayes start page: new network, open a file, examples',
+    dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
@@ -830,7 +862,7 @@ const messages: Record<Locale, Messages> = {
     nameLabel: 'Nome',
     saveDetails: 'Salvar',
     descriptionLabel: 'Descrição',
-    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade' })[type] ?? type,
+    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade', continuous: 'Nó contínuo' })[type] ?? type,
     stateMoveHint: 'Arraste, ou pressione Alt com uma seta, para mover este estado.',
     revert: 'Reverter',
     reorderKeepsTables: 'A nova ordem mantém cada probabilidade com o seu estado, nesta tabela e nas dos filhos.',
@@ -868,6 +900,14 @@ const messages: Record<Locale, Messages> = {
     tableHeading: 'Tabela de probabilidades',
     utilityTableHeading: 'Tabela de utilidades',
     decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    distributionHeading: 'Distribuição',
+    distributionReadOnly: 'Este nó é contínuo. O editor web o mostra, mas ainda não o altera; edite-o no aplicativo desktop.',
+    distributionFormula: (parents: string[]) => (parents.length === 0 ? '~ N(média, variância)' : `~ ${parents.map((p, i) => `k${i + 1} * ${p}`).join(' + ')} + N(média, variância)`),
+    distributionGiven: (given: string) => `Dado ${given}`,
+    distributionNoParents: 'Sempre',
+    distributionMean: 'Média',
+    distributionVariance: 'Variância',
+    distributionConstant: (parent: string) => `Multiplicador de ${parent}`,
     utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
     utilityHeading: 'Utilidade',
     utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
@@ -1124,6 +1164,8 @@ const messages: Record<Locale, Messages> = {
     working: 'Processando…',
     unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Muitas redes iniciadas daqui no último minuto. Tente de novo ${seconds ? `em ${seconds} s` : 'daqui a pouco'}.`,
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
     openNetwork: 'Abrir a rede',
@@ -1162,6 +1204,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Afastar',
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
+    fileMenu: 'Arquivo',
+    renameNetwork: 'Renomear a rede',
+    renameNetworkHint: 'Clique para renomear (F2). Enter mantém o nome, Esc cancela.',
+    networkNameLabel: 'Nome da rede',
+    backToStart: 'Página inicial do UnBBayes: nova rede, abrir um arquivo, exemplos',
+    dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,

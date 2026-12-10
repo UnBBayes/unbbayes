@@ -137,6 +137,7 @@ nav:
           - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
@@ -205,7 +206,9 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
+      - MCP demo, medical base rates: developer/mcp-demo-medical.md
       - Releasing the web editor: developer/web-release.md
+      - Safety limits of the web server: developer/web-limits.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md

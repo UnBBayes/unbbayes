@@ -44,17 +44,30 @@ public interface OpLog {
 
 	/**
 	 * A network as a list shows it (#904): when it was created, its latest version and when that
-	 * was logged, and its first op, which names it.
+	 * was logged, and the op that gave it its name now: its latest {@value #RENAME} if it was
+	 * renamed (#1262), else its first op (new_network or an import).
 	 *
 	 * @param networkId  the network
 	 * @param created    when it was created
 	 * @param version    its latest version; 0 while empty
 	 * @param lastChange when its latest op was logged; {@code created} while empty
-	 * @param first      its first op; null while empty
+	 * @param named      the op that named it; null while empty
 	 */
-	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord first) {
+	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named) {
 	}
+
+	/** The action that renames a network (#1262); a list takes the name from the latest one. */
+	String RENAME = "rename_network";
 
 	/** The networks, the most recently changed first, at most {@code limit} of them. */
 	List<Entry> list(int limit);
+
+	/** How many networks exist (#1263: the cap on networks). */
+	long count();
+
+	/**
+	 * About how many bytes the logged ops take: the text of their arguments and results (#1263: the
+	 * cap on storage). A database may answer from a short-lived cache.
+	 */
+	long storedBytes();
 }

@@ -11,6 +11,7 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.util.extension.bn.inference.NoisyMaxTexts;
 import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
@@ -40,7 +41,7 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 		Node tableOwner = getProbabilityFunctionOwner();
 		if (tableOwner.getStatesSize() < 2 || tableOwner.getParentNodes().size() < 2) {
 			// do not render panel if we cannot use noisy-max at all
-			ret.add(new JLabel("This version requires at least 2 parents and 2 states for ICI distribution."),
+			ret.add(new JLabel(NoisyMaxTexts.get("iciRequirement")),
 					BorderLayout.CENTER);
 		} else if (tableOwner instanceof ProbabilisticNode) {
 			// build the noisy min/max/xor table GUI by using a factory
@@ -50,10 +51,8 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 			ret.add(table.getTopComponent(), BorderLayout.CENTER);
 			ret.setSize(table.getTable().getWidth(), table.getTable().getHeight() + 70);
 			ret.setPreferredSize(new Dimension(table.getTable().getWidth(), table.getTable().getHeight() + 70));
-			ret.setBorder(new TitledBorder(
-					"Select a distribution and provide its parameters. Pressing \"Confirm\" will overwrite the original conditional probability table."));
-			ret.setToolTipText(
-					"Parents' null states are assumed to be their 1st states, and node's last state will be automatically set to 1-previous values.");
+			ret.setBorder(new TitledBorder(NoisyMaxTexts.get("iciPanelBorder")));
+			ret.setToolTipText(NoisyMaxTexts.get("iciPanelToolTip"));
 		}
 		return ret;
 	}

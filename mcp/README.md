@@ -19,7 +19,8 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
 `describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
 `remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
 `query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
-`set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`.
+`set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`,
+`rename_network`.
 
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734) and `open_network` return the network's id as

@@ -134,6 +134,15 @@ describe('inverseOf', () => {
     expect(inverseOf(garden, { action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } })).toEqual({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } });
   });
 
+  it('takes a rename of the network back to the name it had (#1262)', () => {
+    expect(inverseOf(garden, { action: 'rename_network', args: { name: 'Jardim' } })).toEqual({
+      action: 'rename_network',
+      args: { name: garden.name },
+    });
+    // a network that has no name yet has nothing to go back to
+    expect(inverseOf({ ...garden, name: null }, { action: 'rename_network', args: { name: 'Jardim' } })).toBeNull();
+  });
+
   it('takes back a colour, to the default when there was none (#964)', () => {
     expect(inverseOf(garden, { action: 'set_node_color', args: { name: 'Rain', color: '#336699' } })).toEqual({
       action: 'set_node_color',

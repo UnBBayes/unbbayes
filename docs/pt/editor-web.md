@@ -161,3 +161,30 @@ Os nós de que um resultado trata ficam destacados no canvas.
 O plano da primeira versão, e o que ainda falta em relação ao desktop, está na
 [issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Aprendizagem a partir de dados e os
 plug-ins (MEBN, OOBN, MSBN, PRM e outros) só existem no programa de desktop.
+
+## Limites de segurança
+
+Não há login. Rode no seu próprio computador, ou em uma rede privada em que você confie: quem alcança o
+servidor pode ler, alterar e apagar todas as redes. Por isso o servidor também se protege contra um
+cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
+`application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
+(`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.
+
+| Propriedade | Padrão | Ao exceder |
+|---|---|---|
+| `networks` | 200 | criar ou importar é recusado (`507`, `network_limit`): apague redes |
+| `create-per-minute` | 10 | por cliente: `429` com `Retry-After` |
+| `edits-per-second` / `edit-burst` | 20 / 50 | por cliente, no WebSocket: resposta `busy` com `retryAfterMs` |
+| `connections-per-client` | 10 | a conexão é fechada com o motivo |
+| `ops-per-network` | 20 000 | a edição é recusada (`op_limit`): exporte e importe como nova rede |
+| `storage-bytes` | 1 GB | criar e editar são recusados (`storage_limit`) |
+| `body-bytes` | 1 MB | `413`; o envio de arquivo continua em 5 MB |
+| `compile-cells` | 10 milhões | a compilação é recusada antes de alocar, nomeando a maior clique |
+| `open-networks` / `idle-minutes` | 50 / 30 | transparente: a rede menos usada é descarregada e recarregada do registro no próximo uso |
+
+"Cliente" é o endereço remoto da conexão; atrás de um proxy, defina `unbbayes.web.trust-proxy=true` para
+usar o último endereço do `X-Forwarded-For` (o que o proxy acrescentou; os anteriores vêm do cliente e
+podem ser forjados). Isso supõe um único proxy confiável na frente. O servidor só escuta em `127.0.0.1` e se recusa a iniciar em outro endereço sem
+`unbbayes.web.allow-remote=true` (a imagem Docker já define isso, e o `compose.yaml` publica a porta só em
+`127.0.0.1`). Detalhes em inglês: `docs/developer/web-limits.md`.
+

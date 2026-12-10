@@ -22,12 +22,22 @@ public class RestErrorHandler {
 
 	@ExceptionHandler(ApiException.class)
 	public ResponseEntity<ApiError> api(ApiException e) {
-		return ResponseEntity.status(e.getStatus()).body(e.getError());
+		ResponseEntity.BodyBuilder answer = ResponseEntity.status(e.getStatus());
+		if (e.getRetryAfterSeconds() > 0) {
+			answer.header("Retry-After", Long.toString(e.getRetryAfterSeconds()));
+		}
+		return answer.body(e.getError());
 	}
 
 	@ExceptionHandler({ MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
 			MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class })
 	public ResponseEntity<ApiError> badRequest(Exception e) {
+		// a body with no Content-Length that grew past the limit (LimitsFilter, #1263)
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof MaxUploadSizeExceededException tooLarge) {
+				return tooLarge(tooLarge);
+			}
+		}
 		return ResponseEntity.badRequest()
 				.body(new ApiError(ActionException.INVALID_ARGUMENTS, e.getMessage(), null));
 	}

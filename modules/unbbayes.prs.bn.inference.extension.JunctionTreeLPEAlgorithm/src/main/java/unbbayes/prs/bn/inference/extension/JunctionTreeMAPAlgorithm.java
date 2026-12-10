@@ -373,7 +373,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	@Override
 	public String getDescription() {
-		return "Most Probable Explanation with Junction Tree";
+		return LPEText.get("mapAlgorithmDescription");
 	}
 
 	/* (non-Javadoc)
@@ -381,7 +381,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	@Override
 	public String getName() {
-		return "Maximum a Posteriori";
+		return LPEText.get("mapAlgorithmName");
 	}
 
 

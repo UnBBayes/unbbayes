@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   IMPORT_EXTENSIONS,
   ServiceError,
+  explainServiceError,
   createNetwork,
   editorUrl,
   fetchInfo,
@@ -43,10 +44,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
 
   const explain = (error: unknown): string => {
     if (error instanceof ServiceError) {
-      if (error.status === 413) {
-        return messages.fileTooLarge;
-      }
-      return messages.serviceRefused(error.message, error.hint);
+      return explainServiceError(error, messages);
     }
     return messages.unreachable;
   };

@@ -24,6 +24,7 @@ public class ActionResources extends ListResourceBundle {
 		{"explanationEdit", "Node Explanation"},
 		{"hierarchyEdit", "Hierarchy"},
 		{"nodeColorEdit", "Node Color"},
+		{"networkNameEdit", "Network Name"},
 		{"setTableEdit", "Edit Table"},
 		{"batchEdit", "Assistant"},
 		{"createNetworkEdit", "Create Network"},

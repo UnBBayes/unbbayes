@@ -2,8 +2,14 @@
 # Runs only when web/, the core it is built against, or this file changes.
 name: Web
 
+# Every PR that touches these paths runs here, from a fork or from a branch of this repository
+# (#1278). The pull_request event compares the whole PR with its base, so a PR whose last push
+# touched only docs still gets the Web checks; push runs only on main, where the PR has merged.
+# workflow_dispatch lets a reviewer start it by hand on any branch.
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'web/**'
       - 'examples/bn/**'
@@ -28,10 +34,6 @@ concurrency:
 
 jobs:
   server:
-    # A PR from a branch of this repository is already built by its push event, as in build.yml.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,11 +41,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: server
 
       # web/server depends on the core by its Maven coordinates (D12), so install it first
       - name: Install the core
@@ -61,11 +62,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: server
+          complete: ${{ job.status == 'success' }}
+
   client:
-    # Same rule as the server job: a same-repository PR is built by its push event.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -92,11 +96,7 @@ jobs:
         working-directory: web/client
 
   e2e:
-    # The editor in a real browser against the service's jar (#959). Same rule as the other jobs:
-    # a same-repository PR is built by its push event.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # The editor in a real browser against the service's jar (#959).
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -104,11 +104,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: e2e
 
       - uses: actions/setup-node@v6
         with:
@@ -145,3 +144,10 @@ jobs:
             web/client/test-results
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: e2e
+          complete: ${{ job.status == 'success' }}

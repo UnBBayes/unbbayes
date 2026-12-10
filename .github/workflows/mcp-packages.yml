@@ -42,16 +42,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: mcp
 
       - name: Build the server
         run: |
+          set -o pipefail   # so a failing mvn is not hidden by the tail below
           mvn -B -q -DskipTests install
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          # tail -n 1: after a retried download the shim has passed on the failed attempt's output too
+          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
           mvn -B -q -f mcp/pom.xml -DskipTests -Dunbbayes.version="$core" package
 
       - name: Zip (needs Java 17+)
@@ -114,6 +115,13 @@ jobs:
             target/mcp-release/*.mcpb
           if-no-files-found: error
           retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: mcp
+          complete: ${{ job.status == 'success' }}
 
   # Each platform's zip unpacked and started on that platform, without a system Java; and the
   # plain zip with Java from setup-java (the .cmd launcher on Windows).

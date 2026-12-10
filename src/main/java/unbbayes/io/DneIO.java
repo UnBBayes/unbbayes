@@ -85,6 +85,12 @@ public class DneIO implements BaseIO {
 
 	private boolean isToUseAbsurdState = false;
 
+	/**
+	 * True only while the top-level loop of a load reads the next declaration: the end of the file is
+	 * normal there, and an error anywhere else (#1034).
+	 */
+	private boolean endOfFileExpected = false;
+
 	private boolean isToAppendLevelsToState = false;
 	
 	/** The nodes that got the "absurd" state while loading (see {@link #isToUseAbsurdState()}) */
@@ -195,20 +201,52 @@ public class DneIO implements BaseIO {
 		}
 		
 		// strings are ASCII, with the escapes of escapeString(String); UTF-8 only for characters outside Windows-1252
-		PrintStream stream = new PrintStream(new FileOutputStream(output), false, StandardCharsets.UTF_8);
-		try {
-			this.saveNetHeader(stream, net);
-			for (Node node : nodes) {
-				this.saveNodeDeclaration(stream, node, ids);
+		final SingleEntityNetwork toSave = net;
+		final List<Node> toWrite = nodes;
+		final Map<Node, String> toIds = ids;
+		// written next to the target and renamed over it, so an error half way keeps the old file (#1035)
+		AtomicFileWrite.writeOrNotFound(output, new AtomicFileWrite.Writer() {
+			public void write(File temp) throws IOException {
+				PrintStream stream = new PrintStream(new FileOutputStream(temp), false, StandardCharsets.UTF_8);
+				try {
+					saveNetHeader(stream, toSave);
+					for (Node node : toWrite) {
+						saveNodeDeclaration(stream, node, toIds);
+					}
+					stream.println("};");
+				} finally {
+					stream.close();
+				}
+				if (stream.checkError()) {
+					throw new IOException("could not write " + temp);
+				}
 			}
-			stream.println("};");
-		} finally {
-			stream.close();
-		}
+		});
 	}
 	
 	
+	/**
+	 * Loads the file into the network. A damaged file is reported as a {@link LoadException}, never as
+	 * an unchecked exception (a missing token, a number that is not one, an index past the end) and
+	 * never as a hang (issue #1034).
+	 * @param input : file to be read
+	 * @param net : network to fill
+	 * @param networkBuilder : builder of the network elements
+	 * @throws LoadException if the file is truncated, damaged or not a DNE file
+	 * @throws IOException if the file cannot be read
+	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
+				throws IOException, LoadException {
+		try {
+			this.endOfFileExpected = false;
+			loadDeclarations(input, net, networkBuilder);
+		} catch (RuntimeException e) {
+			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		}
+	}
+
+	/** The loading proper: see {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)}. */
+	private void loadDeclarations(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
 		this.nodesWithAbsurdState.clear();
@@ -236,7 +274,7 @@ public class DneIO implements BaseIO {
 //		}
 
 		// start treating body
-		while (getNext(st) != StreamTokenizer.TT_EOF) {
+		while (getNextDeclaration(st) != StreamTokenizer.TT_EOF) {
 			
 			if (st.ttype == '"') {
 				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
@@ -377,7 +415,28 @@ public class DneIO implements BaseIO {
 		} while ((st.ttype != StreamTokenizer.TT_WORD)
 				&& (st.ttype != '"')
 				&& (st.ttype != StreamTokenizer.TT_EOF));
+		if (st.ttype == StreamTokenizer.TT_EOF && !this.endOfFileExpected) {
+			// the file ends inside a declaration; without this, loops that wait for a ';' or a '}' would
+			// read TT_EOF forever (#1034)
+			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+					+ ": unexpected end of file");
+		}
 		return st.ttype;
+	}
+
+	/**
+	 * Reads the token that starts the next declaration; the end of the file is normal here.
+	 * @param st : tokenizer to parse the input
+	 * @return the token at {@link StreamTokenizer#ttype}, possibly {@link StreamTokenizer#TT_EOF}
+	 * @throws IOException
+	 */
+	private int getNextDeclaration(StreamTokenizer st) throws IOException {
+		this.endOfFileExpected = true;
+		try {
+			return getNext(st);
+		} finally {
+			this.endOfFileExpected = false;
+		}
 	}
 
 

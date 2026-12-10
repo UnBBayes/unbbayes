@@ -27,6 +27,8 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
+	/** The characters of every logged op's args and result (#1263). */
+	private final java.util.concurrent.atomic.AtomicLong stored = new java.util.concurrent.atomic.AtomicLong();
 
 	private static String key(String author, String clientOpId) {
 		return author + '\u0000' + clientOpId;
@@ -37,6 +39,21 @@ public class InMemoryOpLog implements OpLog {
 		if (networks.putIfAbsent(networkId, new NetworkLog()) != null) {
 			throw new OpLogException("network " + networkId + " exists already");
 		}
+	}
+
+	/** The characters an op takes: its arguments and its result. */
+	static long size(OpRecord record) {
+		return (record.args() == null ? 0 : record.args().length()) + (record.result() == null ? 0 : record.result().length());
+	}
+
+	@Override
+	public long count() {
+		return networks.size();
+	}
+
+	@Override
+	public long storedBytes() {
+		return stored.get();
 	}
 
 	@Override
@@ -63,6 +80,7 @@ public class InMemoryOpLog implements OpLog {
 			}
 			log.ops.add(record);
 			log.byClientOp.put(key, record);
+			stored.addAndGet(size(record));
 		}
 	}
 
@@ -100,6 +118,16 @@ public class InMemoryOpLog implements OpLog {
 		}
 	}
 
+	/** The latest rename of these ops, else the first op; null when there are none (#1262). */
+	private static OpRecord named(List<OpRecord> ops) {
+		for (int i = ops.size() - 1; i > 0; i--) {
+			if (RENAME.equals(ops.get(i).action())) {
+				return ops.get(i);
+			}
+		}
+		return ops.isEmpty() ? null : ops.get(0);
+	}
+
 	@Override
 	public List<Entry> list(int limit) {
 		List<Entry> entries = new ArrayList<>();
@@ -107,7 +135,7 @@ public class InMemoryOpLog implements OpLog {
 			synchronized (log) {
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						log.ops.isEmpty() ? null : log.ops.get(0)));
+						named(log.ops)));
 			}
 		});
 		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));

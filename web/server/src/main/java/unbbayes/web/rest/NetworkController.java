@@ -24,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,7 +39,9 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.actions.ActionException;
+import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -80,9 +83,11 @@ public class NetworkController {
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Create an empty network", description = "Starts a new, empty network and returns it.")
 	@ApiResponse(responseCode = "201", description = "Created; Location is the network's URL")
-	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request) {
+	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request,
+			HttpServletRequest http) {
 		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
-		String id = call(networks::create);
+		String client = clientOf(http);
+		String id = call(() -> networks.create(client));
 		run(id, null, "new_network", new JSONObject().put("name", name), false);
 		return created(id, run(id, null, "describe_network", new JSONObject(), true));
 	}
@@ -96,15 +101,22 @@ public class NetworkController {
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
-			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file) throws IOException {
+			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file,
+			HttpServletRequest http) throws IOException {
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "the file has no name",
 					"Send a file named *.net or *.xml.");
 		}
 		byte[] content = file.getBytes();
-		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content)));
+		String client = clientOf(http);
+		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client)));
 		return created(result.networkId(), view(result.networkId(), result));
+	}
+
+	/** The client a request comes from, for the creation rate limit (#1263). */
+	private String clientOf(HttpServletRequest http) {
+		return networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
 	}
 
 	/** The most networks one list returns. */
@@ -135,6 +147,20 @@ public class NetworkController {
 			@Parameter(description = "An earlier version to read; the current one when omitted")
 			@RequestParam(required = false) Long version) {
 		return run(id, version, "describe_network", new JSONObject(), true);
+	}
+
+	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Rename a network",
+			description = "Runs rename_network as an edit: it is logged and versioned, can be undone, and reaches the "
+					+ "editors that have the network open. The name is trimmed and has 1 to 100 characters.")
+	@ApiResponse(responseCode = "200", description = "The renamed network, as describe_network gives it")
+	@ApiResponse(responseCode = "400", description = "The name is empty or too long (code invalid_arguments)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request) {
+		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), false);
+		return run(id, null, "describe_network", new JSONObject(), true);
 	}
 
 	@PostMapping(path = "/{id}/query", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -265,6 +291,10 @@ public class NetworkController {
 		}
 		if (e instanceof ActionException action) {
 			return ApiException.of(action.getCode(), action.getMessage(), action.getHint());
+		}
+		if (e instanceof LimitExceededException limit) {
+			return ApiException.of(limit.getCode(), limit.getMessage(), limit.getHint())
+					.retryAfter((limit.getRetryAfterMs() + 999) / 1000);
 		}
 		if (e instanceof RejectedExecutionException) {
 			return ApiException.of(ErrorCodes.BUSY, "the network is busy", "Try again in a moment.");

@@ -10,7 +10,11 @@ reads a versions file and updates, for every artifact it lists:
 * every ``<dependency>`` and ``<parent>`` on that artifact in any ``pom.xml``;
 * every ``<artifactId>-<old version>.jar`` path in a ``plugin.xml``;
 * for the core (artifact ``unbbayes``) also ``src/main/resources/application.properties``
-  and the ``version`` attribute of ``plugins/unbbayes.core/plugin.xml``.
+  and the ``version`` attribute of ``plugins/unbbayes.core/plugin.xml``;
+* for a module, the ``version`` attribute (numeric part only) of its own plug-in's
+  ``plugin.xml``: the descriptor in the module whose code library is the module's jar
+  (``<artifactId>-<old>.jar``). The plug-in check (``PluginDescriptorCheck``, #332) expects
+  that version to be the pom's version without ``-SNAPSHOT``, so the tool and the check agree.
 
 Vendored Maven repositories (``mvn_lib``, ``lib/repository``) are left alone.
 
@@ -120,15 +124,31 @@ def update_pom(text, versions):
     return text, found
 
 
-def update_plugin_xml(text, versions, old_versions, core_version=None, is_core=False):
+#: the root element's ``version`` attribute (the plug-in's own version, not an ``<import>``'s)
+_PLUGIN_VERSION = re.compile(r'(<plugin\s[^>]*?\bversion=")[^"]*(")')
+
+
+def update_plugin_xml(text, versions, old_versions, core_version=None, is_core=False,
+                      own_artifact=None):
     """Return the ``plugin.xml`` text with jar paths (and the core's version) updated.
 
     ``old_versions`` maps each artifact to the versions the poms had, so that only
     ``<artifactId>-<old>.jar`` paths of a version this repository built are renamed.
+    ``own_artifact`` is the artifactId of the module the descriptor is in: when the
+    descriptor's code library is that module's jar (it is the module's own plug-in, not a
+    development copy of another plug-in), the descriptor's ``version`` becomes the numeric
+    part of the module's new version, as the plug-in check expects (#332).
     """
+    own_renamed = False
     for artifact, new in versions.items():
         for old in old_versions.get(artifact, ()):
-            text = text.replace(f'path="{artifact}-{old}.jar"', f'path="{artifact}-{new}.jar"')
+            renamed = text.replace(f'path="{artifact}-{old}.jar"', f'path="{artifact}-{new}.jar"')
+            if renamed != text and artifact == own_artifact and artifact != CORE:
+                own_renamed = True
+            text = renamed
+    if own_renamed:
+        numeric = re.match(r"\d+(\.\d+)*", versions[own_artifact]).group(0)
+        text = _PLUGIN_VERSION.sub(lambda m: m.group(1) + numeric + m.group(2), text, count=1)
     if is_core and core_version:
         numeric = re.match(r"\d+(\.\d+)*", core_version).group(0)
         text = re.sub(r'(<plugin\s+id="unbbayes\.util\.extension\.core"\s+version=")[^"]*"',
@@ -156,6 +176,17 @@ def _project(text):
     version = _VERSION.search(masked)
     return (artifact and artifact.group(1),
             version.group(2) if version else parent_version)
+
+
+def _own_artifact(root, xml):
+    """Return the artifactId of the nearest pom above a ``plugin.xml`` (its module), or None."""
+    for folder in xml.parents:
+        pom = folder / "pom.xml"
+        if pom.is_file():
+            return _project(_read(pom))[0]
+        if folder == root:
+            break
+    return None
 
 
 def mismatches(root):
@@ -205,7 +236,8 @@ def apply(root, versions, check=False, out=sys.stdout):
         # only the core's own manifest: the copies in modules/*/plugins/unbbayes.core
         # are development stand-ins, each pinned to the core version it was written for
         new = update_plugin_xml(text, versions, old_versions, core_version,
-                                is_core=xml == root / "plugins/unbbayes.core/plugin.xml")
+                                is_core=xml == root / "plugins/unbbayes.core/plugin.xml",
+                                own_artifact=_own_artifact(root, xml))
         if new != text:
             changed.append(xml)
             if not check:

@@ -25,9 +25,20 @@ What's new:
 
 Before and after pictures: https://unbbayes.github.io/news/2026-12-new-editor/
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
-Documentation: https://unbbayes.github.io/unbbayes/
 
-Bug reports and ideas are welcome as GitHub issues: https://github.com/UnBBayes/unbbayes/issues
+Known limits, and what to do about each: https://unbbayes.github.io/unbbayes/user-guide/#known-limits
+
+Where to go next:
+
+- Tutorials: one task each, start to finish; a test repeats the verified ones on every build.
+  https://unbbayes.github.io/unbbayes/tutorials/
+- User guide: every menu, panel and setting, and where to look when something surprises you.
+  https://unbbayes.github.io/unbbayes/user-guide/
+- What's new: every feature, fix and plug-in since {{previous}}.
+  https://unbbayes.github.io/unbbayes/project/whats-new/
+- Release page: the download, its SHA-256 checksums, and the full release notes.
+  https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+- Issues: report a problem or an idea. https://github.com/UnBBayes/unbbayes/issues
 
 Rommel Carvalho
 

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='US-ASCII'?>
 <mstns:BIF VERSION="0" xmlns:mstns="http://localhost/xml/model.xsd">
   <mstns:HEADER>
-    <mstns:NAME>New BN</mstns:NAME>
+    <mstns:NAME>Sprinkler</mstns:NAME>
     <mstns:VERSION>1</mstns:VERSION>
     <mstns:CREATOR>UnBBayes</mstns:CREATOR>
   </mstns:HEADER>
@@ -21,8 +21,8 @@
         <mstns:STATENAME>Yes</mstns:STATENAME>
         <mstns:STATENAME>No</mstns:STATENAME>
       </mstns:VAR>
-      <mstns:VAR YPOS="131" XPOS="233" TYPE="discrete" NAME="Springler">
-        <mstns:LABEL>Springler</mstns:LABEL>
+      <mstns:VAR YPOS="131" XPOS="233" TYPE="discrete" NAME="Sprinkler">
+        <mstns:LABEL>Sprinkler</mstns:LABEL>
         <mstns:STATENAME>Yes</mstns:STATENAME>
         <mstns:STATENAME>No</mstns:STATENAME>
       </mstns:VAR>
@@ -38,9 +38,9 @@
       </mstns:VAR>
     </mstns:VARIABLES>
     <mstns:STRUCTURE>
-      <mstns:ARC CHILD="Springler" PARENT="Cloudy"/>
+      <mstns:ARC CHILD="Sprinkler" PARENT="Cloudy"/>
       <mstns:ARC CHILD="Rain" PARENT="Cloudy"/>
-      <mstns:ARC CHILD="Wet" PARENT="Springler"/>
+      <mstns:ARC CHILD="Wet" PARENT="Sprinkler"/>
       <mstns:ARC CHILD="Wet" PARENT="Rain"/>
     </mstns:STRUCTURE>
     <mstns:POTENTIAL>
@@ -53,7 +53,7 @@
         </mstns:DPIS>
       </mstns:POT>
       <mstns:POT>
-        <mstns:PRIVATE NAME="Springler"/>
+        <mstns:PRIVATE NAME="Sprinkler"/>
         <mstns:CONDSET>
           <mstns:CONDLEM NAME="Cloudy"/>
         </mstns:CONDSET>
@@ -79,7 +79,7 @@
       <mstns:POT>
         <mstns:PRIVATE NAME="Wet"/>
         <mstns:CONDSET>
-          <mstns:CONDLEM NAME="Springler"/>
+          <mstns:CONDLEM NAME="Sprinkler"/>
           <mstns:CONDLEM NAME="Rain"/>
         </mstns:CONDSET>
         <mstns:DPIS>
