@@ -144,6 +144,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [notice, setNotice] = useState<string | null>(null);
   // New network and Open a file… (#1256): the way back to the start of things from inside a network
   const filePicker = useRef<HTMLInputElement>(null);
+  // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
+  const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
   const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, ...start }), [start]);
   const newNetwork = useCallback(() => {
@@ -452,6 +454,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         }
         return;
       }
+      if (event.key === 'F2' && !mod && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        if (status !== 'closed') {
+          setRenaming(true);
+        }
+        return;
+      }
       if (event.key === '?' && !mod) {
         event.preventDefault();
         setShortcuts(true);
@@ -479,7 +488,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
+  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status]);
 
   const selected = nodes.filter((n) => n.selected);
   /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
@@ -733,6 +742,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         list.push({ id, label, node: null, shortcut, run });
       }
     };
+    add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', editing);
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
@@ -824,6 +834,9 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       <TopBar
         messages={messages}
         homeHref={homeUrl()}
+        renaming={renaming}
+        onRenaming={setRenaming}
+        onRename={doc && status !== 'closed' ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
         fileItems={[
           { label: messages.newNetwork, onSelect: newNetwork },
           { label: messages.openFile, onSelect: () => filePicker.current?.click() },
