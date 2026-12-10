@@ -37,11 +37,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      # Java, the tools/ci/mvn retry wrapper (Maven Central 429s, #1243) and the Maven cache,
+      # shared with mcp-packages.yml through the same scope
+      - uses: ./.github/actions/maven-setup
         with:
-          distribution: temurin
           java-version: '21'
-          cache: maven
+          scope: mcp
 
       # The server depends on the core as an installed artifact, at the version given by
       # -Dunbbayes.version (as in mcp/README.md and mcp-packages.yml).
@@ -51,7 +52,9 @@ jobs:
       # Unit tests (surefire) and the end-to-end tests that start the jar (failsafe).
       - name: Test the MCP server
         run: |
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          set -o pipefail   # so a failing mvn is not hidden by the tail below
+          # tail -n 1: after a retried download the wrapper has passed on the failed attempt's output too
+          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
           mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
 
       - name: Upload test reports
@@ -64,3 +67,11 @@ jobs:
             mcp/target/failsafe-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Last step: on main, keep the downloads for the next run, even after a test failure (#1245)
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: mcp
+          complete: ${{ job.status == 'success' }}
