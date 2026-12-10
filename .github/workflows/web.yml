@@ -8,6 +8,7 @@ on:
       - 'web/**'
       - 'examples/bn/**'
       - 'src/main/**'
+      - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
   pull_request:
@@ -15,6 +16,7 @@ on:
       - 'web/**'
       - 'examples/bn/**'
       - 'src/main/**'
+      - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
 
@@ -47,6 +49,10 @@ jobs:
       # web/server depends on the core by its Maven coordinates (D12), so install it first
       - name: Install the core
         run: mvn -B -q -DskipTests install
+
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
 
       - name: Test the server
         run: mvn -B test -f web/server/pom.xml
@@ -123,6 +129,10 @@ jobs:
 
       - name: Install the core
         run: mvn -B -q -DskipTests install
+
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
 
       # -Pclient builds the editor into the jar, as people get it
       - name: Build the service with the editor

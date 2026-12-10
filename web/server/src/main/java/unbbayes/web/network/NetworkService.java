@@ -90,7 +90,7 @@ public class NetworkService {
 	 * of anyone, while the design (D4) undoes the author's own latest op, with inverse
 	 * actions (#613).
 	 */
-	static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+	public static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
 
 	/**
 	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its

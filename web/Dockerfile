@@ -14,6 +14,10 @@ COPY lib lib
 COPY src src
 RUN mvn -B -q -DskipTests install
 
+# the server depends on the MCP module's artifact (#851); installed after the core, before web/
+COPY mcp mcp
+RUN mvn -B -q -DskipTests install -f mcp/pom.xml
+
 # the home page's examples (#904) are bundled from examples/bn
 COPY examples/bn examples/bn
 COPY web web
