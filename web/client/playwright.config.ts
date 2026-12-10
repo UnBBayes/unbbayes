@@ -35,7 +35,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 860 } } }],
   webServer: {
-    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1`,
+    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000`,
     url: `http://127.0.0.1:${port}/actuator/health`,
     timeout: 120_000,
     reuseExistingServer: false,
