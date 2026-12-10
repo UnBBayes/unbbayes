@@ -28,6 +28,7 @@ pages must keep naming the release people can download, so a version bump alone 
 python3 tools/release/announce/render.py           # write the rendered files in this repo
 python3 tools/release/announce/render.py --site "$SITE"   # and the home-site post ($SITE: your checkout of UnBBayes/unbbayes.github.io)
 python3 tools/release/announce/render.py --check   # exit 1 if one is out of date
+python3 tools/release/announce/render.py --links   # list every link in the rendered pages, numbered
 python3 -m unittest discover tools/release/announce
 ```
 
@@ -64,8 +65,20 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
       has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
       and the date in `templates/news-home.md`, render again, and merge that PR with this release.
-- [ ] **Links.** The release notes link to the home-site post and the what's-new pages, which exist only
-      after both PRs are merged and both sites are deployed.
+- [ ] **"Where to go next" and known limits.** Every announcement (`announcement-en.md`, `announcement-pt.md`)
+      ends with a "Where to go next" list, one line per link saying what it is good for (tutorials, user
+      guide, what's new, release page, issues), and a line linking the user guide's
+      [Known limits](https://unbbayes.github.io/unbbayes/user-guide/#known-limits) (Rommel's rule, from the
+      Assistant alpha 1 post, #1025). `test_render.py` fails if either is missing. Before publishing, bring
+      the Known limits section of `docs/user-guide/index.md` up to date with this release's known issues,
+      and check that each line's claim still matches the page it links.
+- [ ] **Links checked: n of n.** Run `render.py --links` (add `--site "$SITE"` for the home-site post). It
+      prints each http(s) link in the rendered pages once, numbered. Open every one and confirm it loads
+      and says what the text around it promises. Then add a comment on the release candidate's issue:
+      "links checked: n of n", plus the number and the fix of each one that failed. Relative links in the
+      docs are checked by `mkdocs build --strict` in CI. Some links (the home-site post, the what's-new
+      pages, the release tag) exist only after both PRs are merged, both sites are deployed and the
+      release is published. Check those again after publishing, and update the count.
 
 ## Screenshots
 

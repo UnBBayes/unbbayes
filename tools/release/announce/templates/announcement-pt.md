@@ -25,12 +25,21 @@ Novidades:
   testados, em inglês, com páginas em português.
 
 Imagens de antes e depois (em inglês): https://unbbayes.github.io/news/2026-12-new-editor/
-Todas as mudanças: https://unbbayes.github.io/unbbayes/pt/novidades/
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
-Documentação: https://unbbayes.github.io/unbbayes/pt/
 
-Erros e sugestões são bem-vindos como issues no GitHub, em português ou em inglês:
-https://github.com/UnBBayes/unbbayes/issues
+Limites conhecidos, e o que fazer em cada caso (em inglês): https://unbbayes.github.io/unbbayes/user-guide/#known-limits
+
+Para onde ir agora:
+
+- Tutoriais: uma tarefa cada, do começo ao fim; um teste repete os verificados a cada build. A lista
+  (em inglês) aponta a versão em português de cada um. https://unbbayes.github.io/unbbayes/tutorials/
+- Guia do usuário (em inglês): cada menu, painel e configuração, e onde olhar quando algo surpreender.
+  https://unbbayes.github.io/unbbayes/user-guide/
+- Novidades: cada recurso, correção e plug-in desde a {{previous}}.
+  https://unbbayes.github.io/unbbayes/pt/novidades/
+- Página da versão: o download, os checksums SHA-256 e as notas completas da versão.
+  https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+- Issues: relate um problema ou uma ideia, em português ou em inglês. https://github.com/UnBBayes/unbbayes/issues
 
 Rommel Carvalho
 

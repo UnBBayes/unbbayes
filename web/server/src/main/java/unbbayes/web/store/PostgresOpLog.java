@@ -60,22 +60,6 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
-	@Override
-	public boolean delete(String networkId) {
-		try {
-			Boolean deleted = tx.execute(status -> {
-				// snapshots and ops refer to the network: delete them first, in the same transaction
-				jdbc.update("DELETE FROM snapshot WHERE network_id = ?", networkId);
-				jdbc.update("DELETE FROM op WHERE network_id = ?", networkId);
-				return jdbc.update("DELETE FROM network WHERE id = ?", networkId) > 0;
-			});
-			cachedAt = Long.MIN_VALUE; // the stored size changed
-			return Boolean.TRUE.equals(deleted);
-		} catch (DataAccessException | TransactionException e) {
-			throw new OpLogException("cannot delete network " + networkId + ": " + e.getMessage(), e);
-		}
-	}
-
 	/** How long a size read from the database is reused, in milliseconds (the sum scans the table). */
 	private static final long SIZE_CACHE_MILLIS = 5_000;
 	private volatile long cachedBytes;
@@ -106,6 +90,22 @@ public class PostgresOpLog implements OpLog {
 			return cachedBytes;
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot measure the op log", e);
+		}
+	}
+
+	@Override
+	public boolean delete(String networkId) {
+		try {
+			Boolean deleted = tx.execute(status -> {
+				// snapshots and ops refer to the network: delete them first, in the same transaction
+				jdbc.update("DELETE FROM snapshot WHERE network_id = ?", networkId);
+				jdbc.update("DELETE FROM op WHERE network_id = ?", networkId);
+				return jdbc.update("DELETE FROM network WHERE id = ?", networkId) > 0;
+			});
+			cachedAt = Long.MIN_VALUE; // the stored size changed
+			return Boolean.TRUE.equals(deleted);
+		} catch (DataAccessException | TransactionException e) {
+			throw new OpLogException("cannot delete network " + networkId + ": " + e.getMessage(), e);
 		}
 	}
 

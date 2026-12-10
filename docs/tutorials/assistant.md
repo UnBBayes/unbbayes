@@ -65,7 +65,8 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
 ## 4. Build a network with it
 
 1. Start an empty network with the first toolbar button, or close the others: with no
-   network open, the assistant starts one.
+   network open, the assistant starts one. If a network is already open, the assistant builds
+   in it; it doesn't open a second one.
 2. Ask: *Build a network about rain, a sprinkler and wet grass, and teach me as you go.*
 
 The assistant adds the nodes, then the arrows, explaining each step and how you would do it by
