@@ -70,7 +70,6 @@ jobs:
           complete: ${{ job.status == 'success' }}
 
   client:
-    # Same rule as the server job: a same-repository PR is built by its push event.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -97,8 +96,7 @@ jobs:
         working-directory: web/client
 
   e2e:
-    # The editor in a real browser against the service's jar (#959). Same rule as the other jobs:
-    # a same-repository PR is built by its push event.
+    # The editor in a real browser against the service's jar (#959).
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
