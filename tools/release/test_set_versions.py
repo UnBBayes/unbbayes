@@ -92,7 +92,8 @@ class SetVersionsTest(unittest.TestCase):
         xml = self.read("modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml")
         self.assertIn('path="unbbayes.prs.mebn-1.20.18-SNAPSHOT.jar"', xml)
         self.assertIn('path="lib/jena-2.4.jar"', xml)
-        self.assertIn('version="1.19.15"', xml, "JPF manifest versions are not changed")
+        # the module's own plug-in follows its pom (numeric part only), as the plug-in check expects (#332)
+        self.assertIn('<plugin id="unbbayes.prs.mebn" version="1.20.18">', xml)
 
         self.assertIn('version="4.37.52"\r\n', self.read("plugins/unbbayes.core/plugin.xml"))
         self.assertIn('version="4.22.19"', self.read("modules/mebn/plugins/unbbayes.core/plugin.xml"))
@@ -103,6 +104,26 @@ class SetVersionsTest(unittest.TestCase):
         self.assertIn("<version>0.1.0</version>", web, "the service keeps its own version")
         self.assertEqual("name=UnBBayes\r\nversion=4.37.52-SNAPSHOT\r\n",
                          self.read("src/main/resources/application.properties"))
+
+    def test_own_plugin_version_follows_the_module_but_a_copy_does_not(self):
+        """The version attribute of a module's own plug-in changes with its pom (#332); a
+        development copy of another plug-in in the same module, and the plug-in's imports, do not."""
+        copy = ('<plugin id="unbbayes.io.NetIO" version="1.0.1">\n'
+                '  <requires><import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15"/></requires>\n'
+                '  <library id="x" path="unbbayes.io.NetIO-1.0.1.jar" type="code"/>\n</plugin>\n')
+        self.root.joinpath("modules/mebn/plugins/unbbayes.io.NetIO").mkdir()
+        self.root.joinpath("modules/mebn/plugins/unbbayes.io.NetIO/plugin.xml").write_text(copy)
+        own = PLUGIN_XML.replace('<library id="jena"',
+                                 '<requires><import plugin-id="x" plugin-version="9.9.9"/></requires>\n  <library id="jena"')
+        self.root.joinpath("modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml").write_text(own)
+
+        versions = {"unbbayes.prs.mebn": "1.20.18-SNAPSHOT"}
+        self.run_apply(versions)
+        xml = self.read("modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml")
+        self.assertIn('<plugin id="unbbayes.prs.mebn" version="1.20.18">', xml)
+        self.assertIn('plugin-version="9.9.9"', xml, "an import's version is not the plug-in's")
+        self.assertEqual(copy, self.read("modules/mebn/plugins/unbbayes.io.NetIO/plugin.xml"))
+        self.assertEqual([], self.run_apply(versions), "a second run changes nothing")
 
     def test_release_branch_suffixes(self):
         versions = sv.resolve({"unbbayes": "4.37.52", "unbbayes.modules": "@core",

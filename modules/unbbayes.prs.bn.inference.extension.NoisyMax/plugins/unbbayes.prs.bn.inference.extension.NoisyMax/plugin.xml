@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for noisy-max feature -->
-<plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.2">
+<plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.3">
     <requires>
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
     </requires>
@@ -35,27 +35,30 @@
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min/max/xor distribution -->
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMinMaxXORAdd">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy Min/Max/XOR/Add"/>
+        <parameter id="resourceBundle" value="unbbayes.util.extension.bn.inference.NoisyMaxResources"/>
+        <parameter id="name" value="plugin.simpleICI.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.SimpleICIPanelBuilder"/>
-		<parameter id="description" value="Panel for simple noisy-min/max/xor/sum distribution" />
+		<parameter id="description" value="plugin.simpleICI.description" />
 		<parameter id="icon" value="icon_SIMPLE.gif" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-adder (weighted average) distribution -->
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyAverage">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy Average"/>
+        <parameter id="resourceBundle" value="unbbayes.util.extension.bn.inference.NoisyMaxResources"/>
+        <parameter id="name" value="plugin.average.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyAveragePanelBuilder"/>
-		<parameter id="description" value="Panel for noisy-average (weighted average) distribution" />
+		<parameter id="description" value="plugin.average.description" />
 		<parameter id="icon" value="icon_AVG.png" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy OR+/OR- (noisy-or with negative influence) -->
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="Noisy OR+/OR-">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy OR+/OR-"/>
+        <parameter id="resourceBundle" value="unbbayes.util.extension.bn.inference.NoisyMaxResources"/>
+        <parameter id="name" value="plugin.orPlusMinus.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyOrPlusMinusPanelBuilder"/>
-		<parameter id="description" value="Panel for Noisy OR+/OR- (noisy OR with support for negative influence) distribution" />
+		<parameter id="description" value="plugin.orPlusMinus.description" />
 		<parameter id="icon" value="icon_OR.gif" />
     </extension>
 

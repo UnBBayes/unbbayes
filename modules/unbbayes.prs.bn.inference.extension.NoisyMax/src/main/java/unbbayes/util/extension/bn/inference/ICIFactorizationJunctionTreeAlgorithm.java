@@ -116,14 +116,14 @@ public class ICIFactorizationJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
 	public String getDescription() {
-		return "Junction tree algorithm optimized for ICI nodes.";
+		return NoisyMaxTexts.get("iciJunctionTreeDescription");
 	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getName()
 	 */
 	public String getName() {
-		return "Junction Tree with ICI";
+		return NoisyMaxTexts.get("iciJunctionTreeName");
 	}
 
 	

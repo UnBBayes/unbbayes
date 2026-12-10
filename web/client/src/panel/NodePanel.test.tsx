@@ -472,6 +472,9 @@ describe('NodePanel in the desktop layout', () => {
       expect(blocks[0].querySelector('.distribution-mean')!.textContent).toBe('1');
       expect(blocks[0].querySelector('.distribution-constant')!.textContent).toBe('0.5');
       expect(blocks[1].querySelector('.distribution-variance')!.textContent).toBe('4');
+      // name and description are greyed out: the service would refuse the edit (#1208)
+      expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true);
       expect(screen.queryByRole('heading', { name: 'States' })).toBeNull();
       expect(screen.queryByRole('button', { name: /apply (table|states)|normalize/i })).toBeNull();
     });

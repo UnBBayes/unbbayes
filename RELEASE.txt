@@ -12,6 +12,7 @@ Number	Request ID	Summary
 44	723		Step by step: the assistant pauses after each change; Stop ends a turn.
 45	919		When building, the assistant suggests table numbers, shows them, and asks before writing them.
 46	914		Lessons built from the tutorials, with checkpoints that code decides.
+47	554		A plug-in can name a resource bundle for the name and description of the probability-function panels it adds (the new optional parameter resourceBundle of the ProbabilityFunctionPanel extension point), so their tab names follow the user's language.
 
 BUG LIST
 Number	Request ID	Summary
