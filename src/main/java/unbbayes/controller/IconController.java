@@ -389,6 +389,37 @@ public class IconController implements Serializable {
 		}
 	}
 	
+	/** The sizes of the brand mark in {@code /icons/brand/unbbayes-<n>.png} (issue #1271). */
+	public static final int[] UNBBAYES_ICON_SIZES = { 16, 32, 48, 64, 128, 256, 512, 1024 };
+
+	/**
+	 * The UnBBayes brand mark at every size in {@link #UNBBAYES_ICON_SIZES}, smallest first, for
+	 * {@link java.awt.Window#setIconImages(java.util.List)}: the window manager picks the size it
+	 * needs (16 px in a title bar, 32 to 256 in the Windows taskbar and Alt-Tab, 1024 for the macOS
+	 * Dock), so the mark stays sharp instead of being scaled down from one big image (issue #1271).
+	 * <p>
+	 * The PNGs are rendered from {@code /icons/brand/unbbayes-mark.svg} by
+	 * {@code unbbayes.tools.BrandIcons} (test sources). A size missing from the jar is skipped.
+	 *
+	 * @return the images, possibly empty if none was found
+	 */
+	public java.util.List<java.awt.Image> getUnBBayesIconImages() {
+		java.util.List<java.awt.Image> ret = new java.util.ArrayList<java.awt.Image>();
+		for (int size : UNBBAYES_ICON_SIZES) {
+			java.net.URL url = getClass().getResource("/icons/brand/unbbayes-" + size + ".png");
+			if (url != null) {
+				ret.add(new ImageIcon(url).getImage());
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The UnBBayes brand mark, 1024 px ({@code /icons/unbbayes.png}; since issue #1271 the new mark).
+	 * For a window icon prefer {@link #getUnBBayesIconImages()}, which has every size.
+	 *
+	 * @return the icon, or an empty icon if the file is missing
+	 */
 	public ImageIcon getUnBBayesIcon() {
 		if (unbbayesIcon != null) {
 			return unbbayesIcon;
