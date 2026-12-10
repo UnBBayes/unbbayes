@@ -66,4 +66,12 @@ public interface OpLog {
 	 * cap on storage). A database may answer from a short-lived cache.
 	 */
 	long storedBytes();
+
+	/**
+	 * Deletes a network and every op of it (#1261), and in a database also anything that refers to
+	 * it (its snapshots), so the delete never fails on a reference. It cannot be undone.
+	 *
+	 * @return false if there was no such network
+	 */
+	boolean delete(String networkId);
 }

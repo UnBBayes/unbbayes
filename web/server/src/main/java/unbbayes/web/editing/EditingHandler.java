@@ -1,5 +1,6 @@
 package unbbayes.web.editing;
 
+import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +67,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
 	public static final int BAD_REQUEST = 4400;
+	/** Close code when the network was deleted while open (#1261): do not reconnect. */
+	public static final int DELETED = 4410;
 
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
@@ -108,6 +111,26 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.sendTimeLimitMillis = sendTimeLimitMillis;
 		this.bufferSizeLimit = bufferSizeLimit;
 		service.addListener(this::accepted);
+		service.addDeleteListener(this::deleted);
+	}
+
+	/**
+	 * A network was deleted (#1261): every editor that has it open is closed with {@link #DELETED},
+	 * so it shows "This network was deleted" instead of reconnecting.
+	 */
+	private void deleted(String networkId) {
+		Set<Outbox> room = rooms.remove(networkId);
+		beliefsPending.remove(networkId);
+		if (room == null) {
+			return;
+		}
+		for (Outbox out : room) {
+			try {
+				out.session().close(new CloseStatus(DELETED, "this network was deleted"));
+			} catch (IOException | RuntimeException e) {
+				// already closing: nothing more to tell it
+			}
+		}
 	}
 
 	@PreDestroy

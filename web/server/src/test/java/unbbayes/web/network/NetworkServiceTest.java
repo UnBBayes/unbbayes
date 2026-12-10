@@ -448,6 +448,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public boolean delete(String networkId) {
+				return store.delete(networkId);
+			}
+
+			@Override
 			public List<Entry> list(int limit) {
 				return store.list(limit);
 			}

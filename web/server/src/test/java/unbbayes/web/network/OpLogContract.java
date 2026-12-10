@@ -208,6 +208,25 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void deletesANetworkWithItsOpsForGood() {
+		String id = newId();
+		log().create(id);
+		long bytesBefore = log().storedBytes();
+		log().append(op(id, 1, "ana", "c1"));
+		long count = log().count();
+		assertTrue(log().delete(id));
+		assertFalse(log().exists(id));
+		assertEquals(count - 1, log().count());
+		assertTrue(log().read(id, 0).isEmpty());
+		assertEquals(0, log().latestVersion(id));
+		assertTrue(log().storedBytes() <= bytesBefore, "its ops no longer count as stored");
+		assertFalse(log().delete(id), "a second delete finds nothing");
+		// the id can be used again: nothing of the old network is left
+		log().create(id);
+		assertEquals(0, log().latestVersion(id));
+	}
+
+	@Test
 	void countsTheNetworks() {
 		long before = log().count();
 		log().create(newId());

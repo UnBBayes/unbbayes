@@ -134,6 +134,7 @@ public class NetworkService {
 	private final int maxNodes;
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
+	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
@@ -551,6 +552,11 @@ public class NetworkService {
 		listeners.add(listener);
 	}
 
+	/** Called with a network's id after it is deleted (#1261): the editing handler closes its sockets. */
+	public void addDeleteListener(Consumer<String> listener) {
+		deleteListeners.add(listener);
+	}
+
 	/** What {@link #atCurrentVersion} runs between two ops. */
 	public interface AtVersion {
 		/**
@@ -599,6 +605,36 @@ public class NetworkService {
 			stop(net);
 			open.remove(networkId, net);
 		}
+	}
+
+	/**
+	 * Deletes a network for good (#1261): unloads it (ops already queued finish first), deletes its
+	 * snapshots and its log, and tells the delete listeners, which close the editors that have it
+	 * open. There is no sign-in yet (design D10), so whoever can reach the server can delete any
+	 * network; it is meant to listen on this computer, or behind the limits of #1263.
+	 *
+	 * @return false if there was no such network
+	 */
+	public boolean delete(String networkId) {
+		if (networkId == null || !oplog.exists(networkId)) {
+			return false;
+		}
+		close(networkId);
+		snapshots.delete(networkId);
+		boolean deleted = oplog.delete(networkId);
+		// an op that arrived while it was being deleted may have reopened it: unload that too, so
+		// the next op finds no network
+		close(networkId);
+		if (deleted) {
+			for (Consumer<String> listener : deleteListeners) {
+				try {
+					listener.accept(networkId);
+				} catch (RuntimeException e) {
+					log.warn("network {}: a delete listener failed", networkId, e);
+				}
+			}
+		}
+		return deleted;
 	}
 
 	/**

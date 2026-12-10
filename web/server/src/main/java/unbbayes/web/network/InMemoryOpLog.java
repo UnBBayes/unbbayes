@@ -57,6 +57,23 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean delete(String networkId) {
+		NetworkLog log = networks.remove(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			// its ops no longer count against the storage cap
+			long size = 0;
+			for (OpRecord record : log.ops) {
+				size += size(record);
+			}
+			stored.addAndGet(-size);
+		}
+		return true;
+	}
+
+	@Override
 	public boolean exists(String networkId) {
 		return networks.containsKey(networkId);
 	}

@@ -59,4 +59,9 @@ public class PostgresSnapshotStore implements SnapshotStore {
 		return new Snapshot(rs.getString("network_id"), rs.getLong("version"), rs.getString("format"),
 				rs.getString("content"), PostgresOpLog.instant(rs, "created_at"));
 	}
+
+	@Override
+	public void delete(String networkId) {
+		jdbc.update("DELETE FROM snapshot WHERE network_id = ?", networkId);
+	}
 }

@@ -34,4 +34,9 @@ public class InMemorySnapshotStore implements SnapshotStore {
 		Map.Entry<Long, Snapshot> entry = snapshots.floorEntry(version);
 		return entry == null ? Optional.empty() : Optional.of(entry.getValue());
 	}
+
+	@Override
+	public void delete(String networkId) {
+		networks.remove(networkId);
+	}
 }

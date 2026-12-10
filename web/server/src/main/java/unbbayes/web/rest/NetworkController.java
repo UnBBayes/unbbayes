@@ -22,6 +22,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,7 +50,7 @@ import unbbayes.web.network.OpResult;
 /**
  * The REST API over the network service (design D5, issue #747): create, import, read, export and
  * query networks. Editing goes over the WebSocket (slice 5); every call here is read-only except
- * create and import.
+ * create, import and delete.
  */
 @RestController
 @RequestMapping("/api/networks")
@@ -133,6 +134,21 @@ public class NetworkController {
 					"Send a smaller limit.");
 		}
 		return networks.list(limit);
+	}
+
+	@DeleteMapping(path = "/{id}")
+	@Operation(summary = "Delete a network",
+			description = "Deletes the network, its history and its snapshots for good, and closes the editors that have "
+					+ "it open (WebSocket close code 4410). It cannot be undone. There is no sign-in yet, so anyone "
+					+ "who can reach the server can delete any network (#1261).")
+	@ApiResponse(responseCode = "204", description = "Deleted")
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public ResponseEntity<Void> delete(@PathVariable String id) {
+		if (!call(() -> networks.delete(id))) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id: it may be deleted already.");
+		}
+		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
