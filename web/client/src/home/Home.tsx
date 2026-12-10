@@ -23,7 +23,7 @@ import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
-import logo from '../assets/unbbayes-logo.png';
+import { BrandMark } from '../shell/BrandMark';
 import { EXAMPLES, type Example } from './examples';
 import './home.css';
 
@@ -120,7 +120,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
         <div className="home-hero">
-          <img className="home-logo" src={logo} alt="UnBBayes" width={112} height={112} />
+          <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
             <h2 className="home-heading">{messages.homeHeading}</h2>
             <p className="home-lead">{messages.homeLead}</p>
