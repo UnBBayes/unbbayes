@@ -14,7 +14,7 @@ import {
   importWarnings,
   listNetworks,
   deleteNetwork,
-  ownerToken,
+  canDeleteHere,
   restoreNetwork,
   type ListedNetwork,
   type ServiceInfo,
@@ -341,7 +341,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                     </time>
                   </a>
                   {/* Delete only where the server allows it and this browser made the network (#1261, #1283) */}
-                  {!canDelete || !ownerToken(n.id) ? null : confirming === n.id ? (
+                  {!canDelete || !canDeleteHere(n.id, n.version) ? null : confirming === n.id ? (
                     <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
                       <span>{messages.deleteNetworkConfirm(n.name || messages.untitled, retentionDays)}</span>
                       <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>

@@ -5,7 +5,7 @@ import { waitForEditor } from './helpers';
 /** Opens the Sprinkler example from the start page and waits for the editor; returns the URL. */
 async function openSprinkler(page: Page): Promise<string> {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sprinkler' }).click();
+  await page.getByRole('button', { name: 'Sprinkler', exact: true }).click();
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
   return page.url();

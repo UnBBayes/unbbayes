@@ -1,4 +1,4 @@
-import { ServiceError, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownerToken, restoreNetwork } from './api';
+import { ServiceError, canDeleteHere, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownerToken, restoreNetwork } from './api';
 
 /** A fetch that records each call and answers with {@code response}. */
 function recording(response: () => Response) {
@@ -104,5 +104,20 @@ describe('owner tokens (#1283)', () => {
     const fetcher = (() =>
       Promise.resolve(Response.json({ code: 'not_owner', message: 'not yours', hint: null }, { status: 403 }))) as unknown as typeof fetch;
     await expect(deleteNetwork('other', fetcher)).rejects.toMatchObject({ status: 403, code: 'not_owner' });
+  });
+});
+
+describe('canDeleteHere (#1283)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('offers Delete only with the token, and not on an unedited example copy', async () => {
+    expect(canDeleteHere('n1', 3)).toBe(false);
+    const fetcher = (() =>
+      Promise.resolve(Response.json({ id: 'n1', version: 1, ownerToken: 't1' }, { status: 201 }))) as unknown as typeof fetch;
+    await importNetwork(new File(['net {}'], 'asia.net'), fetcher, 'asia');
+    expect(canDeleteHere('n1', 1)).toBe(false);
+    expect(canDeleteHere('n1', 2)).toBe(true);
+    localStorage.setItem('unbbayes.owner.n2', 't2');
+    expect(canDeleteHere('n2', 1)).toBe(true);
   });
 });

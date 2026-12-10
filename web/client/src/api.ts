@@ -57,6 +57,23 @@ function keepOwnerToken(network: NetworkView): NetworkView {
   return network;
 }
 
+const EXAMPLE_KEY = 'unbbayes.example.';
+
+/**
+ * True if this browser may delete the network as listed: it holds the owner token, and the network
+ * is not an example's copy still at version 1, which the server refuses (example_copy, #1283).
+ */
+export function canDeleteHere(networkId: string, version: number): boolean {
+  if (!ownerToken(networkId)) {
+    return false;
+  }
+  try {
+    return version > 1 || localStorage.getItem(EXAMPLE_KEY + networkId) === null;
+  } catch {
+    return true;
+  }
+}
+
 /** The file types the service imports, and the formats it exports. */
 export const IMPORT_EXTENSIONS = ['.net', '.net.gz', '.dne', '.xml'];
 export type ExportFormat = 'net' | 'net.gz' | 'xml' | 'dne';
@@ -187,7 +204,18 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
   }
   form.append('file', file, file.name);
   // the example's id also keeps its unedited copy from being deleted (#1283)
-  return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
+  const network = await view(
+    await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }),
+  );
+  if (example && network.ownerToken) {
+    try {
+      // remembered so the start page offers no Delete the server would refuse
+      localStorage.setItem(EXAMPLE_KEY + network.id, example);
+    } catch {
+      // storage off: Delete shows and the server explains
+    }
+  }
+  return network;
 }
 
 /** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */
