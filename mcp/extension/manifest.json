@@ -49,6 +49,7 @@
     { "name": "set_explanation", "description": "Make a node an explanation node and set its text and phrases." },
     { "name": "set_hierarchy", "description": "Group the chance nodes into folders." },
     { "name": "set_node_color", "description": "Set or reset the colour a node is drawn in." },
+    { "name": "rename_network", "description": "Rename the network (its title and exported file names)." },
     { "name": "get_cpt", "description": "Read a node's probability or utility table." },
     { "name": "set_cpt", "description": "Write a node's probability or utility table." },
     { "name": "suggest_cpt", "description": "Check a proposed table without writing it, to offer numbers before asking the user." },

@@ -487,7 +487,7 @@ public class NetworkService {
 	 * A network as the home page lists it (#904).
 	 *
 	 * @param id         the network's id
-	 * @param name       its name, from the op that started it (new_network or an import)
+	 * @param name       its name: from its latest rename_network (#1262), else the op that started it
 	 * @param version    its latest version: how many edits it has had
 	 * @param created    when it was created
 	 * @param lastChange when it last changed
@@ -502,18 +502,19 @@ public class NetworkService {
 	public List<Listed> list(int limit) {
 		List<Listed> listed = new ArrayList<>();
 		for (OpLog.Entry e : oplog.list(limit)) {
-			listed.add(new Listed(e.networkId(), nameOf(e.first()), e.version(), e.created(), e.lastChange()));
+			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 		}
 		return listed;
 	}
 
-	/** The name a network's first op gave it; null if it has none. */
+	/** The name an op gave a network (its first op, or a rename_network); null if it has none. */
 	static String nameOf(OpRecord first) {
 		if (first == null) {
 			return null;
 		}
 		try {
-			if (IMPORT.equals(first.action()) && first.result() != null) {
+			// an import and a rename take the name from the result: the file's, or the trimmed one
+			if ((IMPORT.equals(first.action()) || OpLog.RENAME.equals(first.action())) && first.result() != null) {
 				JSONObject data = new JSONObject(first.result()).optJSONObject("data");
 				return data == null ? null : data.optString("name", null);
 			}
