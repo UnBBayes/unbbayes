@@ -35,6 +35,7 @@ Number	Request ID	Summary
 81	920		Joint probability of "not state" on a node with three or more states was wrong (it multiplied instead of adding).
 82	921		Soft evidence: entering a new likelihood without a reset applied both the old and the new one.
 83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
+84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
 
 
 UNBBAYES VERSION 4.38.64
