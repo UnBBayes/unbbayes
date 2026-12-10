@@ -36,6 +36,7 @@ import '../shell/shell.css';
 
 import { Icon } from '../shell/Icon';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
+import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode, HighlightContext, NodeViewContext, type NodeView } from './BeliefNode';
@@ -859,37 +860,43 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         }
         actions={
           <>
-            <button type="button" className="ub-button palette-open" disabled={!doc} onClick={() => setPalette(true)} title={messages.paletteLabel}>
-              <Icon name="search" />
-              {messages.paletteOpen}
-              <kbd>{keys('Mod+K')}</kbd>
-            </button>
-            <button
-              type="button"
-              className="ub-icon-button"
-              aria-label={messages.undo}
-              title={messages.undoHint}
-              disabled={!canEdit || !history.undoReady}
-              onClick={() => undo(false)}
-            >
-              <Icon name="undo-2" />
-            </button>
-            <button
-              type="button"
-              className="ub-icon-button ub-flip"
-              aria-label={messages.redo}
-              title={messages.redoHint}
-              disabled={!canEdit || !history.redoReady}
-              onClick={() => undo(true)}
-            >
-              <Icon name="undo-2" />
-            </button>
+            <Tip label={messages.paletteLabel} shortcut="Mod+K">
+              <button type="button" className="ub-button palette-open" disabled={!doc} onClick={() => setPalette(true)}>
+                <Icon name="search" />
+                {messages.paletteOpen}
+                <kbd>{keys('Mod+K')}</kbd>
+              </button>
+            </Tip>
+            <Tip label={messages.undo} shortcut="Mod+Z">
+              <button
+                type="button"
+                className="ub-icon-button"
+                aria-label={messages.undo}
+                disabled={!canEdit || !history.undoReady}
+                onClick={() => undo(false)}
+              >
+                <Icon name="undo-2" />
+              </button>
+            </Tip>
+            <Tip label={messages.redo} shortcut="Mod+Shift+Z">
+              <button
+                type="button"
+                className="ub-icon-button ub-flip"
+                aria-label={messages.redo}
+                disabled={!canEdit || !history.redoReady}
+                onClick={() => undo(true)}
+              >
+                <Icon name="undo-2" />
+              </button>
+            </Tip>
             <Menu.Root>
-              <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2} title={messages.arrangeHint}>
-                <Icon name="align-start-vertical" />
-                {messages.arrangeMenu}
-                <span className="ub-caret" aria-hidden="true" />
-              </Menu.Trigger>
+              <Tip label={messages.arrangeHint}>
+                <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2}>
+                  <Icon name="align-start-vertical" />
+                  {messages.arrangeMenu}
+                  <span className="ub-caret" aria-hidden="true" />
+                </Menu.Trigger>
+              </Tip>
               <Menu.Portal>
                 <Menu.Content className="ub-menu" align="end" sideOffset={4}>
                   {ALIGNMENTS.map((a) => (
@@ -1036,9 +1043,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               <Icon name="triangle-alert" />
               <span>{notice ?? beliefsError}</span>
               {notice && (
-                <button type="button" className="ub-icon-button" aria-label={messages.dismiss} title={messages.dismiss} onClick={() => setNotice(null)}>
-                  <Icon name="minus" />
-                </button>
+                <Tip label={messages.dismiss}>
+                  <button type="button" className="ub-icon-button" aria-label={messages.dismiss} onClick={() => setNotice(null)}>
+                    <Icon name="minus" />
+                  </button>
+                </Tip>
               )}
             </div>
           )}

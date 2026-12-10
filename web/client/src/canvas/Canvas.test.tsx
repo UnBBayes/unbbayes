@@ -88,6 +88,31 @@ describe('Canvas', () => {
     expect(screen.getByTestId('node-WetGrass').textContent).toContain('65.0%');
   });
 
+  it('gives every icon-only button in the top bar, tool rail and panels a tooltip with its name (#1264)', () => {
+    localStorage.setItem('unbbayes.leftPanel', 'open');
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    // icon-only: no text of its own (an icon, or a "×"), so its name is all it has to say
+    const iconOnly = screen
+      .getAllByRole('button')
+      .filter((b) => !b.closest('.react-flow__node') && (b.textContent ?? '').replace('×', '').trim() === '');
+    expect(iconOnly.length).toBeGreaterThan(10);
+    for (const button of iconOnly) {
+      const name = button.getAttribute('aria-label');
+      expect(name, button.outerHTML).toBeTruthy();
+      // the native title it replaces is gone, so there is one tooltip, not two
+      expect(button.hasAttribute('title'), name!).toBe(false);
+      if ((button as HTMLButtonElement).disabled) {
+        // can't take focus: the wrapper that takes its hover is the tooltip's trigger
+        expect(button.parentElement!.classList.contains('ub-tip-wrap'), name!).toBe(true);
+        continue;
+      }
+      act(() => button.focus());
+      expect(screen.getByRole('tooltip').textContent, name!).toContain(name!);
+      act(() => button.blur());
+    }
+  });
+
   describe('renaming the network in place (#1262)', () => {
     it('renames from the title: Enter keeps the trimmed name as one rename_network edit', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);

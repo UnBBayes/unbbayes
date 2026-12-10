@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import type { Messages } from '../i18n';
+import { Tip } from '../shell/Tip';
 import { currentTheme, toggleTheme, type Theme } from './theme';
 
 // Lucide "moon" and "sun" (ISC), the desktop toolbar's icons
@@ -20,10 +21,12 @@ export function ThemeToggle({ messages }: { messages: Messages }) {
   const [theme, setTheme] = useState<Theme>(() => currentTheme());
   const label = theme === 'dark' ? messages.switchToLight : messages.switchToDark;
   return (
-    <button type="button" className="ub-icon-button" aria-label={label} title={label} onClick={() => setTheme(toggleTheme())}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {theme === 'dark' ? SUN : MOON}
-      </svg>
-    </button>
+    <Tip label={label}>
+      <button type="button" className="ub-icon-button" aria-label={label} onClick={() => setTheme(toggleTheme())}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {theme === 'dark' ? SUN : MOON}
+        </svg>
+      </button>
+    </Tip>
   );
 }
