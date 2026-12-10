@@ -48,3 +48,4 @@ CI or docs are not listed.
 |---|---|
 | 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
 | 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
+| 1257 | A network opens with its cards apart: positions saved by the desktop are spread, in the view only, so the larger cards no longer stack (Sprinkler showed four cards on top of each other). Nothing is saved until you move a node. The Sprinkler example's "Springler" node is now "Sprinkler", and the example has a title. |

@@ -548,6 +548,15 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       setHierarchy(next, items);
       return ok();
     }
+    case 'rename_network': {
+      // the service trims it and keeps it to 1..100 characters (#1262); so does the preview
+      const given = typeof args.name === 'string' ? args.name.trim() : '';
+      if (given === '' || given.length > 100) {
+        return fail(doc);
+      }
+      next.name = given;
+      return ok();
+    }
     case 'set_node_color': {
       const target = node(next, args.name);
       const color = args.color;
