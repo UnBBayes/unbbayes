@@ -2,6 +2,7 @@ package unbbayes.web.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -165,20 +166,36 @@ class NetworkServiceSafetyLimitsTest {
 		now.addAndGet(1000);
 		String c = network(service);
 		now.addAndGet(1000);
-		OpResult again = edit(service, a, "add_node", "{'name': 'A', 'states': ['y', 'n']}"); // a is fresh again
-		if ("closed".equals(again.code())) {
-			// the cap's background eviction caught a while it closed: the documented answer is "send it again"
-			again = edit(service, a, "add_node", "{'name': 'A', 'states': ['y', 'n']}");
-		}
+		// creating c went over the cap and asked for a background sweep, which unloads a (the oldest);
+		// let it finish, so the edit below does not race it (that race answers "closed, send it again")
+		service.awaitSweeps();
+		assertFalse(service.isOpen(a), "a was the least recently used when c opened");
+		OpResult again = edit(service, a, "add_node", "{'name': 'A', 'states': ['y', 'n']}"); // a reloads, fresh again
+		service.awaitSweeps();
 		assertTrue(again.isAccepted(), again.toString());
 		// the cap's own eviction runs off-thread; this sweep is the same work, done now
 		service.sweep(now.get());
 		assertFalse(service.isOpen(b), "b was used least recently");
 		assertTrue(service.isOpen(a));
-		assertTrue(service.isOpen(c) || !service.isOpen(c)); // at most two stay open
 		assertTrue((service.isOpen(a) ? 1 : 0) + (service.isOpen(b) ? 1 : 0) + (service.isOpen(c) ? 1 : 0) <= 2);
 		// b is reloaded from its log on its next use
 		assertTrue(edit(service, b, "add_node", "{'name': 'B', 'states': ['y', 'n']}").isAccepted());
 		assertEquals(2, service.version(b));
+	}
+
+	@Test
+	void eachClientCreatesWithinItsRateWhicheverWayItCalls() throws Exception {
+		NetworkService service = service(Limits.DEFAULTS.withCreatePerMinute(2));
+		service.create("10.0.0.1");
+		service.create("10.0.0.1");
+		LimitExceededException fast = assertThrows(LimitExceededException.class, () -> service.create("10.0.0.1"));
+		assertEquals(NetworkService.RATE_LIMITED, fast.getCode());
+		assertTrue(fast.getRetryAfterMs() > 0);
+		// an import from the same client counts against the same bucket
+		assertThrows(LimitExceededException.class,
+				() -> service.importNetwork("ana", "a.net", "net {}".getBytes(), "10.0.0.1"));
+		// another client, and the server's own use, are not affected
+		assertNotNull(service.create("10.0.0.2"));
+		assertNotNull(service.create());
 	}
 }

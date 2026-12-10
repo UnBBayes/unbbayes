@@ -22,7 +22,11 @@ public class RestErrorHandler {
 
 	@ExceptionHandler(ApiException.class)
 	public ResponseEntity<ApiError> api(ApiException e) {
-		return ResponseEntity.status(e.getStatus()).body(e.getError());
+		ResponseEntity.BodyBuilder answer = ResponseEntity.status(e.getStatus());
+		if (e.getRetryAfterSeconds() > 0) {
+			answer.header("Retry-After", Long.toString(e.getRetryAfterSeconds()));
+		}
+		return answer.body(e.getError());
 	}
 
 	@ExceptionHandler({ MissingServletRequestParameterException.class, MissingServletRequestPartException.class,

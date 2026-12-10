@@ -18,15 +18,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.actions.ActionException;
-import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.Limits;
-import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 
 /**
- * The REST API's limits that do not belong to one network (issue #1263): how many networks one
- * client may create or import per minute (429 with {@code Retry-After}), and the size of a JSON
- * body (413). An upload keeps its own, larger limit ({@code spring.servlet.multipart.max-file-size}).
+ * The size of a REST request's JSON body (issue #1263): 413 above {@code unbbayes.web.limits.body-bytes}.
+ * The creation rate limit is not here but in {@link NetworkService#create(String)}, so it holds
+ * however the URL is spelled ({@code /api/networks;x=1}, a trailing slash) and for every caller. An upload keeps its own, larger limit ({@code spring.servlet.multipart.max-file-size}).
  * Every refusal has the API's {@code {code, message, hint}} body.
  */
 @Component
@@ -34,12 +32,9 @@ import unbbayes.web.network.NetworkService;
 public class LimitsFilter extends OncePerRequestFilter {
 
 	private final Limits limits;
-	private final RateLimiter creations;
 
 	public LimitsFilter(Limits limits) {
 		this.limits = limits;
-		// createPerMinute at once, then that many a minute
-		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 	}
 
 	@Override
@@ -57,20 +52,6 @@ public class LimitsFilter extends OncePerRequestFilter {
 							+ limits.bodyBytes(),
 					"Send a smaller request; to add a large network, import it as a file.");
 			return;
-		}
-		String path = request.getRequestURI();
-		if ("POST".equals(request.getMethod()) && (path.equals("/api/networks") || path.equals("/api/networks/import"))) {
-			String client = ClientAddress.of(request.getRemoteAddr(), request.getHeader("X-Forwarded-For"),
-					limits.trustProxy());
-			long wait = creations.tryAcquire(client);
-			if (wait > 0) {
-				response.setHeader("Retry-After", Long.toString((wait + 999) / 1000));
-				refuse(response, 429, NetworkService.RATE_LIMITED,
-						"too many networks created or imported from this address (the limit is "
-								+ limits.createPerMinute() + " a minute)",
-						"Try again in " + ((wait + 999) / 1000) + " s.");
-				return;
-			}
 		}
 		chain.doFilter(upload ? request : new Bounded(request, limits.bodyBytes()), response);
 	}
