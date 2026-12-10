@@ -69,6 +69,7 @@ start page is at the same URL.
 | session affinity | on | a returning client reaches the same instance |
 | `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
+| `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
 | `PORT` | set by Cloud Run | the server listens on it (default 8080) |
 | probes | `/actuator/health/readiness`, `/liveness` | startup and liveness checks |
 

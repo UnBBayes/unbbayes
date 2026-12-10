@@ -40,6 +40,8 @@ spec:
               value: "true"
             - name: UNBBAYES_WEB_TRUST_PROXY       # per-client limits use X-Forwarded-For (#1263)
               value: "true"
+            - name: UNBBAYES_WEB_ALLOW_DELETE        # no sign-in: nobody may delete others' networks (#1261)
+              value: "false"
             - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
               value: "400000000"
             - name: SPRING_DATASOURCE_URL          # Neon: jdbc:postgresql://HOST/DB?sslmode=require
