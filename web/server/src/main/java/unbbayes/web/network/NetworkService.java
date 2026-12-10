@@ -855,7 +855,8 @@ public class NetworkService {
 				}
 			}
 			if (retention.isZero()) {
-				purge(networkId, Instant.MAX);
+				// anything deleted up to now; a finite cutoff, which every store can hold
+				purge(networkId, Instant.ofEpochMilli(clock.getAsLong() + 1));
 			}
 		}
 		return deleted;

@@ -109,6 +109,12 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	/**
+	 * The latest cutoff the purge sends to the database: later instants, up to {@link Instant#MAX},
+	 * do not fit an {@link OffsetDateTime} and mean "any time" anyway (#1286).
+	 */
+	private static final Instant LATEST = Instant.parse("9999-12-31T23:59:59Z");
+
 	@Override
 	public boolean purgeDeletedBefore(String networkId, Instant cutoff) {
 		try {
@@ -117,7 +123,7 @@ public class PostgresOpLog implements OpLog {
 				// one that comes later waits for the lock and then finds no row
 				List<String> still = jdbc.queryForList(
 						"SELECT id FROM network WHERE id = ? AND deleted_at IS NOT NULL AND deleted_at < ? FOR UPDATE",
-						String.class, networkId, OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC));
+						String.class, networkId, OffsetDateTime.ofInstant(cutoff.isAfter(LATEST) ? LATEST : cutoff, ZoneOffset.UTC));
 				if (still.isEmpty()) {
 					return false;
 				}

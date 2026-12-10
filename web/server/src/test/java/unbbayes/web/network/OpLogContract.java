@@ -300,6 +300,13 @@ public abstract class OpLogContract {
 		assertEquals(count - 1, log().count());
 		assertTrue(log().deletedAt(id).isEmpty());
 		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)), "gone already");
+
+		// a far-future cutoff, up to Instant.MAX, means any deleted network (#1286)
+		String other = newId();
+		log().create(other);
+		assertTrue(log().markDeleted(other, at));
+		assertTrue(log().purgeDeletedBefore(other, Instant.MAX));
+		assertTrue(log().deletedAt(other).isEmpty());
 	}
 
 	@Test
