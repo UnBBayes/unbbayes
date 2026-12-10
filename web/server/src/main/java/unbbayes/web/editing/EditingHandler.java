@@ -1,5 +1,6 @@
 package unbbayes.web.editing;
 
+import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,11 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import jakarta.annotation.PreDestroy;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import unbbayes.web.limits.ClientAddress;
+import unbbayes.web.limits.Limits;
+import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpRecord;
@@ -61,16 +67,24 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
 	public static final int BAD_REQUEST = 4400;
+	/** Close code when the network was deleted while open (#1261): do not reconnect. */
+	public static final int DELETED = 4410;
 
 	private static final String OUT = "out";
 	private static final String NETWORK = "network";
 	private static final String AUTHOR = "author";
 	private static final String PENDING = "pending";
+	private static final String CLIENT = "client";
 
 	private final NetworkService service;
 	private final long debounceMillis;
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
+	private final Limits limits;
+	/** Edits per client (#1263): a token bucket per address. */
+	private final RateLimiter edits;
+	/** Open connections per client (#1263). */
+	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -89,12 +103,34 @@ public class EditingHandler extends TextWebSocketHandler {
 	public EditingHandler(NetworkService service,
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
-			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit) {
+			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits) {
+		this.limits = limits;
+		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
 		this.service = service;
 		this.debounceMillis = debounceMillis;
 		this.sendTimeLimitMillis = sendTimeLimitMillis;
 		this.bufferSizeLimit = bufferSizeLimit;
 		service.addListener(this::accepted);
+		service.addDeleteListener(this::deleted);
+	}
+
+	/**
+	 * A network was deleted (#1261): every editor that has it open is closed with {@link #DELETED},
+	 * so it shows "This network was deleted" instead of reconnecting.
+	 */
+	private void deleted(String networkId) {
+		Set<Outbox> room = rooms.remove(networkId);
+		beliefsPending.remove(networkId);
+		if (room == null) {
+			return;
+		}
+		for (Outbox out : room) {
+			try {
+				out.session().close(new CloseStatus(DELETED, "this network was deleted"));
+			} catch (IOException | RuntimeException e) {
+				// already closing: nothing more to tell it
+			}
+		}
 	}
 
 	@PreDestroy
@@ -107,10 +143,21 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+		// at most so many open connections per client (#1263); counted until the connection closes
+		String client = clientOf(session);
+		session.getAttributes().put(CLIENT, client);
+		int open = connections.computeIfAbsent(client, c -> new AtomicInteger()).incrementAndGet();
+		if (open > limits.connectionsPerClient()) {
+			session.close(CloseStatus.POLICY_VIOLATION.withReason("too many connections from this address (the limit is "
+					+ limits.connectionsPerClient() + ")"));
+			return;
+		}
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
 		if (!service.exists(networkId)) {
-			session.close(new CloseStatus(UNKNOWN_NETWORK, "no such network"));
+			// a deleted network says so (#1283), so the editor offers Restore instead of "not found"
+			session.close(service.isDeleted(networkId) ? new CloseStatus(DELETED, "this network was deleted")
+					: new CloseStatus(UNKNOWN_NETWORK, "no such network"));
 			return;
 		}
 		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
@@ -165,6 +212,10 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+		Object client = session.getAttributes().get(CLIENT);
+		if (client != null) {
+			connections.computeIfPresent((String) client, (c, n) -> n.decrementAndGet() <= 0 ? null : n);
+		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
 		if (out != null) {
@@ -197,6 +248,18 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		String networkId = (String) session.getAttributes().get(NETWORK);
 		String author = (String) session.getAttributes().get(AUTHOR);
+		// at most so many edits per second per client (#1263): answer busy, with when to retry
+		long wait = edits.tryAcquire((String) session.getAttributes().get(CLIENT));
+		if (wait > 0) {
+			String id = json.optString("clientOpId", null);
+			send(out, new JSONObject().put("type", "busy").put("status", "busy").put("clientOpId",
+					id == null ? JSONObject.NULL : id).put("retryAfterMs", wait).put("error", new JSONObject()
+							.put("code", NetworkService.RATE_LIMITED)
+							.put("message", "too many edits from this address (the limit is " + limits.editsPerSecond()
+									+ " a second)")
+							.put("hint", "Send the op again in " + wait + " ms.")));
+			return;
+		}
 		@SuppressWarnings("unchecked")
 		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
 		String clientOpId = json.optString("clientOpId", null);
@@ -293,6 +356,13 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	// ------------------------------------------------------------------------------------
 	// helpers
+
+	/** The client a connection belongs to, for the limits (#1263). */
+	private String clientOf(WebSocketSession session) {
+		java.net.InetSocketAddress remote = session.getRemoteAddress();
+		return ClientAddress.of(remote == null || remote.getAddress() == null ? null : remote.getAddress().getHostAddress(),
+				session.getHandshakeHeaders().getFirst("X-Forwarded-For"), limits.trustProxy());
+	}
 
 	private static JSONObject opMessage(OpRecord record) {
 		return new JSONObject().put("type", "op").put("networkId", record.networkId()).put("version", record.version())

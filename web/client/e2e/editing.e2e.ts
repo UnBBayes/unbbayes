@@ -19,7 +19,7 @@ test('build a two-node network, fill a table, undo and redo', async ({ page }) =
   const ops = sentOps(page);
   const beliefs = new Beliefs(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'New network' }).click();
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
 

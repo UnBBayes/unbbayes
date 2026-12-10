@@ -302,6 +302,7 @@ public final class Finding {
 	 * @throws ActionException if it does not fit
 	 */
 	public void check(Node node) throws ActionException {
+		ContinuousNodes.requireEditable(node, "evidence"); // #1208
 		if (!(node instanceof TreeVariable) || node instanceof UtilityNode) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE,
 					node.getName() + " cannot take evidence (it is not a chance or decision node)");

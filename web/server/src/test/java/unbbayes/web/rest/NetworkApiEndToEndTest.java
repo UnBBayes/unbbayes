@@ -26,7 +26,8 @@ import unbbayes.web.network.OpResult;
  * The REST API (#747) on the real network service and the in-memory op log: import Asia, query it,
  * edit it, read it at an earlier version, export it, import the export, and reload it from the log.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "unbbayes.web.limits.create-per-minute=1000")
 class NetworkApiEndToEndTest {
 
 	/** Asia's P(L = yes) with no evidence: 0.5 * 0.1 + 0.5 * 0.01. */
@@ -57,8 +58,15 @@ class NetworkApiEndToEndTest {
 	}
 
 	private HttpResponse<String> importFile(String fileName, byte[] content) throws Exception {
+		return importFile(fileName, content, null);
+	}
+
+	/** Imports a file, with the start page's {@code example} part when not null (#1260). */
+	private HttpResponse<String> importFile(String fileName, byte[] content, String example) throws Exception {
 		String boundary = "----unbbayes-e2e";
-		byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
+		String examplepart = example == null ? ""
+				: "--" + boundary + "\r\nContent-Disposition: form-data; name=\"example\"\r\n\r\n" + example + "\r\n";
+		byte[] head = (examplepart + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
 				+ "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8);
 		byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
 		byte[] body = new byte[head.length + content.length + tail.length];
@@ -83,6 +91,22 @@ class NetworkApiEndToEndTest {
 		assertEquals(1, body.getLong("version"));
 		assertEquals("/api/networks/" + body.getString("id"), response.headers().firstValue("Location").orElse(null));
 		return body.getString("id");
+	}
+
+	/** The start page's examples (#1260): the second open of Asia answers 200 with the first copy. */
+	@Test
+	void anExampleOpenedTwiceIsOneNetwork() throws Exception {
+		HttpResponse<String> first = importFile("asia.net", asia(), "asia");
+		assertEquals(201, first.statusCode(), first.body());
+		HttpResponse<String> again = importFile("asia.net", asia(), "asia");
+		assertEquals(200, again.statusCode(), again.body());
+		String id = new JSONObject(first.body()).getString("id");
+		assertEquals(id, new JSONObject(again.body()).getString("id"));
+		assertEquals("/api/networks/" + id, again.headers().firstValue("Location").orElse(null));
+		// only the import that made the copy gets its owner token (#1283)
+		assertTrue(new JSONObject(first.body()).has("ownerToken"));
+		assertFalse(new JSONObject(again.body()).has("ownerToken"), again.body());
+		assertEquals(400, importFile("asia.net", asia(), "Not An Id").statusCode());
 	}
 
 	/** P(node = first state) from a query answer. */

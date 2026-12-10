@@ -145,8 +145,6 @@ can still happen. It is very unlikely indeed:
   asks which of two readers to use; keep **NET**.
 - [#532](https://github.com/UnBBayes/unbbayes/issues/532): the **Global Option** dialog cuts long algorithm
   names, and lists the algorithms in a different order each time.
-- [#534](https://github.com/UnBBayes/unbbayes/issues/534): the plug-in's names and texts (*Maximum a
-  Posteriori*, *Select the nodes to consider*, the LPE in the status bar) are in English in every language.
 - [#537](https://github.com/UnBBayes/unbbayes/issues/537): *Junction Tree Least PE* also prints the LPE, with
   the date, on the standard output.
 

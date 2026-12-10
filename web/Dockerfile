@@ -29,5 +29,7 @@ COPY --from=build /unbbayes-web.jar /opt/unbbayes/unbbayes-web.jar
 # inside the container the service must listen on every interface; compose.yaml publishes it on
 # 127.0.0.1 only (the jar alone listens on 127.0.0.1, #973)
 ENV SERVER_ADDRESS=0.0.0.0
+# inside the container only: compose.yaml publishes the port on 127.0.0.1 (#1263)
+ENV UNBBAYES_WEB_ALLOW_REMOTE=true
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/opt/unbbayes/unbbayes-web.jar"]

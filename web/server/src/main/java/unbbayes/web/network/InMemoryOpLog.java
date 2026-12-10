@@ -24,9 +24,15 @@ public class InMemoryOpLog implements OpLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
 		final Instant created = Instant.now();
+		/** When it was soft-deleted (#1283); null while live. */
+		volatile Instant deletedAt;
+		/** SHA-256 of its owner token (#1283); null when it has none. */
+		volatile String ownerHash;
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
+	/** The characters of every logged op's args and result (#1263). */
+	private final java.util.concurrent.atomic.AtomicLong stored = new java.util.concurrent.atomic.AtomicLong();
 
 	private static String key(String author, String clientOpId) {
 		return author + '\u0000' + clientOpId;
@@ -39,18 +45,138 @@ public class InMemoryOpLog implements OpLog {
 		}
 	}
 
+	/** The characters an op takes: its arguments and its result. */
+	static long size(OpRecord record) {
+		return (record.args() == null ? 0 : record.args().length()) + (record.result() == null ? 0 : record.result().length());
+	}
+
+	@Override
+	public long count() {
+		return networks.size();
+	}
+
+	@Override
+	public long storedBytes() {
+		return stored.get();
+	}
+
+	@Override
+	public boolean delete(String networkId) {
+		NetworkLog log = networks.remove(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			// its ops no longer count against the storage cap
+			long size = 0;
+			for (OpRecord record : log.ops) {
+				size += size(record);
+			}
+			stored.addAndGet(-size);
+		}
+		return true;
+	}
+
+	@Override
+	public boolean purgeDeletedBefore(String networkId, Instant cutoff) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		// restore and markDeleted change deletedAt under this lock, so the check and the removal
+		// see one state (#1286)
+		synchronized (log) {
+			if (log.deletedAt == null || !log.deletedAt.isBefore(cutoff) || !networks.remove(networkId, log)) {
+				return false;
+			}
+			long size = 0;
+			for (OpRecord record : log.ops) {
+				size += size(record);
+			}
+			stored.addAndGet(-size);
+			return true;
+		}
+	}
+
 	@Override
 	public boolean exists(String networkId) {
-		return networks.containsKey(networkId);
+		NetworkLog log = networks.get(networkId);
+		return log != null && log.deletedAt == null;
+	}
+
+	@Override
+	public boolean markDeleted(String networkId, Instant at) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null) {
+				return false;
+			}
+			log.deletedAt = at;
+			return true;
+		}
+	}
+
+	@Override
+	public boolean restore(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt == null) {
+				return false;
+			}
+			log.deletedAt = null;
+			return true;
+		}
+	}
+
+	@Override
+	public Optional<Instant> deletedAt(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		return log == null ? Optional.empty() : Optional.ofNullable(log.deletedAt);
+	}
+
+	@Override
+	public List<String> deletedBefore(Instant cutoff) {
+		List<String> ids = new ArrayList<>();
+		networks.forEach((id, log) -> {
+			Instant at = log.deletedAt;
+			if (at != null && at.isBefore(cutoff)) {
+				ids.add(id);
+			}
+		});
+		return ids;
+	}
+
+	@Override
+	public void setOwnerHash(String networkId, String hash) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			throw new OpLogException("no network " + networkId);
+		}
+		log.ownerHash = hash;
+	}
+
+	@Override
+	public Optional<String> ownerHash(String networkId) {
+		NetworkLog log = networks.get(networkId);
+		return log == null ? Optional.empty() : Optional.ofNullable(log.ownerHash);
 	}
 
 	@Override
 	public void append(OpRecord record) {
 		NetworkLog log = networks.get(record.networkId());
-		if (log == null) {
+		if (log == null || log.deletedAt != null) {
 			throw new OpLogException("no network " + record.networkId());
 		}
 		synchronized (log) {
+			if (log.deletedAt != null) {
+				throw new OpLogException("network " + record.networkId() + " is deleted");
+			}
 			long expected = log.ops.size() + 1L;
 			if (record.version() != expected) {
 				throw new OpLogException("network " + record.networkId() + ": version " + record.version()
@@ -63,6 +189,7 @@ public class InMemoryOpLog implements OpLog {
 			}
 			log.ops.add(record);
 			log.byClientOp.put(key, record);
+			stored.addAndGet(size(record));
 		}
 	}
 
@@ -100,14 +227,27 @@ public class InMemoryOpLog implements OpLog {
 		}
 	}
 
+	/** The latest rename of these ops, else the first op; null when there are none (#1262). */
+	private static OpRecord named(List<OpRecord> ops) {
+		for (int i = ops.size() - 1; i > 0; i--) {
+			if (RENAME.equals(ops.get(i).action())) {
+				return ops.get(i);
+			}
+		}
+		return ops.isEmpty() ? null : ops.get(0);
+	}
+
 	@Override
 	public List<Entry> list(int limit) {
 		List<Entry> entries = new ArrayList<>();
 		networks.forEach((id, log) -> {
+			if (log.deletedAt != null) {
+				return; // soft-deleted (#1283): not listed
+			}
 			synchronized (log) {
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						log.ops.isEmpty() ? null : log.ops.get(0)));
+						named(log.ops)));
 			}
 		});
 		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));

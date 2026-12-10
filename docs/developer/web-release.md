@@ -47,6 +47,11 @@ Changes that only touch tests, CI or docs are not listed.
 
 ## The workflow
 
+Before a release, every PR that changes `web/`, the core (`src/main/`), `examples/bn/` or `pom.xml`
+runs the Web workflow (`server`, `client`, `e2e`), whether it comes from a fork or a branch of this
+repository (#1278). It also runs on `main` after a merge, and by hand from the Actions tab
+(*Run workflow*) on any branch.
+
 `.github/workflows/web-release.yml` starts when a tag matching `web-v*` is pushed. It can also be run
 by hand (`workflow_dispatch`), and a manual run is always a dry run, even on a tag: it builds
 everything and keeps the files as workflow artifacts, with no image push and no release. It runs these steps:

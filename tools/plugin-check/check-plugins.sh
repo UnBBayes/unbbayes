@@ -23,19 +23,20 @@ MODULES="$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' modules/pom.xml)"
 if [ "$1" != "--no-build" ]; then
 	echo "== Building the core download and the modules"
 	# install compiles the test classes too (-DskipTests skips only running them): the check lives there
-	mvn -B -q -DskipTests install assembly:single
+	mvn -B -q -DskipTests install org.apache.maven.plugins:maven-assembly-plugin:single
 	# -fae: a module that does not build is reported below (its ZIP is missing), the others still get checked
 	mvn -B -q -T 1C -fae -DskipTests -f modules/pom.xml install > "$ROOT/target/modules-build.log" 2>&1 \
 		|| { echo "  some modules do not build:"; grep -E 'Failed to execute goal' "$ROOT/target/modules-build.log" \
 			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
 	echo "== Packaging each module's ZIP"
-	# assembly:single is not bound to a phase, and the aggregator has no descriptor of its own
+	# assembly:single (called by its full name, so Maven does not look the 'assembly' prefix up in
+	# Maven Central's metadata, which failed under load, #1245) is not bound to a phase, and the aggregator has no descriptor of its own
 	for m in $MODULES; do rm -f "modules/$m"/target/*.zip; done
 	# a parent project (packaging pom) has nothing to package; any other module without a ZIP is reported
 	printf '%s\n' $MODULES | xargs -P 8 -n 1 sh -c '
 		grep -q "<packaging>pom</packaging>" "modules/$1/pom.xml" && exit 0
 		mkdir -p "modules/$1/target"
-		mvn -B -q -f "modules/$1/pom.xml" assembly:single >"modules/$1/target/assembly.log" 2>&1 \
+		mvn -B -q -f "modules/$1/pom.xml" org.apache.maven.plugins:maven-assembly-plugin:single >"modules/$1/target/assembly.log" 2>&1 \
 			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
 fi
 

@@ -52,6 +52,14 @@ describe('reducers on their own', () => {
   const empty: NetworkDoc = { networkId: 'n', version: 0, name: null, nodes: [], edges: [], evidence: {}, defaultTables: [] };
   const started = applyOp(empty, 'new_network', { name: 'N' }).doc;
 
+  it('renames the network, trimmed, and refuses an empty or a too long name (#1262)', () => {
+    expect(applyOp(started, 'rename_network', { name: '  Chest clinic ' }).doc.name).toBe('Chest clinic');
+    expect(applyOp(started, 'rename_network', { name: '   ' }).ok).toBe(false);
+    expect(applyOp(started, 'rename_network', { name: 'x'.repeat(101) }).ok).toBe(false);
+    expect(applyOp(started, 'rename_network', { name: 'y'.repeat(100) }).ok).toBe(true);
+    expect(applyOp(started, 'rename_network', {}).ok).toBe(false);
+  });
+
   it('sets and clears a node colour, refusing bad ones (#964)', () => {
     const one = applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] }).doc;
     const coloured = applyOp(one, 'set_node_color', { name: 'A', color: '#AABBCC' });

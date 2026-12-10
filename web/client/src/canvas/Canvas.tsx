@@ -21,7 +21,8 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
-import { exportUrl } from '../api';
+import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
+import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
@@ -43,7 +44,8 @@ import { CommandPalette } from '../palette/CommandPalette';
 import { ShortcutsDialog } from '../palette/ShortcutsDialog';
 import { keys, type Command } from '../palette/commands';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
-import { ALIGNMENTS, DISTRIBUTIONS, arrangeOps, minimumFor, type Arrangement } from './align';
+import { ALIGNMENTS, DISTRIBUTIONS, arrange, minimumFor, type Arrangement } from './align';
+import { NO_SPREAD, cappedSpread, cardSize, fromView, spreadFor, type Spread } from './spread';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import {
   asOne,
@@ -102,6 +104,8 @@ export interface CanvasProps {
   fitView?: boolean;
   /** For tests: how the Auto layout button computes positions (default: ELK in a worker). */
   layouter?: Layouter;
+  /** For tests: how New network and Open a file reach the service and the next page (#1256). */
+  start?: Partial<StartDeps>;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -131,13 +135,28 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
-  const { doc, beliefs, stale, status, rejection, history } = useNetwork(store);
+function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
+  const { doc, beliefs, stale, status, deleted, rejection, history } = useNetwork(store);
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // New network and Open a file… (#1256): the way back to the start of things from inside a network
+  const filePicker = useRef<HTMLInputElement>(null);
+  // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
+  const [renaming, setRenaming] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, ...start }), [start]);
+  const newNetwork = useCallback(() => {
+    void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
+  }, [messages, startDeps]);
+  const openFileAsNew = useCallback(
+    (file: File) => {
+      void startFromFile(file, messages, startDeps).then((problem) => problem && setNotice(problem));
+    },
+    [messages, startDeps],
+  );
   /** A node just renamed from the panel: select it under its new name once it shows. */
   const renamed = useRef<string | null>(null);
   /** Nodes just pasted (#909): select them once they show. */
@@ -158,9 +177,17 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     setView(next);
     saveView(next);
   }, []);
+  /**
+   * How the file's positions are scaled so the cards of this view do not overlap (#1257): undefined
+   * until the first document arrives, null when no scaling is needed. A view change, not an edit.
+   */
+  const [spread, setSpread] = useState<Spread | null | undefined>(undefined);
 
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
+    if (doc && spread === undefined) {
+      return; // wait for the spread of the first document, so the cards never show stacked (#1257)
+    }
     if (doc) {
       // nodes to select once they show: pasted ones (#909), or one just renamed. Read here, not
       // in the updater, which StrictMode runs twice.
@@ -176,7 +203,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         renamed.current = null;
       }
       setNodes((previous) => {
-        const next = toFlowNodes(doc, beliefs, stale, previous, expected.utilities);
+        const next = toFlowNodes(doc, beliefs, stale, previous, expected.utilities, spread);
         if (select === null) {
           return next;
         }
@@ -185,7 +212,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
-  }, [doc, beliefs, stale, expected.utilities]);
+  }, [doc, beliefs, stale, expected.utilities, spread]);
 
   useEffect(() => {
     if (rejection) {
@@ -245,10 +272,12 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
     (_event, _node, dropped) => {
       if (doc) {
-        send(asOne(moveOps(doc, dropped), messages.moveStep));
+        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
+        const inFile = dropped.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
+        send(asOne(moveOps(doc, inFile), messages.moveStep));
       }
     },
-    [doc, messages, send],
+    [doc, messages, send, spread],
   );
 
   const addNodeAt = useCallback(
@@ -257,7 +286,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         return;
       }
       const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
-      const position = { x: Math.round(at.x), y: Math.round(at.y) };
+      const position = spread ? fromView(spread, at) : { x: Math.round(at.x), y: Math.round(at.y) };
       // a decision's options start as the chance node's states; a utility node has none (#908)
       const args =
         type === 'utility'
@@ -267,7 +296,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
       send({ action: 'add_node', args });
     },
-    [doc, flow, messages, send],
+    [doc, flow, messages, send, spread],
   );
 
   const onDoubleClick = useCallback(
@@ -331,12 +360,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     try {
       const measured = new Map(flow.getNodes().map((n) => [n.id, n.measured]));
       const op = await layoutNetwork(
-        doc.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y, width: measured.get(n.name)?.width, height: measured.get(n.name)?.height })),
+        doc.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y, width: measured.get(n.name)?.width ?? cardSize(n, view).width, height: measured.get(n.name)?.height ?? cardSize(n, view).height })),
         doc.edges,
         layouter,
       );
       if (op) {
         send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
+        setSpread(null); // the layout's positions are made for the cards: no scaling on top (#1257)
         requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
       }
     } catch (error) {
@@ -344,7 +374,38 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     } finally {
       setLayingOut(false);
     }
-  }, [doc, flow, layingOut, layouter, messages, send]);
+  }, [doc, flow, layingOut, layouter, messages, send, view]);
+
+  // The spread (#1257): when the first document arrives, and when the view changes (cards grow from
+  // compact to beliefs), scale the file's positions about their centre until the cards clear each
+  // other. If even the capped factor leaves overlaps, lay the network out (once per change) when
+  // editing is allowed, else show the capped spread. Then fit the network on screen.
+  const latestDoc = useRef(doc);
+  latestDoc.current = doc;
+  const spreadView = useRef<NodeView | null>(null);
+  const [fellBack, setFellBack] = useState(false);
+  useEffect(() => {
+    const current = latestDoc.current;
+    if (!current || spreadView.current === view) {
+      return;
+    }
+    const first = spreadView.current === null;
+    spreadView.current = view;
+    let next = spreadFor(current.nodes, view);
+    if (next === null) {
+      if (status !== 'closed' && !fellBack) {
+        setFellBack(true);
+        void autoLayout();
+        next = NO_SPREAD; // the layout moves the nodes themselves
+      } else {
+        next = cappedSpread(current.nodes);
+      }
+    }
+    setSpread(next === NO_SPREAD || next.factor === 1 ? null : next);
+    if (!first) {
+      requestAnimationFrame(() => void flow.fitView({ padding: 0.15, duration: 200 }));
+    }
+  }, [doc, view, status, fellBack, autoLayout, flow]);
 
   const clearEvidence = useCallback(() => {
     if (doc && status !== 'closed') {
@@ -393,6 +454,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         }
         return;
       }
+      if (event.key === 'F2' && !mod && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        if (status !== 'closed') {
+          setRenaming(true);
+        }
+        return;
+      }
       if (event.key === '?' && !mod) {
         event.preventDefault();
         setShortcuts(true);
@@ -420,7 +488,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
+  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status]);
 
   const selected = nodes.filter((n) => n.selected);
   /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
@@ -464,9 +532,11 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         .getNodes()
         .filter((n) => n.selected)
         .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0 }));
-      send(asOne(arrangeOps(doc, boxes, arrangement), messages.arrangeStep));
+      // the boxes are on the canvas, spread; the moves are in the file's positions (#1257)
+      const moves = arrange(boxes, arrangement).map((m) => ({ id: m.id, position: spread ? fromView(spread, m.position) : m.position }));
+      send(asOne(moveOps(doc, moves), messages.arrangeStep));
     },
-    [doc, flow, messages, send],
+    [doc, flow, messages, send, spread],
   );
   const arrangeLabels = useMemo<Record<Arrangement, string>>(() => ({
     left: messages.alignLeft,
@@ -672,6 +742,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         list.push({ id, label, node: null, shortcut, run });
       }
     };
+    add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', editing);
+    add('new-network', messages.newNetwork, newNetwork);
+    add('open-file', messages.openFile, () => filePicker.current?.click());
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
     for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
       add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
@@ -713,15 +786,61 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
+  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
-    <div className={`editor${tool !== 'select' ? ' placing' : ''}`}>
+    <div
+      className={`editor${tool !== 'select' ? ' placing' : ''}${dropping ? ' dropping' : ''}`}
+      data-drop-label={messages.dropToOpen}
+      onDragOver={(event) => {
+        // only a file: dragging a node or text keeps its own behaviour
+        if (hasFiles(event.dataTransfer?.types)) {
+          event.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) {
+          setDropping(false);
+        }
+      }}
+      onDrop={(event) => {
+        setDropping(false);
+        const file = event.dataTransfer?.files?.[0];
+        if (file) {
+          event.preventDefault();
+          openFileAsNew(file);
+        }
+      }}
+    >
+      <input
+        ref={filePicker}
+        type="file"
+        hidden
+        accept={IMPORT_EXTENSIONS.join(',')}
+        aria-label={messages.openFile}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // so that choosing the same file again fires a change
+          event.target.value = '';
+          if (file) {
+            openFileAsNew(file);
+          }
+        }}
+      />
       <TopBar
         messages={messages}
+        homeHref={homeUrl()}
+        renaming={renaming}
+        onRenaming={setRenaming}
+        onRename={doc && status !== 'closed' ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
+        fileItems={[
+          { label: messages.newNetwork, onSelect: newNetwork },
+          { label: messages.openFile, onSelect: () => filePicker.current?.click() },
+        ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
         exportHint={messages.exportHint}
@@ -891,7 +1010,28 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
               {messages.viewCompact}
             </button>
           </div>
-          {(notice ?? beliefsError) && (
+          {deleted && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.networkDeleted}</span>
+              {ownerToken(store.networkId) && (
+                // this browser made it: it can bring it back while the server keeps it (#1283)
+                <button
+                  type="button"
+                  onClick={() =>
+                    void restoreNetwork(store.networkId).then(
+                      () => window.location.reload(),
+                      () => setNotice(messages.restoreFailed),
+                    )
+                  }
+                >
+                  {messages.restoreNetwork}
+                </button>
+              )}
+              <a href={homeUrl()}>{messages.deletedBackToStart}</a>
+            </div>
+          )}
+          {(notice ?? (deleted ? null : beliefsError)) && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />
               <span>{notice ?? beliefsError}</span>

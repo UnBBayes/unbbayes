@@ -209,6 +209,13 @@ follows](../assets/user-guide/assistant-lesson-light.png#only-light)
 ![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
 follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
 
+## Known limits
+
+- The assistant works in the network that's open, and it can't open a second network while one is
+  open. To build a new network, open one with **File > New... > BN** (or the panel's **New
+  network** link) first. Asked to "start fresh", it may edit the open network instead; each
+  change can be undone from its card ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+
 ## Good to know
 
 - The card's **Undo** takes back only its own change. If you edited the network after it,

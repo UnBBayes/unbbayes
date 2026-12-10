@@ -58,7 +58,7 @@ System.out.println(result.getSummary());
 ```
 
 **Inverse.** `add_node`, `add_edge`, `rename_node`, `move_node`, `set_explanation`, `set_hierarchy`,
-`set_node_color`, `remove_edge`, `set_cpt`, `set_states` and `remove_node` also return an `"inverse"`:
+`set_node_color`, `rename_network`, `remove_edge`, `set_cpt`, `set_states` and `remove_node` also return an `"inverse"`:
 `{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
 names, positions, structure and table values come back. Two things stay: a table that `add_edge`
 flagged as a default stays flagged, and a description that a rename set on a node that had none
@@ -132,6 +132,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_explanation` | `name`, `explanation`, `description`, `phrases` | Makes a chance node an explanation node (or a plain one again) with its explanation text and phrases (`{node, type, phrase}`, type `trigger`, `necessary`, `complementary`, `exclusive` or `na`, one per evidence node), saved in `.net`. `describe_network` lists `explanation` only for explanation nodes. Phrases stay keyed by node name, as in the core: one for a node since renamed or removed keeps the old name. Whatever `describe_network` lists is taken back; a name that is not a chance node gets a `warnings` entry, and only a phrase about the node itself is refused. | yes |
 | `set_hierarchy` | `hierarchy` | Replaces the folders that group the chance nodes (the desktop's hierarchy, `tree` in `.net`): a list of node names and `{folder, items}`. Unlisted chance nodes go at the top level; explanation, decision and utility nodes are not in it; `[]` removes every folder. `describe_network` lists `hierarchy` only while it has a folder. Renaming a node keeps it in its folder; removing it or making it an explanation node takes it out (undo puts it back). | yes |
 | `set_node_color` | `name`, `color` | Sets the colour the node is drawn in (`#rrggbb`, saved in `.net`); without `color` it gets its type's default again. `describe_network` lists `color` only for nodes with a picked colour. | yes |
+| `rename_network` | `name` | Renames the network: trimmed, 1 to 100 characters, spaces and punctuation allowed, no control characters (an empty name is refused with a hint). Nodes, tables and evidence are untouched; undo puts the old name back; exported files take the new name. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |

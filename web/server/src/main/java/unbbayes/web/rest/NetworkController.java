@@ -22,8 +22,10 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,7 +40,9 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.actions.ActionException;
+import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -47,7 +51,7 @@ import unbbayes.web.network.OpResult;
 /**
  * The REST API over the network service (design D5, issue #747): create, import, read, export and
  * query networks. Editing goes over the WebSocket (slice 5); every call here is read-only except
- * create and import.
+ * create, import and delete.
  */
 @RestController
 @RequestMapping("/api/networks")
@@ -80,11 +84,14 @@ public class NetworkController {
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Create an empty network", description = "Starts a new, empty network and returns it.")
 	@ApiResponse(responseCode = "201", description = "Created; Location is the network's URL")
-	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request) {
+	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request,
+			HttpServletRequest http) {
 		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
-		String id = call(networks::create);
+		String client = clientOf(http);
+		String id = call(() -> networks.create(client));
 		run(id, null, "new_network", new JSONObject().put("name", name), false);
-		return created(id, run(id, null, "describe_network", new JSONObject(), true));
+		String token = call(() -> networks.issueOwnerToken(id));
+		return created(id, run(id, null, "describe_network", new JSONObject(), true).withOwnerToken(token));
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -93,18 +100,36 @@ public class NetworkController {
 			description = "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any "
 					+ "warnings from reading the file under data.warnings.")
 	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
+	@ApiResponse(responseCode = "200", description = "An example's unedited copy reopened (#1260); Location is its URL")
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
-			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file) throws IOException {
+			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file,
+			@Parameter(description = "Set by the start page for one of its examples, e.g. asia (#1260): the newest "
+					+ "unedited copy of that example holding the same file is reopened instead of importing another")
+			@RequestPart(name = "example", required = false) String example,
+			HttpServletRequest http) throws IOException {
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "the file has no name",
 					"Send a file named *.net or *.xml.");
 		}
 		byte[] content = file.getBytes();
-		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content)));
-		return created(result.networkId(), view(result.networkId(), result));
+		String client = clientOf(http);
+		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client, example)));
+		NetworkView view = view(result.networkId(), result);
+		if (!result.logged()) {
+			// a reused example copy (#1260) was not created now: 200 with its Location, and no owner
+			// token (#1283), since this caller did not make it
+			return ResponseEntity.ok().location(URI.create("/api/networks/" + result.networkId())).body(view);
+		}
+		String token = result.isAccepted() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
+		return created(result.networkId(), view.withOwnerToken(token));
+	}
+
+	/** The client a request comes from, for the creation rate limit (#1263). */
+	private String clientOf(HttpServletRequest http) {
+		return networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
 	}
 
 	/** The most networks one list returns. */
@@ -124,6 +149,54 @@ public class NetworkController {
 		return networks.list(limit);
 	}
 
+	@DeleteMapping(path = "/{id}")
+	@Operation(summary = "Delete a network",
+			description = "Deletes the network and closes the editors that have it open (WebSocket close code 4410). "
+					+ "Only whoever made it may: send the ownerToken that creating or importing it returned, in "
+					+ "X-Owner-Token. The delete can be undone with restore until the purge, unbbayes.web.delete.retention "
+					+ "later (7 days by default) (#1261, #1283).")
+	@ApiResponse(responseCode = "204", description = "Deleted")
+	@ApiResponse(responseCode = "403", description = "No or wrong owner token (not_owner), an unedited example's copy "
+			+ "(example_copy), or deleting is turned off on this server (deletes_disabled)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "410", description = "Deleted already (code deleted_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = "Too many deletes from this address (code rate_limited)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public ResponseEntity<Void> delete(@PathVariable String id, HttpServletRequest http) {
+		String client = clientOf(http);
+		String token = http.getHeader(OWNER_TOKEN);
+		if (!call(() -> networks.delete(id, client, token))) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id.");
+		}
+		return ResponseEntity.noContent().build();
+	}
+
+	/** The header that carries a network's owner token (#1283). */
+	static final String OWNER_TOKEN = "X-Owner-Token";
+
+	@PostMapping(path = "/{id}/restore", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Restore a deleted network",
+			description = "Brings back a network deleted less than unbbayes.web.delete.retention ago, as it was: same "
+					+ "version, history and snapshots. Needs its owner token in X-Owner-Token, as delete does (#1283).")
+	@ApiResponse(responseCode = "200", description = "Restored; the network as it is now")
+	@ApiResponse(responseCode = "403", description = "No or wrong owner token (code not_owner)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No such network, or purged already (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "409", description = "The network is not deleted (code not_deleted)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView restore(@PathVariable String id, HttpServletRequest http) {
+		String token = http.getHeader(OWNER_TOKEN);
+		if (!call(() -> networks.restore(id, token))) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no deleted network " + id,
+					"It may have been purged: deleted networks are kept for a limited time.");
+		}
+		return run(id, null, "describe_network", new JSONObject(), true);
+	}
+
 	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read a network",
 			description = "Describes the network (nodes, states, parents, evidence, default tables) as "
@@ -135,6 +208,20 @@ public class NetworkController {
 			@Parameter(description = "An earlier version to read; the current one when omitted")
 			@RequestParam(required = false) Long version) {
 		return run(id, version, "describe_network", new JSONObject(), true);
+	}
+
+	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Rename a network",
+			description = "Runs rename_network as an edit: it is logged and versioned, can be undone, and reaches the "
+					+ "editors that have the network open. The name is trimmed and has 1 to 100 characters.")
+	@ApiResponse(responseCode = "200", description = "The renamed network, as describe_network gives it")
+	@ApiResponse(responseCode = "400", description = "The name is empty or too long (code invalid_arguments)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request) {
+		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), false);
+		return run(id, null, "describe_network", new JSONObject(), true);
 	}
 
 	@PostMapping(path = "/{id}/query", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -265,6 +352,10 @@ public class NetworkController {
 		}
 		if (e instanceof ActionException action) {
 			return ApiException.of(action.getCode(), action.getMessage(), action.getHint());
+		}
+		if (e instanceof LimitExceededException limit) {
+			return ApiException.of(limit.getCode(), limit.getMessage(), limit.getHint())
+					.retryAfter((limit.getRetryAfterMs() + 999) / 1000);
 		}
 		if (e instanceof RejectedExecutionException) {
 			return ApiException.of(ErrorCodes.BUSY, "the network is busy", "Try again in a moment.");

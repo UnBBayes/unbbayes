@@ -10,6 +10,10 @@ export interface ServiceInfo {
   version?: string;
   /** The UnBBayes core's version (absent from servers older than #980). */
   coreVersion?: string;
+  /** Whether networks may be deleted (#1261); absent from older servers, which cannot delete. */
+  deleteAllowed?: boolean;
+  /** How many days a deleted network can be restored (#1283); absent from older servers. */
+  deleteRetentionDays?: number;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {
@@ -26,6 +30,48 @@ export interface NetworkView {
   version: number;
   summary?: string;
   data?: Record<string, unknown>;
+  /** Only in the answer that made the network: the token that may delete or restore it (#1283). */
+  ownerToken?: string;
+}
+
+const OWNER_KEY = 'unbbayes.owner.';
+
+/** The owner token this browser keeps for a network it made (#1283), if any. */
+export function ownerToken(networkId: string): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY + networkId);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a new network's owner token in this browser; the server shows it only once. */
+function keepOwnerToken(network: NetworkView): NetworkView {
+  if (network.ownerToken) {
+    try {
+      localStorage.setItem(OWNER_KEY + network.id, network.ownerToken);
+    } catch {
+      // storage full or off: the network just can't be deleted from here
+    }
+  }
+  return network;
+}
+
+const EXAMPLE_KEY = 'unbbayes.example.';
+
+/**
+ * True if this browser may delete the network as listed: it holds the owner token, and the network
+ * is not an example's copy still at version 1, which the server refuses (example_copy, #1283).
+ */
+export function canDeleteHere(networkId: string, version: number): boolean {
+  if (!ownerToken(networkId)) {
+    return false;
+  }
+  try {
+    return version > 1 || localStorage.getItem(EXAMPLE_KEY + networkId) === null;
+  } catch {
+    return true;
+  }
 }
 
 /** The file types the service imports, and the formats it exports. */
@@ -39,10 +85,27 @@ export class ServiceError extends Error {
     readonly code: string,
     message: string,
     readonly hint: string | null = null,
+    /** Seconds the service asked to wait (Retry-After on a 429, #1263); null when it gave none. */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = 'ServiceError';
   }
+}
+
+/** A ServiceError in the user's words: a file too large, creating too fast, or the service's own message. */
+export function explainServiceError(error: ServiceError, messages: {
+  fileTooLarge: string;
+  creatingTooFast: (seconds: number | null) => string;
+  serviceRefused: (message: string, hint: string | null) => string;
+}): string {
+  if (error.status === 413) {
+    return messages.fileTooLarge;
+  }
+  if (error.status === 429) {
+    return messages.creatingTooFast(error.retryAfter);
+  }
+  return messages.serviceRefused(error.message, error.hint);
 }
 
 /** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
@@ -50,7 +113,9 @@ async function failure(response: Response): Promise<ServiceError> {
   try {
     const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown };
     if (typeof body.code === 'string' && typeof body.message === 'string') {
-      return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null);
+      const wait = Number(response.headers.get('Retry-After'));
+      return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null,
+        Number.isFinite(wait) && wait > 0 ? wait : null);
     }
   } catch {
     // not JSON: fall through
@@ -62,7 +127,7 @@ async function view(response: Response): Promise<NetworkView> {
   if (!response.ok) {
     throw await failure(response);
   }
-  return (await response.json()) as NetworkView;
+  return keepOwnerToken((await response.json()) as NetworkView);
 }
 
 /** Starts a new, empty network. */
@@ -96,11 +161,61 @@ export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): P
   return Array.isArray(list) ? (list as ListedNetwork[]) : [];
 }
 
-/** Reads a .net, .dne or .xml file into a new network. */
-export async function importNetwork(file: File, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+/** The request headers that prove this browser made the network (#1283). */
+function ownerHeaders(networkId: string): Record<string, string> {
+  const token = ownerToken(networkId);
+  return token ? { 'X-Owner-Token': token } : {};
+}
+
+/**
+ * Deletes a network (#1261, #1283). The delete can be undone with {@link restoreNetwork} for a
+ * while; it needs the owner token this browser kept when it made the network.
+ */
+export async function deleteNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'DELETE',
+    headers: ownerHeaders(networkId),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
+/** Brings back a network this browser deleted, while the server still keeps it (#1283). */
+export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...ownerHeaders(networkId) },
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
+/**
+ * Reads a .net, .dne or .xml file into a new network. With `example` (a start-page example's id,
+ * #1260) the service reopens the newest unedited copy of that example holding the same file, if
+ * there is one, instead of importing another.
+ */
+export async function importNetwork(file: File, fetcher: typeof fetch = fetch, example?: string): Promise<NetworkView> {
   const form = new FormData();
+  if (example) {
+    form.append('example', example);
+  }
   form.append('file', file, file.name);
-  return view(await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }));
+  // the example's id also keeps its unedited copy from being deleted (#1283)
+  const network = await view(
+    await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }),
+  );
+  if (example && network.ownerToken) {
+    try {
+      // remembered so the start page offers no Delete the server would refuse
+      localStorage.setItem(EXAMPLE_KEY + network.id, example);
+    } catch {
+      // storage off: Delete shows and the server explains
+    }
+  }
+  return network;
 }
 
 /** The warnings the reader gave for an imported file (NetworkView data.warnings), if any. */
@@ -115,6 +230,11 @@ export function exportUrl(networkId: string, format: ExportFormat): string {
 }
 
 /** The editor's URL for a network. */
+/** The start page: this page without its ?network= parameter (#1256). */
+export function homeUrl(): string {
+  return location.pathname;
+}
+
 export function editorUrl(networkId: string): string {
   return `?network=${encodeURIComponent(networkId)}`;
 }

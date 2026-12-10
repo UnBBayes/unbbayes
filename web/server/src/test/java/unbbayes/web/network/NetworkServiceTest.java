@@ -102,6 +102,24 @@ class NetworkServiceTest {
 		assertEquals(4, log.read(id, 0).size());
 	}
 
+	/** rename_network (#1262) is an edit: it gets a version in the log, and a new service on the same log shows the new name. */
+	@Test
+	void aRenameIsLoggedAndSurvivesAReplay() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 64);
+		String id = service.create();
+		buildRain(service, id);
+		assertAccepted(edit(service, id, "rename_network", "{\"name\":\"  Rede do jardim \"}"));
+		assertEquals(5, service.version(id));
+		assertEquals("rename_network", log.read(id, 0).get(4).action());
+		assertEquals("Rede do jardim", read(service, id, "describe_network", null).result().getJSONObject("data").getString("name"));
+		// a blank name is refused and logs nothing
+		assertTrue(edit(service, id, "rename_network", "{\"name\":\"   \"}").status() == OpResult.Status.REJECTED);
+		assertEquals(5, service.version(id));
+		// the start page's list shows the new name, not the one it was created with
+		assertEquals("Rede do jardim", service.list(10).stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow().name());
+	}
+
 	@Test
 	void aResentOpReturnsItsFirstAnswer() throws Exception {
 		InMemoryOpLog log = new InMemoryOpLog();
@@ -435,6 +453,56 @@ class NetworkServiceTest {
 			@Override
 			public long latestVersion(String networkId) {
 				return store.latestVersion(networkId);
+			}
+
+			@Override
+			public long count() {
+				return store.count();
+			}
+
+			@Override
+			public long storedBytes() {
+				return store.storedBytes();
+			}
+
+			@Override
+			public boolean delete(String networkId) {
+				return store.delete(networkId);
+			}
+
+			@Override
+			public boolean purgeDeletedBefore(String networkId, java.time.Instant cutoff) {
+				return store.purgeDeletedBefore(networkId, cutoff);
+			}
+
+			@Override
+			public boolean markDeleted(String networkId, java.time.Instant at) {
+				return store.markDeleted(networkId, at);
+			}
+
+			@Override
+			public boolean restore(String networkId) {
+				return store.restore(networkId);
+			}
+
+			@Override
+			public java.util.Optional<java.time.Instant> deletedAt(String networkId) {
+				return store.deletedAt(networkId);
+			}
+
+			@Override
+			public List<String> deletedBefore(java.time.Instant cutoff) {
+				return store.deletedBefore(cutoff);
+			}
+
+			@Override
+			public void setOwnerHash(String networkId, String hash) {
+				store.setOwnerHash(networkId, hash);
+			}
+
+			@Override
+			public java.util.Optional<String> ownerHash(String networkId) {
+				return store.ownerHash(networkId);
 			}
 
 			@Override

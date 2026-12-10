@@ -19,6 +19,7 @@ import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
+import unbbayes.prs.bn.inference.extension.LPEText;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -89,7 +90,7 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		mainPanel = new JPanel(new BorderLayout());
 		this.add(mainPanel, BorderLayout.CENTER);
 
-		selectLabel = new JLabel("Select the nodes to consider:", SwingConstants.CENTER);
+		selectLabel = new JLabel(LPEText.get("mapSelectNodes"), SwingConstants.CENTER);
 		mainPanel.add(selectLabel, BorderLayout.NORTH);
 
 		checkboxList = new JList<>(new DefaultListModel<>());
@@ -109,7 +110,7 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		if (alg != null) {
 			checked = alg.isIgnoreEvidenceUnselectedNodes();
 		}
-		ignoreEvidenceCheckbox = new JCheckBox("Ignore evidence in unselected nodes.", checked);
+		ignoreEvidenceCheckbox = new JCheckBox(LPEText.get("mapIgnoreEvidence"), checked);
 		this.add(ignoreEvidenceCheckbox, BorderLayout.SOUTH);
 
 		this.resetCheckBoxList();

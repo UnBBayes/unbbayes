@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import { EVIDENCE_TYPES } from '../protocol/types';
-import type { EvidenceType, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
+import type { ContinuousDistribution, EvidenceType, ExplanationPhrase, Finding, NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
 import { likelihoodText } from '../evidence/softEvidence';
 import { Icon } from '../shell/Icon';
 import { useNetwork } from '../canvas/useNetwork';
@@ -104,11 +104,14 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
       }} />
       {inHierarchy(node) && <FolderSection doc={doc} node={node} messages={messages} onApply={send} />}
       <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
-      {node.type !== 'utility' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
+      {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
+      {node.type === 'continuous' ? (
+        <DistributionSection node={node} messages={messages} />
+      ) : (
       <section>
         <h2>{node.type === 'utility' ? messages.utilityTableHeading : messages.tableHeading}</h2>
         {node.type === 'decision' ? (
@@ -121,7 +124,44 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
           <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
+      )}
     </aside>
+  );
+}
+
+/**
+ * A continuous node's distribution, read-only (#1207): one block per combination of discrete
+ * parents, with its mean, variance and a multiplier per continuous parent. Nothing here sends an
+ * op; the service refuses edits to a continuous node (#1208).
+ */
+function DistributionSection({ node, messages }: { node: NetworkNode; messages: Messages }) {
+  const distribution: ContinuousDistribution | undefined = node.distribution;
+  return (
+    <section aria-label={messages.distributionHeading}>
+      <h2>{messages.distributionHeading}</h2>
+      <p role="note">{messages.distributionReadOnly}</p>
+      {distribution && (
+        <>
+          <p className="distribution-formula">{messages.distributionFormula(distribution.continuousParents)}</p>
+          <dl className="distribution">
+            {distribution.functions.map((f, i) => {
+              const given = Object.entries(f.given).map(([parent, state]) => `${parent} = ${state}`).join(', ');
+              return (
+                <div key={i} className="distribution-function" data-testid="distribution-function">
+                  <dt>{given === '' ? messages.distributionNoParents : messages.distributionGiven(given)}</dt>
+                  <dd>
+                    {messages.distributionMean}: <span className="distribution-mean">{f.mean}</span>; {messages.distributionVariance}: <span className="distribution-variance">{f.variance}</span>
+                    {distribution.continuousParents.map((parent, c) => (
+                      <span key={parent}>; {messages.distributionConstant(parent)}: <span className="distribution-constant">{f.constants[c]}</span></span>
+                    ))}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -299,14 +339,14 @@ function DetailsSection({ node, messages, onSave }: { node: NetworkNode; message
       >
         <label>
           {messages.nameLabel}
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!ok} />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!ok} disabled={node.readOnly} />
         </label>
         <label>
           {messages.descriptionLabel}
-          <textarea rows={2} value={description} placeholder={node.name} onChange={(e) => setDescription(e.target.value)} />
+          <textarea rows={2} value={description} placeholder={node.name} onChange={(e) => setDescription(e.target.value)} disabled={node.readOnly} />
         </label>
         <div className="panel-row">
-          <button type="submit" disabled={!ok || !dirty}>
+          <button type="submit" disabled={!ok || !dirty || node.readOnly}>
             {messages.saveDetails}
           </button>
         </div>

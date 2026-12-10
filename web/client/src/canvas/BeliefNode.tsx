@@ -32,8 +32,8 @@ function percent(p: number): string {
 }
 
 /** The node's kind for its dot and fill; anything unknown is drawn as a chance node. */
-function kind(type: string): 'chance' | 'decision' | 'utility' {
-  return type === 'decision' || type === 'utility' ? type : 'chance';
+function kind(type: string): 'chance' | 'decision' | 'utility' | 'continuous' {
+  return type === 'decision' || type === 'utility' || type === 'continuous' ? type : 'chance';
 }
 
 export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {

@@ -9,6 +9,25 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 
+## Known limits
+
+What doesn't work yet in the desktop release, and what to do about it. The notes of each
+[release](https://github.com/UnBBayes/unbbayes/releases) list its known issues; release announcements link
+here.
+
+- **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server. Their
+  tutorials show how to set them up ([#511](https://github.com/UnBBayes/unbbayes/issues/511),
+  [#606](https://github.com/UnBBayes/unbbayes/issues/606)).
+- On macOS one learning test fails, though it passes on Linux
+  ([#779](https://github.com/UnBBayes/unbbayes/issues/779)). The learning tutorials pass, and none of them
+  uses it.
+- The **UnBBayes Assistant** is only in alpha builds; its own limits are on its
+  [page](assistant.md).
+- The **web editor** has no sign-in yet. Only the browser that made a network can delete it, and a deleted
+  network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone
+  for good. Clearing the browser's site data loses the right to delete the networks it made. An example's
+  copy that nobody has edited can't be deleted ([#1283](https://github.com/UnBBayes/unbbayes/issues/1283)).
+
 ## Planned
 
 These pages are planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151), with

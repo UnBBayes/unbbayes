@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -73,6 +74,12 @@ class NetworkControllerTest {
 				.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
 	}
 
+	/** The same answer, as logged: a new import is logged, a reused example copy (#1260) is not. */
+	private static OpResult logged(OpResult r) {
+		return new OpResult(r.status(), r.networkId(), r.version(), r.clientOpId(), true, r.duplicate(), r.result(),
+				r.code(), r.message(), r.hint());
+	}
+
 	private static CompletableFuture<OpResult> accepted(long version, String action, String summary, JSONObject data) {
 		JSONObject result = new JSONObject().put("ok", true).put("action", action).put("summary", summary)
 				.put("data", data).put("undoable", false);
@@ -103,7 +110,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createStartsANamedNetworkAndReturnsIt() throws Exception {
-		when(networks.create()).thenReturn(ID);
+		when(networks.create(any())).thenReturn(ID);
 		when(networks.submit(eq(ID), opNamed("new_network")))
 				.thenReturn(accepted(1, "new_network", "Started", new JSONObject().put("name", "Diagnosis")));
 		when(networks.submit(eq(ID), opNamed("describe_network"))).thenReturn(accepted(1, "describe_network",
@@ -129,7 +136,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createWithoutABodyUsesTheDefaultName() throws Exception {
-		when(networks.create()).thenReturn(ID);
+		when(networks.create(any())).thenReturn(ID);
 		when(networks.submit(eq(ID), any())).thenReturn(accepted(1, "new_network", "Started", new JSONObject()));
 
 		HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri("/api/networks"))
@@ -144,7 +151,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createWithABadNameIsABadRequest() throws Exception {
-		when(networks.create()).thenReturn(ID);
+		when(networks.create(any())).thenReturn(ID);
 		when(networks.submit(eq(ID), opNamed("new_network")))
 				.thenReturn(rejected(ActionException.INVALID_ARGUMENTS, "bad name", "Use letters."));
 
@@ -157,8 +164,9 @@ class NetworkControllerTest {
 	@Test
 	void importSendsTheFileToTheServiceAndReturnsTheNetwork() throws Exception {
 		String net = "net { }\nnode A { states = (\"yes\" \"no\"); }\n";
-		when(networks.importNetwork(anyString(), anyString(), any()))
-				.thenReturn(accepted(1, "import_network", "Imported asia.net", new JSONObject().put("name", "asia")));
+		when(networks.importNetwork(anyString(), anyString(), any(), any(), any()))
+				.thenReturn(accepted(1, "import_network", "Imported asia.net", new JSONObject().put("name", "asia"))
+						.thenApply(NetworkControllerTest::logged));
 
 		HttpResponse<String> response = postFile("/api/networks/import", "asia.net", net);
 
@@ -166,13 +174,13 @@ class NetworkControllerTest {
 		assertEquals("/api/networks/" + ID, response.headers().firstValue("Location").orElse(null));
 		assertEquals(1, new JSONObject(response.body()).getLong("version"));
 		ArgumentCaptor<byte[]> content = ArgumentCaptor.forClass(byte[].class);
-		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture());
+		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture(), any(), isNull());
 		assertArrayEquals(net.getBytes(StandardCharsets.UTF_8), content.getValue());
 	}
 
 	@Test
 	void importOfAnUnreadableFileGivesTheServiceError() throws Exception {
-		when(networks.importNetwork(anyString(), anyString(), any())).thenReturn(CompletableFuture.completedFuture(
+		when(networks.importNetwork(anyString(), anyString(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(
 				new OpResult(OpResult.Status.REJECTED, null, -1, null, false, false, null,
 						ActionException.UNSUPPORTED_FORMAT, "cannot read a.txt", "Send a .net file.")));
 
@@ -249,6 +257,26 @@ class NetworkControllerTest {
 		assertEquals(null, op.getValue().clientOpId());
 		assertEquals("Cancer", op.getValue().args().getJSONArray("targets").getString(0));
 		assertEquals("yes", op.getValue().args().getJSONObject("evidence").getString("Smoker"));
+	}
+
+	@Test
+	void patchRenamesThroughRenameNetworkAndAnswersWithTheNetwork() throws Exception {
+		when(networks.version(ID)).thenReturn(4L);
+		when(networks.submit(eq(ID), opNamed("rename_network"))).thenReturn(accepted(5, "rename_network", "Renamed.", new JSONObject().put("name", "Chest clinic")));
+		when(networks.submit(eq(ID), opNamed("describe_network"))).thenReturn(accepted(5, "describe_network", "", new JSONObject().put("name", "Chest clinic")));
+
+		HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri("/api/networks/" + ID))
+				.header("Content-Type", "application/json").method("PATCH", HttpRequest.BodyPublishers.ofString("{\"name\":\"Chest clinic\"}")).build(),
+				HttpResponse.BodyHandlers.ofString());
+
+		assertEquals(200, response.statusCode(), response.body());
+		assertEquals("Chest clinic", new JSONObject(response.body()).getJSONObject("data").getString("name"));
+		ArgumentCaptor<Op> op = ArgumentCaptor.forClass(Op.class);
+		verify(networks, org.mockito.Mockito.times(2)).submit(eq(ID), op.capture());
+		Op rename = op.getAllValues().get(0);
+		assertEquals("rename_network", rename.action());
+		assertEquals("Chest clinic", rename.args().getString("name"));
+		assertTrue(rename.clientOpId() != null && rename.baseVersion() == 4);
 	}
 
 	@Test

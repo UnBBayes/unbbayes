@@ -26,6 +26,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.ICIDistributionTypeHandler;
 import unbbayes.util.extension.bn.inference.ICIDistributionTypeHandler.Distribution;
 import unbbayes.util.extension.bn.inference.IIndependenceCausalInfluenceCPTConverter;
+import unbbayes.util.extension.bn.inference.NoisyMaxTexts;
 import unbbayes.util.extension.bn.inference.SimpleICICPTConverter;
 
 /**
@@ -133,13 +134,25 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 
 				// label before drop-down list to choose distribution
 				toolBar.addSeparator();
-				toolBar.add(new JLabel("Distribution: "));
+				toolBar.add(new JLabel(NoisyMaxTexts.get("distributionLabel")));
 
 				// drop-down list to choose distribution
 				List<Distribution> supportedDistributions = getICICPTConverter().getSupportedDistributions();
 				final JComboBox<ICIDistributionTypeHandler.Distribution> dropDownList = new JComboBox<>(
 						supportedDistributions.toArray(new ICIDistributionTypeHandler.Distribution[supportedDistributions.size()]));
-				dropDownList.setToolTipText("Choose distribution type");
+				dropDownList.setToolTipText(NoisyMaxTexts.get("distributionToolTip"));
+				dropDownList.setRenderer(new javax.swing.DefaultListCellRenderer() {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
+							int index, boolean isSelected, boolean cellHasFocus) {
+						Object shown = (value instanceof ICIDistributionTypeHandler.Distribution)
+								? NoisyMaxTexts.getDistributionName((ICIDistributionTypeHandler.Distribution) value)
+								: value;
+						return super.getListCellRendererComponent(list, shown, index, isSelected, cellHasFocus);
+					}
+				});
 				// select the current distribution type
 				dropDownList.setSelectedItem(getICICPTConverter().getDistributionType());
 				toolBar.add(dropDownList);

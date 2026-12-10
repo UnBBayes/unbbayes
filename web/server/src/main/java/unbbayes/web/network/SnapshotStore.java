@@ -22,4 +22,7 @@ public interface SnapshotStore {
 
 	/** The snapshot with the highest version not above {@code version}, if any. */
 	Optional<Snapshot> latestAtOrBefore(String networkId, long version);
+
+	/** Deletes every snapshot of a network (#1261); nothing happens if it has none. */
+	void delete(String networkId);
 }

@@ -7,6 +7,7 @@ BUG LIST
 Number	Request ID	Summary
 1	168		Random results of the Bayes factor edge strength.
 2	162		ClassCastException with permanent evidence in AssetAwareInferenceAlgorithm.
+3	534		Algorithm names, option panel and status text were in English in every language.
 
 
 UNBBAYES PLUGIN - LEAST AND MOST PROBABLE EXPLANATION ALGORITHMS (unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm)

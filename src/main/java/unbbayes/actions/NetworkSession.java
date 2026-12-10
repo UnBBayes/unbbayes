@@ -69,6 +69,8 @@ public class NetworkSession {
 	private int maxNodes = DEFAULT_MAX_NODES;
 	private int maxStates = DEFAULT_MAX_STATES;
 	private long maxCliqueEntries = DEFAULT_MAX_CLIQUE_ENTRIES;
+	/** See {@link #setMaxEstimatedCells(long)}; 0 for no pre-check. */
+	private long maxEstimatedCells;
 	private boolean exactNodeNames;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
@@ -1092,6 +1094,7 @@ public class NetworkSession {
 		// saved by the previous compile, which are the wrong size after set_states (#789)
 		net.setFirstInitialization(true);
 		checkDecisionOrder(net);
+		checkEstimatedCost(net);
 		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
 		try {
 			jta.run();
@@ -1116,6 +1119,36 @@ public class NetworkSession {
 		cliqueCount = cliques;
 		compiledFingerprint = fingerprint();
 		dropUnshareableConditionals();
+	}
+
+	/**
+	 * Makes compile refuse, before it allocates any table, a network whose estimated junction tree
+	 * (see {@link CompileCost}) has more than this many table cells, naming the largest clique
+	 * (issue #1263). The exact check on the compiled tree, {@link #getMaxCliqueEntries()}, stays.
+	 *
+	 * @param cells the limit; 0 or less turns the estimate off
+	 */
+	public void setMaxEstimatedCells(long cells) {
+		this.maxEstimatedCells = cells;
+	}
+
+	/** The limit set with {@link #setMaxEstimatedCells(long)}; 0 for none. */
+	public long getMaxEstimatedCells() {
+		return maxEstimatedCells;
+	}
+
+	/** Refuses the compile if the cheap estimate already passes the limit. */
+	private void checkEstimatedCost(ProbabilisticNetwork net) throws ActionException {
+		if (maxEstimatedCells <= 0) {
+			return;
+		}
+		CompileCost cost = CompileCost.of(net, maxEstimatedCells);
+		if (cost.isOverLimit()) {
+			throw new ActionException(ActionException.TOO_LARGE,
+					"the junction tree would need more than " + maxEstimatedCells + " table cells; its largest clique, "
+							+ cost.getLargestClique() + ", alone has " + cost.getLargestCells(),
+					"Use fewer parents per node or fewer states, or remove arcs among " + cost.getLargestClique() + ".");
+		}
 	}
 
 	/**

@@ -24,26 +24,23 @@ runs:
         java-version: ${{ inputs.java-version }}
         cache: ''
 
-    # Pushes to main save the cache; every other run only restores it, from its own earlier
-    # save or, failing that, from the newest cache of main (restore-keys), so the first job
-    # after a pom change downloads only what changed.
-    - name: Maven repository cache (main saves)
-      if: github.ref == 'refs/heads/main'
-      uses: actions/cache@v4
-      with:
-        path: ~/.m2/repository
-        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
-        restore-keys: |
-          m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
-
-    - name: Maven repository cache (read only)
-      if: github.ref != 'refs/heads/main'
+    # Every run restores, from its own earlier save or, failing that, from the newest cache of
+    # main (restore-keys), so the first job after a pom change downloads only what changed.
+    # Only main saves, in the maven-cache-save action at the end of the job (it runs even when a
+    # test step failed, #1245; the post step of actions/cache@v4 would not).
+    - name: Maven repository cache
+      id: m2
       uses: actions/cache/restore@v4
       with:
         path: ~/.m2/repository
         key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
         restore-keys: |
           m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+
+    # Tells maven-cache-save whether the exact key was found (nothing new to save then).
+    - name: Remember whether the cache was an exact hit
+      shell: bash
+      run: echo "M2_CACHE_HIT=${{ steps.m2.outputs.cache-hit }}" >> "$GITHUB_ENV"
 
     # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
     # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.

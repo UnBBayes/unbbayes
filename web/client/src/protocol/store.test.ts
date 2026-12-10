@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NetworkStore, type SocketLike } from './store';
+import { NETWORK_DELETED, NetworkStore, type SocketLike } from './store';
 import type { NetworkDoc } from './types';
 
 class FakeSocket implements SocketLike {
@@ -290,6 +290,17 @@ describe('NetworkStore', () => {
     await expect(read).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
     await expect(edit).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
     await expect(store.read('query', null)).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
+  });
+
+  it('stops for good, marked deleted, when the network was deleted elsewhere (#1261)', () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    socket().onclose?.({ code: NETWORK_DELETED, reason: 'this network was deleted' });
+    expect(store.deleted).toBe(true);
+    expect(store.status).toBe('closed');
+    // no reconnecting: it would only find no network
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(1);
   });
 
   it('closes for good', () => {

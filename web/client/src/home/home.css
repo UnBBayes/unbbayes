@@ -225,13 +225,44 @@
   border-top: 1px solid var(--ub-divider);
 }
 
+.home-network {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .home-networks a {
+  flex: 1;
   display: grid;
   grid-template-columns: 1fr 120px 160px;
   gap: 12px;
   padding: 12px 18px;
   color: inherit;
   text-decoration: none;
+}
+
+.home-network-delete {
+  margin-right: 12px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ub-muted);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.home-network-delete:hover {
+  color: #b42318;
+  border-color: #b42318;
+}
+
+.home-network-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px 12px;
+  width: 100%;
 }
 
 .home-networks a:hover {
