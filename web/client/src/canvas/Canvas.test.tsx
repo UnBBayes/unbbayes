@@ -6,6 +6,7 @@ import { NetworkStore } from '../protocol/store';
 import { FakeSocket } from '../test/fakeSocket';
 import type { NetworkDoc } from '../protocol/types';
 import { Canvas } from './Canvas';
+import { spreadFor, fromView } from './spread';
 
 // React Flow measures with ResizeObserver and DOMMatrixReadOnly, which jsdom lacks.
 class NoResize {
@@ -455,6 +456,68 @@ describe('Canvas', () => {
       // and it is drawn centred there: top-left corner at (120 - 75, 90 - 40)
       expect(rain.style.transform).toBe('translate(45px, 50px)');
       // after a drag, d3-drag swallows the next click until a 0 ms timer runs; let it run
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    });
+  });
+
+  describe('spread (#1257)', () => {
+    const crowded: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { name: 'Rain', type: 'chance', states: ['yes', 'no'], parents: [], children: ['WetGrass'], x: 100, y: 80, table },
+        { name: 'WetGrass', type: 'chance', states: ['wet', 'dry'], parents: ['Rain'], children: [], x: 130, y: 110, table },
+      ],
+    };
+    const topLeft = (name: string) => {
+      const m = ((screen.getByTestId(`node-${name}`).closest('.react-flow__node') as HTMLElement).style.transform).match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!;
+      return { x: Number(m[1]), y: Number(m[2]) };
+    };
+    const joinCrowded = () => {
+      socket.push({ type: 'state', ...crowded });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    };
+
+    it('draws cards that overlap at the file positions apart, without sending an edit', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      joinCrowded();
+      const spread = spreadFor(crowded.nodes, 'beliefs')!;
+      expect(spread.factor).toBeGreaterThan(1);
+      // the centres are spread about (115, 95); the file's 30 x 30 px gap grows by the factor
+      const a = topLeft('Rain');
+      const b = topLeft('WetGrass');
+      expect(Math.round(b.x - a.x)).toBe(Math.round(30 * spread.factor));
+      expect(Math.round(b.y - a.y)).toBe(Math.round(30 * spread.factor));
+      // a view change: nothing was sent
+      expect(socket.ops()).toEqual([]);
+    });
+
+    it('does not spread a network whose cards already clear each other', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      join();
+      expect(topLeft('Rain')).toEqual({ x: 100, y: 80 }); // jsdom measures no card: the corner is the centre
+    });
+
+    it('sends the file position, not the spread one, when a node is dropped', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      joinCrowded();
+      const spread = spreadFor(crowded.nodes, 'beliefs')!;
+      const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
+      const at = { x: spread.cx + (100 - spread.cx) * spread.factor, y: spread.cy + (80 - spread.cy) * spread.factor };
+      const mouse = (type: string, target: Element, x: number, y: number) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1 });
+        Object.defineProperty(event, 'view', { value: window });
+        fireEvent(target, event);
+      };
+      await act(async () => {
+        mouse('mousedown', rain, at.x, at.y);
+        mouse('mousemove', document.body, at.x + 30, at.y + 20);
+        mouse('mousemove', document.body, at.x + 50, at.y + 30);
+        mouse('mouseup', document.body, at.x + 50, at.y + 30);
+      });
+      // it moved by (20, 10) on the canvas, so to where the file's position maps back from
+      const expected = fromView(spread, { x: at.x + 20, y: at.y + 10 });
+      const moves = socket.ops().filter((op) => op.action === 'move_node');
+      expect(moves).toEqual([expect.objectContaining({ args: { name: 'Rain', ...expected } })]);
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     });
   });
