@@ -4,6 +4,7 @@
 import { MarkerType, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react';
 
 import type { BeliefsMessage, Edge, Finding, NetworkDoc } from '../protocol/types';
+import { toView, type Spread } from './spread';
 
 /** One state of a node as its belief bar shows it. */
 export interface Bar {
@@ -54,7 +55,8 @@ export function edgeId(edge: Edge): string {
 
 /**
  * The network as React Flow nodes. Selection, and the position of a node being dragged, come
- * from {@code previous} so that an update from the service does not drop them.
+ * from {@code previous} so that an update from the service does not drop them. {@code spread} scales
+ * the file's positions for the view only (#1257).
  */
 export function toFlowNodes(
   doc: NetworkDoc,
@@ -62,6 +64,7 @@ export function toFlowNodes(
   stale: boolean,
   previous: BeliefFlowNode[] = [],
   utilities: ReadonlyMap<string, DecisionUtilities> | null = null,
+  spread: Spread | null = null,
 ): BeliefFlowNode[] {
   const before = new Map(previous.map((n) => [n.id, n]));
   const posteriors = new Map((beliefs?.posteriors ?? []).map((p) => [p.node, p]));
@@ -75,7 +78,8 @@ export function toFlowNodes(
           ? decisionBars(node.states, utilities?.get(node.name))
           : node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));
     const old = before.get(node.name);
-    const position = old?.dragging ? old.position : { x: node.x, y: node.y };
+    // a spread is the view's scaling of the file's positions (#1257); a node being dragged keeps its own
+    const position = old?.dragging ? old.position : spread ? toView(spread, { x: node.x, y: node.y }) : { x: node.x, y: node.y };
     return {
       id: node.name,
       type: 'belief',

@@ -184,8 +184,34 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		// check all nodes before writing anything (#102)
 		this.checkNetworkCanBeSaved(net);
 		
-		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
+		if (getPrintStreamBuilder() == this) {
+			// a plain file: write it next to the target and rename, so an error half way leaves
+			// the old file as it was instead of a truncated one (#1035)
+			final SingleEntityNetwork toSave = net;
+			AtomicFileWrite.writeOrNotFound(output, new AtomicFileWrite.Writer() {
+				public void write(File temp) throws IOException {
+					PrintStream stream = getPrintStreamFromFile(temp);
+					try {
+						writeNetTo(stream, toSave);
+					} finally {
+						stream.close();
+					}
+					if (stream.checkError()) {
+						throw new IOException("could not write " + temp);
+					}
+				}
+			});
+			return;
+		}
 		
+		// another kind of stream (e.g. a string): there is no file to replace
+		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
+		writeNetTo(stream, net);
+		stream.close();
+	}
+
+	/** Writes the whole network, in NET format, to the stream (the stream is not closed). */
+	private void writeNetTo(PrintStream stream, SingleEntityNetwork net) {
 		this.saveNetHeader(stream, net);
 
 		
@@ -208,7 +234,6 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 
 			this.savePotentialDeclaration(stream, auxNode1, net);
 		}
-		stream.close();
 	}
 	
 	/**

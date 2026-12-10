@@ -25,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -162,6 +163,20 @@ public class NetworkController {
 			@Parameter(description = "An earlier version to read; the current one when omitted")
 			@RequestParam(required = false) Long version) {
 		return run(id, version, "describe_network", new JSONObject(), true);
+	}
+
+	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Rename a network",
+			description = "Runs rename_network as an edit: it is logged and versioned, can be undone, and reaches the "
+					+ "editors that have the network open. The name is trimmed and has 1 to 100 characters.")
+	@ApiResponse(responseCode = "200", description = "The renamed network, as describe_network gives it")
+	@ApiResponse(responseCode = "400", description = "The name is empty or too long (code invalid_arguments)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request) {
+		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), false);
+		return run(id, null, "describe_network", new JSONObject(), true);
 	}
 
 	@PostMapping(path = "/{id}/query", consumes = MediaType.APPLICATION_JSON_VALUE,

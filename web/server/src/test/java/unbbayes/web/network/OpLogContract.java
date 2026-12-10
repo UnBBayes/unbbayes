@@ -197,10 +197,10 @@ public abstract class OpLogContract {
 		OpLog.Entry first = all.stream().filter(e -> e.networkId().equals(older)).findFirst().orElseThrow();
 		assertEquals(2, first.version());
 		assertEquals(start.plusSeconds(2), first.lastChange());
-		assertEquals("{\"name\":\"Old\"}", first.first().args());
+		assertEquals("{\"name\":\"Old\"}", first.named().args());
 		OpLog.Entry none = all.stream().filter(e -> e.networkId().equals(empty)).findFirst().orElseThrow();
 		assertEquals(0, none.version());
-		assertEquals(null, none.first());
+		assertEquals(null, none.named());
 		assertEquals(none.created(), none.lastChange());
 
 		assertEquals(1, log().list(1).size());
@@ -227,6 +227,27 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void theListStillFollowsRenamesAfterADelete() {
+		String kept = newId();
+		String doomed = newId();
+		log().create(kept);
+		log().create(doomed);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(7300);
+		log().append(new OpRecord(kept, 1, "ana", "k1", 0, "new_network", "{\"name\":\"Kept\"}", null, start));
+		log().append(new OpRecord(doomed, 1, "ana", "d1", 0, "new_network", "{\"name\":\"Doomed\"}", null,
+				start.plusSeconds(1)));
+		assertTrue(log().delete(doomed));
+		log().append(new OpRecord(kept, 2, "bia", "k2", 1, "rename_network", "{\"name\":\"Renamed\"}", null,
+				start.plusSeconds(2)));
+
+		List<OpLog.Entry> listed = log().list(Integer.MAX_VALUE);
+		assertTrue(listed.stream().noneMatch(e -> e.networkId().equals(doomed)));
+		OpLog.Entry entry = listed.stream().filter(e -> e.networkId().equals(kept)).findFirst().orElseThrow();
+		assertEquals(2, entry.version());
+		assertEquals("{\"name\":\"Renamed\"}", entry.named().args());
+	}
+
+	@Test
 	void countsTheNetworks() {
 		long before = log().count();
 		log().create(newId());
@@ -244,5 +265,25 @@ public abstract class OpLogContract {
 		long grown = log().storedBytes() - before;
 		// a database may answer from a short-lived cache: either the new size, or the old one
 		assertTrue(grown == 0 || grown == first.args().length() + first.result().length(), "grew by " + grown);
+	}
+
+	@Test
+	void listsARenamedNetworkUnderItsLatestRename() {
+		String id = newId();
+		log().create(id);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(7200);
+		log().append(new OpRecord(id, 1, "ana", "r1", 0, "new_network", "{\"name\":\"First\"}", null, start));
+		log().append(new OpRecord(id, 2, "ana", "r2", 1, "rename_network", "{\"name\":\"Second\"}", null,
+				start.plusSeconds(1)));
+		log().append(new OpRecord(id, 3, "bia", "r3", 2, "rename_network", "{\"name\":\"Third\"}", null,
+				start.plusSeconds(2)));
+		log().append(new OpRecord(id, 4, "ana", "r4", 3, "add_node", "{\"name\":\"A\"}", null, start.plusSeconds(3)));
+
+		OpLog.Entry entry = log().list(Integer.MAX_VALUE).stream().filter(e -> e.networkId().equals(id)).findFirst()
+				.orElseThrow();
+		assertEquals(4, entry.version());
+		assertEquals(3, entry.named().version());
+		assertEquals("bia", entry.named().author());
+		assertEquals("{\"name\":\"Third\"}", entry.named().args());
 	}
 }

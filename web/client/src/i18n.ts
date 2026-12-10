@@ -366,7 +366,8 @@ export interface Messages {
   deleteNetworkFailed: string;
   /** The editor's notice when its network was deleted elsewhere (#1261). */
   networkDeleted: string;
-  backToStart: string;
+  /** The deleted notice's link to the start page. */
+  deletedBackToStart: string;
   untitled: string;
   editCount: (n: number) => string;
   /** When something last changed, relative to now. */
@@ -387,6 +388,12 @@ export interface Messages {
   zoomOut: string;
   fitView: string;
   exportMenu: string;
+  fileMenu: string;
+  renameNetwork: string;
+  renameNetworkHint: string;
+  networkNameLabel: string;
+  backToStart: string;
+  dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
@@ -790,7 +797,7 @@ const messages: Record<Locale, Messages> = {
     deleteNetworkConfirm: (name) => `Delete “${name}” for good? This can't be undone, and anyone editing it is disconnected.`,
     deleteNetworkFailed: 'The network could not be deleted. Try again.',
     networkDeleted: 'This network was deleted.',
-    backToStart: 'Back to the start page',
+    deletedBackToStart: 'Back to the start page',
     networksUnavailable: 'The list of networks could not be read.',
     untitled: 'Untitled',
     editCount: (n: number) => (n === 1 ? '1 edit' : `${n} edits`),
@@ -809,6 +816,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Zoom out',
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
+    fileMenu: 'File',
+    renameNetwork: 'Rename network',
+    renameNetworkHint: 'Click to rename (F2). Enter keeps the name, Esc cancels.',
+    networkNameLabel: 'Network name',
+    backToStart: 'UnBBayes start page: new network, open a file, examples',
+    dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
@@ -1184,7 +1197,7 @@ const messages: Record<Locale, Messages> = {
     deleteNetworkConfirm: (name) => `Excluir “${name}” para sempre? Não dá para desfazer, e quem a estiver editando é desconectado.`,
     deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
     networkDeleted: 'Esta rede foi excluída.',
-    backToStart: 'Voltar à página inicial',
+    deletedBackToStart: 'Voltar à página inicial',
     networksUnavailable: 'Não foi possível ler a lista de redes.',
     untitled: 'Sem título',
     editCount: (n: number) => (n === 1 ? '1 edição' : `${n} edições`),
@@ -1203,6 +1216,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Afastar',
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
+    fileMenu: 'Arquivo',
+    renameNetwork: 'Renomear a rede',
+    renameNetworkHint: 'Clique para renomear (F2). Enter mantém o nome, Esc cancela.',
+    networkNameLabel: 'Nome da rede',
+    backToStart: 'Página inicial do UnBBayes: nova rede, abrir um arquivo, exemplos',
+    dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
