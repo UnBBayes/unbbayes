@@ -3,6 +3,7 @@
 O editor web é o editor de redes do UnBBayes no navegador. Ele usa o mesmo núcleo do programa de
 desktop, então os números são os mesmos. Ele roda no seu próprio computador; ainda não há login, por isso
 só aceita conexões desse computador. In English: [The web editor](../user-guide/web-editor.md).
+Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 ## Iniciar
 
@@ -43,6 +44,10 @@ rede, 1000 por padrão).
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
   oferecer **Restaurar** por alguns dias (7 por padrão). Uma cópia de exemplo que ninguém editou não pode
   ser excluída, porque outras pessoas podem estar com ela aberta.
+- Abaixo da linha de conexão, a página inicial mostra as versões do editor web e do núcleo do UnBBayes
+  em que ele roda. Inclua-as ao relatar um problema.
+
+![A linha de uma rede excluída oferece Restaurar](../assets/user-guide/web-pt/delete.png)
 
 ## O editor
 
@@ -59,6 +64,10 @@ rede, 1000 por padrão).
 - **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
+
+![Renomeando a rede pelo título na barra superior](../assets/user-guide/web-pt/rename.png)
+
+![A dica do botão de nó de chance](../assets/user-guide/web-pt/tooltip.png)
 
 Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou clique duas vezes no
 canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou

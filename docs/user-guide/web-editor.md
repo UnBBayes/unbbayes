@@ -3,6 +3,7 @@
 The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
 program, so its numbers are the desktop's. It runs on your own computer; there is no login yet, so it
 listens on that computer only. Em português: [O editor web](../pt/editor-web.md).
+New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
 
 ## Start it
 
@@ -42,6 +43,10 @@ may have, 1000 by default).
 - **Delete** removes a network you made in this browser, after you confirm. The row then offers
   **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
   because others may have it open.
+- Under the connection line, the start page shows the versions of the web editor and of the UnBBayes
+  core it runs on. Include them when you report a problem.
+
+![A deleted network's row offers Restore](../assets/user-guide/web/delete.png)
 
 ## The editor
 
@@ -56,6 +61,10 @@ may have, 1000 by default).
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
+
+![Renaming the network from its title in the top bar](../assets/user-guide/web/rename.png)
+
+![The tooltip of the chance node tool](../assets/user-guide/web/tooltip.png)
 
 To build a network, pick a node tool and click the canvas, or double-click the canvas. Drag from the
 bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
