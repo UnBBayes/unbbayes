@@ -1,7 +1,9 @@
 # Safety limits of the web server
 
-There is no sign-in. Run it on your own computer, or on a private network you trust. Anyone who can
-reach the server can read, change and delete every network, so the server also protects itself from
+There is no sign-in. Run it on your own computer, or on a private network you trust; the jar and the
+compose file listen on `127.0.0.1` only. The exception is the public copy (**Try it online** in the
+[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off and
+these limits. Anyone who can reach a server can read, change and delete every network, so the server also protects itself from
 one client using it up: every limit below is a property, with the default shown, and `0` or less is
 refused at start. Set them in `application.properties`, as `--unbbayes.web.limits.<name>=<value>`, or
 as the environment variable (`UNBBAYES_WEB_LIMITS_NETWORKS=100`). The server logs the active limits

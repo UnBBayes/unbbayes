@@ -1,8 +1,8 @@
 # The web editor
 
 The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
-program, so its numbers are the desktop's. It runs on your own computer; there is no login yet, so it
-listens on that computer only. Em português: [O editor web](../pt/editor-web.md).
+program, so its numbers are the desktop's. The downloads run on your own computer; there is no login yet, so
+they listen on that computer only. The one exception is the public copy below. Em português: [O editor web](../pt/editor-web.md).
 New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
 
 !!! tip "Try it online"
@@ -179,8 +179,11 @@ Nodes that a result is about are ringed on the canvas.
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
 - **No login:** run it on your own computer, or on a private network you trust. Anyone who can reach the
   server can read and change every network; only deleting is kept to the browser that made a network.
-  The server listens on `127.0.0.1` only, and refuses to start on another address unless you set
-  `unbbayes.web.allow-remote=true`.
+  The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
+  address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
+  **Try it online** at the top of this page): it has no login either, so anyone with a network's link
+  can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
+  10 new networks a minute.
 - **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
   them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
   setting; the list, the defaults and what happens past each one are in
