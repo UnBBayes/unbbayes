@@ -24,19 +24,19 @@ Novidades:
 - Java 21, Maven, cerca de 850 testes na integração contínua e um novo site de documentação com tutoriais
   testados, em inglês, com páginas em português.
 
-Imagens de antes e depois (em inglês): https://unbbayes.github.io/news/2026-12-new-editor/
+Imagens de antes e depois (em inglês): https://unbbayes.org/news/2026-12-new-editor/
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
-Limites conhecidos, e o que fazer em cada caso (em inglês): https://unbbayes.github.io/unbbayes/user-guide/#known-limits
+Limites conhecidos, e o que fazer em cada caso (em inglês): https://unbbayes.org/unbbayes/user-guide/#known-limits
 
 Para onde ir agora:
 
 - Tutoriais: uma tarefa cada, do começo ao fim; um teste repete os verificados a cada build. A lista
-  (em inglês) aponta a versão em português de cada um. https://unbbayes.github.io/unbbayes/tutorials/
+  (em inglês) aponta a versão em português de cada um. https://unbbayes.org/unbbayes/tutorials/
 - Guia do usuário (em inglês): cada menu, painel e configuração, e onde olhar quando algo surpreender.
-  https://unbbayes.github.io/unbbayes/user-guide/
+  https://unbbayes.org/unbbayes/user-guide/
 - Novidades: cada recurso, correção e plug-in desde a {{previous}}.
-  https://unbbayes.github.io/unbbayes/pt/novidades/
+  https://unbbayes.org/unbbayes/pt/novidades/
 - Página da versão: o download, os checksums SHA-256 e as notas completas da versão.
   https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 - Issues: relate um problema ou uma ideia, em português ou em inglês. https://github.com/UnBBayes/unbbayes/issues
@@ -47,7 +47,7 @@ Rommel Carvalho
 
 Saiu o UnBBayes {{core}}, a primeira versão desde 2020 do editor livre de redes bayesianas da UnB. Visual novo com
 tema escuro, desfazer/refazer, zoom, inferência em segundo plano e todos os plug-ins recompilados. Antes e depois:
-https://unbbayes.github.io/news/2026-12-new-editor/
+https://unbbayes.org/news/2026-12-new-editor/
 
 ## Post mais longo (LinkedIn e similares)
 
@@ -59,7 +59,7 @@ edição, zoom), inferência em segundo plano, muitas correções de formatos de
 recompilados e verificados com o núcleo atual. A documentação foi para um site novo, onde cada tutorial é
 testado: a integração contínua repete os passos e confere cada número da página.
 
-Imagens de antes e depois (em inglês): https://unbbayes.github.io/news/2026-12-new-editor/
+Imagens de antes e depois (em inglês): https://unbbayes.org/news/2026-12-new-editor/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 Imagem sugerida: `docs/assets/whats-new/after-pt/light/04-evidence.png`, ou o par antes/depois de

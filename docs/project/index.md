@@ -5,7 +5,7 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
 (see [`LICENSE.txt`](../../LICENSE.txt)).
 
 - [What's new](whats-new.md): the changes since 4.22.18; release news is on the
-  [home site's News page](https://unbbayes.github.io/news/).
+  [home site's News page](https://unbbayes.org/news/).
 - [Security note: XMLBIF files and external entities](security-xmlbif-xxe.md) (#752): affected versions, the fix and
   what to do.
 - [Wiki home page](../wiki/home.md): the project overview from the SourceForge wiki, with related

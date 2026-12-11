@@ -5,7 +5,7 @@ Drafts for the first GitHub release. Nothing here is published until Rommel says
 ## The files
 
 **Where things go.** The announcement (the news post, with before and after pictures) is on the home site,
-[unbbayes.github.io/news](https://unbbayes.github.io/news/), in UnBBayes/unbbayes.github.io, which has the
+[unbbayes.org/news](https://unbbayes.org/news/), in UnBBayes/unbbayes.github.io, which has the
 news list and its RSS feed. The details (every feature, fix and plug-in) are on the documentation site's
 What's new pages, in English and Portuguese, and the post links to them.
 
@@ -68,7 +68,7 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **"Where to go next" and known limits.** Every announcement (`announcement-en.md`, `announcement-pt.md`)
       ends with a "Where to go next" list, one line per link saying what it is good for (tutorials, user
       guide, what's new, release page, issues), and a line linking the user guide's
-      [Known limits](https://unbbayes.github.io/unbbayes/user-guide/#known-limits) (Rommel's rule, from the
+      [Known limits](https://unbbayes.org/unbbayes/user-guide/#known-limits) (Rommel's rule, from the
       Assistant alpha 1 post, #1025). `test_render.py` fails if either is missing. Before publishing, bring
       the Known limits section of `docs/user-guide/index.md` up to date with this release's known issues,
       and check that each line's claim still matches the page it links.

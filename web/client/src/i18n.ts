@@ -1182,7 +1182,8 @@ const messages: Record<Locale, Messages> = {
     likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
     newNetwork: 'Nova rede',
-    newNetworkName: 'Sem título',
+    // create_network takes the core's identifier rule (letters, digits, _): no space here (#1294)
+    newNetworkName: 'Sem_titulo',
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
