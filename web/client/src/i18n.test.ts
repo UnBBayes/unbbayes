@@ -1,6 +1,13 @@
 import { localeFor, messagesFor } from './i18n';
 
 describe('i18n', () => {
+  it('names a new network with a name the service accepts, in every language (#1294)', () => {
+    // the core's rule for create_network: a letter, then letters, digits or _, at most 64
+    for (const locale of ['en', 'pt'] as const) {
+      expect(messagesFor(locale).newNetworkName).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,63}$/);
+    }
+  });
+
   it('picks Portuguese for pt languages and English otherwise', () => {
     expect(localeFor('pt-BR')).toBe('pt');
     expect(localeFor('PT')).toBe('pt');
