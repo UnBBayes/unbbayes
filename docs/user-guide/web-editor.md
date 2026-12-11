@@ -36,14 +36,21 @@ may have, 1000 by default).
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
+  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
+  fill up with copies.
 - The list below shows the networks on this server, newest first, so you can find one again.
+- **Delete** removes a network you made in this browser, after you confirm. The row then offers
+  **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
+  because others may have it open.
 
 ## The editor
 
 ![Asia with X observed as yes and A ruled out as yes](../assets/user-guide/web/editor.png)
 
-- **Top bar:** the network's name; **Find** (⌘K / Ctrl+K), **Undo** and **Redo**, **Clear evidence**,
-  **Export**, the light or dark theme, and help.
+- **Top bar:** the UnBBayes logo and name, which lead back to the home page; the network's name: click
+  it, or press F2, to rename the network (Enter keeps the new name, Esc cancels); **Find** (⌘K / Ctrl+K),
+  **Undo** and **Redo**, **Clear evidence**, **File** (New network, Open a file…), **Export**, the light or
+  dark theme, and help. Hover over a button, or tab to it, to see what it does and its shortcut.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
@@ -152,8 +159,16 @@ Nodes that a result is about are ringed on the canvas.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
-## What the web editor does not do yet
+## Known limits
 
-The plan for the first release, and what is still missing compared with the desktop, is in
-[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Learning from data and the plug-ins (MEBN,
-OOBN, MSBN, PRM and others) are only in the desktop program.
+- **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
+  are only in the desktop program. The plan for the first release, and what is still missing compared
+  with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
+- **No login:** run it on your own computer, or on a private network you trust. Anyone who can reach the
+  server can read and change every network; only deleting is kept to the browser that made a network.
+  The server listens on `127.0.0.1` only, and refuses to start on another address unless you set
+  `unbbayes.web.allow-remote=true`.
+- **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
+  them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
+  setting; the list, the defaults and what happens past each one are in
+  [docs/developer/web-limits.md](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).

@@ -36,15 +36,23 @@ rede, 1000 por padrão).
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
+  Abrir o mesmo exemplo de novo reabre a sua cópia enquanto ninguém a editar, para a lista não se encher
+  de cópias.
 - A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
   encontrar uma rede de novo.
+- **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
+  oferecer **Restaurar** por alguns dias (7 por padrão). Uma cópia de exemplo que ninguém editou não pode
+  ser excluída, porque outras pessoas podem estar com ela aberta.
 
 ## O editor
 
 ![Asia com X observado como yes e A descartado como yes](../assets/user-guide/web-pt/editor.png)
 
-- **Barra superior:** o nome da rede; **Buscar** (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar
-  evidências**, **Exportar**, o tema claro ou escuro, e a ajuda.
+- **Barra superior:** o logo e o nome do UnBBayes, que levam de volta à página inicial; o nome da rede:
+  clique nele, ou tecle F2, para renomear a rede (Enter mantém o novo nome, Esc cancela); **Buscar**
+  (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar evidências**, **Arquivo** (Nova rede, Abrir um
+  arquivo…), **Exportar**, o tema claro ou escuro, e a ajuda. Passe o mouse sobre um botão, ou chegue a
+  ele com Tab, para ver o que ele faz e o seu atalho.
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
@@ -156,11 +164,12 @@ Os nós de que um resultado trata ficam destacados no canvas.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 
-## O que o editor web ainda não faz
+## Limitações conhecidas
 
-O plano da primeira versão, e o que ainda falta em relação ao desktop, está na
-[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Aprendizagem a partir de dados e os
-plug-ins (MEBN, OOBN, MSBN, PRM e outros) só existem no programa de desktop.
+- **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
+  outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
+  desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
+- **Sem login e limites de segurança:** veja abaixo.
 
 ## Limites de segurança
 
