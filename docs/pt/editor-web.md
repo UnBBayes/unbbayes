@@ -1,8 +1,8 @@
 # O editor web
 
 O editor web é o editor de redes do UnBBayes no navegador. Ele usa o mesmo núcleo do programa de
-desktop, então os números são os mesmos. Ele roda no seu próprio computador; ainda não há login, por isso
-só aceita conexões desse computador. In English: [The web editor](../user-guide/web-editor.md).
+desktop, então os números são os mesmos. As versões para baixar rodam no seu próprio computador; ainda não há
+login, por isso só aceitam conexões desse computador. A única exceção é a cópia pública abaixo. In English: [The web editor](../user-guide/web-editor.md).
 Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 !!! tip "Experimente online"
@@ -187,7 +187,10 @@ Os nós de que um resultado trata ficam destacados no canvas.
 ## Limites de segurança
 
 Não há login. Rode no seu próprio computador, ou em uma rede privada em que você confie: quem alcança o
-servidor pode ler, alterar e apagar todas as redes. Por isso o servidor também se protege contra um
+servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
+A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
+qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
+cliente tem no máximo 10 conexões e 10 redes novas por minuto. Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
 `application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
 (`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.
