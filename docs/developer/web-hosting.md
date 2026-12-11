@@ -9,7 +9,7 @@ in Google Secret Manager.
 ## What you need to do once (about 30 minutes)
 
 1. **Neon.** Create an account at neon.tech, a project, and pick the region nearest to your Cloud
-   Run region (for `us-central1`, AWS `us-east-2` or `us-east-1`). Copy the connection details: host,
+   Run region (the script's default region, `us-east4`, is next to AWS `us-east-1`). Copy the connection details: host,
    database, user and password. The JDBC URL is
    `jdbc:postgresql://HOST/DATABASE?sslmode=require` (Neon requires TLS).
 2. **Google Cloud project.** Create a project and link a billing account. Then create a **budget alert
@@ -20,7 +20,7 @@ in Google Secret Manager.
     gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
         secretmanager.googleapis.com cloudbuild.googleapis.com --project PROJECT
     gcloud artifacts repositories create unbbayes --repository-format=docker \
-        --location=us-central1 --project PROJECT
+        --location=us-east4 --project PROJECT
     ```
 
 4. **Store the database password** in Secret Manager. Type it at the prompt so it never enters your

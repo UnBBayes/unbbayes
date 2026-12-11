@@ -8,16 +8,21 @@ set -euo pipefail
 : "${PROJECT:?Google Cloud project id}"
 : "${DATABASE_URL:?JDBC URL of the Neon database (with ?sslmode=require)}"
 : "${DATABASE_USER:?database user}"
-REGION="${REGION:-us-central1}"
+# us-east4 (Virginia) sits next to Neon's AWS us-east-1, so each query stays in the region
+REGION="${REGION:-us-east4}"
 REPO="${REPO:-unbbayes}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 
-gcloud builds submit --project "$PROJECT" --region "$REGION" --tag "$IMAGE" \
-  --config <(printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' "$IMAGE" "$IMAGE")
-
+# The build config goes in a real file: gcloud refuses --tag together with --config, and a
+# process-substitution path (<(...)) isn't reliably uploaded with the source.
+build_config="$(mktemp)"
 rendered="$(mktemp)"
-trap 'rm -f "$rendered"' EXIT
+trap 'rm -f "$build_config" "$rendered"' EXIT
+printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' \
+  "$IMAGE" "$IMAGE" > "$build_config"
+gcloud builds submit --project "$PROJECT" --region "$REGION" --config "$build_config" .
+
 IMAGE="$IMAGE" DATABASE_URL="$DATABASE_URL" DATABASE_USER="$DATABASE_USER" \
   envsubst '${IMAGE} ${DATABASE_URL} ${DATABASE_USER}' < deploy/cloudrun/service.yaml > "$rendered"
 gcloud run services replace "$rendered" --project "$PROJECT" --region "$REGION"
