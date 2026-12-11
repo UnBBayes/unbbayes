@@ -76,6 +76,10 @@ jobs:
       - name: Install the core
         run: mvn -B -q -DskipTests install
 
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+
       # the server's tests (the PostgreSQL ones use Docker, which the runner has) and the client's
       # Vitest run, then the jar with the editor inside
       - name: Build and test the jar

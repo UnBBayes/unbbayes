@@ -28,6 +28,8 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core this service is built against; keep it at the root pom's version -->
 		<unbbayes.version>4.46.66-SNAPSHOT</unbbayes.version>
+		<!-- the MCP module's artifact (D12, #851): McpServer carries the protocol, this service the tools. Install it after the core: mvn -DskipTests install -f mcp/pom.xml -->
+		<unbbayes.mcp.version>0.2.0-SNAPSHOT</unbbayes.mcp.version>
 		<springdoc.version>3.2.1</springdoc.version>
 	</properties>
 
@@ -45,6 +47,11 @@
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>${unbbayes.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes-mcp</artifactId>
+			<version>${unbbayes.mcp.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -77,6 +77,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
 ```sh
 mvn -q -DskipTests install          # the core, from the repository root
+mvn -q -DskipTests install -f mcp/pom.xml   # the MCP module, which the service depends on (#851)
 cd web/server
 mvn -B test                         # the service's tests
 mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
@@ -103,6 +104,29 @@ cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
 npx playwright install chromium     # once
 npm run e2e
 ```
+
+### MCP for agents (#851)
+
+The service also speaks the Model Context Protocol at `POST /mcp` (JSON-RPC over HTTP, no streaming),
+so an agent edits and queries the same networks the editor shows: its edits go to the op log under
+the author `mcp-agent` and reach every open editor. It is **off until a token is set**:
+
+```sh
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string mvn spring-boot:run
+# then send "Authorization: Bearer choose-a-long-random-string" with every request
+```
+
+Without the token the endpoint answers 404; with a wrong one, 401. The tools are the action
+layer's, except `open_network`, `save_network`, `undo` and `redo` (files on the server are not the
+agent's; import and export go through the REST API). There is no "current network" over HTTP: every
+tool but `new_network` and `create_network` takes the `network` id. Those two follow REST's
+rules: they count towards the caller's creation rate (`unbbayes.web.limits.create-per-minute`; past
+it the tool fails with `rate_limited`), and their result has the new network's `ownerToken`, which
+REST's delete and restore ask for in `X-Owner-Token` (#1283). The service listens on this
+computer only (the jar binds `127.0.0.1`; `compose.yaml` publishes `127.0.0.1:8080`), and the token is the
+only protection until there are logins (design D10). In Docker, publish the port on `127.0.0.1` as
+`compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
+`docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
 
 ### Storage
 
