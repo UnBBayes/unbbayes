@@ -6,7 +6,7 @@ they listen on that computer only. The one exception is the public copy below. E
 New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
 
 !!! tip "Try it online"
-    A public copy runs at <https://unbbayes-web-294422914772.us-east4.run.app>, with nothing to install. Two differences: anyone with a network's
+    A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
     link can open and edit it, so don't put anything private there, and deleting is turned off.
 
 ## Start it

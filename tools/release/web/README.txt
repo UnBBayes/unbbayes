@@ -19,7 +19,7 @@ and open http://localhost:8080/ . Networks then live in memory until you stop it
 There is no login yet, so the editor listens on this computer only (127.0.0.1). Do not expose
 it to a network.
 
-Documentation: https://unbbayes.github.io/unbbayes/
+Documentation: https://unbbayes.org/unbbayes/
 Changes: web/CHANGELOG.md in https://github.com/UnBBayes/unbbayes
 
 
