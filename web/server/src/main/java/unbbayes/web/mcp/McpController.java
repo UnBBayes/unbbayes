@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,8 @@ public class McpController {
 
 	private final byte[] token;
 	private final McpServer server;
+	private final McpBackend backend;
+	private final NetworkService networks;
 
 	public McpController(NetworkService networks, @Value("${unbbayes.web.mcp.token:}") String token,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
@@ -46,7 +49,9 @@ public class McpController {
 		// ServerConfig insists on a folder, but nothing here reads it: the backend offers no file tool and
 		// the service has its own limits (max nodes, queue); only the protocol layer of McpServer is used
 		Path unused = Path.of(System.getProperty("java.io.tmpdir"));
-		this.server = new McpServer(new McpBackend(networks, timeoutSeconds), ServerConfig.of(unused));
+		this.networks = networks;
+		this.backend = new McpBackend(networks, timeoutSeconds);
+		this.server = new McpServer(backend, ServerConfig.of(unused));
 	}
 
 	/** True when the endpoint is switched on, that is when a token is set. */
@@ -56,14 +61,16 @@ public class McpController {
 
 	@PostMapping(consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<String> post(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-			@RequestBody String body) {
+			@RequestBody String body, HttpServletRequest http) {
 		if (!enabled()) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		}
 		if (!authorized(authorization)) {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header(HttpHeaders.WWW_AUTHENTICATE, "Bearer").build();
 		}
-		Object response = server.handleLine(body);
+		// per-client limits (#1263) key on the caller's address, as for REST
+		String client = networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
+		Object response = backend.asClient(client, () -> server.handleLine(body));
 		if (response == null) {
 			// a notification or a response from the client: nothing to answer
 			return ResponseEntity.accepted().build();

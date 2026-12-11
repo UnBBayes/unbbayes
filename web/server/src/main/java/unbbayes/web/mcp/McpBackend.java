@@ -14,6 +14,7 @@ import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.mcp.ToolBackend;
+import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
@@ -52,6 +53,29 @@ public class McpBackend implements ToolBackend {
 	private final NetworkService networks;
 	private final ActionRegistry registry = ActionRegistry.standardWithout(NetworkService.REFUSED);
 	private final long timeoutSeconds;
+
+	/** The result field with a new network's owner token, as REST's create returns it (#1283). */
+	static final String OWNER_TOKEN = "ownerToken";
+
+	/**
+	 * Who the current request comes from ({@link NetworkService#clientOf}), for the per-client limits;
+	 * null (no limit) outside {@link #asClient}. The protocol layer answers each request on the thread
+	 * that received it, so a thread-local carries it from the controller to {@link #call}.
+	 */
+	private final ThreadLocal<String> client = new ThreadLocal<>();
+
+	/**
+	 * Handles one request on behalf of {@code clientAddress}: networks it creates count towards that
+	 * client's creation rate.
+	 */
+	public <T> T asClient(String clientAddress, java.util.function.Supplier<T> request) {
+		client.set(clientAddress);
+		try {
+			return request.get();
+		} finally {
+			client.remove();
+		}
+	}
 
 	/**
 	 * @param networks       the service every call goes through
@@ -112,10 +136,12 @@ public class McpBackend implements ToolBackend {
 		try {
 			if (STARTERS.contains(name)) {
 				// a new network is an id on the service first, then the action as its first op. If the
-				// action fails (bad arguments) the empty network stays, as with the REST API's create:
-				// the service has no way to delete one yet
-				String id = networks.create();
-				return run(id, name, args, false);
+				// action fails (bad arguments) the empty network stays, as with the REST API's create.
+				// Like REST, creating counts towards the caller's creation rate (#1263), and the caller
+				// gets the network's owner token, which REST's delete and restore ask for (#1283)
+				String id = networks.create(client.get());
+				String ownerToken = networks.issueOwnerToken(id);
+				return run(id, name, args, false).put(OWNER_TOKEN, ownerToken);
 			}
 			Object id = args.remove(NETWORK_ARG);
 			if (!(id instanceof String) || ((String) id).isEmpty()) {
@@ -128,6 +154,9 @@ public class McpBackend implements ToolBackend {
 						"no network with id " + id, "See resources/list for the networks on this server."));
 			}
 			return run((String) id, name, args, action.isReadOnly());
+		} catch (LimitExceededException e) {
+			// a safety limit (#1263): the caller sees its code and hint, as REST's 429 does
+			return failure(name, null, new ActionException(e.getCode(), e.getMessage(), e.getHint()));
 		} catch (RuntimeException e) {
 			// the service is shutting down, or its queue refused the call
 			return failure(name, null, new ActionException(ActionException.INTERNAL,
