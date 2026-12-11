@@ -5,6 +5,10 @@ desktop, então os números são os mesmos. Ele roda no seu próprio computador;
 só aceita conexões desse computador. In English: [The web editor](../user-guide/web-editor.md).
 Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
+!!! tip "Experimente online"
+    Uma cópia pública roda em <https://unbbayes-web-294422914772.us-east4.run.app>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
+    uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
+
 ## Iniciar
 
 Com Docker (Docker Desktop, ou Docker Engine com Compose), a partir de uma cópia do repositório:

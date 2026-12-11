@@ -5,6 +5,10 @@ program, so its numbers are the desktop's. It runs on your own computer; there i
 listens on that computer only. Em português: [O editor web](../pt/editor-web.md).
 New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
 
+!!! tip "Try it online"
+    A public copy runs at <https://unbbayes-web-294422914772.us-east4.run.app>, with nothing to install. Two differences: anyone with a network's
+    link can open and edit it, so don't put anything private there, and deleting is turned off.
+
 ## Start it
 
 With Docker (Docker Desktop, or Docker Engine with Compose), from a copy of the repository:

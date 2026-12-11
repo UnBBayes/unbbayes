@@ -12,6 +12,9 @@ Before you start, run the web editor on your computer: unzip the release's compo
 `docker compose up`, or run `java -jar unbbayes-web-1.0.0.jar` with Java 21 (see
 [Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>.
 
+**Or try it online** at <https://unbbayes-web-294422914772.us-east4.run.app>: nothing to install. There, anyone with a network's link can open
+and edit it, so keep private models off it, and deleting is turned off, so skip step 10.
+
 ## 1. The start page
 
 The start page has **New network**, **Open a file…** (or drop a file on the page), four examples, and
