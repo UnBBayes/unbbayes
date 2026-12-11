@@ -183,13 +183,13 @@ class MainTest(unittest.TestCase):
         (self.root / "tools/release/announce/templates/notes.md").write_text(
             "<!-- https://ignored.example/in-a-comment -->\n# UnBBayes {{core}}\n"
             "Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}\n"
-            "See [the guide](https://unbbayes.github.io/unbbayes/user-guide/#known-limits).\n"
+            "See [the guide](https://unbbayes.org/unbbayes/user-guide/#known-limits).\n"
             "Again https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}.\n", encoding="utf-8")
         code, printed = self.run_main("--links")
         self.assertEqual(0, code)
         self.assertFalse(self.out.exists(), "--links writes nothing")
         self.assertEqual(["  1. https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57",
-                          "  2. https://unbbayes.github.io/unbbayes/user-guide/#known-limits",
+                          "  2. https://unbbayes.org/unbbayes/user-guide/#known-limits",
                           "2 links"], printed.splitlines())
 
 
@@ -212,7 +212,7 @@ class AnnouncementTemplatesTest(unittest.TestCase):
         ("announcement-en.md", "Where to go next:", "Known limits", ["/tutorials/", "/user-guide/", "/project/whats-new/"]),
         ("announcement-pt.md", "Para onde ir agora:", "Limites conhecidos", ["/tutorials/", "/user-guide/", "/pt/novidades/"]),
     ]
-    COMMON = ["https://unbbayes.github.io/unbbayes/user-guide/#known-limits",
+    COMMON = ["https://unbbayes.org/unbbayes/user-guide/#known-limits",
               "https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}",
               "https://github.com/UnBBayes/unbbayes/issues"]
 
@@ -223,7 +223,7 @@ class AnnouncementTemplatesTest(unittest.TestCase):
                 self.assertIn(heading, text)
                 self.assertIn(limits, text)
                 found = render.links(text)
-                for link in self.COMMON + ["https://unbbayes.github.io/unbbayes" + d for d in docs]:
+                for link in self.COMMON + ["https://unbbayes.org/unbbayes" + d for d in docs]:
                     self.assertIn(link, found)
 
 
