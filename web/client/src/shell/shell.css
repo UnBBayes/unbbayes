@@ -298,3 +298,21 @@
 .ub-tip-wrap > :disabled {
   pointer-events: none;
 }
+
+/* The UnBBayes mark (#1269), coloured as on the site: Brazil's blue, lighter on the dark theme,
+   and cut lines in the colour behind the mark (the top bar and the page are both --ub-chrome). */
+.ub-mark {
+  flex: none;
+}
+
+.ub-mark-azul {
+  fill: #002776;
+}
+
+[data-theme='dark'] .ub-mark-azul {
+  fill: #1f4fbf;
+}
+
+.ub-mark-gap {
+  stroke: var(--ub-mark-gap, var(--ub-chrome));
+}
