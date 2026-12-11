@@ -6,7 +6,7 @@ login, por isso só aceitam conexões desse computador. A única exceção é a 
 Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 !!! tip "Experimente online"
-    Uma cópia pública roda em <https://unbbayes-web-294422914772.us-east4.run.app>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
+    Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
 
 ## Iniciar

@@ -5,7 +5,7 @@ site_name: UnBBayes documentation
 site_description: >-
   UnBBayes, a framework and editor for probabilistic networks
   (Bayesian networks, influence diagrams, MEBN/PR-OWL) written in Java.
-site_url: https://unbbayes.github.io/unbbayes/
+site_url: https://unbbayes.org/unbbayes/
 repo_url: https://github.com/UnBBayes/unbbayes
 repo_name: UnBBayes/unbbayes
 # "Edit this page" links. The pages in wiki/ were copied from the SourceForge wiki and are

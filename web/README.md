@@ -141,7 +141,7 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 `compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
-The public copy at <https://unbbayes-web-294422914772.us-east4.run.app> is a separate deployment on Cloud Run, with its own settings (#1266).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 ## Run everything with Docker
 
@@ -157,6 +157,6 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 `compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
-The public copy at <https://unbbayes-web-294422914772.us-east4.run.app> is a separate deployment on Cloud Run, with its own settings (#1266).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 `web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).

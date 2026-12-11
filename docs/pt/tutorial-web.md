@@ -12,7 +12,7 @@ Antes de começar, rode o editor web no seu computador: descompacte o arquivo co
 `docker compose up`, ou rode `java -jar unbbayes-web-1.0.0.jar` com Java 21 (veja
 [Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
-**Ou experimente online** em <https://unbbayes-web-294422914772.us-east4.run.app>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
+**Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
 pode abri-la e editá-la, então não coloque modelos privados, e excluir está desligado, então pule o
 passo 10.
 

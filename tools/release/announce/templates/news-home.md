@@ -76,7 +76,7 @@ and compiling runs in the background and can be cancelled.
   </figure>
 </div>
 
-The [first-network tutorial](https://unbbayes.github.io/unbbayes/get-started/first-network/) walks through these numbers, and a test checks
+The [first-network tutorial](https://unbbayes.org/unbbayes/get-started/first-network/) walks through these numbers, and a test checks
 every number on that page on each build.
 
 ## An Edit menu, with undo
@@ -94,7 +94,7 @@ canvas also zooms and pans (pinch to zoom on a Mac trackpad).
 ## Help that points to the documentation
 
 The old built-in help was years out of date. **Help → User guide** now opens the
-[documentation site](https://unbbayes.github.io/unbbayes/), in Portuguese when the interface is in Portuguese. Its tutorials are tested:
+[documentation site](https://unbbayes.org/unbbayes/), in Portuguese when the interface is in Portuguese. Its tutorials are tested:
 CI repeats their steps and checks the numbers on each page.
 
 <div class="pair">
@@ -117,14 +117,14 @@ CI repeats their steps and checks the numbers on each page.
 - **Plug-ins**: MEBN/PR-OWL, learning, sampling, OOBN, MSBN and more are built from one repository against the
   current core. CI installs each plug-in ZIP into a fresh download and checks that it loads.
 - **{{features}} new features and {{bugs}} bug fixes** since 4.22.18. Every one is listed in
-  [What's new in {{core}}](https://unbbayes.github.io/unbbayes/project/whats-new/)
-  ([em português](https://unbbayes.github.io/unbbayes/pt/novidades/)).
+  [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/)
+  ([em português](https://unbbayes.org/unbbayes/pt/novidades/)).
 
 ## Try it
 
 [Download UnBBayes {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) (needs Java 21),
 unzip it and run `./unbbayes.sh` (`unbbayes.bat` on Windows), then follow
-[Your first Bayesian network](https://unbbayes.github.io/unbbayes/get-started/first-network/). Bug reports and ideas are welcome as
+[Your first Bayesian network](https://unbbayes.org/unbbayes/get-started/first-network/). Bug reports and ideas are welcome as
 [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 
 ## What's next
