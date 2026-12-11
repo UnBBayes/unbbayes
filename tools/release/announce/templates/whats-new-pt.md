@@ -3,7 +3,7 @@
 O UnBBayes {{core}} (dezembro de 2026) é a primeira versão desde a 4.22.18 (março de 2020) e a primeira
 publicada no GitHub. Baixe-a na [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
 e siga [Instalar e executar](instalar.md). O anúncio, com imagens de antes e depois, está no
-site principal, em inglês: [UnBBayes {{core}}: a new editor](https://unbbayes.github.io/news/2026-12-new-editor/). Esta página lista todas as mudanças.
+site principal, em inglês: [UnBBayes {{core}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/). Esta página lista todas as mudanças.
 
 ![asia.net no editor da {{core}}](../assets/whats-new/after-pt/light/02-edit.png#only-light)
 ![asia.net no editor da {{core}}](../assets/whats-new/after-pt/dark/02-edit.png#only-dark)

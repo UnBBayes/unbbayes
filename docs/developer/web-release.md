@@ -26,6 +26,9 @@ There is no login yet (design D10). Both ways of running it must listen on local
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.
 
+The public copy (<https://web.unbbayes.org>) is the exception: a separate Cloud Run deployment (#1266) that
+runs with `allow-remote`, deleting turned off and the per-client limits.
+
 ## Version numbers
 
 - Semantic versioning: `MAJOR.MINOR.PATCH`, starting at `1.0.0`.
@@ -46,6 +49,11 @@ closes the issue. The release commit puts the version and date on the section he
 Changes that only touch tests, CI or docs are not listed.
 
 ## The workflow
+
+Before a release, every PR that changes `web/`, the core (`src/main/`), `examples/bn/` or `pom.xml`
+runs the Web workflow (`server`, `client`, `e2e`), whether it comes from a fork or a branch of this
+repository (#1278). It also runs on `main` after a merge, and by hand from the Actions tab
+(*Run workflow*) on any branch.
 
 `.github/workflows/web-release.yml` starts when a tag matching `web-v*` is pushed. It can also be run
 by hand (`workflow_dispatch`), and a manual run is always a dry run, even on a tag: it builds

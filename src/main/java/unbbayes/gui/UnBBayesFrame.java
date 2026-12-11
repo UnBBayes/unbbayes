@@ -249,6 +249,33 @@ public class UnBBayesFrame extends JFrame {
 	private JButton tileHorizontally;
 
 	/**
+	 * Shows the UnBBayes brand mark as the window icon and, where the platform has one, as the
+	 * application icon in the Dock or taskbar (issue #1271). The window gets every size of the mark
+	 * ({@link IconController#getUnBBayesIconImages()}); if none is found it falls back to the single
+	 * {@code /icons/unbbayes.png}. On macOS a window icon is not shown in the Dock, so the 1024 px
+	 * mark also goes to {@link java.awt.Taskbar#setIconImage(java.awt.Image)} when that is supported.
+	 *
+	 * @param frame the window
+	 * @param icons where the images come from
+	 */
+	static void applyBrandIcon(JFrame frame, IconController icons) {
+		java.util.List<java.awt.Image> images = icons.getUnBBayesIconImages();
+		if (images.isEmpty()) {
+			frame.setIconImage(icons.getUnBBayesIcon().getImage());
+			return;
+		}
+		frame.setIconImages(images);
+		try {
+			if (java.awt.Taskbar.isTaskbarSupported()
+					&& java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
+				java.awt.Taskbar.getTaskbar().setIconImage(images.get(images.size() - 1)); // the largest
+			}
+		} catch (RuntimeException e) {
+			// a security manager or an unusual desktop may refuse it; the window icon is enough
+		}
+	}
+
+	/**
 	 * Build the main program frame, adjusting the layouts and building the
 	 * buttons, labels, and others elements of the interface. Create too the
 	 * listeners.
@@ -284,7 +311,7 @@ public class UnBBayesFrame extends JFrame {
 		contentPane.add(new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
-		this.setIconImage(iconController.getUnBBayesIcon().getImage());
+		applyBrandIcon(this, iconController);
 
 		setLocationByPlatform(true);
 		setExtendedState(JFrame.MAXIMIZED_BOTH);

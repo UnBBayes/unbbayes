@@ -1,8 +1,13 @@
 # The web editor
 
 The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
-program, so its numbers are the desktop's. It runs on your own computer; there is no login yet, so it
-listens on that computer only. Em português: [O editor web](../pt/editor-web.md).
+program, so its numbers are the desktop's. The downloads run on your own computer; there is no login yet, so
+they listen on that computer only. The one exception is the public copy below. Em português: [O editor web](../pt/editor-web.md).
+New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
+
+!!! tip "Try it online"
+    A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
+    link can open and edit it, so don't put anything private there, and deleting is turned off.
 
 ## Start it
 
@@ -36,19 +41,34 @@ may have, 1000 by default).
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
+  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
+  fill up with copies.
 - The list below shows the networks on this server, newest first, so you can find one again.
+- **Delete** removes a network you made in this browser, after you confirm. The row then offers
+  **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
+  because others may have it open.
+- Under the connection line, the start page shows the versions of the web editor and of the UnBBayes
+  core it runs on. Include them when you report a problem.
+
+![A deleted network's row offers Restore](../assets/user-guide/web/delete.png)
 
 ## The editor
 
 ![Asia with X observed as yes and A ruled out as yes](../assets/user-guide/web/editor.png)
 
-- **Top bar:** the network's name; **Find** (⌘K / Ctrl+K), **Undo** and **Redo**, **Clear evidence**,
-  **Export**, the light or dark theme, and help.
+- **Top bar:** the UnBBayes logo and name, which lead back to the home page; the network's name: click
+  it, or press F2, to rename the network (Enter keeps the new name, Esc cancels); **Find** (⌘K / Ctrl+K),
+  **Undo** and **Redo**, **Clear evidence**, **File** (New network, Open a file…), **Export**, the light or
+  dark theme, and help. Hover over a button, or tab to it, to see what it does and its shortcut.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
   **Beliefs** and **Compact** switch between full cards and names only.
 - **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
+
+![Renaming the network from its title in the top bar](../assets/user-guide/web/rename.png)
+
+![The tooltip of the chance node tool](../assets/user-guide/web/tooltip.png)
 
 To build a network, pick a node tool and click the canvas, or double-click the canvas. Drag from the
 bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
@@ -152,8 +172,19 @@ Nodes that a result is about are ringed on the canvas.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
-## What the web editor does not do yet
+## Known limits
 
-The plan for the first release, and what is still missing compared with the desktop, is in
-[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Learning from data and the plug-ins (MEBN,
-OOBN, MSBN, PRM and others) are only in the desktop program.
+- **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
+  are only in the desktop program. The plan for the first release, and what is still missing compared
+  with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
+- **No login:** run it on your own computer, or on a private network you trust. Anyone who can reach the
+  server can read and change every network; only deleting is kept to the browser that made a network.
+  The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
+  address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
+  **Try it online** at the top of this page): it has no login either, so anyone with a network's link
+  can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
+  10 new networks a minute.
+- **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
+  them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
+  setting; the list, the defaults and what happens past each one are in
+  [docs/developer/web-limits.md](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).

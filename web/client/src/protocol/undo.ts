@@ -81,6 +81,8 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
     }
     case 'set_hierarchy':
       return [{ action: 'set_hierarchy', args: { hierarchy: before.hierarchy ?? [] } }];
+    case 'rename_network':
+      return before.name === null ? null : [{ action: 'rename_network', args: { name: before.name } }];
     case 'set_node_color': {
       const node = find(before, args.name);
       return node ? [{ action: 'set_node_color', args: { name: node.name, color: node.color ?? null } }] : null;
@@ -189,7 +191,7 @@ export function inverseOf(before: NetworkDoc, op: Op, name?: string): Op | null 
     return null;
   }
   // a rename moves the tables and findings with the node, and a move, an explanation, a folder or a colour touches neither
-  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation' || op.action === 'set_hierarchy' || op.action === 'set_node_color';
+  const renames = op.action === 'rename_node' || op.action === 'move_node' || op.action === 'set_explanation' || op.action === 'set_hierarchy' || op.action === 'set_node_color' || op.action === 'rename_network';
   const restore = renames ? [] : restoreOps(before, applied.doc, applied.stale);
   if (!restore) {
     return null;

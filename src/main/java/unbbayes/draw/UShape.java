@@ -21,10 +21,10 @@ import java.awt.event.MouseMotionListener;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Hashtable;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -143,6 +143,13 @@ public class UShape extends JComponent implements ActionListener,
 
 	protected static int nextId = 0;
 
+	/**
+	 * The shapes told when this one moves or resizes (for example the edges attached to a node).
+	 * A {@link CopyOnWriteArrayList}, so {@link #sendMessageToFriends(String)} iterates a snapshot:
+	 * a friend added or removed meanwhile, by another thread or by a friend reacting to the
+	 * message, no longer throws {@code ConcurrentModificationException} (issue #1289). Friends
+	 * change rarely and are few, so copying on each change is cheap.
+	 */
 	private List<UShape> friends;
 
 	protected static Color m_tRed = new Color(255, 0, 0, 150);
@@ -223,7 +230,7 @@ public class UShape extends JComponent implements ActionListener,
 		rectText = new Rectangle(0, 0, w, h);
 		rectTitle = new Rectangle(0, 0, w, h);
 
-		friends = new ArrayList<UShape>();
+		friends = new CopyOnWriteArrayList<UShape>();
 		pressedPoint = new Point();
 
 	}
@@ -1343,11 +1350,14 @@ public class UShape extends JComponent implements ActionListener,
 		return result;
 	}
 
+	/**
+	 * Passes a message (such as {@link #STATE_MOVE}) to every friend. Iterates the friends as they
+	 * were when it started (see {@link #friends}), so it is safe while friends are added or removed.
+	 *
+	 * @param Msg the message
+	 */
 	public void sendMessageToFriends(String Msg) {
-		Iterator it = friends.iterator();
-
-		while (it.hasNext()) {
-			UShape shape = (UShape) it.next();
+		for (UShape shape : friends) {
 			if (shape != null)
 				shape.receiveMessage(Msg);
 		}

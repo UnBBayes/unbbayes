@@ -6,12 +6,16 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   IMPORT_EXTENSIONS,
   ServiceError,
+  explainServiceError,
   createNetwork,
   editorUrl,
   fetchInfo,
   importNetwork,
   importWarnings,
   listNetworks,
+  deleteNetwork,
+  canDeleteHere,
+  restoreNetwork,
   type ListedNetwork,
   type ServiceInfo,
 } from '../api';
@@ -19,7 +23,7 @@ import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
-import logo from '../assets/unbbayes-logo.png';
+import { BrandMark } from '../shell/BrandMark';
 import { EXAMPLES, type Example } from './examples';
 import './home.css';
 
@@ -43,10 +47,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
 
   const explain = (error: unknown): string => {
     if (error instanceof ServiceError) {
-      if (error.status === 413) {
-        return messages.fileTooLarge;
-      }
-      return messages.serviceRefused(error.message, error.hint);
+      return explainServiceError(error, messages);
     }
     return messages.unreachable;
   };
@@ -60,14 +61,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     }
   };
 
-  const openFile = async (file: File) => {
+  // `example` marks a start-page example, so opening it again reuses its unedited copy (#1260)
+  const openFile = async (file: File, example?: string) => {
     if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
       return;
     }
     setWork({ kind: 'busy' });
     try {
-      const network = await importNetwork(file, fetcher);
+      const network = await importNetwork(file, fetcher, example);
       const warnings = importWarnings(network);
       if (warnings.length === 0) {
         open(network.id);
@@ -88,7 +90,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       setWork({ kind: 'failed', message: messages.unreachable });
       return;
     }
-    await openFile(new File([text], example.fileName, { type: 'text/plain' }));
+    await openFile(new File([text], example.fileName, { type: 'text/plain' }), example.id);
   };
 
   const onDrop = (event: DragEvent) => {
@@ -118,7 +120,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
         <div className="home-hero">
-          <img className="home-logo" src={logo} alt="UnBBayes" width={112} height={112} />
+          <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
             <h2 className="home-heading">{messages.homeHeading}</h2>
             <p className="home-lead">{messages.homeLead}</p>
@@ -251,6 +253,55 @@ type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
+  /** The row whose Delete waits for confirmation, and a failed delete's row. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string; message: string } | null>(null);
+  /** Rows deleted from this page, which offer Restore while the server keeps them (#1283). */
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
+  // Delete only where the server allows it (#1261): a public server without sign-in turns it off
+  const [canDelete, setCanDelete] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(7);
+  useEffect(() => {
+    let current = true;
+    fetchInfo(fetcher)
+      .then((info) => {
+        if (current) {
+          setCanDelete(info.deleteAllowed === true);
+          setRetentionDays(info.deleteRetentionDays ?? 7);
+        }
+      })
+      .catch(() => current && setCanDelete(false));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
+  const remove = (id: string) => {
+    setConfirming(null);
+    deleteNetwork(id, fetcher)
+      .then(() => {
+        setFailed(null);
+        setDeleted((d) => new Set(d).add(id));
+      })
+      .catch((error: unknown) =>
+        setFailed({
+          id,
+          message:
+            error instanceof ServiceError && error.code === 'example_copy' ? messages.deleteExampleCopy : messages.deleteNetworkFailed,
+        }),
+      );
+  };
+  const restore = (id: string) => {
+    restoreNetwork(id, fetcher)
+      .then(() => {
+        setFailed(null);
+        setDeleted((d) => {
+          const next = new Set(d);
+          next.delete(id);
+          return next;
+        });
+      })
+      .catch(() => setFailed({ id, message: messages.restoreFailed }));
+  };
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
@@ -272,14 +323,51 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
       {listing.kind === 'loaded' && listing.networks.length > 0 && (
         <ul className="home-networks">
           {listing.networks.map((n) => (
-            <li key={n.id}>
-              <a href={editorUrl(n.id)}>
-                <span className="home-network-name">{n.name || messages.untitled}</span>
-                <span className="home-network-edits">{messages.editCount(n.version)}</span>
-                <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
-                  {messages.changedAgo(n.lastChange)}
-                </time>
-              </a>
+            <li key={n.id} className="home-network">
+              {deleted.has(n.id) ? (
+                <div className="home-network-confirm" role="status">
+                  <span>{messages.networkDeletedRow(n.name || messages.untitled, retentionDays)}</span>
+                  <button type="button" onClick={() => restore(n.id)}>
+                    {messages.restoreNetwork}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <a href={editorUrl(n.id)}>
+                    <span className="home-network-name">{n.name || messages.untitled}</span>
+                    <span className="home-network-edits">{messages.editCount(n.version)}</span>
+                    <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
+                      {messages.changedAgo(n.lastChange)}
+                    </time>
+                  </a>
+                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283) */}
+                  {!canDelete || !canDeleteHere(n.id, n.version) ? null : confirming === n.id ? (
+                    <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
+                      <span>{messages.deleteNetworkConfirm(n.name || messages.untitled, retentionDays)}</span>
+                      <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>
+                        {messages.deleteNetwork}
+                      </button>
+                      <button type="button" onClick={() => setConfirming(null)}>
+                        {messages.cancel}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="home-network-delete"
+                      aria-label={`${messages.deleteNetwork}: ${n.name || messages.untitled}`}
+                      onClick={() => setConfirming(n.id)}
+                    >
+                      {messages.deleteNetwork}
+                    </button>
+                  )}
+                </>
+              )}
+              {failed?.id === n.id && (
+                <p className="home-note" role="alert">
+                  {failed.message}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -343,6 +343,8 @@ export interface Messages {
   working: string;
   unsupportedFile: (name: string) => string;
   fileTooLarge: string;
+  /** A 429 from creating or importing too fast (#1263), with the seconds to wait when known. */
+  creatingTooFast: (seconds: number | null) => string;
   serviceRefused: (message: string, hint: string | null) => string;
   importWarnings: (fileName: string) => string;
   openNetwork: string;
@@ -360,6 +362,19 @@ export interface Messages {
   networksHeading: string;
   networksEmpty: string;
   networksUnavailable: string;
+  /** The start page's Delete on a network's row (#1261), its confirmation and its failure. */
+  deleteNetwork: string;
+  deleteNetworkConfirm: (name: string, days: number) => string;
+  deleteNetworkFailed: string;
+  /** #1283: an example's unedited copy, a deleted row with Restore, and a failed restore. */
+  deleteExampleCopy: string;
+  networkDeletedRow: (name: string, days: number) => string;
+  restoreNetwork: string;
+  restoreFailed: string;
+  /** The editor's notice when its network was deleted elsewhere (#1261). */
+  networkDeleted: string;
+  /** The deleted notice's link to the start page. */
+  deletedBackToStart: string;
   untitled: string;
   editCount: (n: number) => string;
   /** When something last changed, relative to now. */
@@ -380,6 +395,12 @@ export interface Messages {
   zoomOut: string;
   fitView: string;
   exportMenu: string;
+  fileMenu: string;
+  renameNetwork: string;
+  renameNetworkHint: string;
+  networkNameLabel: string;
+  backToStart: string;
+  dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
@@ -759,6 +780,8 @@ const messages: Record<Locale, Messages> = {
     working: 'Working…',
     unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Too many networks started from here in the last minute. Try again ${seconds ? `in ${seconds} s` : 'in a moment'}.`,
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
     openNetwork: 'Open the network',
@@ -779,6 +802,17 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
     networksHeading: 'Networks on this server',
     networksEmpty: 'No networks yet. Start one above, or open an example.',
+    deleteNetwork: 'Delete',
+    deleteNetworkConfirm: (name, days) =>
+      `Delete “${name}”? Anyone editing it is disconnected. ${days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone."}`,
+    deleteNetworkFailed: 'The network could not be deleted. Try again.',
+    deleteExampleCopy: "This is an example's copy that nobody has edited: others opening the example may be using it.",
+    networkDeletedRow: (name, days) =>
+      `“${name}” was deleted.${days > 0 ? ` You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : ''}`,
+    restoreNetwork: 'Restore',
+    restoreFailed: 'The network could not be restored. It may have been removed for good.',
+    networkDeleted: 'This network was deleted.',
+    deletedBackToStart: 'Back to the start page',
     networksUnavailable: 'The list of networks could not be read.',
     untitled: 'Untitled',
     editCount: (n: number) => (n === 1 ? '1 edit' : `${n} edits`),
@@ -797,6 +831,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Zoom out',
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
+    fileMenu: 'File',
+    renameNetwork: 'Rename network',
+    renameNetworkHint: 'Click to rename (F2). Enter keeps the name, Esc cancels.',
+    networkNameLabel: 'Network name',
+    backToStart: 'UnBBayes start page: new network, open a file, examples',
+    dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
@@ -1142,12 +1182,15 @@ const messages: Record<Locale, Messages> = {
     likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
     newNetwork: 'Nova rede',
-    newNetworkName: 'Sem título',
+    // create_network takes the core's identifier rule (letters, digits, _): no space here (#1294)
+    newNetworkName: 'Sem_titulo',
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
     unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    creatingTooFast: (seconds) =>
+      `Muitas redes iniciadas daqui no último minuto. Tente de novo ${seconds ? `em ${seconds} s` : 'daqui a pouco'}.`,
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
     openNetwork: 'Abrir a rede',
@@ -1168,6 +1211,17 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
     networksHeading: 'Redes neste servidor',
     networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    deleteNetwork: 'Excluir',
+    deleteNetworkConfirm: (name, days) =>
+      `Excluir “${name}”? Quem a estiver editando é desconectado. ${days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não dá para desfazer.'}`,
+    deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
+    deleteExampleCopy: 'Esta é uma cópia de um exemplo que ninguém editou: outras pessoas que abriram o exemplo podem estar usando.',
+    networkDeletedRow: (name, days) =>
+      `“${name}” foi excluída.${days > 0 ? ` Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : ''}`,
+    restoreNetwork: 'Restaurar',
+    restoreFailed: 'Não foi possível restaurar a rede. Ela pode ter sido removida de vez.',
+    networkDeleted: 'Esta rede foi excluída.',
+    deletedBackToStart: 'Voltar à página inicial',
     networksUnavailable: 'Não foi possível ler a lista de redes.',
     untitled: 'Sem título',
     editCount: (n: number) => (n === 1 ? '1 edição' : `${n} edições`),
@@ -1186,6 +1240,12 @@ const messages: Record<Locale, Messages> = {
     zoomOut: 'Afastar',
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
+    fileMenu: 'Arquivo',
+    renameNetwork: 'Renomear a rede',
+    renameNetworkHint: 'Clique para renomear (F2). Enter mantém o nome, Esc cancela.',
+    networkNameLabel: 'Nome da rede',
+    backToStart: 'Página inicial do UnBBayes: nova rede, abrir um arquivo, exemplos',
+    dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,

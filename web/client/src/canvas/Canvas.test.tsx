@@ -6,6 +6,7 @@ import { NetworkStore } from '../protocol/store';
 import { FakeSocket } from '../test/fakeSocket';
 import type { NetworkDoc } from '../protocol/types';
 import { Canvas } from './Canvas';
+import { cardSize, spreadFor, fromView } from './spread';
 
 // React Flow measures with ResizeObserver and DOMMatrixReadOnly, which jsdom lacks.
 class NoResize {
@@ -85,6 +86,82 @@ describe('Canvas', () => {
     expect(rain.textContent).toContain('20.0%');
     expect(rain.textContent).toContain('80.0%');
     expect(screen.getByTestId('node-WetGrass').textContent).toContain('65.0%');
+  });
+
+  it('gives every icon-only button in the top bar, tool rail and panels a tooltip with its name (#1264)', () => {
+    localStorage.setItem('unbbayes.leftPanel', 'open');
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    // icon-only: no text of its own (an icon, or a "×"), so its name is all it has to say
+    const iconOnly = screen
+      .getAllByRole('button')
+      .filter((b) => !b.closest('.react-flow__node') && (b.textContent ?? '').replace('×', '').trim() === '');
+    expect(iconOnly.length).toBeGreaterThan(10);
+    for (const button of iconOnly) {
+      const name = button.getAttribute('aria-label');
+      expect(name, button.outerHTML).toBeTruthy();
+      // the native title it replaces is gone, so there is one tooltip, not two
+      expect(button.hasAttribute('title'), name!).toBe(false);
+      if ((button as HTMLButtonElement).disabled) {
+        // can't take focus: the wrapper that takes its hover is the tooltip's trigger
+        expect(button.parentElement!.classList.contains('ub-tip-wrap'), name!).toBe(true);
+        continue;
+      }
+      act(() => button.focus());
+      expect(screen.getByRole('tooltip').textContent, name!).toContain(name!);
+      act(() => button.blur());
+    }
+  });
+
+  describe('renaming the network in place (#1262)', () => {
+    it('renames from the title: Enter keeps the trimmed name as one rename_network edit', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByRole('button', { name: 'Rename network: Garden' }));
+      const field = screen.getByRole('textbox', { name: 'Network name' }) as HTMLInputElement;
+      expect(field.value).toBe('Garden');
+      fireEvent.change(field, { target: { value: '  Chest clinic ' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(socket.ops()).toHaveLength(1);
+      expect(socket.ops()[0]).toMatchObject({ action: 'rename_network', args: { name: 'Chest clinic' } });
+      // the preview shows the new name before the service answers
+      expect(screen.getByRole('heading').textContent).toBe('Chest clinic');
+      expect(screen.queryByRole('textbox', { name: 'Network name' })).toBeNull();
+    });
+
+    it('Esc cancels, and an empty or unchanged name sends nothing', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'F2' });
+      let field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: 'Other' } });
+      fireEvent.keyDown(field, { key: 'Escape' });
+      expect(screen.getByRole('heading').textContent).toBe('Garden');
+
+      fireEvent.keyDown(window, { key: 'F2' });
+      field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: '   ' } });
+      fireEvent.blur(field);
+
+      fireEvent.keyDown(window, { key: 'F2' });
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Network name' }), { key: 'Enter' });
+      expect(socket.ops()).toHaveLength(0);
+      expect(screen.getByRole('heading').textContent).toBe('Garden');
+    });
+
+    it('the palette offers Rename network, and ⌘Z takes the rename back', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', metaKey: true });
+      fireEvent.click(await screen.findByRole('option', { name: /Rename network/ }));
+      const field = screen.getByRole('textbox', { name: 'Network name' });
+      fireEvent.change(field, { target: { value: 'Jardim' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(socket.ops()[0]).toMatchObject({ action: 'rename_network', args: { name: 'Jardim' } });
+      act(() => socket.push({ type: 'accepted', networkId: 'n1', version: 4, clientOpId: socket.ops()[0].clientOpId, logged: true, duplicate: false }));
+      fireEvent.keyDown(window, { key: 'z', metaKey: true });
+      await waitFor(() => expect(socket.ops()[1]).toMatchObject({ action: 'rename_network', args: { name: 'Garden' } }));
+    });
   });
 
   it('adds a node where the empty canvas is double-clicked', () => {
@@ -308,6 +385,24 @@ describe('Canvas', () => {
     await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
   });
 
+  it('sizes the nodes of the Auto layout by the card of the current view (#1257)', async () => {
+    const layouter = vi.fn(async (nodes: { name: string }[], _edges: unknown) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 500 }])));
+    render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
+    join();
+    const sizes = (call: number) => (layouter.mock.calls[call][0] as { name: string; width: number; height: number }[]).map((n) => [n.name, n.width, n.height]);
+    // jsdom measures no card, so the sizes are the estimates of the view's cards
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(1));
+    expect(sizes(0)).toEqual(garden.nodes.map((n) => [n.name, cardSize(n, 'beliefs').width, cardSize(n, 'beliefs').height]));
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Auto layout (L)' }));
+    await waitFor(() => expect(layouter).toHaveBeenCalledTimes(2));
+    expect(sizes(1)).toEqual(garden.nodes.map((n) => [n.name, cardSize(n, 'compact').width, cardSize(n, 'compact').height]));
+    expect(cardSize(garden.nodes[0], 'beliefs').height).toBeGreaterThan(cardSize(garden.nodes[0], 'compact').height);
+    fireEvent.click(screen.getByRole('button', { name: 'Beliefs' })); // the view is remembered: leave it as the other tests expect
+  });
+
   it('says why when the layout fails', async () => {
     const layouter = vi.fn(async () => {
       throw new Error('ELK broke');
@@ -459,6 +554,68 @@ describe('Canvas', () => {
     });
   });
 
+  describe('spread (#1257)', () => {
+    const crowded: NetworkDoc = {
+      ...garden,
+      nodes: [
+        { name: 'Rain', type: 'chance', states: ['yes', 'no'], parents: [], children: ['WetGrass'], x: 100, y: 80, table },
+        { name: 'WetGrass', type: 'chance', states: ['wet', 'dry'], parents: ['Rain'], children: [], x: 130, y: 110, table },
+      ],
+    };
+    const topLeft = (name: string) => {
+      const m = ((screen.getByTestId(`node-${name}`).closest('.react-flow__node') as HTMLElement).style.transform).match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!;
+      return { x: Number(m[1]), y: Number(m[2]) };
+    };
+    const joinCrowded = () => {
+      socket.push({ type: 'state', ...crowded });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    };
+
+    it('draws cards that overlap at the file positions apart, without sending an edit', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      joinCrowded();
+      const spread = spreadFor(crowded.nodes, 'beliefs')!;
+      expect(spread.factor).toBeGreaterThan(1);
+      // the centres are spread about (115, 95); the file's 30 x 30 px gap grows by the factor
+      const a = topLeft('Rain');
+      const b = topLeft('WetGrass');
+      expect(Math.round(b.x - a.x)).toBe(Math.round(30 * spread.factor));
+      expect(Math.round(b.y - a.y)).toBe(Math.round(30 * spread.factor));
+      // a view change: nothing was sent
+      expect(socket.ops()).toEqual([]);
+    });
+
+    it('does not spread a network whose cards already clear each other', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      join();
+      expect(topLeft('Rain')).toEqual({ x: 100, y: 80 }); // jsdom measures no card: the corner is the centre
+    });
+
+    it('sends the file position, not the spread one, when a node is dropped', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      joinCrowded();
+      const spread = spreadFor(crowded.nodes, 'beliefs')!;
+      const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
+      const at = { x: spread.cx + (100 - spread.cx) * spread.factor, y: spread.cy + (80 - spread.cy) * spread.factor };
+      const mouse = (type: string, target: Element, x: number, y: number) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1 });
+        Object.defineProperty(event, 'view', { value: window });
+        fireEvent(target, event);
+      };
+      await act(async () => {
+        mouse('mousedown', rain, at.x, at.y);
+        mouse('mousemove', document.body, at.x + 30, at.y + 20);
+        mouse('mousemove', document.body, at.x + 50, at.y + 30);
+        mouse('mouseup', document.body, at.x + 50, at.y + 30);
+      });
+      // it moved by (20, 10) on the canvas, so to where the file's position maps back from
+      const expected = fromView(spread, { x: at.x + 20, y: at.y + 10 });
+      const moves = socket.ops().filter((op) => op.action === 'move_node');
+      expect(moves).toEqual([expect.objectContaining({ args: { name: 'Rain', ...expected } })]);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    });
+  });
+
   it('deletes the selected node with the Delete key and rolls it back when refused', async () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
@@ -597,6 +754,56 @@ describe('Canvas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide the analysis panel', pressed: true }));
     expect(screen.getByTestId('node-WetGrass').className).not.toContain('highlighted');
     expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+  });
+
+  describe('back to New network and Open a file (#1256)', () => {
+    const created = () => new Response(JSON.stringify({ id: 'n9', version: 1, summary: null, data: {} }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+
+    it('links the logo to the start page and puts New network and Open a file in a File menu and in the palette', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const brand = screen.getByRole('link', { name: /start page/i });
+      expect(brand.getAttribute('href')).toBe(location.pathname);
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'network' } });
+      expect(screen.getByRole('option', { name: /^New network/ })).toBeTruthy();
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'open a file' } });
+      expect(screen.getByRole('option', { name: /^Open a file/ })).toBeTruthy();
+    });
+
+    it('creates a network from the palette and goes to it', async () => {
+      const fetcher = vi.fn(async () => created());
+      const go = vi.fn();
+      render(<Canvas store={store} messages={messagesFor('en')} start={{ fetcher: fetcher as unknown as typeof fetch, go }} />);
+      join();
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Command palette' }), { target: { value: 'new network' } });
+      fireEvent.click(screen.getByRole('option', { name: /^New network/ }));
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      expect(fetcher).toHaveBeenCalledWith('/api/networks', expect.objectContaining({ method: 'POST' }));
+    });
+
+    it('opens a chosen or dropped file as a new network, and refuses a file of another kind with a notice', async () => {
+      const fetcher = vi.fn(async () => created());
+      const go = vi.fn();
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} start={{ fetcher: fetcher as unknown as typeof fetch, go }} />);
+      join();
+      // chosen
+      const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(picker, { target: { files: [new File(['<BIF/>'], 'asia.xml')] } });
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      expect(fetcher).toHaveBeenCalledWith('/api/networks/import', expect.objectContaining({ method: 'POST' }));
+      // dropped
+      go.mockClear();
+      const editor = container.querySelector('.editor')!;
+      fireEvent.drop(editor, { dataTransfer: { files: [new File(['x'], 'sprinkler.net')], types: ['Files'] } });
+      await waitFor(() => expect(go).toHaveBeenCalledWith('n9'));
+      // another kind of file
+      go.mockClear();
+      fireEvent.drop(editor, { dataTransfer: { files: [new File(['x'], 'notes.txt')], types: ['Files'] } });
+      await screen.findByText('notes.txt is not a .net, .net.gz, .dne or .xml file.');
+      expect(go).not.toHaveBeenCalled();
+    });
   });
 
   describe('command palette and shortcuts (#905)', () => {

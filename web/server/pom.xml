@@ -19,7 +19,7 @@
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes-web-server</artifactId>
 	<!-- the web's own version (docs/developer/web-release.md); web/client/package.json follows it -->
-	<version>1.0.0-SNAPSHOT</version>
+	<version>1.0.0-rc1</version>
 	<name>UnBBayes web server</name>
 	<description>The web platform's service: networks, ops and queries over the action layer.</description>
 

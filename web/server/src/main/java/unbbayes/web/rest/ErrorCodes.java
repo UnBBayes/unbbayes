@@ -32,6 +32,20 @@ public final class ErrorCodes {
 			return HttpStatus.SERVICE_UNAVAILABLE;
 		case TIMEOUT:
 			return HttpStatus.GATEWAY_TIMEOUT;
+		case NetworkService.NETWORK_LIMIT:
+		case NetworkService.STORAGE_LIMIT:
+		case NetworkService.OP_LIMIT:
+			return HttpStatus.INSUFFICIENT_STORAGE;
+		case NetworkService.RATE_LIMITED:
+			return HttpStatus.TOO_MANY_REQUESTS;
+		case NetworkService.DELETES_DISABLED:
+		case NetworkService.NOT_OWNER:
+		case NetworkService.EXAMPLE_COPY:
+			return HttpStatus.FORBIDDEN;
+		case NetworkService.DELETED_NETWORK:
+			return HttpStatus.GONE;
+		case NetworkService.NOT_DELETED:
+			return HttpStatus.CONFLICT;
 		case ActionException.TOO_LARGE:
 			return HttpStatus.CONTENT_TOO_LARGE;
 		case ActionException.NO_NETWORK:

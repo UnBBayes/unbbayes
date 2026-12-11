@@ -5,7 +5,7 @@ site_name: UnBBayes documentation
 site_description: >-
   UnBBayes, a framework and editor for probabilistic networks
   (Bayesian networks, influence diagrams, MEBN/PR-OWL) written in Java.
-site_url: https://unbbayes.github.io/unbbayes/
+site_url: https://unbbayes.org/unbbayes/
 repo_url: https://github.com/UnBBayes/unbbayes
 repo_name: UnBBayes/unbbayes
 # "Edit this page" links. The pages in wiki/ were copied from the SourceForge wiki and are
@@ -127,6 +127,7 @@ nav:
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
+          - Sua primeira rede no navegador: pt/tutorial-web.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -137,6 +138,7 @@ nav:
           - O editor web: pt/editor-web.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
@@ -168,6 +170,7 @@ nav:
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Build and learn with the assistant: tutorials/assistant.md
+      - Your first network in the browser: tutorials/web.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
@@ -205,7 +208,9 @@ nav:
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
+      - MCP demo, medical base rates: developer/mcp-demo-medical.md
       - Releasing the web editor: developer/web-release.md
+      - Safety limits of the web server: developer/web-limits.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md

@@ -179,6 +179,53 @@ class MainTest(unittest.TestCase):
         self.assertTrue(text.endswith("\nText\n"))
         self.assertEqual((0, ""), self.run_main("--site", str(self.site), "--check"))
 
+    def test_links_lists_each_link_once_numbered_and_writes_nothing(self):
+        (self.root / "tools/release/announce/templates/notes.md").write_text(
+            "<!-- https://ignored.example/in-a-comment -->\n# UnBBayes {{core}}\n"
+            "Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}\n"
+            "See [the guide](https://unbbayes.org/unbbayes/user-guide/#known-limits).\n"
+            "Again https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}.\n", encoding="utf-8")
+        code, printed = self.run_main("--links")
+        self.assertEqual(0, code)
+        self.assertFalse(self.out.exists(), "--links writes nothing")
+        self.assertEqual(["  1. https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57",
+                          "  2. https://unbbayes.org/unbbayes/user-guide/#known-limits",
+                          "2 links"], printed.splitlines())
+
+
+class LinksTest(unittest.TestCase):
+
+    def test_trailing_punctuation_and_brackets_are_not_part_of_a_link(self):
+        self.assertEqual(["https://a.org/x", "https://b.org/y?q=1"],
+                         render.links("Go to https://a.org/x. Or (https://b.org/y?q=1), or <https://a.org/x>"))
+
+    def test_html_comments_are_skipped(self):
+        self.assertEqual([], render.links("<!-- Draft. See https://a.org/\n over two lines -->"))
+
+
+class AnnouncementTemplatesTest(unittest.TestCase):
+    """Every release announcement ends with "Where to go next" and a known-limits line (#1025, Rommel's rule)."""
+
+    TEMPLATES = Path(__file__).parent / "templates"
+    #: (template, heading, known-limits words, links that must be there)
+    EXPECTED = [
+        ("announcement-en.md", "Where to go next:", "Known limits", ["/tutorials/", "/user-guide/", "/project/whats-new/"]),
+        ("announcement-pt.md", "Para onde ir agora:", "Limites conhecidos", ["/tutorials/", "/user-guide/", "/pt/novidades/"]),
+    ]
+    COMMON = ["https://unbbayes.org/unbbayes/user-guide/#known-limits",
+              "https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}",
+              "https://github.com/UnBBayes/unbbayes/issues"]
+
+    def test_each_announcement_has_where_to_go_next_and_known_limits(self):
+        for name, heading, limits, docs in self.EXPECTED:
+            with self.subTest(name):
+                text = (self.TEMPLATES / name).read_text(encoding="utf-8")
+                self.assertIn(heading, text)
+                self.assertIn(limits, text)
+                found = render.links(text)
+                for link in self.COMMON + ["https://unbbayes.org/unbbayes" + d for d in docs]:
+                    self.assertIn(link, found)
+
 
 if __name__ == "__main__":
     unittest.main()

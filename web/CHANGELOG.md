@@ -25,7 +25,6 @@ CI or docs are not listed.
 | 905 | Command palette (⌘K / Ctrl+K) to find nodes and run commands, the desktop's shortcuts, and a shortcuts list (?). |
 | 906 | Soft (likelihood) evidence from a dialog. |
 | 907 | Analysis panel: evidence impact, d-separation and a network check. |
-| 952 | The UnBBayes logo in the editor, on the home page and as the browser tab's icon. |
 | 908 | Influence diagrams: decision and utility nodes, and the expected utility of each decision. |
 | 909 | Copy, cut and paste nodes, and export the network as an SVG or PNG image. |
 | 958 | Print the network and the probability tables. |
@@ -41,6 +40,12 @@ CI or docs are not listed.
 | 969 | Node folders (the desktop's hierarchy) to group nodes. |
 | 970 | Explanation nodes and explanation phrases. |
 | 990 | The editor shows the web and core versions. |
+| 1260 | Opening a start-page example again reopens its copy nobody has edited, instead of adding another network to the list. |
+| 1261, 1283 | Delete a network from the start page. Only the browser that made it can delete it, a deleted network can be restored for a while, and an example's unedited copy, which other people may have open, can't be deleted. |
+| 1262 | Rename a network in place: click its name in the top bar, or press F2. One rename is one undo step. |
+| 1263 | Safety limits for a server without logins: a cap on networks, rate limits on creating and deleting them, caps on file size, storage and compile cost, and a refusal to listen on a public address unless you say so. |
+| 1264 | Every icon button has a tooltip, on hover and on keyboard focus, with its shortcut where it has one. |
+| 952, 1269 | The UnBBayes mark, the site's, in the top bar, on the start page and as the browser tab's icon, sharp at any size and in both themes. |
 
 ### Bugs
 
@@ -48,3 +53,5 @@ CI or docs are not listed.
 |---|---|
 | 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
 | 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
+| 1256 | Once a network is open you can get back to the start page (the logo and name), and the File menu has New network and Open a file. |
+| 1257 | A network opens with its cards apart: positions saved by the desktop are spread, in the view only, so the larger cards no longer stack (Sprinkler showed four cards on top of each other). Nothing is saved until you move a node. The Sprinkler example's "Springler" node is now "Sprinkler", and the example has a title. |

@@ -256,7 +256,8 @@ jobs:
       - name: Unpack it as a release
         run: |
           mkdir -p "$RUNNER_TEMP/try"
-          unzip -q target/unbbayes-*-dist.zip -d "$RUNNER_TEMP/try"
+          # unzip is not on the Windows images; the helper falls back to 7z or jar (#1279)
+          tools/ci/unzip-any.sh target/unbbayes-*-dist.zip "$RUNNER_TEMP/try"
           cd "$RUNNER_TEMP/try"/unbbayes-*
           mv unbbayes-*.jar unbbayes.jar
           printf 'X: yes\n' > evidence.txt
