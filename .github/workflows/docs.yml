@@ -10,6 +10,11 @@
 #   release tag (for example to roll back, or to republish after a failed
 #   deploy). A manual run without `tag` only builds and checks links.
 # - A push to main, a pull request or the weekly run never deploys.
+# - Exception (#1506, versioning decision 8, the three-step cut): releases of
+#   modules that a Core release carries (learning-v*, plugins-v*,
+#   assistant-v*) only build and check. Their tags already contain the next
+#   Core's docs, which go live when that Core release is published. A manual
+#   run with such a tag still deploys it.
 # - Docs merged to main for unreleased work stay off the live site until the
 #   next release of any component is published. The site shows the docs of
 #   the tag that was published last, so a release cut from an older release
@@ -103,7 +108,11 @@ jobs:
     env:
       # The release tag to build and deploy, or empty for a check-only run.
       DEPLOY_TAG: >-
-        ${{ github.event_name == 'release' && github.event.release.tag_name ||
+        ${{ github.event_name == 'release' &&
+            !startsWith(github.event.release.tag_name, 'learning-v') &&
+            !startsWith(github.event.release.tag_name, 'plugins-v') &&
+            !startsWith(github.event.release.tag_name, 'assistant-v') &&
+            github.event.release.tag_name ||
             github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
     steps:
       # A deploy builds the tagged commit, never the tip of a branch. A ref
@@ -181,7 +190,10 @@ jobs:
     # Same rule as the upload step: a published release, or a manual run that
     # names a release tag. `env` is not available in a job-level `if`.
     if: >-
-      github.event_name == 'release' ||
+      (github.event_name == 'release' &&
+       !startsWith(github.event.release.tag_name, 'learning-v') &&
+       !startsWith(github.event.release.tag_name, 'plugins-v') &&
+       !startsWith(github.event.release.tag_name, 'assistant-v')) ||
       (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     needs: build
     runs-on: ubuntu-latest
