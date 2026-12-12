@@ -192,7 +192,8 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
 ### 3. Data model (Flyway: next free numbers; V1 and V2 are on main today)
 
 ```sql
-users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_at null)
+users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_at null,
+              gallery_maintainer bool default false)        -- granted by Rommel only (§5a)
 identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
 guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
 network      + owner_user_id uuid null, + owner_guest bytea null,
@@ -204,7 +205,10 @@ share_links  (id uuid pk, network_id, token_hash bytea unique, role check (role 
 link_grants  (id uuid pk, share_link_id fk, holder_hash bytea, created_at)  -- anonymous holders
 api_tokens   (id text pk, user_id, name, secret_hash bytea, scopes text[], created_at,
               last_used_at, expires_at, revoked_at null)
-gallery_models (id text, version int, file bytea, provenance jsonb, published_at, primary key (id, version))
+gallery_models (id text, version int, file bytea, provenance jsonb, published_at, published_by uuid,
+              unpublished_at null, primary key (id, version))
+gallery_events (id bigserial pk, at timestamptz, user_id uuid, action text check (action in
+              ('publish','unpublish','grant','revoke')), model_id text, version int null, detail jsonb)
 spring_session, spring_session_attributes
 ```
 
@@ -251,7 +255,7 @@ linking is explicit (§1).
 
 ### 4. Guests and signed-in users
 
-**How guests are identified, honestly:** by the server-set guest cookie plus the client address. A
+**How guests are identified, honestly** (accepted as soft limits by Rommel, 2026-12-12): by the server-set guest cookie plus the client address. A
 guest who clears cookies, uses a private window or a second browser gets a new principal, and a NAT
 (a classroom) shares an address. **Per-guest limits are therefore soft:** they shape normal use and
 cap automated abuse together with the per-address limits (#1263). They don't stop a determined user.
@@ -315,6 +319,45 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 - **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
   revoke links one by one.
 
+### 5a. Gallery maintainers (decided by Rommel, 2026-12-12: "by account")
+
+The gallery itself ships in web-1.3.0. This section fixes the account side now, so #1347 and #1349
+leave room for it.
+
+- **The role:** `gallery_maintainer` on a user account. **Only Rommel grants or revokes it**, through an
+  operator command (the admin MCP token or a CLI against the database). There's no self-service and
+  no request flow. Each grant and revocation is written to `gallery_events`.
+- **Publishing:** a maintainer publishes a network from the web editor as a gallery model. That creates
+  a new **immutable, versioned** `gallery_models` row (`/gallery/{id}@{version}`, #1329 §2), with
+  provenance (source, licence, citation) required in the publish form.
+  - A version is never edited.
+  - A change publishes `version + 1`, and pinned links to older versions keep working.
+- **Unpublishing** is a soft delete (`unpublished_at`):
+  - the model leaves the list;
+  - its versions stay in the history and in `gallery_events`;
+  - pinned URLs answer **410 `unpublished`** with the model's name, rather than silently disappearing.
+  - Re-publishing is a new version.
+- **Every publish and unpublish is logged** in `gallery_events` with the user id, model, version and
+  time. Rommel reads the log on an operator page.
+- **Seeding:** the first models still come from the repo's example networks, loaded by a deploy-time
+  job as `published_by = null` (system). That stays fine.
+- **Guardrails against a taken-over maintainer account:**
+  - **Two providers:** the role can be granted only to an account with **two linked providers**
+    (Google and GitHub). A single stolen provider session can't then remove the other link without
+    step-up (below).
+  - **Step-up before publish, unpublish, and unlinking a provider:** a fresh provider sign-in within
+    the last 10 minutes (OIDC `max_age=600`, or `prompt=login` for GitHub), checked on the server from
+    the session's `authenticated_at`.
+  - **Rate:** at most 10 publishes or unpublishes per maintainer per day. Above that, the role is
+    suspended until Rommel looks.
+  - **Immutability limits the damage:** a hijacked account can add bad versions or unpublish, but it
+    can't alter or destroy existing versions. Rommel can revert from the log.
+  - **Open for #1347–#1349:** whether the role also expires (for example yearly re-grant), and an
+    operator alert for publishes. Neither blocks web-1.2.0.
+- **The API:** `POST /api/v1/gallery` (publish) and `POST /api/v1/gallery/{id}/unpublish` are
+  additive to #1329. They're maintainer-only, bearer tokens can't use them (session plus step-up
+  only), and they ship with web-1.3.0.
+
 ### 6. Personal access tokens
 
 - **Format:** `ubb_pat_<id>_<secret>`.
@@ -368,8 +411,31 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
     stays in the log, and the display name is gone.
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
-- **The data notice** (`/privacy`) covers all of the above. Rommel approves the text (#1341). LGPD and
-  GDPR applicability is his call; no legal analysis is done here.
+- **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.
+  Decided by Rommel, 2026-12-12 ("follow recommendation"):
+  - **It names LGPD and GDPR formally, in plain language.**
+  - **The operator is Rommel personally,** running an open-source project. It is **not a UnB
+    service**. The contact is the project's contact address, which Rommel sets; no personal address
+    goes in the repo.
+  - **It covers:**
+    - who runs the site;
+    - what is collected and why;
+    - retention;
+    - where data is stored: Neon and Cloud Run in the US, Google and GitHub for sign-in, and the
+      international transfers that implies;
+    - the rights to access, export and deletion, and how to use them;
+    - **no ads, no selling, no tracking.**
+  - **Two assumptions, unverified and not legal advice:**
+    - LGPD's small-operator relief: a contact channel instead of a formal *encarregado* (DPO);
+    - the GDPR Art. 27 exemption for occasional, low-risk processing: no EU representative.
+
+    The notice relies on both, and this record marks them as assumptions.
+  - **No lawyer now.** A legal check is **required before** any of these:
+    - payments;
+    - children's data;
+    - sensitive data;
+    - identity-linked analytics;
+    - institutional (UnB) branding.
 - **No analytics on identities.** Site analytics stay cookieless and aggregate.
 
 ### 8. Self-hosted, jar and Docker
@@ -430,6 +496,11 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 - **One-instance assumptions** (the socket registry and role invalidation) must be revisited before
   scaling out.
 - **Provider policy changes:** only `sub` or the numeric `id` are needed, and no e-mail is requested.
+- **A taken-over gallery maintainer account** could publish bad models or unpublish good ones.
+  Two linked providers, step-up re-auth, a daily cap, immutable versions and the event log limit and
+  undo it (§5a).
+- **The privacy notice rests on two unverified legal assumptions** (§7). The listed triggers require a
+  legal check first.
 - **Google app verification** for the consent screen may be required (unverified for
   `openid profile`). That's Rommel's step.
 
@@ -475,14 +546,25 @@ Small details from the Web reviewer's second pass, settled in the issues rather 
 - **#1348:** the lifetime and renewal of `__Host-ubb_guest`. It's renewed on use and outlives guest
   retention, so it never orphans a live network.
 - **#1349:** `__Host-ubb_grant` expires with its share link, or at revocation, whichever comes first.
+- **#1347:** keep the provider sign-in time (`authenticated_at`) in the session, so §5a's step-up can
+  check it.
+- **web-1.3.0, new issues to file (PM):** the gallery-maintainer role and Rommel's grant/revoke
+  command; publishing from the editor (form with provenance, step-up, `POST /api/v1/gallery`);
+  unpublishing (410 on pinned URLs); the `gallery_events` log and its operator page.
 - **#1347:** display names can be edited, so member lists and presence also show the provider (for
   example "Ana (GitHub)"), and flag a name that matches another collaborator's.
 
-## Open questions for Rommel
+## Questions for Rommel (all decided)
 
 1. ~~The cut-over~~: **decided.** 90 days, confirmed by Rommel, 2026-12-12 (relayed by the Chief of
    Staff).
-2. **Soft guest limits:** accept "per browser" as a soft limit (a guest cookie plus the address), and
-   the starting values in §4.
-3. **Gallery maintainers:** by account, or deploy-only?
-4. **Legal:** whether the data notice must formally address LGPD and GDPR.
+2. ~~Soft guest limits~~: **decided.** "Per browser" is accepted as a soft limit (a guest cookie plus
+   the address), with the starting values in §4. Decided by Rommel, 2026-12-12 (relayed by the Chief
+   of Staff).
+3. ~~Gallery maintainers~~: **decided:** by account (§5a). Decided by Rommel, 2026-12-12 (relayed by
+   the Chief of Staff).
+4. ~~Legal~~: **decided:** follow the recommendation in §7: LGPD and GDPR named, Rommel as the
+   operator, two marked assumptions, and a legal check before the listed triggers. Decided by Rommel,
+   2026-12-12 (relayed by the Chief of Staff).
+
+All four questions are decided.
