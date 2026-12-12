@@ -1018,35 +1018,45 @@ public class AssistantPanel extends JPanel {
 		if (assistant != null) {
 			assistant.setListener(live());
 		}
-		new SwingWorker<Assistant.Turn, Void>() {
-			private ChatClient.ChatException error;
-
+		new SwingWorker<Void, Void>() {
 			@Override
-			protected Assistant.Turn doInBackground() {
-				try {
-					return work.call();
-				} catch (ChatClient.ChatException e) {
-					error = e;
-					return null;
-				}
-			}
-
-			@Override
-			protected void done() {
-				setBusy(false);
+			protected Void doInBackground() {
 				Assistant.Turn turn = null;
+				String error = null;
 				try {
-					turn = get();
-				} catch (Exception e) {
-					note(text("error", String.valueOf(e.getCause() == null ? e : e.getCause())));
+					turn = work.call();
+				} catch (ChatClient.ChatException e) {
+					error = e.getMessage();
+				} catch (RuntimeException | Error e) {
+					// as done() reported it: the panel must not stay busy
+					error = String.valueOf(e);
 				}
-				if (error != null) {
-					note(text("error", error.getMessage()));
-				} else if (turn != null) {
-					show(turn);
-				}
+				// #930: not in done(). SwingWorker delivers done() through Swing's shared,
+				// timer-driven queue, which can run it before the parts this turn already posted
+				// with invokeLater (a card could land after the answer). Posted from here, the end
+				// of the turn queues behind every part of it.
+				final Assistant.Turn ended = turn;
+				final String failed = error;
+				SwingUtilities.invokeLater(() -> finish(ended, failed));
+				return null;
 			}
 		}.execute();
+	}
+
+	/**
+	 * Ends a turn on the Swing thread, after every part the turn posted (#930): the panel is no
+	 * longer busy, then the answer or the error is shown.
+	 *
+	 * @param turn  the turn, or null if it failed
+	 * @param error why it failed, or null
+	 */
+	private void finish(Assistant.Turn turn, String error) {
+		setBusy(false);
+		if (error != null) {
+			note(text("error", error));
+		} else if (turn != null) {
+			show(turn);
+		}
 	}
 
 	/** While busy, the send button is the Stop button (issue #723). */

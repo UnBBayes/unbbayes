@@ -639,6 +639,54 @@ public class AssistantPanelTest {
 		assertTrue(html, card >= 0 && answer > card);
 	}
 
+	/**
+	 * #930: the answer comes after the cards its turn posted, even when another SwingWorker's
+	 * completion is pending. A SwingWorker's {@code done()} is delivered through Swing's shared,
+	 * timer-driven submit queue, not straight through {@code invokeLater}. If another worker's
+	 * batch is already waiting on the Swing thread, {@code done()} joins it and runs before the
+	 * "Shown in your window" card posted earlier. CI hit this (run 48021245041). Here it is made
+	 * certain: the Swing thread is held while another worker finishes and the turn runs.
+	 */
+	@Test
+	public void answerComesAfterTheCardsWhenAnotherWorkerIsPending() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("First the finding.", "show_in_window", "{'evidence': {'Flu': 'yes'}}").text("The answer.")
+				.holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me."));
+		assertTrue("the model was asked", model.reached.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+		// hold the Swing thread, then let another worker finish: its done() batch waits behind the hold
+		final java.util.concurrent.CountDownLatch edtFree = new java.util.concurrent.CountDownLatch(1);
+		SwingUtilities.invokeLater(() -> {
+			try {
+				edtFree.await(10, java.util.concurrent.TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		new javax.swing.SwingWorker<Void, Void>() {
+			@Override
+			protected Void doInBackground() {
+				return null;
+			}
+		}.execute();
+		Thread.sleep(300); // the other worker's batch timer fires and queues behind the hold
+
+		// the turn runs while the Swing thread is held: the card is posted, then the turn ends
+		model.release.countDown();
+		for (int i = 0; i < 500 && model.bodies.size() < 2; i++) {
+			Thread.sleep(10);
+		}
+		Thread.sleep(300); // the turn's end is handed to the Swing thread
+		edtFree.countDown();
+		settle(panel);
+
+		String html = panel.getConversationHtml();
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("The answer.");
+		assertTrue(html, card >= 0 && answer > card);
+	}
+
 	/** The header's Dock/Float button follows the host; the close button shows only when docked. */
 	@Test
 	public void dockButtonFollowsTheHost() throws Exception {
