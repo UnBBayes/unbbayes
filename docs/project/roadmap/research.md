@@ -23,12 +23,21 @@
 - **Milestones:**
     - M1: [#1318](https://github.com/UnBBayes/unbbayes/issues/1318 "Research Corner note: LLMs memorize classic BNs (Asia direct 0.000 vs 0.262 on a perturbed twin)") (closed)
 
+### `research-n2`: N2: MEBN structure learning, go or no-go for 2027 (note)
+
+- **Slot:** Now
+- **Goal:** A decision note: the search over MFrag parents, then context nodes and MFrag boundaries; prior work (PRM and MLN structure learning, BoostSRL, SLIPCOVER, current SOTA including LLM-assisted relational structure learning); the data it needs; which methods to build on; a go or no-go
+- **What it gives users:** Rommel decides whether UnBBayes builds MEBN structure learning in 2027, and on what
+- **Comes after (soft):** `research-n1`
+- **Milestones:**
+    - M1: [#1217](https://github.com/UnBBayes/unbbayes/issues/1217 "Research: MEBN structure learning, a go or no-go for 2027")
+
 ### `research-r1`: R1: When should an LLM call a BN engine?
 
 - **Slot:** Next
 - **Goal:** Pre-registered five-arm study with a treewidth sweep; arXiv preprint in April 2027, then ECSQARU 2027 (May 10) or a UAI 2027 workshop
 - **Must ship first (hard):** `mcp-1.0.0` (the study cites a stable, released tool contract)
-- **Comes after (soft):** `research-n1`
+- **Comes after (soft):** `research-n2`
 - **Other prerequisites:** mcp-1.0.0; mcp-1.1.0 (evidence levels)
 - **Milestones:**
     - M1: [#744](https://github.com/UnBBayes/unbbayes/issues/744 "Research note / paper: LLMs reasoning and learning with Bayesian networks (knowledge, data, hybrid, tools)"), [#1307](https://github.com/UnBBayes/unbbayes/issues/1307 "MCP evaluation: compare tool-assisted BN answers against the public BNqMark benchmark"), [#1319](https://github.com/UnBBayes/unbbayes/issues/1319 "R1 pre-registration: hypotheses, arms and metrics for When should an LLM call a BN engine?")

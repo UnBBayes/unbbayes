@@ -29,7 +29,7 @@ The first release in each row is the one active now (or next to activate); the r
 | Learning | `learning-1.14.14` | `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
 | Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
 | Docs & community | `sourceforge-exit` | `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
-| Research | `research-n1` | `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5` |
+| Research | `research-n1` | `research-n2`, `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5` |
 
 Where a team would otherwise wait on another team, the order fills the gap with releases that need nothing from it. Docs & community runs sourceforge-exit, infra-2026.12a and docs-2026.12 while the gallery waits for Web 1.3. Web finishes 1.1.0, which is 5 of 6 done, before login (1.2.0).
 
@@ -88,6 +88,7 @@ gantt
     plugins-p12 PR-OWL, Protégé 3 retired :x12, 2027-03-01, 2027-04-30
     section Research
     research-n1 memorization note        :n1, 2026-12-12, 2026-12-24
+    research-n2 MEBN learning note       :n2, 2026-12-26, 2027-01-04
     research-r1 study and preprint       :r1, 2027-01-05, 2027-04-30
     R1 to ECSQARU 2027                   :milestone, ecs, 2027-05-10, 0d
     research-r2 JOSS submission          :r2, 2027-05-01, 2027-05-22
@@ -207,4 +208,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `research-n2`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.

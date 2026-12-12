@@ -31,6 +31,6 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 | [Learning](learning.md) | Learning team (ships inside the desktop build) | 9 (Now 1, Next 1, Later 3, Backlog 4) |
 | [Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)](plugins.md) | Plug-ins team | 12 (Now 1, Next 1, Later 10) |
 | [Docs, community and infrastructure](docs-infra.md) | Docs & community team | 12 (Now 2, Next 8, Later 2) |
-| [Research and papers](research.md) | Research team (Research Corner lead) | 6 (Now 1, Next 2, Later 3) |
+| [Research and papers](research.md) | Research team (Research Corner lead) | 7 (Now 2, Next 2, Later 3) |
 
 Every release belongs to exactly one project. The plug-ins share their releases (P1, P2, ...), so each plug-in release is owned by the plug-ins project as a whole.

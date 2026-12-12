@@ -113,6 +113,7 @@ Version numbers follow [the versioning record](https://github.com/UnBBayes/unbba
 | Release | Slot | Issues |
 |---|---|---|
 | `research-n1` | Now | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318 "Research Corner note: LLMs memorize classic BNs (Asia direct 0.000 vs 0.262 on a perturbed twin)") (closed) |
+| `research-n2` | Now | [#1217](https://github.com/UnBBayes/unbbayes/issues/1217 "Research: MEBN structure learning, a go or no-go for 2027") |
 | `research-r1` | Next | [#744](https://github.com/UnBBayes/unbbayes/issues/744 "Research note / paper: LLMs reasoning and learning with Bayesian networks (knowledge, data, hybrid, tools)"), [#1307](https://github.com/UnBBayes/unbbayes/issues/1307 "MCP evaluation: compare tool-assisted BN answers against the public BNqMark benchmark"), [#1319](https://github.com/UnBBayes/unbbayes/issues/1319 "R1 pre-registration: hypotheses, arms and metrics for When should an LLM call a BN engine?") |
 | `research-r2` | Next | [#1333](https://github.com/UnBBayes/unbbayes/issues/1333 "Software paper for JOSS: UnBBayes on the desktop, in the browser and for AI agents") |
 | `research-r3` | Later | [#1334](https://github.com/UnBBayes/unbbayes/issues/1334 "R3: BN reuse-fidelity study: round-trip published networks across tools and formats") |
