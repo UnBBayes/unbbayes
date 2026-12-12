@@ -83,6 +83,22 @@ public class JpfCoordinatesTest {
 		}
 	}
 
+	/**
+	 * The plug-in assemblies that leave JPF out of their zips name exactly {@code org.unbbayes.thirdparty:jpf}, not
+	 * every artifact of the {@code org.unbbayes.thirdparty} group (a later third-party jar must not vanish from a
+	 * plug-in zip by accident).
+	 */
+	@Test
+	public void pluginAssembliesExcludeOnlyJpf() throws IOException {
+		String[] descriptors = { "modules/unbbayes.prs.mebn/dist.xml", "modules/unbbayes.prs.sbn/plugin/dist.xml",
+				"modules/unbbayes.simulation.montecarlo.sampling/dist.xml", "modules/unbbayesplugin.hmlp/dist.xml" };
+		for (String descriptor : descriptors) {
+			String text = read(new File(descriptor));
+			assertTrue(descriptor + " excludes org.unbbayes.thirdparty:jpf", text.contains("<exclude>org.unbbayes.thirdparty:jpf</exclude>"));
+			assertFalse(descriptor + " must not exclude the whole thirdparty group", text.contains("org.unbbayes.thirdparty:*"));
+		}
+	}
+
 	private static void walk(File dir, List<File> out) {
 		File[] children = dir.listFiles();
 		if (children == null) {
