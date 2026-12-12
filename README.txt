@@ -44,6 +44,10 @@ CREATING A RELEASE
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
 3. Change the unbbayes.properties file to the correct version
+3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
+the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
+maven-enforcer's requireReleaseDeps and fails on any snapshot: mvn -Prelease ... A release candidate
+may use snapshots if its notes say which.
 4. Create dist file. Go to the projects root folder command line and run*:
 
 mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
