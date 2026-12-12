@@ -5,7 +5,7 @@
 **Summary.** UnBBayes 4.38.64 and every earlier release that can read XMLBIF (`.xml`) files resolves
 *external XML entities* (XXE) in them. A crafted XMLBIF file can make the program read a local file or a URL
 and keep the text in the network, for example in its name. The fix is on `main` since
-[#752](https://github.com/UnBBayes/unbbayes/issues/752) (pull request #753) and ships in the **4.4x stable
+[#752](https://github.com/UnBBayes/unbbayes/issues/752) (pull request #753) and ships in the **4.48.85 stable
 release**. **Upgrade to it, and until then open XMLBIF files only if you trust where they came from.**
 
 ## Who is affected
@@ -13,7 +13,7 @@ release**. **Upgrade to it, and until then open XMLBIF files only if you trust w
 | | |
 |---|---|
 | Affected | UnBBayes **4.38.64 and older**: the desktop application, the MCP server and the web import, because every path that opens an XMLBIF file uses the same readers (`unbbayes.io.xmlbif.version4`, `version5` and `version6`). |
-| Fixed in | The **4.4x stable release** (core 4.46.83; the number is set by [#1000](https://github.com/UnBBayes/unbbayes/issues/1000), and this page is updated when the release is published). Any build of `main` after pull request #753 also has the fix. |
+| Fixed in | The **4.48.85 stable release** (core 4.48.85; the number is set by [#1000](https://github.com/UnBBayes/unbbayes/issues/1000), and this page is updated if it changes before the release is published). Any build of `main` after pull request #753 also has the fix. |
 | Not affected | Files in other formats (`.net`, `.dne`, `.uai` and so on), and XMLBIF files you wrote yourself or got from a source you trust. |
 
 ## What can happen
@@ -31,7 +31,7 @@ are not a risk. The risk is a file that someone else made.
 
 ## What to do
 
-1. **Upgrade** to the 4.4x stable release from the
+1. **Upgrade** to the 4.48.85 stable release from the
    [releases page](https://github.com/UnBBayes/unbbayes/releases) and follow
    [Install and run](../get-started/install.md).
 2. **Until you upgrade**, do not open XMLBIF files from people or sites you do not trust, in the desktop

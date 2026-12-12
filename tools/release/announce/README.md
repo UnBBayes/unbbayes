@@ -20,7 +20,7 @@ pages must keep naming the release people can download, so a version bump alone 
 | `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
 | `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
 | `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
-| `news-home.md` | `src/content/news/2026-12-new-editor.md` in the home-site repo, only with `--site` | the announcement post (English) |
+| `news-release.md` | `src/content/news/2026-12-core-stable.md` in the home-site repo, only with `--site` | the announcement post (English) |
 
 **Edit the template, then render.** A rendered file starts with a comment that names its template.
 
@@ -41,6 +41,11 @@ plug-in fails the render.
 Pages outside this list (install, first network, home page, banner, nav) carry no version number on purpose:
 they link to the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). Page and image file
 names carry no version either, so links stay the same.
+
+**Published vs. new.** 4.38.64 was published on 2026-12-06 and its home-site post (`2026-12-new-editor.md`) is
+live, so it is no longer rendered from here. `PUBLISHED` in `render.py` names it, `{{published}}` and the
+`{{since_*}}` counts put "new since 4.38.64" first in the notes and What's new, and `news-release.md` is the post
+for the next release. When a release is published, set `PUBLISHED` to it and write the next post.
 
 Merge the PR when the release is published, so the site and the release go live together.
 
@@ -64,7 +69,7 @@ Merge the PR when the release is published, so the site and the release go live 
       today's show the item.
 - [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
       has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
-      and the date in `templates/news-home.md`, render again, and merge that PR with this release.
+      and the date in `templates/news-release.md`, render again, and merge that PR with this release.
 - [ ] **"Where to go next" and known limits.** Every announcement (`announcement-en.md`, `announcement-pt.md`)
       ends with a "Where to go next" list, one line per link saying what it is good for (tutorials, user
       guide, what's new, release page, issues), and a line linking the user guide's

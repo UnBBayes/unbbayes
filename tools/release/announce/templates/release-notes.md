@@ -1,6 +1,6 @@
-UnBBayes {{core}} is the first release since 4.22.18 (2020, on SourceForge) and the first on GitHub. It brings a new editor, an Edit menu with undo and redo, faster and cancellable inference, fixes across file formats, inference and learning, and every plug-in rebuilt against the current core. Each supported plug-in has a tested tutorial.
+UnBBayes {{core}} follows {{published}} (6 December 2026, the first release from GitHub since 4.22.18 in 2020). **It fixes a security problem: XMLBIF files could make UnBBayes read a local file (XXE, #752). Please upgrade.** It also saves files atomically, fixes data-losing round trips and several inference errors, and updates three plug-ins. The new editor, Edit menu with undo and redo, cancellable inference and the rebuilt plug-ins came with {{published}}. Each supported plug-in has a tested tutorial.
 
-- **Read about it:** [UnBBayes {{core}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/) (the announcement, with before and after pictures) and [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/).
+- **Read about it:** [UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/) (the announcement; the one for {{published}}, with before and after pictures, is [UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/)) and [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/).
 - **Em português:** [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/).
 
 ## Install
@@ -17,6 +17,19 @@ Check a download against `SHA256SUMS.txt`: `shasum -a 256 -c SHA256SUMS.txt` on 
 UnBBayes numbers each component `major.features.bugs`, counted since its first release. Core {{core}} has {{features}} new features ({{feature_first}}–{{feature_last}}) and {{bugs}} bug fixes ({{bug_first}}–{{bug_last}}) since 4.22.18; they are listed in [RELEASE.txt](https://github.com/UnBBayes/unbbayes/blob/v{{core}}/RELEASE.txt). Each plug-in has its own number and `RELEASE.txt`. See "Names and versions" in [CONTRIBUTING.md](https://github.com/UnBBayes/unbbayes/blob/v{{core}}/CONTRIBUTING.md). The release candidates (`vX.Y.Z-rcN`) carried the number they would become, so it went up as fixes found in them landed.
 
 ## What's new
+
+**New since {{published}}** ({{since_bugs}} bug fixes, {{since_bug_first}}–{{since_bug_last}}, in [RELEASE.txt](https://github.com/UnBBayes/unbbayes/blob/v{{core}}/RELEASE.txt))
+- **Security: XMLBIF (`.xml`) files no longer resolve external XML entities (XXE)** (#752). A crafted file could make UnBBayes read a local file or contact a URL; {{published}} and older are affected, in the desktop application, the MCP server and the web import. The readers now refuse any `DOCTYPE`. Please upgrade, and open XMLBIF files from people you do not trust only with this release or a later one. See the [security note](https://unbbayes.org/unbbayes/project/security-xmlbif-xxe/) for the details and the known limit (the `version7` plug-in module is not fixed yet).
+- **Saving `.net`, `.dne` and `.xml` files is atomic**: the file is written aside and replaced all at once, so a failure in the middle leaves the old file intact (#1035).
+- Round trips that lost data: `.net` node names with a space, comma, quote, backslash or open parenthesis, and a `#` in explanation texts (#775, #879); a tab or line feed in an XMLBIF name (#777); a truncated `.net` file now reports that it does not conform (#776); networks with tiny float noise in their tables, such as Pathfinder.net, compile (#714).
+- Junction tree: wrong message absorption when the tables listed their variables in different orders (#815), propagations that shared temporary tables (#816), a slowdown of up to 228 times after one huge table (#838), lost precision on very large cliques (#847), and a dependence on object identity hash codes (#760).
+- Evidence: the joint probability of "not state" on a node with three or more states (#920), soft evidence applied twice without a reset (#921), a clear error instead of a `NullPointerException` for conditional soft evidence (#922); influence diagrams gave a probability of evidence of 0 after any finding (#193); `getAllDSeparatedNodes` missed nodes (#192).
+- The window, Dock, About dialog and launcher icons show the new UnBBayes brand mark (#1271). Resizing or moving a node while its arcs changed could throw a `ConcurrentModificationException` (#1289). The learning dialog's English title is "Edit the Learned Network" (#245), and Help is always the last menu (#242).
+- Learning: new structure-learning algorithms (BDeu, BIC, AIC and K2 scores, tabu search and hill climbing with restarts, PC-stable, greedy equivalence search, max-min hill climbing, bootstrap arc strength), required and forbidden arcs, and a parameter fitter with priors and EM (#377, #737, #828–#833, #378, #803).
+- LPE junction tree and Noisy-MAX: algorithm names, option panels and status texts follow the interface language (#534, #554).
+- Plug-in developers: a plug-in can name a resource bundle for the probability-function panels it adds, so their tab names follow the user's language (#554). In the action layer, `remove_node` no longer fails after `set_states` on a compiled network (#789).
+
+**Since 4.22.18, already in {{published}}**
 
 **The editor**
 - A new look (FlatLaf) with light, dark and system themes; the canvas and the probability table editor follow the theme (#7, #15).
@@ -64,7 +77,8 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 ## Known issues
 
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
-- Some module tests still fail and are tracked: the Protégé plug-in's tests (#500, #620), OptimizerUtils (#608, #619) and the Spring Boot server's placeholder tests (#500). The verified tutorials of those plug-ins pass.
+- On macOS one learning test fails, though it passes on Linux ([#779](https://github.com/UnBBayes/unbbayes/issues/779)); the learning tutorials pass and none of them uses it. Module tests are green in CI otherwise ([#500](https://github.com/UnBBayes/unbbayes/issues/500)); a few flaky or failing tests are tracked ([#882](https://github.com/UnBBayes/unbbayes/issues/882), [#887](https://github.com/UnBBayes/unbbayes/issues/887)).
+- The `unbbayes.io.xmlbif.version7` plug-in module has the same XXE pattern as the readers fixed in {{core}} and is not fixed (it does not build today); it is not in this release's ZIPs. See the [security note](https://unbbayes.org/unbbayes/project/security-xmlbif-xxe/).
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 
