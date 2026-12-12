@@ -22,7 +22,7 @@
     "entry_point": "server/unbbayes-mcp",
     "mcp_config": {
       "command": "${__dirname}/server/unbbayes-mcp",
-      "args": ["--create-roots", "--root", "${user_config.networks_folder}"],
+      "args": ["--create-roots", "--root", "${user_config.networks_folder}", "--examples", "${__dirname}/server/examples"],
       "env": {
         "UNBBAYES_MCP_READ_ONLY": "${user_config.read_only}"
       },
@@ -79,8 +79,8 @@
     "networks_folder": {
       "type": "directory",
       "title": "Networks folder",
-      "description": "The folder UnBBayes may open networks from and save them to (made on first start if it does not exist). Files outside it are refused.",
-      "required": true,
+      "description": "The folder UnBBayes may open networks from and save them to. Leave it empty to use Documents/UnBBayes in your home folder (made on first start if it does not exist). Files outside it are refused. A few example networks are always available to open, read-only.",
+      "required": false,
       "default": "${HOME}/Documents/UnBBayes"
     },
     "read_only": {
