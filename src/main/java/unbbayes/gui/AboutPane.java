@@ -64,9 +64,23 @@ public class AboutPane extends JDialog{
 		backgroundColor = getBackground(); 
 	}
 	
+	/**
+	 * The build id to show. Maven stamps {@code buildId} into application.properties at build time (#1402); a run
+	 * from an IDE or a plain class folder sees the raw {@code ${build.id}} placeholder, which is shown as
+	 * "development" instead.
+	 * @param raw the {@code buildId} property
+	 * @return {@code raw}, or "development" when it is empty or still an unfiltered placeholder
+	 */
+	static String displayBuildId(String raw) {
+		if (raw == null || raw.trim().isEmpty() || raw.contains("${")) {
+			return "development";
+		}
+		return raw.trim();
+	}
+
 	private void initialize(){
 	    version = ApplicationPropertyHolder.getProperty().getProperty("version", ""); 
-	    buildID = ApplicationPropertyHolder.getProperty().getProperty("buildId", ""); 
+	    buildID = displayBuildId(ApplicationPropertyHolder.getProperty().getProperty("buildId", "")); 
 	    stableStatus = ApplicationPropertyHolder.getProperty().getProperty("stableStatus", ""); 	
 	}
 	

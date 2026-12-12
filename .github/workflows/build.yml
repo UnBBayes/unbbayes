@@ -251,7 +251,7 @@ jobs:
           scope: launchers
 
       - name: Build the download
-        run: mvn -B -DskipTests package org.apache.maven.plugins:maven-assembly-plugin:single
+        run: mvn -B -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package org.apache.maven.plugins:maven-assembly-plugin:single
 
       - name: Unpack it as a release
         run: |
