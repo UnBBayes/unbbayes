@@ -26,14 +26,15 @@
         <library id="lib.commons-lang-2.1" path="lib/commons-lang-2.1.jar" type="code"/>
         <library id="lib.commons-pool-1.2" path="lib/commons-pool-1.2.jar" type="code"/>
         <library id="lib.ddlutils-1.0" path="lib/ddlutils-1.0.jar" type="code"/>
-        <library id="lib.derby-10.1.1.0" path="lib/derby-10.1.1.0.jar" type="code"/>
+        <library id="lib.derby-10.14.2.0" path="lib/derby-10.14.2.0.jar" type="code"/>
         <library id="lib.dom4j-1.4" path="lib/dom4j-1.4.jar" type="code"/>
         <library id="lib.isorelax-20020414" path="lib/isorelax-20020414.jar" type="code"/>
         <library id="lib.jaxen-1.0-FCS" path="lib/jaxen-1.0-FCS.jar" type="code"/>
         <library id="lib.jgraphx" path="lib/jgraphx.jar" type="code"/>
         <library id="lib.msv-20020414" path="lib/msv-20020414.jar" type="code"/>
-        <library id="lib.mysql-connector-java-5.1.21" path="lib/mysql-connector-java-5.1.21.jar" type="code"/>
+        <library id="lib.mysql-connector-j-26.10.0" path="lib/mysql-connector-j-26.10.0.jar" type="code"/>
         <library id="lib.oro-2.0.8" path="lib/oro-2.0.8.jar" type="code"/>
+        <library id="lib.protobuf-java-4.36.1" path="lib/protobuf-java-4.36.1.jar" type="code"/>
         <library id="lib.relaxngDatatype-20020414" path="lib/relaxngDatatype-20020414.jar" type="code"/>
         <library id="lib.saxpath-1.0-FCS" path="lib/saxpath-1.0-FCS.jar" type="code"/>
         <library id="lib.stax-api-1.0.1" path="lib/stax-api-1.0.1.jar" type="code"/>

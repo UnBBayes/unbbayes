@@ -8,6 +8,28 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
+Nothing yet.
+
+## 1.0.0-rc2 (unreleased until it is published)
+
+A security release candidate. The public server listed every network (#1332); a server now lists only
+its gallery on request. Operators of public servers: read the
+[security note](https://unbbayes.org/unbbayes/project/security-web-network-list/).
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1332 | **Security.** The public server listed every network, so anyone could find and open anyone's model. A server can now list only the gallery (example copies nobody edited) or nothing: set `unbbayes.web.list-networks` (`UNBBAYES_WEB_LIST_NETWORKS`) to `gallery` on a hosted server. Your own computer keeps the full list (`all`). The start page lists the networks your browser opened. A network still opens by its link. |
+
+## 1.0.0-rc1 (2026-12-11)
+
 ### Features
 
 | Issue | Summary |
@@ -51,7 +73,6 @@ CI or docs are not listed.
 
 | Issue | Summary |
 |---|---|
-| 1332 | On a public server the network list shows no one's networks (the start page lists the ones your browser opened), so a network's link is no longer found by listing; the server setting is `unbbayes.web.list-networks`. |
 | 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
 | 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
 | 1256 | Once a network is open you can get back to the start page (the logo and name), and the File menu has New network and Open a file. |

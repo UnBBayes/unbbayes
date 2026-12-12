@@ -159,11 +159,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
     # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
-    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
-    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    # PathTesting (root, password "fds"). MySQL 8.4 LTS: the module's Connector/J
+    # talks to MySQL 8.0 and later (#322; the 5.1 driver needed 5.7, issue #500).
     services:
       mysql:
-        image: mysql:5.7
+        image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: fds
         ports:
@@ -284,6 +284,51 @@ jobs:
         uses: ./.github/actions/maven-cache-save
         with:
           scope: launchers
+          complete: ${{ job.status == 'success' }}
+
+  # The Learning module's tests on macOS (issue #1079). Learned networks must be the same on every
+  # platform (Learning 1.14.14 exit criterion): #779 (B picked arcs by floating-point noise that
+  # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
+  # on Linux. Headless: these tests need no display.
+  learning-macos:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-latest
+    # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
+    # without running it; so it reports but does not block, like launchers (macos-latest).
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: learning-macos
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Test the Learning module on macOS
+        run: mvn -B -f modules/unbbayes.learning/pom.xml test -Djava.awt.headless=true
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-learning-macos
+          path: modules/unbbayes.learning/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: learning-macos
           complete: ${{ job.status == 'success' }}
 
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
