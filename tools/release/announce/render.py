@@ -27,6 +27,11 @@ Placeholders:
     (CONTRIBUTING.md, "Names and versions"), so these come from the two version numbers.
 ``{{previous}}``
     the previous release, ``PREVIOUS``.
+``{{published}}``
+    the last release already published on GitHub, ``PUBLISHED`` (4.38.64, 2026-12-06). The notes of a later
+    core name what is new since it, so ``{{since_features}}``, ``{{since_feature_first}}``,
+    ``{{since_feature_last}}``, ``{{since_bugs}}``, ``{{since_bug_first}}`` and ``{{since_bug_last}}`` count
+    from it, like the ones above count from ``PREVIOUS``.
 ``{{plugin_table}}``
     the table of plug-in ZIPs, from ``plugins.tsv``.
 
@@ -46,6 +51,9 @@ import set_versions  # noqa: E402  (tools/release/set_versions.py: read_versions
 #: The release the counts start from: the last one on SourceForge.
 PREVIOUS = "4.22.18"
 
+#: The last release published on GitHub (2026-12-06): the notes of the next one say what changed since it.
+PUBLISHED = "4.38.64"
+
 #: The versions of the last published release (#781). Used by default; ``--versions`` overrides it, and
 #: ``tools/release/versions.txt`` is the fallback when this file does not exist (as in the tests).
 RELEASED_VERSIONS = "released-versions.txt"
@@ -62,7 +70,7 @@ OUTPUTS = {
 #: Template -> rendered file in the home-site repository (UnBBayes/unbbayes.github.io), written only when
 #: ``--site`` names a checkout of it. The release announcement lives there, with the news and its RSS feed.
 SITE_OUTPUTS = {
-    "news-home.md": "src/content/news/2026-12-new-editor.md",
+    "news-release.md": "src/content/news/2026-12-core-stable.md",
 }
 
 #: An http(s) link in Markdown or plain text: ends before whitespace, a closing bracket or quote, or ``>``.
@@ -132,7 +140,11 @@ def plugin_table(rows, versions):
 def render(template, versions, plugins):
     """Return ``template`` with every placeholder replaced; raise on an unknown one."""
     core = versions[set_versions.CORE]
-    values = {"core": core, "previous": PREVIOUS, **counts(core)}
+    values = {"core": core, "previous": PREVIOUS, "published": PUBLISHED, **counts(core)}
+    try:  # only a core newer than PUBLISHED has counts since it
+        values.update({"since_" + key: value for key, value in counts(core, PUBLISHED).items()})
+    except ValueError:
+        pass
 
     def replace(match):
         name, argument = match.group(1), match.group(2)

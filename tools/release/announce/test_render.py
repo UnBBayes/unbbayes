@@ -54,6 +54,12 @@ class RenderTest(unittest.TestCase):
         self.assertEqual("UnBBayes 4.37.57 (since 4.22.18): 15 features (23–37), 39 bugs; MEBN 1.20.18.",
                          render.render(text, self.versions, self.plugins))
 
+    def test_counts_since_the_published_release(self):
+        versions = {"unbbayes": "4.48.85", "unbbayes.modules": "4.48.85"}
+        self.assertEqual("4.38.64: 21 fixes, 65 to 85",
+                         render.render("{{published}}: {{since_bugs}} fixes, {{since_bug_first}} to {{since_bug_last}}",
+                                       versions, []))
+
     def test_plugin_table(self):
         self.assertEqual(
             "| Plug-in ZIP | Tier | Also install |\n|---|---|---|\n"

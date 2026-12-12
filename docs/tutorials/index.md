@@ -5,7 +5,7 @@ when a test repeats its steps through the UnBBayes API on every build and checks
 shows. If UnBBayes and the page ever disagree, the build fails. A green box at the top of the page names
 the test.
 
-Before the 4.37.52 release, every supported plug-in gets two verified tutorials
+Every supported plug-in has two verified tutorials
 ([#408](https://github.com/UnBBayes/unbbayes/issues/408), [#443](https://github.com/UnBBayes/unbbayes/issues/443)):
 one in the editor (GUI), in English and Portuguese, and one with the API, a complete Java program. Both run on
 the plug-in installed from its ZIP, as you install it.
