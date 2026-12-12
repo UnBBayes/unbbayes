@@ -69,6 +69,9 @@ stage() {
 	mkdir -p "$1"
 	cp "$TARGET/unbbayes-mcp.jar" "$1/"
 	cp -R "$TARGET/lib" "$1/lib"
+	# the core looks for plug-ins in lib/plugins next to the jar and warns on every start when the folder
+	# is missing; the server loads none, so it is left empty
+	mkdir -p "$1/lib/plugins"
 	cp "$MCP/extension/server/unbbayes-mcp" "$MCP/extension/server/unbbayes-mcp.cmd" "$1/"
 	chmod 755 "$1/unbbayes-mcp"
 	cp "$HERE/README.txt" "$1/README.txt"

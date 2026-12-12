@@ -6,6 +6,10 @@ Cada versão tem a sua página, que não é reescrita quando sai uma versão pos
 
 {{latest_summary}} [Novidades da {{core}}]({{core}}.md).
 
+## Outros componentes
+
+O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versões próprias: veja o guia [Usar o UnBBayes a partir de um chat com IA](../servidor-mcp.md) e o [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês).
+
 ## Versões anteriores
 
 {{previous_releases}}

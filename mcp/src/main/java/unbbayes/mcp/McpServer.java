@@ -70,7 +70,7 @@ public class McpServer {
 	static final long TOOLS_TTL_MS = 3600000L;
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
-	public static final String SERVER_VERSION = "0.2.0-SNAPSHOT";
+	public static final String SERVER_VERSION = "1.0.0-SNAPSHOT";
 
 	static final int PARSE_ERROR = -32700;
 	static final int INVALID_REQUEST = -32600;

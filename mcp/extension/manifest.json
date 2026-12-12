@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "unbbayes",
   "display_name": "UnBBayes",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Build, open, query and save Bayesian networks with UnBBayes. Every probability comes from exact inference, not from the model.",
   "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, and build or edit networks (with undo and redo). The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
   "author": {
@@ -22,7 +22,7 @@
     "entry_point": "server/unbbayes-mcp",
     "mcp_config": {
       "command": "${__dirname}/server/unbbayes-mcp",
-      "args": ["--root", "${user_config.networks_folder}"],
+      "args": ["--create-roots", "--root", "${user_config.networks_folder}"],
       "env": {
         "UNBBAYES_MCP_READ_ONLY": "${user_config.read_only}"
       },
@@ -71,7 +71,7 @@
     { "name": "batch", "description": "Run several actions as one step that undo reverts at once." }
   ],
   "keywords": ["bayesian networks", "probabilistic reasoning", "inference", "influence diagrams", "causality"],
-  "license": "LGPL-3.0",
+  "license": "LGPL-3.0-or-later",
   "compatibility": {
     "platforms": ["darwin", "win32", "linux"]
   },
@@ -79,9 +79,9 @@
     "networks_folder": {
       "type": "directory",
       "title": "Networks folder",
-      "description": "The folder UnBBayes may open networks from and save them to. Files outside it are refused.",
+      "description": "The folder UnBBayes may open networks from and save them to (made on first start if it does not exist). Files outside it are refused.",
       "required": true,
-      "default": "${HOME}/Documents"
+      "default": "${HOME}/Documents/UnBBayes"
     },
     "read_only": {
       "type": "boolean",
