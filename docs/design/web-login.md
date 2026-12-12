@@ -1,6 +1,6 @@
 # Web login: Google and GitHub sign-in, guests with limits, sharing
 
-**Status:** In review (ADR) · **Issue:** #ISSUE · **Updated:** 2026-12-12
+**Status:** In review (ADR) · **Issue:** #1346 · **Updated:** 2026-12-12
 
 Rommel's decision (relayed by the Chief of Staff): *"let's prioritize login then for the web so we do
 this properly. OK to still use as guest, but with limitations. Full feature set with login only and we
@@ -308,28 +308,28 @@ round:
 - **OAuth app verification:** Google may require app verification for the consent screen in
   production (unverified for the basic `openid email profile` scopes). It's a step only Rommel can do.
 
-## Rollout (issues to file after the reset)
+## Rollout (web-1.2.0; filed issues in brackets)
 
 1. **The security baseline:**
    - Spring Security;
    - `auth.mode` with `off` as the default, and the test that proves today's behaviour is unchanged;
    - the session (JDBC) and CSRF.
 
+   **M**, `gate:tl`. It is not filed yet: it may go with #1347.
+2. **[#1347] Users, identities, Google and GitHub sign-in**, the account page with linking, and sign-out.
    **M**, `gate:tl`.
-2. **Users, identities, Google and GitHub sign-in**, the account page with linking, and sign-out.
-   **M**, `gate:tl`.
-3. **The `Authorizer`:** roles, owner, members, share links, and WebSocket per-op checks. **L**,
+3. **[#1349] The `Authorizer`:** roles, owner, members, share links, and WebSocket per-op checks. **L**,
    `gate:tl`.
-4. **Guest limits and the claim flow**, plus guest retention. **M**.
-5. **Privacy:**
+4. **[#1348] Guest limits and the claim flow**, plus guest retention. **M**.
+5. **[#1341] Privacy:**
    - `/privacy` (text approved by Rommel, `gate:rommel`);
    - account deletion with export;
    - the retention jobs.
 
    **M**.
 6. **Personal access tokens** (`read`, `write`, `mcp`) and the REST v1 authentication section. **M**.
-   It comes after #1329's rollout item 1.
-7. **The Cloud Run config:** `auth.mode=on`, plus Secret Manager references. **S**. Rommel creates the
+   Not filed yet. It comes after #1329's rollout item 1 (#1315).
+7. **The Cloud Run config** (not filed yet): `auth.mode=on`, plus Secret Manager references. **S**. Rommel creates the
    OAuth apps and secrets, and deploys (`gate:rommel`).
 
 ## Open questions for Rommel
