@@ -39,7 +39,7 @@ async function gif(page: Page) {
 /** A point on the canvas, in page coordinates, at least 120 px from every card and clear of the minimap. */
 async function emptySpot(page: Page): Promise<[number, number]> {
   const pane = (await page.locator('.react-flow__pane').boundingBox())!;
-  const boxes = [];
+  const boxes: { x: number; y: number; width: number; height: number }[] = [];
   for (const c of await page.locator('.react-flow__node, .react-flow__minimap').all()) boxes.push((await c.boundingBox())!);
   // a new card takes about 260 x 120 below and right of the click; keep 30 px around it
   const clear = (x: number, y: number) =>
