@@ -34,6 +34,11 @@ _KEYS = frozenset({"format", "id", "description", "network", "ops", "expect", "s
 _OP_KEYS = frozenset({"action", "args"})
 _EXPECT_KEYS = frozenset({"action", "args", "tolerance"})
 
+#: Actions an ``ops`` step may not use, because ``ops`` change the session only: ``save_network``
+#: writes a file; the others replace the network, step outside the batch, or nest a batch. The
+#: Java runner also refuses actions it has not classified (ParityCorpus.SESSION_ONLY).
+REFUSED_OPS = frozenset({"save_network", "open_network", "new_network", "undo", "redo", "batch"})
+
 #: The actions an ``expect`` entry may check in format 1, with the result keys each records; the
 #: first is the one an entry must have.
 RESULTS: dict[str, tuple[str, ...]] = {
@@ -108,6 +113,10 @@ def read(path: Path) -> dict[str, Any]:
             _require(key in _OP_KEYS, at + f'unknown key "{key}"')
         _require(
             isinstance(op.get("action"), str) and op["action"] != "", at + '"action" is required'
+        )
+        _require(
+            op["action"] not in REFUSED_OPS,
+            at + f"{op['action']} is not allowed: ops change the session only",
         )
         _require(isinstance(op.get("args", {}), dict), at + '"args" must be an object')
     _require("expect" in spec, where + '"expect" is required')

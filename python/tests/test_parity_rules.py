@@ -4,6 +4,7 @@ worthless, so each rule has a case that must fail. Mirrors ParityCorpusFormatTes
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,20 @@ def test_bad_case_is_refused(tmp_path: Path, change: dict, message: str) -> None
     spec = valid("bad") | change
     with pytest.raises(parity.CorpusError, match=message):
         parity.read(write(tmp_path, "bad", spec))
+
+
+@pytest.mark.parametrize("action", sorted(parity.REFUSED_OPS))
+def test_writing_or_replacing_actions_are_refused_in_ops(tmp_path: Path, action: str) -> None:
+    spec = valid("bad") | {"ops": [{"action": action, "args": {"path": "x.net"}}]}
+    with pytest.raises(parity.CorpusError, match=f"{action} is not allowed"):
+        parity.read(write(tmp_path, "bad", spec))
+
+
+def test_readme_names_the_refused_actions() -> None:
+    readme = (parity.corpus_dir() / "README.md").read_text(encoding="utf-8")
+    start = readme.index("**`ops` change the session only.**")
+    sentence = readme[start:].split("are refused")[0].split("replace the network:")[1]
+    assert set(re.findall(r"`([a-z_]+)`", sentence)) == parity.REFUSED_OPS
 
 
 def test_missing_expect_is_refused(tmp_path: Path) -> None:

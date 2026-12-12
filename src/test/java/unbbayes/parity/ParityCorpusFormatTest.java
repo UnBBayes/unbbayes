@@ -154,6 +154,36 @@ public class ParityCorpusFormatTest {
 				"ops[0]: unknown key \"arg\"");
 	}
 
+	/** ops change the session only: a step that writes a file or leaves the batch is refused. */
+	@Test
+	public void testWritingOrReplacingActionsAreRefusedInOps() throws Exception {
+		for (String action : ParityCorpus.REFUSED_OPS) {
+			JSONObject step = new JSONObject().put("action", action).put("args", new JSONObject().put("path", "x.net"));
+			refused(valid("bad").put("ops", new JSONArray().put(step)), action + " is not allowed: ops change the session only");
+		}
+	}
+
+	@Test
+	public void testUnknownOpsActionIsRefused() throws Exception {
+		refused(valid("bad").put("ops", new JSONArray().put(new JSONObject().put("action", "delete_everything"))),
+				"unknown action delete_everything");
+	}
+
+	/**
+	 * Every registered action is classified as session-only or refused, so an action added to the
+	 * registry later (one that might write) can't be used in ops until someone decides which it is.
+	 */
+	@Test
+	public void testEveryRegisteredActionIsClassified() {
+		java.util.Set<String> registered = new java.util.TreeSet<String>();
+		for (unbbayes.actions.Action action : unbbayes.actions.ActionRegistry.standard().getActions()) {
+			registered.add(action.getName());
+		}
+		java.util.Set<String> classified = new java.util.TreeSet<String>(ParityCorpus.SESSION_ONLY);
+		classified.addAll(ParityCorpus.REFUSED_OPS);
+		assertEquals("ParityCorpus.SESSION_ONLY + REFUSED_OPS", registered, classified);
+	}
+
 	@Test
 	public void testExpectIsRequired() throws Exception {
 		JSONObject spec = valid("bad");
