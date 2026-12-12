@@ -23,6 +23,7 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt            # write
     tools/release/set_versions.py tools/release/versions.txt --suffix -SNAPSHOT
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
+    tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -254,6 +255,59 @@ def stale_library_paths(root):
     return found
 
 
+# The first "... VERSION x.y.z" header of a RELEASE.txt: the newest section, released or next.
+_NOTES_HEADER = re.compile(r"VERSION\s+(\d+(?:\.\d+)*)")
+
+# Components whose RELEASE.txt cannot agree with versions.txt, and why. The core is left out
+# because its RELEASE.txt section is written by the release work (#1027), after versions.txt
+# already names the next version (README.txt, "CREATING A RELEASE", step 12).
+NOTES_EXEMPT = {
+    "unbbayes": "the core's notes are written when its release is cut",
+    "unbbayes.modules": "the aggregator has no notes",
+    # released as 1.2.0, the base its pom had at the SVN import; its RELEASE.txt stops at 1.1.0
+    "unbbayes.simulation.likelihoodweighting.inference": "base 1.2.0 from the pom at the SVN import (#475)",
+}
+
+
+def _next_patch(version):
+    """Return ``version`` with its patch raised by one (``0.1.3`` -> ``0.1.4``; ``1.1`` -> ``1.1.1``)."""
+    parts = [int(p) for p in version.split(".")]
+    parts += [0] * (3 - len(parts))
+    parts[2] += 1
+    return ".".join(str(p) for p in parts)
+
+
+def release_notes_mismatches(root, versions):
+    """Return ``(artifactId, versions.txt version, RELEASE.txt version, folder)`` for every plug-in
+    module whose RELEASE.txt disagrees with the versions file (#1403).
+
+    After a release, versions.txt names each plug-in at its released number with the patch
+    raised by one: the placeholder for a fixes-only release (README.txt, "CREATING A RELEASE",
+    step 12). Any other next number (a new minor for a feature, a major) must be explained by a
+    RELEASE.txt section for it, the newest one in the file. So a module agrees when versions.txt
+    names either the version of its newest RELEASE.txt section, or that version with the patch
+    raised by one. #1403 is the case this catches: a feature (#561) merged, the version was not
+    raised for it, and nothing said so.
+
+    Modules without a RELEASE.txt, or whose RELEASE.txt has no numbered header, are skipped,
+    as are the components in ``NOTES_EXEMPT``. ``versions`` is the map of ``read_versions``
+    (no suffix).
+    """
+    found = []
+    for pom in _files(root, "pom.xml"):
+        artifact, _ = _project(_read(pom))
+        notes = pom.parent / "RELEASE.txt"
+        if artifact not in versions or artifact in NOTES_EXEMPT or not notes.is_file():
+            continue
+        header = _NOTES_HEADER.search(_read(notes))
+        if not header:
+            continue
+        newest, wanted = header.group(1), versions[artifact]
+        if wanted not in (newest, _next_patch(newest)):
+            found.append((artifact, wanted, newest, pom.parent.relative_to(root).as_posix()))
+    return found
+
+
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
     changed = []
@@ -333,10 +387,21 @@ def main(argv=None):
     parser.add_argument("--core-suffix", default=None,
                         help="appended to the core's version instead of --suffix, e.g. -rc1")
     parser.add_argument("--check", action="store_true", help="list the files, change nothing")
+    parser.add_argument("--check-notes", action="store_true",
+                        help="only check that each plug-in's RELEASE.txt agrees with the versions file (#1403)")
     args = parser.parse_args(argv)
 
-    versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
     root = args.root.resolve()
+    if args.check_notes:
+        # report every disagreement, then fail if there was any
+        mismatches_found = release_notes_mismatches(root, read_versions(args.versions))
+        for artifact, wanted, newest, folder in mismatches_found:
+            print(f"error: {folder}/RELEASE.txt: newest section is {newest}, but {args.versions} names "
+                  f"{artifact} {wanted}; add a {wanted} section, or set {newest} or {_next_patch(newest)}",
+                  file=sys.stderr)
+        return 1 if mismatches_found else 0
+
+    versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
     apply(root, versions, check=args.check)
     if not args.check:
         stale = stale_library_paths(root)

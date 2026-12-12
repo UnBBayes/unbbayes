@@ -39,6 +39,13 @@ jobs:
           java-version: '21'
           scope: core
 
+      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt: a raised minor or
+      # major has its section (#1403). Then the release tool's own tests. Plain Python, a second.
+      - name: Release notes agree with versions.txt
+        run: |
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
+          python3 -m unittest discover tools/release -p 'test_set_versions.py'
+
       - name: Build
         run: mvn -B -DskipTests package
 

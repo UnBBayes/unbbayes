@@ -4,6 +4,7 @@ import io
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -202,6 +203,72 @@ class SetVersionsTest(unittest.TestCase):
     def test_repository_descriptors_name_the_jars_their_modules_build(self):
         repo = Path(__file__).resolve().parents[2]
         self.assertEqual([], sv.stale_library_paths(repo))
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    """``release_notes_mismatches`` and ``--check-notes`` (#1403): a plug-in's RELEASE.txt agrees
+    with versions.txt when versions.txt names its newest section or that section's next patch."""
+
+    def module(self, root, version_in_notes):
+        """Write a plug-in module ``unbbayes.prs.sbn`` whose RELEASE.txt's newest section is given."""
+        folder = root / "modules" / "unbbayes.prs.sbn"
+        folder.mkdir(parents=True)
+        (folder / "pom.xml").write_text(
+            "<project><artifactId>unbbayes.prs.sbn</artifactId><version>0.1.4-SNAPSHOT</version></project>\n")
+        (folder / "RELEASE.txt").write_text(
+            f"UNBBAYES PLUGIN - SBN VERSION {version_in_notes}\r\n----\r\nBUG LIST\r\n\r\n"
+            "UNBBAYES PLUGIN - SBN VERSION 0.1.1\r\n")
+
+    def mismatches(self, version_in_notes, version_in_versions_file):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.module(root, version_in_notes)
+            return sv.release_notes_mismatches(root, {"unbbayes.prs.sbn": version_in_versions_file})
+
+    def test_same_version_agrees(self):
+        self.assertEqual([], self.mismatches("0.2.0", "0.2.0"))
+
+    def test_next_patch_placeholder_agrees(self):
+        # after a release every plug-in is its released number with the patch raised by one
+        self.assertEqual([], self.mismatches("0.1.3", "0.1.4"))
+
+    def test_new_minor_without_its_section_is_reported(self):
+        # #1403: the version is raised for a feature, but RELEASE.txt does not say which
+        self.assertEqual([("unbbayes.prs.sbn", "0.2.0", "0.1.3", "modules/unbbayes.prs.sbn")],
+                         self.mismatches("0.1.3", "0.2.0"))
+
+    def test_notes_ahead_of_versions_file_are_reported(self):
+        # a RELEASE.txt section for a version that versions.txt does not set yet
+        self.assertEqual(1, len(self.mismatches("0.2.0", "0.1.4")))
+
+    def test_two_part_header(self):
+        # old notes say "VERSION 1.1"; its next patch is 1.1.1
+        self.assertEqual([], self.mismatches("1.1", "1.1.1"))
+
+    def test_exempt_and_unlisted_components_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.module(root, "0.1.3")
+            self.assertEqual([], sv.release_notes_mismatches(root, {"unbbayes.learning": "9.9.9"}))
+        self.assertIn("unbbayes", sv.NOTES_EXEMPT)
+
+    def test_check_notes_exit_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.module(root, "0.1.3")
+            versions = root / "versions.txt"
+            versions.write_text("unbbayes.prs.sbn 0.2.0\n")
+            err = io.StringIO()
+            with unittest.mock.patch("sys.stderr", err):
+                self.assertEqual(1, sv.main([str(versions), "--root", str(root), "--check-notes"]))
+            self.assertIn("newest section is 0.1.3", err.getvalue())
+            versions.write_text("unbbayes.prs.sbn 0.1.4\n")
+            self.assertEqual(0, sv.main([str(versions), "--root", str(root), "--check-notes"]))
+
+    def test_repository_agrees(self):
+        """The repository's own versions.txt and RELEASE.txt files agree (the CI check)."""
+        root = Path(__file__).resolve().parents[2]
+        self.assertEqual([], sv.release_notes_mismatches(root, sv.read_versions(root / "tools/release/versions.txt")))
 
 
 if __name__ == "__main__":
