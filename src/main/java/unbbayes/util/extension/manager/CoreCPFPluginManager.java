@@ -55,6 +55,12 @@ public class CoreCPFPluginManager  {
 	public static final String PARAMETER_DESCRIPTION = "description";
 	/** Name of the extension point parameter for icons of the split button */
 	public static final String PARAMETER_ICON = "icon";
+	/**
+	 * Name of the optional extension point parameter with the class name of a {@link java.util.ResourceBundle}
+	 * (found by the declaring plug-in's class loader). If present, the values of "name" and "description" are
+	 * keys of this bundle, in the default locale; a value that is not a key is used as is (issue #554).
+	 */
+	public static final String PARAMETER_RESOURCE_BUNDLE = "resourceBundle";
 	/** Name of the extension point parameter for a subclass/implementation of {@link IProbabilityFunctionPanelBuilder} @see {@link IProbabilityFunctionPanelBuilder}*/
 	public static final String PARAMETER_PANEL_BUILDER = "panelBuilder";
 	
@@ -211,18 +217,28 @@ public class CoreCPFPluginManager  {
 				if (iconParam != null) {
 					// cursor was provided. Let's use it
 					URL url = this.getUnbbayesPluginContextHolder().getPluginManager().getPluginClassLoader(ext.getDeclaringPluginDescriptor()).getResource(iconParam.valueAsString());
-					icon = (url != null) ? new ImageIcon(url) : null;
+					// an .svg icon is drawn like the toolbar's (issue #50); others as bitmaps
+					icon = unbbayes.gui.SvgIcons.fromUrl(url);
 				}
 				
 				// filling the DTO of plugin 
 				INodeClassDataTransferObject dto = NodeDto.newInstance();
 				dto.setIcon(icon);
 				dto.setProbabilityFunctionPanelBuilder(panelBuilder);
+				java.util.ResourceBundle bundle = null;
+				Parameter bundleParam = ext.getParameter(PARAMETER_RESOURCE_BUNDLE);
+				if (bundleParam != null) {
+					try {
+						bundle = java.util.ResourceBundle.getBundle(bundleParam.valueAsString(), java.util.Locale.getDefault(), classLoader);
+					} catch (Exception e) {
+						Debug.println(getClass(), "Could not load resource bundle " + bundleParam.valueAsString(), e);
+					}
+				}
 				if (nameParam != null) {
-					dto.setName(nameParam.valueAsString());
+					dto.setName(translate(bundle, nameParam.valueAsString()));
 				}
 				if (descParam != null) {
-					dto.setDescription(descParam.valueAsString());
+					dto.setDescription(translate(bundle, descParam.valueAsString()));
 				}
 
 				// registering the loaded dto, so that users of this class can call them by using getPluginNodeInformation
@@ -239,6 +255,14 @@ public class CoreCPFPluginManager  {
 		}
 	}
 
+
+	/** @return the text of the key in the bundle, or the key itself if there is no bundle or no such key */
+	protected static String translate(java.util.ResourceBundle bundle, String key) {
+		if (bundle != null && key != null && bundle.containsKey(key)) {
+			return bundle.getString(key);
+		}
+		return key;
+	}
 
 	/**
 	 * ID of the plugin where we can find panel declarations

@@ -1,0 +1,227 @@
+# Learn a network from data
+
+You give UnBBayes a table of 1,000 patients of a chest clinic and it learns a Bayesian network from it: first
+which variables depend on which (the *structure*), then the probability tables. You then use the learned
+network like any other: enter evidence and read the updated probabilities. It takes about ten minutes.
+
+*Em português: [Aprender uma rede a partir de dados](../pt/aprendizagem.md).
+Without the editor, from Java code: [Learn a network from data with the API](learning-api.md).*
+
+Before you start, [install and run UnBBayes](../get-started/install.md) and read
+[Your first Bayesian network](../get-started/first-network.md): the data come from the same *Asia* network.
+
+<!-- tutorial-test: unbbayes.docs.LearningPageTest -->
+<!-- The test learns from the same file with the same settings, then reads the arcs table and the
+     probabilities table from this page and from docs/pt/aprendizagem.md and checks them (#414, #443). -->
+
+!!! success "Checked by a test"
+    The learned arcs and every probability on this page are recomputed from `Chest_Clinic.txt` on each build
+    by [`LearningPageTest`](../../modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java),
+    so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
+
+## Install the Learning plug-in
+
+Learning is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
+`unbbayes.learning-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
+UnBBayes again: the **Tools** menu now has **Learning**, **TAN**, **BAN** and **Virtual Evidence Learning**.
+
+## The data
+
+The plug-in folder has the example `examples/Chest_Clinic.txt`
+(`plugins/unbbayes.learning-<version>/examples/` in your UnBBayes folder,
+[`modules/unbbayes.learning/examples/Chest_Clinic.txt`](../../modules/unbbayes.learning/examples/Chest_Clinic.txt)
+in the source code). It is a text file with one patient per line and one column per variable, separated by
+spaces or tabs; the first line has the variable names, in Portuguese:
+
+```text
+Asia      Tuberculose  Fumante        Cance          TbOrca         XRay           Bronquite      Dispneia
+No_Visit    Absent     Smoker         Absent         False          Normal         Present        Present
+No_Visit    Absent     Smoker         Absent         False          Normal         Absent         Absent
+...
+```
+
+| Column | Variable of *Asia* | States |
+|---|---|---|
+| Asia | A, visit to Asia | `No_Visit`, `Visit` |
+| Tuberculose | T, tuberculosis | `Absent`, `Present` |
+| Fumante | S, smoker | `Smoker`, `NonSmoker` |
+| Cance | L, lung cancer | `Absent`, `Present` |
+| TbOrca | E, tuberculosis or cancer | `False`, `True` |
+| XRay | X, X-ray | `Normal`, `Abnormal` |
+| Bronquite | B, bronchitis | `Present`, `Absent` |
+| Dispneia | D, dyspnoea | `Present`, `Absent` |
+
+The variables are those of the *Asia* network, so you can compare what UnBBayes learns with that network. The states of each variable are the values found in its column.
+
+## 1. Choose the data and the variables
+
+1. Choose **Tools > Learning**.
+2. In the file dialog, open `Chest_Clinic.txt`.
+3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **Ok**.
+
+![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/light/01-variables.png#only-light)
+![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
+
+4. The next dialog asks *Do you want to use compacted file?* A compacted file has one more column with the
+   number of times each line occurs. This one has none: click **No**.
+
+![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/02-compacted.png#only-light)
+![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/02-compacted.png#only-dark)
+
+## 2. Choose the algorithm
+
+The next dialog sets how the structure is learned.
+
+![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/light/03-algorithm.png#only-light)
+![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
+
+- **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
+  independence instead (algorithms CBL-A, CBL-B, PC-stable and PC-stable-DAG; see
+  [PC-stable](#pc-stable) below).
+- **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
+  best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
+  order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
+  better network. *GES* and *GES_DAG* search over equivalence classes instead of networks (see
+  [GES](#ges) below). *MMHC* first finds which variables are linked at all with independence tests, then
+  hill climbs only among those links (see [MMHC](#mmhc) below).
+- **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
+  complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
+  less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
+  *K2* is GH in natural logarithms. The algorithm K2 keeps a parent only if it raises the score by more
+  than 10 to the power of its parameter (1 by default). The natural-log scores are 2.3 times the base-10
+  ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
+- **Ordenation** (the list on the left): K2 only lets a variable have parents that come before it in this
+  list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
+
+The columns are already in an order that fits the story (causes before effects): visit to Asia,
+tuberculosis, smoking, cancer, then their effects. Keep the defaults, **Scoring**, **K2** and **MDL**, and
+click **Continue**.
+
+## 3. Check the learned structure
+
+UnBBayes learns the arcs and shows them in the **Edit the Learned Network** dialog. You can still add arcs here
+with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
+([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
+
+![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
+![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+
+The learned arcs:
+
+| From | To |
+|---|---|
+| Fumante | Cance |
+| Cance | TbOrca |
+| Tuberculose | TbOrca |
+| TbOrca | XRay |
+| Fumante | Bronquite |
+| Bronquite | Dispneia |
+| Cance | Dispneia |
+
+Compare them with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
+`E → D`:
+
+- six of its eight arcs are found;
+- `Asia → Tuberculose` is missing: only 11 of the 1,000 patients visited Asia, too few to show that the
+  visit matters;
+- `Cance → Dispneia` takes the place of `TbOrca → Dispneia`: tuberculosis is so rare in the data that
+  "tuberculosis or cancer" is almost always the same as "cancer", and the data can't tell them apart.
+
+More data, or a **Relations** constraint, fixes both. Learning finds what the data support, not
+necessarily the true causes.
+
+## 4. Learn the probabilities and use the network
+
+Click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
+probability table from the counts in the data and opens the network, named **learned net**, already compiled:
+the evidence tree on the left, the nodes with their probabilities on the right.
+
+![The learned net window, compiled: every node with the probabilities of its states](../assets/tutorials/learning/light/05-learned.png#only-light)
+![The learned net window, compiled: every node with the probabilities of its states](../assets/tutorials/learning/dark/05-learned.png#only-dark)
+
+Now a patient's X-ray is abnormal. In the evidence tree, under **XRay**, double-click **Abnormal**, then click
+**Propagate evidence**.
+
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/light/06-xray.png#only-light)
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/dark/06-xray.png#only-dark)
+
+| Node | State | Before | Given XRay = Abnormal |
+|---|---|---|---|
+| Asia | Visit | 1.10 % | 1.10 % |
+| Tuberculose | Present | 0.70 % | 4.78 % |
+| Fumante | Smoker | 48.70 % | 62.93 % |
+| Cance | Present | 5.98 % | **46.56 %** |
+| TbOrca | True | 6.53 % | 51.86 % |
+| XRay | Abnormal | 12.21 % | 100.00 % |
+| Bronquite | Present | 43.92 % | 48.02 % |
+| Dispneia | Present | 41.67 % | 58.36 % |
+
+The learned network gives answers close to the *Asia* network of
+[Your first Bayesian network](../get-started/first-network.md#4-enter-evidence-and-read-the-posteriors), which
+gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't change, though: without the
+`Asia → Tuberculose` arc, the learned network can't reason from tuberculosis back to the visit.
+
+To keep the network, choose **File > Save as...** and save it as a `.net` file.
+
+**Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
+`contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
+round propagates every incomplete row through the network and counts what its known values make likely, until
+the tables stop changing. So a row with an unknown parent still counts, by what its other values say about that
+parent. This is the EM of `ParameterFitter` ([Learn a network from data with the API](learning-api.md)); Tools > Learning
+uses it since version 1.14.10 of the plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)).
+The structure search still fills in missing values one family at a time. `Chest_Clinic.txt` has no missing
+values, so the numbers above don't change.
+
+## PC-stable
+
+*PC-stable* (paradigm *IC*) removes the arc between two variables when a G-squared test finds them
+independent given some of their neighbours, then orients arcs only where the data decide the direction
+(v-structures and Meek's rules). The **Parameter** box is the significance level: leave it empty for 0.05,
+or type a smaller value such as 0.01 to keep more arcs. The result is the *equivalence class*: an arc whose
+direction the data cannot tell is drawn without a direction, as CBL-B does, so orient it yourself before
+compiling. *PC-stable-DAG* orients those arcs for you, picking one network of the class. The result does not
+depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
+finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
+tuberculosis changes "either", only a little.
+
+## GES
+
+*GES* (greedy equivalence search, paradigm *Scoring*) adds arcs while the score rises, then removes them
+while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
+equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
+direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
+choose *GES_DAG*, which picks one network of the class. Use a score that gives equivalent networks the same
+score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
+after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
+required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
+class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
+in a fraction of a second.
+
+## MMHC
+
+*MMHC* (max-min hill climbing, paradigm *Scoring*) combines both approaches. First, for each variable, G-squared
+tests find its candidate neighbours: the variables that stay dependent on it whatever subset of the others
+is held fixed. Two variables can be joined only if each is a candidate of the other. Then hill climbing
+with the chosen **Metric** adds, deletes and reverses arcs, but only between joined variables. The search
+is much smaller, and on small samples usually more accurate: on 2,000 cases of the 37-variable Alarm
+network it finds a structure 22 arc changes from the true one with BDEU, where hill climbing over every
+arc is 63 changes away. Required and forbidden arcs (**Relations**) still hold; a required arc is kept
+even if the tests did not join its variables.
+
+The **Parameter** box takes options separated by commas: `alpha=0.01` sets the tests' significance level
+(0.05 by default; smaller keeps fewer links), `maxCond=3` limits how many variables a test may hold fixed,
+and `tabu=10` runs tabu search instead of hill climbing. Leave it empty for the defaults.
+
+## Known issues
+
+- [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
+  the network and cuts node names; scroll or enlarge it.
+- [#492](https://github.com/UnBBayes/unbbayes/issues/492): the Learning dialogs are in English in every
+  language, and say *Ordenation* for the variable order.
+
+## Next steps
+
+- [Learn a network from data with the API](learning-api.md): the same steps from Java code.
+- [Learning](../wiki/unbbayes-learning.md): the other algorithms, TAN and BAN, missing values and compacted
+  files.
+- [Inference and learning algorithms](../reference/algorithms.md).

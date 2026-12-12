@@ -1,0 +1,64 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(C1,C2,C3,C4)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Child
+{
+     label = "C1";
+     position = (185 140);
+     states = ("no" "yes");
+}
+
+node Parent1
+{
+     label = "C2";
+     position = (31 28);
+     states = ("no" "yes");
+}
+
+node Parent2
+{
+     label = "C3";
+     position = (208 21);
+     states = ("no" "yes");
+}
+
+node Parent3
+{
+     label = "C4";
+     position = (330 22);
+     states = ("no" "yes");
+}
+
+potential (Child | Parent3 Parent2 Parent1)
+{
+ data = (((( 1.0 0.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.25 0.75 )))
+((( 0.5 0.5 )
+( 0.25 0.75 ))
+(( 0.25 0.75 )
+( 0.125 0.875 ))));
+}
+
+potential (Parent1)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (Parent2)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (Parent3)
+{
+ data = ( 0.5 0.5 );
+}
+

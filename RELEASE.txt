@@ -1,3 +1,119 @@
+UNBBAYES VERSION 4.46.66
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+39	444, 918	UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds.
+40	719		The assistant shows evidence in your window and builds networks with you, each change with Undo.
+41	720		The assistant checks a network and fixes it, asking for any numbers it needs.
+42	721		The assistant helps fill in tables with your numbers, including noisy-OR for three or more causes.
+43	722		The assistant explains which finding moved a probability most, and along which path.
+44	723		Step by step: the assistant pauses after each change; Stop ends a turn.
+45	919		When building, the assistant suggests table numbers, shows them, and asks before writing them.
+46	914		Lessons built from the tutorials, with checkpoints that code decides.
+47	554		A plug-in can name a resource bundle for the name and description of the probability-function panels it adds (the new optional parameter resourceBundle of the ProbabilityFunctionPanel extension point), so their tab names follow the user's language.
+48	1271		The window, Dock, About dialog and launcher icons show the new UnBBayes brand mark, the same as the website's, rendered from one SVG at every size.
+
+BUG LIST
+Number	Request ID	Summary
+65	245		The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network".
+66	242		Menus that plug-ins add for their own categories came after Help; Help is now always the last menu.
+67	752		The XMLBIF readers resolved external XML entities (XXE): a crafted file could read local files; they are blocked now.
+68	760		Inference no longer depends on object identity hash codes: a separator without an id equals only itself.
+69	775		Saving a .net network whose node name has a space, comma or quote wrote a file that could not be opened again.
+70	776		A truncated .net file threw NullPointerException; it now reports that the file does not conform.
+71	777		A tab or line feed in an XMLBIF node or state name came back as a space.
+72	789		remove_node failed with an array index error after set_states on a compiled network.
+73	714		Networks whose stored tables carry tiny float noise (Pathfinder.net) were refused as not a distribution; they compile now.
+74	815		Junction tree: absorbing a message was wrong when the variable orders of the tables differed.
+75	816		Junction tree propagations in one JVM shared static temporary tables and could corrupt each other.
+76	838		After one huge table, every later propagation in the same session was up to 228 times slower.
+77	847		Junction tree marginals lost precision on very large cliques; sums now accumulate in double.
+78	879		A .net round trip lost node names with a backslash or an open parenthesis, and a # in explanation texts.
+79	192		getAllDSeparatedNodes missed d-separated nodes when given every node of the network.
+80	193		Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not normalised.
+81	920		Joint probability of "not state" on a node with three or more states was wrong (it multiplied instead of adding).
+82	921		Soft evidence: entering a new likelihood without a reset applied both the old and the new one.
+83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
+84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
+85	1289		Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list.
+
+
+UNBBAYES VERSION 4.38.64
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
+Changes that only touch tests, the build, CI or the documentation are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+23	PR 15, 7	New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme.
+24	50, 79		Modern node style; the probability table, decision, utility and continuous node editors restyled like the canvas.
+25	4		Shortcuts use Command on macOS and Ctrl elsewhere.
+26	5, 9, 10	Edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All); cut, copy and paste keep arcs and tables.
+27	12		Undo and redo for every edit: add, delete, move and resize nodes; arcs; names, descriptions, states and table cells.
+28	33		Evidence tree in the style of the canvas.
+29	32		View > Show Grid.
+30	57		Evidence tree order: graph position, alphabetical, evidence first or file order.
+31	59		Zoom and pan the network canvas.
+32	85		Load and save influence diagrams in the Netica .dne format.
+33	116, 120	Problems that do not stop a file from loading are listed after opening it, translated, with their lines.
+34	117, 121	Compiling and evaluating run in the background and can be cancelled.
+35	45		Settings (config.cfg) are saved per user; the copy in the installation folder is read as defaults.
+36	74		Evaluation dialog in English and Portuguese.
+37	449		Help > User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed.
+38	486		Action layer: a GUI-free Java API to build, edit and query networks (docs/developer/action-layer.md).
+
+BUG LIST
+Number	Request ID	Summary
+19	3		Node labels used a misspelled font name ("SanSerif").
+20	11		Copy and paste in compiled mode, with an empty table selection, and Select All.
+21	21		XMLBIF parents were not ordered like the table on load.
+22	34		Swing was started outside the event dispatch thread.
+23	36		Plug-ins were not found when UnBBayes was started from another folder.
+24	41		unbbayes.sh did not start UnBBayes.
+25	38		Files without an extension failed to load.
+26	39		XMLBIF load errors hid their cause.
+27	35		Reloading plug-ins leaked listeners.
+28	47		XMLBIF files of different versions were loaded into the same network.
+29	56		Monte Carlo evaluation did not use the exact posterior of each sampled evidence.
+30	53		Closed network windows were never garbage collected.
+31	61		Fast likelihood weighting and memory-efficient evaluations: exact posterior and a real error estimate.
+32	69		Integer overflow of the number of sampled configurations; warning for target states never sampled.
+33	71		The XMLBIF 0.4 writer wrote invalid files.
+34	73		Too-large exact evaluations are refused; nodes with up to 256 states can be sampled.
+35	37		Paste matched nodes by name instead of identity.
+36	64		Scrolling the canvas lost the selection.
+37	80		A missing pinch-zoom export was reported on every gesture.
+38	83		.dne files were saved with syntax Netica does not read.
+39	101		.net node names with parentheses failed to load.
+40	100		The edit pane's divider moved when coming back from compiled mode.
+41	102		Saving continuous nodes as .net crashed; they are now refused with a message.
+42	103		Line breaks and separators in .net labels and hierarchies were not escaped.
+43	109		Quoted strings in .net files were not escaped.
+44	111		.dne strings were not escaped as Netica does, and the charset was wrong.
+45	113		.dne user blocks and state titles failed to load; time delays and parameters now fail clearly.
+46	104		The compiled card size was stored in the node.
+47	125		Findings were lost after an evaluation; windows could be closed while compiling.
+48	130		Loading a file or cloning a network replaced the colours of every node.
+49	135		The compilation pane was added outside the event dispatch thread.
+50	142		Likelihood virtual nodes stayed after reset or removing evidence.
+51	159		Editor and text-mode fixes from the user guide review.
+52	178		Re-entrant propagate in IterativeSecondOrderJunctionTreeAlgorithm.
+53	481		Resize to fit text left every node name cut off with an ellipsis.
+54	482		Resizing a node with its handles was not always undoable.
+55	483		Two separate moves of the same node were merged into one undo step.
+56	484		Table functions (normalize, uniform, fill uniform) could not be undone.
+57	438		The evidence tree used a decimal point whatever the interface language.
+58	585		On Java 9 and later the PR-OWL 2 (Protégé) plug-in could not start; the jar now opens the packages it needs.
+59	601		A plug-in could not use classes from a folder library of a plug-in it depends on, so PR-OWL 2 RL could not open files.
+60	621		A Netica file with title nodes opened but could not be saved in any format; as XMLBIF it gave a file that did not open.
+61	622		The network window's title showed the file name in lower case.
+62	630		Two Portuguese tooltips were wrong: "Inserir variavel de decisão" and "Remove evidência do nó selecionado".
+63	532		The Global Option dialog cut algorithm names and listed the algorithms in a random order.
+64	334		The MLN plug-in had no toolbar icon of its own.
+
+
 UNBBAYES VERSION 4.22.18
 -----------------------------
 FEATURE LIST

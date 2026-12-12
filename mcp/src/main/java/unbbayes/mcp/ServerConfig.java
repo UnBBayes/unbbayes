@@ -1,0 +1,358 @@
+package unbbayes.mcp;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Command-line options of the server: the allowed folders, the resource limits (rule 6 of #138) and
+ * the transport (stdio, or Streamable HTTP with {@code --http}, issue #724).
+ */
+public final class ServerConfig {
+
+	static final String USAGE = String.join("\n",
+			"usage: java -Djava.awt.headless=true -jar unbbayes-mcp.jar --root DIR [--root DIR ...] [options]",
+			"  --root DIR              folder the tools may open and save networks in (at least one; repeatable)",
+			"  --max-file-mb N         largest network file to open, in MiB (default 20)",
+			"  --max-nodes N           most nodes in a network (default 5000)",
+			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
+			"  --max-networks N        most networks kept open; the least recently used is closed (default 8)",
+			"  --timeout-seconds N     time limit of every tool call (default 30)",
+			"  --read-only             only tools that change no network and no file (open, describe, query, ...)",
+			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
+			"                          (0 picks a free port)",
+			"  --host HOST             address to listen on with --http (default 127.0.0.1, this computer only)",
+			"  --token TOKEN           bearer token clients must send with --http (at least 16 characters);",
+			"                          better: set UNBBAYES_MCP_TOKEN. Without either, one is made and printed",
+			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
+			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
+			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
+			"  --help                  print this text (to stderr) and exit");
+
+	private final List<Path> roots;
+	private long maxFileBytes = 20L * 1024 * 1024;
+	private int maxNodes = 5000;
+	private long maxCliqueEntries = 20_000_000L;
+	private int maxNetworks = 8;
+	private long timeoutMillis = 30_000L;
+	private boolean help;
+	private boolean debug;
+	private boolean readOnly;
+	/** The HTTP port, or -1 for the stdio transport. */
+	private int httpPort = -1;
+	private String host = DEFAULT_HOST;
+	private String token;
+	private boolean tokenGenerated;
+	private boolean noAuth;
+	private final List<String> allowedOrigins = new ArrayList<String>();
+
+	/** Environment variable that holds the bearer token, so it stays out of the process list. */
+	public static final String TOKEN_ENV = "UNBBAYES_MCP_TOKEN";
+
+	/** Address the HTTP transport listens on by default: this computer only. */
+	public static final String DEFAULT_HOST = "127.0.0.1";
+
+	/** Shortest token accepted: a guessable token over a tunnel would expose the allowed folders. */
+	static final int MIN_TOKEN_LENGTH = 16;
+
+	private ServerConfig(List<Path> roots) {
+		this.roots = roots;
+	}
+
+	/** Options for tests: the given roots and the default limits. */
+	public static ServerConfig of(Path... roots) {
+		List<String> args = new ArrayList<String>();
+		for (Path root : roots) {
+			args.add("--root");
+			args.add(root.toString());
+		}
+		return parse(args.toArray(new String[0]));
+	}
+
+	/**
+	 * @throws IllegalArgumentException with a message for the user when an option is wrong or a
+	 * root is not an existing folder.
+	 */
+	public static ServerConfig parse(String[] args) {
+		return parse(args, System.getenv());
+	}
+
+	/**
+	 * Like {@link #parse(String[])}, reading the token variable ({@value #TOKEN_ENV}) from the
+	 * given environment instead of the process's, for tests.
+	 */
+	static ServerConfig parse(String[] args, Map<String, String> env) {
+		List<Path> roots = new ArrayList<Path>();
+		ServerConfig config = new ServerConfig(roots);
+		for (int i = 0; i < args.length; i++) {
+			String arg = args[i];
+			if (arg.equals("--help") || arg.equals("-h")) {
+				config.help = true;
+				continue;
+			}
+			if (arg.equals("--read-only")) {
+				config.readOnly = true;
+				continue;
+			}
+			if (arg.equals("--debug")) {
+				config.debug = true;
+				continue;
+			}
+			if (arg.equals("--no-auth")) {
+				config.noAuth = true;
+				continue;
+			}
+			if (i + 1 >= args.length) {
+				throw new IllegalArgumentException("missing value after " + arg);
+			}
+			String value = args[++i];
+			switch (arg) {
+			case "--root":
+				roots.add(realFolder(value));
+				break;
+			case "--max-file-mb":
+				config.maxFileBytes = positive(arg, value) * 1024L * 1024L;
+				break;
+			case "--max-nodes":
+				config.maxNodes = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--max-clique-entries":
+				config.maxCliqueEntries = positive(arg, value);
+				break;
+			case "--max-networks":
+				config.maxNetworks = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--timeout-seconds":
+				config.timeoutMillis = positive(arg, value) * 1000L;
+				break;
+			case "--http":
+				config.httpPort = port(value);
+				break;
+			case "--host":
+				config.host = value;
+				break;
+			case "--token":
+				config.token = value;
+				break;
+			case "--allow-origin":
+				config.allowedOrigins.add(origin(value));
+				break;
+			default:
+				throw new IllegalArgumentException("unknown option " + arg);
+			}
+		}
+		if (roots.isEmpty() && !config.help) {
+			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
+		}
+		config.checkHttpOptions(env);
+		return config;
+	}
+
+	/**
+	 * Checks the HTTP options together and settles the token: from {@code --token}, else from the
+	 * environment, else a random one (unless {@code --no-auth}). The rules are the safe defaults of
+	 * the design (docs/developer/mcp-server-design.md, D4): no unauthenticated server that other
+	 * computers can reach.
+	 */
+	private void checkHttpOptions(Map<String, String> env) {
+		if (httpPort < 0) {
+			// stdio: the HTTP options make no sense, and a silently ignored --token would mislead
+			if (noAuth || token != null || !allowedOrigins.isEmpty() || !DEFAULT_HOST.equals(host)) {
+				throw new IllegalArgumentException("--host, --token, --no-auth and --allow-origin need --http PORT");
+			}
+			return;
+		}
+		if (token == null && env != null) {
+			String fromEnv = env.get(TOKEN_ENV);
+			if (fromEnv != null && !fromEnv.isEmpty()) {
+				token = fromEnv;
+			}
+		}
+		if (noAuth) {
+			if (token != null && env != null && token.equals(env.get(TOKEN_ENV))) {
+				token = null; // --no-auth wins over a variable left in the environment
+			}
+			if (token != null) {
+				throw new IllegalArgumentException("--no-auth and --token contradict each other");
+			}
+			if (!isLoopback(host)) {
+				throw new IllegalArgumentException("--no-auth is only allowed when --host is a loopback address"
+						+ " (127.0.0.1, ::1, localhost); other computers could otherwise use the server");
+			}
+			return;
+		}
+		if (token == null) {
+			token = HttpTransport.randomToken();
+			tokenGenerated = true;
+		} else if (token.length() < MIN_TOKEN_LENGTH) {
+			throw new IllegalArgumentException("the token must have at least " + MIN_TOKEN_LENGTH + " characters");
+		}
+	}
+
+	/** @return true if the host name or address is a loopback address (resolving the name if needed) */
+	static boolean isLoopback(String host) {
+		try {
+			for (InetAddress address : InetAddress.getAllByName(host)) {
+				if (!address.isLoopbackAddress()) {
+					return false;
+				}
+			}
+			return true;
+		} catch (UnknownHostException e) {
+			return false;
+		}
+	}
+
+	private static int port(String value) {
+		try {
+			int port = Integer.parseInt(value);
+			if (port >= 0 && port <= 65535) {
+				return port;
+			}
+		} catch (NumberFormatException e) {
+			// below
+		}
+		throw new IllegalArgumentException("--http needs a port number from 0 to 65535, not " + value);
+	}
+
+	/** Normalises an origin ("https://Example.org/" to "https://example.org") and checks its form. */
+	private static String origin(String value) {
+		String origin = value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+		if (!origin.matches("(?i)https?://[^/\\s]+")) {
+			throw new IllegalArgumentException("--allow-origin needs scheme://host[:port], like https://example.org, not "
+					+ value);
+		}
+		return origin.toLowerCase(java.util.Locale.ROOT);
+	}
+
+	private static Path realFolder(String value) {
+		Path path = Paths.get(value);
+		if (!Files.isDirectory(path)) {
+			throw new IllegalArgumentException("--root " + value + " is not an existing folder");
+		}
+		try {
+			return path.toRealPath();
+		} catch (IOException e) {
+			throw new IllegalArgumentException("--root " + value + ": " + e.getMessage());
+		}
+	}
+
+	private static long positive(String option, String value) {
+		try {
+			long ret = Long.parseLong(value);
+			if (ret > 0) {
+				return ret;
+			}
+		} catch (NumberFormatException e) {
+			// below
+		}
+		throw new IllegalArgumentException(option + " needs a positive whole number, not " + value);
+	}
+
+	/** The allowed folders, as real paths (symbolic links resolved). */
+	public List<Path> getRoots() {
+		return Collections.unmodifiableList(roots);
+	}
+
+	public long getMaxFileBytes() {
+		return maxFileBytes;
+	}
+
+	public int getMaxNodes() {
+		return maxNodes;
+	}
+
+	public long getMaxCliqueEntries() {
+		return maxCliqueEntries;
+	}
+
+	public int getMaxNetworks() {
+		return maxNetworks;
+	}
+
+	/**
+	 * The time limit of every tool call, not only open_network and query. After a call times out,
+	 * the server refuses calls until its thread ends ({@link McpTools#BUSY}).
+	 */
+	public long getTimeoutMillis() {
+		return timeoutMillis;
+	}
+
+	/**
+	 * True with {@code --read-only}: the server lists only actions that change no network and
+	 * write no file (plus open_network and the evidence actions, which change neither), as the
+	 * first prototype did (#139).
+	 */
+	public boolean isReadOnly() {
+		return readOnly;
+	}
+
+	/** @return true with {@code --http}: serve Streamable HTTP instead of stdio */
+	public boolean isHttp() {
+		return httpPort >= 0;
+	}
+
+	/** @return the port given with {@code --http} (0 means a free one), or -1 for stdio */
+	public int getHttpPort() {
+		return httpPort;
+	}
+
+	/** @return the address to listen on with {@code --http} */
+	public String getHost() {
+		return host;
+	}
+
+	/** @return the bearer token HTTP clients must send, or null with {@code --no-auth} */
+	public String getToken() {
+		return token;
+	}
+
+	/** @return true if the token was made at start-up (so it must be shown to the user) */
+	public boolean isTokenGenerated() {
+		return tokenGenerated;
+	}
+
+	/** @return the origins accepted besides loopback ones, lower case, without a final slash */
+	public List<String> getAllowedOrigins() {
+		return Collections.unmodifiableList(allowedOrigins);
+	}
+
+	/** For tests: read-only or not. */
+	ServerConfig withReadOnly(boolean readOnly) {
+		this.readOnly = readOnly;
+		return this;
+	}
+
+	/** For tests: a shorter time limit. */
+	ServerConfig withTimeoutMillis(long millis) {
+		this.timeoutMillis = millis;
+		return this;
+	}
+
+	/** For tests. */
+	ServerConfig withMaxFileBytes(long bytes) {
+		this.maxFileBytes = bytes;
+		return this;
+	}
+
+	/** For tests. */
+	ServerConfig withMaxNetworks(int count) {
+		this.maxNetworks = count;
+		return this;
+	}
+
+	boolean isHelp() {
+		return help;
+	}
+
+	boolean isDebug() {
+		return debug;
+	}
+}

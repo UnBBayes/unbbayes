@@ -1,0 +1,528 @@
+# A first MEBN query with the API
+
+This is [A first MEBN model and query](mebn.md) without the editor: a Java program that opens the *Starship*
+MTheory, loads the same situation, asks how much danger our starship ST0 is in at time T0, adds the finding
+that ST3 is a freighter and asks again. Use it to query MTheories from your own programs, for example for many
+situations at once. Two more programs at the end use the SSBN algorithms of the
+[Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
+plug-ins.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=MebnQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
+<!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed MEBN ZIP,
+     runs it and compares its output with the Output block, on every build (#420, #443). -->
+
+!!! success "Checked by a test"
+    On each build, [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) installs the MEBN
+    plug-in's ZIP into a fresh UnBBayes download, compiles the program on this page against it, runs it and
+    checks that it prints exactly the output shown here. It does the same for the
+    [Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
+    programs, each on its own plug-in's ZIP. See [Tutorials](index.md) for the others.
+
+## What you need
+
+- Java 21 and a JDK (`javac`).
+- The UnBBayes download from the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), unzipped:
+  `unbbayes.jar` and the `lib/` folder.
+- The MEBN plug-in, `unbbayes.prs.mebn-<version>-dist.zip` from the same release, unzipped into the `plugins/`
+  folder ([Install the MEBN plug-in](mebn.md#install-the-mebn-plug-in)). Its folder
+  `plugins/unbbayes.prs.mebn-<version>/` has the MEBN classes in `unbbayes.prs.mebn-<version>.jar`, the
+  libraries they need (PowerLoom, Protégé, Jena...) in `lib/`, and the example in
+  `examples/mebn/StarTrek/` (described in [The model](mebn.md#the-model)).
+
+## The program
+
+Save it as `MebnQuery.java` in your UnBBayes folder.
+
+```java title="MebnQuery.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.util.Debug;
+
+/** Opens the Starship MTheory, loads a situation and asks how dangerous it is for our own starship. */
+public class MebnQuery {
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        // 1. The MTheory (StarTrek.ubf, with StarTrek.owl next to it) and the situation (a PowerLoom file)
+        MultiEntityBayesianNetwork mtheory =
+                (MultiEntityBayesianNetwork) UbfIO.getInstance().load(new File(args[0]));
+        KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+        MEBNQueryService service = new MEBNQueryService();
+        service.fillKnowledgeBase(mtheory, kb);
+        kb.loadModule(new File(args[1]), true);
+        // copy the situation's entities and findings into the MTheory, as Load Knowledge Base does
+        int findings = 0;
+        for (ResidentNode node : mtheory.getDomainResidentNodes()) {
+            kb.fillFindings(node);
+            findings += node.getRandomVariableFindingList().size();
+        }
+        System.out.println("Loaded " + mtheory.getObjectEntityContainer().getListEntityInstances().size()
+                + " entities and " + findings + " findings.");
+
+        // 2. The query DangerToSelf(ST0, T0): the SSBN for our starship at time T0
+        Query query = service.createQuery(mtheory, "DangerToSelf", "ST0", "T0");
+        SSBN ssbn = quietly(service, mtheory, kb, query);
+        System.out.println("Situation 1, an SSBN of " + ssbn.getNetwork().getNodeCount() + " nodes:");
+        print(ssbn);
+
+        // 3. A new finding, StarshipClass(ST3) = Freighter, and the same query again
+        ResidentNode starshipClass = mtheory.getDomainResidentNode("StarshipClass");
+        ObjectEntityInstance st3 = mtheory.getObjectEntityContainer().getEntityInstanceByName("ST3");
+        starshipClass.addRandomVariableFinding(new RandomVariableFinding(starshipClass,
+                new ObjectEntityInstance[] { st3 }, state(starshipClass, "Freighter"), mtheory));
+        query = service.createQuery(mtheory, "DangerToSelf", "ST0", "T0");
+        ssbn = quietly(service, mtheory, kb, query);
+        System.out.println("With StarshipClass(ST3) = Freighter:");
+        print(ssbn);
+    }
+
+    /** Runs the query; the SSBN algorithm prints a trace on standard output, so that is muted meanwhile. */
+    private static SSBN quietly(MEBNQueryService service, MultiEntityBayesianNetwork mtheory, KnowledgeBase kb,
+            Query query) throws Exception {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            return service.executeQuery(mtheory, kb, newGenerator(), Collections.singletonList(query));
+        } finally {
+            System.setOut(out);
+        }
+    }
+
+    /** The default SSBN algorithm of the editor (Laskey's), with all its steps. */
+    private static LaskeySSBNGenerator newGenerator() {
+        LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+        LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+        generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+        return generator;
+    }
+
+    /** Prints the danger to our starship and the harm potential of each other starship, sorted by name. */
+    private static void print(SSBN ssbn) {
+        List<String> lines = new ArrayList<String>();
+        for (Node node : ssbn.getNetwork().getNodes()) {
+            if (!node.getName().startsWith("DangerToSelf") && !node.getName().startsWith("HarmPotential")) {
+                continue;
+            }
+            ProbabilisticNode n = (ProbabilisticNode) node;
+            for (int s = 0; s < n.getStatesSize(); s++) {
+                lines.add(String.format(Locale.ROOT, "  %-22s %-6s %6.2f %%",
+                        n.getName(), n.getStateAt(s), 100 * n.getMarginalAt(s)));
+            }
+        }
+        Collections.sort(lines);
+        for (String line : lines) {
+            System.out.println(line);
+        }
+    }
+
+    private static Entity state(ResidentNode node, String name) {
+        for (StateLink link : node.getPossibleValueLinkList()) {
+            if (link.getState().getName().equals(name)) {
+                return link.getState();
+            }
+        }
+        throw new IllegalArgumentException(node.getName() + " has no state " + name);
+    }
+}
+```
+
+## Compile and run it
+
+In your UnBBayes folder, with `<version>` replaced by the plug-in's version (the name of its folder in
+`plugins/`):
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" MebnQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" MebnQuery \
+    $M/examples/mebn/StarTrek/StarTrek.ubf $M/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm
+```
+
+On Windows, separate the class path with `;` instead of `:`. Before its own lines, the program prints
+`INFO` lines from the plug-in loader, and `log4j:WARN` and Protégé `INFO` lines on the error output; they are
+harmless. To keep the loader's lines out of the standard output, add `-Dlog4j.configuration=file:/dev/null`
+after `java`.
+
+!!! note "`KnowledgeBase_Situation1.plm` not found?"
+    MEBN plug-in zips up to version 1.20.18 leave this file out
+    ([#569](https://github.com/UnBBayes/unbbayes/issues/569)). Download
+    [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
+    into `$M/examples/mebn/StarTrek/`.
+
+```text title="Output"
+Loaded 16 entities and 36 findings.
+Situation 1, an SSBN of 41 nodes:
+  DangerToSelf__ST0_T0   Hi      13.91 %
+  DangerToSelf__ST0_T0   Low      4.37 %
+  DangerToSelf__ST0_T0   Medium   7.14 %
+  DangerToSelf__ST0_T0   Un      74.58 %
+  HarmPotential__st1_T0  absurd   0.00 %
+  HarmPotential__st1_T0  false   95.00 %
+  HarmPotential__st1_T0  true     5.00 %
+  HarmPotential__st2_T0  absurd   0.00 %
+  HarmPotential__st2_T0  false    0.00 %
+  HarmPotential__st2_T0  true   100.00 %
+  HarmPotential__st3_T0  absurd   0.00 %
+  HarmPotential__st3_T0  false   38.79 %
+  HarmPotential__st3_T0  true    61.21 %
+  HarmPotential__st4_T0  absurd   0.00 %
+  HarmPotential__st4_T0  false    9.19 %
+  HarmPotential__st4_T0  true    90.81 %
+With StarshipClass(ST3) = Freighter:
+  DangerToSelf__ST0_T0   Hi      15.10 %
+  DangerToSelf__ST0_T0   Low      5.83 %
+  DangerToSelf__ST0_T0   Medium   8.00 %
+  DangerToSelf__ST0_T0   Un      71.08 %
+  HarmPotential__st1_T0  absurd   0.00 %
+  HarmPotential__st1_T0  false   95.00 %
+  HarmPotential__st1_T0  true     5.00 %
+  HarmPotential__st2_T0  absurd   0.00 %
+  HarmPotential__st2_T0  false    0.00 %
+  HarmPotential__st2_T0  true   100.00 %
+  HarmPotential__st3_T0  absurd   0.00 %
+  HarmPotential__st3_T0  false   99.00 %
+  HarmPotential__st3_T0  true     1.00 %
+  HarmPotential__st4_T0  absurd   0.00 %
+  HarmPotential__st4_T0  false    9.19 %
+  HarmPotential__st4_T0  true    90.81 %
+```
+
+These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), with every state.
+
+## How it works
+
+1. **Open the MTheory.** `UbfIO` reads the `.ubf` file and the PR-OWL file it names (`StarTrek.owl`, in the
+   same folder) into a `MultiEntityBayesianNetwork`.
+2. **Load the situation.** A query reads its facts from a knowledge base, here PowerLoom (`PowerLoomKB`).
+   `MEBNQueryService.fillKnowledgeBase` puts the MTheory's entities and random variables into it,
+   `loadModule` adds the situation file, and `fillFindings` copies each random variable's findings back into
+   the MTheory, as **Load Knowledge Base** does. They are the findings of the findings pane.
+3. **Query.** `createQuery` names a resident node and one entity per argument, in order.
+   `executeQuery` fills the knowledge base again from the MTheory (so findings added since count), builds the
+   SSBN with the generator, and compiles it. `LaskeySSBNGenerator` is the editor's **Default Algorithm**.
+   The SSBN's nodes are ordinary `ProbabilisticNode`s, named `<RandomVariable>__<argument>_<argument>`.
+   The algorithm prints a trace on standard output
+   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)); the program mutes it while it runs.
+4. **Add a finding.** A `RandomVariableFinding` (a random variable, its arguments and a state) added to the
+   resident node is what **Add finding** in the findings pane creates. The next query sees it.
+
+The editor's other SSBN algorithms are generators too: the next two programs use them.
+
+## Another SSBN algorithm: Noisy-MAX
+
+This is [section 5](mebn.md#5-another-ssbn-algorithm-noisy-max) of the GUI tutorial: the query **OR(a)** of
+`or.ubf`, with the Default Algorithm and with **NoisyMaxSSBN**.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn.ssbn.noisymax main=MebnNoisyMax args=modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf -->
+<!-- run-api-tutorials.sh runs this program on the installed Noisy-MAX ZIP, with the MEBN plug-in it needs (#691). -->
+
+You need the MEBN Noisy-MAX plug-in, `unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`, unzipped into
+`plugins/` next to the MEBN plug-in, and the Noisy-MAX plug-in for Bayesian networks it builds on,
+`unbbayes.prs.bn.inference.extension.NoisyMax-<version>-dist.zip`. The MEBN Noisy-MAX folder's `examples/`
+has `or.ubf` and `or.owl`. Save the program as `MebnNoisyMax.java`.
+
+```java title="MebnNoisyMax.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.extension.noisyMax.NoisyMaxSSBNAlgorithm;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.util.Debug;
+
+/** Asks OR(a) of or.ubf with the Default Algorithm and with NoisyMaxSSBN, and compares the two SSBNs. */
+public class MebnNoisyMax {
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        File file = new File(args[0]);
+        query("Default Algorithm", file, new LaskeySSBNGenerator(parameters()));
+        query("NoisyMaxSSBN", file, new NoisyMaxSSBNAlgorithm(parameters()));
+    }
+
+    /** Opens the MTheory afresh, builds the SSBN of OR(a) with the generator and prints it. */
+    private static void query(String name, File file, LaskeySSBNGenerator generator) throws Exception {
+        generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+        MultiEntityBayesianNetwork mtheory = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(file);
+        KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+        MEBNQueryService service = new MEBNQueryService();
+        SSBN ssbn;
+        PrintStream out = System.out;   // the SSBN algorithm prints a trace on standard output: mute it
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            ssbn = service.executeQuery(mtheory, kb, generator,
+                    Collections.singletonList(service.createQuery(mtheory, "OR", "a")));
+        } finally {
+            System.setOut(out);
+        }
+        List<String> names = new ArrayList<>();
+        for (Node node : ssbn.getNetwork().getNodes()) {
+            names.add(node.getName());
+        }
+        Collections.sort(names);
+        ProbabilisticNode or = (ProbabilisticNode) ssbn.getNetwork().getNode("OR__a");
+        System.out.println(name + ": an SSBN of " + names.size() + " nodes");
+        for (String n : names) {
+            System.out.println("  " + n);
+        }
+        List<String> parents = new ArrayList<>();
+        for (Node parent : or.getParents()) {
+            parents.add(parent.getName());
+        }
+        Collections.sort(parents);
+        System.out.println("  OR__a's parents: " + String.join(", ", parents));
+        System.out.println(String.format(Locale.ROOT, "  P(OR__a = Yes) = %.2f %%",
+                100 * or.getMarginalAt(or.getStateIndex("Yes"))));
+    }
+
+    /** The steps of the editor's SSBN algorithms: all of them. */
+    private static LaskeyAlgorithmParameters parameters() {
+        LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+        return parameters;
+    }
+}
+```
+
+Compile and run it in your UnBBayes folder, with every plug-in jar on the class path:
+
+```sh
+CP="unbbayes.jar:lib/*:$(find plugins -name '*.jar' | tr '\n' ':')"
+javac -cp "$CP" MebnNoisyMax.java
+java -cp ".:$CP" MebnNoisyMax plugins/unbbayes.prs.mebn.ssbn.noisymax-<version>/examples/or.ubf
+```
+
+```text title="Output"
+Default Algorithm: an SSBN of 4 nodes
+  OR__a
+  Parent__A
+  Parent__B
+  Parent__C
+  OR__a's parents: Parent__A, Parent__B, Parent__C
+  P(OR__a = Yes) = 87.50 %
+NoisyMaxSSBN: an SSBN of 8 nodes
+  Leak_Parent__A
+  Leak_Parent__B
+  Leak_Parent__C
+  OR__a
+  Parent__A
+  Parent__B
+  Parent__C
+  Partition_Leak_Parent__B
+  OR__a's parents: Leak_Parent__A, Partition_Leak_Parent__B
+  P(OR__a = Yes) = 87.50 %
+```
+
+These are the SSBNs and the table of [section 5](mebn.md#5-another-ssbn-algorithm-noisy-max).
+`NoisyMaxSSBNAlgorithm` is a `LaskeySSBNGenerator`: it builds the same SSBN, but compiles it with
+`ICIFactorizationJunctionTreeAlgorithm` (from the Noisy-MAX plug-in for Bayesian networks, the
+[Noisy-MAX API tutorial](noisy-max-api.md)). That algorithm finds the tables that are a Noisy-MAX, within the
+error margin ε (`setProbErrorMargin`), and factors each into a chain of small nodes: a *Leak* node per parent,
+and *Partition* nodes that combine them two at a time. OR then has two parents instead of three, and the same
+probability.
+
+## Another SSBN algorithm: Gibbs sampling
+
+This is [section 6](mebn.md#6-another-ssbn-algorithm-gibbs-sampling) of the GUI tutorial: the queries
+**OR(a)** and **DangerToSelf(ST0, T0)** with **Grounded Gibbs Sampling**, next to the exact answers of the
+Default Algorithm.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn.simulation.sampling.GibbsSampling main=MebnGibbs args=modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN Gibbs ZIP, with the plug-ins it needs (#691). -->
+
+You need the MEBN Gibbs plug-in, `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`,
+and the two it builds on, `unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip` and
+`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`, unzipped into `plugins/` next to the MEBN
+plug-in. `or.ubf` comes with the MEBN Noisy-MAX plug-in (above); the program only reads it. Save the program as
+`MebnGibbs.java`.
+
+```java title="MebnGibbs.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Random;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.simulation.sampling.GibbsSamplingSSBNGenerator;
+import unbbayes.prs.mebn.simulation.sampling.GibbsSamplingWarning;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.util.Debug;
+
+/** Answers OR(a) and DangerToSelf(ST0, T0) with Grounded Gibbs Sampling and with the exact algorithm. */
+public class MebnGibbs {
+
+    /** The sampler's seed: the same seed gives the same estimates on every run. */
+    static final long SEED = 556L;
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        File or = new File(args[0]), starTrek = new File(args[1]), situation = new File(args[2]);
+        compare(or, null, "OR", new String[] { "a" }, "OR__a = Yes", "Parent__A = Yes");
+        compare(starTrek, situation, "DangerToSelf", new String[] { "ST0", "T0" }, "DangerToSelf__ST0_T0 = Un");
+    }
+
+    /** Runs a query with both algorithms and prints the probabilities of some "node = state". */
+    private static void compare(File mtheory, File situation, String variable, String[] arguments,
+            String... nodeStates) throws Exception {
+        SSBN sampled = query(mtheory, situation, variable, arguments, gibbs());
+        SSBN exact = query(mtheory, situation, variable, arguments, new LaskeySSBNGenerator(parameters()));
+        System.out.println(variable + "(" + String.join(", ", arguments) + "), Gibbs warns: "
+                + (warned(sampled) ? "yes" : "no"));
+        for (String nodeState : nodeStates) {
+            String[] parts = nodeState.split(" = ");
+            System.out.println(String.format(Locale.ROOT, "  %-28s Gibbs %6.2f %%   exact %6.2f %%", nodeState,
+                    percent(sampled, parts[0], parts[1]), percent(exact, parts[0], parts[1])));
+        }
+    }
+
+    /** Grounded Gibbs Sampling, seeded and without its 10-second limit, so that every run gives the same. */
+    private static LaskeySSBNGenerator gibbs() {
+        GibbsSamplingSSBNGenerator generator = new GibbsSamplingSSBNGenerator(parameters());
+        generator.getGibbsSampler().setRandom(new Random(SEED));
+        generator.getGibbsSampler().setElapsedTimeMillis(Long.MAX_VALUE);
+        return generator;
+    }
+
+    /** The steps of the editor's SSBN algorithms: all of them. */
+    private static LaskeyAlgorithmParameters parameters() {
+        LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+        parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+        return parameters;
+    }
+
+    /** Opens the MTheory afresh, loads the situation if there is one, and builds the SSBN of the query. */
+    private static SSBN query(File file, File situation, String variable, String[] arguments,
+            LaskeySSBNGenerator generator) throws Exception {
+        generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+        MultiEntityBayesianNetwork mtheory = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(file);
+        KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+        MEBNQueryService service = new MEBNQueryService();
+        if (situation != null) {
+            service.fillKnowledgeBase(mtheory, kb);
+            kb.loadModule(situation, true);
+            for (ResidentNode node : mtheory.getDomainResidentNodes()) {
+                kb.fillFindings(node);
+            }
+        }
+        PrintStream out = System.out;   // the SSBN algorithm prints a trace on standard output: mute it
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            return service.executeQuery(mtheory, kb, generator,
+                    Collections.singletonList(service.createQuery(mtheory, variable, arguments)));
+        } finally {
+            System.setOut(out);
+        }
+    }
+
+    private static double percent(SSBN ssbn, String node, String state) {
+        ProbabilisticNode n = (ProbabilisticNode) ssbn.getNetwork().getNode(node);
+        return 100 * n.getMarginalAt(n.getStateIndex(state));
+    }
+
+    /** True if Gibbs added a warning that its estimates may be wrong (the chains did not agree in time). */
+    private static boolean warned(SSBN ssbn) {
+        if (ssbn.getWarningList() != null) {
+            for (SSBNWarning warning : ssbn.getWarningList()) {
+                if (warning instanceof GibbsSamplingWarning) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+```
+
+Compile and run it in your UnBBayes folder. It takes about ten seconds:
+
+```sh
+CP="unbbayes.jar:lib/*:$(find plugins -name '*.jar' | tr '\n' ':')"
+M=plugins/unbbayes.prs.mebn-<version>/examples/mebn/StarTrek
+javac -cp "$CP" MebnGibbs.java
+java -cp ".:$CP" MebnGibbs plugins/unbbayes.prs.mebn.ssbn.noisymax-<version>/examples/or.ubf \
+    $M/StarTrek.ubf $M/KnowledgeBase_Situation1.plm
+```
+
+```text title="Output"
+OR(a), Gibbs warns: no
+  OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
+  Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
+DangerToSelf(ST0, T0), Gibbs warns: no
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.40 %   exact  74.58 %
+```
+
+These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
+
+- `GibbsSamplingSSBNGenerator` is **Grounded Gibbs Sampling**: a `LaskeySSBNGenerator` that builds the same
+  SSBN, then estimates its probabilities with `getGibbsSampler()`, a `GibbsSampling` from the Gibbs plug-in for
+  Bayesian networks, instead of compiling a junction tree.
+- The editor has no seed option ([#551](https://github.com/UnBBayes/unbbayes/issues/551)), so its numbers
+  change from run to run. A program can seed the sampler, `setRandom(new Random(seed))`, and lift its 10-second
+  limit, `setElapsedTimeMillis(Long.MAX_VALUE)`: then the same seed gives the same numbers on every machine.
+  The GUI tutorial's screenshots use this seed.
+- When the chains do not agree in time, the SSBN's `getWarningList()` has a `GibbsSamplingWarning`, the
+  warning the editor shows; its probabilities may then be off by more than 2 points.
+
+## Next steps
+
+- [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): open, edit and save Bayesian networks from Java.
+- [Batch insertion of findings](../wiki/batch-insertion-of-findings-in-mebn.md): findings from a file.

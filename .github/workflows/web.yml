@@ -1,0 +1,163 @@
+# Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
+# Runs only when web/, the core it is built against, or this file changes.
+name: Web
+
+# Every PR that touches these paths runs here, from a fork or from a branch of this repository
+# (#1278). The pull_request event compares the whole PR with its base, so a PR whose last push
+# touched only docs still gets the Web checks; push runs only on main, where the PR has merged.
+# workflow_dispatch lets a reviewer start it by hand on any branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'examples/bn/**'
+      - 'src/main/**'
+      - 'mcp/**'
+      - 'pom.xml'
+      - '.github/workflows/web.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'examples/bn/**'
+      - 'src/main/**'
+      - 'mcp/**'
+      - 'pom.xml'
+      - '.github/workflows/web.yml'
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: server
+
+      # web/server depends on the core by its Maven coordinates (D12), so install it first
+      - name: Install the core
+        run: mvn -B -q -DskipTests install
+
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+
+      - name: Test the server
+        run: mvn -B test -f web/server/pom.xml
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-server-surefire-reports
+          path: web/server/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: server
+          complete: ${{ job.status == 'success' }}
+
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/client/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: web/client
+
+      - name: Test
+        run: npm test
+        working-directory: web/client
+
+      - name: Build
+        run: npm run build
+        working-directory: web/client
+
+  e2e:
+    # The editor in a real browser against the service's jar (#959).
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: e2e
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/client/package-lock.json
+
+      - name: Install the core
+        run: mvn -B -q -DskipTests install
+
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+
+      # -Pclient builds the editor into the jar, as people get it
+      - name: Build the service with the editor
+        run: mvn -B -q -DskipTests -Pclient package -f web/server/pom.xml
+
+      - name: Install
+        run: npm ci
+        working-directory: web/client
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: web/client
+
+      - name: Browser tests
+        run: npm run e2e -- --trace off
+        working-directory: web/client
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-e2e-report
+          path: |
+            web/client/playwright-report
+            web/client/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: e2e
+          complete: ${{ job.status == 'success' }}

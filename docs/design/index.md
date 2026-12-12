@@ -1,0 +1,29 @@
+# Design docs
+
+Short documents that explain what we plan to build in UnBBayes and why. Write one before
+any large piece of work, so contributors can challenge the design before code exists.
+
+| Document | What it covers | Status | Issue |
+|---|---|---|---|
+| [Modernization strategy](strategy.md) | How the desktop app, action layer, MCP server, assistant and web platform fit together | Draft | #444, #525 |
+| [Web platform](web-platform.md) | A collaborative, AI-native web version of UnBBayes | In review | #525 |
+| [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | In review | #1315 |
+| [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
+| [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
+| [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
+| [Template](template.md) | The skeleton for a new design doc | — | — |
+
+## How it works
+
+1. **Start.** Open an issue, copy the [template](template.md) and open a pull request.
+2. **Discuss.** Review happens on the pull request. Each disagreement is either resolved
+   in the text or added to *Risks and open questions*.
+3. **Approve.** Merging the pull request approves the design. Set its status to
+   *Approved* in the same pull request.
+4. **Change while building.** Later changes go into the doc's decisions, each with its
+   date and reason.
+5. **Supersede.** A design replaced by a newer one is marked *Superseded*, links to the
+   new one, and stays in place.
+
+Diagrams are written in [Mermaid](https://mermaid.js.org/) inside the Markdown. They
+render here and on github.com, and they are reviewed as text.

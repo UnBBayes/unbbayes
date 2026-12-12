@@ -1,0 +1,39 @@
+# Maven build output
+target/
+
+# Log files written by log4j (src/test/resources/log4j.xml) on every run,
+# including each test run, plus the rolled-over copies (log.txt.1, ...)
+log.txt
+log.txt.*
+
+# Files the application or tests write to the working directory
+/config.cfg
+/structure.json
+/clone.xml
+/novarede.xml
+
+# JVM crash logs
+hs_err_pid*.log
+
+# Written by UnBBayes when it runs from a module's folder (e.g. through UnBBayesMainDelegator),
+# and Eclipse's default output folder. Some modules still track an old config.cfg (#354).
+/modules/*/config.cfg
+/modules/*/bin/
+
+# Files that tests, tutorial scenarios and runs from the repository write (#635):
+# - felix-cache/: the bundle cache of the Felix (OSGi) framework that starts Protégé, in the working
+#   directory; Felix clears it at the first start of each run, so no copy needs to be kept
+# - logs/: Protégé's log (protege_0.log) in protege.dir, by default the working directory; module
+#   tests set protege.dir to target/, runs from the root or a module folder do not
+# - examples/MEBN/SSBN/: the SSBN debug output of SSBNDebugInformationUtil, relative to the working
+#   directory (examples/mebn on case-insensitive file systems)
+# - catalog-v001.xml: the XML catalog Protégé writes beside an ontology it opens; the examples that
+#   ship one keep it tracked, and ignore rules do not apply to tracked files
+felix-cache/
+/logs/
+/modules/*/logs/
+**/examples/[Mm][Ee][Bb][Nn]/SSBN/
+/modules/unbbayes.gui.mebn.ontology.protege/examples/**/catalog-v001.xml
+/modules/unbbayes.prs.medg/*examples/**/catalog-v001.xml
+# - tempSSID.net: the SSID the MEDG generator saves in debug mode (#681)
+tempSSID.net

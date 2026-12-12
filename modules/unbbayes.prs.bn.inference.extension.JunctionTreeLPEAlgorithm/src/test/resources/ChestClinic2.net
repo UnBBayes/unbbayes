@@ -1,0 +1,130 @@
+net
+{
+     node_size = (50 50);
+     name = "Chest-clinic";
+     tree = "(Positive X-ray?,Has bronchitis,Dyspnoea?,Visit to Asia?,Smoker?,Has lung cancer,Has tuberculosis,Tuberculosis or cancer)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node LungCancer
+{
+     label = "Has lung cancer";
+     position = (311 152);
+     states = ("no" "light" "heavy");
+}
+
+node Xray
+{
+     label = "Positive X-ray?";
+     position = (30 362);
+     states = ("no" "small" "big");
+}
+
+node Bronchitis
+{
+     label = "Has bronchitis";
+     position = (560 153);
+     states = ("no" "light" "heavy");
+}
+
+node Dyspnoea
+{
+     label = "Dyspnoea?";
+     position = (419 366);
+     states = ("no" "light" "heavy");
+}
+
+node Asia
+{
+     label = "Visit to Asia?";
+     position = (27 36);
+     states = ("no" "longAgo" "recent");
+}
+
+node Smoker
+{
+     label = "Smoker?";
+     position = (417 35);
+     states = ("no" "light" "heavy");
+}
+
+
+node Tuberculosis
+{
+     label = "Has tuberculosis";
+     position = (27 151);
+     states = ("no" "light" "heavy");
+}
+
+node TuberculosisOrCancer
+{
+     label = "Tuberculosis or cancer";
+     position = (175 263);
+     states = ("no" "light" "heavy");
+}
+
+potential (Xray | TuberculosisOrCancer)
+{
+ data = (( 0.95 0.04 0.01 )
+( 0.1 0.45 0.45 )
+( 0.001 0.009 0.99 ));
+}
+
+potential (Bronchitis | Smoker)
+{
+ data = (( 0.6 0.4 0.0 )
+( 0.2 0.7 0.1 )
+( 0.1 0.3 0.6 ));
+}
+
+potential (Dyspnoea | Bronchitis TuberculosisOrCancer)
+{
+ data = ((( 0.9 0.05 0.05 )
+( 0.1 0.8 0.1 )
+( 0.1 0.1 0.8 ))
+(( 0.2 0.7 0.1 )
+( 0.1 0.6 0.3 )
+( 0.1 0.2 0.7 ))
+(( 0.1 0.1 0.8 )
+( 0.0 0.1 0.9 )
+( 0.0 0.01 0.99 )));
+}
+
+potential (Asia)
+{
+ data = ( 0.99 0.009 0.001 );
+}
+
+potential (Smoker)
+{
+ data = ( 0.33333334 0.33333334 0.33333334 );
+}
+
+potential (LungCancer | Smoker)
+{
+ data = (( 0.99 0.005 0.005 )
+( 0.95 0.04 0.01 )
+( 0.8 0.1 0.1 ));
+}
+
+potential (Tuberculosis | Asia)
+{
+ data = (( 0.99 0.01 0.0 )
+( 0.95 0.04 0.01 )
+( 0.8 0.1 0.1 ));
+}
+
+potential (TuberculosisOrCancer | Tuberculosis LungCancer)
+{
+ data = ((( 1.0 0.0 0.0 )
+( 0.0 1.0 0.0 )
+( 0.0 0.0 1.0 ))
+(( 0.0 1.0 0.0 )
+( 0.0 1.0 0.0 )
+( 0.0 0.0 1.0 ))
+(( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )
+( 0.0 0.0 1.0 )));
+}
+

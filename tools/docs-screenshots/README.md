@@ -1,0 +1,121 @@
+# Documentation screenshots
+
+Screenshots in the docs are made from the code, not by hand, so they can be redone whenever the GUI
+changes (issue #411). A *scenario* is a small Java program that starts UnBBayes, does a tutorial's steps
+through the same GUI paths a reader uses (buttons, the evidence tree), and paints the main window into a
+PNG after each step. The window paints itself, so no screen capture is involved: nothing else on the
+desktop shows up, and it works while you use the computer.
+
+```sh
+tools/docs-screenshots/capture.sh FirstNetworkTutorial examples/bn/net/asia.net docs/assets/tutorials/first-network
+tools/docs-screenshots/capture.sh FirstNetworkTutorial examples/bn/net/asia.net docs/assets/tutorials/first-network-pt pt
+```
+
+Each run writes `light/` and `dark/` folders. Pages show the one that matches the reader's theme:
+
+```markdown
+![Alt text](../assets/tutorials/first-network/light/01-open.png#only-light)
+![Alt text](../assets/tutorials/first-network/dark/01-open.png#only-dark)
+```
+
+- `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
+- `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `HelpMenuShots.java`: the Help menu (#449).
+- `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
+  SVN import already had, so it runs on old builds too.
+- `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,
+  the SVN import, 4.22.18) in a worktree under `target/`, for "before" pictures. Old builds have no dark
+  theme, so it writes `light/` only:
+
+  ```sh
+  tools/docs-screenshots/capture-before.sh NewsPostShots examples/bn/net/asia.net <home-site>/public/news/2026-12-new-editor/before
+  ```
+
+- `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
+  compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
+
+Plug-in tutorials (#443) run UnBBayes as users install it: point `UNBBAYES_HOME` at an unpacked download
+with the plug-in's ZIP in its `plugins/` folder, such as the ones `tools/plugin-check/check-plugins.sh`
+leaves in `target/plugin-check/check/`. The scenario then runs on that download's jar:
+
+```sh
+UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
+  tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
+  docs/assets/tutorials/learning
+```
+
+- `Dialogs.java`: for plug-ins, whose steps go through menus, file choosers and modal dialogs. It clicks a
+  menu item by its text, chooses a file, waits for a dialog and clicks its buttons without blocking, and paints
+  a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
+  A scenario that uses only these and the core's classes needs no plug-in classes to compile.
+- `LearningTutorial.java`: the scenario for "Learn a network from data".
+- `MebnTutorial.java` and `MebnNoisyMaxTutorial.java`: the scenarios for "A first MEBN model and query" (#420).
+  The MEBN buttons have icons only, so they find buttons by their place (the tool bar of a named pane) and
+  read a few private fields by reflection; the MTheory tree needs a real double-click event. Run them with
+  `UNBBAYES_HOME` set to the MEBN (or Noisy-MAX) download, and the `.ubf` from the module's `examples/`:
+
+    ```sh
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn-1.20.18-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnTutorial \
+      modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf docs/assets/tutorials/mebn
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn.ssbn.noisymax-0.0.2-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
+      modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
+    ```
+- `Prowl2Tutorial.java`: the scenario for "A PR-OWL 2 ontology in the MEBN editor" (#421). It answers the
+  "I/O extension conflict" question with the PR-OWL 2 reader and picks the PR-OWL 2 knowledge base in MEBN
+  Options. Run it with `UNBBAYES_HOME` set to the PR-OWL 2 text-mode download (it includes the MEBN plug-in),
+  and the `.ubf` that download ships; add `pt` for the Portuguese images (`docs/assets/tutorials/prowl2-pt`):
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2Tutorial \
+      $D/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-SNAPSHOT/resources/VehicleIdentification/VehicleIdentification.ubf \
+      docs/assets/tutorials/prowl2
+    ```
+- `Prowl2ProtegeTutorial.java` and `Prowl2RlTutorial.java`: the Protégé and PR-OWL 2 RL sections of the same
+  page. They run `Prowl2Tutorial`'s steps with another reader and knowledge base; the RL one also connects
+  to a GraphDB server and runs the query, so start GraphDB and load the repository first, as the page says
+  (`-Dprowl2rl.url` and `-Dprowl2rl.repository` change the defaults, `http://localhost:7200/` and `procurement`;
+  #606). `capture.sh` passes the core jar's `Add-Opens` to
+  Java, as `java -jar` does: the Protégé plug-in needs them.
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2ProtegeTutorial \
+      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
+      docs/assets/tutorials/prowl2-protege
+    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2RlTutorial \
+      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
+      docs/assets/tutorials/prowl2-rl
+    ```
+- `MedgTutorial.java`: the scenario for "Try multi-entity decision graphs" (#681). It answers the "I/O extension
+  conflict" question with **PR-OWL 2 Decision**, loads `fisher.plm`, picks the **SSID generator** in MEBN
+  Options and queries AllowableCatchVolume(NORTHSEA, YEAR2015). The SSID opens in a window of its own; the
+  scenario closes all but two nodes of its evidence tree and scrolls the drawing to them (#687). Run it with
+  `UNBBAYES_HOME` set to the MEDG download (it includes the MEBN and Protégé plug-ins), in English and
+  Portuguese (`docs/assets/tutorials/medg-pt`, with `pt`):
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.prs.medg-0.0.1-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh MedgTutorial \
+      $D/plugins/unbbayes.prs.medg-0.0.1-SNAPSHOT/examples/fisher/fisher.ubf docs/assets/tutorials/medg
+    ```
+- `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
+  plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
+  `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
+  `examples/bn/net/Cardio7Final4.net`; the scenario takes `asia.net` from the same folder.
+- `InfluenceDiagramTutorial.java`: the scenario for "Make a decision with an influence diagram" (#413), a core
+  feature: run it on the core download that `check-plugins.sh` unpacks (no plug-in), in English and Portuguese:
+
+    ```sh
+    B=$(ls -d target/plugin-check/base/unbbayes-*/)
+    UNBBAYES_HOME=$B tools/docs-screenshots/capture.sh InfluenceDiagramTutorial \
+      examples/bn/net/oil-wildcatter.net docs/assets/tutorials/influence-diagrams
+    UNBBAYES_HOME=$B tools/docs-screenshots/capture.sh InfluenceDiagramTutorial \
+      examples/bn/net/oil-wildcatter.net docs/assets/tutorials/influence-diagrams-pt pt
+    ```
+
+On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
+change the steps, and check each image against the page before committing.

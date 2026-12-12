@@ -1,0 +1,60 @@
+<assembly>
+  <id>dist</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <fileSets>
+  	<fileSet>
+      <directory>src/main/resources/icons</directory>
+      <outputDirectory>icons</outputDirectory>
+      <includes>
+        <include>**/*</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>plugins/unbbayes.umpst/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>plugin.xml</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory></directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>README.txt</include>
+        <include>RELEASE.txt</include>
+        <include>configuration.properties</include>
+        <include>parameters.txt</include>
+      </includes>
+    </fileSet>    
+    <fileSet>
+      <directory>target/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>${project.build.finalName}.jar</include>
+      </includes>
+    </fileSet>
+<!--     <fileSet> -->
+<!--       <directory>examples/</directory> -->
+<!--       <outputDirectory>examples</outputDirectory> -->
+<!--       <includes> -->
+<!--         <include>**/*</include> -->
+<!--       </includes> -->
+<!--     </fileSet> -->
+</fileSets>
+  <!-- JavaHelp for the UMP-ST help window: the core dropped it in #449 (#510). The help set itself is in the
+       plug-in jar (pom.xml, resources). Patterns are groupId:artifactId. -->
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>lib</outputDirectory>
+      <unpack>false</unpack>
+      <scope>runtime</scope>
+      <includes>
+        <include>javax.help:javahelp</include>
+      </includes>
+    </dependencySet>
+  </dependencySets>
+</assembly>
+

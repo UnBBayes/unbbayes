@@ -1,0 +1,304 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.pr-owl.org/misc/name_map.owl#"
+     xml:base="http://www.pr-owl.org/misc/name_map.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:prov="http://www.w3.org/ns/prov#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:schema="http://www.bbn.com/cyberimpact/schema#"
+     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#"
+     xmlns:name_map="http://www.pr-owl.org/misc/name_map.owl#">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/misc/name_map.owl">
+        <rdfs:comment>This ontology schema defines rules/commands for translating names, arguments, and states of nodes in the Situation-Specific Bayesian Network.
+
+Some properties that are used for describing and connecting such rules/commands are:
+
+Nested commands, sequential commands:
+	(Object properties)
+	name_map:hasNextTranslation
+	name_map:hasAliasNestedTranslation
+
+Conditions to execute command
+	(Object properties)
+	name_map:hasAliasResidentNode
+	(Data properties)
+	name_map:hasAliasArgumentClass
+	name_map:hasAliasArgumentNameMatch
+	name_map:hasAliasArgumentNumber
+	
+Translation/action that the command will do
+	(Data properties)
+	name_map:replaceArgumentTo
+	name_map:replaceNameFrom
+	name_map:replaceNameTo
+	name_map:replaceStateFrom
+	name_map:replaceStateTo
+	name_map:ssbnNodeIRI
+
+name_map:NameMapping is the main class, whose individuals are the rules/commands to execute.</rdfs:comment>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.bbn.com/cyberimpact/schema#happensWithin -->
+
+    <owl:AnnotationProperty rdf:about="http://www.bbn.com/cyberimpact/schema#happensWithin">
+        <rdfs:domain rdf:resource="http://www.w3.org/ns/prov#Activity"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- http://www.bbn.com/cyberimpact/schema#isPartOf -->
+
+    <owl:AnnotationProperty rdf:about="http://www.bbn.com/cyberimpact/schema#isPartOf">
+        <rdfs:domain rdf:resource="http://www.bbn.com/cyberimpact/schema#Aspect"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- http://www.w3.org/2000/01/rdf-schema#comment -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2000/01/rdf-schema#comment"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasAliasNestedTranslation -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasAliasNestedTranslation">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/misc/name_map.owl#DeclarativeNameMapping"/>
+        <rdfs:comment>Conditions/Translations can be nested with this property.
+Nested translations can be used to reuse information about some node in another node.
+In such case, attributes of the parent can be accessed with ${name} for name, ${arg} for argument referenced with hasArgumentNumber, etc.
+Multiple nested translations can be declared to an individual.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasAliasResidentNode -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasAliasResidentNode">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:comment>This is a filter to name mapper to indicate that only the SSBN nodes generated from this resident node should be considered in the referred individual.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasNextTranslation -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasNextTranslation">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/misc/name_map.owl#InnerNameMapping"/>
+        <rdfs:comment>Next command to execute after the main NameMapping. This tranlation will be executed on same node/argument/state of main NameMapping.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentClass -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentClass">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <rdfs:comment>If IRI of the type/class of argument of SSBN node matches with this IRI, then trigger the operation to rename node.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentNameMatch -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentNameMatch">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>If name of argument of SSBN node matches with this regular expression, then trigger the operation to rename node/argument.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentNumber -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#hasAliasArgumentNumber">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#int"/>
+        <rdfs:comment>This indicates which argument should be considered in conditions or translation rules related to arguments.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#replaceArgumentTo -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#replaceArgumentTo">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>Translation of arguments will attempt to replace occurrences of instances in replaceArgumentFrom to string pointed by this property.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#replaceNameFrom -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#replaceNameFrom">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>Translation of names will attempt to replace occurrences of this regular expression to value pointed by replaceNameTo.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#replaceNameTo -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#replaceNameTo">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>Translation of names will attempt to replace occurrences of regular expression in replaceNameFrom to value pointed by this property.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#replaceStateFrom -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#replaceStateFrom">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>Translation of states will attempt to replace matches of this regex to label pointed by replaceStateTo.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#replaceStateTo -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#replaceStateTo">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>Translation of states will attempt to replace occurrences of label referenced by replaceStateFrom to label pointed by this property.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#ssbnNodeIRI -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/misc/name_map.owl#ssbnNodeIRI">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <rdfs:comment>Alias will force IRI of the translated SSBN node to become this, if assertion is present.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:comment>Name mappings under this class can declare condtions to filter nodes before renaming.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#DeclarativeNameMapping -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#DeclarativeNameMapping">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#InnerNameMapping"/>
+        <owl:disjointWith rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SimpleInnerNameMapping"/>
+        <rdfs:comment>This mapping can be used in nested mappings to re-declare conditions while still accessing information from parent.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#InnerNameMapping -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#InnerNameMapping">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:comment>This is the inner component in a nested name mapping.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#NameMapping -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#NameMapping">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#ConditionalNameMapping"/>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent"/>
+        <rdfs:comment>This is basically a mapping from conditions to trigger rename, to what the renaming will actually perform. 
+Individuals in this class are considered to be entry points to start evaluation, as opposed to the nested inner components.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#SSBNNodeAliasComponent">
+        <rdfs:comment>Subclasses/instances under this class represent rules for connecting SSBN nodes with its aliases. In other words, subclasses/instances under this class will contain rules to rename nodes in ssbn.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/misc/name_map.owl#SimpleInnerNameMapping -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/misc/name_map.owl#SimpleInnerNameMapping">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/misc/name_map.owl#InnerNameMapping"/>
+        <rdfs:comment>Simple inner mapping can be used to perform multiple transformations to same node. This type of mapping cannot declare conditions.</rdfs:comment>
+    </owl:Class>
+    
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
+

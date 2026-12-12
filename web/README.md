@@ -1,0 +1,186 @@
+# web/
+
+The web version of UnBBayes (design: [docs/design/web-platform.md](../docs/design/web-platform.md),
+issue #525). Phase 1, the service, is tracked in #715.
+
+- `server/`: the service, Spring Boot on Java 21. It depends on the core only through its
+  Maven coordinates (decision D12), so it can move to its own repository later.
+- `client/`: the editor (phase 2, #764), Vite + React + TypeScript, tested with Vitest. Every
+  UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
+  server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
+  get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/theme/`: the design tokens (`tokens.css`, the desktop's `CanvasPalette` as CSS variables,
+    checked by `tokens.test.ts`), light and dark themes (`theme.ts`: the user's choice or the
+    system's), and Inter (design `docs/design/web-editor-ux.md`, #897).
+  - `src/shell/`: the app shell (#898): top bar with the export menu (Radix), the tool rail
+    (select, chance node with N, zoom, fit), the status bar, and `Icon`, which reads the desktop's
+    SVG icons from `src/main/resources/icons/svg` at build time.
+  - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
+    (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
+    `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
+    `undo.ts` (#902) gives each tab its own undo and redo: an edit is taken back by sending an
+    inverse op worked out from the network before it, and undo is refused when someone else has
+    changed a node the edit touched since.
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes are the desktop's cards (#899:
+    type dot, azul→verde bars, green ring and check for evidence) or, in the Compact view, pills; double-click
+    adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
+    selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/home/`: the home page (#904): new network, open or drop a file, the repository's examples
+    (`examples/bn`, bundled as small chunks), and the networks on the server as links.
+  - `src/evidence/`: the left panel (#900): every node with its states and beliefs (click observes,
+    Alt-click rules out, also on the cards), P(evidence), Clear all, and a Nodes outline with a filter.
+    `SoftEvidenceDialog` (#906) enters soft (likelihood) evidence, one weight per state, from the
+    inspector, the panel or a card's soft evidence badge.
+  - `src/analysis/`: the analysis panel (#907), opened from the rail: evidence impact
+    (`evidence_impact`), independence (`d_separated`) and the network check (`check_network`), run
+    as reads; node names find the node and the nodes a result is about are ringed on the canvas.
+  - `src/palette/`: the command palette (#905, ⌘K / Ctrl+K or Ctrl+F) finds nodes by name or
+    description and lists their commands, and the keyboard shortcuts dialog (`?`, or Help).
+  - `src/print/`: printing (#958): the network (⌘P / Ctrl+P, or Export > Print network) on white,
+    fitted to the page, and a node's table in the desktop's orientation (the command palette).
+  - `src/canvas/clipboard.ts` copies, cuts and pastes nodes with the arcs between them and their
+    tables (#909) through the system clipboard; `exportImage.ts` saves the canvas as SVG or PNG
+    with html-to-image (MIT).
+  - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
+    probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
+    probabilities). Each Apply sends one op.
+  - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
+    open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
+    next version, resends answered from the log, `busy` when a network's queue is full
+    (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
+    A network may have up to `unbbayes.web.max-nodes` nodes (1000 by default, #960; the action
+    layer's own default of 200 is for the assistant). 1000 nodes open in a browser in about 2 s.
+  - `unbbayes.web.rest` is the REST API (#747), documented by OpenAPI at `/v3/api-docs` and a
+    Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
+    (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
+
+    | Call | What it does |
+    |------|--------------|
+    | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
+    | `POST /api/networks` `{"name": "..."}` | create an empty network |
+    | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
+    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) it reopens, with 200, the newest copy of that example nobody has edited that holds the same file (#1260) |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
+    | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
+    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
+    | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+    (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
+    args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
+    whole `state`; other clients' accepted ops arrive as `op`, and
+    beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
+    server's own origin unless `unbbayes.web.allowed-origins` lists others.
+
+## Build and run
+
+```sh
+mvn -q -DskipTests install          # the core, from the repository root
+mvn -q -DskipTests install -f mcp/pom.xml   # the MCP module, which the service depends on (#851)
+cd web/server
+mvn -B test                         # the service's tests
+mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-1.0.0-rc2.jar   # http://localhost:8080/
+```
+
+Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
+on port 18080 (`UB_E2E_PORT`, `UB_E2E_JAR` to change). They check the beliefs the browser receives
+against `e2e/fixtures/desktop.json`, the desktop core's numbers, which web/server's
+`E2eFixtureTest` checks against the core on every build:
+
+```sh
+cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
+npx playwright install chromium     # once
+npm run e2e
+```
+
+### MCP for agents (#851)
+
+The service also speaks the Model Context Protocol at `POST /mcp` (JSON-RPC over HTTP, no streaming),
+so an agent edits and queries the same networks the editor shows: its edits go to the op log under
+the author `mcp-agent` and reach every open editor. It is **off until a token is set**:
+
+```sh
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string mvn spring-boot:run
+# then send "Authorization: Bearer choose-a-long-random-string" with every request
+```
+
+Without the token the endpoint answers 404; with a wrong one, 401. The tools are the action
+layer's, except `open_network`, `save_network`, `undo` and `redo` (files on the server are not the
+agent's; import and export go through the REST API). There is no "current network" over HTTP: every
+tool but `new_network` and `create_network` takes the `network` id. Those two follow REST's
+rules: they count towards the caller's creation rate (`unbbayes.web.limits.create-per-minute`; past
+it the tool fails with `rate_limited`), and their result has the new network's `ownerToken`, which
+REST's delete and restore ask for in `X-Owner-Token` (#1283). The service listens on this
+computer only (the jar binds `127.0.0.1`; `compose.yaml` publishes `127.0.0.1:8080`), and the token is the
+only protection until there are logins (design D10). In Docker, publish the port on `127.0.0.1` as
+`compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
+`docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
+
+### Storage
+
+By default the op log and snapshots live in memory, so no database is needed and a restart
+forgets every network. With the `postgres` profile they go to PostgreSQL (design D7): an op is
+acknowledged only after its insert commits, and a restart loses nothing. Flyway creates the
+schema (`server/src/main/resources/db/migration`).
+
+```sh
+docker run -d --name unbbayes-db -p 5432:5432 -e POSTGRES_DB=unbbayes \
+  -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=unbbayes postgres:17-alpine
+SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
+  mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
+the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
+
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+
+CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
+`web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
+`web/client` (Rommel gave the go on 2026-12-08, #764).
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
+
+`web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).

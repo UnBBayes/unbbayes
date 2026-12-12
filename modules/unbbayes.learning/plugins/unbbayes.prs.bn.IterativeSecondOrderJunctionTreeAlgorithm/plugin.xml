@@ -1,0 +1,36 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This is a plugin descriptor for Inference module -->
+<plugin id="unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm" version="1.0.0">
+	<requires>
+		<import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.learning" plugin-version="1.3.2"/>
+	</requires>
+	<runtime>
+        <library type="resources" path="icons/" id="icons">
+        	<export prefix="*"/>
+        </library>
+    </runtime>
+
+	<!-- Plugin to include a new panel to choose an algorithm to calculate probability 
+		intervals from tables of absolute counts/frequency -->
+	<extension plugin-id="unbbayes.util.extension.core"
+		point-id="InferenceAlgorithm" id="IterativeSecondOrderJunctionTree">
+		<parameter id="class"
+			value="unbbayes.gui.option.IterativeSecondOrderJunctionTreeAlgorithmOptionPanel" />
+	</extension>
+
+	<!-- Plugin to include a new panel to probabilistic nodes so that we can 
+		edit the tables of absolute counts/frequency -->
+	<extension plugin-id="unbbayes.util.extension.core"
+		point-id="ProbabilityFunctionPanel" id="CountTable">
+		<parameter id="class"
+			value="unbbayes.prs.bn.ProbabilisticNode" />
+		<parameter id="name" value="Absolute frequency" />
+		<parameter id="panelBuilder"
+			value="unbbayes.gui.table.extension.CountTablePanelBuilder" />
+		<parameter id="description"
+			value="Panel to edit absolute frequency (counts) instead of relative frequency (probabilities) to model second-order uncertainty." />
+		<parameter id="icon" value="baseline_insert_chart_outlined_black_18dp.png" />
+	</extension>
+</plugin>

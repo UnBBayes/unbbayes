@@ -1,0 +1,85 @@
+% UBF file header
+Version=0.04
+PrOwl="2Groups.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=3
+NextResident=3
+NextInput=2
+NextContext=2
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=ParentMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Parent
+Type=DomainResidentNode
+Position=80.0,165.0
+Size=172,60
+Color=-66914
+PossibleValuesOrder=State0,State1
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=59.0,76.0
+Size=191,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=Child
+Type=DomainResidentNode
+Position=100.0,267.0
+Size=130,60
+Color=-66914
+PossibleValuesOrder=State0,State1
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=59.0,155.0
+Size=172,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=39.0,9.0
+Size=159,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=41.0,72.0
+Size=144,60
+Color=-5178237
+
+Node=y
+Type=OrdinalVar
+Position=184.0,68.0
+Size=191,60
+Color=-5178237
+
+% Object Entity Instances

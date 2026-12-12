@@ -1,0 +1,12 @@
+UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.3
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+3	351		setDefaultAlgorithm threw ClassCastException for an inference algorithm other than the ICI junction tree.
+
+
+UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.1
+----------------------------
+Initial release

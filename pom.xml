@@ -4,7 +4,7 @@
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes</artifactId>
 	<name>UnBBayes</name>
-	<version>4.22.19-SNAPSHOT</version>
+	<version>4.46.66-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -14,9 +14,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<!--
 		ciManagement> <system>Continuum</system>
@@ -211,20 +210,18 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
 	</scm>
 	<organization>
 		<name>University of Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
 	<properties>
+		<!-- Tests run in alphabetical class order everywhere, locally and in CI, so a failure that
+			depends on order shows up the same way (issue #424, #400). Override with -Dsurefire.runOrder=... -->
+		<surefire.runOrder>alphabetical</surefire.runOrder>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	<build>
@@ -250,7 +247,53 @@
 							<addClasspath>true</addClasspath>
 							<classpathPrefix>lib</classpathPrefix>
 						</manifest>
+						<manifestEntries>
+							<!-- trackpad pinch-to-zoom on macOS (unbbayes.draw.MacGestures, issue #59);
+								ignored on other platforms and Java versions without the package -->
+							<Add-Exports>java.desktop/com.apple.eawt.event</Add-Exports>
+							<!-- the PR-OWL 2 Protégé plug-in embeds Protégé 4.1 on Felix 2.0, which reaches into these
+								packages by reflection; without them it cannot start on Java 9+ (issue #585) -->
+							<Add-Opens>java.base/java.security java.base/java.net</Add-Opens>
+						</manifestEntries>
 					</archive>
+				</configuration>
+				<executions>
+					<!-- unbbayes-<version>-tests.jar: the helpers plug-in modules use to test their tutorial
+						pages (#443). Only TutorialPage goes in, not the core's own tests. -->
+					<execution>
+						<id>tutorial-test-helpers</id>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>unbbayes/docs/TutorialPage.class</include>
+								<include>unbbayes/docs/TutorialPage$*.class</include>
+							</includes>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<!-- Same version Maven 3.9 picks by default; pinned so that the listener and
+					-Dsurefire.runOrder=reversealphabetical|random (with -Dsurefire.runOrder.random.seed)
+					behave the same everywhere (issue #123). -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.2.5</version>
+				<configuration>
+					<systemPropertyVariables>
+						<!-- the shared parity corpus (#1321): language-neutral, read in place, not a test resource -->
+						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
+						<parity.root>${project.basedir}</parity.root>
+					</systemPropertyVariables>
+					<properties>
+						<property>
+							<!-- prints "[global-state-leak] ..." for global state a test class leaves behind -->
+							<name>listener</name>
+							<value>unbbayes.testutil.GlobalStateLeakListener</value>
+						</property>
+					</properties>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -349,21 +392,32 @@
 	</repositories>
 
 	<dependencies>
-
-		<!-- JAVAHELP -->
+		<!-- Modern look and feel: light/dark themes, HiDPI, macOS menu bar (issue #2). -->
 		<dependency>
-			<!--
-				JavaHelp is an open source software, a full-featured,
-				platform-independent, extensible help system that enables you to
-				incorporate online help in applets, components, applications,
-				operating systems, and devices.
-				http://java.sun.com/javase/technologies/desktop/javahelp/
-			-->
-			<groupId>javax.help</groupId>
-			<artifactId>javahelp</artifactId>
-			<version>2.0.02</version>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf</artifactId>
+			<version>3.8</version>
 		</dependency>
-		<!-- JAVAHELP -->
+		<!-- SVG icons (FlatSVGIcon, backed by jsvg) for the toolbars (issue #8). -->
+		<dependency>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf-extras</artifactId>
+			<version>3.8</version>
+		</dependency>
+		<!-- Markdown (with tables) in the assistant's answers (issue #702). BSD-2-Clause.
+		     0.21.0 is the last release built for Java 8; later ones need Java 11. -->
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark</artifactId>
+			<version>0.21.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark-ext-gfm-tables</artifactId>
+			<version>0.21.0</version>
+		</dependency>
+
+
 		
 		<!-- PLOT-GRAPHICS -->
 		<!-- Used for plotting some graphics. -->

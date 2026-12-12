@@ -1,0 +1,137 @@
+# O Assistente UnBBayes
+
+!!! warning "Prévia"
+    O assistente é novo e ainda não está numa versão lançada (issues #488 e #489). Ele precisa
+    de um modelo de linguagem, no seu computador ou num serviço na nuvem, e pode errar. Os
+    números são todos calculados pelo UnBBayes. Se o assistente citar um número que nenhuma
+    ferramenta do UnBBayes produziu, o painel marca o número em vermelho.
+
+O assistente é um ajudante prático ao lado do editor, que trabalha na sua janela. Ele monta
+ou corrige a sua rede, preenche tabelas e mostra como as evidências mudam as probabilidades,
+um passo de cada vez, explicando cada passo. Peça "Se o raio X for anormal, qual a chance de
+câncer de pulmão? Me mostre." e ele marca a evidência na sua janela, propaga e explica o que
+mudou. Perguntas gerais ficam para o seu chat de costume; este é para fazer o trabalho no
+UnBBayes.
+
+- **Os números vêm do UnBBayes.** Para responder, ele faz consultas, lê tabelas e calcula
+  d-separação e utilidades esperadas, e mostra o que executou.
+- **Ele mostra, não só conta.** Para mostrar o efeito de uma evidência, ele compila a rede,
+  marca a evidência na sua janela e propaga. Um cartão azul diz o que ele marcou, e **Limpar**
+  no cartão volta às probabilidades a priori.
+- **As mudanças acontecem na sua rede, e um clique desfaz.** Quando você pede uma mudança, o
+  assistente faz na hora. Um cartão na conversa diz o que mudou ("Nó Fever adicionado",
+  "Ligação B → Fever criada") e os nós alterados ficam selecionados no grafo. **Desfazer** no
+  cartão volta atrás; **Editar > Desfazer** faz o mesmo. Um cartão que removeu algo fica
+  vermelho.
+- **Prefere aprovar antes?** Marque **Perguntar antes de mudar a minha rede** em
+  **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
+- **Lento com um modelo local?** Em **Configurar**, escolha **Desligado (mais rápido)** em
+  **Raciocínio do modelo**. Modelos que raciocinam antes de responder, como o qwen3 no Ollama,
+  respondem bem mais rápido (qwen3:8b: cerca de 1 s em vez de 14 s por resposta), mas erram mais
+  as perguntas difíceis, como d-separação. **Padrão do modelo** deixa a escolha com o modelo. Nem
+  todo serviço aceita todos os níveis.
+- **Ele cita a documentação** deste site.
+
+Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
+4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
+inicie o UnBBayes com `-Dunbbayes.assistant=true`.
+
+Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas, ou use
+**Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
+janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
+**Fixar** o traz de volta.
+
+Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
+média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
+explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
+**Desfazer**. Os números das tabelas são decisão sua: o assistente sugere alguns, a partir do que
+você disse e do que os nós significam, explica por quê e pergunta se você aceita ou prefere dar os
+seus. Ele só os escreve depois que você concorda, e você pode mudar qualquer um no editor de tabelas.
+
+No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
+tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a
+grama fica molhada?", e escreve cada resposta na tabela antes de passar à linha seguinte. Para um nó
+com três ou mais pais, ele oferece um atalho: **noisy-OR** (um número por causa, "em 100 casos só com
+esta causa, em quantos o efeito aparece?", mais um para nenhuma delas, o *vazamento*), ou **uma linha
+usual mais as exceções**. Os números da tabela são sempre os seus. Para efeitos com mais de dois
+estados, use o [plug-in Noisy-MAX](tabela-noisy-max.md).
+
+![O assistente fixado à direita, depois de montar a rede do gramado molhado](../assets/user-guide/assistant-docked-pt-light.png)
+
+O texto do assistente aparece enquanto ele escreve, em cinza até a resposta ficar completa;
+então o painel confere os números e mostra a resposta inteira.
+
+**Passo a passo**, embaixo da caixa de mensagem, faz o assistente pausar depois de cada mudança
+e de cada resultado que ele mostra na sua janela. Olhe a janela, leia a explicação e clique em
+**Próximo** para continuar, ou digite uma pergunta. O UnBBayes lembra a sua escolha; de início,
+fica desligado.
+
+![O assistente acrescentou o nó Fever e pausou; o botão Próximo espera](../assets/user-guide/assistant-step-by-step-pt-light.png)
+
+Enquanto o assistente trabalha, o botão de enviar vira **Parar** (um quadrado). Ele para depois
+do passo em andamento: as mudanças feitas até ali ficam, cada uma com seu **Desfazer**, e o
+painel avisa que parou.
+
+Peça "Verifique a minha rede e corrija." O assistente faz uma verificação que não muda nada e
+lista o que achou: tabelas de nós com pais que ninguém preencheu ou iguais em todas as linhas,
+linhas que não somam 1, estados sem nome de verdade (como "Estado 0"), nós sem ligações, tabelas
+grandes demais para preencher à mão, e se a rede compila. Ele explica cada problema em palavras
+simples e corrige um de cada vez na sua janela, cada correção com seu cartão **Desfazer**.
+Quando a correção precisa de números, como uma tabela que ninguém preencheu, ele pergunta a você.
+
+Na primeira vez, escolha o serviço:
+
+- o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
+  modelo padrão: `ollama pull qwen3.5:9b`);
+- o **Google Gemini**, com uma chave gratuita;
+- uma chave paga.
+
+A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
+
+![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
+
+*Captura com respostas de modelo roteirizadas. Os números vêm de consultas reais do UnBBayes.*
+
+## Aprenda com uma lição
+
+**Lições**, no alto do painel, lista lições curtas feitas a partir dos tutoriais: **Sua
+primeira rede**, **Monte você mesmo**, **Tabelas grandes com noisy-OR** e **Conheça o
+assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia do
+exemplo fica em `~/.unbbayes/lessons`, ou uma rede nova) e mostra o primeiro passo. A barra da
+lição, acima da caixa de mensagem, mostra onde você está:
+
+- **Verificar** olha a sua rede e a janela. Se o passo estiver feito, aparece o próximo; se não,
+  diz o que falta, por exemplo "A rede ainda não foi compilada." Passos que só pedem para olhar
+  têm **Próximo**.
+- **Dica** dá uma ajuda para o passo.
+- **Encerrar** termina a lição. A rede e a conversa ficam.
+
+Pergunte o que quiser no caminho: o assistente sabe em que passo você está, explica por que ele
+importa e dá uma dica antes de fazer por você. Quem decide se o passo foi feito é o
+**Verificar**, em código, então a lição funciona igual com qualquer modelo, ou sem nenhum.
+
+![Uma lição: o passo 2 pede para compilar; Verificar diz que a rede ainda não foi compilada, e
+a dica vem em seguida](../assets/user-guide/assistant-lesson-pt-light.png)
+
+## Pergunte por quê
+
+Depois de o assistente mostrar evidências na sua janela, pergunte por quê, por exemplo: "Por que
+a chance de câncer de pulmão subiu tanto?" Ele pede ao UnBBayes o efeito de cada achado: a
+probabilidade com todas as evidências, sem aquele achado, e a diferença. Então diz qual achado
+mais mudou o resultado e o caminho por onde ele age, como X <- E <- L (o raio X anormal indica
+"tuberculose ou câncer" e, por meio disso, câncer). Os nós desse caminho ficam selecionados na
+janela, e suas evidências continuam como estavam.
+
+![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
+
+## Limites conhecidos
+
+- Se você pedir uma rede nova com outra aberta ("abra uma rede nova", "vamos começar de novo com
+  outra rede"), o assistente abre uma rede vazia em outra janela e monta nela; a rede que estava
+  aberta fica como estava, com o seu histórico de desfazer. A versão 4.46.66-alpha1 não fazia
+  isso: podia editar a rede aberta. Na alpha 1, abra uma antes com **Arquivo > Novo... > BN**
+  (*File > New... > BN*) (ou o link **Nova rede** do painel). Cada mudança pode ser desfeita no
+  seu cartão ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+
+Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
+Mais detalhes na [página em inglês](../user-guide/assistant.md).

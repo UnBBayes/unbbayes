@@ -1,0 +1,50 @@
+<assembly>
+  <id>dist</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <fileSets>
+  	<fileSet>
+      <directory>plugins/unbbayes.metaphor.afin/icons</directory>
+      <outputDirectory>icons</outputDirectory>
+      <includes>
+        <include>**/*</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>plugins/unbbayes.metaphor.afin/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>plugin.xml</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>plugins/unbbayes.metaphor.afin/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>README.txt</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>target/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>${project.build.finalName}.jar</include>
+      </includes>
+    </fileSet>
+  </fileSets>
+  <!-- The medical metaphor's jar, whose tree and report this plug-in extends (#382), under a fixed
+       name so that plugin.xml does not depend on its version. Not the core: UnBBayes provides it. -->
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>lib</outputDirectory>
+      <outputFileNameMapping>unbbayes.metaphor.jar</outputFileNameMapping>
+      <useProjectArtifact>false</useProjectArtifact>
+      <includes>
+        <include>br.unb.cic:unbbayes.metaphor</include>
+      </includes>
+    </dependencySet>
+  </dependencySets>
+</assembly>
+

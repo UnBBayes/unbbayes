@@ -14,8 +14,6 @@ import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import javax.swing.JPanel;
-
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
@@ -48,6 +46,12 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * 
  * TODO gradually migrate attributes in {@link SingleEntityNetwork} and
  * {@link ProbabilisticNetwork} related to compilation routine to this class.
+ * <br/>
+ * This class does not update the GUI by itself (issue #40), so it can be used headless
+ * (e.g. as a library or in a server). The GUI registers an
+ * {@link IInferenceAlgorithmListener} (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener)
+ * which, when {@link #getMediator()} is not null, makes sure the compilation pane is present
+ * after {@link #run()} and updates the status label after {@link #reset()} and {@link #propagate()}.
  * 
  * @author Shou Matsumoto
  *
@@ -101,6 +105,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private String virtualNodePrefix = "V_";
 
 	private Map<INode, Collection<IRandomVariable>> virtualNodesToCliquesAndSeparatorsMap = new HashMap<INode, Collection<IRandomVariable>>();
+
+	/**
+	 * Greater than zero while the listeners' {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}
+	 * run in {@link #propagate(Clique, boolean)}. {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER} creates the
+	 * virtual nodes of likelihood evidence and then calls {@link #reset()} to re-enter the findings, so
+	 * {@link #reset()} must keep the virtual nodes in that case (issue #142).
+	 */
+	private int beforePropagateDepth = 0;
 
 	private float virtualNodePositionRandomness = 400;
 
@@ -394,6 +406,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					.getNetwork() instanceof SingleEntityNetwork)) {
 				SingleEntityNetwork net = (SingleEntityNetwork) algorithm
 						.getNetwork();
+				if (algorithm instanceof JunctionTreeAlgorithm) {
+					// a new likelihood on a node replaces the one entered before (#921)
+					((JunctionTreeAlgorithm) algorithm)
+							.retractOldLikelihoodEvidence();
+				}
 				/*
 				 * Iterate in a new list, because net.getNodes may suffer
 				 * concurrent changes because of virtual nodes.
@@ -465,6 +482,15 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 													"Could not create virtual node for "
 															+ node,
 													e);
+											/*
+											 * The backup plan below cannot handle conditional
+											 * likelihood (it has no table of that size), and
+											 * would fail with an obscure NullPointerException.
+											 * Report the real cause instead.
+											 */
+											if (evidenceNodes.size() > 1) {
+												throw e;
+											}
 											/*
 											 * backup plan: use old routine
 											 * (although it is not entirely
@@ -1482,28 +1508,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 
-			// TODO migrate these GUI code to the plugin infrastructure, instead
-			// of leaving them here
-			if (this.getMediator() != null) {
-				JPanel component = this.getMediator().getScreen()
-						.getNetWindowCompilation();
-				if (component == null) {
-					throw new NullPointerException("No compilation pane for "
-							+ this.getName() + " could be obtained.");
-				}
-				// make sure the compiled net window is present in the content
-				// pane
-				if (this.getMediator().getScreen().getContentPane()
-						.getComponentZOrder(component) < 0) {
-					// add to the content pane if not present
-					this.getMediator().getScreen().getContentPane()
-							.add(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-					this.getMediator().getScreen().getCardLayout()
-							.addLayoutComponent(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-				}
-			}
+			// No GUI code here (issue #40): the GUI makes sure the compilation
+			// pane is present by registering a listener whose onAfterRun is
+			// called below (see unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
@@ -1621,7 +1628,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// use a state with this name if node has no state
 		String stubState = resource.getString("absurdStateName");
 
-		NormalizeTableFunction norm = new NormalizeTableFunction();
+		NormalizeTableFunction norm = new NormalizeTableFunction(true);
 
 		for (Node node : nodes) {
 			// don't handle null entries
@@ -1938,10 +1945,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		updateMarginals(net);
 
-		if (net.isCreateLog()) {
+		// with writeLogToDisk off (the action layer, #965) the caller finishes the log itself,
+		// once the junction tree is set on the network
+		if (net.isCreateLog() && net.isWriteLogToDisk()) {
+			// the log needs this tree, which run() only sets on the network after this returns (#996)
+			final IJunctionTree tree = junctionTree;
 			Thread t = new Thread(new Runnable() {
 				public void run() {
-					net.makeLog();
+					net.makeLog(tree);
 					System.out.println("**Log ended**");
 				}
 			});
@@ -2738,19 +2749,28 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#reset()
 	 */
+	/**
+	 * Retracts all evidence and restores the prior probabilities.<br/>
+	 * This also removes, by {@link #clearVirtualNodes()}, the virtual nodes that likelihood (soft)
+	 * evidence added to the network (issue #142): retracting all evidence retracts likelihood
+	 * evidence too, so the network is left with its original nodes only. The only exception is the
+	 * reset that {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER} itself does right before a propagation
+	 * (in {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}), which re-enters
+	 * the findings of the virtual nodes it has just created.
+	 * @see #removeVirtualNodes(INode)
+	 */
 	public void reset() {
 		for (IInferenceAlgorithmListener listener : this
 				.getInferenceAlgorithmListeners()) {
 			listener.onBeforeReset(this);
 		}
+		if (beforePropagateDepth <= 0) {
+			this.clearVirtualNodes();
+		}
 		try {
 			this.getNet().initialize();
-			if (this.getMediator() != null) {
-				// if we have access to the controller, update status label
-				float totalEstimateProb = this.getNet().PET();
-				this.getMediator().getScreen()
-						.setStatus(this.getResource().getString("statusReady"));
-			}
+			// the status label of the GUI is updated by a listener registered by the GUI
+			// (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener#onAfterReset), see issue #40
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
@@ -2793,9 +2813,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 *            several times unnecessarily).
 	 */
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
-		for (IInferenceAlgorithmListener listener : this
-				.getInferenceAlgorithmListeners()) {
-			listener.onBeforePropagate(this);
+		beforePropagateDepth++;
+		try {
+			for (IInferenceAlgorithmListener listener : this
+					.getInferenceAlgorithmListeners()) {
+				listener.onBeforePropagate(this);
+			}
+		} finally {
+			beforePropagateDepth--;
 		}
 		try {
 			if (rootOfSubtree != null) {
@@ -2807,18 +2832,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
-		try {
-			if (this.getMediator() != null) {
-				// if we have access to the controller, update status label
-				float totalEstimateProb = this.getNet().PET();
-				this.getMediator().getScreen()
-						.setStatus(this.getResource()
-								.getString("statusEvidenceProbabilistic")
-								+ (totalEstimateProb * 100.0) + "%");
-			}
-		} catch (Exception e) {
-			Debug.println(getClass(), "Failed to update status label.", e);
-		}
+		// the status label of the GUI (probability of evidence) is updated by a listener
+		// registered by the GUI (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener#onAfterPropagate),
+		// so that this class does not depend on Swing (issue #40)
 
 		for (IInferenceAlgorithmListener listener : this
 				.getInferenceAlgorithmListeners()) {
@@ -3149,62 +3165,160 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * This method just removes all virtual nodes created in
 	 * {@link #addVirtualNode(List)} from {@link #getNetwork()} by accessing
 	 * #getVirtualNodes(). #getVirtualNodes() will be cleared after execution of
-	 * this method.
+	 * this method.<br/>
+	 * {@link #reset()} calls this method, so retracting all evidence also removes the virtual nodes
+	 * of likelihood evidence (issue #142).
+	 * @see #removeVirtualNodes(INode)
 	 */
 	public void clearVirtualNodes() {
 		for (INode virtualNode : getVirtualNodesToCliquesAndSeparatorsMap()
 				.keySet()) {
+			removeVirtualNodeFromNetwork(virtualNode);
+		}
+		getVirtualNodesToCliquesAndSeparatorsMap().clear();
+	}
 
-			// remove the node but does not update cliques
-			getNet().removeNode((Node) virtualNode, false);
+	/**
+	 * Removes the virtual nodes that carry an older likelihood (soft) evidence of the nodes
+	 * which have a new likelihood, so that the new one replaces the old one (issue #921), as
+	 * the new finding of a node replaces its older finding in other tools. If something was
+	 * removed, the clique potentials are rebuilt from the prior, with the hard findings and the
+	 * virtual nodes that remain, so that a conditional (Jeffrey) soft evidence computed afterwards
+	 * is relative to a posterior which does not contain the evidence being replaced.
+	 */
+	protected void retractOldLikelihoodEvidence() {
+		if (getNet() == null) {
+			return;
+		}
+		List<TreeVariable> pending = new ArrayList<TreeVariable>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && ((TreeVariable) n).hasLikelihood()) {
+				pending.add((TreeVariable) n);
+			}
+		}
+		int removed = 0;
+		for (TreeVariable node : pending) {
+			removed += removeVirtualNodes(node);
+		}
+		if (removed <= 0) {
+			return;
+		}
+		// stash the new likelihoods, because the reset retracts them
+		Map<TreeVariable, float[]> likelihoods = new HashMap<TreeVariable, float[]>();
+		Map<TreeVariable, List<INode>> likelihoodParents = new HashMap<TreeVariable, List<INode>>();
+		for (TreeVariable node : pending) {
+			likelihoods.put(node, node.getLikelihood());
+			likelihoodParents.put(node, new ArrayList<INode>(node.getLikelihoodParents()));
+		}
+		// store the hard findings (virtual nodes included), as the listener does
+		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
+		Set<String> negative = new HashSet<String>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && !pending.contains(n)) {
+				TreeVariable var = (TreeVariable) n;
+				if (var.hasEvidence() && !var.hasLikelihood()) {
+					int index = var.getEvidence();
+					if (var.getMarginalAt(index) == 0) {
+						negative.add(var.getName());
+					}
+					evidenceMap.put(var.getName(), index);
+				}
+			}
+		}
+		beforePropagateDepth++;
+		try {
+			reset();
+		} finally {
+			beforePropagateDepth--;
+		}
+		for (String name : evidenceMap.keySet()) {
+			((TreeVariable) getNet().getNode(name)).addFinding(evidenceMap.get(name), negative.contains(name));
+		}
+		try {
+			getNet().updateEvidences();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		for (TreeVariable node : pending) {
+			node.addLikeliHood(likelihoods.get(node), likelihoodParents.get(node));
+		}
+	}
 
-			// remove clique/separator from junction tree
-			if (this.getNet().getJunctionTree() != null) {
-				// store the separators to be deleted, and delete them later
-				List<Separator> separatorsToRemove = new ArrayList<Separator>(
-						getVirtualNodesToCliquesAndSeparatorsMap().size() / 2);
-				for (IRandomVariable cliqueOrSep : getVirtualNodesToCliquesAndSeparatorsMap()
-						.get(virtualNode)) {
-					if (cliqueOrSep instanceof Clique) {
-						// remove this clique from parent
-						Clique clique = (Clique) cliqueOrSep;
-						// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep);
-						// may have done this already, so check if there is a
-						// reference to parent
-						if (clique.getParent() != null) {
-							// do not use List#remove() because it uses equals
-							// internally
-							int indexToRemove = -1;
-							List<Clique> childrenOfParent = clique.getParent()
-									.getChildren();
-							for (int i = 0; i < childrenOfParent.size(); i++) {
-								Clique child = childrenOfParent.get(i);
-								// use this comparison, because it's faster than
-								// equals()
-								if (child.getInternalIdentificator() == clique
-										.getInternalIdentificator()) {
-									indexToRemove = i;
-									break;
-								}
-							}
-							// remove the clique containing the virtual node, if
-							// found
-							if (indexToRemove >= 0) {
-								childrenOfParent.remove(indexToRemove);
-							}
-						}
+	/**
+	 * Removes the virtual nodes that carry the likelihood (soft) evidence of the given node, i.e.
+	 * the virtual nodes created by {@link #addVirtualNode(Graph, List)} with the given node as
+	 * the main (first) parent, or the given node itself if it is a virtual node. Use this to retract
+	 * the likelihood evidence of one node (e.g. "remove evidence" of the selected node in the GUI):
+	 * once the virtual node is created, the likelihood is no longer stored in the node itself
+	 * ({@link TreeVariable#resetLikelihood()} is called on it), so
+	 * {@link TreeVariable#resetEvidence()} alone does not retract it (issue #142).<br/>
+	 * The clique potentials are not recomputed: call {@link #propagate()} (with
+	 * {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER}, which resets the potentials before propagating)
+	 * or {@link #reset()} afterwards.
+	 * @param node : the node whose likelihood evidence is retracted, or a virtual node.
+	 * @return the number of virtual nodes removed.
+	 * @see #clearVirtualNodes()
+	 */
+	public int removeVirtualNodes(INode node) {
+		if (node == null) {
+			return 0;
+		}
+		List<INode> toRemove = new ArrayList<INode>();
+		for (INode virtualNode : getVirtualNodesToCliquesAndSeparatorsMap()
+				.keySet()) {
+			if (virtualNode == node) {
+				toRemove.add(virtualNode);
+				continue;
+			}
+			List<INode> parents = virtualNode.getParentNodes();
+			if (parents != null && !parents.isEmpty()
+					&& parents.get(0) == node) {
+				toRemove.add(virtualNode);
+			}
+		}
+		for (INode virtualNode : toRemove) {
+			removeVirtualNodeFromNetwork(virtualNode);
+			getVirtualNodesToCliquesAndSeparatorsMap().remove(virtualNode);
+		}
+		return toRemove.size();
+	}
 
-						// remove the clique containing the virtual node
-						List<Clique> cliques = this.getNet().getJunctionTree()
-								.getCliques();
+	/**
+	 * Removes a virtual node created by {@link #addVirtualNode(Graph, List)}, and its clique and
+	 * separator, from {@link #getNet()} and its junction tree. It does not unregister it from
+	 * {@link #getVirtualNodesToCliquesAndSeparatorsMap()}.
+	 * @param virtualNode : a key of {@link #getVirtualNodesToCliquesAndSeparatorsMap()}
+	 */
+	protected void removeVirtualNodeFromNetwork(INode virtualNode) {
+
+		// remove the node but does not update cliques
+		getNet().removeNode((Node) virtualNode, false);
+
+		// remove clique/separator from junction tree
+		if (this.getNet().getJunctionTree() != null) {
+			// store the separators to be deleted, and delete them later
+			List<Separator> separatorsToRemove = new ArrayList<Separator>(
+					getVirtualNodesToCliquesAndSeparatorsMap().size() / 2);
+			for (IRandomVariable cliqueOrSep : getVirtualNodesToCliquesAndSeparatorsMap()
+					.get(virtualNode)) {
+				if (cliqueOrSep instanceof Clique) {
+					// remove this clique from parent
+					Clique clique = (Clique) cliqueOrSep;
+					// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep);
+					// may have done this already, so check if there is a
+					// reference to parent
+					if (clique.getParent() != null) {
+						// do not use List#remove() because it uses equals
+						// internally
 						int indexToRemove = -1;
-						for (int i = 0; i < cliques.size(); i++) {
-							Clique cliqueToCompare = cliques.get(i);
-							// do this comparison instead of equals, which is a
-							// name comparison
-							if (cliqueToCompare
-									.getInternalIdentificator() == cliqueOrSep
-											.getInternalIdentificator()) {
+						List<Clique> childrenOfParent = clique.getParent()
+								.getChildren();
+						for (int i = 0; i < childrenOfParent.size(); i++) {
+							Clique child = childrenOfParent.get(i);
+							// use this comparison, because it's faster than
+							// equals()
+							if (child.getInternalIdentificator() == clique
+									.getInternalIdentificator()) {
 								indexToRemove = i;
 								break;
 							}
@@ -3212,26 +3326,45 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// remove the clique containing the virtual node, if
 						// found
 						if (indexToRemove >= 0) {
-							cliques.remove(indexToRemove);
+							childrenOfParent.remove(indexToRemove);
 						}
-					} else {
-						// keep track of separators, so that we can remove them
-						// later.
-						// don't remove now, because extensions of
-						// JunctionTree#removeSeparator may disconnect cliques
-						// by using comparisons with Object#equals, which is not
-						// always precise
-						separatorsToRemove.add((Separator) cliqueOrSep);
 					}
-				}
-				// remove the separators at once, after the cliques
-				for (Separator separator : separatorsToRemove) {
-					this.getNet().getJunctionTree().removeSeparator(separator);
+
+					// remove the clique containing the virtual node
+					List<Clique> cliques = this.getNet().getJunctionTree()
+							.getCliques();
+					int indexToRemove = -1;
+					for (int i = 0; i < cliques.size(); i++) {
+						Clique cliqueToCompare = cliques.get(i);
+						// do this comparison instead of equals, which is a
+						// name comparison
+						if (cliqueToCompare
+								.getInternalIdentificator() == cliqueOrSep
+										.getInternalIdentificator()) {
+							indexToRemove = i;
+							break;
+						}
+					}
+					// remove the clique containing the virtual node, if
+					// found
+					if (indexToRemove >= 0) {
+						cliques.remove(indexToRemove);
+					}
+				} else {
+					// keep track of separators, so that we can remove them
+					// later.
+					// don't remove now, because extensions of
+					// JunctionTree#removeSeparator may disconnect cliques
+					// by using comparisons with Object#equals, which is not
+					// always precise
+					separatorsToRemove.add((Separator) cliqueOrSep);
 				}
 			}
-
+			// remove the separators at once, after the cliques
+			for (Separator separator : separatorsToRemove) {
+				this.getNet().getJunctionTree().removeSeparator(separator);
+			}
 		}
-		getVirtualNodesToCliquesAndSeparatorsMap().clear();
 	}
 
 	/**
@@ -3410,11 +3543,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// multiply marginal (or conditional prob) before adding
 						// the finding (if we add finding, the marginals will
 						// have only 0s and 1s)
+						// P(not state k) is the sum of the other states' marginals
+						double sumOfOthers = 0;
 						for (int i = 0; i < clonedNode.getStatesSize(); i++) {
 							if (i != Math.abs(stateIndex + 1)) {
-								ret *= clonedNode.getMarginalAt(i);
+								sumOfOthers += clonedNode.getMarginalAt(i);
 							}
 						}
+						ret *= sumOfOthers;
 					}
 					// this is a finding for "not" this state (i.e. a finding
 					// setting this state as 0%)
@@ -4378,6 +4514,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			super(originalNet.getName());
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
+			setWriteLogToDisk(originalNet.isWriteLogToDisk());
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {

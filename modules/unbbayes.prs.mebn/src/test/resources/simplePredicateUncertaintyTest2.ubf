@@ -1,0 +1,128 @@
+% UBF file header
+Version=0.04
+PrOwl="simplePredicateUncertaintyTest2.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=4
+NextResident=6
+NextInput=2
+NextContext=3
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=DMFrag3
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=Trigger
+Type=DomainResidentNode
+Position=119.0,223.0
+Size=102,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=131.0,122.0
+Size=100,60
+Color=-2302756
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=69.0,38.0
+Size=105,60
+Color=-5178237
+
+Node=y
+Type=OrdinalVar
+Position=171.0,33.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag2
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=RX3
+Type=DomainResidentNode
+Position=145.0,160.0
+Size=86,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=RX4
+Type=DomainResidentNode
+Position=145.0,291.0
+Size=86,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=84.0,71.0
+Size=100,60
+Color=-5178237
+
+Node=CX2
+Type=ContextNode
+Position=200.0,66.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=129.0,0.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=isOK
+Type=DomainResidentNode
+Position=62.0,133.0
+Size=108,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=isFine
+Type=DomainResidentNode
+Position=77.0,222.0
+Size=115,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=OX1
+Type=OrdinalVar
+Position=78.0,21.0
+Size=80,60
+Color=-5178237
+
+% Object Entity Instances

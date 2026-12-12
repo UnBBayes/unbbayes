@@ -1,0 +1,199 @@
+# Builds a release of the web editor (#973, docs/developer/web-release.md).
+#
+# A tag web-v<version> (or web-v<version>-rc<n>) builds, tests and smoke-tests the jar and the
+# Docker image, pushes the image to ghcr.io and makes a DRAFT GitHub release with the files.
+# Nothing is public until Rommel publishes the draft; pushing a web-v tag needs his go.
+#
+# Run by hand (workflow_dispatch) it is a dry run: the same build and checks, with the files kept
+# as workflow artifacts, and no image push and no release.
+name: Web release
+
+on:
+  push:
+    tags:
+      - 'web-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # release only reviewed code: the tagged commit must be on main
+      - name: Tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main; tag a commit of main"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          # a release build restores no cache that other runs wrote
+          cache: ''
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: ''
+
+      # The tag must match web/server/pom.xml (WebVersionTest keeps package.json in step with it).
+      - name: Version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          pom=$(mvn -B -q -f web/server/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "$REF_TYPE" = tag ]; then
+            tag="${REF_NAME#web-v}"
+            if [ "$tag" != "$pom" ]; then
+              echo "::error::tag $REF_NAME but web/server/pom.xml is $pom"
+              exit 1
+            fi
+          fi
+          echo "version=$pom" >> "$GITHUB_OUTPUT"
+          echo "Version $pom"
+
+      - name: Install the core
+        run: mvn -B -q -DskipTests install
+
+      # the server also depends on the MCP module's artifact (#851), which needs the core installed
+      - name: Install the MCP module
+        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+
+      # the server's tests (the PostgreSQL ones use Docker, which the runner has) and the client's
+      # Vitest run, then the jar with the editor inside
+      - name: Build and test the jar
+        run: mvn -B -Pclient verify -f web/server/pom.xml
+
+      - name: Browser tests
+        if: hashFiles('web/client/playwright.config.ts') != ''
+        working-directory: web/client
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e -- --trace off
+
+      - name: Smoke-test the jar
+        run: |
+          jar=$(ls web/server/target/unbbayes-web-server-*.jar)
+          java -jar "$jar" > "$RUNNER_TEMP/jar.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/jar.pid"
+          tools/release/web/smoke-test.sh http://127.0.0.1:8080
+          kill "$(cat "$RUNNER_TEMP/jar.pid")"
+
+      - name: Build and smoke-test the image with compose
+        working-directory: web
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker compose up -d --build
+          ../tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker compose logs; exit 1; }
+          docker compose down -v
+          docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          docker save "ghcr.io/unbbayes/unbbayes-web:$VERSION" | gzip > "$RUNNER_TEMP/image.tar.gz"
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist "$RUNNER_TEMP/compose/unbbayes-web-$VERSION"
+          cp web/server/target/unbbayes-web-server-*.jar "dist/unbbayes-web-$VERSION.jar"
+          # compose.yaml pinned to the released image instead of a local build
+          python3 - "$VERSION" "$RUNNER_TEMP/compose/unbbayes-web-$VERSION/compose.yaml" <<'PY'
+          import re, sys
+          version, out = sys.argv[1], sys.argv[2]
+          text = open("web/compose.yaml").read()
+          pinned = re.sub(r"    build:\n(      .*\n)+", f"    image: ghcr.io/unbbayes/unbbayes-web:{version}\n", text, count=1)
+          assert "image: ghcr.io/unbbayes/unbbayes-web:" in pinned, "compose.yaml has no build: section to replace"
+          pinned = pinned.replace("cd web && docker compose up --build", "docker compose up")
+          open(out, "w").write(pinned)
+          PY
+          cp tools/release/web/README.txt "$RUNNER_TEMP/compose/unbbayes-web-$VERSION/README.txt"
+          (cd "$RUNNER_TEMP/compose" && zip -qr "$GITHUB_WORKSPACE/dist/unbbayes-web-$VERSION-compose.zip" "unbbayes-web-$VERSION")
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # the release notes: this version's section of web/CHANGELOG.md, else "Unreleased"
+          python3 - "$VERSION" > dist-notes.md <<'PY'
+          import re, sys
+          version = sys.argv[1].replace("-SNAPSHOT", "")
+          text = open("web/CHANGELOG.md").read()
+          sections = re.split(r"(?m)^## ", text)[1:]
+          # the whole heading word, so 1.0.0 never picks a 1.0.0-rc1 section
+          def heading(s, name):
+              return re.match(re.escape(name) + r"(\s|$)", s) is not None
+          pick = next((s for s in sections if heading(s, version)), None) or next(s for s in sections if heading(s, "Unreleased"))
+          print(pick.split("\n", 1)[1].strip())
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-release-${{ steps.version.outputs.version }}
+          path: |
+            dist
+            dist-notes.md
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-image-${{ steps.version.outputs.version }}
+          path: ${{ runner.temp }}/image.tar.gz
+          retention-days: 3
+
+  publish:
+    # only for a pushed web-v tag; a manual run stops after build, even on a tag ref
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'web-v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-release-${{ needs.build.outputs.version }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-image-${{ needs.build.outputs.version }}
+
+      - name: Push the image to ghcr.io
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          gunzip -c image.tar.gz | docker load
+          docker push "ghcr.io/unbbayes/unbbayes-web:$VERSION"
+
+      - name: Draft release
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=false
+          case "$VERSION" in *-rc*) prerelease=true ;; esac
+          gh release create "$TAG" dist/* --repo "$REPO" --draft --prerelease="$prerelease" \
+            --title "UnBBayes Web $VERSION" --notes-file dist-notes.md

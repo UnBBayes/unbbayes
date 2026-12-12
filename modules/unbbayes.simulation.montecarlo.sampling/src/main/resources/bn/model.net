@@ -1,0 +1,8 @@
+net
+{
+     node_size = (0 0);
+     name = "Template BN";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+

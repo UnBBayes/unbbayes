@@ -1,0 +1,37 @@
+net
+{
+     node_size = (0 0);
+     name = "AutomaticallyCreatedNet_1744658644858";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node GISReport__Rpt1
+{
+     label = "GISReport(Rpt1)";
+     position = (50 170);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OffRoad" "Road" "VeryRough" "absurd");
+}
+
+node TerrainType__Rgn1
+{
+     label = "TerrainType(Rgn1)";
+     position = (50 20);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OffRoad" "Road" "VeryRough" "absurd");
+}
+
+potential (GISReport__Rpt1 | TerrainType__Rgn1)
+{
+ data = (( 0.85 0.05 0.1 0.0 )
+( 0.1 0.85 0.05 0.0 )
+( 0.1 0.05 0.85 0.0 )
+( 0.1 0.05 0.85 0.0 ));
+}
+
+potential (TerrainType__Rgn1)
+{
+ data = ( 0.3 0.5 0.2 0.0 );
+}
+

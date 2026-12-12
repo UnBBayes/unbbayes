@@ -10,14 +10,18 @@ montar uma rede como essa do zero.
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes de menus e botões abaixo são os da
 interface em português; entre parênteses, os da interface em inglês.
 
-!!! note "Capturas de tela pendentes (novo visual)"
-    O visual do editor está sendo renovado em pull requests abertos. Esta página descreve o editor do
-    `main`; as capturas de tela serão adicionadas quando o novo visual for integrado. As probabilidades
-    abaixo não dependem do visual: foram calculadas pelo próprio UnBBayes (veja a
-    [última seção](#confira-pela-linha-de-comando)).
+As capturas de tela seguem o visual claro ou escuro deste site; troque no botão no topo da página. O
+UnBBayes também tem os dois temas: os botões de sol (**Tema claro**) e de lua (**Tema escuro**) da barra de
+ferramentas.
 
-<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
-     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+<!-- tutorial-test: unbbayes.docs.FirstNetworkPageTest -->
+<!-- The test reads the tables of sections 3 and 4 and the command-line output from this page and from
+     docs/get-started/first-network.md, and checks every number against UnBBayes (#152, #410). -->
+
+!!! success "Verificado por um teste"
+    Cada probabilidade desta página é recalculada a partir de `examples/bn/net/asia.net` a cada build por
+    [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java): os números que
+    você vê são os que o UnBBayes calcula.
 
 ## A história
 
@@ -48,10 +52,13 @@ Um arco (seta) vai de cada pai ao seu filho: `A → T`, `S → L`, `S → B`, `T
 1. Escolha **Arquivo > Abrir...** (*File > Open...*).
 2. Vá à pasta `examples/bn/net/` da pasta do UnBBayes e abra `asia.net`.
 
-Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes.jar -gui -n examples/bn/net/asia.net`.
 
 A mesma rede está em [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte, e no
 formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
+
+![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/light/01-open.png#only-light)
+![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/dark/01-open.png#only-dark)
 
 Abre-se uma janela **Chest-clinic [asia.net]** no *modo de edição*: os nós aparecem como elipses com seus
 nomes, e os arcos como setas.
@@ -61,6 +68,9 @@ nomes, e os arcos como setas.
 Clique num nó para selecioná-lo. O nome e a descrição aparecem nos campos **Nome** e **Descrição**, e a
 *tabela de probabilidades condicionais* (TPC, ou CPT em inglês) aparece na aba **Tabela** acima do desenho.
 Se um nó não estiver visível (`X` e `D` ficam embaixo), role a área de desenho ou maximize a janela.
+
+![O nó D selecionado: nome e descrição no topo e sua tabela de probabilidades, com uma coluna para cada combinação de B e E](../assets/tutorials/first-network-pt/light/02-table.png#only-light)
+![O nó D selecionado: nome e descrição no topo e sua tabela de probabilidades, com uma coluna para cada combinação de B e E](../assets/tutorials/first-network-pt/dark/02-table.png#only-dark)
 
 - Um nó sem pais tem uma única linha: suas probabilidades *a priori*. `A` (visitou a Ásia?) é `yes` com
   probabilidade 0,01; `S` (fumante?) é `yes` com 0,5.
@@ -96,9 +106,13 @@ Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) d
 (passe o mouse sobre os botões para ver seus nomes). O UnBBayes monta uma *árvore de junção*, a estrutura que
 usa para calcular as probabilidades, e passa ao *modo compilado*:
 
-- à esquerda, a *árvore de evidências* lista cada nó pelo nome (`X`, `B`, ...), já expandido, com a
-  probabilidade de cada estado em porcentagem (`yes: 11.03`);
-- à direita, a rede, com cada nó desenhado como uma caixa com seus estados e probabilidades.
+- à esquerda, a *árvore de evidências* lista cada nó pelo nome (`X`, `B`, ...) com a probabilidade de
+  cada estado em porcentagem e uma barra (`yes 11,03%`);
+- à direita, a rede, com cada nó desenhado como uma caixa com seus estados, probabilidades e barras.
+
+![Modo compilado: a árvore de evidências à esquerda e a rede à direita, cada nó com as probabilidades de yes e no](../assets/tutorials/first-network-pt/light/03-compiled.png#only-light)
+![Modo compilado: a árvore de evidências à esquerda e a rede à direita, cada nó com as probabilidades de yes e no](../assets/tutorials/first-network-pt/dark/03-compiled.png#only-dark)
+
 
 Antes de qualquer evidência, estas são as probabilidades a priori de `yes`:
 
@@ -119,8 +133,8 @@ Para voltar a editar a rede, clique em **Retornar ao modo de edição** (*Return
 
 O raio X do paciente deu positivo.
 
-1. Na árvore de evidências, sob **X**, dê um duplo clique no estado **yes**. Ele passa a `yes: 100` e o nó
-   `X` fica cinza no desenho: tem uma evidência (um *achado*, *finding*). Os outros nós ainda não mudam.
+1. Na árvore de evidências, sob **X**, dê um duplo clique no estado **yes**. Ele passa a `yes 100%`, e `X` ganha
+   uma marca de verificação e uma borda verde: tem uma evidência (um *achado*, *finding*). Os outros nós ainda não mudam.
 2. Clique em **Propagar as evidências** (*Propagate evidence*), ou tecle Ctrl + P.
 
 Todas as probabilidades são atualizadas dada a evidência: são as probabilidades *a posteriori*.
@@ -134,6 +148,9 @@ Todas as probabilidades são atualizadas dada a evidência: são as probabilidad
 | S Fumante? | 50,00 % | 68,78 % |
 | D Dispneia? | 43,60 % | 64,08 % |
 | A Visitou a Ásia? | 1,00 % | 1,32 % |
+
+![Depois de X = yes e Propagar as evidências: T fica em 9,24%, L em 48,87% e B em 50,63%](../assets/tutorials/first-network-pt/light/04-xray.png#only-light)
+![Depois de X = yes e Propagar as evidências: T fica em 9,24%, L em 48,87% e B em 50,63%](../assets/tutorials/first-network-pt/dark/04-xray.png#only-dark)
 
 O raio X positivo torna o câncer de pulmão cerca de nove vezes mais provável e também aumenta a
 tuberculose. A bronquite muda menos: o raio X não depende dela, só do fumo, que o raio X torna mais
@@ -154,15 +171,13 @@ A viagem à Ásia torna a tuberculose muito mais provável e o câncer de pulmã
 tenha sido dito sobre o fumo: a tuberculose agora *explica* o raio X (em inglês, *explaining away*). Esse
 raciocínio nos dois sentidos, das causas aos efeitos e de volta, é o que uma rede bayesiana faz.
 
-Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*, Ctrl + R), que remove todas as
-evidências. Para remover a evidência de um só nó, clique no nome dele na árvore de evidências e depois no
-*segundo* botão chamado **Reiniciar as crenças**, o que mostra Ctrl + Shift + R na dica; as probabilidades
-são atualizadas na hora. (No `main` os dois botões têm o mesmo nome, ver
-[#159](https://github.com/UnBBayes/unbbayes/issues/159).)
+![Com X, D e A iguais a yes: T sobe para 39,17% e L cai para 44,43%](../assets/tutorials/first-network-pt/light/05-explaining-away.png#only-light)
+![Com X, D e A iguais a yes: T sobe para 39,17% e L cai para 44,43%](../assets/tutorials/first-network-pt/dark/05-explaining-away.png#only-dark)
 
-!!! note "Números no editor"
-    A árvore de evidências mostra as porcentagens com ponto decimal (por exemplo `9.24`), em qualquer
-    idioma.
+Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*, Ctrl + R), que remove todas as
+evidências. Para remover a evidência de um só nó, clique no nome dele na árvore de evidências e depois em
+**Remove evidência do nó selecionado** (*Remove evidence of selected node*, Ctrl + Shift + R); as
+probabilidades são atualizadas na hora.
 
 ## 5. Monte a rede você mesmo
 
@@ -199,18 +214,18 @@ X: yes
 Depois execute, na pasta do UnBBayes (veja as [opções de linha de comando](instalar.md#opções-de-linha-de-comando)):
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -q B
+java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -q B
 ```
 
 ```text
-T=0.092410885,0.9075891
-L=0.48871133,0.51128864
-B=0.50632614,0.4936738
+T=0.092410885,0.9075892
+L=0.48871142,0.51128864
+B=0.5063262,0.49367386
 ```
 
 Cada linha dá as probabilidades dos estados `yes` e `no`: P(T = yes | X = yes) = 0,0924,
 P(L = yes | X = yes) = 0,4887, P(B = yes | X = yes) = 0,5063, os números do passo 4. Essa saída foi gerada
-pela versão 4.22.18 e pelo `main` atual.
+pelo código atual, conferido a cada compilação, e a 4.22.18 (2020) dá os mesmos números.
 
 ## Próximos passos
 

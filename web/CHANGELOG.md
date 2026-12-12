@@ -1,0 +1,59 @@
+# Web editor changes
+
+What changed for people using the web editor (`web/`), one row per issue of
+https://github.com/UnBBayes/unbbayes. The columns follow RELEASE.txt. The PR that closes an issue
+adds its row under "Unreleased". A release puts its version and date on that heading (see
+[docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
+CI or docs are not listed.
+
+## Unreleased (Web 1.0)
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 747, 755 | The service: networks are edited through a REST API and live over a WebSocket, so every open editor sees each change. |
+| 825 | Runs on your own computer with `docker compose up` (with PostgreSQL), or as one jar. |
+| 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
+| 782, 795 | The editor in the browser: the network canvas with belief bars, opened at `/?network=<id>`. |
+| 798, 900 | Evidence: click a state to observe it, Alt-click to rule it out; the evidence panel lists every node's beliefs and P(evidence). |
+| 797, 901 | The node inspector: name, description, states (add, remove, reorder) and the probability table in the desktop's orientation, with Uniform, Normalize and Zeros → uniform. |
+| 800 | Import .net, .dne and XMLBIF files; export .net and XMLBIF. |
+| 897, 898, 899 | The desktop's look: its palette in light and dark themes, an app shell with a tool rail and status bar, and node cards like the desktop's. |
+| 902 | Undo and redo of every edit (⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y). |
+| 790, 903 | Auto layout in one click (L). |
+| 904 | A home page: new network, open a file, examples, and the networks on this server. |
+| 905 | Command palette (⌘K / Ctrl+K) to find nodes and run commands, the desktop's shortcuts, and a shortcuts list (?). |
+| 906 | Soft (likelihood) evidence from a dialog. |
+| 907 | Analysis panel: evidence impact, d-separation and a network check. |
+| 908 | Influence diagrams: decision and utility nodes, and the expected utility of each decision. |
+| 909 | Copy, cut and paste nodes, and export the network as an SVG or PNG image. |
+| 958 | Print the network and the probability tables. |
+| 960 | Large networks (hundreds of nodes) open fast and stay connected. |
+| 961 | Import and export more file formats: .net.gz, XMLBIF and .dne. |
+| 962 | Save and load evidence as a file, and run a CSV of scenarios with each row's results downloadable as CSV. |
+| 963 | The evidence panel can list nodes in graph order, alphabetically, evidence first, or in the file's order. |
+| 964 | Align and distribute selected nodes, give nodes colours, and set node width. |
+| 965 | The compilation log and the junction tree view. |
+| 966 | Conditional likelihood evidence (a finding that depends on another node's state). |
+| 967 | Inference options. |
+| 968 | Evaluation of a network against data: PCC, mutual information and cost. |
+| 969 | Node folders (the desktop's hierarchy) to group nodes. |
+| 970 | Explanation nodes and explanation phrases. |
+| 990 | The editor shows the web and core versions. |
+| 1260 | Opening a start-page example again reopens its copy nobody has edited, instead of adding another network to the list. |
+| 1261, 1283 | Delete a network from the start page. Only the browser that made it can delete it, a deleted network can be restored for a while, and an example's unedited copy, which other people may have open, can't be deleted. |
+| 1262 | Rename a network in place: click its name in the top bar, or press F2. One rename is one undo step. |
+| 1263 | Safety limits for a server without logins: a cap on networks, rate limits on creating and deleting them, caps on file size, storage and compile cost, and a refusal to listen on a public address unless you say so. |
+| 1264 | Every icon button has a tooltip, on hover and on keyboard focus, with its shortcut where it has one. |
+| 952, 1269 | The UnBBayes mark, the site's, in the top bar, on the start page and as the browser tab's icon, sharp at any size and in both themes. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1332 | **Security.** The public server listed every network, so anyone could find and open anyone's model. A server can now list only the gallery (example copies nobody edited) or nothing: set `unbbayes.web.list-networks` (`UNBBAYES_WEB_LIST_NETWORKS`) to `gallery` on a hosted server. Your own computer keeps the full list (`all`). The start page lists the networks your browser opened. A network still opens by its link. |
+| 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
+| 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
+| 1256 | Once a network is open you can get back to the start page (the logo and name), and the File menu has New network and Open a file. |
+| 1257 | A network opens with its cards apart: positions saved by the desktop are spread, in the view only, so the larger cards no longer stack (Sprinkler showed four cards on top of each other). Nothing is saved until you move a node. The Sprinkler example's "Springler" node is now "Sprinkler", and the example has a title. |

@@ -1,0 +1,76 @@
+<assembly>
+  <id>dist</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <fileSets>
+  	<fileSet>
+      <directory>plugins/unbbayes.prs.prm.ru/icons</directory>
+      <outputDirectory>icons</outputDirectory>
+      <includes>
+        <include>**/*</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>plugins/unbbayes.prs.prm.ru/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>plugin.xml</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>plugins/unbbayes.prs.prm.ru/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>README.txt</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>target/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>${project.artifactId}-${project.version}.jar</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>examples/</directory>
+      <outputDirectory>examples</outputDirectory>
+      <includes>
+        <include>**/*</include>
+      </includes>
+      <excludes>
+        <!-- Derby lock files left by a run -->
+        <exclude>**/*.lck</exclude>
+      </excludes>
+    </fileSet>
+    <!-- jgraphx is a system-scoped dependency, which dependency sets do not copy -->
+    <fileSet>
+      <directory>lib/jgraphx/</directory>
+      <outputDirectory>lib</outputDirectory>
+      <includes>
+        <include>jgraphx.jar</include>
+      </includes>
+    </fileSet>
+  </fileSets>
+  <!-- The libraries this plug-in needs and the core download does not have (#432). Each jar is also a
+       <library> in plugin.xml. The core and everything it brings are already in UnBBayes' lib folder. -->
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>lib</outputDirectory>
+      <unpack>false</unpack>
+      <scope>runtime</scope>
+      <useProjectArtifact>false</useProjectArtifact>
+      <useTransitiveFiltering>true</useTransitiveFiltering>
+      <excludes>
+        <exclude>br.unb.cic:unbbayes</exclude>
+        <exclude>log4j:log4j</exclude>
+        <exclude>junit:junit</exclude>
+        <!-- the core download has commons-logging 1.1.1 -->
+        <exclude>commons-logging:commons-logging</exclude>
+        <exclude>commons-logging:commons-logging-api</exclude>
+      </excludes>
+    </dependencySet>
+  </dependencySets>
+</assembly>
+

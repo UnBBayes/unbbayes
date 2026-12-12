@@ -1,0 +1,3 @@
+# Written when tests open the example through Protégé (#606; the Protégé module has the same, #635)
+felix-cache/
+examples/catalog-v001.xml

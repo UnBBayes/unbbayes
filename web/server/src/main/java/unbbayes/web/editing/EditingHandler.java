@@ -1,0 +1,390 @@
+package unbbayes.web.editing;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import jakarta.annotation.PreDestroy;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import unbbayes.web.limits.ClientAddress;
+import unbbayes.web.limits.Limits;
+import unbbayes.web.limits.RateLimiter;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpRecord;
+import unbbayes.web.network.OpResult;
+
+/**
+ * The editing protocol over WebSocket (design: docs/design/web-platform.md, "How an edit flows";
+ * issue #755). One connection edits one network: {@code /ws/networks/{id}?since=v&author=a}.
+ * <p>
+ * Server to client, all JSON with a {@code type}:
+ * <ul>
+ * <li>{@code state}: the network's whole state at {@code version} (see
+ * {@code NetworkService.state}), sent on connect when {@code since} is 0 or missing.</li>
+ * <li>{@code op}: an accepted op, {@code {version, author, clientOpId, action, args}}. Sent for
+ * the ops after {@code since} on connect when {@code since} is above 0, then for every op another client (or REST, or MCP)
+ * gets accepted, each once and in version order: the replay and the join run on the network's
+ * executor, between two ops.</li>
+ * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
+ * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
+ * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
+ * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
+ * computed for, sent on connect and, debounced, after edits; or {@code error} when the network
+ * cannot be queried (e.g. it has no nodes yet).</li>
+ * <li>{@code error}: a message this handler could not read.</li>
+ * </ul>
+ * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}.
+ * <p>
+ * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
+ * stops reading never holds up the network's executor. The queue is bounded; a client too slow
+ * to drain it is disconnected and catches up by reconnecting with its last version.
+ */
+@Component
+public class EditingHandler extends TextWebSocketHandler {
+
+	/** Close code for an unknown network. */
+	public static final int UNKNOWN_NETWORK = 4404;
+	/** Close code when the network is busy or closing: reconnect in a moment. */
+	public static final int TRY_AGAIN_LATER = 1013;
+	/** Close code for a malformed connection URI. */
+	public static final int BAD_REQUEST = 4400;
+	/** Close code when the network was deleted while open (#1261): do not reconnect. */
+	public static final int DELETED = 4410;
+
+	private static final String OUT = "out";
+	private static final String NETWORK = "network";
+	private static final String AUTHOR = "author";
+	private static final String PENDING = "pending";
+	private static final String CLIENT = "client";
+
+	private final NetworkService service;
+	private final long debounceMillis;
+	private final int sendTimeLimitMillis;
+	private final int bufferSizeLimit;
+	private final Limits limits;
+	/** Edits per client (#1263): a token bucket per address. */
+	private final RateLimiter edits;
+	/** Open connections per client (#1263). */
+	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
+	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
+	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
+	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "beliefs-debounce");
+		thread.setDaemon(true);
+		return thread;
+	});
+
+	/**
+	 * @param service             where ops run
+	 * @param debounceMillis      how long after an edit the beliefs are recomputed; edits in
+	 *                            that window share one computation
+	 * @param sendTimeLimitMillis how long a send to one client may take before it is disconnected
+	 * @param bufferSizeLimit     how many bytes may wait for one client before it is disconnected
+	 */
+	public EditingHandler(NetworkService service,
+			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
+			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
+			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits) {
+		this.limits = limits;
+		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
+		this.service = service;
+		this.debounceMillis = debounceMillis;
+		this.sendTimeLimitMillis = sendTimeLimitMillis;
+		this.bufferSizeLimit = bufferSizeLimit;
+		service.addListener(this::accepted);
+		service.addDeleteListener(this::deleted);
+	}
+
+	/**
+	 * A network was deleted (#1261): every editor that has it open is closed with {@link #DELETED},
+	 * so it shows "This network was deleted" instead of reconnecting.
+	 */
+	private void deleted(String networkId) {
+		Set<Outbox> room = rooms.remove(networkId);
+		beliefsPending.remove(networkId);
+		if (room == null) {
+			return;
+		}
+		for (Outbox out : room) {
+			try {
+				out.session().close(new CloseStatus(DELETED, "this network was deleted"));
+			} catch (IOException | RuntimeException e) {
+				// already closing: nothing more to tell it
+			}
+		}
+	}
+
+	@PreDestroy
+	public void shutdown() {
+		scheduler.shutdownNow();
+	}
+
+	// ------------------------------------------------------------------------------------
+	// connections
+
+	@Override
+	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+		// at most so many open connections per client (#1263); counted until the connection closes
+		String client = clientOf(session);
+		session.getAttributes().put(CLIENT, client);
+		int open = connections.computeIfAbsent(client, c -> new AtomicInteger()).incrementAndGet();
+		if (open > limits.connectionsPerClient()) {
+			session.close(CloseStatus.POLICY_VIOLATION.withReason("too many connections from this address (the limit is "
+					+ limits.connectionsPerClient() + ")"));
+			return;
+		}
+		URI uri = session.getUri();
+		String networkId = uri == null ? null : lastSegment(uri.getPath());
+		if (!service.exists(networkId)) {
+			// a deleted network says so (#1283), so the editor offers Restore instead of "not found"
+			session.close(service.isDeleted(networkId) ? new CloseStatus(DELETED, "this network was deleted")
+					: new CloseStatus(UNKNOWN_NETWORK, "no such network"));
+			return;
+		}
+		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
+		long since;
+		try {
+			String given = query.getFirst("since");
+			since = given == null ? 0 : Long.parseLong(given);
+		} catch (NumberFormatException e) {
+			session.close(new CloseStatus(BAD_REQUEST, "since must be a version number"));
+			return;
+		}
+		String author = query.getFirst(AUTHOR);
+		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit);
+		session.getAttributes().put(OUT, out);
+		session.getAttributes().put(NETWORK, networkId);
+		session.getAttributes().put(AUTHOR, author == null || author.isBlank() ? NetworkService.ANONYMOUS : author);
+		session.getAttributes().put(PENDING, ConcurrentHashMap.newKeySet());
+
+		long current = service.version(networkId);
+		if (since < 0 || since > current) {
+			session.close(new CloseStatus(BAD_REQUEST, "since must be between 0 and " + current));
+			return;
+		}
+		// replay and join on the network's executor, between two ops: no op is missed or sent twice
+		long from = since;
+		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
+			if (from == 0) {
+				// a client starting from scratch gets the state, not every op since the start
+				// it may be bigger than the outbound limit on its own, so it is not counted
+				out.send(state.get().put("type", "state").toString(), true);
+			} else {
+				for (OpRecord record : service.opsAfter(networkId, from)) {
+					if (record.version() > version) {
+						break;
+					}
+					send(out, opMessage(record));
+				}
+			}
+			rooms.compute(networkId, (id, room) -> {
+				Set<Outbox> ret = room == null ? ConcurrentHashMap.newKeySet() : room;
+				ret.add(out);
+				return ret;
+			});
+			send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
+		}).get(30, TimeUnit.SECONDS);
+		if (!joined.isAccepted()) {
+			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
+			return;
+		}
+		sendBeliefs(networkId, out);
+	}
+
+	@Override
+	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+		Object client = session.getAttributes().get(CLIENT);
+		if (client != null) {
+			connections.computeIfPresent((String) client, (c, n) -> n.decrementAndGet() <= 0 ? null : n);
+		}
+		Outbox out = (Outbox) session.getAttributes().get(OUT);
+		Object networkId = session.getAttributes().get(NETWORK);
+		if (out != null) {
+			out.dispose();
+		}
+		if (out != null && networkId != null) {
+			rooms.computeIfPresent((String) networkId, (id, room) -> {
+				room.remove(out);
+				return room.isEmpty() ? null : room;
+			});
+		}
+	}
+
+	@Override
+	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		Outbox out = (Outbox) session.getAttributes().get(OUT);
+		if (out == null) {
+			return;
+		}
+		JSONObject json;
+		try {
+			json = new JSONObject(message.getPayload());
+		} catch (JSONException e) {
+			send(out, error("invalid_message", "the message is not a JSON object"));
+			return;
+		}
+		if (!"op".equals(json.optString("type"))) {
+			send(out, error("invalid_message", "unknown message type: " + json.optString("type", null)));
+			return;
+		}
+		String networkId = (String) session.getAttributes().get(NETWORK);
+		String author = (String) session.getAttributes().get(AUTHOR);
+		// at most so many edits per second per client (#1263): answer busy, with when to retry
+		long wait = edits.tryAcquire((String) session.getAttributes().get(CLIENT));
+		if (wait > 0) {
+			String id = json.optString("clientOpId", null);
+			send(out, new JSONObject().put("type", "busy").put("status", "busy").put("clientOpId",
+					id == null ? JSONObject.NULL : id).put("retryAfterMs", wait).put("error", new JSONObject()
+							.put("code", NetworkService.RATE_LIMITED)
+							.put("message", "too many edits from this address (the limit is " + limits.editsPerSecond()
+									+ " a second)")
+							.put("hint", "Send the op again in " + wait + " ms.")));
+			return;
+		}
+		@SuppressWarnings("unchecked")
+		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
+		String clientOpId = json.optString("clientOpId", null);
+		if (json.has("args") && !json.isNull("args") && json.optJSONObject("args") == null) {
+			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
+					clientOpId == null ? JSONObject.NULL : clientOpId).put("error", new JSONObject()
+							.put("code", NetworkService.INVALID_OP).put("message", "args must be a JSON object")
+							.put("hint", JSONObject.NULL)));
+			return;
+		}
+		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
+				json.optJSONObject("args"));
+		if (clientOpId != null) {
+			pending.add(clientOpId);
+		}
+		service.submit(networkId, op).whenComplete((result, failure) -> {
+			if (clientOpId != null) {
+				pending.remove(clientOpId);
+			}
+			if (result != null) {
+				JSONObject reply = result.toJSON();
+				reply.put("type", result.status().name().toLowerCase());
+				send(out, reply);
+			}
+		});
+	}
+
+	// ------------------------------------------------------------------------------------
+	// broadcast and beliefs
+
+	/** Called on the network's executor after each accepted op, in version order. */
+	private void accepted(OpRecord record) {
+		Set<Outbox> room = rooms.get(record.networkId());
+		if (room == null || room.isEmpty()) {
+			return;
+		}
+		JSONObject message = opMessage(record);
+		for (Outbox out : room) {
+			if (!isSender(out, record)) {
+				send(out, message);
+			}
+		}
+		scheduleBeliefs(record.networkId());
+	}
+
+	/** True if {@code out} sent this op and is waiting for its answer, which tells it instead. */
+	private static boolean isSender(Outbox out, OpRecord record) {
+		Map<String, Object> attributes = out.session().getAttributes();
+		@SuppressWarnings("unchecked")
+		Set<String> pending = (Set<String>) attributes.get(PENDING);
+		return record.author().equals(attributes.get(AUTHOR)) && pending != null
+				&& pending.contains(record.clientOpId());
+	}
+
+	private void scheduleBeliefs(String networkId) {
+		AtomicBoolean pending = beliefsPending.computeIfAbsent(networkId, id -> new AtomicBoolean());
+		if (pending.compareAndSet(false, true)) {
+			scheduler.schedule(() -> {
+				pending.set(false);
+				sendBeliefs(networkId, null);
+			}, debounceMillis, TimeUnit.MILLISECONDS);
+		}
+	}
+
+	/** Queries every chance node on the network's executor and sends the beliefs to {@code only}, or to all. */
+	private void sendBeliefs(String networkId, Outbox only) {
+		service.submit(networkId, new Op(null, null, 0, "query", null)).thenAccept(result -> {
+			if (result.status() == OpResult.Status.BUSY) {
+				scheduleBeliefs(networkId); // try again once the queue drains
+				return;
+			}
+			JSONObject message = new JSONObject().put("type", "beliefs").put("networkId", networkId)
+					.put("version", result.version());
+			if (result.isAccepted()) {
+				JSONObject data = result.result().getJSONObject("data");
+				message.put("posteriors", data.get("posteriors"));
+				message.put("probabilityOfEvidence", data.opt("probabilityOfEvidence"));
+				message.put("evidence", data.opt("evidence"));
+				message.put("defaultTables", data.opt("defaultTables"));
+			} else {
+				message.put("error", new JSONObject().put("code", result.code()).put("message", result.message())
+						.put("hint", result.hint() == null ? JSONObject.NULL : result.hint()));
+			}
+			if (only != null) {
+				send(only, message);
+			} else {
+				Set<Outbox> room = rooms.get(networkId);
+				if (room != null) {
+					room.forEach(out -> send(out, message));
+				}
+			}
+		});
+	}
+
+	// ------------------------------------------------------------------------------------
+	// helpers
+
+	/** The client a connection belongs to, for the limits (#1263). */
+	private String clientOf(WebSocketSession session) {
+		java.net.InetSocketAddress remote = session.getRemoteAddress();
+		return ClientAddress.of(remote == null || remote.getAddress() == null ? null : remote.getAddress().getHostAddress(),
+				session.getHandshakeHeaders().getFirst("X-Forwarded-For"), limits.trustProxy());
+	}
+
+	private static JSONObject opMessage(OpRecord record) {
+		return new JSONObject().put("type", "op").put("networkId", record.networkId()).put("version", record.version())
+				.put("author", record.author()).put("clientOpId", record.clientOpId()).put("action", record.action())
+				.put("args", record.args() == null ? JSONObject.NULL : new JSONObject(record.args()));
+	}
+
+	private static JSONObject error(String code, String message) {
+		return new JSONObject().put("type", "error").put("code", code).put("message", message);
+	}
+
+	private static String lastSegment(String path) {
+		if (path == null) {
+			return null;
+		}
+		int slash = path.lastIndexOf('/');
+		String ret = slash < 0 ? path : path.substring(slash + 1);
+		return ret.isEmpty() ? null : ret;
+	}
+
+	/** Queues a message for a client; never blocks the calling thread. */
+	private static void send(Outbox out, JSONObject message) {
+		out.send(message.toString());
+	}
+}

@@ -1,0 +1,53 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.12
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+8	453		The plug-in ZIP named a jar the build does not make, so it did not load.
+9	585		Opening a PR-OWL 2 file failed: plugin.xml named jars the ZIP does not ship, Protégé's OSGi framework could not start on Java 21, and the original Protégé classes could replace the patched ones that resolve pr-owl.org.
+10	600		Queries in the MEBN window with the Protégé reasoners ignored the findings stored in the ontology (ObjectType(Obj1): 80 % instead of 96.84 %).
+11	685		The ZIP shipped two versions of activation (1.0.2 and 1.1) and of the OSGi core API (1.0.1 and 4.1.0) in lib/. It now ships activation 1.1 only, and the OSGi core API comes from the Felix framework jar alone.
+12	618		Opening a second PR-OWL 2 file in the same session showed the ontology of the first one; the loader reused the editor kit left open by the earlier load.
+
+
+UNBBAYES PR-OWL 2 PLUGIN - VERSION 1.2.7
+----------------------------
+
+FEATURE LIST		
+Number	Request ID	Summary
+					
+
+BUG LIST		
+Number	Request ID	Summary
+6			Fixed compatibility issue with UnBBayes-MEBN 1.16.13.
+7			Value of system property "org.protege.plugin.dir" is overwritten only if it was not set externally. 
+
+UNBBAYES PR-OWL 2 PLUGIN - VERSION 1.2.5
+----------------------------
+
+FEATURE LIST		
+Number	Request ID	Summary
+2	82		Included a panel to see and manage the ontology's import hierarchy.
+					
+
+BUG LIST		
+Number	Request ID	Summary
+5	182		Fixed compatibility issue with UnBBayes-MEBN 1.14.13.
+
+
+UNBBAYES PR-OWL 2 PLUGIN - VERSION 1.1.4
+----------------------------
+
+BUG LIST		
+Number	Request ID	Summary
+2	159		Fixed a bug that freezes the option panel when non-DL reasoner is chosen.
+3	160		Configured Felix to be able to load Protege 4.1 classes in Java 7.
+4	163		HermiT was not loading in Linux.
+
+UNBBAYES PR-OWL 2 PLUGIN - VERSION 1.1.1
+----------------------------
+This is the initial release of PR-OWL 2. The version number is 1.1.1 because
+it is based on version 0.1.1 of an alpha-version plug-in which added the protege
+ontology editor to UnBBayes. 
+It needs unbbayes.prs.mebn version 1.13.10 to run.

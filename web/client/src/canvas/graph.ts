@@ -1,0 +1,272 @@
+// The canvas's pure parts (issue #795): the network document as React Flow nodes and edges, the
+// local cycle check, and the ops a canvas gesture sends. No React here, so it is tested alone.
+
+import { MarkerType, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react';
+
+import type { BeliefsMessage, Edge, Finding, NetworkDoc } from '../protocol/types';
+import { toView, type Spread } from './spread';
+
+/** One state of a node as its belief bar shows it. */
+export interface Bar {
+  state: string;
+  /** Between 0 and 1; null when the service has not sent beliefs for this node. */
+  probability: number | null;
+  /** A decision's option (#908): its expected utility; the bar then shows its place between the worst and the best. */
+  utility?: number;
+  /** True for the decision's best option. */
+  best?: boolean;
+}
+
+/** One decision's expected utilities, as expected_utilities returns them (#908). */
+export interface DecisionUtilities {
+  options: string[];
+  expectedUtilities: number[];
+  best: string;
+}
+
+/** What a node on the canvas shows. */
+export type BeliefNodeData = {
+  name: string;
+  type: string;
+  bars: Bar[];
+  /** True while the bars are from an older version than the network shown. */
+  stale: boolean;
+  /** The finding on this node, if any. */
+  finding: Finding | null;
+  /** True on an explanation node (#970), drawn in the desktop's explanation colour. */
+  explanation?: boolean;
+  /** A picked colour as #rrggbb (#964), or null for the type's colour. */
+  color: string | null;
+  [key: string]: unknown;
+};
+
+export type BeliefFlowNode = FlowNode<BeliefNodeData, 'belief'>;
+
+/** An op as NetworkStore.edit takes it. */
+export interface CanvasOp {
+  action: string;
+  args: Record<string, unknown>;
+}
+
+/** The React Flow id of the arc from {@code from} to {@code to}. */
+export function edgeId(edge: Edge): string {
+  return `${edge.from}->${edge.to}`;
+}
+
+/**
+ * The network as React Flow nodes. Selection, and the position of a node being dragged, come
+ * from {@code previous} so that an update from the service does not drop them. {@code spread} scales
+ * the file's positions for the view only (#1257).
+ */
+export function toFlowNodes(
+  doc: NetworkDoc,
+  beliefs: BeliefsMessage | null,
+  stale: boolean,
+  previous: BeliefFlowNode[] = [],
+  utilities: ReadonlyMap<string, DecisionUtilities> | null = null,
+  spread: Spread | null = null,
+): BeliefFlowNode[] {
+  const before = new Map(previous.map((n) => [n.id, n]));
+  const posteriors = new Map((beliefs?.posteriors ?? []).map((p) => [p.node, p]));
+  return doc.nodes.map((node) => {
+    const posterior = posteriors.get(node.name);
+    const matches = posterior && posterior.states.length === node.states.length && posterior.states.every((s, i) => s === node.states[i]);
+    const bars =
+      node.type === 'utility' || node.type === 'continuous'
+        ? [] // its one state is a placeholder; the table holds the utilities (a continuous node has no states, #1207)
+        : node.type === 'decision'
+          ? decisionBars(node.states, utilities?.get(node.name))
+          : node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));
+    const old = before.get(node.name);
+    // a spread is the view's scaling of the file's positions (#1257); a node being dragged keeps its own
+    const position = old?.dragging ? old.position : spread ? toView(spread, { x: node.x, y: node.y }) : { x: node.x, y: node.y };
+    return {
+      id: node.name,
+      type: 'belief',
+      position,
+      selected: old?.selected ?? false,
+      dragging: old?.dragging,
+      data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null, color: node.color ?? null, ...(node.explanation ? { explanation: true } : {}) },
+    };
+  });
+}
+
+/**
+ * A decision's options with their expected utilities (#908): the bar goes from the worst option
+ * (empty) to the best (full), as the numbers can be any sign and size. No values while the
+ * utilities are not known or are for other options.
+ */
+export function decisionBars(options: string[], eu: DecisionUtilities | undefined): Bar[] {
+  const fits = !!eu && eu.options.length === options.length && eu.options.every((o, i) => o === options[i]);
+  if (!fits) {
+    return options.map((state) => ({ state, probability: null }));
+  }
+  const values = eu.expectedUtilities;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return options.map((state, i) => ({
+    state,
+    utility: values[i],
+    probability: high === low ? 1 : (values[i] - low) / (high - low),
+    best: state === eu.best,
+  }));
+}
+
+/** The expected_utilities result as decisions by name; null if it isn't one. */
+export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | null {
+  const decisions = (data as { decisions?: unknown } | null)?.decisions;
+  if (!Array.isArray(decisions)) {
+    return null;
+  }
+  const ret = new Map<string, DecisionUtilities>();
+  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown }[]) {
+    if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as number[], best: d.best });
+    }
+  }
+  return ret;
+}
+
+/** A utility as a card shows it: up to two decimals, no trailing zeros. */
+export function utilityText(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
+/** The network's arcs as React Flow edges, keeping which ones are selected. */
+export function toFlowEdges(doc: NetworkDoc, previous: FlowEdge[] = []): FlowEdge[] {
+  const selected = new Set(previous.filter((e) => e.selected).map((e) => e.id));
+  return doc.edges.map((edge) => {
+    const id = edgeId(edge);
+    // straight arcs with a closed head in the arc colour, as the desktop draws them (#899)
+    return {
+      id,
+      source: edge.from,
+      target: edge.to,
+      type: 'straight',
+      selected: selected.has(id),
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: 'var(--ub-arc)' },
+    };
+  });
+}
+
+/** True if an arc from {@code from} to {@code to} would close a directed cycle (or is a loop). */
+export function wouldCycle(doc: NetworkDoc, from: string, to: string): boolean {
+  if (from === to) {
+    return true;
+  }
+  // a cycle exists if `from` can already be reached from `to`
+  const children = new Map<string, string[]>();
+  for (const e of doc.edges) {
+    children.set(e.from, [...(children.get(e.from) ?? []), e.to]);
+  }
+  const seen = new Set<string>();
+  const queue = [to];
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    if (name === from) {
+      return true;
+    }
+    if (!seen.has(name)) {
+      seen.add(name);
+      queue.push(...(children.get(name) ?? []));
+    }
+  }
+  return false;
+}
+
+/** The first of base1, base2, ... that no node has. */
+export function freeName(doc: NetworkDoc, base: string): string {
+  const taken = new Set(doc.nodes.map((n) => n.name));
+  for (let i = 1; ; i++) {
+    if (!taken.has(`${base}${i}`)) {
+      return `${base}${i}`;
+    }
+  }
+}
+
+/** Sends {@code ops} as they are: nothing, one op, or one batch (one undo step, all or nothing). */
+export function asOne(ops: CanvasOp[], name?: string): CanvasOp | null {
+  if (ops.length === 0) {
+    return null;
+  }
+  if (ops.length === 1) {
+    return ops[0];
+  }
+  return { action: 'batch', args: { actions: ops, ...(name ? { name } : {}) } };
+}
+
+/**
+ * The ops that delete these nodes and arcs. Arcs that touch a deleted node go with it, so only
+ * the others are removed one by one.
+ */
+export function deleteOps(nodes: string[], edges: Edge[]): CanvasOp[] {
+  const gone = new Set(nodes);
+  const ops: CanvasOp[] = edges
+    .filter((e) => !gone.has(e.from) && !gone.has(e.to))
+    .map((e) => ({ action: 'remove_edge', args: { from: e.from, to: e.to } }));
+  return ops.concat(nodes.map((name) => ({ action: 'remove_node', args: { name } })));
+}
+
+/** The move_node ops for nodes dropped at new positions (rounded; unmoved nodes send nothing). */
+export function moveOps(doc: NetworkDoc, dropped: { id: string; position: { x: number; y: number } }[]): CanvasOp[] {
+  const ops: CanvasOp[] = [];
+  for (const d of dropped) {
+    const node = doc.nodes.find((n) => n.name === d.id);
+    const x = Math.round(d.position.x);
+    const y = Math.round(d.position.y);
+    if (node && (node.x !== x || node.y !== y)) {
+      ops.push({ action: 'move_node', args: { name: d.id, x, y } });
+    }
+  }
+  return ops;
+}
+
+/** How a state of a node shows its finding: observed, ruled out, or neither. */
+export type StateMark = 'observed' | 'ruledOut' | null;
+
+/** The mark of each state of a node with this finding; soft evidence marks no single state. */
+export function stateMarks(states: string[], finding: Finding | null): StateMark[] {
+  return states.map((state) => {
+    if (finding === state) {
+      return 'observed';
+    }
+    if (finding !== null && typeof finding === 'object' && 'not' in finding && finding.not === state) {
+      return 'ruledOut';
+    }
+    return null;
+  });
+}
+
+/** True if a node of this type can take a finding by clicking a state: chance and decision nodes. */
+export function takesEvidence(type: string): boolean {
+  return type === 'chance' || type === 'decision';
+}
+
+/**
+ * The op a click on a state sends: clear the node when that state is already observed, else
+ * observe it (which replaces any other finding on the node). With {@code ruleOut} (an Alt-click,
+ * #900) it rules the state out ({"not": state}) instead, or clears the node if that state is
+ * already ruled out. Null for an unknown node or state.
+ */
+export function evidenceOp(doc: NetworkDoc, node: string, state: string, ruleOut = false): CanvasOp | null {
+  const target = doc.nodes.find((n) => n.name === node);
+  if (!target || !takesEvidence(target.type) || !target.states.includes(state)) {
+    return null;
+  }
+  const finding = doc.evidence[node];
+  if (ruleOut) {
+    if (finding !== undefined && typeof finding === 'object' && 'not' in finding && finding.not === state) {
+      return { action: 'clear_evidence', args: { nodes: [node] } };
+    }
+    return { action: 'set_evidence', args: { evidence: { [node]: { not: state } } } };
+  }
+  if (finding === state) {
+    return { action: 'clear_evidence', args: { nodes: [node] } };
+  }
+  return { action: 'set_evidence', args: { evidence: { [node]: state } } };
+}
+
+/** The op that removes all evidence, or null when there is none. */
+export function clearAllOp(doc: NetworkDoc): CanvasOp | null {
+  return Object.keys(doc.evidence).length === 0 ? null : { action: 'clear_evidence', args: {} };
+}

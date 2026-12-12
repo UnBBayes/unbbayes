@@ -1,0 +1,20 @@
+UNBBAYES PLUGIN - NoisyMax VERSION 0.1.4
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+3	553		Noisy Average weights and the temporal factorization epsilon did not accept a decimal comma.
+4	554		The tab names, panel texts and distribution names were in English in every language; they follow the language now.
+
+
+UNBBAYES PLUGIN - NoisyMax VERSION 0.1.1
+----------------------------
+FEATURE LIST		
+Number	Request ID	Summary
+1		Now error margin for considering a CPT as noisy-max distribution can be configured from GUI.
+
+UNBBAYES PLUGIN - NoisyMax VERSION 0.0.1
+----------------------------
+1st release.
+

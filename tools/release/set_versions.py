@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Set the version of the core and of each plug-in everywhere it is written (#475).
+
+UnBBayes numbers each component ``major.features.bugs`` (see README.txt, "CREATING A
+RELEASE"). A version is written in several places, and a plug-in whose jar name in
+``plugin.xml`` does not match the jar the build makes fails to load (#453). This script
+reads a versions file and updates, for every artifact it lists:
+
+* the artifact's own ``<version>`` in its ``pom.xml``;
+* every ``<dependency>`` and ``<parent>`` on that artifact in any ``pom.xml``;
+* every ``<artifactId>-<old version>.jar`` path in a ``plugin.xml``;
+* for the core (artifact ``unbbayes``) also ``src/main/resources/application.properties``
+  and the ``version`` attribute of ``plugins/unbbayes.core/plugin.xml``;
+* for a module, the ``version`` attribute (numeric part only) of its own plug-in's
+  ``plugin.xml``: the descriptor in the module whose code library is the module's jar
+  (``<artifactId>-<old>.jar``). The plug-in check (``PluginDescriptorCheck``, #332) expects
+  that version to be the pom's version without ``-SNAPSHOT``, so the tool and the check agree.
+
+Vendored Maven repositories (``mvn_lib``, ``lib/repository``) are left alone.
+
+Usage::
+
+    tools/release/set_versions.py tools/release/versions.txt            # write
+    tools/release/set_versions.py tools/release/versions.txt --suffix -SNAPSHOT
+    tools/release/set_versions.py tools/release/versions.txt --check    # list only
+
+The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
+``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
+``--suffix`` is appended to every version (``-SNAPSHOT`` on main); ``--core-suffix``
+overrides it for the core only (``-rc1`` on a release branch, with ``--suffix ''``).
+Files keep their line endings and encoding (many module files are CRLF and Latin-1).
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+CORE = "unbbayes"
+# build outputs; vendored Maven repositories, whose poms describe old jars and must keep
+# their versions; and generationOfPOPlugin, which is not in the modules build and reuses
+# the artifactId of pomcPlugin (unbbayes.model.umpst) with another version
+SKIP_DIRS = {"target", ".git", "node_modules", "site", "mvn_lib", "repository",
+             "generationOfPOPlugin"}
+
+
+def read_versions(path):
+    """Return the ``{artifactId: version}`` map of a versions file."""
+    versions = {}
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise ValueError(f"{path}:{number}: expected 'artifactId version', got {line!r}")
+        versions[parts[0]] = parts[1]
+    return versions
+
+
+def _files(root, name):
+    """Yield every file called ``name`` under ``root``, skipping build outputs."""
+    for path in sorted(root.rglob(name)):
+        if not SKIP_DIRS.intersection(path.relative_to(root).parts):
+            yield path
+
+
+def _read(path):
+    # latin-1 maps every byte to one character, so writing it back is byte-exact
+    with open(path, encoding="latin-1", newline="") as f:
+        return f.read()
+
+
+def _write(path, text):
+    with open(path, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+
+
+_BLOCK = re.compile(r"<(dependency|parent)>.*?</\1>", re.S)
+_ARTIFACT = re.compile(r"<artifactId>\s*([^<\s]+)\s*</artifactId>")
+_VERSION = re.compile(r"(<version>)\s*([^<\s]+)\s*(</version>)")
+#: the core version as a pom property, for poms that are not modules of the reactor (web/server)
+_CORE_PROPERTY = re.compile(r"(<unbbayes\.version>)\s*([^<\s]+)\s*(</unbbayes\.version>)")
+#: the MCP module's version as a pom property, for the same poms (web/server depends on the module, #851)
+_MCP_PROPERTY = re.compile(r"(<unbbayes\.mcp\.version>)\s*([^<\s]+)\s*(</unbbayes\.mcp\.version>)")
+_MCP = "unbbayes-mcp"
+
+
+def update_pom(text, versions):
+    """Return ``(new text, old versions found)`` for one pom.
+
+    The project's own version is the first ``<version>`` outside every ``<parent>``,
+    ``<dependency>`` and ``<plugin>`` block, read with the first ``<artifactId>`` there.
+    """
+    found = {}
+
+    def block(match):
+        body = match.group(0)
+        artifact = _ARTIFACT.search(body)
+        if not artifact or artifact.group(1) not in versions:
+            return body
+        version = _VERSION.search(body)
+        if not version or version.group(2).startswith("${"):
+            return body
+        found.setdefault(artifact.group(1), set()).add(version.group(2))
+        return body[:version.start(2)] + versions[artifact.group(1)] + body[version.end(2):]
+
+    text = _BLOCK.sub(block, text)
+
+    # a pom outside the reactor (web/server, #716) names the core through a property,
+    # <unbbayes.version>, which its dependency block reads as ${unbbayes.version} (#781 follow-up)
+    if CORE in versions:
+        def prop(match):
+            found.setdefault(CORE, set()).add(match.group(2))
+            return match.group(1) + versions[CORE] + match.group(3)
+        text = _CORE_PROPERTY.sub(prop, text)
+    # and the MCP module through <unbbayes.mcp.version>, read as ${unbbayes.mcp.version} (#851)
+    if _MCP in versions:
+        def mcp_prop(match):
+            found.setdefault(_MCP, set()).add(match.group(2))
+            return match.group(1) + versions[_MCP] + match.group(3)
+        text = _MCP_PROPERTY.sub(mcp_prop, text)
+
+    # the project's own coordinates: mask nested blocks so their tags aren't picked
+    masked = re.sub(r"<(parent|dependencies|dependencyManagement|build|profiles|"
+                    r"reporting|repositories|pluginRepositories|modules)>.*?</\1>",
+                    lambda m: " " * len(m.group(0)), text, flags=re.S)
+    artifact = _ARTIFACT.search(masked)
+    version = _VERSION.search(masked)
+    if artifact and version and artifact.group(1) in versions:
+        found.setdefault(artifact.group(1), set()).add(version.group(2))
+        text = text[:version.start(2)] + versions[artifact.group(1)] + text[version.end(2):]
+    return text, found
+
+
+#: the root element's ``version`` attribute (the plug-in's own version, not an ``<import>``'s)
+_PLUGIN_VERSION = re.compile(r'(<plugin\s[^>]*?\bversion=")[^"]*(")')
+
+
+def update_plugin_xml(text, versions, old_versions, core_version=None, is_core=False,
+                      own_artifact=None):
+    """Return the ``plugin.xml`` text with jar paths (and the core's version) updated.
+
+    ``old_versions`` maps each artifact to the versions the poms had, so that only
+    ``<artifactId>-<old>.jar`` paths of a version this repository built are renamed.
+    ``own_artifact`` is the artifactId of the module the descriptor is in: when the
+    descriptor's code library is that module's jar (it is the module's own plug-in, not a
+    development copy of another plug-in), the descriptor's ``version`` becomes the numeric
+    part of the module's new version, as the plug-in check expects (#332).
+    """
+    own_renamed = False
+    for artifact, new in versions.items():
+        for old in old_versions.get(artifact, ()):
+            renamed = text.replace(f'path="{artifact}-{old}.jar"', f'path="{artifact}-{new}.jar"')
+            if renamed != text and artifact == own_artifact and artifact != CORE:
+                own_renamed = True
+            text = renamed
+    if own_renamed:
+        numeric = re.match(r"\d+(\.\d+)*", versions[own_artifact]).group(0)
+        text = _PLUGIN_VERSION.sub(lambda m: m.group(1) + numeric + m.group(2), text, count=1)
+    if is_core and core_version:
+        numeric = re.match(r"\d+(\.\d+)*", core_version).group(0)
+        text = re.sub(r'(<plugin\s+id="unbbayes\.util\.extension\.core"\s+version=")[^"]*"',
+                      lambda m: m.group(1) + numeric + '"', text, count=1)
+    return text
+
+
+def update_properties(text, version):
+    """Return ``application.properties`` with its ``version=`` line set."""
+    return re.sub(r"(?m)^version=.*?(\r?)$", lambda m: f"version={version}{m.group(1)}", text)
+
+
+def _project(text):
+    """Return ``(artifactId, version)`` of a pom's project; the version may come from its parent."""
+    masked = re.sub(r"<(dependencies|dependencyManagement|build|profiles|reporting|"
+                    r"repositories|pluginRepositories|modules)>.*?</\1>",
+                    lambda m: " " * len(m.group(0)), text, flags=re.S)
+    parent = re.search(r"<parent>.*?</parent>", masked, re.S)
+    parent_version = None
+    if parent:
+        found = _VERSION.search(parent.group(0))
+        parent_version = found and found.group(2)
+        masked = masked[:parent.start()] + " " * len(parent.group(0)) + masked[parent.end():]
+    artifact = _ARTIFACT.search(masked)
+    version = _VERSION.search(masked)
+    return (artifact and artifact.group(1),
+            version.group(2) if version else parent_version)
+
+
+def _own_artifact(root, xml):
+    """Return the artifactId of the nearest pom above a ``plugin.xml`` (its module), or None."""
+    for folder in xml.parents:
+        pom = folder / "pom.xml"
+        if pom.is_file():
+            return _project(_read(pom))[0]
+        if folder == root:
+            break
+    return None
+
+
+def mismatches(root):
+    """Return ``(pom, artifactId, wanted, declared)`` for every dependency on a module of
+    this repository whose literal version differs from that module's own version.
+
+    Such a dependency builds only while Maven's cache still holds the old jar, so it
+    passes on a developer's machine and fails on a clean one (CI).
+    """
+    poms = list(_files(root, "pom.xml"))
+    own = {}
+    for pom in poms:
+        artifact, version = _project(_read(pom))
+        if artifact and version:
+            own[artifact] = version
+    found = []
+    for pom in poms:
+        for block in re.finditer(r"<dependency>.*?</dependency>", _read(pom), re.S):
+            artifact = _ARTIFACT.search(block.group(0))
+            version = _VERSION.search(block.group(0))
+            if (artifact and version and artifact.group(1) in own
+                    and not version.group(2).startswith("${")
+                    and version.group(2) != own[artifact.group(1)]):
+                found.append((pom.relative_to(root), artifact.group(1),
+                              own[artifact.group(1)], version.group(2)))
+    return found
+
+
+def apply(root, versions, check=False, out=sys.stdout):
+    """Update every file under ``root``; return the list of files changed (or to change)."""
+    changed = []
+    old_versions = {}
+
+    for pom in _files(root, "pom.xml"):
+        text = _read(pom)
+        new, found = update_pom(text, versions)
+        for artifact, olds in found.items():
+            old_versions.setdefault(artifact, set()).update(olds)
+        if new != text:
+            changed.append(pom)
+            if not check:
+                _write(pom, new)
+
+    core_version = versions.get(CORE)
+    for xml in _files(root, "plugin.xml"):
+        text = _read(xml)
+        # only the core's own manifest: the copies in modules/*/plugins/unbbayes.core
+        # are development stand-ins, each pinned to the core version it was written for
+        new = update_plugin_xml(text, versions, old_versions, core_version,
+                                is_core=xml == root / "plugins/unbbayes.core/plugin.xml",
+                                own_artifact=_own_artifact(root, xml))
+        if new != text:
+            changed.append(xml)
+            if not check:
+                _write(xml, new)
+
+    props = root / "src/main/resources/application.properties"
+    if core_version and props.exists():
+        text = _read(props)
+        new = update_properties(text, core_version)
+        if new != text:
+            changed.append(props)
+            if not check:
+                _write(props, new)
+
+    for artifact in sorted(versions):
+        if artifact not in old_versions:
+            print(f"warning: no pom declares or uses {artifact}", file=out)
+    for path in changed:
+        print(("would change " if check else "changed ") + str(path.relative_to(root)), file=out)
+    if not check:
+        for pom, artifact, wanted, declared in mismatches(root):
+            print(f"warning: {pom} uses {artifact} {declared}, but the module is {wanted};"
+                  " add it to the versions file", file=out)
+    return changed
+
+
+def resolve(versions, suffix="", core_suffix=None):
+    """Return the versions to write: ``suffix`` appended, ``@core`` replaced by the core's.
+
+    ``core_suffix`` (when not None) is appended to the core instead of ``suffix``, and
+    so to every artifact whose version is ``@core`` (the modules aggregator).
+    """
+    core = versions.get(CORE)
+    core_full = None if core is None else core + (suffix if core_suffix is None else core_suffix)
+    out = {}
+    for artifact, version in versions.items():
+        if version == "@core":
+            if core_full is None:
+                raise ValueError(f"{artifact} is @core but the file has no '{CORE}' line")
+            out[artifact] = core_full
+        elif artifact == CORE:
+            out[artifact] = core_full
+        else:
+            out[artifact] = version + suffix
+    return out
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("versions", help="file of 'artifactId version' lines")
+    parser.add_argument("--root", default=Path(__file__).resolve().parents[2], type=Path,
+                        help="repository root (default: this script's repository)")
+    parser.add_argument("--suffix", default="", help="appended to every version, e.g. -SNAPSHOT")
+    parser.add_argument("--core-suffix", default=None,
+                        help="appended to the core's version instead of --suffix, e.g. -rc1")
+    parser.add_argument("--check", action="store_true", help="list the files, change nothing")
+    args = parser.parse_args(argv)
+
+    versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
+    apply(args.root.resolve(), versions, check=args.check)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

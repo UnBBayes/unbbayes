@@ -1,0 +1,190 @@
+# The web editor
+
+The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
+program, so its numbers are the desktop's. The downloads run on your own computer; there is no login yet, so
+they listen on that computer only. The one exception is the public copy below. Em português: [O editor web](../pt/editor-web.md).
+New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
+
+!!! tip "Try it online"
+    A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
+    link can open and edit it, so don't put anything private there, and deleting is turned off.
+
+## Start it
+
+With Docker (Docker Desktop, or Docker Engine with Compose), from a copy of the repository:
+
+```sh
+cd web
+docker compose up --build
+```
+
+Then open <http://localhost:8080/>. Networks are kept between runs; `docker compose down -v` deletes
+them.
+
+Without Docker, with Java 21 or later, build the jar once and run it:
+
+```sh
+mvn -q -DskipTests install                          # the core, from the repository's root
+cd web/server && mvn -q -DskipTests -Pclient package
+java -jar target/unbbayes-web-server-*.jar          # http://localhost:8080/
+```
+
+Run this way, networks live in memory until you stop the program. The [web README](https://github.com/UnBBayes/unbbayes/tree/main/web)
+has the details, including the settings (for example `unbbayes.web.max-nodes`, the most nodes a network
+may have, 1000 by default).
+
+## The home page
+
+![The home page: new network, open a file, examples and the networks on this server](../assets/user-guide/web/home.png)
+
+- **New network** starts an empty network.
+- **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
+  `.xml` file.
+- **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
+  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
+  fill up with copies.
+- The list below shows the networks on this server, newest first, so you can find one again.
+- **Delete** removes a network you made in this browser, after you confirm. The row then offers
+  **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
+  because others may have it open.
+- Under the connection line, the start page shows the versions of the web editor and of the UnBBayes
+  core it runs on. Include them when you report a problem.
+
+![A deleted network's row offers Restore](../assets/user-guide/web/delete.png)
+
+## The editor
+
+![Asia with X observed as yes and A ruled out as yes](../assets/user-guide/web/editor.png)
+
+- **Top bar:** the UnBBayes logo and name, which lead back to the home page; the network's name: click
+  it, or press F2, to rename the network (Enter keeps the new name, Esc cancels); **Find** (⌘K / Ctrl+K),
+  **Undo** and **Redo**, **Clear evidence**, **File** (New network, Open a file…), **Export**, the light or
+  dark theme, and help. Hover over a button, or tab to it, to see what it does and its shortcut.
+- **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
+  evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
+- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
+  **Beliefs** and **Compact** switch between full cards and names only.
+- **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
+
+![Renaming the network from its title in the top bar](../assets/user-guide/web/rename.png)
+
+![The tooltip of the chance node tool](../assets/user-guide/web/tooltip.png)
+
+To build a network, pick a node tool and click the canvas, or double-click the canvas. Drag from the
+bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
+remove it. **Auto layout** (L) arranges the network.
+
+Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
+the same network in two tabs, both see every change.
+
+## Evidence
+
+- Click a state to observe it; click it again to clear it.
+- Alt-click a state to rule it out (negative evidence); the state is struck through.
+- **Soft evidence…** (on a node's gauge in the evidence panel, in its inspector, or in Find) gives each
+  state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.
+- **Clear evidence** (⌘R / Ctrl+R) clears all of it.
+
+The **Evidence** tab lists every node's beliefs, with the observed nodes first. Type in **Filter nodes**
+(⌘L / Ctrl+L) to find a node by name or description.
+
+![The soft evidence dialog for S](../assets/user-guide/web/soft-evidence.png)
+
+## A node's inspector
+
+Click a node's name to open its inspector on the right.
+
+![The inspector of D: name, description, states, evidence and its probability table](../assets/user-guide/web/inspector.png)
+
+- **Name** and **Description**, saved with **Save**.
+- **States:** add, remove, rename and drag to reorder them, then **Apply states**. The tables of the node
+  and its children follow.
+- **Probability table**, in the desktop's orientation (**States as rows**) or turned (**States as
+  columns**): one header row per parent, one column per combination of the parents' states. Each column
+  must sum to 1. **Uniform**, **Normalize table** and **Zeros → uniform** work as on the desktop.
+  **Apply table** sends it; **Reset** goes back to the network's table.
+- **Folder** (chance nodes): the folder of the desktop's hierarchy the node is in. Pick one, or type a
+  new path such as `Patient / Body`, then **Move to folder**; leave it empty for the top level. A folder
+  with no node left goes away. The evidence panel groups the nodes by folder (a filter lists them flat),
+  and `.net` files keep the folders.
+- **Explanation** (chance nodes): tick **Explanation node** to make it an explanation node, as in the
+  desktop's explanation properties. Write the **Explanation text**, then **Add phrase** for each other
+  chance node whose evidence matters: pick the node, the evidence type (**Trigger**, **Necessary**,
+  **Complementary**, **Exclusive** or **Not applicable**) and the phrase. **Save explanation** sends it;
+  the card turns the explanation colour. Text and phrases are kept in `.net` files.
+
+## Influence diagrams
+
+Decision nodes (D) and utility nodes (U) build influence diagrams. A decision's card shows the expected
+utility of each option, with the best one in bold. A utility node has one row of values per combination
+of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
+
+![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
+
+## Find and the command palette
+
+**Find** (⌘K / Ctrl+K, or ⌘F / Ctrl+F) finds a node by name or description and lists what you can do
+with it: go to it, edit its table, enter soft evidence, clear its evidence, explain it. With nothing
+typed it lists the editor's commands with their shortcuts. Press **?** for the list of shortcuts.
+
+![The command palette](../assets/user-guide/web/palette.png)
+
+## Analysis
+
+The analysis panel (on the tool rail) has three tabs:
+
+- **Evidence impact** explains why a probability moved: each finding's share of the change, and the paths
+  it takes.
+- **Independence** lists the nodes d-separated from a node, given the evidence.
+- **Check** looks for problems: tables never filled in, columns that don't sum to 1, a network that does
+  not compile.
+
+Nodes that a result is about are ringed on the canvas.
+
+![The evidence impact tab](../assets/user-guide/web/analysis.png)
+
+## More tools for evidence and nodes
+
+- **Evidence files.** In the **Evidence** tab, **Save evidence** writes the findings to a file and
+  **Load evidence…** reads one back. Only observed states fit an evidence file; the dialog says what was left out.
+  **Order** lists the nodes by graph position, alphabetically, evidence first, or in the file's order.
+- **Conditional likelihood…** (a node's menu in Find or the inspector) gives evidence that depends on other
+  nodes: pick the nodes it depends on, then a weight for each state in every combination of their states.
+  Those nodes must share a clique with the node, such as its parents.
+- **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
+  each state the probability it should end up with, given the other evidence.
+- **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
+  clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
+  probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes
+  identifies a target's true state (PCC, mutual information and cost), exact or by sampling.
+- **Node folders, colours and explanations.** The inspector has a **Folder** (type `Folder / Subfolder` to make
+  one), a **Node color**, and an **Explanation node** switch with the explanation text and its phrases, as in
+  the desktop. **Arrange** aligns or distributes two or more selected nodes in one undo step.
+- The editor's bottom bar shows the versions of the web service and of the core it was built with: include
+  them in a bug report.
+
+## Copy, paste, export and print
+
+- ⌘C / Ctrl+C, ⌘X / Ctrl+X and ⌘V / Ctrl+V copy, cut and paste the selected nodes with the arcs between
+  them and their tables. Pasted nodes get new names (for example `S_copy`).
+- **Export** downloads the network as `.net`, `.net.gz`, XMLBIF `.xml` or Netica `.dne` (without the
+  evidence), or the picture of the network as SVG or PNG. Import reads the same formats.
+- **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
+  table…** in Find prints a node's table.
+
+## Known limits
+
+- **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
+  are only in the desktop program. The plan for the first release, and what is still missing compared
+  with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
+- **No login:** run it on your own computer, or on a private network you trust. Anyone who can reach the
+  server can read and change every network; only deleting is kept to the browser that made a network.
+  The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
+  address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
+  **Try it online** at the top of this page): it has no login either, so anyone with a network's link
+  can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
+  10 new networks a minute.
+- **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
+  them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
+  setting; the list, the defaults and what happens past each one are in
+  [docs/developer/web-limits.md](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).

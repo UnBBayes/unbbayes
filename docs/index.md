@@ -3,8 +3,14 @@
 UnBBayes is a free, open-source framework and graphical editor for probabilistic networks, written in
 Java. It edits, compiles and queries Bayesian networks and influence diagrams. Plug-ins, distributed
 separately, add Multi-Entity Bayesian Networks (MEBN/PR-OWL), object-oriented and multiply sectioned networks,
-learning and sampling. It was started at the University of Brasília (UnB) and is distributed under the
-[GNU LGPL v3](../LICENSE.txt).
+learning and sampling. It was started at the University of Brasília (UnB).
+
+UnBBayes is free software under the [GNU LGPL v3](https://github.com/UnBBayes/unbbayes/blob/main/LICENSE.txt): you can use it as a library in proprietary applications. If you distribute a modified UnBBayes, you must share those changes under the same licence.
+
+!!! tip "A new release is out"
+    The first release since 2020, with a new editor and every plug-in rebuilt. Read
+    [the announcement](https://unbbayes.org/news/2026-12-new-editor/), [what's new](project/whats-new.md), or go straight to
+    [Install and run](get-started/install.md).
 
 !!! info "This site is being built"
     These pages replace the [SourceForge wiki](https://sourceforge.net/p/unbbayes/wiki/). The plan is
@@ -23,6 +29,14 @@ learning and sampling. It was started at the University of Brasília (UnB) and i
 | Call UnBBayes from your code or write a plug-in | [Developer](developer/index.md) |
 | Look up file formats, algorithms, options | [Reference](reference/index.md) |
 | Read about the project, papers and licence | [Project](project/index.md) |
+
+## Cite UnBBayes
+
+If you use UnBBayes in your work, please cite:
+
+> Matsumoto, S., Carvalho, R. N., Ladeira, M., Costa, P. C. G., Santos, L. L., Silva, D., Onishi, M., & Machado, E. (2011). UnBBayes: A Java framework for probabilistic models in AI. In K. Cai (Ed.), *Java in academia and research*. iConcept Press.
+
+BibTeX, the MEBN and PR-OWL chapter, and the plug-ins: [Cite UnBBayes](project/cite.md). Some plug-ins have their own papers; see the plug-in's page.
 
 ## Getting help
 

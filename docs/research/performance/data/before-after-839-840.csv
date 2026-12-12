@@ -1,0 +1,49 @@
+build,round,network,workload,param,samples,median_ms,min_ms,max_ms,per_unit_us,unit
+# load { 16.93 8.93 5.85 } before before round 1: lw examples/bn/net/alarm.net 100000
+before,1,alarm,lw-unbbayes,n=100000,5,529.6028,490.7664,559.8421,5.2960,us/sample
+# load { 16.69 9.01 5.90 } before before round 1: so src/test/resources/N1N2N3_counts.net 100
+before,1,N1N2N3_counts,second-order,iterations=100,5,0.2758,0.2694,0.2818,2.7578,us/iteration
+before,1,N1N2N3_counts,compile-only,,7,0.0018,0.0018,0.0020,,
+# load { 16.56 9.11 5.95 } before before round 1: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+before,1,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,80.0628,78.3140,80.1422,,
+before,1,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1554.5762,1530.8696,1640.3835,479.8075,us/row
+# load { 16.43 9.21 6.01 } before after round 1: lw examples/bn/net/alarm.net 100000
+after,1,alarm,lw-unbbayes,n=100000,5,48.3073,46.9367,49.7166,0.4831,us/sample
+# load { 17.12 9.58 6.18 } before after round 1: so src/test/resources/N1N2N3_counts.net 100
+after,1,N1N2N3_counts,second-order,iterations=100,5,0.1780,0.1751,0.1912,1.7798,us/iteration
+after,1,N1N2N3_counts,compile-only,,7,0.0019,0.0018,0.0020,,
+# load { 17.12 9.58 6.18 } before after round 1: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+after,1,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,31.6555,31.6229,32.4142,,
+after,1,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1759.6945,1459.5061,1772.1257,543.1156,us/row
+# load { 16.01 9.60 6.22 } before before round 2: lw examples/bn/net/alarm.net 100000
+before,2,alarm,lw-unbbayes,n=100000,5,520.6735,502.2513,545.9997,5.2067,us/sample
+# load { 14.81 9.45 6.19 } before before round 2: so src/test/resources/N1N2N3_counts.net 100
+before,2,N1N2N3_counts,second-order,iterations=100,5,0.2835,0.2774,0.2854,2.8349,us/iteration
+before,2,N1N2N3_counts,compile-only,,7,0.0016,0.0016,0.0016,,
+# load { 14.81 9.45 6.19 } before before round 2: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+before,2,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,85.4248,81.0692,88.8370,,
+before,2,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1764.2135,1567.1649,1765.9073,544.5103,us/row
+# load { 15.14 9.70 6.31 } before after round 2: lw examples/bn/net/alarm.net 100000
+after,2,alarm,lw-unbbayes,n=100000,5,47.6999,45.1951,49.0013,0.4770,us/sample
+# load { 15.45 9.86 6.39 } before after round 2: so src/test/resources/N1N2N3_counts.net 100
+after,2,N1N2N3_counts,second-order,iterations=100,5,0.1871,0.1736,0.2142,1.8711,us/iteration
+after,2,N1N2N3_counts,compile-only,,7,0.0021,0.0019,0.0022,,
+# load { 15.45 9.86 6.39 } before after round 2: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+after,2,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,36.7065,35.8779,37.7026,,
+after,2,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1582.3371,1515.6600,1666.6193,488.3756,us/row
+# load { 17.10 10.42 6.63 } before before round 3: lw examples/bn/net/alarm.net 100000
+before,3,alarm,lw-unbbayes,n=100000,5,519.7120,499.3793,537.7330,5.1971,us/sample
+# load { 16.53 10.41 6.65 } before before round 3: so src/test/resources/N1N2N3_counts.net 100
+before,3,N1N2N3_counts,second-order,iterations=100,5,0.2602,0.2594,0.2632,2.6024,us/iteration
+before,3,N1N2N3_counts,compile-only,,7,0.0016,0.0016,0.0016,,
+# load { 15.53 10.30 6.63 } before before round 3: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+before,3,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,67.6542,67.5431,68.2745,,
+before,3,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1453.4488,1433.8046,1481.9000,448.5953,us/row
+# load { 14.37 10.15 6.60 } before after round 3: lw examples/bn/net/alarm.net 100000
+after,3,alarm,lw-unbbayes,n=100000,5,45.9147,45.7012,46.0517,0.4591,us/sample
+# load { 13.94 10.13 6.61 } before after round 3: so src/test/resources/N1N2N3_counts.net 100
+after,3,N1N2N3_counts,second-order,iterations=100,5,0.1896,0.1750,0.1935,1.8962,us/iteration
+after,3,N1N2N3_counts,compile-only,,7,0.0018,0.0018,0.0020,,
+# load { 13.54 10.11 6.63 } before after round 3: eval examples/bn/dne/AirID_2009_new3_rnc.net TargetType UHRR_Confusion,ModulationFrequency,PRF 20000
+after,3,AirID_2009_new3_rnc,eval-lw,n=20000;ev=3,3,34.5623,34.3612,35.3995,,
+after,3,AirID_2009_new3_rnc,eval-exact,ev=3;rows=3240,3,1522.9788,1470.0979,1675.7877,470.0552,us/row

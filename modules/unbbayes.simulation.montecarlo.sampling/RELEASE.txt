@@ -1,0 +1,19 @@
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.1.1, the version in the pom at the SVN import.
+
+BUG LIST
+Number	Request ID	Summary
+2	477		Cancelling the network file chooser threw an exception (also for likelihood weighting and Gibbs sampling, which start through this plug-in).
+
+
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.0
+----------------------------
+FEATURE LIST		
+Number	Request ID	Summary
+1				.
+
+
+BUG LIST		
+Number	Request ID	Summary

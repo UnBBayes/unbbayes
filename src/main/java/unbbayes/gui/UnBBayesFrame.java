@@ -1,6 +1,10 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import java.awt.event.KeyEvent;
+import java.awt.event.InputEvent;
+import unbbayes.gui.util.DocsBrowser;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -44,8 +48,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.plaf.metal.MetalLookAndFeel;
-import javax.swing.plaf.metal.OceanTheme;
 
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
@@ -56,12 +58,12 @@ import org.java.plugin.registry.PluginDescriptor;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.IconController;
-import unbbayes.controller.JavaHelperController;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.PluginCore;
 import unbbayes.util.extension.UnBBayesModule;
@@ -198,6 +200,12 @@ public class UnBBayesFrame extends JFrame {
 
 	private JMenuBar menu;
 
+	/**
+	 * The Help menu. Kept so that menus added later (the Plug-ins menu and the menus of plug-in
+	 * categories) can be inserted before it: by convention Help is the last menu (issue #242).
+	 */
+	private JMenu helpMenu;
+
 	// Adding plugin support
 	private JToolBar pluginToolBar;
 
@@ -241,6 +249,33 @@ public class UnBBayesFrame extends JFrame {
 	private JButton tileHorizontally;
 
 	/**
+	 * Shows the UnBBayes brand mark as the window icon and, where the platform has one, as the
+	 * application icon in the Dock or taskbar (issue #1271). The window gets every size of the mark
+	 * ({@link IconController#getUnBBayesIconImages()}); if none is found it falls back to the single
+	 * {@code /icons/unbbayes.png}. On macOS a window icon is not shown in the Dock, so the 1024 px
+	 * mark also goes to {@link java.awt.Taskbar#setIconImage(java.awt.Image)} when that is supported.
+	 *
+	 * @param frame the window
+	 * @param icons where the images come from
+	 */
+	static void applyBrandIcon(JFrame frame, IconController icons) {
+		java.util.List<java.awt.Image> images = icons.getUnBBayesIconImages();
+		if (images.isEmpty()) {
+			frame.setIconImage(icons.getUnBBayesIcon().getImage());
+			return;
+		}
+		frame.setIconImages(images);
+		try {
+			if (java.awt.Taskbar.isTaskbarSupported()
+					&& java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
+				java.awt.Taskbar.getTaskbar().setIconImage(images.get(images.size() - 1)); // the largest
+			}
+		} catch (RuntimeException e) {
+			// a security manager or an unusual desktop may refuse it; the window icon is enough
+		}
+	}
+
+	/**
 	 * Build the main program frame, adjusting the layouts and building the
 	 * buttons, labels, and others elements of the interface. Create too the
 	 * listeners.
@@ -276,7 +311,7 @@ public class UnBBayesFrame extends JFrame {
 		contentPane.add(new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
-		this.setIconImage(iconController.getUnBBayesIcon().getImage());
+		applyBrandIcon(this, iconController);
 
 		setLocationByPlatform(true);
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -342,30 +377,6 @@ public class UnBBayesFrame extends JFrame {
 		this.repaint();
 	}
 
-	private void setLnF(String lnfName) {
-		try {
-			if (lnfName.equals("system")) {
-				UIManager.setLookAndFeel(UIManager
-						.getSystemLookAndFeelClassName());
-			} else {
-				UIManager.setLookAndFeel(lnfName);
-			}
-			SwingUtilities.updateComponentTreeUI(this);
-		} catch (UnsupportedLookAndFeelException ex1) {
-			System.err.println(resource
-					.getString("LookAndFeelUnsupportedException") + lnfName);
-		} catch (ClassNotFoundException ex2) {
-			System.err.println(resource
-					.getString("LookAndFeelClassNotFoundException") + lnfName);
-		} catch (InstantiationException ex3) {
-			System.err.println(resource
-					.getString("LookAndFeelInstantiationException") + lnfName);
-		} catch (IllegalAccessException ex4) {
-			System.err.println(resource
-					.getString("LookAndFeelIllegalAccessException") + lnfName);
-		}
-	}
-
 	/**
 	 * Returns the selected window.
 	 * 
@@ -394,6 +405,31 @@ public class UnBBayesFrame extends JFrame {
 	public void addWindow(UnBBayesModule newModule) {
 		desktop.add(newModule);
 		newModule.setUnbbayesFrame(this);
+	}
+
+	/**
+	 * Shows the non-fatal problems found while opening a file (issue #116), if there are any:
+	 * a non-modal dialog that lists them, and a message in the status bar of a network window.
+	 * Call it on the event dispatch thread, after the module is added.
+	 * @param module : the module that opened the file, see {@link UnBBayesModule#getLoadWarnings()}
+	 * @param file : the file that was opened
+	 * @return the dialog, already visible, or null if there were no warnings
+	 */
+	public LoadWarningsDialog showLoadWarnings(UnBBayesModule module, File file) {
+		List<LoadWarning> warnings = (module == null) ? null : module.getLoadWarnings();
+		if (warnings == null || warnings.isEmpty()) {
+			return null;
+		}
+		for (LoadWarning warning : warnings) {
+			Debug.println(getClass(), "Warning loading " + file + ": " + warning);
+		}
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).setStatus(java.text.MessageFormat.format(
+					resource.getString("loadWarningsStatus"), warnings.size()));
+		}
+		LoadWarningsDialog dialog = new LoadWarningsDialog(this, file, warnings);
+		dialog.setVisible(true);
+		return dialog;
 	}
 
 	/**
@@ -608,6 +644,9 @@ public class UnBBayesFrame extends JFrame {
 		// create an ActionListener for exiting
 		alExit = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				if (refuseToCloseWhileCompiling()) {
+					return;
+				}
 				try {
 					controller.saveConfigurations();
 				} catch (IOException e) {
@@ -774,33 +813,31 @@ public class UnBBayesFrame extends JFrame {
 
 		};
 
-		// create an ActionListener for choosing Metal Look and Feel
+		// create an ActionListener for choosing the light theme
 		alMetal = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("javax.swing.plaf.metal.MetalLookAndFeel");
-				MetalLookAndFeel.setCurrentTheme(new OceanTheme());
-				// MetalLookAndFeel.setCurrentTheme(new DefaultMetalTheme());
+				Theme.LIGHT.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing Motif Look and Feel
+		// create an ActionListener for choosing the dark theme
 		alMotif = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+				Theme.DARK.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing the Home System Look and Feel
+		// create an ActionListener for following the operating system's light/dark setting
 		alHomeSystem = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("system");
+				Theme.SYSTEM.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
@@ -827,14 +864,11 @@ public class UnBBayesFrame extends JFrame {
 			}
 		};
 
-		// create an ActionListener for opening the Help window
+		// create an ActionListener for opening the user guide in the browser
 		alHelp = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				try {
-					JavaHelperController.getInstance().openHelp(singleton);
-				} catch (Exception evt) {
-					Debug.println(getClass(), "Could not open help", evt);
-				}
+				// the docs site replaced the JavaHelp window (#449)
+				DocsBrowser.openFor(singleton);
 			}
 		};
 
@@ -891,6 +925,7 @@ public class UnBBayesFrame extends JFrame {
 		try {
 			if (controller.saveNet(file, currentWindow)) {
 				// successful
+				showSavedFileName(currentWindow, file);
 				JOptionPane.showMessageDialog(UnBBayesFrame.this,
 						resource.getString("saveSucess"),
 						resource.getString("sucess"),
@@ -929,6 +964,7 @@ public class UnBBayesFrame extends JFrame {
 					if (controller.saveNet(file, io,
 							currentWindow.getPersistingGraph())) {
 						// save successful
+						showSavedFileName(currentWindow, file);
 						JOptionPane.showMessageDialog(UnBBayesFrame.this,
 								resource.getString("saveSucess"),
 								resource.getString("sucess"),
@@ -946,6 +982,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
 			JOptionPane.showMessageDialog(UnBBayesFrame.this, e.getMessage(),
 					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Shows the name of the file a network was just saved to in the title of its window,
+	 * as opening a file does (see {@link NetworkWindow#openFile(File)}). Without this, the
+	 * title kept the old file name after Save as (#159).
+	 * @param savedWindow : the window whose network was saved
+	 * @param file : the file it was saved to
+	 */
+	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
+		if (savedWindow instanceof NetworkWindow && file != null) {
+			((NetworkWindow) savedWindow).setFileName(file.getName()); // as on disk (#622)
 		}
 	}
 
@@ -971,7 +1020,7 @@ public class UnBBayesFrame extends JFrame {
 		toolsMenu = new JMenu(resource.getString("toolsMenu"));
 		samplingMenu = new JMenu(resource.getString("samplingMenu"));
 		JMenu windowMenu = new JMenu(resource.getString("windowMenu"));
-		JMenu helpMenu = new JMenu(resource.getString("helpMenu"));
+		helpMenu = new JMenu(resource.getString("helpMenu"));
 
 		fileMenu.setMnemonic(resource.getString("fileMenuMn").charAt(0));
 		recentFilesMenu.setMnemonic(resource.getString("recentFilesMn").charAt(
@@ -1025,18 +1074,18 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem tbPlugin = new JCheckBoxMenuItem(
 				resource.getString("tbPlugin"), true);
 
-		JMenuItem metalItem = new JMenuItem(resource.getString("metalItem"),
+		JMenuItem metalItem = new JMenuItem(resource.getString("lightThemeItem"),
 				iconController.getMetalIcon());
-		JMenuItem motifItem = new JMenuItem(resource.getString("motifItem"),
+		JMenuItem motifItem = new JMenuItem(resource.getString("darkThemeItem"),
 				iconController.getMotifIcon());
-		JMenuItem homeItem = new JMenuItem(resource.getString("windowsItem"),
+		JMenuItem homeItem = new JMenuItem(resource.getString("systemThemeItem"),
 				iconController.getHomeIcon());
 		JMenuItem cascadeItem = new JMenuItem(
 				resource.getString("cascadeItem"),
 				iconController.getCascadeIcon());
 		JMenuItem tileItem = new JMenuItem(resource.getString("tileItem"),
 				iconController.getTileIcon());
-		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileItem"),
+		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileHorizontallyItem"),
 				iconController.getTileHorizontallyIcon());
 		JMenuItem helpItem = new JMenuItem(resource.getString("helpItem"),
 				iconController.getHelpIcon());
@@ -1051,25 +1100,18 @@ public class UnBBayesFrame extends JFrame {
 		homeItem.setMnemonic(resource.getString("windowsItemMn").charAt(0));
 		cascadeItem.setMnemonic(resource.getString("cascadeItemMn").charAt(0));
 		tileItem.setMnemonic(resource.getString("tileItemMn").charAt(0));
-		tileHorizontallyItem.setMnemonic('h');
+		tileHorizontallyItem.setMnemonic(resource.getString("tileHorizontallyItemMn").charAt(0));
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
-		newBN.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("newItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		openItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("openItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveAsItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveAsItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		helpItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("helpItemMn").charAt(0), Event.CTRL_MASK,
-				false));
+		// Fixed keys with the platform's menu shortcut key (⌘ on macOS, Ctrl elsewhere).
+		// They used to come from the translated mnemonics, so they changed with the
+		// language (Portuguese "Abrir" made Open Ctrl+A, the usual Select All).
+		newBN.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_N));
+		openItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_O));
+		saveItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S));
+		saveAsItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK));
+		helpItem.setAccelerator(Shortcuts.helpKey());
 
 		// Learning menu itens
 		// JMenuItem learningItem = new
@@ -1215,6 +1257,20 @@ public class UnBBayesFrame extends JFrame {
 
 		viewMenu.add(tbMenu);
 		viewMenu.addSeparator();
+		// dot grid of the network canvases, remembered between sessions (issue #32)
+		viewMenu.add(new ShowGridMenuItem(resource));
+		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
+		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
+		viewMenu.addSeparator();
+		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
+		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		};
+		ZoomMenuItems.addTo(viewMenu, resource, selectedWindow);
+		ZoomMenuItems.installAlternativeKeys(getRootPane(), selectedWindow);
+		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
 		// toolsMenu.add(learningItem);
@@ -1233,9 +1289,19 @@ public class UnBBayesFrame extends JFrame {
 		windowMenu.add(tileItem);
 		windowMenu.add(tileHorizontallyItem);
 		helpMenu.add(helpItem);
+		// the UnBBayes Assistant (issue #489): development builds only, until it is ready for a release
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			helpMenu.add(unbbayes.gui.assistant.AssistantWindow.menuItem(this));
+		}
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
+		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
+		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		}));
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
@@ -1333,11 +1399,8 @@ public class UnBBayesFrame extends JFrame {
 		pluginMenuSeparator = new JPopupMenu.Separator();
 		pluginMenu.add(pluginMenuSeparator);
 
-		// Number of menus.
-		int menuItemsNumber = menu.getMenuCount();
-
-		// PluginMenu must be added after menu Help.
-		menu.add(pluginMenu, menuItemsNumber - 1);
+		// The Plug-ins menu goes just before Help, which stays the last menu (#242).
+		addMenuBeforeHelp(menu, pluginMenu, helpMenu);
 
 		// filling components for "plugins" (default)
 		List<JComponent> componentList = new ArrayList<JComponent>();
@@ -1569,7 +1632,8 @@ public class UnBBayesFrame extends JFrame {
 					URL iconUrl = pluginManager.getPluginClassLoader(
 							ext.getDeclaringPluginDescriptor()).getResource(
 							iconParam.valueAsString());
-					icon = (iconUrl != null) ? new ImageIcon(iconUrl) : null;
+					// an .svg icon is drawn at toolbar size like the core's own (issue #334)
+					icon = SvgIcons.fromUrl(iconUrl);
 				}
 
 				// use default icon if the icon is not found or invalid
@@ -1644,7 +1708,9 @@ public class UnBBayesFrame extends JFrame {
 																					// using
 																					// name
 						mappedElements.add(newMenu);
-						this.getMenu().add(newMenu);
+						// A plug-in category gets its own menu, placed before Help so that Help
+						// stays the last menu (#242).
+						addMenuBeforeHelp(this.getMenu(), newMenu, helpMenu);
 					}
 				}
 
@@ -1834,6 +1900,11 @@ public class UnBBayesFrame extends JFrame {
 		jtbWindow.add(tile);
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
+		// the assistant, beside help, so it is easy to find (issue #711); like its menu item, only
+		// where the assistant is offered (development builds, or -Dunbbayes.assistant=true; #682)
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			jtbHelp.add(unbbayes.gui.assistant.AssistantWindow.toolbarButton(this));
+		}
 
 		// add the tool bars to the topPanel
 		topPanel.add(jtbNew);
@@ -1901,13 +1972,13 @@ public class UnBBayesFrame extends JFrame {
 		openNet.setToolTipText(resource.getString("openToolTip"));
 		saveNet.setToolTipText(resource.getString("saveToolTip"));
 		// learn.setToolTipText(resource.getString("learningToolTip"));
-		metal.setToolTipText(resource.getString("metalToolTip"));
-		motif.setToolTipText(resource.getString("motifToolTip"));
+		metal.setToolTipText(resource.getString("lightThemeToolTip"));
+		motif.setToolTipText(resource.getString("darkThemeToolTip"));
 		homeSystem.setToolTipText(resource.getString("homeSystemToolTip"));
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
 		
-		tileHorizontally.setToolTipText(resource.getString("tileToolTip"));
+		tileHorizontally.setToolTipText(resource.getString("tileHorizontallyToolTip"));
 	}
 
 	/**
@@ -1933,6 +2004,27 @@ public class UnBBayesFrame extends JFrame {
 
 	}
 
+	/**
+	 * Refuses to close UnBBayes while a network window compiles (issue #125): the
+	 * compilation cannot be stopped half way. Tells the user why, once the caller is done.
+	 * @return true if a network window compiles, so the caller must not close UnBBayes
+	 */
+	private boolean refuseToCloseWhileCompiling() {
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (frame instanceof NetworkWindow && ((NetworkWindow) frame).isCompiling()) {
+				Debug.println(getClass(), "Refused to close UnBBayes while " + frame.getTitle() + " compiles");
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						NetworkWindow.showCloseWhileCompilingMessage(UnBBayesFrame.this,
+								resource.getString("closeMainWhileCompilingMessage"));
+					}
+				});
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static UnBBayesFrame getIUnBBayes() {
 		return UnBBayesFrame.singleton;
 	}
@@ -1950,6 +2042,18 @@ public class UnBBayesFrame extends JFrame {
 		 * system menu.
 		 */
 		public void windowClosing(WindowEvent e) {
+			if (refuseToCloseWhileCompiling()) {
+				// keep the window: the close operation runs after this listener, so do
+				// nothing this time and restore it afterwards
+				final int closeOperation = getDefaultCloseOperation();
+				setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						setDefaultCloseOperation(closeOperation);
+					}
+				});
+				return;
+			}
 			try {
 				controller.saveConfigurations();
 			} catch (IOException e1) {
@@ -2122,6 +2226,26 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * Adds a menu to a menu bar just before the Help menu, so that Help stays the last menu, as
+	 * most applications do (issue #242). If the Help menu is not in the bar (or is null), the
+	 * menu is added at the end.
+	 *
+	 * @param bar the menu bar to add to
+	 * @param newMenu the menu to add
+	 * @param help the Help menu, or null
+	 */
+	static void addMenuBeforeHelp(JMenuBar bar, JMenu newMenu, JMenu help) {
+		// Look for the Help menu by identity: its title depends on the language.
+		for (int i = 0; help != null && i < bar.getMenuCount(); i++) {
+			if (bar.getMenu(i) == help) {
+				bar.add(newMenu, i);
+				return;
+			}
+		}
+		bar.add(newMenu);
+	}
+
+	/**
 	 * @return the menu
 	 */
 	public JMenuBar getMenu() {
@@ -2187,6 +2311,27 @@ public class UnBBayesFrame extends JFrame {
 		}
 
 		return ret;
+	}
+
+	/**
+	 * Builds the File &gt; Open filter of a module.
+	 * <p>
+	 * A module whose I/O claims no file type (a wizard started from a menu, such as the Learning
+	 * plug-in's Virtual Evidence Learning, issue #565) gets no filter: an empty one would show as a
+	 * blank entry in the chooser's file-type list.
+	 *
+	 * @param mod : the module; may be null.
+	 * @return the filter for the module's loadable file types, or null when it has none.
+	 */
+	static SimpleFileFilter fileFilterFor(UnBBayesModule mod) {
+		if (mod == null) {
+			return null;
+		}
+		String[] extensions = mod.getSupportedFileExtensions(true);
+		if (extensions == null || extensions.length == 0) {
+			return null;
+		}
+		return new SimpleFileFilter(extensions, mod.getSupportedFilesDescription(true));
 	}
 
 	/**
@@ -2281,9 +2426,10 @@ public class UnBBayesFrame extends JFrame {
 					continue;
 				}
 
-				chooser.addChoosableFileFilter(new SimpleFileFilter(mod
-						.getSupportedFileExtensions(true), mod
-						.getSupportedFilesDescription(true)));
+				SimpleFileFilter filter = fileFilterFor(mod);
+				if (filter != null) {
+					chooser.addChoosableFileFilter(filter);
+				}
 
 				mod.dispose();
 			}
@@ -2378,6 +2524,7 @@ public class UnBBayesFrame extends JFrame {
 					if (mod != null) {
 						mod.setFile(currentFile);
 						addWindow(mod);
+						showLoadWarnings(mod, currentFile);
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();
