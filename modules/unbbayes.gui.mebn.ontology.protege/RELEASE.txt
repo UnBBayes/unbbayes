@@ -1,3 +1,12 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.13
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+13	709		The examples folder shipped a backup (MDA/old), a stale copy of the SPL model that took minutes to open, and a catalog for a path on its author's drive. They are gone, and each example folder has a README that says which .ubf to open.
+
+
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.12
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
