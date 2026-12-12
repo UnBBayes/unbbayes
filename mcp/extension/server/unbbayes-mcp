@@ -68,5 +68,8 @@ if [ "$UNBBAYES_MCP_READ_ONLY" = "true" ]; then
 	set -- "$@" --read-only
 fi
 
+# user.home from $HOME (Java reads the account database instead), so the default networks folder,
+# Documents/UnBBayes, is under the home folder the host gave us
+[ -n "$HOME" ] && [ -d "$HOME" ] && set -- "-Duser.home=$HOME" -jar "$JAR" "$@" || set -- -jar "$JAR" "$@"
 # headless: the server never opens a window; UIElement keeps it out of the macOS Dock
-exec "$JAVA" -Djava.awt.headless=true -Dapple.awt.UIElement=true -jar "$JAR" "$@"
+exec "$JAVA" -Djava.awt.headless=true -Dapple.awt.UIElement=true "$@"

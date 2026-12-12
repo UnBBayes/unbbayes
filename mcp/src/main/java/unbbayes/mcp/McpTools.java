@@ -109,6 +109,10 @@ public class McpTools implements ToolBackend {
 		for (java.nio.file.Path root : config.getRoots()) {
 			roots.add(root.toFile());
 		}
+		// the bundled examples come last: relative paths still resolve against the first (writable) folder
+		for (java.nio.file.Path root : config.getReadOnlyRoots()) {
+			roots.add(root.toFile());
+		}
 		this.files = FileAccess.within(roots);
 	}
 
@@ -185,7 +189,61 @@ public class McpTools implements ToolBackend {
 					"Call new_network, create_network or open_network first" + (sessions.isEmpty() ? "." : "; open: " + sessions.keySet() + ".")));
 		}
 		current = id;
+		ActionException readOnly = writesIntoReadOnlyRoot(session, name, args);
+		if (readOnly != null) {
+			return failure(name, id, readOnly);
+		}
 		return withId(run(id, session, name, args), id);
+	}
+
+	/**
+	 * The error for a call that would save into a read-only folder (the bundled examples), or null. The only
+	 * action that writes a file is {@code save_network} (its provenance file goes next to it), alone, inside a
+	 * {@code batch} (also nested), or without a path to save back into the file the network was opened from.
+	 * Paths are resolved to real paths first, so {@code ..} and symbolic links do not get around it. This lives
+	 * here, not in the core's FileAccess, because the release's core is a fixed, already published one.
+	 */
+	private ActionException writesIntoReadOnlyRoot(NetworkSession session, String name, JSONObject args) {
+		if (config.getReadOnlyRoots().isEmpty()) {
+			return null;
+		}
+		if ("batch".equals(name)) {
+			JSONArray steps = args.optJSONArray("actions");
+			for (int i = 0; steps != null && i < steps.length(); i++) {
+				JSONObject step = steps.optJSONObject(i);
+				if (step == null) {
+					continue;
+				}
+				JSONObject inner = step.optJSONObject("args");
+				ActionException e = writesIntoReadOnlyRoot(session, String.valueOf(step.opt("action")),
+						inner == null ? new JSONObject() : inner);
+				if (e != null) {
+					return e;
+				}
+			}
+			return null;
+		}
+		if (!"save_network".equals(name)) {
+			return null;
+		}
+		String path = args.opt("path") instanceof String ? args.getString("path")
+				: session.getFile() == null ? null : session.getFile().getPath();
+		if (path == null) {
+			return null;
+		}
+		try {
+			java.nio.file.Path target = files.resolve(path, false).toPath();
+			for (java.nio.file.Path examples : config.getReadOnlyRoots()) {
+				if (target.startsWith(examples)) {
+					return new ActionException(ActionException.PATH_NOT_ALLOWED,
+							path + " is in the bundled examples, which are read-only",
+							"Save into your networks folder instead, for example just a file name.");
+				}
+			}
+		} catch (ActionException e) {
+			// outside the folders or no such folder: the action itself reports it, with its own hint
+		}
+		return null;
 	}
 
 	/** new_network, create_network and open_network: a fresh session, kept only if the action succeeds. */

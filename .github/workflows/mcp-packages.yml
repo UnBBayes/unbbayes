@@ -135,6 +135,9 @@ jobs:
           unzip -q target/mcp-release/unbbayes-mcp-extension.mcpb -d "$RUNNER_TEMP/mcpb"
           chmod +x "$RUNNER_TEMP/mcpb/server/unbbayes-mcp"
           "$RUNNER_TEMP/mcpb/server/unbbayes-mcp" --help > /dev/null
+          # and it works as Claude Desktop uses it: the manifest has no required setting, and the server
+          # starts and lists its tools both with the defaults and with nothing saved (#1022)
+          python3 mcp/extension/check-mcpb.py target/mcp-release/unbbayes-mcp-extension.mcpb
 
       - name: Checksums
         run: (cd target/mcp-release && shasum -a 256 *.zip *.mcpb > SHA256SUMS && cat SHA256SUMS)

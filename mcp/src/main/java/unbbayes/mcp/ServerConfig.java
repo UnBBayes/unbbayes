@@ -20,7 +20,9 @@ public final class ServerConfig {
 	static final String USAGE = String.join("\n",
 			"usage: java -Djava.awt.headless=true -jar unbbayes-mcp.jar --root DIR [--root DIR ...] [options]",
 			"  --root DIR              folder the tools may open and save networks in (at least one; repeatable)",
-			"  --create-roots          make a --root folder that does not exist yet (the extension's default one)",
+			"  --create-roots          make a --root folder that does not exist yet (the extension's default one); with no usable --root",
+			"                          (none given, or a blank or unfilled ${...} one), use ~/Documents/UnBBayes, made if missing",
+			"  --examples DIR          a folder of example networks the tools may open but never save into (read-only)",
 			"  --max-file-mb N         largest network file to open, in MiB (default 20)",
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
@@ -38,6 +40,8 @@ public final class ServerConfig {
 			"  --help                  print this text (to stderr) and exit");
 
 	private final List<Path> roots;
+	/** Folders the tools may read but not write: the extension's bundled examples. */
+	private final List<Path> readOnlyRoots = new ArrayList<Path>();
 	private long maxFileBytes = 20L * 1024 * 1024;
 	private int maxNodes = 5000;
 	private long maxCliqueEntries = 20_000_000L;
@@ -92,6 +96,7 @@ public final class ServerConfig {
 	static ServerConfig parse(String[] args, Map<String, String> env) {
 		List<Path> roots = new ArrayList<Path>();
 		List<String> rootValues = new ArrayList<String>();
+		List<String> exampleValues = new ArrayList<String>();
 		boolean createRoots = false;
 		ServerConfig config = new ServerConfig(roots);
 		for (int i = 0; i < args.length; i++) {
@@ -116,6 +121,10 @@ public final class ServerConfig {
 				config.noAuth = true;
 				continue;
 			}
+			if (arg.equals("--root") && (i + 1 >= args.length || args[i + 1].startsWith("--"))) {
+				// a launcher dropped an empty setting: the next argument is an option, not a folder
+				continue;
+			}
 			if (i + 1 >= args.length) {
 				throw new IllegalArgumentException("missing value after " + arg);
 			}
@@ -123,6 +132,9 @@ public final class ServerConfig {
 			switch (arg) {
 			case "--root":
 				rootValues.add(value);
+				break;
+			case "--examples":
+				exampleValues.add(value);
 				break;
 			case "--max-file-mb":
 				config.maxFileBytes = positive(arg, value) * 1024L * 1024L;
@@ -156,7 +168,17 @@ public final class ServerConfig {
 			}
 		}
 		for (String value : rootValues) {
-			roots.add(realFolder(value, createRoots));
+			// an unset extension setting arrives blank, or as its own unfilled placeholder: not a folder
+			if (!value.trim().isEmpty() && !value.contains("${")) {
+				roots.add(realFolder(value, createRoots));
+			}
+		}
+		if (roots.isEmpty() && createRoots && !config.help) {
+			roots.add(realFolder(defaultRoot().toString(), true));
+		}
+		for (String value : exampleValues) {
+			Path examples = realFolder(value, false);
+			config.readOnlyRoots.add(examples);
 		}
 		if (roots.isEmpty() && !config.help) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
@@ -242,6 +264,18 @@ public final class ServerConfig {
 		return origin.toLowerCase(java.util.Locale.ROOT);
 	}
 
+	/**
+	 * The folder used when the extension's "Networks folder" setting has no value: {@code Documents/UnBBayes}
+	 * in the user's home. Never the home folder itself or the working directory.
+	 */
+	static Path defaultRoot() {
+		String home = System.getProperty("user.home");
+		if (home == null || home.trim().isEmpty()) {
+			throw new IllegalArgumentException("no --root given and the home folder is unknown; give one with --root DIR");
+		}
+		return Paths.get(home, "Documents", "UnBBayes");
+	}
+
 	private static Path realFolder(String value, boolean create) {
 		Path path = Paths.get(value);
 		if (create && !Files.exists(path)) {
@@ -276,6 +310,11 @@ public final class ServerConfig {
 	/** The allowed folders, as real paths (symbolic links resolved). */
 	public List<Path> getRoots() {
 		return Collections.unmodifiableList(roots);
+	}
+
+	/** Folders that may be opened from but never saved into (the bundled examples), as real paths. */
+	public List<Path> getReadOnlyRoots() {
+		return Collections.unmodifiableList(readOnlyRoots);
 	}
 
 	public long getMaxFileBytes() {
