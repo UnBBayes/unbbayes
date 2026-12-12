@@ -125,6 +125,7 @@ flowchart LR
         python_groundwork["python-groundwork"]
     end
     subgraph core["Core and desktop"]
+        core_5_0["core-5.0"]
         core_causal_1["core-causal-1"]
         core_io_uai["core-io-uai"]
         core_new_queries["core-new-queries"]
@@ -135,6 +136,9 @@ flowchart LR
     end
     subgraph learning["Learning"]
         learning_1_16_0["learning-1.16.0"]
+    end
+    subgraph mebn["MEBN and PR-OWL"]
+        mebn_1_23_0["mebn-1.23.0"]
     end
     subgraph docs_infra["Docs, community, infra"]
         community_2027_01["community-2027.01"]
@@ -164,6 +168,7 @@ flowchart LR
     mcp_1_0_0 --> research_r1
     mcp_1_0_0 --> research_r2
     mcp_1_1_0 --> web_1_4_0
+    mebn_1_23_0 --> core_5_0
     python_0_2_0 --> launch_2027
     python_0_2_0 --> research_r2
     python_groundwork --> research_r3
@@ -183,6 +188,7 @@ flowchart LR
 |---|---|---|
 | `assistant-learn` | `learning-1.16.0` | the guide drives the learning actions |
 | `assistant-web` | `web-1.4.0` | the assistant panel lives in the web agents release |
+| `core-5.0` | `mebn-1.23.0` | Java 21 baseline: the PR-OWL modules build and pass on Java 21 and 25 (#1436, Shou's condition in versioning §5 and §7) |
 | `docs-2026.12` | `web-1.0.0` | the download page links the published web release |
 | `docs-gallery-1` | `web-1.3.0` | gallery pages open models through the gallery endpoint |
 | `docs-teach-1` | `web-1.3.0` | exercises use per-learner copy links |
@@ -213,4 +219,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mebn-1.22.0`, `mebn-1.23.0`, `mebn-1.24.0`, `mebn-1.25.0`, `mebn-1.26.0`, `mebn-1.27.0`, `mebn-1.28.0`, `mebn-case-study`, `mebn-revived`, `plugins-p11`, `plugins-p2`, `plugins-p4`, `plugins-p6`, `research-n2`, `research-r6`, `umpst-1.2.0`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mebn-1.22.0`, `mebn-1.23.0`, `mebn-1.24.0`, `mebn-1.25.0`, `mebn-1.26.0`, `mebn-1.27.0`, `mebn-1.28.0`, `mebn-case-study`, `mebn-revived`, `plugins-p11`, `plugins-p2`, `plugins-p4`, `plugins-p6`, `research-n2`, `research-r6`, `umpst-1.2.0`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
