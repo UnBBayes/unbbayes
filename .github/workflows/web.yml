@@ -17,6 +17,7 @@ on:
       - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
+      - 'tools/release/web/test-install-pinned.sh'
       - 'tools/release/web/install-pinned.sh'
   pull_request:
     paths:
@@ -26,6 +27,7 @@ on:
       - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
+      - 'tools/release/web/test-install-pinned.sh'
       - 'tools/release/web/install-pinned.sh'
 
 # Read-only token: this workflow never writes to the repository.
@@ -53,6 +55,9 @@ jobs:
       # The core and the MCP module web/server names: built from this checkout while they are -SNAPSHOTs
       # (main), from their release tags once a release branch pins released versions (versioning.md
       # section 8; those releases are on GitHub, not on Maven Central).
+      - name: Check the install script's choice (checkout or tag)
+        run: tools/release/web/test-install-pinned.sh
+
       - name: Install the core and the MCP module
         run: tools/release/web/install-pinned.sh
 
