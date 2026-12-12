@@ -1,5 +1,6 @@
 package unbbayes.prm.controller.dao.imp;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -54,6 +55,7 @@ public class DBControllerImp implements IDBController {
 			EmbeddedDataSource ds;
 			ds = new EmbeddedDataSource();
 			ds.setDatabaseName(getDerbyDatabaseName(URL));
+			ensureDerbyLogFolder(getDerbyDatabaseName(URL));
 			String attributes = getDerbyConnectionAttributes(URL);
 			if (attributes != null) {
 				ds.setConnectionAttributes(attributes);
@@ -91,6 +93,41 @@ public class DBControllerImp implements IDBController {
 			throw new Exception("Database is not supported");
 		}
 
+	}
+
+	/**
+	 * Creates the empty {@code log/} folder of an existing Derby database that
+	 * has none (#322).
+	 * <p>
+	 * The example databases ({@code examples/bloodType/BloodType.db},
+	 * {@code examples/movies/MovieTest.db}) were made with Derby 10.1. Git and
+	 * the plug-in ZIP keep no empty folders, so their copies have no
+	 * {@code log/}. Derby 10.1 created it; Derby 10.14 refuses to boot them
+	 * ("Cannot create log file", XSLAQ) unless the folder exists. With an empty
+	 * one it boots the database and writes a fresh log.
+	 * <p>
+	 * Only a folder that already holds a Derby database (its
+	 * {@code service.properties}) is touched; a new database
+	 * ({@code ;create=true}) or one inside a jar is left to Derby.
+	 * 
+	 * @param databaseName
+	 *            the database name of the URL, as
+	 *            {@link #getDerbyDatabaseName(String)} returns it; a relative
+	 *            name is resolved against {@code derby.system.home} when set,
+	 *            as Derby does, else against the working folder
+	 * @return true if the folder was created
+	 */
+	public static boolean ensureDerbyLogFolder(String databaseName) {
+		File database = new File(databaseName);
+		String home = System.getProperty("derby.system.home");
+		if (!database.isAbsolute() && home != null) {
+			database = new File(home, databaseName);
+		}
+		if (!new File(database, "service.properties").isFile()) {
+			return false;
+		}
+		File log = new File(database, "log");
+		return !log.exists() && log.mkdir();
 	}
 
 	/**
