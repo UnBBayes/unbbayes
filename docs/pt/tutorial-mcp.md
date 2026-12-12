@@ -26,7 +26,7 @@ abaixo. Cada uma termina com uma verificação que você enxerga.
 3. No Mac, se o sistema se recusar a rodá-lo porque veio da internet, execute uma vez:
 
     ```sh
-    xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp
+    chmod -R u+w ~/Applications/unbbayes-mcp && xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp
     ```
 
 4. Confira que ele inicia:

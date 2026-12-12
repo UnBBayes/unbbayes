@@ -152,7 +152,7 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
   probabilidade, use as ferramentas do UnBBayes." às suas preferências do Claude ou às instruções de um projeto.
   É um problema conhecido da 1.0, com correção prevista para a 1.1 (#1494, #1495, #1496).
 - **O macOS diz que não pode abrir o arquivo porque veio da internet** (os zips ainda não são assinados nem
-  notarizados). Execute `xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
+  notarizados). Execute `chmod -R u+w <pasta> && xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
   passa pela verificação do próprio Claude Desktop.
 - **A extensão não inicia no Claude Desktop.** Ela precisa do Java 17 ou posterior no seu computador; a extensão
   não traz um. Abra Settings → Extensions → UnBBayes e leia o registro: "no Java 17 or later found" quer dizer

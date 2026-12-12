@@ -44,7 +44,7 @@ nos zips de cada sistema, `runtime/`, o Java em que o servidor roda. Confira se 
 ```
 
 No macOS, se o sistema recusar executar o lançador porque ele veio da internet, rode uma vez
-`xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp`.
+`chmod -R u+w ~/Applications/unbbayes-mcp && xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp`.
 
 Para usar o zip que precisa de Java, instale o Java 17 ou mais novo (por exemplo o
 [Temurin](https://adoptium.net)). O lançador procura o Java em `UNBBAYES_JAVA`, na pasta

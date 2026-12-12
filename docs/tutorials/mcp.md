@@ -27,7 +27,7 @@ three ways below. Each ends with a check you can see.
 3. On a Mac, if the system refuses to run it because it came from the internet, run this once:
 
     ```sh
-    xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp
+    chmod -R u+w ~/Applications/unbbayes-mcp && xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp
     ```
 
 4. Check that it starts:

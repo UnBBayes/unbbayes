@@ -67,7 +67,7 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
 
 1. **Checksums.** `cd mcp-1.0.0-try-it && shasum -a 256 -c SHA256SUMS`: three OK.
 2. **The zip with Java.** Unzip `unbbayes-mcp-1.0.0-macos-aarch64.zip` somewhere new. Run
-   `xattr -dr com.apple.quarantine <folder>` once if macOS refuses (a file you copied, not one built
+   `chmod -R u+w <folder> && xattr -dr com.apple.quarantine <folder>` once if macOS refuses (a file you copied, not one built
    here, may be flagged), then `<folder>/unbbayes-mcp --help`. Expect the usage text and no Java install needed.
 3. **Claude Code.** `claude mcp add unbbayes -- <folder>/unbbayes-mcp --root ~/bayes-networks`, start
    `claude`, run `/mcp`: `unbbayes` connected, 35 tools.

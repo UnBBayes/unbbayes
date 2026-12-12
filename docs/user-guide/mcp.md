@@ -153,7 +153,7 @@ A network too big to compile within the limits is refused with a message that sa
   use the UnBBayes tools." to your Claude preferences or project instructions. This is a known issue
   of 1.0, with a fix planned for 1.1 (#1494, #1495, #1496).
 - **macOS says it cannot open the file because it came from the internet** (the zips are not signed or
-  notarized yet). Run `xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
+  notarized yet). Run `chmod -R u+w <folder> && xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
   `.mcpb` goes through Claude Desktop's own check instead.
 - **The extension does not start in Claude Desktop.** It needs Java 17 or later on your computer; the
   extension does not carry one. Open Settings → Extensions → UnBBayes and read its log: "no Java 17 or later
