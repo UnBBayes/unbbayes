@@ -1,4 +1,8 @@
-// Temporary: screenshots and GIF frames for the Web 1.0 news post (site PR #6). Not committed.
+// Screenshots and GIF frames for the Web 1.0 news post (UnBBayes/unbbayes.github.io PR #6, #1297).
+// Run with UB_NEWS_SCHEME=light|dark UB_NEWS_OUT=<dir> and UB_E2E_JAR on the release jar:
+//   npx playwright test -c playwright.docs.config.ts news
+// then make the post's PNGs and the 1200-px, 128-colour GIF from <dir>/<scheme> with Pillow (crop the
+// start page).
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
