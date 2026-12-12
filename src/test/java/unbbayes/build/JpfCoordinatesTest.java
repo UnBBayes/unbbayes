@@ -79,7 +79,10 @@ public class JpfCoordinatesTest {
 		walk(new File("."), found);
 		assertTrue("found the POMs and descriptors: " + found.size(), found.size() > 30);
 		for (File file : found) {
-			assertFalse(file + " still names net.sf.jpf", read(file).contains("net.sf.jpf"));
+			// an <exclusion> of net.sf.jpf is allowed: a module pinned to a released core whose own POM still
+			// asks for the 1.5-SNAPSHOT (mcp-1.0.0 on core 4.48.85, #1471) excludes it and adds the new coordinates
+			String text = read(file).replaceAll("(?s)<exclusion>\\s*<groupId>net\\.sf\\.jpf</groupId>.*?</exclusion>", "");
+			assertFalse(file + " still names net.sf.jpf", text.contains("net.sf.jpf"));
 		}
 	}
 
