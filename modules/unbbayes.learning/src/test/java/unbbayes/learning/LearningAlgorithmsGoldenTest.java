@@ -96,16 +96,19 @@ public class LearningAlgorithmsGoldenTest {
 
 	@Test
 	public void bWithMdl() throws Exception {
-		// B ignores the column order, so several arcs point the other way
-		// (e.g. Cance->Fumante) and it adds Cance->Bronquite
-		assertArcs(learn(-1, "Scoring", "B", "MDL", ""), "Bronquite->Fumante", "Cance->Bronquite", "Cance->Fumante",
-				"Cance->TbOrca", "Dispneia->Bronquite", "TbOrca->Dispneia", "TbOrca->XRay", "Tuberculose->TbOrca");
+		// MDL scores an arc and its reverse the same. Those ties used to be broken by one-ulp noise,
+		// which differs between macOS and Linux (issue #779); BToolkit now breaks them by column
+		// order, and B finds the same arcs as K2: the true network without Asia->Tuberculose
+		assertArcs(learn(-1, "Scoring", "B", "MDL", ""), K2_ARCS);
 	}
 
 	@Test
 	public void bWithGh() throws Exception {
+		// Fumante gains exactly the same from Tuberculose as from TbOrca; the column-order
+		// tie-break (issue #779) picks Tuberculose->Fumante, where the old last-cell rule picked
+		// TbOrca->Fumante. B ignores the column order otherwise, so several arcs point the other way
 		assertArcs(learn(-1, "Scoring", "B", "GH", ""), "Bronquite->Fumante", "Cance->Bronquite", "Cance->Fumante",
-				"Cance->TbOrca", "Dispneia->Bronquite", "TbOrca->Dispneia", "TbOrca->Fumante", "TbOrca->XRay",
+				"Cance->TbOrca", "Dispneia->Bronquite", "TbOrca->Dispneia", "TbOrca->XRay", "Tuberculose->Fumante",
 				"Tuberculose->TbOrca");
 	}
 
