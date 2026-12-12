@@ -1,4 +1,4 @@
-# Aviso de segurança: a lista de redes do servidor web (#1332)
+# Aviso de segurança da lista de redes do servidor web (#1332)
 
 *In English: [Security note: the web server listed every network](../project/security-web-network-list.md).*
 

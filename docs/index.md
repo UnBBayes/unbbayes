@@ -30,6 +30,14 @@ UnBBayes is free software under the [GNU LGPL v3](https://github.com/UnBBayes/un
 | Look up file formats, algorithms, options | [Reference](reference/index.md) |
 | Read about the project, papers and licence | [Project](project/index.md) |
 
+## Cite UnBBayes
+
+If you use UnBBayes in your work, please cite:
+
+> Matsumoto, S., Carvalho, R. N., Ladeira, M., Costa, P. C. G., Santos, L. L., Silva, D., Onishi, M., & Machado, E. (2011). UnBBayes: A Java framework for probabilistic models in AI. In K. Cai (Ed.), *Java in academia and research*. iConcept Press.
+
+BibTeX, the MEBN and PR-OWL chapter, and the plug-ins: [Cite UnBBayes](project/cite.md). Some plug-ins have their own papers; see the plug-in's page.
+
 ## Getting help
 
 - Report a bug or ask for a feature in the

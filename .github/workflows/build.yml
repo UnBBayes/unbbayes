@@ -159,11 +159,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
     # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
-    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
-    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    # PathTesting (root, password "fds"). MySQL 8.4 LTS: the module's Connector/J
+    # talks to MySQL 8.0 and later (#322; the 5.1 driver needed 5.7, issue #500).
     services:
       mysql:
-        image: mysql:5.7
+        image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: fds
         ports:
