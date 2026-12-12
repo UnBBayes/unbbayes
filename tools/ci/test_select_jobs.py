@@ -1,0 +1,195 @@
+"""Tests of select_jobs.py (#1508, phase 3a): one test per rule of the Uber TL's review bar.
+
+Run: python3 tools/ci/test_select_jobs.py
+The rules are checked against this repository's real module graph (read from its POMs) and, for the
+graph itself, against a small synthetic tree.
+"""
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+spec = importlib.util.spec_from_file_location('select_jobs', HERE / 'select_jobs.py')
+sj = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sj)
+
+PROJECTS = sj.find_projects(ROOT)
+PR = ('pull_request', 'refs/pull/1/merge')
+HEAVY_AND_MODULES = ['modules', 'newer-java', 'launchers', 'learning-macos']
+
+
+def pick(files, event='pull_request', ref='refs/pull/1/merge', projects=None):
+    return sj.select(ROOT, projects or PROJECTS, files, event, ref)
+
+
+def ran(result):
+    return sorted(job for job, on in result['jobs'].items() if on)
+
+
+class FailSafeTest(unittest.TestCase):
+    """Rule 1: what is not classified, and every build file and core source, runs everything."""
+
+    def assertFull(self, files):
+        result = pick(files)
+        self.assertTrue(result['full'], files)
+        self.assertEqual(sorted(sj.ALL_JOBS), ran(result), files)
+
+    def test_unknown_paths_run_everything(self):
+        for path in ('weird/file.xyz', 'README.txt', 'LICENSE', 'lib/repository/x/y.jar', 'CITATION.cff', 'plugins/unbbayes.core/plugin.xml'):
+            self.assertFull([path])
+
+    def test_a_module_folder_without_a_pom_is_unknown(self):
+        self.assertFull(['modules/no.such.module/src/main/java/A.java'])
+
+    def test_build_files_run_everything(self):
+        for path in ('pom.xml', 'modules/pom.xml', 'modules/unbbayes.prs.mebn/pom.xml', '.github/workflows/build.yml',
+                     '.github/actions/maven-setup/action.yml', 'tools/ci/select_jobs.py', 'tools/release/set_versions.py',
+                     'mvnw', '.sdkmanrc', '.mvn/wrapper/x.properties'):
+            self.assertFull([path])
+
+    def test_a_core_source_change_selects_every_module(self):
+        result = pick(['src/main/java/unbbayes/prs/bn/ProbabilisticNetwork.java'])
+        self.assertTrue(result['full'])
+        every = sorted(f for f in PROJECTS if f.startswith('modules/'))
+        self.assertGreater(len(every), 30)
+        self.assertEqual(every, result['modules'])
+        self.assertTrue(all(result['jobs'].values()))
+
+    def test_core_test_and_resource_changes_run_everything(self):
+        self.assertFull(['src/test/java/unbbayes/A.java'])
+        self.assertFull(['src/main/resources/x.properties'])
+
+    def test_no_known_files_run_everything(self):
+        self.assertTrue(pick([])['full'])
+
+    def test_one_unknown_path_among_docs_runs_everything(self):
+        self.assertFull(['docs/a.md', 'weird/file.xyz'])
+
+
+class DocsOnlyTest(unittest.TestCase):
+    """Rule 2: only pure docs skip the heavy jobs; mixed changes run what the code needs."""
+
+    def test_docs_skip_modules_and_the_slow_jobs_but_keep_the_cheap_ones_and_launchers(self):
+        for path in ('docs/get-started/first-network.md', 'docs/assets/x.png', 'docs/pt/novidades/4.48.85.md'):
+            result = pick([path])
+            self.assertFalse(result['full'])
+            self.assertEqual(['build', 'headless', 'launchers', 'plugins'], ran(result), path)
+            self.assertEqual([], result['modules'])
+
+    def test_markdown_outside_docs_skips_launchers_too(self):
+        result = pick(['README.md', 'CONTRIBUTING.md', 'modules/unbbayes.prs.mebn/README.md'])
+        self.assertEqual(['build', 'headless', 'plugins'], ran(result))
+
+    def test_markdown_under_a_src_folder_is_not_docs(self):
+        self.assertTrue(pick(['modules/unbbayes.prs.mebn/src/test/resources/notes.md'])['jobs']['modules'])
+
+    def test_docs_and_code_together_select_what_the_code_needs(self):
+        result = pick(['docs/a.md', 'modules/unbbayes.learning/src/main/java/A.java'])
+        self.assertTrue(result['jobs']['modules'] and result['jobs']['newer-java'])
+        self.assertIn('modules/unbbayes.learning', result['modules'])
+
+    def test_docs_and_a_build_file_run_everything(self):
+        self.assertTrue(pick(['docs/a.md', 'pom.xml'])['full'])
+
+
+class OwnWorkflowTest(unittest.TestCase):
+    """mcp, web and python have their own workflows: no Java job beyond the cheap ones."""
+
+    def test_own_workflow_folders_skip_modules_and_the_slow_jobs(self):
+        for path in ('mcp/src/main/java/X.java', 'web/server/src/Main.java', 'python/pkg/x.py'):
+            result = pick([path])
+            self.assertFalse(result['full'], path)
+            self.assertEqual(['build', 'headless', 'plugins'], ran(result), path)
+
+
+class GraphTest(unittest.TestCase):
+    """Rule 3: a module is skipped only if neither it nor anything it needs changed (graph from the POMs)."""
+
+    def test_a_leaf_module_selects_only_itself(self):
+        result = pick(['modules/unbbayes.prs.prm.ru/src/main/java/A.java'])
+        self.assertEqual(['modules/unbbayes.prs.prm.ru'], result['modules'])
+
+    def test_a_module_selects_those_that_need_it_directly_or_not(self):
+        result = pick(['modules/unbbayes.prs.mebn/src/main/java/A.java'])
+        self.assertIn('modules/unbbayes.prs.mebn', result['modules'])
+        # needs mebn directly, and through GibbsSampling
+        for name in ('unbbayes.prs.mebn.ssbn.noisymax', 'unbbayes.prs.mebn.simulation.sampling.GibbsSampling',
+                     'unbbayes.gui.mebn.ontology.protege', 'unbbayes.prs.medg'):
+            self.assertIn('modules/' + name, result['modules'])
+        self.assertNotIn('modules/unbbayes.learning', result['modules'])
+
+    def test_the_graph_comes_from_poms_not_a_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for folder, artifact, needs in (('modules/a', 'a', []), ('modules/b', 'b', ['a']), ('modules/c', 'c', ['b']),
+                                            ('modules/d', 'd', [])):
+                (root / folder).mkdir(parents=True)
+                deps = ''.join('<dependency><artifactId>%s</artifactId></dependency>' % n for n in needs)
+                (root / folder / 'pom.xml').write_text(
+                    '<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>%s</artifactId>'
+                    '<dependencies>%s</dependencies></project>' % (artifact, deps))
+            projects = sj.find_projects(root)
+            result = pick(['modules/a/src/A.java'], projects=projects)
+            self.assertEqual(['modules/a', 'modules/b', 'modules/c'], result['modules'])  # not d
+            self.assertEqual(['modules/d'], pick(['modules/d/x/A.java'], projects=projects)['modules'])
+
+
+class EventTest(unittest.TestCase):
+    """Rule 4: main, release/* and tags, and runs that are not a push or PR, always run the full suite."""
+
+    def test_main_release_branches_and_tags_run_everything_even_for_docs(self):
+        for ref in ('refs/heads/main', 'refs/heads/release/4.49.0', 'refs/tags/v4.49.0', 'refs/tags/mcp-v1.0.0'):
+            result = pick(['docs/a.md'], event='push', ref=ref)
+            self.assertTrue(result['full'], ref)
+            self.assertEqual(sorted(sj.ALL_JOBS), ran(result), ref)
+
+    def test_scheduled_and_manual_runs_run_everything(self):
+        for event in ('schedule', 'workflow_dispatch', 'release'):
+            self.assertTrue(pick(['docs/a.md'], event=event, ref='refs/heads/topic')['full'], event)
+
+    def test_a_feature_branch_push_is_filtered_like_a_pull_request(self):
+        self.assertFalse(pick(['docs/a.md'], event='push', ref='refs/heads/topic')['full'])
+
+
+class DryRunTest(unittest.TestCase):
+    """The dry run prints the selected jobs for a diff; a failing diff falls back to everything."""
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(HERE / 'select_jobs.py'), '--root', str(ROOT)] + list(args),
+                              capture_output=True, text=True)
+
+    def test_text_output_names_the_jobs(self):
+        out = self.run_cli('docs/a.md').stdout
+        self.assertIn('SCOPED: changed: docs', out)
+        self.assertIn('modules         skip', out)
+        self.assertIn('launchers       run', out)
+
+    def test_json_output_and_github_output_agree(self):
+        with tempfile.TemporaryDirectory() as d:
+            gh = Path(d) / 'out'
+            data = json.loads(self.run_cli('--format', 'json', '--github-output', str(gh), 'docs/a.md').stdout)
+            lines = gh.read_text().splitlines()
+            self.assertFalse(data['jobs']['modules'])
+            self.assertIn('full=false', lines)
+            self.assertIn('modules=false', lines)
+            self.assertIn('module_list=[]', lines)
+            keys = [line.split('=')[0] for line in lines]
+            self.assertEqual(len(keys), len(set(keys)), 'a repeated output key keeps only the last value')
+
+    def test_an_unreadable_diff_runs_everything(self):
+        out = self.run_cli('--base', 'no-such-ref-at-all', '--head', 'HEAD').stdout
+        self.assertIn('FULL: could not read the diff', out)
+
+    def test_files_can_come_from_stdin(self):
+        proc = subprocess.run([sys.executable, str(HERE / 'select_jobs.py'), '--root', str(ROOT), '--files-from', '-'],
+                              input='docs/a.md\n', capture_output=True, text=True)
+        self.assertIn('SCOPED', proc.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
