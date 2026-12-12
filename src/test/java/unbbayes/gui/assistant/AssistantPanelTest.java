@@ -300,6 +300,53 @@ public class AssistantPanelTest {
 		assertEquals("none", after.getReasoningEffort());
 	}
 
+	/**
+	 * The setup screen's thinking control (#698): it shows the saved setting, "Off" saves
+	 * reasoning_effort none, and the model's default saves nothing.
+	 */
+	@Test
+	public void setupChoosesTheModelsThinking() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(settings);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("the model's default when nothing is saved", "", panel.thinkingBoxForTest().getSelectedItem());
+			assertEquals("Model's default", panel.thinkingLabel(""));
+			assertEquals("Off (fastest)", panel.thinkingLabel("none"));
+			panel.thinkingBoxForTest().setSelectedItem("none");
+			panel.saveSetupForTest();
+		});
+		assertEquals("none", AssistantSettings.load(settings).getReasoningEffort());
+
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("none", panel.thinkingBoxForTest().getSelectedItem());
+			panel.thinkingBoxForTest().setSelectedItem("");
+			panel.saveSetupForTest();
+		});
+		assertNull("back to the model's default", AssistantSettings.load(settings).getReasoningEffort());
+	}
+
+	/** A level the box doesn't list, written in the settings file, is shown and kept (#698). */
+	@Test
+	public void setupKeepsAThinkingLevelItDoesNotList() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setReasoningEffort("minimal");
+		saved.save(settings);
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(settings);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("minimal", panel.thinkingBoxForTest().getSelectedItem());
+			assertEquals("minimal", panel.thinkingLabel("minimal"));
+			panel.saveSetupForTest();
+		});
+		assertEquals("minimal", AssistantSettings.load(settings).getReasoningEffort());
+	}
+
 	/** Example questions on the welcome screen send themselves. */
 	@Test
 	public void exampleQuestionsSend() throws Exception {

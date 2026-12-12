@@ -186,6 +186,15 @@ public class AssistantPanel extends JPanel {
 
 	// setup card
 	private final JComboBox<Provider> providerBox = new JComboBox<Provider>(Provider.values());
+	/**
+	 * The model's thinking (#698), saved as {@link AssistantSettings#getReasoningEffort()}: ""
+	 * for the model's own default, else the {@code reasoning_effort} sent with every request.
+	 * Off ("none") made qwen3:8b answer in 1 s instead of 14 s, but d-separation got worse (4/6
+	 * instead of 6/6), so the default stays the model's.
+	 */
+	private final JComboBox<String> thinkingBox = new JComboBox<String>(THINKING);
+	/** The thinking choices, in the box's order: the model's default first (#698). */
+	static final String[] THINKING = { "", "none", "low", "medium", "high" };
 	private final JTextField modelField = new JTextField(12);
 	private final JTextField urlField = new JTextField(12);
 	private final JPasswordField keyField = new JPasswordField(12);
@@ -313,6 +322,18 @@ public class AssistantPanel extends JPanel {
 		keyLink.addActionListener(e -> browse(((Provider) providerBox.getSelectedItem()).getKeyPage()));
 		form.add(keyLink, c);
 
+		thinkingBox.setRenderer(new DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
+					boolean selected, boolean focus) {
+				return super.getListCellRendererComponent(list, thinkingLabel((String) value), index, selected, focus);
+			}
+		});
+		thinkingBox.setToolTipText(text("thinkingNote"));
+		row(form, c, text("thinking"), thinkingBox);
+
 		c.gridx = 0;
 		c.gridwidth = 2;
 		c.gridy++;
@@ -380,8 +401,35 @@ public class AssistantPanel extends JPanel {
 			keyField.setText(settings.getApiKey() == null ? "" : settings.getApiKey());
 		}
 		askFirstBox.setSelected(settings.isAskFirst());
+		selectThinking(settings.getReasoningEffort());
 		setupMessage.setText(" ");
 		cards.show(this, SETUP);
+	}
+
+	/**
+	 * Selects a saved thinking setting (#698). A value typed into the settings file that the box
+	 * doesn't list (e.g. "minimal") is added, so saving the screen keeps it.
+	 *
+	 * @param effort the saved reasoning effort; null for the model's default
+	 */
+	private void selectThinking(String effort) {
+		String value = effort == null ? "" : effort;
+		boolean listed = false;
+		for (int i = 0; i < thinkingBox.getItemCount(); i++) {
+			listed |= value.equals(thinkingBox.getItemAt(i));
+		}
+		if (!listed) {
+			thinkingBox.addItem(value);
+		}
+		thinkingBox.setSelectedItem(value);
+	}
+
+	/** How a thinking choice reads in the box: "Model's default", "Off", ... or the raw value. */
+	String thinkingLabel(String value) {
+		if (value == null || value.isEmpty()) {
+			return text("thinking.default");
+		}
+		return text.containsKey("thinking." + value) ? text("thinking." + value) : value;
 	}
 
 	private void providerChanged() {
@@ -418,7 +466,7 @@ public class AssistantPanel extends JPanel {
 		String key = new String(keyField.getPassword()).trim();
 		next.setApiKey(key.isEmpty() ? null : key);
 		next.setAskFirst(askFirstBox.isSelected());
-		next.setReasoningEffort(settings.getReasoningEffort()); // not on this screen: keep it
+		next.setReasoningEffort((String) thinkingBox.getSelectedItem()); // "" is the model's default (#698)
 		if (!next.isComplete()) {
 			setupMessage.setText(text("incomplete"));
 			return;
@@ -1929,5 +1977,9 @@ public class AssistantPanel extends JPanel {
 
 	JCheckBox askFirstBoxForTest() {
 		return askFirstBox;
+	}
+
+	JComboBox<String> thinkingBoxForTest() {
+		return thinkingBox;
 	}
 }
