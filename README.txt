@@ -7,7 +7,7 @@ BUILDING
 UnBBayes is a Maven project. You need a JDK (8 or later; the build is tested
 with Java 21) and Maven 3. From the project's root folder:
 
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 
 This creates the distribution zip in target/. The jar in target/ does not start
 on its own, because it needs the lib/ folder that only the zip contains.
@@ -46,7 +46,7 @@ and the candidates features and bugs for the next version in README.txt.
 3. Change the unbbayes.properties file to the correct version
 4. Create dist file. Go to the projects root folder command line and run*:
 
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).

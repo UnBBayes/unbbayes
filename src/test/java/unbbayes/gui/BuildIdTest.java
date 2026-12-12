@@ -71,4 +71,14 @@ public class BuildIdTest {
 		assertEquals("development", AboutPane.displayBuildId(null));
 		assertEquals("20261212-0907-abc1234", AboutPane.displayBuildId(" 20261212-0907-abc1234 "));
 	}
+
+	/** The build-from-source instructions pass the commit, so a hand-built zip does not say "unknown" (#1402 review). */
+	@Test
+	public void buildInstructionsPassTheGitCommit() throws IOException {
+		for (String file : new String[] { "README.txt", "README.md", "docs/get-started/install.md", "docs/pt/instalar.md" }) {
+			String text = new String(Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8);
+			assertTrue(file + " builds the zip with -Dgit.commit",
+					text.contains("-Dgit.commit=\"$(git rev-parse --short HEAD)\" package assembly:single"));
+		}
+	}
 }

@@ -50,12 +50,14 @@ You need [Git](https://git-scm.com/), JDK 21 and [Maven](https://maven.apache.or
 ```sh
 git clone https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 ```
 
 This writes `target/unbbayes-<version>-dist.zip` , with
 the same layout as the release zip, except that the jar keeps its version in its name
 (`unbbayes-<version>.jar`). Unzip it and continue below; the launchers find either name.
+The `-Dgit.commit` part puts the short git commit in the Build ID that Help > About shows; without it the
+Build ID ends in `unknown`.
 
 !!! note
     The jar in `target/` alone does not start: it looks for its libraries in a `lib/` folder next to it,
