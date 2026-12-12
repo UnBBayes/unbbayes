@@ -15,7 +15,7 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
 3. **Removal needs a deprecation first:** one minor release, and at least 3 months, before the major
    that removes it, with a migration note (§3).
 4. **Core moves to plain semver after 4.48.85**, which keeps its number. The next core release is
-   4.49.0 for features, or 4.48.86 for fixes only. The plug-ins follow once Shou agrees (§4, §7).
+   4.49.0 for features, or 4.48.86 for fixes only. The plug-ins move too (§4); Shou agreed (§7).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
    version follows the Maven version, and #1048's API check guards the plug-in-facing packages (§6).
 
@@ -95,8 +95,8 @@ contract (§1):
   counts: `RELEASE.txt` on `main` runs to feature 48 and bug 85. `versions.txt` (4.47.83), the
   `RELEASE.txt` header and the pom are updated to it by #1027's release work. The numbers say how much changed, not whether it's compatible,
   so a plug-in range (§6) can't be written against them.
-- **Recommendation: plain semver for core from the release after 4.48.85, and for every plug-in once
-  Shou agrees (§7).**
+- **Recommendation: plain semver for core and every plug-in from the release after 4.48.85.** Shou
+  agreed (§7).
   - **4.48.85, the release now being cut, keeps its number.** If entries land before #1027 cuts it,
     it takes their count, and the next numbers below shift to match.
   - After it:
@@ -104,7 +104,7 @@ contract (§1):
     - a fixes-only release is **4.48.86**, …;
     - the first major is **5.0.0**.
   - Numbers keep increasing, so nothing collides with an old tag.
-  - **Plug-ins, after Shou agrees:** each plug-in's next release bumps its own minor (features) or patch (fixes only)
+  - **Plug-ins:** each plug-in's next release bumps its own minor (features) or patch (fixes only)
     from its current number in `versions.txt`, and its major only on a §2 trigger. `versions.txt`
     keeps one line per component, with no counts. Its rule for a plug-in's base number (the higher
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
@@ -127,6 +127,15 @@ contract (§1):
 
   The plug-in API work (#1048, then #1049's removals, #54 and #37) lands in the same 5.0. Plug-in
   authors then migrate once, for both.
+- **Requirement: migrate every dependency Java 21 or 25 breaks** (Shou's condition, §7). Before 5.0
+  ships:
+  - an inventory of the libraries and calls that break on Java 21 or 25: at least JPF (the plug-in
+    loader), log4j 1.2, the OWL API and Protégé 3 used by the PR-OWL modules, the SecurityManager
+    calls, and any others the JDK 21 and 25 builds turn up;
+  - one tracked migration issue for each, closed before the release;
+  - the #916 plug-in re-check green on JDK 21 and 25.
+
+  The inventory is 5.0's M0 first task. It's filed by the PM as an issue under `core-5.0`.
 - **Why not keep Java 21 in 4.x:** that only works if trigger 2 is rejected (see §2).
 - **Why not fold everything into one big 5.0:** with Java 21 as its first milestone, 5.0 can start as
   soon as the runtime work is ready. The API work follows inside the same major, behind #1048's check.
@@ -180,9 +189,13 @@ Shou is the principal maintainer of core and most plug-ins: MEBN, PR-OWL 1 and 2
 sampling, LPE, NoisyMax, MEDG and datamining. That's from the SVN history since 2019, where he made
 most human commits in each of them. His current work is PR-OWL 2 text mode and the Spring Boot server
 (`unbbayes.server.springframework.boot`, which this repo doesn't touch). Decisions that change
-contracts in his areas need his agreement, as `core-5.0` already says. **Two points need it first:
-core 5.0 doesn't start, and the plug-ins don't move to semver, until he agrees.** Core's own move to
-semver after 4.48.85 doesn't wait. The points to agree on:
+contracts in his areas need his agreement, as `core-5.0` said.
+
+**His agreement is given.** Rommel recorded it on 2026-12-12, after talking with him. It covers the
+changes in this record, the move to newer Java included, so it no longer gates core 5.0 or the
+plug-ins' switch to semver. **Shou's one condition:** a newer Java may break library dependencies, and
+they must be migrated and their problems fixed. That's a requirement on core 5.0 (§5). The points his
+agreement covers:
 - **Trigger 3 and the 5.0 refactor** (#54, #37): core's model is his, and MEBN, SBN and MEDG
   subclass its nodes.
 - **Trigger 2:** the Protégé-based modules install a SecurityManager (`ProtegeBundleLauncher`), and
@@ -191,7 +204,8 @@ semver after 4.48.85 doesn't wait. The points to agree on:
   needs the new range form at the first semver release.
 - **File formats** (trigger 4): `.ubf` and PR-OWL are his.
 - **REST v1 and the Spring Boot server:** the web server's REST v1 (#1329) and his SVN Spring Boot
-  server are separate. Agree with him whether they should converge before v1 is frozen.
+  server are separate. Whether they should converge is still worth a word with him before v1 is
+  frozen; it isn't a gate.
 
 ## Decisions for Rommel
 
@@ -200,9 +214,10 @@ semver after 4.48.85 doesn't wait. The points to agree on:
    minor?
 3. **Deprecation:** at least one minor release and 3 months before removal, with the #1049 pattern.
    Accept?
-4. **Numbering:** plain semver for core after 4.48.85 (next 4.49.0 or 4.48.86); the plug-ins follow
-   once Shou agrees. Or keep the counts?
+4. **Numbering:** plain semver for core after 4.48.85 (next 4.49.0 or 4.48.86), and for the plug-ins
+   too. Or keep the counts?
 5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
    §5. Accept?
-6. **Shou:** he is the principal maintainer of core and most plug-ins, so his agreement on §7's points
-   is needed before core 5.0 starts and before the plug-ins move to semver. Accept?
+6. **Shou:** his agreement is recorded as given (2026-12-12, via Rommel), with one condition: every
+   library dependency that Java 21 or 25 breaks is migrated, with a tracked issue each and the #916
+   re-check green, before 5.0 ships (§5). Accept?
