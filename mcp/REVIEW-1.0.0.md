@@ -107,6 +107,19 @@ If the servers are down, restart the preview servers from your local launch conf
 - **Final build:** he re-checks it (checksums, start with no log4j lines, 35 tools, the demo question) before
   the tag. The tag waits for his OK.
 
+## Final build (rebuilt after the extension fix, #1525)
+
+Built on the release branch with the core 4.48.85 jar inside; SHA-256 of the files Rommel re-checks:
+
+```text
+82235adf21c40a3524c36ba629f7da4a3a13a57d3551e8b507d29281e6659a09  unbbayes-mcp-1.0.0-macos-aarch64.zip
+733663c45467ce9bf1f2badcac40430e5d833afeeea5423209d0ca2d857f5cde  unbbayes-mcp-1.0.0.zip
+e24490c505350ec085bc0653faf0fd3afe77f4d8433d7997f86ed650e6f1d228  unbbayes-mcp-1.0.0.mcpb
+```
+
+`mcp/extension/check-mcpb.py` passes on this `.mcpb` (35 tools with the defaults and with no saved settings).
+The clean-install step of the kit reads "from no saved extension settings".
+
 ## Dependencies of the release (no SNAPSHOT)
 
 On `release/mcp-1.0.0`: `mcp/pom.xml` is `1.0.0`, pins the released core `4.48.85`, excludes `net.sf.jpf:jpf` (the
