@@ -69,6 +69,7 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
 - [x] **Dates.** "December 2026" stays (Rommel, 2026-12-05). The home-site post's front-matter `date`
       is 2026-12-12: set it to the publishing day, and keep it the newest post (the site sorts by date, then by file name).
+      Every post has a picture: image and imageAlt are required (the site build fails without them).
       Copy `docs/assets/whats-new/4.48.85/after/light/02-edit.png` to `public/news/2026-12-core-stable/02-edit.png` in the home-site repo.
 - [x] **"What's next"** in the news post (learning and language-model work, #444) stays (Rommel, 2026-12-05).
 - [ ] **Assistant left out.** Rommel (2026-12-05): the UnBBayes Assistant is not in this release; it comes
