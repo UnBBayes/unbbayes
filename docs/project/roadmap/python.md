@@ -20,7 +20,7 @@
 - **What it gives users:** The Python team starts now, while REST v1 waits for login; the corpus also serves R3 (reuse fidelity)
 - **Milestones:**
     - M1 Parity corpus and JUnit runner: [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared parity corpus (JSON) with a JUnit runner on the core engine (no REST needed)") (closed)
-    - M2 Packaging groundwork: [#1354](https://github.com/UnBBayes/unbbayes/issues/1354 "Python: package skeleton (pyproject, ruff, pytest, CI matrix, sdist), no PyPI upload")
+    - M2 Packaging groundwork: [#1354](https://github.com/UnBBayes/unbbayes/issues/1354 "Python: package skeleton (pyproject, ruff, pytest, CI matrix, sdist), no PyPI upload") (closed)
 
 ### `python-0.1.0`: python 0.1.0: thin REST client
 

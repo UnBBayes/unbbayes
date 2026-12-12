@@ -21,7 +21,7 @@
 - **Slot:** Now
 - **Goal:** Research Corner note from existing mcp/eval Experiment 2 data
 - **Milestones:**
-    - M1: [#1318](https://github.com/UnBBayes/unbbayes/issues/1318 "Research Corner note: LLMs memorize classic BNs (Asia direct 0.000 vs 0.262 on a perturbed twin)")
+    - M1: [#1318](https://github.com/UnBBayes/unbbayes/issues/1318 "Research Corner note: LLMs memorize classic BNs (Asia direct 0.000 vs 0.262 on a perturbed twin)") (closed)
 
 ### `research-r1`: R1: When should an LLM call a BN engine?
 
