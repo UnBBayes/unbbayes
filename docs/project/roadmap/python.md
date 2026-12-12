@@ -16,22 +16,23 @@
 ### `python-groundwork`: python groundwork: parity corpus and packaging
 
 - **Slot:** Next, approved 2026-12-12
-- **Goal:** The shared JSON parity corpus (CanonicalJson) runs in JUnit and pytest; the python/ package skeleton (pyproject, lint, pytest, CI on Linux, macOS and Windows) builds an sdist; nothing here needs REST v1
+- **Goal:** A JSON parity corpus (about 5 seed cases) runs in JUnit on the core engine and compares CanonicalJson to 1e-9; the python/ package tooling (pyproject, lint, pytest, CI matrix, sdist) builds; nothing here needs REST v1
 - **What it gives users:** The Python team starts now, while REST v1 waits for login; the corpus also serves R3 (reuse fidelity)
 - **Milestones:**
-    - M1 Parity corpus: [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared JSON parity corpus (CanonicalJson) run by both JUnit and pytest")
+    - M1 Parity corpus and JUnit runner: [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared parity corpus (JSON) with a JUnit runner on the core engine (no REST needed)")
     - M2 Packaging groundwork: [#1354](https://github.com/UnBBayes/unbbayes/issues/1354 "Python: package skeleton (pyproject, ruff, pytest, CI matrix, sdist), no PyPI upload")
 
 ### `python-0.1.0`: python 0.1.0: thin REST client
 
 - **Slot:** Next, approved 2026-12-12
-- **Goal:** Thin client over REST v1; pytest against a CI server; Asia beliefs match the desktop
+- **Goal:** Thin client over REST v1; pytest against a CI server; Asia beliefs match the desktop; the parity corpus runs through the client and agrees with JUnit to 1e-9
 - **What it gives users:** Python users reach the engine in weeks, not months
 - **Must ship first (hard):** `web-1.2.0` (the client speaks REST v1 with personal tokens and per-user lists, which ship with login in web-1.2.0)
 - **Comes after (soft):** `python-groundwork`
 - **Other prerequisites:** web-1.2.0 REST v1 (ADR by the Uber TL)
 - **Milestones:**
     - M1 Client: [#1320](https://github.com/UnBBayes/unbbayes/issues/1320 "Python package: python/unbbayes thin client over REST v1, mirroring the MCP tool names")
+    - M2 Parity over the client: [#1355](https://github.com/UnBBayes/unbbayes/issues/1355 "Python: pytest runner over the client for the shared parity corpus")
 
 ### `python-0.2.0`: python 0.2.0: wheels with a runtime and notebooks
 
