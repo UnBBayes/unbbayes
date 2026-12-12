@@ -214,6 +214,7 @@ nav:
       - MCP demo, medical base rates: developer/mcp-demo-medical.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
+      - Hosting the public web copy: developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md
@@ -238,6 +239,7 @@ nav:
       - Template: design/template.md
       - Web platform: design/web-platform.md
       - Versioning: design/versioning.md
+      - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
@@ -265,3 +267,4 @@ nav:
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
+      - Mentored projects: project/mentored-projects.md
