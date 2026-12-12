@@ -21,7 +21,7 @@
 - **Comes after (soft):** `sourceforge-exit`
 - **Other prerequisites:** core: list of fixes for #1000; Rommel: approval recorded on #1001; TL gate for the CI step (#827); #826 retake at the RC commit
 - **Milestones:**
-    - M1 Release numbers and gate: [#1000](https://github.com/UnBBayes/unbbayes/issues/1000 "Count the core fixes since 4.38.64 in the next release number") (closed), [#916](https://github.com/UnBBayes/unbbayes/issues/916 "Release gate: re-verify every plug-in and module on main before the alpha"), [#826](https://github.com/UnBBayes/unbbayes/issues/826 "Learning tutorial screenshots still show Net Learning Edition (retake for 4.38.66)"), [#1101](https://github.com/UnBBayes/unbbayes/issues/1101 "Report fixes merged since the last tag that have no RELEASE.txt line")
+    - M1 Release numbers and gate: [#1000](https://github.com/UnBBayes/unbbayes/issues/1000 "Count the core fixes since 4.38.64 in the next release number") (closed), [#916](https://github.com/UnBBayes/unbbayes/issues/916 "Release gate: re-verify every plug-in and module on main before the Desktop next RC (Assistant alpha 2)"), [#826](https://github.com/UnBBayes/unbbayes/issues/826 "Learning tutorial screenshots still show Net Learning Edition (retake from the next core release, 4.48.85)"), [#1101](https://github.com/UnBBayes/unbbayes/issues/1101 "Report fixes merged since the last tag that have no RELEASE.txt line")
     - M2 CI hygiene and MCP tests: [#827](https://github.com/UnBBayes/unbbayes/issues/827 "CI: rename the Release pages match versions.txt step to released-versions.txt"), [#817](https://github.com/UnBBayes/unbbayes/issues/817 "Docs: broken external links"), [#848](https://github.com/UnBBayes/unbbayes/issues/848 "CI: run the mcp/ module's tests") (closed)
 
 ### `infra-2026.12b`: Model-free status dashboard
@@ -45,8 +45,8 @@
 - **Comes after (soft):** `infra-2026.12a`
 - **Other prerequisites:** Rommel: render the alpha text now or at beta (Q7); assistant: wording of the post
 - **Milestones:**
-    - M1 Desktop release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)")
-    - M2 Download page per product: [#1107](https://github.com/UnBBayes/unbbayes/issues/1107 "Download page: link each product's release, not releases/latest"), [#1108](https://github.com/UnBBayes/unbbayes/issues/1108 "Release Alpha release text and per-product downloads: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
+    - M1 Desktop release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)") (closed), [#1408](https://github.com/UnBBayes/unbbayes/issues/1408 "Site: Portuguese news posts (PT list page and RSS, language switch)")
+    - M2 Download page per product: [#1107](https://github.com/UnBBayes/unbbayes/issues/1107 "Download page: link each product's release, not releases/latest"), [#1108](https://github.com/UnBBayes/unbbayes/issues/1108 "Release Desktop release text and per-product downloads: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
 
 ### `infra-2027.01a`: Gated main
 
