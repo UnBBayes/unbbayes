@@ -8,7 +8,9 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 !!! tip "Experimente online"
     Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
-    A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332).
+    A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
+    com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
+    rede. As cópias que você roda por conta própria não enviam nada.
 
 ## Iniciar
 

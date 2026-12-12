@@ -8,7 +8,11 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-Nothing yet.
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 
 ## 1.0.0-rc2 (unreleased until it is published)
 

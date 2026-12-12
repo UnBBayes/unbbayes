@@ -26,6 +26,7 @@ release deploy keeps all of them (`gcloud run deploy` keeps what you don't chang
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` (**new in 1.0.0-rc2**, #1332: without it the list shows every network) |
+| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` (**new in 1.0.0 final**, #1398: counts visits on this copy only, never a network's id; see [Visit counting](../../web/README.md#visit-counting-off-by-default). Leave it out to turn counting off) |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | unchanged from the current revision |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, version `latest` (unchanged) |
 | instances, timeout, affinity | max instances 1 (**required for correctness**: never raise it), timeout 3600 s, session affinity on (unchanged) |
