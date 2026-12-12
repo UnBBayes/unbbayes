@@ -64,7 +64,7 @@
 				<exclude>javax.help:javahelp</exclude>
 				<exclude>jaxme:*</exclude>
 				<exclude>xalan:*</exclude>
-				<exclude>net.sf.jpf:*</exclude>
+				<exclude>org.unbbayes.thirdparty:jpf</exclude>
 				
 				<exclude>org.unbbayes:*</exclude>
 				<exclude>org.unbbayes:*</exclude>

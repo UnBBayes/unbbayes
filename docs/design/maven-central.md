@@ -1,0 +1,99 @@
+# Publishing releases to Maven Central
+
+**Status:** In review (ADR) · **Issue:** filed by the PM from this record · **Updated:** 2026-12-12
+
+**Decision (Rommel, 2026-12-12: "lets push to Maven the releases").** Today a project that wants
+UnBBayes as a library downloads a zip, or builds core from its tag (as MCP 1.0 does, #1471). Final
+releases also have to build only on released versions (`versioning.md` §8). Publishing to Maven
+Central makes both easy: `<dependency>org.unbbayes:unbbayes:4.49.0</dependency>` just works.
+
+Facts about Central below are from Sonatype's Central Portal documentation as of 2026; the
+implementation issue re-checks them before the first upload. *(Uncertain points are marked.)*
+
+## Decisions (recommended)
+
+1. **Namespace `org.unbbayes`**, verified by a DNS TXT record on `unbbayes.org`, which Rommel
+   controls in Cloudflare. `br.unb.cic` can't be verified (the university owns `unb.br`). The
+   fallback is `io.github.unbbayes`, verified through the GitHub organisation.
+2. **The groupId moves from `br.unb.cic` to `org.unbbayes` in core 4.49.0**, with the artifact ids
+   unchanged (`unbbayes`, `unbbayes-mcp`, the plug-in ids). Nothing was ever published to Central
+   under `br.unb.cic` *(to re-check on search.maven.org)*, so no Central user breaks and this isn't a
+   §2 trigger. **No relocation POMs on Central:** they would have to be published under
+   `br.unb.cic`, which we can't verify. The release notes and the docs say how to change the
+   coordinates. A relocation POM can sit in `lib/repository` for local builds if anyone needs one.
+3. **What's published:** libraries whose whole dependency tree resolves from Central.
+   - **core** (`org.unbbayes:unbbayes`) from 4.49.0, once its JPF dependency is fixed (below);
+   - **the MCP module** (`org.unbbayes:unbbayes-mcp`) from the first MCP release built on a Central
+     core (mcp-1.1.0). MCP 1.0.0 doesn't wait; it ships on #1471's release branch;
+   - **plug-ins** whose dependencies are all on Central, each from its next release. Plug-ins that
+     need `lib/repository` jars (datamining and MEBN with the `guess:*` jars, MLN with `tuffy`) wait
+     until those jars are on Central under `org.unbbayes.thirdparty` (licences permitting) or are
+     replaced. One issue per plug-in, in its team's release;
+   - **not** the web server or the MCP launch zips. They're applications, shipped as GitHub releases
+     and the `ghcr.io` image. Python goes to PyPI (python-0.2.0).
+4. **JPF.** Core depends on `net.sf.jpf:jpf:1.5-SNAPSHOT` from `lib/repository`. Publish the same jar
+   as **`org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`** (LGPL; same bytes, a sources jar from its
+   source, and a POM naming the original project), and switch core to it in 4.49.0. That also
+   clears `versioning.md` §8's blocker.
+5. **What each upload contains** (Central's rules): the jar, a `-sources.jar`, a `-javadoc.jar`
+   (doclint off, so old Javadoc doesn't fail the build), `.asc` GPG signatures and checksums for
+   each file, and a POM with name, description, url, licence, developers and scm. The root POM's
+   `url` (still SourceForge) and the dead `ciManagement` and `distributionManagement` entries are
+   updated in the same change.
+6. **How:** a `release` Maven profile with `maven-source-plugin`, `maven-javadoc-plugin`,
+   `maven-gpg-plugin` and Sonatype's `central-publishing-maven-plugin`, plus the §8 enforcer check.
+   A GitHub workflow runs it on a **final** release tag (`v*` for core, `mcp-v*` for MCP), after the
+   GitHub release is published, in a GitHub **environment `maven-central` with Rommel as required
+   reviewer**. So nothing reaches Central without his approval of that run, the same rule as
+   deploys. The plugin uploads one bundle; publishing can be manual in the Portal at first
+   (`autoPublish=false`), then automatic once the first releases look right. Central releases can't
+   be deleted or replaced, so the first uploads are checked by hand.
+7. **4.48.85 isn't republished.** It was built as `br.unb.cic` with the JPF snapshot inside. Changing
+   either makes artifacts that differ from the tag. The first Central release is **core 4.49.0**.
+8. **No snapshots on Central.** Development builds stay local or in CI.
+
+## Rommel's steps (agents never handle the key or the tokens)
+
+1. Create a Central Portal account (central.sonatype.com, sign in with GitHub).
+2. Add the namespace `org.unbbayes`. The Portal shows a verification key; add it as a **DNS TXT**
+   record on `unbbayes.org` in Cloudflare, then press Verify.
+3. Generate a GPG key for UnBBayes releases on his machine, and publish the **public** key to a
+   key server (keyserver.ubuntu.com or keys.openpgp.org). Keep the private key and its passphrase
+   in his password manager.
+4. Generate a Portal **user token**.
+5. In GitHub (UnBBayes/unbbayes → Settings → Environments), create the environment `maven-central`
+   with himself as required reviewer, and add four environment secrets: `CENTRAL_TOKEN_USER`,
+   `CENTRAL_TOKEN_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` (the armoured key) and `MAVEN_GPG_PASSPHRASE`.
+6. For each release: approve the `maven-central` run; at first, press Publish in the Portal after
+   checking the deployment.
+
+## Implementation (issues for the PM; release in brackets)
+
+1. **Namespace and coordinates** [core-desktop-next, 4.49.0]: the groupId moves to `org.unbbayes`
+   in every POM (core, modules, plug-ins, MCP, web server), plus the POM metadata of decision 5 and
+   the docs' coordinates. Size M.
+2. **JPF as `org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`** [4.49.0]: the rename in
+   `lib/repository`, its sources jar, and core switched to it. Size S.
+3. **The `release` profile and the publish workflow** [4.49.0], with the §8 enforcer check, and a
+   dry run that builds and signs a bundle with a throwaway key in CI without uploading. Size M.
+   Needs Rommel's steps 1–5 before the first real run.
+4. **MCP on Central** [mcp-1.1.0]: depends on core 4.49.0 from Central. Size S.
+5. **One issue per plug-in** in its team's release; for those with `lib/repository` jars, first
+   the third-party jars (licences checked) or a replacement. Sizes vary.
+
+## Alternatives considered
+
+- **`io.github.unbbayes`.** Verification needs no DNS, but the coordinates tie the project to
+  GitHub. Kept as the fallback if DNS verification fails.
+- **GitHub Packages.** Maven users need a GitHub token even to read public packages, and every
+  consumer must add a repository. Rejected.
+- **Republishing 4.48.85.** Rejected (decision 7).
+
+## Risks
+
+- **Irreversible uploads.** A wrong POM stays on Central for good; mitigated by the dry run, manual
+  publishing at first, and Rommel's approval of each run.
+- **Key custody.** The private key lives only in Rommel's password manager and the environment
+  secret; a leak means revoking it on the key server and rotating the secret.
+- **Third-party jars.** Re-publishing `guess:*` and `tuffy` needs their licences checked; some may
+  not allow it, and those plug-ins then stay off Central.

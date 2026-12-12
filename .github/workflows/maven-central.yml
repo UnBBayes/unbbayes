@@ -1,0 +1,81 @@
+# Publishes a release of core to Maven Central (#1476, docs/design/maven-central.md).
+#
+# Runs when a FINAL GitHub release for a tag v<version> is published (not a release candidate, not
+# a pre-release). The job waits in the GitHub environment `maven-central`, where Rommel is the
+# required reviewer, so nothing is uploaded without his approval of this run. It reads only that
+# environment's four secrets: CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY and
+# MAVEN_GPG_PASSPHRASE. The upload stays in the Central Portal until Rommel presses Publish there
+# (autoPublish is off in the release profile). Agents never hold the key or the tokens.
+#
+# The dry run (maven-central-dry-run.yml) builds the same bundle with a throwaway key, no upload.
+# The MCP module (mcp-v* tags) gets its own run when it moves to Central (mcp-1.1.0).
+name: Maven Central
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # core releases only: v<version>, final (no -rc, -alpha, -beta), not marked as a pre-release
+    if: >-
+      startsWith(github.event.release.tag_name, 'v') &&
+      !github.event.release.prerelease &&
+      !github.event.release.draft &&
+      !contains(github.event.release.tag_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      # release only reviewed code: the tagged commit must be on main
+      - name: Tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main; tag a commit of main"
+            exit 1
+          fi
+
+      # setup-java writes a settings.xml whose server `central` reads the two token variables
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ''
+          server-id: central
+          server-username: CENTRAL_TOKEN_USER
+          server-password: CENTRAL_TOKEN_PASSWORD
+
+      # The tag must match pom.xml, and the version must be a final one.
+      - name: Version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          pom=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "v$pom" != "$TAG" ]; then
+            echo "::error::tag $TAG but pom.xml is $pom"
+            exit 1
+          fi
+
+      # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
+      # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
+      - name: Build, sign and upload the bundle
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B -P release -DskipTests deploy

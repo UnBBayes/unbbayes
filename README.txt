@@ -44,6 +44,10 @@ CREATING A RELEASE
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
 3. Change the unbbayes.properties file to the correct version
+3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
+the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
+maven-enforcer's requireReleaseDeps and fails on any snapshot: mvn -Prelease ... A release candidate
+may use snapshots if its notes say which.
 4. Create dist file. Go to the projects root folder command line and run*:
 
 mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
@@ -82,6 +86,22 @@ raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin
 plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
 with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
 PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+
+-> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
+13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
+profile refuses a SNAPSHOT in the project's own version or in a dependency (build plug-ins are not checked; docs/design/versioning.md
+section 8). A release candidate that depends on a snapshot passes only with -Drelease.allowSnapshots=true, and its
+release notes must say which snapshot. The Maven Central dry-run workflow (tools/release/central/dry-run.sh) builds and
+signs the whole bundle with a throwaway key on every change to pom.xml, and never uploads.
+13b. Before tagging, confirm in GitHub (Settings > Environments) that the environment maven-central exists and that Rommel
+is its required reviewer: GitHub creates a missing environment on first use, with no protection rules, and the publish job
+would then run without his approval.
+14. After the GitHub release is published (final, not a pre-release), the workflow "Maven Central" starts and waits in the
+GitHub environment maven-central. Rommel approves that run (he is the required reviewer), the workflow uploads one bundle
+to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off). A release on
+Central cannot be deleted or replaced. Agents never hold the GPG key or the Portal token: they are secrets of that
+environment only (CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE). The first run
+also needs Rommel's account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
 ** To make sure you can deploy the website, please configure your machine to be able to connect 

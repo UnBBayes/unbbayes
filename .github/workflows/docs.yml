@@ -1,5 +1,20 @@
 # Builds the documentation site (MkDocs, issue #149) on every push and pull
-# request that touches it, and publishes it to GitHub Pages from main.
+# request that touches it. It publishes to GitHub Pages only when a release is
+# published (#1487, Rommel 2026-12-12: "Docs only on release").
+#
+# When the docs go live (#1487):
+# - A published GitHub release of any component (core v*, web-v*, mcp-v*, ...,
+#   pre-releases included) builds the docs from that release's tag and
+#   deploys them. The live site therefore always matches a tagged commit.
+# - A manual run with a `tag` input redeploys from an existing, published
+#   release tag (for example to roll back, or to republish after a failed
+#   deploy). A manual run without `tag` only builds and checks links.
+# - A push to main, a pull request or the weekly run never deploys.
+# - Docs merged to main for unreleased work stay off the live site until the
+#   next release of any component is published. The site shows the docs of
+#   the tag that was published last, so a release cut from an older release
+#   branch also publishes that branch's older docs; redeploy the newest tag
+#   by hand afterwards if that matters.
 # --strict makes broken links and anchors fail the build (issue #152).
 #
 # Guard rails (issue #152):
@@ -13,8 +28,9 @@
 #   check opens an issue, or comments on the one already open.
 #
 # Publishing needs GitHub Pages enabled in the repository settings, with
-# "Source: GitHub Actions". Until then the deploy job fails on main, and the
-# build job still checks every change.
+# "Source: GitHub Actions", and the github-pages environment must allow
+# deployments from tags (Settings > Environments > github-pages > Deployment
+# branches and tags), not only from main.
 name: Docs
 
 on:
@@ -47,7 +63,17 @@ on:
   schedule:
     # Mondays 05:17 UTC (off the hour, when GitHub's scheduler is less busy).
     - cron: '17 5 * * 1'
+  # Publishing a release of any component publishes the docs from its tag.
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: >-
+          Release tag to deploy (for example v4.48.85 or mcp-v1.0.0). Leave
+          empty to only build and check links, without deploying.
+        required: false
+        default: ''
 
 # Read-only by default. Only the deploy job gets the Pages permissions, and only
 # the links job may write issues.
@@ -56,7 +82,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A release run is never cancelled: each one is a deploy someone asked for.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
 
 jobs:
   build:
@@ -67,10 +94,36 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # The release tag to build and deploy, or empty for a check-only run.
+      DEPLOY_TAG: >-
+        ${{ github.event_name == 'release' && github.event.release.tag_name ||
+            github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
     steps:
+      # A deploy builds the tagged commit, never the tip of a branch. A ref
+      # that is not a tag fails the checkout, so a branch name cannot be
+      # deployed by passing it as `tag`.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ env.DEPLOY_TAG != '' && format('refs/tags/{0}', env.DEPLOY_TAG) || '' }}
+
+      # A manual deploy must name a tag that has a published (not draft)
+      # GitHub release, so the live docs always belong to a real release.
+      - name: Tag has a published release
+        if: env.DEPLOY_TAG != '' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft=$(gh release view "$DEPLOY_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) || {
+            echo "::error::No GitHub release for tag $DEPLOY_TAG; the docs deploy only from a published release."
+            exit 1
+          }
+          if [ "$draft" != "false" ]; then
+            echo "::error::The release for $DEPLOY_TAG is a draft; publish it first."
+            exit 1
+          fi
+          echo "Deploying the docs from release tag $DEPLOY_TAG"
 
       - uses: actions/setup-python@v7
         with:
@@ -86,6 +139,8 @@ jobs:
       - name: Release pages match versions.txt
         run: |
           python3 -m unittest discover tools/release/announce
+          # The deploy rule ("docs only on release", #1487) stays as decided.
+          python3 -m unittest discover tools/mkdocs
           python3 tools/release/announce/render.py --check
 
       - name: Build (strict)
@@ -102,20 +157,19 @@ jobs:
           path: site
           retention-days: 7
 
-      # Deploy only on a push to main or a manual run on main. Scheduled runs
-      # only check (the weekly run would republish the same site).
+      # Deploy only from a release tag (see "When the docs go live" above).
       - name: Upload the site for GitHub Pages
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: env.DEPLOY_TAG != ''
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
   deploy:
+    # Same rule as the upload step: a published release, or a manual run that
+    # names a release tag. `env` is not available in a job-level `if`.
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

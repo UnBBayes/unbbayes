@@ -661,9 +661,9 @@
 				available plug-ins and the functions they provide (via extension
 				points and extensions). http://jpf.sourceforge.net/index.html
 			-->
-			<groupId>net.sf.jpf</groupId>
+			<groupId>org.unbbayes.thirdparty</groupId>
 			<artifactId>jpf</artifactId>
-			<version>1.5-SNAPSHOT</version>
+			<version>1.5.0-unbbayes.1</version>
 			
 			
 		</dependency>
@@ -716,6 +716,154 @@
 		</dependency>
 		
 	</dependencies>
+	<!--
+		Publishing to Maven Central (#1476, docs/design/maven-central.md, versioning.md section 8).
+		Nothing here runs in a normal build; only `mvn -P release ...` uses it.
+
+		  mvn -P release verify    runs the released-dependencies check, then builds the jar with its
+		                           sources and javadoc jars and signs all of them
+		  mvn -P release deploy    also uploads one bundle to the Central Portal (the publish workflow
+		                           does this; it needs the credentials of the `central` server id and
+		                           the signing key, which only the GitHub environment `maven-central`
+		                           holds)
+
+		Signing uses the gpg plugin's built-in Bouncy Castle signer, so it needs no gpg program or
+		keyring: the armoured private key comes from the MAVEN_GPG_KEY environment variable and its
+		passphrase from MAVEN_GPG_PASSPHRASE.
+
+		A release candidate may depend on snapshots when its notes say so (versioning.md section 8):
+		build it with -Drelease.allowSnapshots=true, which switches the released-dependencies check
+		off. A final release never sets it.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<!-- A final release has no SNAPSHOT in its own version or in any dependency or plug-in. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final release cannot depend on a SNAPSHOT (versioning.md section 8). A release candidate may, if its notes say so: build it with -Drelease.allowSnapshots=true.</message>
+											<!-- also check the project's own version, not only the release phase -->
+											<onlyWhenRelease>false</onlyWhenRelease>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+
+					<!--
+						The tutorial test helpers jar (-tests.jar) is for the modules built in this repository, not for
+						Central, so a release build does not attach it (#1476).
+					-->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-jar-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>tutorial-test-helpers</id>
+								<phase>none</phase>
+							</execution>
+						</executions>
+					</plugin>
+
+					<!-- Central requires a sources jar... -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-source-plugin</artifactId>
+						<version>3.3.1</version>
+						<executions>
+							<execution>
+								<id>attach-sources</id>
+								<goals>
+									<goal>jar-no-fork</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+
+					<!-- ...and a javadoc jar. Doclint is off: the old Javadoc has comments it would reject. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-javadoc-plugin</artifactId>
+						<version>3.12.0</version>
+						<configuration>
+							<doclint>none</doclint>
+							<source>8</source>
+							<encoding>UTF-8</encoding>
+							<quiet>true</quiet>
+						</configuration>
+						<executions>
+							<execution>
+								<id>attach-javadocs</id>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+
+					<!-- Signs the jar, the POM, the sources and the javadoc (.asc files). -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<version>3.2.8</version>
+						<configuration>
+							<signer>bc</signer>
+						</configuration>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+
+					<!--
+						Uploads one bundle to the Central Portal. autoPublish is off: the deployment waits in
+						the Portal until Rommel checks it and presses Publish (a release on Central cannot be
+						deleted or replaced).
+					-->
+					<plugin>
+						<groupId>org.sonatype.central</groupId>
+						<artifactId>central-publishing-maven-plugin</artifactId>
+						<version>0.12.0</version>
+						<extensions>true</extensions>
+						<configuration>
+							<publishingServerId>central</publishingServerId>
+							<autoPublish>false</autoPublish>
+							<deploymentName>${project.groupId}:${project.artifactId}:${project.version}</deploymentName>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 	<reporting>
 		<plugins>
 			<plugin>
