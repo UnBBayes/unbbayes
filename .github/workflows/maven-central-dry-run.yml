@@ -54,3 +54,10 @@ jobs:
           path: target/central-publishing/central-bundle.zip
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: core
+          complete: ${{ job.status == 'success' }}
