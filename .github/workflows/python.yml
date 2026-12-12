@@ -1,0 +1,113 @@
+# The Python package under python/ (issue #1354): lint, tests on Linux, macOS and Windows for the
+# supported Pythons, and an sdist build. Nothing is uploaded to PyPI from here: Rommel owns the
+# PyPI project, and publishing comes with python-0.2.0 (#1322).
+name: Python
+
+on:
+  push:
+    branches: [main]
+  # The package, the shared parity corpus its tests read (#1321), and this workflow. Like
+  # mcp-tests.yml, PRs from this repository are checked here, because the push trigger only
+  # covers main.
+  pull_request:
+    paths:
+      - 'python/**'
+      - 'testdata/parity/**'
+      - '.github/workflows/python.yml'
+  workflow_dispatch:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+# One run per branch / PR; a newer push cancels the superseded run. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    working-directory: python
+    shell: bash
+
+env:
+  # The uv release the lock file was written with; bump both together.
+  UV_VERSION: '0.13.12'
+  # Fail instead of silently re-resolving when pyproject.toml and uv.lock disagree.
+  UV_LOCKED: '1'
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Ruff
+        run: |
+          uv run ruff check --output-format=github .
+          uv run ruff format --check .
+
+  test:
+    # Every supported Python on Linux; the oldest and newest on macOS and Windows, where the
+    # differences are about paths and line endings rather than the interpreter.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+        include:
+          - { os: macos-latest, python: '3.11' }
+          - { os: macos-latest, python: '3.15' }
+          - { os: windows-latest, python: '3.11' }
+          - { os: windows-latest, python: '3.15' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # setup-python only bootstraps uv; uv then fetches the matrix's Python itself, so a new
+      # release works as soon as uv knows it
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      # pytest also runs the shared parity corpus checks (testdata/parity, #1321)
+      - name: Test
+        run: uv run --python "${{ matrix.python }}" --managed-python pytest
+
+  sdist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Build the sdist
+        run: uv build --sdist --out-dir dist
+      # The sdist must be complete enough to test on its own, with the corpus from the checkout.
+      - name: Test the unpacked sdist
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdist"
+          tar -xzf dist/unbbayes-*.tar.gz -C "$RUNNER_TEMP/sdist"
+          cd "$RUNNER_TEMP"/sdist/unbbayes-*
+          UNBBAYES_PARITY_DIR="$GITHUB_WORKSPACE/testdata/parity" uv run --no-project --with pytest --with . pytest
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-sdist
+          path: python/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14

@@ -10,7 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -111,16 +113,23 @@ public class ParityCorpusTest {
 		ProbabilisticNetwork net = load(new File(ParityCorpus.root(), spec.getString("network")));
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
+		// set_evidence keeps findings on other nodes and replaces a node's earlier finding (its
+		// contract, pinned by the case asia-evidence-merge-and-replace), so collect the findings
+		// per node, the last one winning, and enter each node's once, as the desktop would
+		Map<String, Object> findings = new LinkedHashMap<String, Object>();
 		JSONArray ops = spec.optJSONArray("ops");
 		for (int i = 0; ops != null && i < ops.length(); i++) {
 			JSONObject op = ops.getJSONObject(i);
 			assumeTrue("desktop path covers set_evidence steps only", "set_evidence".equals(op.getString("action")));
 			JSONObject evidence = op.getJSONObject("args").getJSONObject("evidence");
 			for (String name : evidence.keySet()) {
-				TreeVariable node = (TreeVariable) net.getNode(name);
-				assertNotNull(file.getName() + ": no node " + name, node);
-				assumeTrue("desktop path covers state, not and likelihood findings", enter(node, evidence.get(name)));
+				findings.put(name, evidence.get(name));
 			}
+		}
+		for (Map.Entry<String, Object> finding : findings.entrySet()) {
+			TreeVariable node = (TreeVariable) net.getNode(finding.getKey());
+			assertNotNull(file.getName() + ": no node " + finding.getKey(), node);
+			assumeTrue("desktop path covers state, not and likelihood findings", enter(node, finding.getValue()));
 		}
 		algorithm.propagate();
 		int checked = 0;
