@@ -51,7 +51,7 @@ The plug-ins share releases (P1, P2, ...), so each release below lists every plu
 - **What it gives users:** Sampling 11-55x faster on the tutorial network; every shipped ZIP version identifies its content; modules job can become blocking; PRM.ru queries are parameterised and its jars have no known CVEs (tests on an embedded database)
 - **Other prerequisites:** Core release A (Desktop next); #1000; TL on #865 and #882; #332 / PR #597
 - **Milestones:**
-    - M1 Tidy: [#355](https://github.com/UnBBayes/unbbayes/issues/355 "MEBN-23: Remove stale plug-in descriptor copies from dependent modules")
+    - M1 Tidy: [#355](https://github.com/UnBBayes/unbbayes/issues/355 "MEBN-23: Remove stale plug-in descriptor copies from dependent modules") (closed)
     - M1 Tidy: [#216](https://github.com/UnBBayes/unbbayes/issues/216 "Uneeded lib in folder mvn_lib -unbbayes.gui.mebn.ontology.pr [SF bugs #99]") (closed), [#709](https://github.com/UnBBayes/unbbayes/issues/709 "Protégé plug-in examples: remove leftovers, say which file to open")
     - M1 Flake: [#887](https://github.com/UnBBayes/unbbayes/issues/887 "Failing test: SSIDGeneratorWindowTest.decisionBoxFitsItsNameAndTheViewShowsIt (medg) in CI") (closed)
     - M1 Speed-up: [#839](https://github.com/UnBBayes/unbbayes/issues/839 "Likelihood weighting: precompute parents instead of looking them up by name per sample (11–55× on one core)") (closed) — not filed yet: Benchmark test: Monte Carlo, likelihood weighting and Gibbs time on the tutorial network, before and after #865, recorded in CI

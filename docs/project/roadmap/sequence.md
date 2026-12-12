@@ -18,13 +18,13 @@ The first release in each row is the one active now (or next to activate); the r
 | Team | Active | Then, in order |
 |---|---|---|
 | Web | `web-1.0.0` | `web-1.1.0`, `web-1.2.0`, `web-1.3.0`, `web-1.4.0`, `web-2.0.0` |
-| MCP | `mcp-1.0.0` | `mcp-1.1.0`, `mcp-1.2.0`, `mcp-1.3.0` |
-| Python | `python-groundwork` | `python-0.1.0`, `python-0.2.0` |
+| MCP | `mcp-1.1.0` | `mcp-1.2.0`, `mcp-1.3.0` |
+| Python | `python-0.1.0` | `python-0.2.0` |
 | Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish` |
 | Assistant | `assistant-alpha2` | `assistant-beta1`, `assistant-final`, `assistant-learn`, `assistant-web` |
 | Learning | `learning-1.14.14` | `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
 | Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
-| Docs & community | `community-2027.01` | `sourceforge-exit`, `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
+| Docs & community | `sourceforge-exit` | `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
 | Research | `research-n1` | `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5` |
 
 Where a team would otherwise wait on another team, the order fills the gap with releases that need nothing from it. Docs & community runs sourceforge-exit, infra-2026.12a and docs-2026.12 while the gallery waits for Web 1.3. Web finishes 1.1.0, which is 5 of 6 done, before login (1.2.0).
@@ -68,8 +68,8 @@ gantt
     docs-gallery-1                       :g1, 2027-03-15, 2027-03-28
     launch-2027                          :milestone, launch, 2027-04-07, 0d
     section Core
-    core-4.4x-stable-cut                 :k0, 2026-12-11, 2026-12-20
-    core-desktop-next                    :k1, 2026-12-20, 2027-03-15
+    core-4.4x-stable-cut (4.48.85)       :done, k0, 2026-12-11, 2026-12-12
+    core-desktop-next (4.49.0)           :k1, 2026-12-12, 2027-03-15
     core-robust-edges                    :k2, 2027-03-16, 2027-04-25
     core-new-queries (do)                :k4, 2027-04-26, 2027-05-31
     section Assistant
@@ -202,4 +202,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mcp-1.1.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
