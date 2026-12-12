@@ -36,16 +36,16 @@
     - M2 Dashboard watchdog and controls: [#1103](https://github.com/UnBBayes/unbbayes/issues/1103 "Dashboard watchdog: flag a role whose last run is too old"), [#1104](https://github.com/UnBBayes/unbbayes/issues/1104 "Add pause and approve buttons to the dashboard")
     - M3 Retire old channels: [#590](https://github.com/UnBBayes/unbbayes/issues/590 "Agent team: daily digest"), [#309](https://github.com/UnBBayes/unbbayes/issues/309 "Working agreement: kanban for parallel Claude sessions (cloud and Mac) and hand-off"), [#1105](https://github.com/UnBBayes/unbbayes/issues/1105 "Move the #309 working agreement into agent-team.md, then close #309 and #146"), [#1106](https://github.com/UnBBayes/unbbayes/issues/1106 "Release Model-free status dashboard: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
 
-### `docs-2026.12`: Alpha release text and per-product downloads
+### `docs-2026.12`: Desktop release text and per-product downloads
 
 - **Slot:** Next, approved 2026-12-09
-- **Goal:** render.py produces the 4.46.66-alpha1 news post and what's-new pages (EN and PT) from the version file, and the download page links each product's release
-- **What it gives users:** Download page serves the right artifact per product once web-v1.0.0 exists; alpha release text generated, not hand-written
+- **Goal:** render.py produces the next desktop release's news post and what's-new pages (EN and PT; 4.48.85, the 4.4x stable cut, #1027) from the version file, and the download page links each product's release
+- **What it gives users:** Download page serves the right artifact per product once web-v1.0.0 exists; desktop release text generated, not hand-written
 - **Must ship first (hard):** `web-1.0.0` (the download page links the published web release)
 - **Comes after (soft):** `infra-2026.12a`
 - **Other prerequisites:** Rommel: render the alpha text now or at beta (Q7); assistant: wording of the post
 - **Milestones:**
-    - M1 Alpha release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)")
+    - M1 Desktop release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)")
     - M2 Download page per product: [#1107](https://github.com/UnBBayes/unbbayes/issues/1107 "Download page: link each product's release, not releases/latest"), [#1108](https://github.com/UnBBayes/unbbayes/issues/1108 "Release Alpha release text and per-product downloads: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
 
 ### `infra-2027.01a`: Gated main
