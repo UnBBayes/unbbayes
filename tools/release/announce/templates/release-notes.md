@@ -1,7 +1,7 @@
 UnBBayes {{core}} is the first release since 4.22.18 (2020, on SourceForge) and the first on GitHub. It brings a new editor, an Edit menu with undo and redo, faster and cancellable inference, fixes across file formats, inference and learning, and every plug-in rebuilt against the current core. Each supported plug-in has a tested tutorial.
 
-- **Read about it:** [UnBBayes {{core}}: a new editor](https://unbbayes.github.io/news/2026-12-new-editor/) (the announcement, with before and after pictures) and [What's new in {{core}}](https://unbbayes.github.io/unbbayes/project/whats-new/).
-- **Em português:** [Novidades da versão {{core}}](https://unbbayes.github.io/unbbayes/pt/novidades/).
+- **Read about it:** [UnBBayes {{core}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/) (the announcement, with before and after pictures) and [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/).
+- **Em português:** [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/).
 
 ## Install
 
@@ -10,7 +10,7 @@ UnBBayes {{core}} is the first release since 4.22.18 (2020, on SourceForge) and 
 3. Run `unbbayes.sh` (macOS, Linux) or `unbbayes.bat` (Windows), or `java -jar unbbayes.jar` in the unzipped folder.
 4. To add a plug-in, unzip its ZIP into the `plugins/` folder of the unzipped download. Some plug-ins need another plug-in too; the table below lists them.
 
-Check a download against `SHA256SUMS.txt`: `shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux. Step-by-step instructions: [Install and run](https://unbbayes.github.io/unbbayes/get-started/install/).
+Check a download against `SHA256SUMS.txt`: `shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux. Step-by-step instructions: [Install and run](https://unbbayes.org/unbbayes/get-started/install/).
 
 ## Version numbers
 
@@ -25,7 +25,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - Undo and redo for every edit: adding, deleting, moving and resizing nodes; arcs; names, descriptions, states and table cells (#12, with fixes from trying the release candidates: #481–#484).
 - Zoom and pan on the canvas (#59), View → Show Grid (#32), and ⌘ shortcuts on macOS, Ctrl elsewhere (#4).
 - The evidence tree in the style of the canvas, with a choice of order: graph position, alphabetical, evidence first or file order (#33, #57); its numbers follow the interface language's decimal separator (#438).
-- **Help → User guide** opens the [documentation site](https://unbbayes.github.io/unbbayes/), in Portuguese when the interface is in Portuguese. The old built-in help is gone (#449).
+- **Help → User guide** opens the [documentation site](https://unbbayes.org/unbbayes/), in Portuguese when the interface is in Portuguese. The old built-in help is gone (#449).
 - Settings are saved per user (`~/.unbbayes/config.cfg`); the copy in the installation folder is read as defaults (#45).
 - Global Options lists one algorithm per row, sorted by name, with whole names (#532).
 
@@ -51,13 +51,13 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - Other MSBN, MLN, SBN, PRM, metaphor and data-mining fixes: see each plug-in's `RELEASE.txt`.
 
 **Under the hood**
-- An action layer: a Java API to build, edit and query Bayesian networks without the GUI (#486; [Action layer](https://unbbayes.github.io/unbbayes/developer/action-layer/)).
+- An action layer: a Java API to build, edit and query Bayesian networks without the GUI (#486; [Action layer](https://unbbayes.org/unbbayes/developer/action-layer/)).
 - Java 21, Maven, GitHub Actions CI, and a test suite of about 850 tests that runs headless.
-- The documentation moved from the SourceForge wiki to [unbbayes.github.io/unbbayes](https://unbbayes.github.io/unbbayes/). Its tutorials are tested: CI repeats each tutorial's steps and checks every number the page shows, and compiles and runs the API tutorials' 25 Java programs against the installed plug-in ZIPs (six added in #691: PR-OWL 2 Protégé and RL, MEBN Gibbs sampling and Noisy-MAX, PRM 2, AFIN).
+- The documentation moved from the SourceForge wiki to [unbbayes.org/unbbayes](https://unbbayes.org/unbbayes/). Its tutorials are tested: CI repeats each tutorial's steps and checks every number the page shows, and compiles and runs the API tutorials' 25 Java programs against the installed plug-in ZIPs (six added in #691: PR-OWL 2 Protégé and RL, MEBN Gibbs sampling and Noisy-MAX, PRM 2, AFIN).
 
 ## Plug-ins in this release
 
-Each plug-in ZIP below was installed into a fresh copy of this download and checked to load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.github.io/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
+Each plug-in ZIP below was installed into a fresh copy of this download and checked to load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
 
 {{plugin_table}}
 

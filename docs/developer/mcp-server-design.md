@@ -70,8 +70,10 @@ list and does not use sessions (`Mcp-Session-Id` is optional in those revisions 
 next).
 
 The latest revision, **2026-07-28**, is stateless: no `initialize`, a mandatory `server/discover`,
-`resultType` on every result and new headers. Supporting it is its own issue: clients will ask for
-it soon, and its stateless design suits HTTP well.
+`resultType` on every result and new headers. It is served too (#726), next to the older ones on the
+same transports: a request is stateless when its `params._meta` names the revision, so one server
+speaks both eras without a mode switch. Details and the few things not done are in
+[`mcp/README.md`](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md#protocol-notes).
 
 ### D4. Security
 

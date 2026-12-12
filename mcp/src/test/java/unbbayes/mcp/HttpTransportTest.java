@@ -184,7 +184,8 @@ public class HttpTransportTest {
 		start("--no-auth");
 		HttpResponse<String> unknown = send(post(message("ping", null)).header(HttpTransport.PROTOCOL_HEADER, "1999-01-01"));
 		assertEquals(400, unknown.statusCode());
-		assertEquals(McpServer.INVALID_REQUEST, new JSONObject(unknown.body()).getJSONObject("error").getInt("code"));
+		// -32022 UnsupportedProtocolVersion since #726 (it was -32600 before); the status is still 400
+		assertEquals(McpServer.UNSUPPORTED_PROTOCOL_VERSION, new JSONObject(unknown.body()).getJSONObject("error").getInt("code"));
 		for (String version : McpServer.SUPPORTED_VERSIONS) {
 			assertEquals(version, 200, send(post(message("ping", null)).header(HttpTransport.PROTOCOL_HEADER, version))
 					.statusCode());

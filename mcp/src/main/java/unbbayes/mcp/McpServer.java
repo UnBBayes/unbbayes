@@ -19,7 +19,16 @@ import org.json.JSONTokener;
  * {@code notifications/initialized}, {@code ping}, {@code tools/list}, {@code tools/call},
  * {@code resources/list}, {@code resources/templates/list} and {@code resources/read}.
  * <br/><br/>
- * Requests are handled one at a time, in the order they arrive.
+ * Two protocol eras are served on the same transport, told apart per request (#726):
+ * <ul>
+ * <li><b>Legacy</b> (2024-11-05 to 2025-11-25): {@code initialize} first, results as before.</li>
+ * <li><b>Stateless</b> (2026-07-28): no {@code initialize}, no session, no {@code ping}. Every
+ * request carries {@code params._meta["io.modelcontextprotocol/protocolVersion"]}; {@code server/discover}
+ * is mandatory; every result has {@code resultType}; the list and read results also have
+ * {@code ttlMs} and {@code cacheScope}; each result's {@code _meta} names the server.</li>
+ * </ul>
+ * A request is stateless when its {@code _meta} names a protocol version, else legacy. Requests
+ * are handled one at a time, in the order they arrive.
  */
 public class McpServer {
 
@@ -36,6 +45,30 @@ public class McpServer {
 	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-11-25", "2025-06-18", "2025-03-26",
 			"2024-11-05");
 
+	/** The stateless revision (#726): no initialize, no sessions, server/discover, resultType. */
+	public static final String STATELESS_VERSION = "2026-07-28";
+
+	/** Revisions announced by server/discover and accepted in a request's {@code _meta}. */
+	static final List<String> STATELESS_VERSIONS = Arrays.asList(STATELESS_VERSION);
+
+	/** Every revision the HTTP header may name: the stateless ones and the legacy ones. */
+	static final List<String> ALL_VERSIONS = Arrays.asList(STATELESS_VERSION, "2025-11-25", "2025-06-18",
+			"2025-03-26", "2024-11-05");
+
+	/** Key in a request's {@code params._meta} with the revision the client uses (required in 2026-07-28). */
+	static final String META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
+	/** Key in a request's {@code params._meta} with the client's capabilities (required in 2026-07-28). */
+	static final String META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
+	/** Key in a result's {@code _meta} with the server's name and version. */
+	static final String META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
+
+	/**
+	 * How long a client may reuse a list or discover result, in milliseconds. Tools are fixed for
+	 * the life of the server, so an hour; the resource list changes as networks open, so it is
+	 * stale at once.
+	 */
+	static final long TOOLS_TTL_MS = 3600000L;
+
 	public static final String SERVER_NAME = "unbbayes-mcp";
 	public static final String SERVER_VERSION = "0.2.0-SNAPSHOT";
 
@@ -44,6 +77,10 @@ public class McpServer {
 	static final int METHOD_NOT_FOUND = -32601;
 	static final int INVALID_PARAMS = -32602;
 	static final int INTERNAL_ERROR = -32603;
+	/** A header disagrees with the request body, or a required one is missing (2026-07-28, HTTP 400). */
+	static final int HEADER_MISMATCH = -32020;
+	/** The revision in {@code _meta} is not supported (2026-07-28); data has supported and requested. */
+	static final int UNSUPPORTED_PROTOCOL_VERSION = -32022;
 	/** "Resource not found" of the MCP specification (resources/read). */
 	static final int RESOURCE_NOT_FOUND = -32002;
 
@@ -158,22 +195,39 @@ public class McpServer {
 			return null;
 		}
 		JSONObject params = request.optJSONObject("params");
+		String requested = statelessVersion(params);
+		if (requested != null && !STATELESS_VERSIONS.contains(requested)) {
+			return unsupportedVersion(id, requested);
+		}
+		boolean stateless = requested != null;
+		if (stateless && !hasClientCapabilities(params)) {
+			// 2026-07-28: a request missing a required _meta field is malformed (-32602; 400 over HTTP)
+			return error(id, INVALID_PARAMS, "params._meta[\"" + META_CLIENT_CAPABILITIES + "\"] is required in revision "
+					+ requested);
+		}
 		try {
 			switch ((String) method) {
 			case "initialize":
+				// stateless clients never send it; a legacy one gets the handshake
 				return result(id, initialize(params));
+			case "server/discover":
+				return stateless ? result(id, discover()) : error(id, METHOD_NOT_FOUND, "method not found: " + method
+						+ " (it belongs to revision " + STATELESS_VERSION + ": send params._meta[\"" + META_PROTOCOL_VERSION + "\"])");
 			case "ping":
-				return result(id, new JSONObject());
+				// removed in 2026-07-28
+				return stateless ? error(id, METHOD_NOT_FOUND, "method not found: ping (removed in " + STATELESS_VERSION + ")")
+						: result(id, new JSONObject());
 			case "tools/list":
-				return result(id, new JSONObject().put("tools", tools.definitions()));
+				return result(id, complete(stateless, new JSONObject().put("tools", tools.definitions()), TOOLS_TTL_MS, "public"));
 			case "tools/call":
-				return callTool(id, params);
+				return callTool(id, params, stateless);
 			case "resources/list":
-				return result(id, new JSONObject().put("resources", tools.resources()));
+				return result(id, complete(stateless, new JSONObject().put("resources", tools.resources()), 0, "private"));
 			case "resources/templates/list":
-				return result(id, new JSONObject().put("resourceTemplates", tools.resourceTemplates()));
+				return result(id, complete(stateless, new JSONObject().put("resourceTemplates", tools.resourceTemplates()),
+						TOOLS_TTL_MS, "public"));
 			case "resources/read":
-				return readResource(id, params);
+				return readResource(id, params, stateless);
 			default:
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
@@ -184,20 +238,76 @@ public class McpServer {
 		}
 	}
 
+	/**
+	 * @param params a request's params, or null
+	 * @return the revision named in {@code params._meta}, which marks a stateless request; null for a legacy one
+	 */
+	static String statelessVersion(JSONObject params) {
+		JSONObject meta = params == null ? null : params.optJSONObject("_meta");
+		return meta == null || !(meta.opt(META_PROTOCOL_VERSION) instanceof String) ? null
+				: meta.getString(META_PROTOCOL_VERSION);
+	}
+
+	/** @return true if {@code params._meta} has the client's capabilities, as an object */
+	static boolean hasClientCapabilities(JSONObject params) {
+		JSONObject meta = params == null ? null : params.optJSONObject("_meta");
+		return meta != null && meta.optJSONObject(META_CLIENT_CAPABILITIES) != null;
+	}
+
+	/** The error for a stateless request that names a revision this server does not speak. */
+	static JSONObject unsupportedVersion(Object id, String requested) {
+		JSONObject response = error(id, UNSUPPORTED_PROTOCOL_VERSION, "unsupported protocol version " + requested
+				+ "; supported: " + STATELESS_VERSIONS);
+		response.getJSONObject("error").put("data", new JSONObject().put("supported", new JSONArray(STATELESS_VERSIONS))
+				.put("requested", requested));
+		return response;
+	}
+
+	/**
+	 * Marks a result as finished for a stateless client: {@code resultType}, the cache hints, and
+	 * the server's identity in {@code _meta}. A legacy client gets the result untouched.
+	 *
+	 * @param ttlMs      how long the result may be reused, in milliseconds
+	 * @param cacheScope {@code public} (no user data) or {@code private}
+	 */
+	private static JSONObject complete(boolean stateless, JSONObject result, long ttlMs, String cacheScope) {
+		if (stateless) {
+			result.put("resultType", "complete").put("ttlMs", ttlMs).put("cacheScope", cacheScope);
+			serverInfoMeta(result);
+		}
+		return result;
+	}
+
+	private static void serverInfoMeta(JSONObject result) {
+		result.put("_meta", new JSONObject().put(META_SERVER_INFO,
+				new JSONObject().put("name", SERVER_NAME).put("version", SERVER_VERSION)));
+	}
+
+	/** The result of {@code server/discover}: what a stateless client needs instead of {@code initialize}. */
+	private JSONObject discover() {
+		JSONObject result = new JSONObject().put("supportedVersions", new JSONArray(STATELESS_VERSIONS))
+				.put("capabilities", capabilities()).put("instructions", INSTRUCTIONS);
+		return complete(true, result, TOOLS_TTL_MS, "public");
+	}
+
+	private static JSONObject capabilities() {
+		return new JSONObject().put("tools", new JSONObject().put("listChanged", false))
+				// no notifications are sent: the list changes as networks are opened, without notice
+				.put("resources", new JSONObject().put("subscribe", false).put("listChanged", false));
+	}
+
 	private JSONObject initialize(JSONObject params) {
 		String requested = params == null ? null : params.optString("protocolVersion", null);
 		String version = SUPPORTED_VERSIONS.contains(requested) ? requested : PROTOCOL_VERSION;
 		return new JSONObject()
 				.put("protocolVersion", version)
-				.put("capabilities", new JSONObject().put("tools", new JSONObject().put("listChanged", false))
-						// no notifications are sent: the list changes as networks are opened, without notice
-						.put("resources", new JSONObject().put("subscribe", false).put("listChanged", false)))
+				.put("capabilities", capabilities())
 				.put("serverInfo", new JSONObject().put("name", SERVER_NAME).put("title", "UnBBayes")
 						.put("version", SERVER_VERSION))
 				.put("instructions", INSTRUCTIONS);
 	}
 
-	private JSONObject callTool(Object id, JSONObject params) {
+	private JSONObject callTool(Object id, JSONObject params, boolean stateless) {
 		if (params == null || !(params.opt("name") instanceof String)) {
 			return error(id, INVALID_PARAMS, "tools/call needs params.name");
 		}
@@ -216,6 +326,11 @@ public class McpServer {
 				.put("content", new JSONArray().put(text(structured.toString())))
 				.put("structuredContent", structured)
 				.put("isError", !ok);
+		if (stateless) {
+			// a tool result is not cacheable: resultType and the server's identity only
+			result.put("resultType", "complete");
+			serverInfoMeta(result);
+		}
 		if (!ok) {
 			JSONObject error = structured.optJSONObject("error");
 			System.err.println("unbbayes-mcp: " + name + ": " + (error == null ? structured : error.optString("code")
@@ -224,7 +339,7 @@ public class McpServer {
 		return result(id, result);
 	}
 
-	private JSONObject readResource(Object id, JSONObject params) {
+	private JSONObject readResource(Object id, JSONObject params, boolean stateless) {
 		if (params == null || !(params.opt("uri") instanceof String)) {
 			return error(id, INVALID_PARAMS, "resources/read needs params.uri");
 		}
@@ -236,8 +351,10 @@ public class McpServer {
 			response.getJSONObject("error").put("data", new JSONObject().put("uri", uri));
 			return response;
 		}
-		return result(id, new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("uri", uri)
-				.put("mimeType", McpTools.RESOURCE_MIME_TYPE).put("text", summary.toString()))));
+		// a network's summary changes with every edit: stale at once
+		return result(id, complete(stateless, new JSONObject().put("contents", new JSONArray().put(new JSONObject()
+				.put("uri", uri).put("mimeType", McpTools.RESOURCE_MIME_TYPE).put("text", summary.toString()))),
+				0, "private"));
 	}
 
 	private static JSONObject text(String text) {

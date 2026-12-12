@@ -81,6 +81,9 @@ _ARTIFACT = re.compile(r"<artifactId>\s*([^<\s]+)\s*</artifactId>")
 _VERSION = re.compile(r"(<version>)\s*([^<\s]+)\s*(</version>)")
 #: the core version as a pom property, for poms that are not modules of the reactor (web/server)
 _CORE_PROPERTY = re.compile(r"(<unbbayes\.version>)\s*([^<\s]+)\s*(</unbbayes\.version>)")
+#: the MCP module's version as a pom property, for the same poms (web/server depends on the module, #851)
+_MCP_PROPERTY = re.compile(r"(<unbbayes\.mcp\.version>)\s*([^<\s]+)\s*(</unbbayes\.mcp\.version>)")
+_MCP = "unbbayes-mcp"
 
 
 def update_pom(text, versions):
@@ -111,6 +114,12 @@ def update_pom(text, versions):
             found.setdefault(CORE, set()).add(match.group(2))
             return match.group(1) + versions[CORE] + match.group(3)
         text = _CORE_PROPERTY.sub(prop, text)
+    # and the MCP module through <unbbayes.mcp.version>, read as ${unbbayes.mcp.version} (#851)
+    if _MCP in versions:
+        def mcp_prop(match):
+            found.setdefault(_MCP, set()).add(match.group(2))
+            return match.group(1) + versions[_MCP] + match.group(3)
+        text = _MCP_PROPERTY.sub(mcp_prop, text)
 
     # the project's own coordinates: mask nested blocks so their tags aren't picked
     masked = re.sub(r"<(parent|dependencies|dependencyManagement|build|profiles|"

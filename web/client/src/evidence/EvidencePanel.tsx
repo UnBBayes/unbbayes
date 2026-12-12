@@ -10,6 +10,7 @@ import type { Messages } from '../i18n';
 import { isFolder } from '../protocol/hierarchy';
 import type { HierarchyItem } from '../protocol/types';
 import { Icon } from '../shell/Icon';
+import { Tip } from '../shell/Tip';
 import { EVIDENCE_ORDERS, loadEvidenceOrder, orderNodes, saveEvidenceOrder, type EvidenceOrder } from './order';
 import './evidence-panel.css';
 import './soft-evidence.css';
@@ -119,9 +120,11 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
           {messages.nodesTab}
         </button>
         <span className="ub-spacer" />
-        <button type="button" className="ub-icon-button" aria-label={messages.hideLeftPanel} title={messages.hideLeftPanel} onClick={onClose}>
+        <Tip label={messages.hideLeftPanel}>
+          <button type="button" className="ub-icon-button" aria-label={messages.hideLeftPanel} onClick={onClose}>
           <Icon name="columns-2" />
         </button>
+        </Tip>
       </div>
       <input
         className="evidence-filter"
@@ -220,15 +223,16 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
         <span className="belief-dot" aria-hidden="true" />
         <span>{data.name}</span>
         {clickable && evidence.onSoft && (
-          <button
-            type="button"
-            className="ub-icon-button soft-evidence-open"
-            aria-label={evidence.messages.softEvidenceFor(data.name)}
-            title={evidence.messages.softEvidenceFor(data.name)}
-            onClick={() => evidence.onSoft?.(data.name)}
-          >
-            <Icon name="gauge" size={14} />
-          </button>
+          <Tip label={evidence.messages.softEvidenceFor(data.name)}>
+            <button
+              type="button"
+              className="ub-icon-button soft-evidence-open"
+              aria-label={evidence.messages.softEvidenceFor(data.name)}
+              onClick={() => evidence.onSoft?.(data.name)}
+            >
+              <Icon name="gauge" size={14} />
+            </button>
+          </Tip>
         )}
       </div>
       <ul>

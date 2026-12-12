@@ -11,6 +11,8 @@ export interface NetworkSnapshot {
   /** True when the beliefs are older than the network shown. */
   stale: boolean;
   status: StoreStatus;
+  /** True when the network was deleted while open (#1261). */
+  deleted: boolean;
   rejection: Rejection | null;
   /** How many edits this tab can undo and redo. */
   history: UndoCounts;
@@ -25,6 +27,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       beliefs: store.beliefs,
       stale: store.beliefsStale(),
       status: store.status,
+      deleted: store.deleted,
       rejection: store.lastRejection,
       history: store.history,
     };
@@ -35,6 +38,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.beliefs === next.beliefs &&
       old.stale === next.stale &&
       old.status === next.status &&
+      old.deleted === next.deleted &&
       old.rejection === next.rejection &&
       old.history === next.history
     ) {

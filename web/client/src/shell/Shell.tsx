@@ -2,12 +2,13 @@
 // and a status bar around the canvas, in the desktop's colours and icons.
 
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
-import mark from '../assets/unbbayes-mark.png';
+import { Tip } from './Tip';
 
 export interface TopBarProps {
   messages: Messages;
@@ -66,15 +67,16 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
   if (!renaming) {
     return (
       <h1 className="ub-title">
-        <button
-          type="button"
-          className="ub-title-button"
-          title={messages.renameNetworkHint}
-          aria-label={`${messages.renameNetwork}: ${title}`}
-          onClick={() => onRenaming(true)}
-        >
-          {title}
-        </button>
+        <Tip label={messages.renameNetworkHint}>
+          <button
+            type="button"
+            className="ub-title-button"
+            aria-label={`${messages.renameNetwork}: ${title}`}
+            onClick={() => onRenaming(true)}
+          >
+            {title}
+          </button>
+        </Tip>
       </h1>
     );
   }
@@ -118,12 +120,14 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
   return (
     <header className="ub-topbar">
       {homeHref ? (
-        <a className="ub-brand" href={homeHref} aria-label={messages.backToStart} title={messages.backToStart}>
-          <img className="ub-logo" src={mark} alt="" width={28} height={28} />
-          <span className="ub-brand-name">{messages.title}</span>
-        </a>
+        <Tip label={messages.backToStart}>
+          <a className="ub-brand" href={homeHref} aria-label={messages.backToStart}>
+            <BrandMark className="ub-logo" size={28} />
+            <span className="ub-brand-name">{messages.title}</span>
+          </a>
+        </Tip>
       ) : (
-        <img className="ub-logo" src={mark} alt="" width={28} height={28} />
+        <BrandMark className="ub-logo" size={28} />
       )}
       {onRename && onRenaming ? (
         <TitleEdit messages={messages} title={title} renaming={renaming} onRenaming={onRenaming} onRename={onRename} />
@@ -152,11 +156,14 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       )}
       {exports && exports.length > 0 && (
         <Menu.Root>
-          <Menu.Trigger className="ub-button" title={exportHint}>
-            <Icon name="save" />
-            {messages.exportMenu}
-            <span className="ub-caret" aria-hidden="true" />
-          </Menu.Trigger>
+          {wrapTip(
+            exportHint,
+            <Menu.Trigger className="ub-button">
+              <Icon name="save" />
+              {messages.exportMenu}
+              <span className="ub-caret" aria-hidden="true" />
+            </Menu.Trigger>,
+          )}
           <Menu.Portal>
             <Menu.Content className="ub-menu" align="end" sideOffset={4}>
               {exports.map((e) =>
@@ -180,9 +187,11 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       <ThemeToggle messages={messages} />
       {onShortcuts ? (
         <Menu.Root>
-          <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu} title={messages.helpMenu}>
-            <Icon name="circle-question-mark" />
-          </Menu.Trigger>
+          <Tip label={messages.helpMenu}>
+            <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu}>
+              <Icon name="circle-question-mark" />
+            </Menu.Trigger>
+          </Tip>
           <Menu.Portal>
             <Menu.Content className="ub-menu" align="end" sideOffset={4}>
               <Menu.Item className="ub-menu-item" asChild>
@@ -198,12 +207,19 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
           </Menu.Portal>
         </Menu.Root>
       ) : (
-        <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide} title={messages.userGuide}>
-          <Icon name="circle-question-mark" />
-        </a>
+        <Tip label={messages.userGuide}>
+          <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide}>
+            <Icon name="circle-question-mark" />
+          </a>
+        </Tip>
       )}
     </header>
   );
+}
+
+/** A control with a tooltip when there is text for one, else the control alone. */
+function wrapTip(label: string | undefined, control: ReactElement<{ disabled?: boolean }>) {
+  return label ? <Tip label={label}>{control}</Tip> : control;
 }
 
 export interface RailTool {
@@ -222,18 +238,18 @@ export function ToolRail({ messages, groups }: { messages: Messages; groups: Rai
       {groups.map((group, i) => (
         <div className="ub-rail-group" key={i}>
           {group.map((tool) => (
-            <button
-              key={tool.id}
-              type="button"
-              className={`ub-tool${tool.active ? ' active' : ''}`}
-              aria-label={tool.label}
-              aria-pressed={tool.active === undefined ? undefined : tool.active}
-              title={tool.label}
-              disabled={tool.disabled}
-              onClick={tool.onClick}
-            >
-              <Icon name={tool.icon} size={18} />
-            </button>
+            <Tip key={tool.id} label={tool.label} side="right">
+              <button
+                type="button"
+                className={`ub-tool${tool.active ? ' active' : ''}`}
+                aria-label={tool.label}
+                aria-pressed={tool.active === undefined ? undefined : tool.active}
+                disabled={tool.disabled}
+                onClick={tool.onClick}
+              >
+                <Icon name={tool.icon} size={18} />
+              </button>
+            </Tip>
           ))}
         </div>
       ))}

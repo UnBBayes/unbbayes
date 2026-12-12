@@ -7,7 +7,7 @@ test('from an open example, go back to the start page and start a new network', 
   // the logo leads to the start page
   await page.getByRole('link', { name: /start page/i }).click();
   await page.waitForURL((url) => !url.search.includes('network='));
-  await page.getByRole('button', { name: 'New network' }).click();
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
 });
@@ -17,7 +17,7 @@ test('the File menu starts a new network and opens a file without leaving throug
   const first = page.url();
 
   await page.getByRole('button', { name: 'File' }).click();
-  await page.getByRole('menuitem', { name: 'New network' }).click();
+  await page.getByRole('menuitem', { name: 'New network', exact: true }).click();
   await page.waitForURL((url) => url.href !== first && url.search.includes('network='));
   await waitForEditor(page);
 

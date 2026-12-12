@@ -60,10 +60,12 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
-    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file |
+    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) it reopens, with 200, the newest copy of that example nobody has edited that holds the same file (#1260) |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
+    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
+    | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
@@ -75,6 +77,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
 ```sh
 mvn -q -DskipTests install          # the core, from the repository root
+mvn -q -DskipTests install -f mcp/pom.xml   # the MCP module, which the service depends on (#851)
 cd web/server
 mvn -B test                         # the service's tests
 mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
@@ -88,7 +91,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.0.0-SNAPSHOT.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.0.0-rc1.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
@@ -101,6 +104,29 @@ cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
 npx playwright install chromium     # once
 npm run e2e
 ```
+
+### MCP for agents (#851)
+
+The service also speaks the Model Context Protocol at `POST /mcp` (JSON-RPC over HTTP, no streaming),
+so an agent edits and queries the same networks the editor shows: its edits go to the op log under
+the author `mcp-agent` and reach every open editor. It is **off until a token is set**:
+
+```sh
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string mvn spring-boot:run
+# then send "Authorization: Bearer choose-a-long-random-string" with every request
+```
+
+Without the token the endpoint answers 404; with a wrong one, 401. The tools are the action
+layer's, except `open_network`, `save_network`, `undo` and `redo` (files on the server are not the
+agent's; import and export go through the REST API). There is no "current network" over HTTP: every
+tool but `new_network` and `create_network` takes the `network` id. Those two follow REST's
+rules: they count towards the caller's creation rate (`unbbayes.web.limits.create-per-minute`; past
+it the tool fails with `rate_limited`), and their result has the new network's `ownerToken`, which
+REST's delete and restore ask for in `X-Owner-Token` (#1283). The service listens on this
+computer only (the jar binds `127.0.0.1`; `compose.yaml` publishes `127.0.0.1:8080`), and the token is the
+only protection until there are logins (design D10). In Docker, publish the port on `127.0.0.1` as
+`compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
+`docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
 
 ### Storage
 
@@ -139,6 +165,7 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 `compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 ## Run everything with Docker
 
@@ -154,5 +181,6 @@ docker compose down                 # stop; networks stay in the "db" volume (do
 `compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
 with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
 local use, not for hosting (#825).
+The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 `web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).

@@ -264,3 +264,55 @@
   background: var(--ub-surface);
   color: var(--ub-text);
 }
+
+/* Tooltips on the icon buttons (#1264): the menus' surface, small type, never over the button. */
+.ub-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 5px 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 6px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  z-index: 30;
+  user-select: none;
+}
+
+.ub-tip kbd {
+  color: var(--ub-muted);
+  font: inherit;
+  white-space: nowrap;
+}
+
+/* A disabled button swallows pointer events without firing them, so the span would never see the
+   pointer leave and the tooltip would stay open: let the events pass through to the span. */
+.ub-tip-wrap {
+  display: inline-flex;
+}
+
+.ub-tip-wrap > :disabled {
+  pointer-events: none;
+}
+
+/* The UnBBayes mark (#1269), coloured as on the site: Brazil's blue, lighter on the dark theme,
+   and cut lines in the colour behind the mark (the top bar and the page are both --ub-chrome). */
+.ub-mark {
+  flex: none;
+}
+
+.ub-mark-azul {
+  fill: #002776;
+}
+
+[data-theme='dark'] .ub-mark-azul {
+  fill: #1f4fbf;
+}
+
+.ub-mark-gap {
+  stroke: var(--ub-mark-gap, var(--ub-chrome));
+}

@@ -54,7 +54,8 @@ class SetVersionsTest(unittest.TestCase):
             "modules/mebn/plugins/unbbayes.core/plugin.xml": CORE_XML,
             # a pom outside the reactor names the core through a property (web/server, #716)
             "web/server/pom.xml": "<project><artifactId>unbbayes-web-server</artifactId><version>0.1.0</version>"
-                                  "<properties><unbbayes.version>4.22.19-SNAPSHOT</unbbayes.version></properties>"
+                                  "<properties><unbbayes.version>4.22.19-SNAPSHOT</unbbayes.version>"
+                                  "<unbbayes.mcp.version>0.2.0-SNAPSHOT</unbbayes.mcp.version></properties>"
                                   "<dependencies><dependency><artifactId>unbbayes</artifactId>"
                                   "<version>${unbbayes.version}</version></dependency></dependencies></project>",
             # vendored repository poms keep their versions
@@ -76,7 +77,8 @@ class SetVersionsTest(unittest.TestCase):
 
     def test_updates_every_place_and_keeps_line_endings(self):
         versions = sv.resolve({"unbbayes": "4.37.52", "unbbayes.modules": "@core",
-                               "unbbayes.prs.mebn": "1.20.18"}, suffix="-SNAPSHOT")
+                               "unbbayes.prs.mebn": "1.20.18", "unbbayes-mcp": "0.3.0"},
+                              suffix="-SNAPSHOT")
         self.run_apply(versions)
 
         core = self.read("pom.xml")
@@ -102,6 +104,7 @@ class SetVersionsTest(unittest.TestCase):
         self.assertIn("<unbbayes.version>4.37.52-SNAPSHOT</unbbayes.version>", web)
         self.assertIn("<version>${unbbayes.version}</version>", web, "the property reference stays")
         self.assertIn("<version>0.1.0</version>", web, "the service keeps its own version")
+        self.assertIn("<unbbayes.mcp.version>0.3.0-SNAPSHOT</unbbayes.mcp.version>", web, "the MCP pin follows the module (#851)")
         self.assertEqual("name=UnBBayes\r\nversion=4.37.52-SNAPSHOT\r\n",
                          self.read("src/main/resources/application.properties"))
 

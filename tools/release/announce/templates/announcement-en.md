@@ -23,19 +23,19 @@ What's new:
 - Java 21, Maven, about 850 tests in CI, and a new documentation site with tested tutorials, in English with
   Portuguese pages.
 
-Before and after pictures: https://unbbayes.github.io/news/2026-12-new-editor/
+Before and after pictures: https://unbbayes.org/news/2026-12-new-editor/
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
-Known limits, and what to do about each: https://unbbayes.github.io/unbbayes/user-guide/#known-limits
+Known limits, and what to do about each: https://unbbayes.org/unbbayes/user-guide/#known-limits
 
 Where to go next:
 
 - Tutorials: one task each, start to finish; a test repeats the verified ones on every build.
-  https://unbbayes.github.io/unbbayes/tutorials/
+  https://unbbayes.org/unbbayes/tutorials/
 - User guide: every menu, panel and setting, and where to look when something surprises you.
-  https://unbbayes.github.io/unbbayes/user-guide/
+  https://unbbayes.org/unbbayes/user-guide/
 - What's new: every feature, fix and plug-in since {{previous}}.
-  https://unbbayes.github.io/unbbayes/project/whats-new/
+  https://unbbayes.org/unbbayes/project/whats-new/
 - Release page: the download, its SHA-256 checksums, and the full release notes.
   https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 - Issues: report a problem or an idea. https://github.com/UnBBayes/unbbayes/issues
@@ -46,7 +46,7 @@ Rommel Carvalho
 
 UnBBayes {{core}} is out: the first release of the open-source Bayesian network editor since 2020. New look with
 dark mode, undo/redo, zoom, background inference, and every plug-in rebuilt. Before/after:
-https://unbbayes.github.io/news/2026-12-new-editor/
+https://unbbayes.org/news/2026-12-new-editor/
 
 ## Longer social post (LinkedIn and similar)
 
@@ -58,7 +58,7 @@ every edit, zoom), inference that runs in the background, many file-format fixes
 checked against the current core. The documentation moved to a new site, where each tutorial is tested: CI
 repeats its steps and checks every number on the page.
 
-Before and after pictures: https://unbbayes.github.io/news/2026-12-new-editor/
+Before and after pictures: https://unbbayes.org/news/2026-12-new-editor/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 Suggested image: `docs/assets/whats-new/after/light/04-evidence.png`, or the before/after pair of

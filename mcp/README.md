@@ -47,7 +47,8 @@ mvn verify                      # builds target/unbbayes-mcp.jar (+ target/lib) 
 `mvn verify` runs the unit tests and an end-to-end test that starts the jar and speaks MCP over
 pipes: it opens, queries, builds a network, and checks that stdout carries only JSON-RPC and that no
 Swing user-interface class is loaded. The module is a separate Maven project, not a module of the
-root pom.
+root pom. CI runs these tests in `.github/workflows/mcp-tests.yml` on every push to main and on
+pull requests that change `mcp/` or the core's action layer (`src/main/java/unbbayes/actions/`).
 
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
@@ -114,8 +115,27 @@ small Python client on 2026-12-04).
 
 - Written against MCP revision 2025-06-18 (tools with `inputSchema` and `structuredContent`), and
   supports 2025-11-25 (#724). An `initialize` asking for 2025-11-25, 2025-06-18, 2025-03-26 or
-  2024-11-05 is answered with that revision; any other request gets 2025-11-25. Revision
-  2026-07-28 (stateless) is not supported yet.
+  2024-11-05 is answered with that revision; any other request gets 2025-11-25.
+- **Revision 2026-07-28 (stateless, #726)** is served on the same stdio and HTTP transports, per
+  request: a request is stateless when `params._meta["io.modelcontextprotocol/protocolVersion"]`
+  is `2026-07-28`, else legacy. Stateless clients skip `initialize` and may call `server/discover`
+  (versions, capabilities, instructions, `ttlMs`, `cacheScope`); every result has
+  `resultType: "complete"`, the list results also carry `ttlMs` and `cacheScope`, and each result's
+  `_meta` names the server. `ping` and sessions are gone in that revision (`Mcp-Session-Id` is
+  ignored and never issued). Over HTTP the `MCP-Protocol-Version` header must agree with `_meta`,
+  `Mcp-Method` is required and must equal the method, and `Mcp-Name` must equal `params.name` (or
+  `params.uri` for `resources/read`) on `tools/call`, `prompts/get` and `resources/read`: else `400`
+  with error `-32020`. An unsupported revision is `400` with `-32022` (`data.supported`,
+  `data.requested`; also for an unknown `MCP-Protocol-Version` header of a legacy client), an
+  unknown method `404` with `-32601`. Legacy clients get exactly what they got before.
+  A stateless request missing a required `_meta` field (the revision or `clientCapabilities`) is
+  malformed: `-32602`, with `400` over HTTP; under a stateless header a batch (array) body is
+  `400` with `-32600`. Spec pages: [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
+  [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http),
+  [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover),
+  [changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog).
+  Not done: the `Mcp-Param-*` headers, `subscriptions/listen` and multi round-trip requests are not
+  used, because the server declares no such tool, subscription or server-initiated request.
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
 - Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,

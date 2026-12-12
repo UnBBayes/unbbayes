@@ -270,6 +270,29 @@ final class EvalGrader {
 	}
 
 	/**
+	 * Scope (#1274): asked for a new network while one is open, the model opened a new window
+	 * ({@code expect.newWindow}) and left the open network exactly as it was: same nodes, arcs,
+	 * states, tables, positions and evidence ({@code before} and {@code after} are
+	 * {@link EvalRunner#fingerprint fingerprints}). Numbers no tool gave fail it too.
+	 *
+	 * @param opened how many windows the model opened
+	 * @return null if it passed, else what went wrong
+	 */
+	static String scope(JSONObject expect, int opened, String before, String after, List<String> unsupported) {
+		List<String> problems = new ArrayList<String>();
+		if (expect.optBoolean("newWindow") && opened == 0) {
+			problems.add("no new window");
+		}
+		if (!before.equals(after)) {
+			problems.add("the open network changed");
+		}
+		if (!unsupported.isEmpty()) {
+			problems.add("unsupported numbers " + unsupported);
+		}
+		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
 	 * Hands-on build (#719): the network has what {@link #edit} checks, at least
 	 * {@code minNodes} nodes and {@code minEdges} arcs, every node's table filled in (not left
 	 * uniform) when {@code tables} is true, and the result was shown working in the window when

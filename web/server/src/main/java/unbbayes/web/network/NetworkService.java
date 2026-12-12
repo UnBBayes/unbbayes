@@ -3,10 +3,15 @@ package unbbayes.web.network;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,15 +21,15 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.LongSupplier;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 import org.json.JSONArray;
@@ -94,6 +99,16 @@ public class NetworkService {
 	public static final String NETWORK_LIMIT = "network_limit";
 	/** A client sent more than the rate limit allows (#1263). */
 	public static final String RATE_LIMITED = "rate_limited";
+	/** Deleting networks is turned off on this server ({@code unbbayes.web.allow-delete=false}, #1261). */
+	public static final String DELETES_DISABLED = "deletes_disabled";
+	/** The network was deleted; its owner can still restore it (#1283). */
+	public static final String DELETED_NETWORK = "deleted_network";
+	/** Delete or restore without the network's owner token (#1283). */
+	public static final String NOT_OWNER = "not_owner";
+	/** Delete of an example's copy that nobody edited (#1283). */
+	public static final String EXAMPLE_COPY = "example_copy";
+	/** Restore of a network that is not deleted (#1283). */
+	public static final String NOT_DELETED = "not_deleted";
 	/** A network's op log is as long as one may be (#1263). */
 	public static final String OP_LIMIT = "op_limit";
 	/** The op logs hold as much as the server may store (#1263). */
@@ -105,7 +120,7 @@ public class NetworkService {
 	 * of anyone, while the design (D4) undoes the author's own latest op, with inverse
 	 * actions (#613).
 	 */
-	static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+	public static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
 
 	/**
 	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
@@ -134,11 +149,21 @@ public class NetworkService {
 	private final int maxNodes;
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
+	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
 	/** How fast one client may create or import networks (#1263). */
 	private final RateLimiter creations;
+	/** How fast one client may delete networks (#1261): the same rate as creating them. */
+	private final RateLimiter deletions;
+	/** How long a deleted network can be restored before the purge (#1283). */
+	private volatile Duration retention = Duration.ofDays(7);
+	/** SHA-256 of the operator's admin token (#1283); null when there is none. */
+	private volatile String adminHash;
+	private final SecureRandom random = new SecureRandom();
+	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
+	private volatile boolean allowDelete = true;
 
 	/** The clock for idle times, in milliseconds; tests replace it. */
 	private volatile LongSupplier clock = System::currentTimeMillis;
@@ -247,6 +272,7 @@ public class NetworkService {
 		this.limits = limits;
 		// createPerMinute at once, then that many a minute, per client (#1263)
 		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
+		this.deletions = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 		if (maxNodes < 1) {
 			throw new IllegalArgumentException("maxNodes must be at least 1");
 		}
@@ -269,6 +295,7 @@ public class NetworkService {
 		sweeper.scheduleWithFixedDelay(() -> {
 			try {
 				sweep(clock.getAsLong());
+				purgeExpired(clock.getAsLong());
 			} catch (RuntimeException e) {
 				this.log().warn("sweeping idle networks failed", e);
 			}
@@ -416,6 +443,39 @@ public class NetworkService {
 	 * @throws LimitExceededException with {@link #RATE_LIMITED}, {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client) {
+		return importNetwork(author, fileName, content, client, null);
+	}
+
+	/** What an example's id may look like: the start page's ids, such as {@code asia}. */
+	static final java.util.regex.Pattern EXAMPLE_ID = java.util.regex.Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
+
+	/**
+	 * As {@link #importNetwork(String, String, byte[], String)}, for one of the start page's
+	 * examples (#1260): opening an example again reopens the newest copy of it that nobody has
+	 * edited, instead of filling the list with duplicates. The copy is recorded with the
+	 * example's id in its import op ({@code args.example}).
+	 *
+	 * <p>A copy is reused only when it is still at version 1, was imported as this example, and
+	 * holds byte for byte the file sent now. The last condition is what makes the marker safe:
+	 * the client names the example, so without it anyone could import a doctored file as
+	 * "asia" and hand it to everyone who opens Asia. A reused copy answers with
+	 * {@link OpResult#logged()} false, uses up no creation allowance and creates nothing.
+	 *
+	 * @param example the example's id, matching {@link #EXAMPLE_ID} (a malformed one is rejected
+	 *                with invalid_arguments); null for an ordinary import
+	 */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
+			String example) {
+		if (example != null) {
+			if (!EXAMPLE_ID.matcher(example).matches()) {
+				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
+						ActionException.INVALID_ARGUMENTS, "example must be a short id such as asia", null));
+			}
+			Optional<OpResult> reused = uneditedCopy(example, content);
+			if (reused.isPresent()) {
+				return CompletableFuture.completedFuture(reused.get());
+			}
+		}
 		checkCreationRate(client);
 		NetworkFiles.Loaded loaded;
 		try {
@@ -429,6 +489,9 @@ public class NetworkService {
 		String clientOpId = "import-" + id;
 		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
 				Base64.getEncoder().encodeToString(content));
+		if (example != null) {
+			args.put("example", example);
+		}
 		return onExecutor(id, clientOpId, net -> {
 			if (net.version != 0) {
 				return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
@@ -456,6 +519,32 @@ public class NetworkService {
 			net.version = 1;
 			return OpResult.accepted(net.id, 1, clientOpId, true, result);
 		});
+	}
+
+	/**
+	 * The newest copy of {@code example} still at version 1 whose imported file is {@code content}
+	 * (#1260), answered as its import was; empty when there is none. Reads the log's list, which
+	 * the network cap (#1263) keeps bounded.
+	 */
+	private Optional<OpResult> uneditedCopy(String example, byte[] content) {
+		String encoded = Base64.getEncoder().encodeToString(content);
+		for (OpLog.Entry e : oplog.list(Integer.MAX_VALUE)) { // newest change first
+			OpRecord first = e.named();
+			if (e.version() != 1 || first == null || !IMPORT.equals(first.action()) || first.args() == null
+					|| first.result() == null) {
+				continue;
+			}
+			try {
+				JSONObject args = new JSONObject(first.args());
+				if (example.equals(args.optString("example", null)) && encoded.equals(args.optString("content", null))) {
+					return Optional.of(OpResult.accepted(e.networkId(), 1, first.clientOpId(), false,
+							new JSONObject(first.result())));
+				}
+			} catch (RuntimeException ex) {
+				log.debug("network {}: its import op does not parse", e.networkId(), ex);
+			}
+		}
+		return Optional.empty();
 	}
 
 	/**
@@ -497,14 +586,58 @@ public class NetworkService {
 
 	/**
 	 * The networks, the most recently changed first, at most {@code limit}. Read from the log
-	 * alone, so no network is opened. Every network is listed while there is no login (D10).
+	 * alone, so no network is opened. What it lists depends on {@link ListMode}.
 	 */
 	public List<Listed> list(int limit) {
 		List<Listed> listed = new ArrayList<>();
-		for (OpLog.Entry e : oplog.list(limit)) {
+		if (listMode == ListMode.NONE) {
+			return listed;
+		}
+		// gallery: only the example copies nobody has edited. Scan more than the limit, since most
+		// networks are filtered out; an edited network is unlisted from its first edit on
+		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
+		for (OpLog.Entry e : oplog.list(scan)) {
+			if (listMode == ListMode.GALLERY && !(e.version() == 1 && isUneditedExampleCopy(e.networkId()))) {
+				continue;
+			}
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
+			if (listed.size() >= limit) {
+				break;
+			}
 		}
 		return listed;
+	}
+
+	/**
+	 * Which networks {@link #list} shows ({@code unbbayes.web.list-networks}, #1332). With no login a
+	 * network is as private as its id, so a public instance must not hand every id out.
+	 */
+	public enum ListMode {
+		/** Every network: for your own computer or a private network (the default). */
+		ALL,
+		/** Only the example copies nobody has edited yet; any other network is reachable by its id only. */
+		GALLERY,
+		/** No network: all are reachable by id only. */
+		NONE
+	}
+
+	private volatile ListMode listMode = ListMode.ALL;
+
+	/** Sets what the network list shows ({@code unbbayes.web.list-networks}: all, gallery or none; default all). */
+	@Value("${unbbayes.web.list-networks:all}")
+	public void setListNetworks(String mode) {
+		try {
+			this.listMode = ListMode.valueOf(mode.trim().toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			// a typo must not publish every network: fail closed, to the narrowest list
+			log.warn("unbbayes.web.list-networks={} is not all, gallery or none; listing none", mode);
+			this.listMode = ListMode.NONE;
+		}
+	}
+
+	/** What the network list shows now. */
+	public ListMode listMode() {
+		return listMode;
 	}
 
 	/** The name an op gave a network (its first op, or a rename_network); null if it has none. */
@@ -542,6 +675,11 @@ public class NetworkService {
 		return networkId != null && oplog.exists(networkId);
 	}
 
+	/** True if the network was deleted and can still be restored (#1283). */
+	public boolean isDeleted(String networkId) {
+		return networkId != null && oplog.deletedAt(networkId).isPresent();
+	}
+
 	/**
 	 * Adds a listener told of every accepted, logged op, whichever API sent it. It runs on the
 	 * network's executor right after the op is committed, so a network's ops reach it one at a
@@ -550,6 +688,11 @@ public class NetworkService {
 	 */
 	public void addListener(Consumer<OpRecord> listener) {
 		listeners.add(listener);
+	}
+
+	/** Called with a network's id after it is deleted (#1261): the editing handler closes its sockets. */
+	public void addDeleteListener(Consumer<String> listener) {
+		deleteListeners.add(listener);
 	}
 
 	/** What {@link #atCurrentVersion} runs between two ops. */
@@ -603,6 +746,210 @@ public class NetworkService {
 	}
 
 	/**
+	 * Deletes a network (#1261, #1283) for the server's own use: no owner token, no rate limit. See
+	 * {@link #delete(String, String, String)}.
+	 *
+	 * @return false if there was no such live network
+	 */
+	public boolean delete(String networkId) {
+		if (!allowDelete) {
+			throw disabled();
+		}
+		return softDelete(networkId);
+	}
+
+	/**
+	 * Deletes a network for a client (#1261, #1283). The delete is soft: the network disappears from
+	 * the list and its editors are closed (the delete listeners), but it can be {@link #restore
+	 * restored} until the purge, {@code unbbayes.web.delete.retention} later (7 days by default),
+	 * removes its log and snapshots for good. Only the holder of the network's owner token (or the
+	 * operator's admin token) may delete it, and an example's copy that nobody edited may not be
+	 * deleted at all: everyone who opens that example may be using it.
+	 *
+	 * @param client     the client's address ({@link #clientOf}), for the delete rate; null for none
+	 * @param ownerToken the token {@link #issueOwnerToken} gave when the network was made
+	 * @return false if there is no such network
+	 * @throws LimitExceededException with {@link #DELETES_DISABLED}, {@link #RATE_LIMITED},
+	 *                                {@link #DELETED_NETWORK}, {@link #NOT_OWNER} or {@link #EXAMPLE_COPY}
+	 */
+	public boolean delete(String networkId, String client, String ownerToken) {
+		if (!allowDelete) {
+			throw disabled();
+		}
+		if (client != null) {
+			long wait = deletions.tryAcquire(client);
+			if (wait > 0) {
+				long seconds = (wait + 999) / 1000;
+				throw new LimitExceededException(RATE_LIMITED, "too many networks deleted from this address (the limit is "
+						+ limits.createPerMinute() + " a minute)", "Try again in " + seconds + " s.", wait);
+			}
+		}
+		if (networkId == null) {
+			return false;
+		}
+		if (!oplog.exists(networkId)) {
+			if (oplog.deletedAt(networkId).isPresent()) {
+				throw gone(networkId);
+			}
+			return false;
+		}
+		checkOwner(networkId, ownerToken);
+		if (isUneditedExampleCopy(networkId)) {
+			throw new LimitExceededException(EXAMPLE_COPY, "this is an example's copy that nobody has edited yet",
+					"Others opening the example may be using it. Edit it first, or just leave it.");
+		}
+		return softDelete(networkId);
+	}
+
+	/**
+	 * Brings back a network deleted less than the retention ago (#1283), as it was: same version,
+	 * ops and snapshots. Its owner token is needed, as for delete.
+	 *
+	 * @return false if there is no such network (never made, or purged already)
+	 * @throws LimitExceededException with {@link #NOT_DELETED} or {@link #NOT_OWNER}
+	 */
+	public boolean restore(String networkId, String ownerToken) {
+		if (networkId == null) {
+			return false;
+		}
+		if (oplog.exists(networkId)) {
+			throw new LimitExceededException(NOT_DELETED, "network " + networkId + " is not deleted", null);
+		}
+		if (oplog.deletedAt(networkId).isEmpty()) {
+			return false;
+		}
+		checkOwner(networkId, ownerToken);
+		return oplog.restore(networkId);
+	}
+
+	/**
+	 * Makes the network's owner token (#1283): 128 random bits, returned once. Only its SHA-256 is
+	 * kept, so the token cannot be read back from the server or its database.
+	 */
+	public String issueOwnerToken(String networkId) {
+		byte[] bits = new byte[16];
+		random.nextBytes(bits);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bits);
+		oplog.setOwnerHash(networkId, sha256(token));
+		return token;
+	}
+
+	/** Refuses a delete or restore without the owner's (or the operator's) token, in constant time. */
+	private void checkOwner(String networkId, String token) {
+		if (token != null && !token.isEmpty()) {
+			byte[] given = sha256(token).getBytes(StandardCharsets.US_ASCII);
+			Optional<String> owner = oplog.ownerHash(networkId);
+			boolean ok = owner.isPresent() && MessageDigest.isEqual(given, owner.get().getBytes(StandardCharsets.US_ASCII));
+			if (adminHash != null) {
+				ok |= MessageDigest.isEqual(given, adminHash.getBytes(StandardCharsets.US_ASCII));
+			}
+			if (ok) {
+				return;
+			}
+		}
+		throw new LimitExceededException(NOT_OWNER, "only whoever made this network may delete or restore it",
+				"Delete it from the browser that made it.");
+	}
+
+	/** True for an imported copy of an example (import arg {@code example}) still at version 1. */
+	private boolean isUneditedExampleCopy(String networkId) {
+		if (oplog.latestVersion(networkId) != 1) {
+			return false;
+		}
+		List<OpRecord> first = oplog.read(networkId, 0);
+		if (first.isEmpty() || !IMPORT.equals(first.get(0).action()) || first.get(0).args() == null) {
+			return false;
+		}
+		return !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
+	}
+
+	private static String sha256(String text) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static LimitExceededException disabled() {
+		return new LimitExceededException(DELETES_DISABLED, "deleting networks is turned off on this server",
+				"Ask whoever runs the server; it is off because there is no sign-in yet.");
+	}
+
+	private LimitExceededException gone(String networkId) {
+		return new LimitExceededException(DELETED_NETWORK, "network " + networkId + " was deleted",
+				"Whoever deleted it can restore it from the start page for " + retention.toDays() + " days.");
+	}
+
+	/** Marks it deleted, closes its editors, and purges it now when the retention is zero. */
+	private boolean softDelete(String networkId) {
+		if (networkId == null || !oplog.exists(networkId)) {
+			return false;
+		}
+		close(networkId);
+		boolean deleted = oplog.markDeleted(networkId, Instant.ofEpochMilli(clock.getAsLong()));
+		// an op that arrived meanwhile may have reopened it: unload that too, so the next op finds it deleted
+		close(networkId);
+		if (deleted) {
+			for (Consumer<String> listener : deleteListeners) {
+				try {
+					listener.accept(networkId);
+				} catch (RuntimeException e) {
+					log.warn("network {}: a delete listener failed", networkId, e);
+				}
+			}
+			if (retention.isZero()) {
+				// anything deleted up to now; a finite cutoff, which every store can hold
+				purge(networkId, Instant.ofEpochMilli(clock.getAsLong() + 1));
+			}
+		}
+		return deleted;
+	}
+
+	/**
+	 * Removes a network deleted before {@code cutoff}, its log and snapshots, for good (#1283). The
+	 * log decides atomically whether it is still deleted (#1286): a network restored after the
+	 * purge listed it is kept, and so are its snapshots, which go only after the log.
+	 */
+	private void purge(String networkId, Instant cutoff) {
+		if (oplog.purgeDeletedBefore(networkId, cutoff)) {
+			snapshots.delete(networkId);
+		}
+	}
+
+	/** Purges the networks deleted more than the retention ago (#1283); runs with the idle sweep. */
+	void purgeExpired(long now) {
+		Instant cutoff = Instant.ofEpochMilli(now).minus(retention);
+		for (String id : oplog.deletedBefore(cutoff)) {
+			try {
+				purge(id, cutoff);
+			} catch (RuntimeException e) {
+				log.warn("network {}: the purge failed; it is tried again later", id, e);
+			}
+		}
+	}
+
+	/** How long a deleted network can be restored ({@code unbbayes.web.delete.retention}, #1283). */
+	@Value("${unbbayes.web.delete.retention:P7D}")
+	public void setRetention(Duration retention) {
+		if (retention.isNegative()) {
+			throw new IllegalArgumentException("unbbayes.web.delete.retention must not be negative");
+		}
+		this.retention = retention;
+	}
+
+	/** How many whole days a deleted network can be restored (#1283), for the start page's wording. */
+	public long retentionDays() {
+		return retention.toDays();
+	}
+
+	/** The operator's token, which may delete or restore any network ({@code unbbayes.web.admin-token}); empty for none. */
+	@Value("${unbbayes.web.admin-token:}")
+	public void setAdminToken(String token) {
+		this.adminHash = token == null || token.isBlank() ? null : sha256(token);
+	}
+
+	/**
 	 * Unloads the networks that are idle (#1263): every one not used for {@code idleMinutes}, and
 	 * the least recently used while more than {@code openNetworks} are open. A network with ops
 	 * waiting or running is left alone. Unloading is transparent: the log stays, and the next op
@@ -636,6 +983,17 @@ public class NetworkService {
 		sweeper.submit(() -> { }).get(60, TimeUnit.SECONDS);
 	}
 
+	/** Turns deleting networks on or off ({@code unbbayes.web.allow-delete}, default on; #1261). */
+	@Value("${unbbayes.web.allow-delete:true}")
+	public void setAllowDelete(boolean allowDelete) {
+		this.allowDelete = allowDelete;
+	}
+
+	/** Whether networks may be deleted here (#1261); the start page hides Delete when not. */
+	public boolean isDeleteAllowed() {
+		return allowDelete;
+	}
+
 	/** For tests: replaces the clock that times idle networks. */
 	void setClock(LongSupplier clock) {
 		this.clock = clock;
@@ -666,6 +1024,10 @@ public class NetworkService {
 		}
 		OpenNetwork net = networkId == null ? null : open.computeIfAbsent(networkId, this::openOrNull);
 		if (net == null) {
+			if (networkId != null && oplog.deletedAt(networkId).isPresent()) {
+				return CompletableFuture.completedFuture(OpResult.rejected(networkId, -1, clientOpId, DELETED_NETWORK,
+						"network " + networkId + " was deleted", gone(networkId).getHint()));
+			}
 			return CompletableFuture.completedFuture(OpResult.rejected(networkId, -1, clientOpId, UNKNOWN_NETWORK,
 					"no network " + networkId, "Create the network first."));
 		}
@@ -710,12 +1072,26 @@ public class NetworkService {
 		try {
 			return body.run();
 		} catch (LoadException e) {
+			if (!existsQuietly(net.id)) {
+				// deleted between opening and loading (#1261)
+				return OpResult.rejected(net.id, -1, clientOpId, UNKNOWN_NETWORK, "network " + net.id + " was deleted",
+						null);
+			}
 			return OpResult.rejected(net.id, -1, clientOpId, LOAD_FAILED, e.getMessage(), null);
 		} catch (RuntimeException e) {
 			net.session = null; // the next op reloads from the log
 			log.warn("network {}: op failed unexpectedly", net.id, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, "internal",
 					"the server failed to run the op", "Send it again; if it keeps failing, report it.");
+		}
+	}
+
+	/** Whether the network is still in the log; true when the log cannot say, so errors keep their own code. */
+	private boolean existsQuietly(String networkId) {
+		try {
+			return oplog.exists(networkId);
+		} catch (RuntimeException e) {
+			return true;
 		}
 	}
 
@@ -913,6 +1289,11 @@ public class NetworkService {
 		} catch (RuntimeException e) {
 			// the session has an edit the log does not: drop it, the next op reloads from the log
 			net.session = null;
+			if (!existsQuietly(net.id)) {
+				// deleted while this op ran (#1261): say so, not "could not be saved"
+				return OpResult.rejected(net.id, -1, clientOpId, UNKNOWN_NETWORK, "network " + net.id + " was deleted",
+						null);
+			}
 			log.warn("network {}: op {} could not be logged", net.id, version, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
 					"the op could not be saved, so it was not applied", "Send the op again.");

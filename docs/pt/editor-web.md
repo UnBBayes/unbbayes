@@ -1,8 +1,13 @@
 # O editor web
 
 O editor web é o editor de redes do UnBBayes no navegador. Ele usa o mesmo núcleo do programa de
-desktop, então os números são os mesmos. Ele roda no seu próprio computador; ainda não há login, por isso
-só aceita conexões desse computador. In English: [The web editor](../user-guide/web-editor.md).
+desktop, então os números são os mesmos. As versões para baixar rodam no seu próprio computador; ainda não há
+login, por isso só aceitam conexões desse computador. A única exceção é a cópia pública abaixo. In English: [The web editor](../user-guide/web-editor.md).
+Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
+
+!!! tip "Experimente online"
+    Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
+    uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
 
 ## Iniciar
 
@@ -36,21 +41,37 @@ rede, 1000 por padrão).
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
+  Abrir o mesmo exemplo de novo reabre a sua cópia enquanto ninguém a editar, para a lista não se encher
+  de cópias.
 - A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
   encontrar uma rede de novo.
+- **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
+  oferecer **Restaurar** por alguns dias (7 por padrão). Uma cópia de exemplo que ninguém editou não pode
+  ser excluída, porque outras pessoas podem estar com ela aberta.
+- Abaixo da linha de conexão, a página inicial mostra as versões do editor web e do núcleo do UnBBayes
+  em que ele roda. Inclua-as ao relatar um problema.
+
+![A linha de uma rede excluída oferece Restaurar](../assets/user-guide/web-pt/delete.png)
 
 ## O editor
 
 ![Asia com X observado como yes e A descartado como yes](../assets/user-guide/web-pt/editor.png)
 
-- **Barra superior:** o nome da rede; **Buscar** (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar
-  evidências**, **Exportar**, o tema claro ou escuro, e a ajuda.
+- **Barra superior:** o logo e o nome do UnBBayes, que levam de volta à página inicial; o nome da rede:
+  clique nele, ou tecle F2, para renomear a rede (Enter mantém o novo nome, Esc cancela); **Buscar**
+  (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar evidências**, **Arquivo** (Nova rede, Abrir um
+  arquivo…), **Exportar**, o tema claro ou escuro, e a ajuda. Passe o mouse sobre um botão, ou chegue a
+  ele com Tab, para ver o que ele faz e o seu atalho.
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
 - **Canvas:** cada nó é um cartão com seus estados e barras de crença, nas cores do desktop.
   **Crenças** e **Compacta** alternam entre cartões completos e só os nomes.
 - **Barra de status:** a conexão, o tamanho da rede, P(evidência) e uma dica da ferramenta atual.
+
+![Renomeando a rede pelo título na barra superior](../assets/user-guide/web-pt/rename.png)
+
+![A dica do botão de nó de chance](../assets/user-guide/web-pt/tooltip.png)
 
 Para construir uma rede, escolha uma ferramenta de nó e clique no canvas, ou clique duas vezes no
 canvas. Arraste da parte de baixo de um nó até o topo de outro para adicionar um arco. Selecione um nó ou
@@ -156,16 +177,20 @@ Os nós de que um resultado trata ficam destacados no canvas.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 
-## O que o editor web ainda não faz
+## Limitações conhecidas
 
-O plano da primeira versão, e o que ainda falta em relação ao desktop, está na
-[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Aprendizagem a partir de dados e os
-plug-ins (MEBN, OOBN, MSBN, PRM e outros) só existem no programa de desktop.
+- **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
+  outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
+  desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
+- **Sem login e limites de segurança:** veja abaixo.
 
 ## Limites de segurança
 
 Não há login. Rode no seu próprio computador, ou em uma rede privada em que você confie: quem alcança o
-servidor pode ler, alterar e apagar todas as redes. Por isso o servidor também se protege contra um
+servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
+A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
+qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
+cliente tem no máximo 10 conexões e 10 redes novas por minuto. Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
 `application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
 (`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.
@@ -187,4 +212,8 @@ usar o último endereço do `X-Forwarded-For` (o que o proxy acrescentou; os ant
 podem ser forjados). Isso supõe um único proxy confiável na frente. O servidor só escuta em `127.0.0.1` e se recusa a iniciar em outro endereço sem
 `unbbayes.web.allow-remote=true` (a imagem Docker já define isso, e o `compose.yaml` publica a porta só em
 `127.0.0.1`). Detalhes em inglês: `docs/developer/web-limits.md`.
+
+**Excluir redes** (#1261, #1283). Ainda não há login: só o navegador que criou uma rede pode excluí-la, e
+uma rede excluída pode ser restaurada por 7 dias (`unbbayes.web.delete.retention`); depois disso some de
+vez. Uma cópia de exemplo que ninguém editou não pode ser excluída.
 

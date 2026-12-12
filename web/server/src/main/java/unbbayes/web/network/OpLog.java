@@ -70,4 +70,50 @@ public interface OpLog {
 	 * cap on storage). A database may answer from a short-lived cache.
 	 */
 	long storedBytes();
+
+	/**
+	 * Purges a network and every op of it (#1261, #1283), deleted or not, and in a database also
+	 * anything that refers to it (its snapshots), so the purge never fails on a reference. It cannot
+	 * be undone: the service calls it only after the recovery window of a soft delete.
+	 *
+	 * @return false if there was no such network
+	 */
+	boolean delete(String networkId);
+
+	/**
+	 * Purges the network as {@link #delete} does, but only if it is still deleted, and was deleted
+	 * before {@code cutoff}, checked in the same step as the purge (#1286). A network restored
+	 * after the purge listed it is then left alone.
+	 *
+	 * @return true if it was purged
+	 */
+	boolean purgeDeletedBefore(String networkId, Instant cutoff);
+
+	/**
+	 * Soft-deletes a network (#1283): from now on {@link #exists} is false, {@link #list} leaves it
+	 * out and {@link #append} refuses it, but its ops stay until {@link #delete} purges it, and
+	 * {@link #restore} brings it back as it was. It still counts in {@link #count}.
+	 *
+	 * @return false if there is no such network, or it is deleted already
+	 */
+	boolean markDeleted(String networkId, Instant at);
+
+	/**
+	 * Undoes {@link #markDeleted} (#1283).
+	 *
+	 * @return false if there is no such network, or it is not deleted
+	 */
+	boolean restore(String networkId);
+
+	/** When the network was soft-deleted (#1283); empty if it is live or does not exist. */
+	Optional<Instant> deletedAt(String networkId);
+
+	/** The networks soft-deleted before {@code cutoff}, which the purge removes (#1283). */
+	List<String> deletedBefore(Instant cutoff);
+
+	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
+	void setOwnerHash(String networkId, String hash);
+
+	/** The SHA-256 of the network's owner token (#1283); empty when it has none (older networks). */
+	Optional<String> ownerHash(String networkId);
 }

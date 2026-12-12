@@ -5,7 +5,7 @@ site_name: UnBBayes documentation
 site_description: >-
   UnBBayes, a framework and editor for probabilistic networks
   (Bayesian networks, influence diagrams, MEBN/PR-OWL) written in Java.
-site_url: https://unbbayes.github.io/unbbayes/
+site_url: https://unbbayes.org/unbbayes/
 repo_url: https://github.com/UnBBayes/unbbayes
 repo_name: UnBBayes/unbbayes
 # "Edit this page" links. The pages in wiki/ were copied from the SourceForge wiki and are
@@ -20,6 +20,9 @@ exclude_docs: |
 theme:
   name: material
   language: en
+  # the UnBBayes brand mark (issue #1272), the same SVG as unbbayes-site's favicon
+  logo: assets/brand/logo-mark.svg
+  favicon: assets/brand/favicon.svg
   custom_dir: tools/mkdocs/overrides
   features:
     - navigation.tabs
@@ -127,6 +130,7 @@ nav:
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
+          - Sua primeira rede no navegador: pt/tutorial-web.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -170,6 +174,7 @@ nav:
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Build and learn with the assistant: tutorials/assistant.md
+      - Your first network in the browser: tutorials/web.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md

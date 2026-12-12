@@ -9,6 +9,7 @@ import { App } from './App';
 import { tabAuthor } from './Editor';
 import { localeFor, messagesFor } from './i18n';
 import { startTheme } from './theme/theme';
+import { TipProvider } from './shell/Tip';
 
 startTheme();
 
@@ -17,6 +18,8 @@ document.documentElement.lang = locale;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App messages={messagesFor(locale)} networkId={new URLSearchParams(location.search).get('network')} author={tabAuthor()} />
+    <TipProvider>
+      <App messages={messagesFor(locale)} networkId={new URLSearchParams(location.search).get('network')} author={tabAuthor()} />
+    </TipProvider>
   </StrictMode>,
 );

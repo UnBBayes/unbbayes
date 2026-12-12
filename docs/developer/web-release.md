@@ -26,6 +26,9 @@ There is no login yet (design D10). Both ways of running it must listen on local
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.
 
+The public copy (<https://web.unbbayes.org>) is the exception: a separate Cloud Run deployment (#1266) that
+runs with `allow-remote`, deleting turned off and the per-client limits.
+
 ## Version numbers
 
 - Semantic versioning: `MAJOR.MINOR.PATCH`, starting at `1.0.0`.

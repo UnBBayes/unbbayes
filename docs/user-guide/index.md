@@ -23,6 +23,10 @@ here.
   uses it.
 - The **UnBBayes Assistant** is only in alpha builds; its own limits are on its
   [page](assistant.md).
+- The **web editor** has no sign-in yet. Only the browser that made a network can delete it, and a deleted
+  network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone
+  for good. Clearing the browser's site data loses the right to delete the networks it made. An example's
+  copy that nobody has edited can't be deleted ([#1283](https://github.com/UnBBayes/unbbayes/issues/1283)).
 
 ## Planned
 

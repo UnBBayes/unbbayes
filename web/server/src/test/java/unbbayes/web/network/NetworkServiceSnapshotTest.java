@@ -186,6 +186,11 @@ class NetworkServiceSnapshotTest {
 			public Optional<Snapshot> latestAtOrBefore(String networkId, long version) {
 				throw new OpLogException("database down");
 			}
+
+			@Override
+			public void delete(String networkId) {
+				throw new OpLogException("database down");
+			}
 		};
 		InMemoryOpLog log = new InMemoryOpLog();
 		NetworkService service = service(log, failing, 1);

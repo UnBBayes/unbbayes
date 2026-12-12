@@ -98,7 +98,9 @@ class ClientResourcesTest {
 		assertEquals(200, asset.statusCode());
 		assertTrue(asset.body().contains("unbbayes-test-asset"));
 		assertEquals(404, get("/assets/missing.js").statusCode());
-		assertEquals(404, get("/favicon.ico").statusCode());
+		// a root file nobody ships: the real client (bundled by -Pclient, as the release build does)
+		// has favicon.ico since #952, so that name is served there and can't stand for "missing"
+		assertEquals(404, get("/no-such-file.ico").statusCode());
 	}
 
 	@Test
