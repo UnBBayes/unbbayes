@@ -72,6 +72,31 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 6. For each release, at step 1 (the tag is pushed): approve the `maven-central` run; at first, press
    Publish in the Portal after checking the deployment.
 
+**Status (2026-12-12): steps 1–5 are done.** The namespace `org.unbbayes` is Verified. The
+`maven-central` environment has Rommel as required reviewer and allows deployments only from tags
+`v*` and `mcp-v*`. The four secrets are present.
+
+Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
+dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
+
+### Verifying signatures
+
+Every artifact on Central is signed with the UnBBayes release key:
+
+| | |
+|---|---|
+| Key | RSA 4096, key ID `9EC908EC9EE2E1A7`, expires 2029-12-11 |
+| Fingerprint | `5E0F FF8C 50F9 740A 3306 8D59 9EC9 08EC 9EE2 E1A7` |
+| Published on | keyserver.ubuntu.com, keys.openpgp.org |
+
+```sh
+gpg --keyserver keys.openpgp.org --recv-keys 5E0FFF8C50F9740A33068D599EC908EC9EE2E1A7
+gpg --verify unbbayes-<version>.jar.asc unbbayes-<version>.jar
+```
+
+Two earlier keys, `AF74A9B8889FFA8E` and `34DA14AF743E8647`, are revoked and published as revoked.
+Nothing was ever signed with them, so a signature by either one isn't from UnBBayes.
+
 ## Implementation (issues for the PM; release in brackets)
 
 1. **Namespace and coordinates** [core-desktop-next, 4.49.0]: the groupId moves to `org.unbbayes`
