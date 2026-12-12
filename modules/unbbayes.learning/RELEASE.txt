@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - LEARNING VERSION 1.14.14
+UNBBAYES PLUGIN - LEARNING VERSION 1.14.15
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -8,6 +8,7 @@ Number	Request ID	Summary
 12	565		File > Open of a .net file asked which module to use, because Virtual Evidence Learning claimed every file type.
 13	779		The B algorithm broke ties between equal gains by floating-point noise, so it learned different networks on macOS and Linux.
 14	891		The data reader split state values that start with a digit or a minus sign (such as 2-4), and K2 then failed with ArrayIndexOutOfBoundsException.
+15	1444		PC-stable could return arcs that formed a directed cycle when its independence tests disagreed; it now leaves such an edge undirected.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.10
