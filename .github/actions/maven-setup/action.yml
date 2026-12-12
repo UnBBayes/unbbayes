@@ -37,6 +37,19 @@ runs:
         restore-keys: |
           m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
 
+    # A run that saved the cache while Central was throttling can leave failure markers in it
+    # (`*.lastUpdated`, `*.part`). Maven reads a marker as "this download failed recently" and
+    # fails every run that restores the entry, even on an exact hit and through all the shim's
+    # retries (PR #1374: maven-jar-plugin 3.1.1 could not read its dependencies' descriptors).
+    # Dropping the markers only makes Maven try those downloads again; real artifacts are kept.
+    - name: Drop Maven failure markers from the restored cache
+      shell: bash
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          n=$(find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -print -delete | wc -l)
+          echo "Removed $n Maven failure marker file(s) from the restored cache"
+        fi
+
     # Tells maven-cache-save whether the exact key was found (nothing new to save then).
     - name: Remember whether the cache was an exact hit
       shell: bash
