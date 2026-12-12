@@ -14,29 +14,20 @@ REGION="${REGION:-us-east4}"
 REPO="${REPO:-unbbayes}"
 
 # Only releases are deployed (Rommel's rule): HEAD must be exactly a web-v* tag whose GitHub release is
-# published (not a draft). --allow-untagged skips that for a TEST project; it is refused for "unbbayes",
-# the public copy.
-ALLOW_UNTAGGED=false
-if [ "${1:-}" = "--allow-untagged" ]; then ALLOW_UNTAGGED=true; fi
+# published (not a draft). There is no override.
 RELEASE_TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
 case "$RELEASE_TAG" in
-  web-v*)
-    draft="$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft 2>/dev/null || echo missing)"
-    if [ "$draft" != "false" ]; then
-      echo "refusing: $RELEASE_TAG has no published GitHub release (state: $draft). Publish it first." >&2
-      exit 1
-    fi ;;
+  web-v*) ;;
   *)
-    if [ "$ALLOW_UNTAGGED" != true ]; then
-      echo "refusing: HEAD is not a web-v* tag. Check out the release's tag (git checkout web-v1.0.0), or" >&2
-      echo "use --allow-untagged on a test project." >&2
-      exit 1
-    fi
-    if [ "$PROJECT" = "unbbayes" ]; then
-      echo "refusing: --allow-untagged is never allowed for the public project unbbayes." >&2
-      exit 1
-    fi ;;
+    echo "refusing: HEAD is not a web-v* release tag. Check out the release's tag (git checkout web-v1.0.0)." >&2
+    exit 1 ;;
 esac
+draft="$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft 2>/dev/null || echo missing)"
+if [ "$draft" != "false" ]; then
+  echo "refusing: $RELEASE_TAG has no published GitHub release (state: $draft). Publish it first." >&2
+  exit 1
+fi
+echo "deploying release $RELEASE_TAG ($(git rev-parse --short HEAD)) to project $PROJECT"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 
