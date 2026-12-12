@@ -9,8 +9,8 @@ import import_sf  # noqa: E402
 
 class StripEmailsTest(unittest.TestCase):
     def test_signature_email_is_removed(self):
-        self.assertEqual(import_sf.strip_emails("Robert (robert_dodier@yahoo.com)"),
-                         "Robert ([email removed])")
+        self.assertEqual(import_sf.strip_emails("Jane (jane.doe@example.com)"),
+                         "Jane ([email removed])")
 
     def test_mailto_and_subdomains(self):
         self.assertEqual(import_sf.strip_emails("mail mailto:A.B+x@mail.cs.example.org now"),
@@ -21,8 +21,8 @@ class StripEmailsTest(unittest.TestCase):
         self.assertEqual(import_sf.strip_emails(text), text)
 
     def test_render_text_strips_emails(self):
-        out = import_sf.render_text("Thanks!\n\nRobert (robert_dodier@yahoo.com)", import_sf.Ctx())
-        self.assertNotIn("@yahoo.com", out)
+        out = import_sf.render_text("Thanks!\n\nJane (jane.doe@example.com)", import_sf.Ctx())
+        self.assertNotIn("@example.com", out)
         self.assertIn("email removed", out)  # brackets come out escaped
 
 
