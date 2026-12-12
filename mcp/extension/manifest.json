@@ -71,7 +71,7 @@
     { "name": "batch", "description": "Run several actions as one step that undo reverts at once." }
   ],
   "keywords": ["bayesian networks", "probabilistic reasoning", "inference", "influence diagrams", "causality"],
-  "license": "LGPL-3.0",
+  "license": "LGPL-3.0-or-later",
   "compatibility": {
     "platforms": ["darwin", "win32", "linux"]
   },

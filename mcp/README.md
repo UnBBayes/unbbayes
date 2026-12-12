@@ -151,4 +151,4 @@ small Python client on 2026-12-04).
 
 ## Licence
 
-LGPL-3.0, like UnBBayes.
+LGPL-3.0-or-later, like UnBBayes.
