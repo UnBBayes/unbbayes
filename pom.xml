@@ -668,9 +668,9 @@
 				available plug-ins and the functions they provide (via extension
 				points and extensions). http://jpf.sourceforge.net/index.html
 			-->
-			<groupId>net.sf.jpf</groupId>
+			<groupId>org.unbbayes.thirdparty</groupId>
 			<artifactId>jpf</artifactId>
-			<version>1.5-SNAPSHOT</version>
+			<version>1.5.0-unbbayes.1</version>
 			
 			
 		</dependency>
