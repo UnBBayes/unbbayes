@@ -253,6 +253,8 @@ nav:
           - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
+      - Evaluation notes:
+          - "Language models recall Asia": research/evaluation/llm-memorization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
