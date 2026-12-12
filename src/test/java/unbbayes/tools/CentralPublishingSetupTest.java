@@ -1,0 +1,138 @@
+package unbbayes.tools;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.junit.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+/**
+ * Guards the Maven Central publication setup of issue #1476 (docs/design/maven-central.md): the {@code release}
+ * profile of the root pom has every piece Central needs and the released-dependencies check of
+ * docs/design/versioning.md section 8, and the two workflows keep the secret and no-upload promises.
+ * Building and signing a real bundle is the job of the dry-run workflow; these tests catch an edit that
+ * removes a piece, or that gives the dry run a secret, before CI gets there.
+ */
+public class CentralPublishingSetupTest {
+
+	private static File root() throws Exception {
+		return new File(System.getProperty("basedir", ".")).getCanonicalFile();
+	}
+
+	private static String read(String path) throws Exception {
+		return new String(Files.readAllBytes(new File(root(), path).toPath()), StandardCharsets.UTF_8);
+	}
+
+	/** The {@code release} profile of pom.xml, parsed. */
+	private static Element releaseProfile() throws Exception {
+		Document pom = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(root(), "pom.xml"));
+		NodeList profiles = pom.getElementsByTagName("profile");
+		for (int i = 0; i < profiles.getLength(); i++) {
+			Element profile = (Element) profiles.item(i);
+			if ("release".equals(text(profile, "id"))) {
+				return profile;
+			}
+		}
+		return null;
+	}
+
+	/** Text of the first descendant with the given name, or null. */
+	private static String text(Element parent, String name) {
+		NodeList found = parent.getElementsByTagName(name);
+		return found.getLength() == 0 ? null : found.item(0).getTextContent().trim();
+	}
+
+	/** The plug-in artifact ids the profile declares. */
+	private static Set<String> pluginIds(Element profile) {
+		Set<String> ids = new HashSet<String>();
+		NodeList plugins = profile.getElementsByTagName("plugin");
+		for (int i = 0; i < plugins.getLength(); i++) {
+			ids.add(text((Element) plugins.item(i), "artifactId"));
+		}
+		return ids;
+	}
+
+	/** The profile has the check, sources, javadoc, signing and the Central plug-in, all with fixed versions. */
+	@Test
+	public void releaseProfileHasEveryPieceCentralNeeds() throws Exception {
+		Element profile = releaseProfile();
+		assertNotNull("pom.xml has no profile with id release", profile);
+		Set<String> ids = pluginIds(profile);
+		for (String needed : new String[] { "maven-enforcer-plugin", "maven-source-plugin", "maven-javadoc-plugin",
+				"maven-gpg-plugin", "central-publishing-maven-plugin" }) {
+			assertTrue("release profile lacks " + needed, ids.contains(needed));
+		}
+		NodeList plugins = profile.getElementsByTagName("plugin");
+		for (int i = 0; i < plugins.getLength(); i++) {
+			String version = text((Element) plugins.item(i), "version");
+			assertNotNull("plug-in without a version: " + text((Element) plugins.item(i), "artifactId"), version);
+			assertFalse("a release build must not float on " + version, version.matches("(?i).*(SNAPSHOT|LATEST|RELEASE).*"));
+		}
+	}
+
+	/** Section 8: a final release refuses SNAPSHOT versions and dependencies, also for the project's own version. */
+	@Test
+	public void releaseProfileEnforcesReleasedDependenciesOnly() throws Exception {
+		Element profile = releaseProfile();
+		assertNotNull(profile.getElementsByTagName("requireReleaseVersion").item(0));
+		Element deps = (Element) profile.getElementsByTagName("requireReleaseDeps").item(0);
+		assertNotNull("requireReleaseDeps missing", deps);
+		assertEquals("the check must not wait for the release phase", "false", text(deps, "onlyWhenRelease"));
+		// a release candidate declares its snapshots with a property, off by default
+		assertEquals("false", text((Element) profile.getElementsByTagName("properties").item(0), "release.allowSnapshots"));
+		assertEquals("${release.allowSnapshots}", text(profile, "skip"));
+	}
+
+	/** The upload waits in the Portal for a human to publish, and signing needs no keyring. */
+	@Test
+	public void uploadIsNotPublishedAutomaticallyAndSigningNeedsNoKeyring() throws Exception {
+		Element profile = releaseProfile();
+		assertEquals("false", text(profile, "autoPublish"));
+		assertEquals("bc", text(profile, "signer"));
+		assertEquals("central", text(profile, "publishingServerId"));
+	}
+
+	/** The publish workflow reads only the four environment secrets and runs in the guarded environment. */
+	@Test
+	public void publishWorkflowUsesOnlyTheFourSecretsInTheGuardedEnvironment() throws Exception {
+		String yml = read(".github/workflows/maven-central.yml");
+		Set<String> secrets = new HashSet<String>();
+		Matcher m = Pattern.compile("secrets\\.([A-Z_]+)").matcher(yml);
+		while (m.find()) {
+			secrets.add(m.group(1));
+		}
+		Set<String> allowed = new HashSet<String>();
+		allowed.add("CENTRAL_TOKEN_USER");
+		allowed.add("CENTRAL_TOKEN_PASSWORD");
+		allowed.add("MAVEN_GPG_PRIVATE_KEY");
+		allowed.add("MAVEN_GPG_PASSPHRASE");
+		assertEquals(allowed, secrets);
+		assertTrue("the publish job must run in the maven-central environment", yml.contains("environment: maven-central"));
+		assertFalse("secrets: inherit would hand over every secret", yml.contains("secrets: inherit"));
+	}
+
+	/** The dry run has no secret, no environment, and never uploads. */
+	@Test
+	public void dryRunHasNoSecretsNoEnvironmentAndNeverUploads() throws Exception {
+		String yml = read(".github/workflows/maven-central-dry-run.yml");
+		assertFalse("the dry run must not read a secret", yml.contains("secrets."));
+		assertFalse("the dry run must not enter the maven-central environment", yml.contains("environment:"));
+		String script = read("tools/release/central/dry-run.sh");
+		assertTrue("the dry run must skip the upload", script.contains("-DskipUpload=true"));
+		assertTrue("the dry run must clear any Central credential", script.contains("unset CENTRAL_TOKEN_USER CENTRAL_TOKEN_PASSWORD"));
+	}
+}
