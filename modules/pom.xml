@@ -17,7 +17,7 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.modules</artifactId>
 	<version>4.49.0-SNAPSHOT</version>
 	<packaging>pom</packaging>
@@ -74,4 +74,24 @@
 		<module>unbbayes.prs.medg</module>
 		<module>unbbayes.prs.mebn.softprwol</module>
 	</modules>
+	<url>https://unbbayes.github.io/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 </project>

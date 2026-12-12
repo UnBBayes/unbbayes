@@ -66,8 +66,8 @@
 				<exclude>xalan:*</exclude>
 				<exclude>net.sf.jpf:*</exclude>
 				
-				<exclude>edu.gmu.c4i:*</exclude>
-				<exclude>br.unb.cic:*</exclude>
+				<exclude>org.unbbayes:*</exclude>
+				<exclude>org.unbbayes:*</exclude>
 				
 				<exclude>*:arpack_combined_all:*</exclude>
 				<exclude>*:bsh:*</exclude>

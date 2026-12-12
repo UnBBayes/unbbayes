@@ -41,6 +41,7 @@ Number	Request ID	Summary
 86	1404		The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open; a test fails when a tutorial opens a network the zip lacks.
 87	1224		After setAsPermanentEvidence(..., true) deleted a node, the next propagate() started from the tables of before the evidence and gave wrong posteriors; the clique and separator tables are now refreshed in that case too.
 88	1402		Help > About showed the same Build ID (20211106-01) for every build; it is now stamped at build time with the UTC build time and the git commit (unknown when the build did not pass one).
+89	1474		The Maven groupId is now org.unbbayes in every POM (it was br.unb.cic, and edu.gmu.* in some plug-ins), with the project description, url, licence, developers and scm Maven Central requires; change the groupId in a project that depends on UnBBayes.
 
 
 UNBBAYES VERSION 4.38.64

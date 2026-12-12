@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project>
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.metaphor</artifactId>
 	<name>Medical Metaphor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
 	<version>1.2.3-SNAPSHOT</version>
-	<url>http://unbbayes.sourceforge.net
-	</url>
+	<url>https://unbbayes.github.io/unbbayes/</url>
 	<licenses>
 		<license>
 			<name> GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -236,14 +235,14 @@
 			<!-- This is a plugin project for UnBBayes. Since it uses classes from the core, 
 			     UnBBayes is indeed a dependency -->
 			<dependency>
-				<groupId>br.unb.cic</groupId>
+				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
 				<version>4.49.0-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- TutorialPage, to check the medical metaphor's numbers in docs/tutorials/metaphor.md (#505, #443) -->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
@@ -320,4 +319,5 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
+	<description>Medical Metaphor, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

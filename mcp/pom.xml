@@ -11,7 +11,7 @@
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes-mcp</artifactId>
 	<version>0.2.0-SNAPSHOT</version>
 	<name>UnBBayes MCP server (prototype)</name>
@@ -43,7 +43,7 @@
 	<dependencies>
 		<!-- the core (and, through it, org.json, which this module uses for JSON-RPC) -->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>${unbbayes.version}</version>
 		</dependency>
@@ -132,4 +132,18 @@
 			</plugin>
 		</plugins>
 	</build>
+	<url>https://unbbayes.github.io/unbbayes/</url>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 </project>
