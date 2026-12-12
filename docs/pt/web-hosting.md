@@ -14,7 +14,7 @@ Em resumo:
 3. Ative Cloud Run, Artifact Registry, Secret Manager e Cloud Build e crie o repositório `unbbayes`.
 4. Guarde a senha do banco no Secret Manager (`unbbayes-db-password`), digitando-a no terminal.
 5. Só se publicam **versões**: faça checkout da tag `web-v…` de uma versão já publicada no GitHub
-   (o script se recusa a rodar em qualquer outro commit e não tem como forçar), instale o `gh` e entre
+   (o script se recusa a rodar em qualquer outro commit e não tem como forçar) em um **checkout limpo** (sem arquivos modificados nem novos: o Cloud Build envia a árvore de trabalho), instale o `gh` e entre
    com `gh auth login`. Na raiz do repositório, rode `deploy/cloudrun/deploy.sh` com `PROJECT`, `DATABASE_URL` e
    `DATABASE_USER`. Depois confira com `SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh URL`.
 

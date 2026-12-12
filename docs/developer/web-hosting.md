@@ -86,7 +86,8 @@ workflow made the draft, Rommel published it).
     gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format export
     ```
 
-2. **Deploy from the tag.** From a clean checkout of the repository, with the Neon URL and user (the same as the
+2. **Deploy from the tag.** From a **clean checkout** of the repository (the script refuses if `git status` shows
+   modified or untracked files, because Cloud Build uploads the working tree), with the Neon URL and user (the same as the
    running revision's; `describe` above shows them):
 
     ```bash

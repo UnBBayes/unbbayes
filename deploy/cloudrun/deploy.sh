@@ -27,6 +27,13 @@ if [ "$draft" != "false" ]; then
   echo "refusing: $RELEASE_TAG has no published GitHub release (state: $draft). Publish it first." >&2
   exit 1
 fi
+# gcloud builds submit uploads the working tree, so a modified or untracked file would be built into an
+# image labelled as the release: the checkout must be clean.
+if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+  echo "refusing: the working tree is not clean (modified or untracked files). Use a fresh checkout of $RELEASE_TAG." >&2
+  git status --short >&2
+  exit 1
+fi
 echo "deploying release $RELEASE_TAG ($(git rev-parse --short HEAD)) to project $PROJECT"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
