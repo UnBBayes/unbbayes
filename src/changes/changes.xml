@@ -8,7 +8,7 @@
 	</properties>
 	<body>
 	
-		<release version="4.46.66" date="unreleased" description="The UnBBayes Assistant (alpha), and bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.48.85" date="unreleased" description="Bug fixes after 4.38.64 (XXE, atomic save, junction tree, soft evidence), plug-in resource bundles and the new brand mark. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add" issue="444">
 				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)
 			</action>
@@ -92,6 +92,15 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="554">
 				A plug-in can name a resource bundle for the name and description of the probability-function panels it adds (the optional parameter resourceBundle of the ProbabilityFunctionPanel extension point), so their tab names follow the user's language. (554)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1271">
+				The window, Dock, About dialog and launcher icons show the new UnBBayes brand mark, the same as the website's, rendered from one SVG at every size. (1271)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1035">
+				Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact. (1035)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1289">
+				Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list. (1289)
 			</action>
 		</release>
 

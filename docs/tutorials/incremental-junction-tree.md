@@ -37,8 +37,9 @@ network window (step 2).
 
 ## 1. Open a large network
 
-Choose **File > Open...** and open `examples/bn/net/Pathfinder.net` from your UnBBayes folder
-([`examples/bn/net/Pathfinder.net`](../../examples/bn/net/Pathfinder.net) in the source code). *Pathfinder* is
+The release zip does not include the example. Download `Pathfinder.net` from GitHub
+([raw file](https://raw.githubusercontent.com/UnBBayes/unbbayes/v4.48.85/examples/bn/net/Pathfinder.net), or the [file's page](https://github.com/UnBBayes/unbbayes/blob/v4.48.85/examples/bn/net/Pathfinder.net)
+and its Download button), then choose **File > Open...** and open it from where you saved it. *Pathfinder* is
 an expert system for diseases of the lymph nodes: the node `Fault` is the diagnosis, with more than 70
 possible diseases, and most of the other 134 nodes are things a pathologist sees under the microscope.
 
