@@ -37,3 +37,4 @@ felix-cache/
 /modules/unbbayes.prs.medg/*examples/**/catalog-v001.xml
 # - tempSSID.net: the SSID the MEDG generator saves in debug mode (#681)
 tempSSID.net
+.pinned/
