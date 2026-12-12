@@ -1,6 +1,7 @@
 # Web login: Google and GitHub sign-in, guests with limits, sharing
 
-**Status:** In review (ADR) · **Issue:** #1346 · **Updated:** 2026-12-12
+**Status:** In review (ADR) · **Issue:** #1346 · **Updated:** 2026-12-12 (revision 2, after the Web
+reviewer's technical pass)
 
 Rommel's decision (relayed by the Chief of Staff): *"let's prioritize login then for the web so we do
 this properly. OK to still use as guest, but with limitations. Full feature set with login only and we
@@ -10,34 +11,34 @@ Google) with owner, editor and viewer roles; no passwords to store", `web-platfo
 ## Problem
 
 - The public instance (web.unbbayes.org) has no accounts. A network is as private as its id.
-  - Until #1342 deploys, the list endpoint hands every id out.
-  - Deleting needs an owner token that lives only in the browser that created the network (#1283).
+  - Deleting needs an owner token that lives only in the browser that created it (#1283).
+  - #1342 stops the list from handing ids out, but anyone with an id can still read and edit.
 - Without accounts, three things can't be done properly:
   - networks kept beyond one browser;
   - sharing with roles;
   - API tokens for the Python client (REST v1, #1329).
-- Rommel wants a guest mode that still works, with limits, and everything else behind a sign-in with
-  an account people already have.
+- Rommel wants a guest mode that still works, with limits, and everything else behind sign-in with an
+  account people already have.
 
 ## Goals and non-goals
 
 **Goals:**
-- Sign in with **Google and GitHub**, designed so another provider (for example Microsoft or ORCID) is
-  configuration, not code.
-- **No passwords** stored, ever.
-- **Guests** keep working, under precise, testable limits. **Signed-in users** get the full feature
-  set.
-- **Ownership and sharing:** owner, editor and viewer roles, plus share links.
-- **Minimal personal data**, with retention, account deletion and a data notice (decisions 15/16).
+- Sign in with **Google and GitHub**, designed so another provider is configuration, not code.
+- **No passwords**, and **no e-mail addresses**, stored.
+- **Guests** keep working under stated limits. These are soft where the server can't identify a
+  browser, and the record says which.
+- **Signed-in users** get the full feature set.
+- **Ownership and sharing:** owner, editor and viewer roles, share links, and a member list the owner
+  controls.
+- **Today's networks and shared links keep working** through a long, announced grace period.
 - **Self-hosted, jar and Docker** keep today's behaviour by default: login is off.
 - **API tokens** for the Python client and scripts.
 
 **Non-goals:**
-- Organisations and teams.
-- SSO for institutions (SAML).
-- Multi-factor auth of our own: providers do MFA.
-- Billing.
-- Live presence and per-author undo (web 2.0 collaboration builds on this record).
+- Organisations, institutional SSO (SAML) and billing.
+- Our own MFA: the providers do MFA.
+- Live presence and per-author undo (web 2.0).
+- Running more than one server instance (§2 says where that matters).
 - Implementation, which comes after the Dec 14 budget reset.
 
 ## Decision summary
@@ -46,28 +47,34 @@ Google) with owner, editor and viewer roles; no passwords to store", `web-platfo
 |---|---|
 | Library vs hosted identity | **Spring Security OAuth2 Client** in the web server; no hosted identity service |
 | Providers | Google (OIDC), GitHub (OAuth 2.0 plus its user API); more through configuration |
-| Session | **Server-side session**, stored in Postgres (Spring Session JDBC); `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Lax` |
-| CSRF | Spring Security's CSRF token on every cookie-authenticated state change; bearer-token requests are exempt |
-| WebSocket | the handshake is authenticated by the session cookie and an `Origin` allow-list; roles are checked on every op |
-| API | **personal access tokens** (`Authorization: Bearer ubb_pat_…`), stored hashed, scoped, expiring |
-| Account linking | only explicitly, while signed in; **never automatically by e-mail** |
+| OAuth hardening | fixed redirect URIs; **PKCE on** (confidential client too) where the provider supports it; `state` always; OIDC `nonce`; same-origin return path only; linking starts from a CSRF-protected POST |
+| Who is calling | one **`Caller`** resolved once per request or WebSocket handshake: `anonymous`, `guest`, `user`, `link` or `admin`; limits and the Authorizer take it |
+| Sessions | **server-side**, in Postgres (Spring Session JDBC); `__Host-` cookies, `HttpOnly`, `Secure`, `SameSite=Lax`; idle 14 days, absolute 90 days |
+| Guests | a **server-set `HttpOnly` guest cookie**; limits keyed by it plus the client address, **soft** |
+| WebSocket | cookie-authenticated handshake plus an `Origin` allow-list; **the server sets `author`**; per-op role checks; close codes 4401/4403 |
+| API | personal access tokens `ubb_pat_<id>_<secret>`, scoped, stored hashed; **bearer wins** over a cookie |
+| Today's networks | a **`legacy`** state: the id still grants access for a **90-day grace period** with a banner, claimable after sign-in. **Rommel to confirm** |
+| Gallery | **one meaning:** curated, immutable, versioned models (#1329 §2). #1342's "unedited example copies" is the interim list until that ships |
 | Self-hosted | `unbbayes.web.auth.mode=off` by default: today's behaviour |
-| Secrets | OAuth client secrets in **Secret Manager**, put there by Rommel; read from the environment; never in the repo or handled by an agent |
+| Secrets | OAuth client secrets in **Secret Manager**, put there by Rommel; never in the repo or handled by an agent |
 
 ## Design
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|"/oauth2/authorization/{google,github}"| SS[Spring Security OAuth2 client]
-  SS -->|OIDC / OAuth 2.0| IdP[(Google · GitHub)]
+  B[Browser] -->|"POST /auth/login/{google,github}"| SS[Spring Security OAuth2 client]
+  SS -->|"OIDC / OAuth 2.0, PKCE, state"| IdP[(Google · GitHub)]
   SS --> U[UserService: find or create user + identity]
-  U --> DB[(Postgres: users, identities, sessions, members, share links, tokens)]
-  B -->|session cookie + CSRF| API[REST v1]
-  B -->|cookie + Origin check| WS[WebSocket ops]
-  Py[Python client] -->|Bearer ubb_pat_...| API
-  API --> AZ[Authorizer: role on network]
+  U --> DB[(Postgres)]
+  B -->|session or guest cookie + CSRF| F[CallerFilter → Caller]
+  B -->|cookie + Origin| HS[WS handshake → Caller]
+  Py[Python client] -->|Bearer ubb_pat_...| F
+  F --> API[REST v1]
+  HS --> WS[WebSocket ops]
+  API --> AZ["Authorizer(Caller, network)"]
   WS --> AZ
-  AZ --> NS[NetworkService]
+  AZ --> NS["NetworkService(Caller, ...)"]
+  NS --> LP["LimitsPolicy(Caller)"]
 ```
 
 ### 1. Providers and library
@@ -76,268 +83,376 @@ flowchart LR
 
 | | Spring Security OAuth2 Client (in the server) | Hosted identity (Auth0, Clerk, Firebase Auth / Google Identity Platform) | Self-hosted IdP (Keycloak) |
 |---|---|---|---|
-| Cost | free | free tiers with caps; costs grow with monthly active users (unverified for 2026 prices) | free, but it's another service to run |
-| Data processors | Google or GitHub only, and only at sign-in | plus the vendor, which holds the user list | none extra |
-| Fit with the stack | Spring Boot already; a standard starter (`spring-boot-starter-oauth2-client`, `spring-boot-starter-security`) | an SDK in the client plus JWT checks in the server | a separate container: too heavy for one Cloud Run instance on the free tier |
-| Self-hosted users | they register their own OAuth app, or leave login off | they'd need their own vendor account | they'd run Keycloak |
-| Account linking, MFA | we write the linking (small); providers do MFA | built in | built in |
-| Lock-in | none | high: the user ids are the vendor's | low |
+| Cost | free | free tiers with caps; costs grow with monthly active users (unverified for 2026 prices) | free, but another service to run |
+| Data processors | Google or GitHub, at sign-in only | plus the vendor, which holds the user list | none extra |
+| Fit | Spring Boot already (`spring-boot-starter-oauth2-client`, `-security`) | a client SDK plus JWT checks | a separate container: too heavy for one free-tier Cloud Run instance |
+| Self-hosters | they register their own OAuth app, or leave login off | they'd need a vendor account | they'd run Keycloak |
+| Lock-in | none | high | low |
 
-**Decision: Spring Security OAuth2 Client.**
-- It keeps the user list in our Postgres, with no extra data processor to name in the notice.
-- It costs nothing, and self-hosters can use it.
-- The parts a hosted service would add (MFA, account linking) are either done by Google and GitHub
-  already or small.
+**Decision: Spring Security OAuth2 Client.** **Revisit if** we need SAML or more than about 5
+providers.
 
-**Revisit if** we need institutional SSO (SAML) or more than about 5 providers.
+**OAuth flow, written down because this is where the usual mistakes are made**
+- **Fixed redirect URIs.** `unbbayes.web.auth.base-url` (for example `https://web.unbbayes.org`) and
+  each registration's `redirect-uri` are set in configuration. They're **never derived from the
+  request**. Behind Cloud Run, `server.forward-headers-strategy=framework` is set for scheme and host,
+  but the redirect doesn't depend on it, so a forged `Host` header can't steer the callback.
+- **`state`** on every request (Spring's default), checked on the callback.
+- **Google:** OIDC `nonce` (default) and **PKCE enabled explicitly**, with
+  `OAuth2AuthorizationRequestCustomizers.withPkce()` on the request resolver. Spring turns PKCE on by
+  default only for public clients.
+- **GitHub:** `state` at minimum. Use PKCE too if GitHub supports it for OAuth apps (unverified: check
+  in the implementation issue, #1347).
+- **Starting sign-in:** `POST /auth/login/{provider}` with the CSRF token. That blocks login CSRF
+  (signing a victim into the attacker's account).
+- **Return path:** the page to come back to is stored in the session *before* the redirect. Only a
+  same-origin relative path (`^/[A-Za-z0-9/_-]*$`, no `//`, no scheme) is accepted. It never comes from
+  the callback's query.
+- **Account linking** (adding a second provider) is a state change:
+  - it starts from `POST /account/link/{provider}` with the CSRF token;
+  - the session records `(linking user id, a random nonce)`;
+  - the callback is accepted only in **that same session**, for **that user**, with that nonce;
+  - otherwise it aborts, and nothing is linked.
 
-**Provider details**
-- **Google:** OIDC (`openid email profile`). We take `sub`, `email` (only if `email_verified`) and
-  `name`.
-- **GitHub:** OAuth 2.0 (not OIDC for user sign-in). Scope `read:user user:email`, then
-  `GET /user` and `GET /user/emails` (the primary, verified address). We take the numeric `id` as the
-  subject; the `login` can change, so it isn't used as an id.
-- **More providers:** each is a `spring.security.oauth2.client.registration.<name>` block plus a small
-  mapping from the provider's claims to (subject, email, name). There is no code path per provider
-  beyond that mapping.
-- **Provider tokens** (access and refresh) are **not stored**. They're used once during the callback
-  and discarded.
-- **Secrets:**
-  - the client IDs and secrets come from environment variables (`UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID`,
-    `…_SECRET`, and the same for GitHub);
-  - on Cloud Run they're mounted from **Secret Manager by Rommel**;
-  - no agent creates, reads or rotates them;
-  - the redirect URIs are `https://web.unbbayes.org/login/oauth2/code/{google,github}`.
+  This stops an attacker attaching their Google account to a victim's account.
+- **Identity:**
+  - **Google:** `sub`. The `name` is taken as a display name the user can edit.
+  - **GitHub:** the numeric `id` (the `login` can change), plus the `name` or `login` as the display
+    name.
+  - **No e-mail is requested or stored** (scopes `openid profile` for Google; `read:user` for GitHub).
+    There's no password to recover and no mail sender, so an e-mail would be personal data without a
+    use.
+- **Provider tokens** are used once during the callback and discarded.
+- **Secrets** come from the environment (`UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID`, `…_SECRET`, and the
+  same for GitHub). On Cloud Run they're mounted **from Secret Manager by Rommel**, and no agent
+  creates, reads or rotates them.
 
-### 2. Sessions, CSRF and WebSockets
+### 2. Callers, sessions, CSRF and the WebSocket
 
-- **Server-side sessions** (Spring Session JDBC on Neon), not JWTs in the browser.
-  - A session can be revoked on the server (sign out, account deletion).
-  - It survives a Cloud Run restart.
-  - Nothing sensitive lives in browser storage.
-- **Cookie:** `__Host-ubb_session`, with `Secure`, `HttpOnly`, `SameSite=Lax` and `Path=/`.
-  - Idle timeout 14 days; absolute lifetime 90 days.
-  - The session id rotates at sign-in (fixation protection).
-- **CSRF:** Spring Security's `CookieCsrfTokenRepository` (readable `XSRF-TOKEN` cookie, echoed in an
-  `X-XSRF-TOKEN` header by the client) on every cookie-authenticated `POST`/`PATCH`/`DELETE`.
-  Requests that carry `Authorization: Bearer` and no session cookie are exempt: they can't be forged
-  cross-site.
-- **WebSocket** (`/ws/networks/*`):
-  - the upgrade request is authenticated by the session cookie;
-  - the `Origin` must be in `unbbayes.web.allowed-origins` (it's already set on the registration in
-    `EditingConfig`), which blocks cross-site WebSocket hijacking;
-  - the principal is attached to the WebSocket session, and **every op** is authorised against the
-    caller's role on that network;
-  - a revoked role or a signed-out session closes the socket with code 4401 or 4403.
-  - **No tokens in WebSocket URLs.** Bearer-token clients use REST, not the WebSocket.
-- **MCP over HTTP (`/mcp`)** keeps its admin bearer token. Personal tokens with an `mcp` scope come
-  later (rollout item 6).
+**`Caller`: one seam for identity and limits.** Today `NetworkService` takes a client address string
+and one global `Limits`. A `Caller` record is resolved **once** per HTTP request (`CallerFilter`) or
+per WebSocket handshake (a `HandshakeInterceptor`), and passed to `NetworkService`, the `Authorizer`
+and a new `LimitsPolicy`:
 
-### 3. Data model (Flyway V3+)
-
-```sql
-users        (id uuid pk, display_name text, email text null, created_at, last_seen_at, deleted_at null)
-identities   (provider text, subject text, user_id uuid fk, email_verified bool, created_at,
-              primary key (provider, subject))
-network      + owner_user_id uuid null fk users, + visibility text   -- 'guest' | 'private' | 'gallery'
-network_members (network_id fk, user_id fk, role text check (role in ('viewer','editor')), added_by, added_at,
-                 primary key (network_id, user_id))
-share_links  (id uuid pk, network_id fk, token_hash bytea unique, role text check (role in ('viewer','editor')),
-              created_by fk users, created_at, expires_at null, revoked_at null)
-api_tokens   (id uuid pk, user_id fk, name text, token_hash bytea unique, scopes text[], created_at,
-              last_used_at, expires_at, revoked_at null)
-spring_session, spring_session_attributes   -- Spring Session's own schema
+```java
+record Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes) {
+  enum Kind { ANONYMOUS, GUEST, USER, LINK, ADMIN }
+}
 ```
 
-- **The owner** is `network.owner_user_id`; members add viewer or editor. A **share link**
-  (`/n/{id}?s=<token>`, 256-bit random, stored as a SHA-256 hash) grants its role to anyone who opens
-  it. Opening it while signed in adds the user as a member, so access survives the link being revoked.
-- **Visibility:**
-  - `guest`: no owner;
-  - `private`: owner, members and link holders only;
-  - `gallery`: public, read-only, copy to edit.
+- `LimitsPolicy.limitsFor(caller)` returns the guest or signed-in values from §4.
+- REST, the WebSocket and MCP all enter `NetworkService` with a `Caller`, so one set of checks
+  applies everywhere.
+- With `auth.mode=off`, every caller is `ANONYMOUS` with today's limits.
 
-  Every network that isn't in the gallery is **private by default**: **knowing its id no longer grants
-  access** once login is on (§5).
-- **Account linking:** a signed-in user can add a second provider from the account page. Sign-in with a
-  new identity **never** attaches to an existing account because the e-mail matches. That attack
-  (claiming someone's account through an unverified address at a weaker provider) is the classic
-  takeover.
-- **Today's anonymous networks:**
-  - when login turns on, they all become `guest` networks;
-  - a signed-in user can **claim** a guest network by presenting its **owner token** (#1283), which
-    the creating browser already holds;
-  - the client offers "Keep the networks you made on this browser" right after the first sign-in;
-  - networks that aren't claimed follow guest retention (§4) from the day login ships, which the data
-    notice announces at least 14 days ahead.
+**Sessions and cookies**
+- **The user session:** Spring Session JDBC on Neon. Cookie `__Host-ubb_session`, with `Secure`,
+  `HttpOnly`, `SameSite=Lax` and `Path=/`.
+  - The id rotates at sign-in.
+  - Idle timeout is 14 days. The **absolute lifetime of 90 days** is checked by our filter against a
+    `createdAt` session attribute, since Spring Session has no absolute limit.
+  - Last-access writes happen at most once a minute.
+- **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** on the first
+  request that needs it, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random value. The server
+  stores only its SHA-256 as the guest principal. Owner tokens it issues are recorded against that
+  principal, so the browser never needs script-readable tokens.
+- **CSRF:** `CookieCsrfTokenRepository` (an `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`) on every
+  cookie-authenticated state change. **If a request carries `Authorization: Bearer`, the bearer token
+  wins and every cookie is ignored.** Only that makes the CSRF exemption for bearer requests safe.
+
+**WebSocket** (`/ws/networks/*`)
+- **The handshake:**
+  - it is authenticated by the session, guest or link-grant cookie;
+  - the `Origin` must be in `unbbayes.web.allowed-origins` (already set in `EditingConfig`);
+  - **no tokens in URLs.**
+  - The server **accepts the upgrade, then closes** with **4401** (not signed in, or a guest without
+    access) or **4403** (signed in without the role). A failed upgrade gives the browser no status, so
+    it couldn't tell "not allowed" from "network down".
+- **`author` is set by the server, never by the client:**
+  - with login on, `EditingHandler` ignores the `?author=` parameter, and the author is
+    `user:<uuid>`, `guest:<first 16 hex of the guest principal>`, `link:<grant id>` or `admin`;
+  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the name `admin` are reserved**: with login
+    off, a client-supplied author using them is rejected (`invalid_op`);
+  - the idempotent replay key `(network, author, clientOpId)` can't then be forged across principals.
+- **Every op** is authorised against the caller's current role (§5).
+  - **Revocation** (sign-out, a removed member, a revoked link or token) closes affected sockets
+    through an **in-process registry** of open sockets by principal and network.
+  - Roles are cached per socket and invalidated by the same registry when they change.
+  - **This is correct only with one server instance**, which is the deployment today (`maxScale 1`,
+    #1270). More than one instance needs a shared invalidation channel: that's web 2.0's to design.
+- **Default security headers:** Spring Security adds `Cache-Control: no-store` and
+  `X-Frame-Options: DENY`. They're configured so that the static assets, gallery and #1329 §5's
+  `ETag`/`Cache-Control` responses are unchanged. Rollout item 1's test checks that.
+
+**MCP over HTTP (`/mcp`)**
+- The admin bearer token stays an **operator credential**. It **bypasses the Authorizer**, is **not a
+  user** (author `admin`, no ownership), and is meant for the server's operator only.
+- Personal tokens with an `mcp` scope, which act as the user, come later (rollout item 6).
+
+### 3. Data model (Flyway: next free numbers; V1 and V2 are on main today)
+
+```sql
+users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_at null)
+identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
+guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
+network      + owner_user_id uuid null, + owner_guest bytea null,
+             + state text check (state in ('legacy','guest','private'))
+network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
+                 primary key (network_id, user_id))
+share_links  (id uuid pk, network_id, token_hash bytea unique, role check (role in ('viewer','editor')),
+              created_by, created_at, expires_at null, revoked_at null)
+link_grants  (id uuid pk, share_link_id fk, holder_hash bytea, created_at)  -- anonymous holders
+api_tokens   (id text pk, user_id, name, secret_hash bytea, scopes text[], created_at,
+              last_used_at, expires_at, revoked_at null)
+gallery_models (id text, version int, file bytea, provenance jsonb, published_at, primary key (id, version))
+spring_session, spring_session_attributes
+```
+
+**Network states**
+- **`legacy`:** every network that exists when login is turned on. The id grants read and edit, as
+  today. Each one carries a banner, and it can be claimed (below). **Rommel to confirm** the grace
+  period; the proposal is **90 days**.
+  - At the end of the grace period, an unclaimed legacy network becomes `guest` (§4's retention then
+    applies), after a final 14-day banner.
+  - The data notice states the dates.
+  - There's no e-mail channel, so the banner and the notice are the channel.
+- **`guest`:** made by a guest. Readable and editable by its guest principal only (guests can't share).
+- **`private`:** owned by a user. Readable by the owner, members and link holders; editable by the
+  owner and editors.
+
+**Gallery models aren't networks.** They're immutable rows in `gallery_models`, served as
+`/gallery/{id}@{version}` (#1329 §2). "Open a copy" creates a guest or private network.
+- Until the curated gallery ships (web-1.3.0, by the PM's re-plan), the list setting
+  `unbbayes.web.list-networks=gallery` (#1342) shows unedited example copies as its stand-in.
+- When `gallery_models` exists, that same setting lists `gallery_models` instead.
+- One word, one meaning.
+
+**Claiming** (legacy and guest to private)
+- After sign-in, the client offers "Keep the networks you made here". The server knows which ones from
+  the guest cookie's principal, and from owner tokens the browser still holds from before (#1283),
+  sent once in a CSRF-protected POST.
+- A legacy network can also be claimed by anyone holding its owner token. Anyone with only its link
+  can't claim it: the link grants access, not ownership.
+- Networks made over REST, MCP or in another browser are claimable by presenting their owner token.
+  Those without a token stay `legacy` until the grace period ends, and any editor of a legacy network
+  can "Save a copy to my account".
+
+**Account linking** never attaches an identity because two e-mails match: there are no e-mails, and
+linking is explicit (§1).
 
 ### 4. Guests and signed-in users
 
-**Guest limits.** Each is a setting, so it can be tuned; these are the proposed starting values for
-the public instance. All of them are *in addition to* today's safety limits (#1263).
+**How guests are identified, honestly:** by the server-set guest cookie plus the client address. A
+guest who clears cookies, uses a private window or a second browser gets a new principal, and a NAT
+(a classroom) shares an address. **Per-guest limits are therefore soft:** they shape normal use and
+cap automated abuse together with the per-address limits (#1263). They don't stop a determined user.
+What signing in unlocks is enforced exactly, because it is keyed to the account.
 
-| | Guest | Signed in |
+| | Guest (soft, by guest cookie plus address) | Signed in (by account) |
 |---|---|---|
-| Browse and open gallery models | yes (read-only; "Open a copy" to edit) | yes |
-| Networks at a time | **3** per browser (owner-token holder) | **200** per user |
-| Network size | **50 nodes**, compile cap **10⁶ cells** | 500 nodes (the desktop's practical size), compile cap 10⁷ cells (today's) |
-| Kept for | **7 days after the last edit**, then soft-deleted; purged 7 days later (#1283's retention) | until the user deletes it or the account |
-| Import | `.net`, `.dne`, XMLBIF up to **256 KB** | up to 1 MB (today's `body-bytes`) |
+| Gallery | browse and open read-only; "Open a copy" to edit | same |
+| Networks at a time | **3** per guest principal | **200** per user |
+| Network size | **50 nodes**, compile cap **10⁶ cells** | 500 nodes, compile cap 10⁷ cells (today's) |
+| Kept for | **7 days after the last edit**, then soft-deleted; purged 7 days later | until deleted |
+| Import | up to **256 KB** | up to 1 MB (today's `body-bytes`) |
 | Export, print | yes | yes |
-| Sharing (links, members) | **no** | yes: viewer or editor links, members |
-| Who can open it | **only the creating browser** (owner token required, §5) | owner, members, link holders |
+| Sharing (links, members) | **no** | yes |
+| Access | the guest principal (cookie) only | owner, members, link holders |
 | Creation rate | **3 per minute** | 10 per minute (today's) |
 | Edit rate | **5 per second**, burst 20 | 20 per second, burst 50 (today's) |
-| REST API tokens, Python, MCP | **no** | yes (scoped personal tokens) |
-| Assistant / LLM features | **no** (provider keys and cost) | per the assistant's own rules |
+| REST API tokens, Python, MCP | **no** | yes (scoped tokens) |
+| Assistant / LLM | **no** | per the assistant's rules |
 
-When a guest hits a limit, the answer is **401 `login_required`** with a hint naming what sign-in
-unlocks. It is never a silent failure.
+**Errors**
+- **`401 login_required`** for limits that signing in lifts: the count, size, import size, sharing and
+  the API. It names what signing in unlocks, and it carries **no `WWW-Authenticate` header**: it's a
+  limit, not a challenge.
+- **`429 rate_limited`** with `Retry-After` for rates, the creation rate included, for guests and
+  users alike.
+- Every value is a setting (`unbbayes.web.limits.guest.*`), used only when `auth.mode=on`.
 
-**Signed-in users** get the full feature set:
-- networks kept until deleted;
-- sharing;
-- import and export;
-- API tokens;
-- the Python client and MCP;
-- the larger caps above.
+### 5. Authorization (one `Authorizer`, used by REST, WebSocket and MCP)
 
-### 5. Authorization rules (one `Authorizer`, used by REST, WebSocket and MCP)
-
-| Action | Guest network | Private network | Gallery |
+| Action | `legacy` | `guest` | `private` |
 |---|---|---|---|
-| read (open, query, export) | owner-token holder | owner, member, link holder | anyone |
-| edit (ops) | owner-token holder | owner, editor | nobody (copy first) |
-| rename, delete, restore | owner-token holder | owner | maintainers only (by deploy) |
-| share (links, members) | — | owner | — |
+| read (open, query, export) | anyone with the id | the guest principal | owner, member, link holder |
+| edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
+| rename, delete, restore | owner-token holder | the guest principal | owner |
+| share (links, members) | — (claim first) | — | owner |
+| claim | owner-token holder; the guest principal that made it | — | — |
 
-- **Owner tokens become a read requirement for guest networks** when login is on: header
-  `X-Owner-Token`, or a cookie set by the client.
-- **With login off (self-hosted default), nothing changes:** ids grant access as they do today.
-- **Errors:**
-  - `401 unauthenticated`, for no or expired credentials;
-  - `401 login_required`, for a guest limit;
-  - `403 forbidden_role`, when signed in without the role;
-  - **`404 unknown_network`** when the caller can't even read the network, so ids aren't confirmed.
+- A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
+- A signed-in caller without the needed role gets `403 forbidden_role`.
+- With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
 
-### 6. Privacy (decisions 15/16)
+**Share links**
+- **The token travels in the fragment:** `/n/{id}#s=<token>`. The fragment never reaches the server,
+  logs or `Referer`, and the page sets `Referrer-Policy: no-referrer`.
+- The client exchanges the token with `POST /api/v1/share-links/redeem` (CSRF-protected for cookie
+  callers):
+  - **For a signed-in caller,** this grants access for the session and shows a **"Join"** button.
+    Membership is created only by that click.
+  - **For an anonymous caller,** the server sets an `HttpOnly` **link-grant cookie**
+    (`__Host-ubb_grant`) naming the grant (`link_grants`). The WebSocket uses that cookie. Their ops
+    carry the author `link:<grant id>`.
+- **Revoking a link** ends every grant made from it immediately, and the registry closes their sockets.
+  It doesn't remove members who clicked "Join".
+- **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
+  revoke links one by one.
 
-- **Stored per user:**
-  - provider and subject;
-  - display name;
-  - e-mail, only if verified, used for nothing but account recovery and notices;
-  - created and last-seen times.
-- **Not stored:** avatars, provider tokens, IP addresses on the user record. Request logs keep the
-  client address for 30 days for abuse limits, the same as today.
-- **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and Google
-  and GitHub for sign-in.
+### 6. Personal access tokens
+
+- **Format:** `ubb_pat_<id>_<secret>`.
+  - `id` is 12 base32 characters, a non-secret indexed lookup key, which leak reports can quote.
+  - `secret` is 43 base64url characters (256 bits). It's stored as SHA-256; no slow hash is needed at
+    this entropy.
+  - The `ubb_pat_` prefix suits secret scanners.
+- **Creating and revoking** needs the **session plus CSRF**. A token can't create or list tokens. Each
+  token is shown once, expires within at most 1 year, and has a name.
+- **Scopes:**
+
+| Scope | Allows |
+|---|---|
+| `read` | `GET` endpoints, read-only actions, `POST /query`, export, list `mine`/`shared` |
+| `write` | implies `read`; create, import, edit actions, batch, rename, delete/restore of networks the user owns |
+| `mcp` | `/mcp` as the user (later, rollout item 6); doesn't cover REST |
+
+- **Credential precedence:** if `Authorization: Bearer` is present, it alone authenticates: cookies are
+  ignored, and CSRF doesn't apply. An invalid bearer gets `401 unauthenticated`. It never falls back
+  to the cookie.
+- **`last_used_at`** is written at most once an hour per token.
+- **Agents never handle users' tokens.**
+
+### 7. Privacy (decisions 15/16)
+
+- **Stored per user:** provider and subject (pseudonymous ids), a display name, and created and
+  last-seen times. **No e-mail, avatar or provider token.**
+- **Stored per guest:** the hash of the guest cookie, and created and last-seen times.
+- Request logs keep the client address for 30 days for abuse limits, the same as today.
+- **Who sees what:**
+  - display names are shown to collaborators on networks you edit, and to the owner of a network
+    whose link you redeem while signed in;
+  - authors in the op log are pseudonymous ids.
+- **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and
+  Google and GitHub for sign-in.
 - **Retention:**
-  - guest networks: 7 days after the last edit, then 7 days in soft delete;
-  - signed-in users' networks: until deleted;
+  - guest networks: 7 days after the last edit, plus 7 days in soft delete;
+  - legacy networks: the grace period, then guest retention;
+  - private networks: until deleted;
   - sessions: 90 days at most;
-  - API tokens: at most 1 year;
-  - deleted accounts: purged 7 days later.
-- **Account deletion** (self-service, on the account page):
+  - tokens: at most 1 year;
+  - deleted accounts: purged after 7 days.
+  - **Backups:** purged data survives in Neon's history and backups for that plan's retention window.
+    The notice states it (unverified length; Rommel's plan sets it).
+- **Account deletion** (self-service):
+  - it first offers a data export (JSON plus each network as `.net`);
+  - it offers to **transfer ownership** of each shared network to one of its editors. Networks that
+    aren't transferred are soft-deleted, and their members are told on their next open;
   - it signs out everywhere and revokes tokens and links;
-  - it soft-deletes the user's owned networks; networks others are members of go with them, and the
-    members are told on their next open;
-  - everything is purged after 7 days;
-  - a data export (JSON plus each network as `.net`) is offered before deletion.
-- **Data notice:** `/privacy`, linked from the sign-in dialog and the footer.
-  - It covers what we store, why, where, how long, and how to delete.
-  - It says that guest networks are visible to anyone holding their token, and that the gallery is
-    public.
-  - Rommel approves the text; LGPD and GDPR applicability is his call (unverified legal analysis, not
-    done here).
-- **No analytics on signed-in identities.** Site analytics (decision 1) stay cookieless and aggregate.
+  - after 7 days the user row is purged, and ops by that user show "deleted user": the pseudonymous id
+    stays in the log, and the display name is gone.
+- **Recovery:** there is none beyond the provider. The account page asks users to link a second
+  provider, and says why.
+- **The data notice** (`/privacy`) covers all of the above. Rommel approves the text (#1341). LGPD and
+  GDPR applicability is his call; no legal analysis is done here.
+- **No analytics on identities.** Site analytics stay cookieless and aggregate.
 
-### 7. Self-hosted, jar and Docker
+### 8. Self-hosted, jar and Docker
 
 - **`unbbayes.web.auth.mode`:**
-  - **`off`** (the default): today's behaviour exactly. No login UI, no guest limits beyond #1263,
-    ids grant access.
-  - **`on`:** needs at least one provider's client id and secret in the environment. Startup **fails
-    closed** if `on` has no provider configured.
+  - **`off`** (the default): today's behaviour exactly. All networks are effectively `legacy`, there
+    are no guest limits beyond #1263, and no login UI.
+  - **`on`:** startup **fails closed** without at least one provider configured, or with
+    `allowed-origins` empty on a non-local host.
 - `compose.yaml` and the jar docs keep `off`. `deploy/cloudrun/service.yaml` sets `on`, with secrets
   referenced from Secret Manager.
-- **The guest limits** in §4 are separate settings with the table's values as the defaults **only when
-  `auth.mode=on`**. With login off, the #1263 limits apply as they do today.
 
-### 8. Effect on REST v1 (#1329)
+### 9. Effect on REST v1 (#1329 §7)
 
-These changes are additive, so they fit #1329 §4 without a v2. #1329 is updated in the same review
-round:
-- **Authentication:** the session cookie, or `Authorization: Bearer ubb_pat_<43 base64url chars>`
-  (256-bit).
-  - Tokens are created and revoked on the account page.
-  - Each token is shown once and stored as SHA-256.
-  - Scopes are `read`, `write` and `mcp`; expiry is ≤ 1 year.
-  - A token is a credential the user holds; agents never handle users' tokens.
-- **`GET /api/v1/networks`:** for a signed-in caller it lists the gallery **plus the caller's own
-  networks and those shared with them** (`?scope=gallery|mine|shared`). For a guest or an anonymous
-  caller it lists the gallery only, as #1329 says now.
-- **Idempotency `author`:**
-  - a signed-in caller uses the stable user id, `user:<uuid>`;
-  - a guest uses the constant `rest`, as #1329 has now;
-  - the broadcast shows signed-in authors by display name, which collaborators expect.
-- **New error codes:** `unauthenticated` (401), `login_required` (401) and `forbidden_role` (403), plus
-  the `WWW-Authenticate: Bearer` header on 401.
-- **The Python client** takes `UNBBAYES_TOKEN`. Notebooks use the gallery without a token, which fits
-  the guest limits.
+- **Turning login on for the public instance is a one-time, deployment-level breaking change**: some
+  reads return 404 instead of 200 for non-owners. It must happen **before the first web release that
+  ships `/api/v1`**, so no v1 client ever depended on the old behaviour. Legacy networks keep
+  answering 200 during the grace period, and their end follows the announced dates.
+  - The rollout below enforces the order: item 7, login on in production, comes before #1315's v1
+    release.
+  - #1329 states this. The "additive, no v2" claim now covers only the self-hosted `auth.mode=off`
+    contract and the endpoints themselves.
+- **Credentials, scopes and precedence** as in §6. **`author`** is set by the server (§2).
+- **`GET /api/v1/networks`:**
+  - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
+  - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
+  - personalised responses are `Cache-Control: private` with `Vary: Cookie, Authorization`, and their
+    `ETag`s are never shared with the public gallery list;
+  - the cursor is opaque and stable over the union.
+- **Errors:**
+  - `401 unauthenticated`, with `WWW-Authenticate: Bearer`;
+  - `401 login_required`, without it;
+  - `403 forbidden_role`;
+  - `404 unknown_network` for what the caller can't read.
 
 ## Alternatives considered
 
-- **A hosted identity service** (see the table in §1). Rejected: cost and lock-in, and one more data
-  processor holding the user list.
-- **JWT sessions in the browser.** Rejected: hard to revoke, and they put a bearer credential where XSS
-  can reach it.
-- **Linking accounts automatically by e-mail.** Rejected as a known account-takeover path.
-- **Magic-link e-mail sign-in.** Deferred: it needs a mail sender and deliverability work, and Rommel
-  asked for Google and GitHub.
-- **Keeping "id = access" for private networks.** Rejected once login exists: ids leak through
-  history, logs and screenshots.
+- **A hosted identity service:** rejected for cost, lock-in, and one more processor holding the user
+  list.
+- **JWT sessions in the browser:** rejected; they're hard to revoke and exposed to XSS.
+- **Linking accounts by e-mail:** rejected as a takeover path, and e-mails aren't stored anyway.
+- **Owner tokens in script-readable storage or URLs for guest access:** rejected; XSS could steal every
+  guest network, and URLs leak. Server-set `HttpOnly` cookies replace them.
+- **Cutting over without a legacy state:** rejected. It would break every shared link on day one and
+  delete networks whose owner token was lost.
 
 ## Risks
 
-- **Lock-out at cut-over:** guest networks become readable only by their creating browser. The 14-day
-  notice and the claim flow cover it; the data notice says so.
-- **Provider policy changes**, such as GitHub e-mail visibility or Google consent screens. Mitigation:
-  only `sub`/`id` is required. The e-mail is optional, and sign-in works without it.
-- **Session store load on Neon:** the session table sees writes on each request. Use Spring Session's
-  flush-on-save, and a last-access update at most once a minute.
-- **OAuth app verification:** Google may require app verification for the consent screen in
-  production (unverified for the basic `openid email profile` scopes). It's a step only Rommel can do.
+- **The cut-over still ends legacy access eventually.** The 90-day grace period, the banners and the
+  claim flow reduce the damage, and Rommel confirms the length.
+- **Soft guest limits** can be evaded by a determined user. Per-address limits cap the abuse.
+- **One-instance assumptions** (the socket registry and role invalidation) must be revisited before
+  scaling out.
+- **Provider policy changes:** only `sub` or the numeric `id` are needed, and no e-mail is requested.
+- **Google app verification** for the consent screen may be required (unverified for
+  `openid profile`). That's Rommel's step.
 
 ## Rollout (web-1.2.0; filed issues in brackets)
 
-1. **The security baseline:**
+1. **The security baseline**, **M**, `gate:tl`. It may go with #1347; not filed yet.
    - Spring Security;
-   - `auth.mode` with `off` as the default, and the test that proves today's behaviour is unchanged;
-   - the session (JDBC) and CSRF.
-
-   **M**, `gate:tl`. It is not filed yet: it may go with #1347.
-2. **[#1347] Users, identities, Google and GitHub sign-in**, the account page with linking, and sign-out.
-   **M**, `gate:tl`.
-3. **[#1349] The `Authorizer`:** roles, owner, members, share links, and WebSocket per-op checks. **L**,
+   - `auth.mode` with `off` as the default, plus the test that today's behaviour is unchanged,
+     **including the static, gallery and ETag caching headers**;
+   - `CallerFilter`, the handshake interceptor, and the reserved author prefixes;
+   - sessions and CSRF;
+   - the fail-closed startup checks.
+2. **[#1347] Users and identities; Google and GitHub sign-in** (PKCE, `state`, fixed redirects,
+   return-path checks); linking with CSRF and a same-session check; the account page. **M**,
    `gate:tl`.
-4. **[#1348] Guest limits and the claim flow**, plus guest retention. **M**.
+3. **[#1349] Ownership and access:**
+   - the `Authorizer`;
+   - legacy, guest and private states;
+   - members and share links (fragment, redeem, grants, Join);
+   - the socket registry and 4401/4403;
+   - claiming;
+   - "my networks".
+
+   **L**, `gate:tl`.
+4. **[#1348] Guest limits:** the guest cookie, `LimitsPolicy`, and guest retention. **M**. **Depends on
+   item 1's `Caller` seam and item 3's states.**
 5. **[#1341] Privacy:**
-   - `/privacy` (text approved by Rommel, `gate:rommel`);
-   - account deletion with export;
-   - the retention jobs.
+   - `/privacy` (`gate:rommel`);
+   - account deletion with export and ownership transfer;
+   - the retention jobs;
+   - legacy grace-period banners.
 
    **M**.
-6. **Personal access tokens** (`read`, `write`, `mcp`) and the REST v1 authentication section. **M**.
-   Not filed yet. It comes after #1329's rollout item 1 (#1315).
-7. **The Cloud Run config** (not filed yet): `auth.mode=on`, plus Secret Manager references. **S**. Rommel creates the
-   OAuth apps and secrets, and deploys (`gate:rommel`).
+6. **Personal access tokens** (`read`, `write`, `mcp`). **M**. Not filed yet. It comes after #1315's
+   rollout item 1.
+7. **The Cloud Run config:** `auth.mode=on`, Secret Manager references and `base-url`. **S**,
+   `gate:rommel`; not filed yet. Rommel creates the OAuth apps and secrets, and deploys. **It must land
+   before the first release that ships `/api/v1`** (§9).
 
 ## Open questions for Rommel
 
-1. **Guest limits:** accept the starting values in §4: 3 networks, 50 nodes, 7 days, no sharing, no
-   API.
-2. **Cut-over:** guest networks become readable only by their creating browser, after 14 days' notice.
-   OK?
-3. **Who are "maintainers"** for the gallery, by account? Or does the gallery stay deploy-only?
-4. **Legal:** whether the data notice must address LGPD and GDPR formally. That's his call; no legal
-   advice is given here.
+1. **The cut-over:** the `legacy` state with a 90-day grace period, banners, and claiming after
+   sign-in, then guest retention. Confirm, or set another length.
+2. **Soft guest limits:** accept "per browser" as a soft limit (a guest cookie plus the address), and
+   the starting values in §4.
+3. **Gallery maintainers:** by account, or deploy-only?
+4. **Legal:** whether the data notice must formally address LGPD and GDPR.
