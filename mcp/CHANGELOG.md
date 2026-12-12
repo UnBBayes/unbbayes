@@ -35,7 +35,8 @@ numbers UnBBayes computes. It runs on your computer and sends nothing anywhere.
 
 - Claude decides when to call a tool, and may answer a probability question without UnBBayes. Ask
   for it ("use UnBBayes") or add a line to your Claude preferences; the guide says how. Fix planned
-  for 1.1.0 (a question-shaped tool, sharper tool descriptions, a tool-selection eval).
+  for 1.1.0: #1494 (`bayes_update`, a question-shaped tool), #1495 (tool descriptions that say when
+  to use each tool, sharper server instructions; folds in #1254) and #1496 (a tool-selection eval).
 - `"network": null` in a tool call is refused as an unknown network instead of meaning the last network
   used (#1202). Leave the argument out. Fix planned for 1.1.0.
 
