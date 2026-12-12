@@ -6,7 +6,7 @@ UnBBayes was hosted on [SourceForge](https://sourceforge.net/p/unbbayes/) until 
 
 Open tickets continue as GitHub issues labelled [`from-sourceforge`](https://github.com/UnBBayes/unbbayes/issues?q=label%3Afrom-sourceforge). Report bugs and ask questions on [GitHub](https://github.com/UnBBayes/unbbayes/issues).
 
-Copied on 2026-12-04 by `tools/sourceforge-import/import_sf.py`.
+Copied on 2026-12-12 by `tools/sourceforge-import/import_sf.py`.
 
 ## Trackers
 

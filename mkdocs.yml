@@ -16,7 +16,7 @@ copyright: UnBBayes is free software under the GNU LGPL v3.
 docs_dir: docs
 exclude_docs: |
   requirements.txt
-# One page per SourceForge ticket (issues #188, #189): reached from the tracker tables, not the nav.
+# One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
 not_in_nav: |
   /project/sourceforge/bugs/[0-9]*.md
   /project/sourceforge/feature-requests/[0-9]*.md

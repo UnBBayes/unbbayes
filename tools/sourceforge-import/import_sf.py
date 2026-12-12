@@ -377,8 +377,18 @@ def fence(lines, lang=""):
     return f"{ticks}{lang}\n{content}\n{ticks}"
 
 
+# Email addresses in posts (signatures, "write me at ...") are personal data: the archive and
+# the GitHub issues never republish them.
+EMAIL_RE = re.compile(r"(?i)(?:mailto:)?[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}")
+
+
+def strip_emails(text):
+    """Replace every email address (and a ``mailto:`` prefix) in ``text`` with "[email removed]"."""
+    return EMAIL_RE.sub("[email removed]", text)
+
+
 def normalize(text):
-    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = strip_emails((text or "").replace("\r\n", "\n").replace("\r", "\n"))
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", text)
     return "\n".join(line.rstrip().expandtabs(4) for line in text.split("\n")).strip("\n")
 
