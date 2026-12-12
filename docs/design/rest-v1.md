@@ -347,8 +347,76 @@ doesn't add a third meaning.
   not a challenge.
 - Rates stay `429 rate_limited` with `Retry-After`.
 
-**The Python client** reads `UNBBAYES_TOKEN`. Without it, it works as an anonymous caller: the gallery
-and the guest limits.
+**The Python client** is covered in §8.
+
+### 8. Anonymous, guest and signed-in callers (login-first)
+
+Rommel's direction is login first, with guests on limited features. For the API, that has to keep the
+Colab notebooks and "`pip install unbbayes` and try it" working with no account. The rule:
+**anonymous callers may read and run the gallery; everything that stores or changes data needs a
+signed-in caller.** This section and the login ADR (#1350 §4) state the same policy.
+
+**Who can call what**
+
+| Caller (the login ADR's `Caller`) | How it is identified | What it may do over REST |
+|---|---|---|
+| **Anonymous** (no cookie, no token: scripts, curl, notebooks) | the client address | **read-only gallery:** `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, and read-only actions and `query` on a gallery model, with evidence passed in the request and **nothing saved**. Nothing else |
+| **Guest** (the web studio's server-set guest cookie) | the guest principal plus the address | what the studio needs for guest networks, within the login ADR's guest limits (3 networks, 50 nodes, 7 days). **Not a scripting path:** the cookie is `HttpOnly`, and no tokens are issued to guests |
+| **Signed-in user** (session cookie) | the user | everything their roles allow, with the signed-in limits |
+| **Personal token** (`Bearer ubb_pat_…`) | the user, narrowed by the token's scopes | as the user, within the scopes in §7; the same limits as the user, counted together |
+
+- A request without credentials to any other endpoint gets **`401 unauthenticated`** (with
+  `WWW-Authenticate: Bearer`), and its message says how to get a token.
+- **Per-principal limits** use the login ADR's `LimitsPolicy(Caller)`, the same seam REST, the
+  WebSocket and MCP share. Proposed starting values for the public instance (settings, tunable):
+
+| | Anonymous (per address) | Guest | User or token (per user) |
+|---|---|---|---|
+| Gallery reads and actions | **60 per minute**, served mostly from the §5 memo and caches | 60 per minute | 300 per minute |
+| `query` on a gallery model | **30 per minute**, the gallery model's own size only | 30 per minute | 120 per minute |
+| Create, import, edit | — (401) | the guest limits | today's limits (10 creates per minute, 20 edits per second, burst 50) |
+| Network size, compile cap | — | 50 nodes, 10⁶ cells | 500 nodes, 10⁷ cells |
+
+  Anonymous queries on a gallery model are cheap to bound: the models are fixed and small, and §5's
+  memo answers repeated queries without compiling.
+
+**Errors, consistent with the login ADR**
+- **`401 unauthenticated`:** no credentials, or invalid ones, for an endpoint that needs them. It
+  carries `WWW-Authenticate: Bearer`.
+- **`401 login_required`:** a guest has hit a limit that signing in lifts (count, size, import size,
+  sharing). No `WWW-Authenticate` header.
+- **`403 forbidden_role`:** signed in, or using a token, but without the role on that network, or the
+  token lacks the scope (`insufficient_scope` in the message).
+- **`404 unknown_network`:** the caller can't read the network, so ids aren't confirmed.
+- **`429 rate_limited`** with `Retry-After`: any rate, for every kind of caller.
+
+**The Python client**
+- **No account:** `unbbayes.gallery()` lists models, and `unbbayes.open("asia@3").query(...)` runs
+  inference on them. This is the anonymous path, so the quick-start and Colab notebooks work without
+  sign-in.
+- **With an account:** the client looks for a token in this order, and stops at the first it finds:
+  1. an explicit `unbbayes.Client(token=...)`;
+  2. the `UNBBAYES_TOKEN` environment variable;
+  3. **in Colab,** the notebook's Secrets panel (`google.colab.userdata.get("UNBBAYES_TOKEN")`), which
+     isn't saved in the notebook file;
+  4. the OS keyring, through the optional `keyring` package.
+- **`unbbayes.login()`** opens the account page in a browser, where the user creates a token. It then
+  asks for the token with `getpass` (never echoed). By default it keeps the token for the session
+  only, and with `save=True` it stores it in the keyring. An OAuth device flow that skips the
+  copy-paste can come later.
+- **The client never writes a token into a notebook, a file in the working directory or a log.** The
+  docs say never to paste a token into a cell that gets committed or shared. The `ubb_pat_` prefix
+  lets GitHub's secret scanning catch the ones that slip through. (Whether GitHub scans for this prefix
+  by default is unverified: a custom pattern or partner registration may be needed.)
+- An expired or revoked token gets `401 unauthenticated`. The client says so and doesn't retry.
+
+**Self-hosted, jar and Docker (`auth.mode=off`, the default)**
+- REST stays **fully open, as today**:
+  - every caller is anonymous with today's limits (#1263);
+  - creating, editing and deleting work without credentials, under the owner-token rules (#1283);
+  - tokens are neither needed nor accepted. A `Bearer` header is ignored, so a client configured for
+    the public instance still works.
+- The Python client works the same against either kind of server.
 
 ## Alternatives considered
 
