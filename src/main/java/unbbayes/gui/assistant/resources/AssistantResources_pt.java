@@ -64,6 +64,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "assistant", "Assistente" },
 			{ "welcome", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades, passo a passo. Todos os números vêm do UnBBayes. Cada mudança tem um link Desfazer, e Editar > Desfazer também funciona." },
 			{ "noNetwork", "Abra ou selecione antes uma rede bayesiana ou um diagrama de influência." },
+			{ "openedNew", "Abri uma nova rede, {0}, em outra janela. Sua outra rede não mudou." },
 			{ "switched", "Agora trabalhando em {0}." },
 			{ "startedNew", "Nenhuma rede estava aberta, então comecei uma nova, {0}. Vou construí-la nela." },
 			{ "newNetwork", "Nova rede" },

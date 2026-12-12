@@ -211,10 +211,12 @@ follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
 
 ## Known limits
 
-- The assistant works in the network that's open, and it can't open a second network while one is
-  open. To build a new network, open one with **File > New... > BN** (or the panel's **New
-  network** link) first. Asked to "start fresh", it may edit the open network instead; each
-  change can be undone from its card ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+- Asked for a new network while one is open ("open a new network", "start over with a different
+  one"), the assistant opens an empty network in a new window and builds there; the network that
+  was open stays as it was, with its undo history. Version 4.46.66-alpha1 couldn't do this: it
+  could edit the open network instead, so in alpha 1 open one with **File > New... > BN** (or the
+  panel's **New network** link) first. Each change can be undone from its card
+  ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
 
 ## Good to know
 
