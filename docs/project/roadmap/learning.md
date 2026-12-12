@@ -3,7 +3,7 @@
 
 # Learning
 
-**Owner:** Core team (ships inside the desktop).
+**Owner:** Core team today (ships inside the desktop; team to be decided).
 
 **Who it is for.** Desktop users who want a network from a data table without Python or R, LLM agents that build hybrid networks (LLM structure, data for the numbers), and Java developers using the headless API. (Audience only; phases and goals are feature-based since 2026-12-09.)
 
@@ -18,7 +18,7 @@
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** 
 - **What it gives users:** Stable gains seven learners/features over 1.4.10; golden tests are green on macOS and Linux in CI; the benchmark page has a row for every learner, so the default-learner choice has numbers.
-- **Depends on:** Desktop next (4.4x numbered per #1000; gate #916); infra #332 / PR #597 (plugin.xml 1.3.2 vs pom 1.14.10)
+- **Other prerequisites:** Desktop next (4.4x numbered per #1000; gate #916); infra #332 / PR #597 (plugin.xml 1.3.2 vs pom 1.14.10)
 - **Milestones:**
     - M1 Data reader fixes: [#891](https://github.com/UnBBayes/unbbayes/issues/891 "Learning: data reader splits state values that start with a digit (K2 fails with ArrayIndexOutOfBounds)"), [#390](https://github.com/UnBBayes/unbbayes/issues/390 "Learning: compressed data files with a tot column fail in TextModeConstructionController")
     - M2 Same result on every platform: [#779](https://github.com/UnBBayes/unbbayes/issues/779 "Learning: LearningAlgorithmsGoldenTest.bWithMdl fails on macOS, passes on Linux CI"), [#1079](https://github.com/UnBBayes/unbbayes/issues/1079 "Run the Learning module tests on macOS in CI")
@@ -30,7 +30,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** The dialog defaults to the benchmark's best learner and warns on K2 without an order, loads CSV with a header row, and renders from EN/PT bundles in an owned, sized window.
 - **What it gives users:** The default learner no longer scores worse than no arcs on Child, Insurance and Alarm; CSV files load; dialog texts are in EN and PT bundles.
-- **Depends on:** learning-1.14.14 (benchmark numbers); core (#491 dialog lives in the core); designer (needs-design)
+- **Comes after (soft):** `learning-1.14.14`
+- **Other prerequisites:** learning-1.14.14 (benchmark numbers); core (#491 dialog lives in the core); designer (needs-design)
 - **Milestones:**
     - M1 Dialog design and default learner: [#391](https://github.com/UnBBayes/unbbayes/issues/391 "Learning: CBL-B without a variable order learns a cyclic structure"), [#1082](https://github.com/UnBBayes/unbbayes/issues/1082 "Design the Learning dialog flow: data, variables, learner, options, review"), [#1083](https://github.com/UnBBayes/unbbayes/issues/1083 "Make the benchmark's best learner the dialog default and warn when K2 runs without an order")
     - M2 Dialogs sized and translated: [#491](https://github.com/UnBBayes/unbbayes/issues/491 "Learning: the Net Learning Edition dialog is too small for the learned network and truncates node names"), [#492](https://github.com/UnBBayes/unbbayes/issues/492 "Learning dialogs: hard-coded English (and some Portuguese) text, typos, and no owner window"), [#1084](https://github.com/UnBBayes/unbbayes/issues/1084 "Read comma-separated files with a header row in the Learning plug-in")
@@ -42,7 +43,8 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** load_data, learn_network and fit_cpts run in the action layer over the Learning engine, every learner is bounded in time, and results are the same on every platform.
 - **What it gives users:** An MCP client builds a hybrid network (LLM structure, data for the numbers) through learn_network and fit_cpts within the 30 s limit; the eval drops STATE_RENAMES.
-- **Depends on:** learning-1.14.14 (#891, #390, #779); core action layer (#486); mcp #736, #739 packaging; Uber TL layering call
+- **Comes after (soft):** `learning-1.16.16`
+- **Other prerequisites:** learning-1.14.14 (#891, #390, #779); core action layer (#486); mcp #736, #739 packaging; Uber TL layering call
 - **Milestones:**
     - M1 Engine tidy: [#888](https://github.com/UnBBayes/unbbayes/issues/888 "Learning: build ContingencyTest from DiscreteData so MMHC uses one data table"), [#883](https://github.com/UnBBayes/unbbayes/issues/883 "Learning: use commons-math3 for log-gamma and the chi-squared tail instead of hand-written copies")
     - M2 Actions and data loader: [#1088](https://github.com/UnBBayes/unbbayes/issues/1088 "Add load_data, learn_network and fit_cpts actions to the action layer over the Learning engine"), [#1089](https://github.com/UnBBayes/unbbayes/issues/1089 "Add a data loader for inline rows and files under --root, with typed errors")
@@ -54,7 +56,8 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The dialog shows bootstrap arc strength and edits required/forbidden arcs, structure search takes agent-proposed arcs as a soft prior, and every arc's source is saved.
 - **What it gives users:** Arc review with bootstrap strength and constraints in a GUI, and arc-level provenance (data, LLM, expert) that survives save and reload.
-- **Depends on:** learning-1.16.16; learning-1.19.16; mcp provenance (#735, closed: CPTs only); designer
+- **Comes after (soft):** `learning-1.19.16`
+- **Other prerequisites:** learning-1.16.16; learning-1.19.16; mcp provenance (#735, closed: CPTs only); designer
 - **Milestones:**
     - M1 Constraints everywhere: [#885](https://github.com/UnBBayes/unbbayes/issues/885 "PC-stable: accept StructureConstraints (background knowledge) and add Meek's rule R4"), [#1094](https://github.com/UnBBayes/unbbayes/issues/1094 "Let structure search take agent-proposed arcs and an order as a soft prior")
     - M2 Arc review in the GUI: [#1095](https://github.com/UnBBayes/unbbayes/issues/1095 "Design the arc review screen: bootstrap strength, accept or reject, required and forbidden arcs"), [#1096](https://github.com/UnBBayes/unbbayes/issues/1096 "Show constraints and bootstrap arc strength in the Learning dialog")
@@ -65,7 +68,8 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The benchmark runs bnlearn, pgmpy, Tetrad and causal-learn baselines on seven discrete networks and publishes a per-family parity scorecard with runtimes; BDs, eBIC and qNML scores are available.
 - **What it gives users:** Every later parity claim has a named baseline and a number; the score set matches bnlearn's main discrete scores.
-- **Depends on:** learning-1.22; R + bnlearn and Tetrad (Java) installed on the benchmark Mac; docs-infra (a CI or scheduled job for a short benchmark)
+- **Comes after (soft):** `learning-1.22`
+- **Other prerequisites:** learning-1.22; R + bnlearn and Tetrad (Java) installed on the benchmark Mac; docs-infra (a CI or scheduled job for a short benchmark)
 - **Milestones:**
     - M1 Baselines and networks: [#1131](https://github.com/UnBBayes/unbbayes/issues/1131 "Add bnlearn, Tetrad and causal-learn baseline runners to the learning benchmark"), [#1132](https://github.com/UnBBayes/unbbayes/issues/1132 "Add Hailfinder and Win95pts to the benchmark networks"), [#1133](https://github.com/UnBBayes/unbbayes/issues/1133 "Record wall time and peak memory per learner and baseline on the same machine")
     - M2 Scorecard: [#1134](https://github.com/UnBBayes/unbbayes/issues/1134 "Publish a per-family parity scorecard on the benchmark page, regenerated by one script"), [#1135](https://github.com/UnBBayes/unbbayes/issues/1135 "Add a short benchmark (Asia, Sachs, Alarm at 1,000 rows) that fails CI when a learner's CPDAG SHD regresses")
@@ -76,7 +80,8 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** Inter-IAMB, Fast-IAMB, GS, H2PC and conservative PC run from the API and the benchmark, and FCI learns a PAG that the editor can show.
 - **What it gives users:** Closes the constraint-based and hybrid gap with bnlearn and the latent-confounder gap with Tetrad and causal-learn.
-- **Depends on:** learning-1.25 (scorecard); #885 (Meek R4, constraints in PC-stable); core (circle endpoints for PAG edges); designer
+- **Comes after (soft):** `learning-1.25`
+- **Other prerequisites:** learning-1.25 (scorecard); #885 (Meek R4, constraints in PC-stable); core (circle endpoints for PAG edges); designer
 - **Milestones:**
     - M1 Markov blanket learners: [#1139](https://github.com/UnBBayes/unbbayes/issues/1139 "Add H2PC and conservative PC") — not filed yet: Add Grow-Shrink, Inter-IAMB and Fast-IAMB Markov blanket learners
     - M2 FCI and PAGs: [#1140](https://github.com/UnBBayes/unbbayes/issues/1140 "Add FCI with PAG output"), [#1141](https://github.com/UnBBayes/unbbayes/issues/1141 "Show PAG edge marks (circle, arrow, tail) in the network view")
@@ -87,7 +92,8 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** BOSS and GRaSP run from the API, exact search returns the optimal network up to 20 variables, and structural EM learns structure from data with missing values.
 - **What it gives users:** Matches Tetrad's and causal-learn's newest score-based searches and bnlearn's structural EM; exact search gives a ground truth for small problems.
-- **Depends on:** learning-1.25 (scorecard)
+- **Comes after (soft):** `learning-1.25`
+- **Other prerequisites:** learning-1.25 (scorecard)
 - **Milestones:**
     - M1 Searches: [#1144](https://github.com/UnBBayes/unbbayes/issues/1144 "Add BOSS and GRaSP permutation-based searches"), [#1145](https://github.com/UnBBayes/unbbayes/issues/1145 "Add exact search (dynamic programming) up to 20 variables")
     - M2 Missing data: [#1146](https://github.com/UnBBayes/unbbayes/issues/1146 "Add structural EM for structure learning with missing values"), [#1147](https://github.com/UnBBayes/unbbayes/issues/1147 "Add the new searches and structural EM to the parity scorecard, with a missing-data arm"), [#1148](https://github.com/UnBBayes/unbbayes/issues/1148 "Release Learning 1.31.x: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
@@ -97,7 +103,8 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** Counts come from a shared sufficient-statistics cache, score and CI-test evaluations run on all cores, and hill climbing, tabu and GES on Alarm at 10,000 rows finish within 2x of bnlearn.
 - **What it gives users:** Runtime parity on the scorecard;
-- **Depends on:** learning-1.25 (timing harness); TL call on the Java level for the module (Java 8 today)
+- **Comes after (soft):** `learning-1.25`
+- **Other prerequisites:** learning-1.25 (timing harness); TL call on the Java level for the module (Java 8 today)
 - **Milestones:**
     - M1 Counts: [#1149](https://github.com/UnBBayes/unbbayes/issues/1149 "Add a shared sufficient-statistics cache (bitset or AD-tree counts) under scores and CI tests")
     - M2 Parallel: [#1150](https://github.com/UnBBayes/unbbayes/issues/1150 "Evaluate search moves and CI tests in parallel with deterministic results"), [#1151](https://github.com/UnBBayes/unbbayes/issues/1151 "Add runtime regression tests with the 2x-of-bnlearn targets on Alarm and Win95pts"), [#1152](https://github.com/UnBBayes/unbbayes/issues/1152 "Release Learning 1.34.x: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
@@ -107,7 +114,8 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** A Learning wizard (data, variables, learner, prior knowledge, run with progress and cancel, arc review, parameters) in light and dark themes and EN/PT replaces the old windows, one public learning API replaces the 4-string paradigm, and the parity scorecard is green.
 - **What it gives users:** Learning reaches the defined parity with bnlearn, pgmpy, Tetrad and causal-learn in algorithms and runtime, behind a modern, guided UI; the API breaks once, with a migration guide.
-- **Depends on:** learning-1.28; learning-1.31; learning-1.34; core theme (light/dark colours); designer; Shou agrees on removing old classes
+- **Comes after (soft):** `learning-1.28`, `learning-1.31`, `learning-1.34`
+- **Other prerequisites:** learning-1.28; learning-1.31; learning-1.34; core theme (light/dark colours); designer; Shou agrees on removing old classes
 - **Milestones:**
     - M1 Design: [#1153](https://github.com/UnBBayes/unbbayes/issues/1153 "Design the Learning 2.0.0 wizard: steps, recommended defaults, review and comparison views, light/dark and EN/PT"), [#1154](https://github.com/UnBBayes/unbbayes/issues/1154 "Design the Learning 2.0.0 public API and list every removed class and method")
     - M2 Wizard: [#1155](https://github.com/UnBBayes/unbbayes/issues/1155 "Build the Learning wizard with data preview, variable types, learner choice, prior knowledge and arc review"), [#1156](https://github.com/UnBBayes/unbbayes/issues/1156 "Add a run step with progress, cancel and a side-by-side comparison of two learned networks"), [#1157](https://github.com/UnBBayes/unbbayes/issues/1157 "Add an in-process scenario test and printAll screenshots of the wizard in light/dark and EN/PT"), [#1304](https://github.com/UnBBayes/unbbayes/issues/1304 "Learning wizard: test one messy CSV from missing-value preview through expert arc review")

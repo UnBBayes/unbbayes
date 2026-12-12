@@ -3,7 +3,7 @@
 
 # Assistant
 
-**Owner:** Core team (ships inside the desktop).
+**Owner:** Core team today (ships inside the desktop; team to be decided).
 
 **Who it is for.** Learners and occasional modellers who open UnBBayes and don't know where to start. (Audience only; phases and goals are feature-based since 2026-12-09.)
 
@@ -18,7 +18,7 @@
 - **Slot:** Now
 - **Goal:** The published alpha 1 is announced and offered: news post (EN/PT), opt-in download entry, default download still 4.38.64, M2 closed.
 - **What it gives users:** People can find and try the Assistant from the site; the default download stays stable.
-- **Depends on:** v4.46.66-alpha1 published (Dec 9)
+- **Other prerequisites:** v4.46.66-alpha1 published (Dec 9)
 - **Milestones:**
     - M1 Announce and close: [#1025](https://github.com/UnBBayes/unbbayes/issues/1025 "Launch Assistant alpha 1 (v4.46.66-alpha1): news post, download page, close M2") (closed)
 
@@ -27,7 +27,8 @@
 - **Slot:** Now
 - **Goal:** Deterministic evidence-card order (#930), move_node and read-only extras callable by the model, thinking setting; tagged -alpha2 on the Desktop next RC commit.
 - **What it gives users:** #930 fixed; move_node and future read-only actions callable by the model; thinking on/off as a setting.
-- **Depends on:** assistant-alpha1-launch; #1000 numbering; rebase of PR #869; action-layer PRs #858, #866 -> #867; Desktop next RC (core)
+- **Comes after (soft):** `assistant-alpha1-launch`
+- **Other prerequisites:** assistant-alpha1-launch; #1000 numbering; rebase of PR #869; action-layer PRs #858, #866 -> #867; Desktop next RC (core)
 - **Milestones:**
     - M1 Green main: [#930](https://github.com/UnBBayes/unbbayes/issues/930 "AssistantPanel: 'Shown in your window' card can land after the answer (flaky evidenceCardOrderInTheEditor)")
     - M2 Tools and settings: [#862](https://github.com/UnBBayes/unbbayes/issues/862 "Assistant: derive READ_TOOLS/EDIT_TOOLS from Action.isReadOnly()") (closed), [#698](https://github.com/UnBBayes/unbbayes/issues/698 "Assistant: a setting to turn off model thinking (qwen3 on Ollama is 15x slower with it)"), [#1053](https://github.com/UnBBayes/unbbayes/issues/1053 "Re-run the 39-task evaluation on the alpha 2 commit and record it")
@@ -38,7 +39,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** Hosted provider and Portuguese task set graded by UnBBayes every week, against a no-tools baseline; MPE action callable by the Assistant.
 - **What it gives users:** Hosted provider and Portuguese graded by UnBBayes; a no-tools baseline that measures 'grounded numbers'; MPE answers from the engine.
-- **Depends on:** assistant-alpha2; provider key for the hosted run; the Mac with Ollama; #1003 mpe/map/lpe actions (LPE plug-in)
+- **Comes after (soft):** `assistant-alpha2`
+- **Other prerequisites:** assistant-alpha2; provider key for the hosted run; the Mac with Ollama; #1003 mpe/map/lpe actions (LPE plug-in)
 - **Milestones:**
     - M1 Beta bar: [#444](https://github.com/UnBBayes/unbbayes/issues/444 "Plan: an LLM assistant inside UnBBayes, and UnBBayes as a tool for LLMs"), [#1056](https://github.com/UnBBayes/unbbayes/issues/1056 "Show the Assistant in -beta builds (isOffered)")
     - M2 Evaluation coverage: [#1057](https://github.com/UnBBayes/unbbayes/issues/1057 "Evaluation: run on one hosted model (Gemini first)"), [#1058](https://github.com/UnBBayes/unbbayes/issues/1058 "Evaluation: Portuguese tasks"), [#1059](https://github.com/UnBBayes/unbbayes/issues/1059 "Evaluation: grow each hands-on kind to 10 tasks"), [#1060](https://github.com/UnBBayes/unbbayes/issues/1060 "Evaluation: a no-tools baseline arm (same model, no UnBBayes tools)")
@@ -49,7 +51,8 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** Final builds carry the Assistant with an off switch; setup screen passes a first-run test on macOS, Windows and Linux.
 - **What it gives users:** Assistant in final desktop builds with an off switch; setup screen tested on three OSes; smaller AssistantPanel.
-- **Depends on:** assistant-beta1; core release; plug-in release gate (#916); maintainers' review (#445) or waiver
+- **Comes after (soft):** `assistant-beta1`
+- **Other prerequisites:** assistant-beta1; core release; plug-in release gate (#916); maintainers' review (#445) or waiver
 - **Milestones:**
     - M1 On with a switch: [#1065](https://github.com/UnBBayes/unbbayes/issues/1065 "Show the Assistant in final releases, with an off switch"), [#1066](https://github.com/UnBBayes/unbbayes/issues/1066 "Test: first run on clean macOS, Windows and Linux without Ollama"), [#1067](https://github.com/UnBBayes/unbbayes/issues/1067 "Split AssistantPanel (1,871 lines) where #930 showed the risk")
     - M2 Docs and release: [#1068](https://github.com/UnBBayes/unbbayes/issues/1068 "Docs: Portuguese screenshots for the Assistant guide and tutorial"), [#1069](https://github.com/UnBBayes/unbbayes/issues/1069 "Release Desktop final with the Assistant on: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
@@ -59,7 +62,9 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The Assistant takes a CSV to a checked network through the learning actions, with user-approved arc priors.
 - **What it gives users:** CSV to checked network through the Assistant, graded on held-out log-likelihood.
-- **Depends on:** Learning 1.19.16 (learning as actions); assistant-final
+- **Must ship first (hard):** `learning-1.19.16` (the guide drives the learning actions)
+- **Comes after (soft):** `assistant-final`
+- **Other prerequisites:** Learning 1.19.16 (learning as actions); assistant-final
 - **Milestones:**
     - M1 Design and tools: [#1070](https://github.com/UnBBayes/unbbayes/issues/1070 "Design: guided learn-from-data flow (data check, algorithm choice, arc review)"), [#1071](https://github.com/UnBBayes/unbbayes/issues/1071 "Assistant: learning tools from the learning actions (load data, learn structure, fit tables)")
     - M2 Measure and teach: [#1072](https://github.com/UnBBayes/unbbayes/issues/1072 "Evaluation: learn-from-CSV task kind graded on held-out log-likelihood"), [#1073](https://github.com/UnBBayes/unbbayes/issues/1073 "Lesson: learn a network from data, EN and PT"), [#1074](https://github.com/UnBBayes/unbbayes/issues/1074 "Assistant: propose arcs from domain knowledge as priors for learning, user approves each"), [#1075](https://github.com/UnBBayes/unbbayes/issues/1075 "Release Learn with a guide: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
@@ -69,7 +74,9 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** Same tools and prompts drive a network in the web studio over MCP, no install.
 - **What it gives users:** Same tools and prompts in the browser over MCP, sharing the evaluation; may make #718 moot.
-- **Depends on:** Web 1.0 (#974); web-v1.2.0; MCP over HTTP (#851)
+- **Must ship first (hard):** `web-1.4.0` (the assistant panel lives in the web agents release)
+- **Comes after (soft):** `assistant-beta1`
+- **Other prerequisites:** Web 1.0 (#974); web-v1.2.0; MCP over HTTP (#851)
 - **Milestones:**
     - M1 Design: [#1076](https://github.com/UnBBayes/unbbayes/issues/1076 "Design: web assistant panel (engine on server or browser, keys, privacy, one prompt)")
     - M2 Shared evaluation: [#1077](https://github.com/UnBBayes/unbbayes/issues/1077 "Evaluation: run the task set through MCP over HTTP (#851)"), [#1078](https://github.com/UnBBayes/unbbayes/issues/1078 "Release Web assistant panel: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")

@@ -3,7 +3,7 @@
 
 # Docs, community and infrastructure
 
-**Owner:** Docs and infrastructure (org).
+**Owner:** Docs and infra team (to be staffed).
 
 **Who it is for.** Users and teachers who install and learn UnBBayes, the four product teams that need a green main and a release path, and Rommel with the agent team. (Audience only; phases and goals are feature-based since 2026-12-09.)
 
@@ -18,7 +18,7 @@
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** Release notes list every fix since 4.38.64, a check reports fixes with no RELEASE.txt line, MCP tests run in CI, and board labels match issue state
 - **What it gives users:** Next desktop RC can be cut with complete notes; MCP changes get a CI signal
-- **Depends on:** core: list of fixes for #1000; Rommel: approval recorded on #1001; TL gate for the CI step (#827); #826 retake at the RC commit
+- **Other prerequisites:** core: list of fixes for #1000; Rommel: approval recorded on #1001; TL gate for the CI step (#827); #826 retake at the RC commit
 - **Milestones:**
     - M1 Release numbers and gate: [#1000](https://github.com/UnBBayes/unbbayes/issues/1000 "Count the core fixes since 4.38.64 in the next release number") (closed), [#916](https://github.com/UnBBayes/unbbayes/issues/916 "Release gate: re-verify every plug-in and module on main before the alpha"), [#826](https://github.com/UnBBayes/unbbayes/issues/826 "Learning tutorial screenshots still show Net Learning Edition (retake for 4.38.66)"), [#1101](https://github.com/UnBBayes/unbbayes/issues/1101 "Report fixes merged since the last tag that have no RELEASE.txt line")
     - M2 CI hygiene and MCP tests: [#827](https://github.com/UnBBayes/unbbayes/issues/827 "CI: rename the Release pages match versions.txt step to released-versions.txt"), [#817](https://github.com/UnBBayes/unbbayes/issues/817 "Docs: broken external links"), [#848](https://github.com/UnBBayes/unbbayes/issues/848 "CI: run the mcp/ module's tests") (closed)
@@ -28,7 +28,7 @@
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** Dashboard shows every release from portfolio.yaml, flags stale roles and offers pause/approve, with zero model calls
 - **What it gives users:** 
-- **Depends on:** agent-org approval; mapping output and clean-up approved
+- **Other prerequisites:** agent-org approval; mapping output and clean-up approved
 - **Milestones:**
     - M1 Labels and release list: [#1102](https://github.com/UnBBayes/unbbayes/issues/1102 "Create the project: and status: labels and portfolio.yaml as the release list")
     - M2 Dashboard watchdog and controls: [#1103](https://github.com/UnBBayes/unbbayes/issues/1103 "Dashboard watchdog: flag a role whose last run is too old"), [#1104](https://github.com/UnBBayes/unbbayes/issues/1104 "Add pause and approve buttons to the dashboard")
@@ -39,7 +39,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** render.py produces the 4.46.66-alpha1 news post and what's-new pages (EN and PT) from the version file, and the download page links each product's release
 - **What it gives users:** Download page serves the right artifact per product once web-v1.0.0 exists; alpha release text generated, not hand-written
-- **Depends on:** Rommel: render the alpha text now or at beta (Q7); assistant: wording of the post
+- **Must ship first (hard):** `web-1.0.0` (the download page links the published web release)
+- **Other prerequisites:** Rommel: render the alpha text now or at beta (Q7); assistant: wording of the post
 - **Milestones:**
     - M1 Alpha release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)")
     - M2 Download page per product: [#1107](https://github.com/UnBBayes/unbbayes/issues/1107 "Download page: link each product's release, not releases/latest"), [#1108](https://github.com/UnBBayes/unbbayes/issues/1108 "Release Alpha release text and per-product downloads: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
@@ -49,7 +50,7 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** Main requires build and headless, modules gates, and every commit range gets a full Build within an hour
 - **What it gives users:** A red Build on main points to a real failure: required checks, retried downloads, hourly full Build
-- **Depends on:** Flaky tests: assistant #870/#930, plug-ins #882/#887, learning #779; Rommel (Q3, Q4)
+- **Other prerequisites:** Flaky tests: assistant #870/#930, plug-ins #882/#887, learning #779; Rommel (Q3, Q4)
 - **Milestones:**
     - M1 Plug-in descriptor check: [#332](https://github.com/UnBBayes/unbbayes/issues/332 "PLUG-21: Add a build check that plugin.xml matches the pom") (closed)
     - M2 Required checks: [#1109](https://github.com/UnBBayes/unbbayes/issues/1109 "Require build and headless on main with a ruleset"), [#1110](https://github.com/UnBBayes/unbbayes/issues/1110 "Drop continue-on-error on modules after two green weeks")
@@ -61,7 +62,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** A tag per product builds, tests and publishes its artifacts and generated notes, following one runbook; a v4.* tag also builds the desktop as four download-and-double-click archives with their own Java (macOS Apple silicon and Intel, Windows x64, Linux x64), each smoke-tested on its platform
 - **What it gives users:** Desktop, web and MCP releases with zero hand edits; desktop release moves from Mac-only steps into CI; the desktop opens from an unzipped folder on macOS, Windows and Linux with no Java, installer or admin rights
-- **Depends on:** web PR #980 (#973); mcp #739; Mac release rights; Hosted macOS runners (macos-latest, macos-15-intel) available; otherwise the macOS archives are built on the Mac; plug-ins: the verified list from tools/plugin-check (#916 gate)
+- **Comes after (soft):** `infra-2027.01a`
+- **Other prerequisites:** web PR #980 (#973); mcp #739; Mac release rights; Hosted macOS runners (macos-latest, macos-15-intel) available; otherwise the macOS archives are built on the Mac; plug-ins: the verified list from tools/plugin-check (#916 gate)
 - **Milestones:**
     - M1 Tags and notes: [#1116](https://github.com/UnBBayes/unbbayes/issues/1116 "Teach render.py to write web and MCP release notes"), [#1117](https://github.com/UnBBayes/unbbayes/issues/1117 "Define the tag scheme per product (v4.x, web-v*, mcp-v*)"), [#1118](https://github.com/UnBBayes/unbbayes/issues/1118 "Desktop release workflow: a v4.* tag builds, tests and attaches the zip and SHA256SUMS.txt")
     - M2 Runbook and dry runs: [#1119](https://github.com/UnBBayes/unbbayes/issues/1119 "Write one release runbook for desktop, web and MCP in docs/developer"), [#1120](https://github.com/UnBBayes/unbbayes/issues/1120 "Re-test tag and release rights from a cloud session"), [#1121](https://github.com/UnBBayes/unbbayes/issues/1121 "Do one release dry run per product")
@@ -72,7 +74,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** The macOS archives are Developer ID-signed, notarized and stapled and the Windows archive is Authenticode-signed, so the app opens on a double-click without a Gatekeeper block, checked by signature verification in CI
 - **What it gives users:** UnBBayes opens from a download on macOS with no Open Anyway step and on Windows with a signed publisher; signatures are verified on every v4.* tag
-- **Depends on:** infra-2027.01b M3 (the unsigned archives); Rommel: Apple Developer Program membership and a Developer ID Application certificate (Q11); Rommel: a Windows code-signing route (Q12)
+- **Comes after (soft):** `infra-2027.01b`
+- **Other prerequisites:** infra-2027.01b M3 (the unsigned archives); Rommel: Apple Developer Program membership and a Developer ID Application certificate (Q11); Rommel: a Windows code-signing route (Q12)
 - **Milestones:**
     - M1 macOS signed and notarized: [#1167](https://github.com/UnBBayes/unbbayes/issues/1167 "Scan the bundled jars and runtime for native libraries and list the JVM entitlements notarization needs"), [#1168](https://github.com/UnBBayes/unbbayes/issues/1168 "Sign the .app with Developer ID and hardened runtime (jpackage --mac-sign plus JVM entitlements), notarize with notarytool, staple, then zip with ditto")
     - M2 Windows signed: [#1169](https://github.com/UnBBayes/unbbayes/issues/1169 "Authenticode-sign UnBBayes.exe, the console launcher and the runtime's .exe and .dll files with an RFC 3161 timestamp")
@@ -83,7 +86,8 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** SourceForge tickets, forums, news and legacy downloads are on GitHub, and docs links point there
 - **What it gives users:** Code, tickets, history and downloads in one place; no docs link depends on sourceforge.net
-- **Depends on:** Rommel (Q1); Shou on SVN (Q2); #194 rebased to main
+- **Comes after (soft):** `docs-gallery-1`
+- **Other prerequisites:** Rommel (Q1); Shou on SVN (Q2); #194 rebased to main
 - **Milestones:**
     - M1 Tickets, forums and news archive: [#188](https://github.com/UnBBayes/unbbayes/issues/188 "Archive the SourceForge tickets and turn the open ones into GitHub issues"), [#189](https://github.com/UnBBayes/unbbayes/issues/189 "Archive the SourceForge forums and news in the docs site") (closed)
     - M2 Legacy downloads: [#190](https://github.com/UnBBayes/unbbayes/issues/190 "Mirror SourceForge downloads to GitHub Releases")
@@ -94,28 +98,38 @@
 - **Slot:** Next, approved 2026-12-12
 - **Goal:** Discussions on, CONTRIBUTING and CoC merged, at least 15 good-first-issues with mentor notes, CITATION.cff validated in CI, analytics with referrers live, LGPL embed line on the site
 - **What it gives users:** Every growth move becomes measurable, and newcomers have a place to ask and start
-- **Depends on:** Rommel: Discussions setting, LGPL wording, analytics tool
+- **Other prerequisites:** Rommel: Discussions setting, LGPL wording, analytics tool
 - **Milestones:**
     - M1 Measure and cite: [#1309](https://github.com/UnBBayes/unbbayes/issues/1309 "Analytics with referrers on the site and web.unbbayes.org, plus a weekly growth snapshot"), [#1310](https://github.com/UnBBayes/unbbayes/issues/1310 "Add CITATION.cff with CI validation, and a Cite block in the README and on the site"), [#1331](https://github.com/UnBBayes/unbbayes/issues/1331 "LGPL licence line on the site, README and docs home")
     - M2 Community: [#1311](https://github.com/UnBBayes/unbbayes/issues/1311 "CONTRIBUTING.md, CODE_OF_CONDUCT.md and a mentored-projects page"), [#1312](https://github.com/UnBBayes/unbbayes/issues/1312 "Good-first-issue pipeline: 3–5 per release per team, counted on the dashboard") — not filed yet: GitHub Discussions with category templates
-    - M3 Launch: [#1337](https://github.com/UnBBayes/unbbayes/issues/1337 "Launch post: Show HN and r/MachineLearning, once the three front doors are live")
 
 ### `docs-gallery-1`: Model gallery content
 
 - **Slot:** Next, approved 2026-12-12
 - **Goal:** 20 gallery models with source, licence and a one-paragraph page each, every one checked against the desktop by a scripted test
 - **What it gives users:** The front door of web.unbbayes.org: one-click textbook and domain models
-- **Depends on:** web-1.2.0 gallery (re-scoped #1246); core BIF reader
+- **Must ship first (hard):** `web-1.3.0` (gallery pages open models through the gallery endpoint)
+- **Other prerequisites:** web-1.2.0 gallery (re-scoped #1246); core BIF reader
 - **Milestones:**
     - M1 Curate and import: [#1316](https://github.com/UnBBayes/unbbayes/issues/1316 "Gallery list: 20 models with source, licence and a one-paragraph description"), [#1317](https://github.com/UnBBayes/unbbayes/issues/1317 "Gallery importer: bnlearn/bnRep to BIF with provenance into gallery.yaml")
     - M2 Pages: not filed yet: Static gallery pages with Open in browser, link-checked
+
+### `launch-2027`: Launch: Show HN and r/MachineLearning
+
+- **Slot:** Next, approved 2026-12-12
+- **Goal:** The launch post goes out when login, the gallery, an MCP registry listing, a working notebook, the read cache and two weeks of analytics are all live.
+- **What it gives users:** One coordinated moment that sends visitors to working front doors.
+- **Must ship first (hard):** `web-1.2.0` (launch gate: login live); `web-1.3.0` (launch gate: gallery and read cache live); `docs-gallery-1` (launch gate: gallery content); `python-0.2.0` (launch gate: a notebook runs with pip install); `mcp-1.0.0` (launch gate: MCP listed in a registry); `community-2027.01` (launch gate: analytics baseline and community set-up)
+- **Milestones:**
+    - M1 Post: [#1337](https://github.com/UnBBayes/unbbayes/issues/1337 "Launch post: Show HN and r/MachineLearning, once the three front doors are live")
 
 ### `docs-2027.Q1`: Complete, redesigned docs site
 
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** No Planned pages, module READMEs point to the site, the redesigned theme builds strictly with links resolving, and the PT scope passes a parity test
 - **What it gives users:** Every feature has a written, tested docs page; build, link and PT parity checks stay green
-- **Depends on:** #308 retargeted to main; product designer (needs-design); PT scope (Q8)
+- **Comes after (soft):** `docs-2026.12`
+- **Other prerequisites:** #308 retargeted to main; product designer (needs-design); PT scope (Q8)
 - **Milestones:**
     - M1 Missing pages: [#151](https://github.com/UnBBayes/unbbayes/issues/151 "Expand the docs: getting started, user guide for the editor, file formats, API/MCP, plug-in guide"), [#153](https://github.com/UnBBayes/unbbayes/issues/153 "Docs plan: improve, update and expand the UnBBayes documentation"), [#1125](https://github.com/UnBBayes/unbbayes/issues/1125 "Docs check: fail the build on a page still marked Planned")
     - M2 Module READMEs: [#171](https://github.com/UnBBayes/unbbayes/issues/171 "README.txt files still describe assembly:assembly and Eclipse")
@@ -127,7 +141,8 @@
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** EN/PT slides, 6 exercises with per-learner copy links, and an instructor page; each link passes the two-session copy test
 - **What it gives users:** Courses can switch from installed tools to a zero-install editor
-- **Depends on:** web-1.2.0 copy links (#1303); docs-gallery-1
+- **Must ship first (hard):** `web-1.3.0` (exercises use per-learner copy links)
+- **Other prerequisites:** web-1.2.0 copy links (#1303); docs-gallery-1
 - **Milestones:**
     - M1 Kit: [#1324](https://github.com/UnBBayes/unbbayes/issues/1324 "Teaching kit: EN/PT slides, exercises with per-learner copy links, instructor page")
 
