@@ -3,7 +3,7 @@
 
 # Assistant
 
-**Owner:** Core team today (ships inside the desktop; team to be decided).
+**Owner:** Assistant team (ships inside the desktop build).
 
 **Who it is for.** Learners and occasional modellers who open UnBBayes and don't know where to start. (Audience only; phases and goals are feature-based since 2026-12-09.)
 

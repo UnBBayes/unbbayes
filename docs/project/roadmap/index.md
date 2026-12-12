@@ -22,10 +22,10 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 | [Web editor](web.md) | Web team | 6 (Now 1, Next 2, Later 3) |
 | [MCP server and Python package](mcp.md) | MCP team | 6 (Now 1, Next 3, Later 2) |
 | [Core library and desktop](core.md) | Core team | 10 (Now 2, Next 2, Later 6) |
-| [Assistant](assistant.md) | Core team today (ships inside the desktop; team to be decided) | 6 (Now 2, Next 1, Later 3) |
-| [Learning](learning.md) | Core team today (ships inside the desktop; team to be decided) | 9 (Now 1, Next 1, Later 3, Backlog 4) |
-| [Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)](plugins.md) | Core team today (team to be decided) | 12 (Now 1, Next 1, Later 10) |
-| [Docs, community and infrastructure](docs-infra.md) | Docs and infra team (to be staffed) | 12 (Now 2, Next 8, Later 2) |
+| [Assistant](assistant.md) | Assistant team (ships inside the desktop build) | 6 (Now 2, Next 1, Later 3) |
+| [Learning](learning.md) | Learning team (ships inside the desktop build) | 9 (Now 1, Next 1, Later 3, Backlog 4) |
+| [Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)](plugins.md) | Plug-ins team | 12 (Now 1, Next 1, Later 10) |
+| [Docs, community and infrastructure](docs-infra.md) | Infra and docs team | 12 (Now 2, Next 8, Later 2) |
 | [Research and papers](research.md) | Research team (Research Corner lead) | 6 (Now 1, Next 2, Later 3) |
 
 Every release belongs to exactly one project. The plug-ins share their releases (P1, P2, ...), so each plug-in release is owned by the plug-ins project as a whole.

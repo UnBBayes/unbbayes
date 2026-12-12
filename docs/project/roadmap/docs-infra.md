@@ -3,7 +3,7 @@
 
 # Docs, community and infrastructure
 
-**Owner:** Docs and infra team (to be staffed).
+**Owner:** Infra and docs team.
 
 **Who it is for.** Users and teachers who install and learn UnBBayes, the four product teams that need a green main and a release path, and Rommel with the agent team. (Audience only; phases and goals are feature-based since 2026-12-09.)
 

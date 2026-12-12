@@ -16,6 +16,10 @@ Login comes first (Web 1.2): signed-in users get the full feature set, and guest
 
 REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2, and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
+Each project has its own team (Rommel, 2026-12-12): Web, MCP (with the Python package), Core, Assistant, Learning, Plug-ins, Infra and docs, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work, and those releases start when their teams are staffed.
+
+The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Java 21 comes after it (soft), because removing those jars also clears a JDK 25 blocker.
+
 ## Timeline
 
 One lane per project. The dates are initial estimates.
@@ -56,7 +60,7 @@ gantt
     learning-1.16.16                     :l2, 2027-03-15, 2027-04-30
     section Plug-ins
     plugins-p1 (in desktop next)         :x1, 2026-12-20, 2027-03-15
-    plugins-p12 PR-OWL modernisation     :x12, 2027-04-01, 2027-05-31
+    plugins-p12 PR-OWL, Protégé 3 retired :x12, 2027-01-11, 2027-03-14
     section Research
     research-n1 memorization note        :n1, 2026-12-12, 2026-12-24
     research-r1 study and preprint       :r1, 2027-01-05, 2027-04-30

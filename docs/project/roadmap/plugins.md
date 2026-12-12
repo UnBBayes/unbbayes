@@ -3,7 +3,7 @@
 
 # Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)
 
-**Owner:** Core team today (team to be decided).
+**Owner:** Plug-ins team.
 
 The plug-ins share releases (P1, P2, ...), so each release below lists every plug-in it covers.
 
@@ -67,19 +67,32 @@ Covers: Example plug-ins and shared plug-in sweeps, MEBN (model, SSBN, editor), 
 
 Covers: Example plug-ins and shared plug-in sweeps, LPE (MPE, edge strength), MEBN (model, SSBN, editor), MLN, MSBN, Metaphor, Noisy-MAX, OOBN, OOBN Japanese resources, PR-OWL 2 Protégé editor, PR-OWL 2 text mode, PRM, SBN (subjective BNs), Sampling (Monte Carlo, likelihood weighting, Gibbs), UMP-ST (pomcPlugin), UnBMiner.
 
-### `plugins-p3`: MEBN 1.21: editor fixes, entity-named SSBN nodes, PR-OWL 1 on current libraries
+### `plugins-p3`: MEBN 1.21: editor fixes and entity-named SSBN nodes
 
 - **Slot:** Later
-- **Goal:** SSBN node names match entity names (#558), the filed MEBN editor bugs are fixed, each with a test or scripted scenario, and PR-OWL 1 files round-trip on current libraries instead of Protégé 3.2 / Jena 2.4 (#345)
-- **What it gives users:** The query API finds SSBN nodes by entity name (#558); editor bugs on the tutorial paths fixed; PR-OWL 1 I/O without the 2006 Protégé 3.2 / Jena 2.4 / Xerces 2.8.1 jars, checked by round-trip tests
+- **Goal:** SSBN node names match entity names (#558) and the filed MEBN editor bugs are fixed, each with a test or scripted scenario
+- **What it gives users:** The query API finds SSBN nodes by entity name (#558); editor bugs on the tutorial paths fixed
 - **Comes after (soft):** `plugins-p2`
-- **Other prerequisites:** P2 on the same screens; #345 after the round-trip test set (M2); the CVE claim in #345 is unverified, so it is planned as debt with security upside
+- **Other prerequisites:** P2 on the same screens
 - **Milestones:**
     - M1 Editor fixes: [#558](https://github.com/UnBBayes/unbbayes/issues/558 "MEBN: SSBN node names mix the case of entity names (HarmPotential__st3_T0 next to StarshipClass__ST3)"), [#235](https://github.com/UnBBayes/unbbayes/issues/235 "Warn user if the name of a MTheory is too long [SF bugs #135]"), [#295](https://github.com/UnBBayes/unbbayes/issues/295 "Option Save SSBN Generation Log [SF feature-requests #124]"), [#251](https://github.com/UnBBayes/unbbayes/issues/251 "Tree of object entities in GUI should automatically select newly created entity. [SF bugs #181]"), [#286](https://github.com/UnBBayes/unbbayes/issues/286 "Implement zoom to MTheory view [SF feature-requests #100]"), [#259](https://github.com/UnBBayes/unbbayes/issues/259 "MEBN save does not work [SF bugs #194]"), [#210](https://github.com/UnBBayes/unbbayes/issues/210 "Blank error when editing context node formula [SF bugs #86]"), [#199](https://github.com/UnBBayes/unbbayes/issues/199 "Can not edit MTheory name [SF bugs #44]")
-    - M2 PR-OWL 1 round-trip tests: not filed yet: PR-OWL 1 round-trip test set: load, save and reload every shipped PR-OWL 1 example and compare the MTheory, passing on today's Protégé 3.2 / Jena 2.4 stack as the baseline
-    - M3 PR-OWL 1 on current libraries: [#345](https://github.com/UnBBayes/unbbayes/issues/345 "MEBN-13: Replace Protege 3.2 / Jena 2.4 for PR-OWL 1 I/O") — not filed yet: Release MEBN 1.21: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts); RELEASE row, re-shot editor screenshots (EN/PT, light/dark)
+    - M2 Ship: not filed yet: Release MEBN 1.21: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts); RELEASE row, re-shot editor screenshots (EN/PT, light/dark)
 
 Covers: MEBN (model, SSBN, editor), MEDG (decision graphs on MEBN).
+
+### `plugins-p12`: PR-OWL: Protégé 3 retired and PR-OWL modernised (SHACL, Turtle, namespace)
+
+- **Slot:** Later, approved 2026-12-12
+- **Goal:** Every shipped PR-OWL 1 example round-trips (golden tests on today's stack first), then loads and saves identically through OWL API 5 with Jena 2.4 moved to 5 where SPARQL still uses it, and the Protégé 3.2 / Jena 2.4 / Xerces 2.8.1 jars are removed (#345); SHACL shapes validate every PR-OWL 2 example, with a stable namespace and Turtle examples in the docs (#1328)
+- **What it gives users:** PR-OWL checkable in today's ontology tools; one ontology stack; the 2006 jars gone (one JDK 25 blocker removed)
+- **Comes after (soft):** `plugins-p2`
+- **Other prerequisites:** golden tests on examples/mebn (M1, run on today's stack before any library swap)
+- **Milestones:**
+    - M1 PR-OWL 1 golden tests: not filed yet: PR-OWL 1 round-trip test set: load, save and reload every shipped PR-OWL 1 example and compare the MTheory, passing on today's Protégé 3.2 / Jena 2.4 stack as the baseline
+    - M2 PR-OWL 1 on OWL API 5; Protégé 3 retired: [#345](https://github.com/UnBBayes/unbbayes/issues/345 "MEBN-13: Replace Protege 3.2 / Jena 2.4 for PR-OWL 1 I/O") — not filed yet: PR-OWL 1 I/O on OWL API 5; Jena 2.4 to 5 where SPARQL still uses it; Release the MEBN and PR-OWL plug-ins with the new I/O (version, changelog, ZIPs; follow the release workflow)
+    - M3 PR-OWL 2 vocabulary: SHACL, namespace, Turtle: [#1328](https://github.com/UnBBayes/unbbayes/issues/1328 "PR-OWL 2: SHACL shapes, a stable namespace and Turtle examples")
+
+Covers: MEBN (model, SSBN, editor).
 
 ### `plugins-p7`: MEBN 1.x: queries for scripts and agents (UBF / PR-OWL 1)
 
@@ -119,19 +132,6 @@ Covers: MEBN (model, SSBN, editor).
 - **Milestones:**
     - M1 Text format: [#1213](https://github.com/UnBBayes/unbbayes/issues/1213 "Text format for MTheories that round-trips to PR-OWL 2")
     - M2 LLM drafting: [#357](https://github.com/UnBBayes/unbbayes/issues/357 "MEBN-25: LLM-assisted LPD script editor that validates with the existing compiler") — not filed yet: Design spec: LLM drafts entities, random variables and MFrags following UMP-ST steps, checked by the MEBN compiler; Prototype MFrag drafting on Starship and VehicleIdentification and score it against the hand-built models; Score LPD drafts (#357) on the evaluation set: share that compile on first try, node recall and posterior error against the hand-written LPDs; Release Plug-ins P9 (MEBN): follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)
-
-Covers: MEBN (model, SSBN, editor).
-
-### `plugins-p12`: PR-OWL modernisation: SHACL, Turtle, Protégé 3 retired
-
-- **Slot:** Later, approved 2026-12-12
-- **Goal:** SHACL shapes validate every PR-OWL 2 example; Turtle examples in the docs; PR-OWL 1 files load identically through OWL API (golden tests), then the Protégé 3.x jars are removed
-- **What it gives users:** PR-OWL checkable in today's ontology tools, one ontology stack, one JDK 25 blocker gone
-- **Comes after (soft):** `plugins-p7`
-- **Other prerequisites:** plugins-p7 (#358 headless MEBN); golden tests on examples/mebn
-- **Milestones:**
-    - M1 Vocabulary: [#1328](https://github.com/UnBBayes/unbbayes/issues/1328 "PR-OWL 2: SHACL shapes, a stable namespace and Turtle examples")
-    - M2 Retire Protégé 3: [#345](https://github.com/UnBBayes/unbbayes/issues/345 "MEBN-13: Replace Protege 3.2 / Jena 2.4 for PR-OWL 1 I/O") — not filed yet: Golden tests for every PR-OWL 1 example; PR-OWL 1 I/O on OWL API 5; Jena 2.4 to 5 where SPARQL still uses it
 
 Covers: MEBN (model, SSBN, editor).
 

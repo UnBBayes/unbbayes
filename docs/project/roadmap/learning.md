@@ -3,7 +3,7 @@
 
 # Learning
 
-**Owner:** Core team today (ships inside the desktop; team to be decided).
+**Owner:** Learning team (ships inside the desktop build).
 
 **Who it is for.** Desktop users who want a network from a data table without Python or R, LLM agents that build hybrid networks (LLM structure, data for the numbers), and Java developers using the headless API. (Audience only; phases and goals are feature-based since 2026-12-09.)
 
