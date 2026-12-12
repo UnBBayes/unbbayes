@@ -47,6 +47,7 @@
 - **Milestones:**
     - M1 Gallery and copy links: [#1339](https://github.com/UnBBayes/unbbayes/issues/1339 "Web 1.2: gallery endpoint and per-learner copy links"), [#1303](https://github.com/UnBBayes/unbbayes/issues/1303 "Web: validate a shareable classroom model with independent student copies")
     - M2 Read cache and ship: [#1340](https://github.com/UnBBayes/unbbayes/issues/1340 "Web 1.2: read-path cache and size cap for the public instance")
+    - M3 Gallery maintainers (by account): [#1362](https://github.com/UnBBayes/unbbayes/issues/1362 "Web 1.3: gallery_maintainer role and the operator grant command (two linked providers required)"), [#1363](https://github.com/UnBBayes/unbbayes/issues/1363 "Web 1.3: publish to the gallery from the editor, with step-up re-auth and a 10/day cap"), [#1364](https://github.com/UnBBayes/unbbayes/issues/1364 "Web 1.3: unpublish a gallery model (soft; pinned URLs answer 410)"), [#1361](https://github.com/UnBBayes/unbbayes/issues/1361 "Web 1.3: gallery_events log and its operator page")
 
 ### `web-1.1.0`: web-v1.1.0
 
