@@ -29,7 +29,8 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 | [Core library and desktop](core.md) | Core team | 9 (Now 2, Next 2, Later 5) |
 | [Assistant](assistant.md) | Assistant team (ships inside the desktop build) | 6 (Now 2, Next 1, Later 3) |
 | [Learning](learning.md) | Learning team (ships inside the desktop build) | 9 (Now 1, Next 1, Later 3, Backlog 4) |
-| [Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)](plugins.md) | Plug-ins team | 12 (Now 1, Next 1, Later 10) |
+| [Plug-ins (sampling, OOBN, PRM, MLN, ...)](plugins.md) | Plug-ins team | 5 (Now 1, Next 1, Later 3) |
+| [MEBN and PR-OWL](mebn.md) | MEBN team | 11 (Next 1, Later 10) |
 | [Docs, community and infrastructure](docs-infra.md) | Docs & community team | 12 (Now 2, Next 8, Later 2) |
 | [Research and papers](research.md) | Research team (Research Corner lead) | 8 (Now 2, Next 2, Later 4) |
 

@@ -30,7 +30,7 @@
 - **What it gives users:** Rommel decides whether UnBBayes builds MEBN structure learning in 2027, and on what
 - **Comes after (soft):** `research-n1`
 - **Milestones:**
-    - M1: [#1217](https://github.com/UnBBayes/unbbayes/issues/1217 "Research: MEBN structure learning, a go or no-go for 2027")
+    - M1: [#1217](https://github.com/UnBBayes/unbbayes/issues/1217 "Research: MEBN structure learning, a go or no-go for 2027") (closed)
 
 ### `research-r1`: R1: When should an LLM call a BN engine?
 

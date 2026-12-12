@@ -271,5 +271,6 @@ nav:
           - Assistant: project/roadmap/assistant.md
           - Learning: project/roadmap/learning.md
           - Plug-ins: project/roadmap/plugins.md
+          - MEBN and PR-OWL: project/roadmap/mebn.md
           - Docs, community and infrastructure: project/roadmap/docs-infra.md
           - Research and papers: project/roadmap/research.md

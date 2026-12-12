@@ -27,7 +27,8 @@ The first release in each row is the one active now (or next to activate); the r
 | Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish` |
 | Assistant | `assistant-alpha2` | `assistant-beta1`, `assistant-final`, `assistant-learn`, `assistant-web` |
 | Learning | `learning-1.14.11` | `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
-| Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
+| Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p4`, `plugins-p6`, `plugins-p11` |
+| MEBN | `mebn-1.21.0` | `mebn-1.22.0`, `mebn-1.23.0`, `mebn-revived`, `mebn-1.24.0`, `mebn-1.25.0`, `umpst-1.2.0`, `mebn-1.26.0`, `mebn-1.27.0`, `mebn-case-study`, `mebn-1.28.0` |
 | Docs & community | `sourceforge-exit` | `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
 | Research | `research-n1` | `research-n2`, `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5`, `research-r6` |
 
@@ -39,9 +40,9 @@ Login comes first (Web 1.2): signed-in users get the full feature set, and guest
 
 REST v1 comes in two steps (option A, Rommel, 2026-12-12). Web 1.1 serves it with auth.mode=off: no keys, for a local or CI server. Web 1.2 adds sign-in, personal API keys (read, write, mcp) and per-user network lists, and without login the hosted API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.1 (the Python team did python-groundwork first: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
-Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.11 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
+Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, MEBN and PR-OWL, Docs & community, and Research. Assistant alpha 2, learning-1.14.11 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
 
-The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Core 5.0, which starts with Java 21 ([versioning record](https://github.com/UnBBayes/unbbayes/blob/main/docs/design/versioning.md) §5), comes after it (soft), because removing those jars clears a JDK 25 blocker.
+MEBN and PR-OWL is its own project and team (Rommel, 2026-12-12: "do both Swing and web editor and it should become its own project like Learning"). The team starts after plugins-p1 ships. Its first release, mebn-1.21.0, pins every example with golden tests and adds headless queries; mebn-1.23.0 moves PR-OWL 1 and 2 to one reader on Java 21, which Core 5.0 waits for. Swing and the web editor share one action layer: Swing gets bulk entity creation first, the web gets queries first (#1216).
 
 ## Timeline
 
@@ -85,7 +86,11 @@ gantt
     section Plug-ins
     plugins-p1                           :x1, 2026-12-12, 2027-01-31
     plugins-p2                           :x2, 2027-02-01, 2027-02-28
-    plugins-p12 PR-OWL, Protégé 3 retired :x12, 2027-03-01, 2027-04-30
+    plugins-p4 examples, revived plug-ins :x4, 2027-03-01, 2027-03-31
+    section MEBN and PR-OWL
+    mebn-1.21.0 safety net, queries      :e1, 2027-02-01, 2027-03-07
+    mebn-1.22.0 editor fixes              :e2, 2027-03-08, 2027-03-31
+    mebn-1.23.0 one reader on Java 21     :e3, 2027-04-01, 2027-05-31
     section Research
     research-n1 memorization note        :n1, 2026-12-12, 2026-12-24
     research-n2 MEBN learning note       :n2, 2026-12-26, 2027-01-04
@@ -208,4 +213,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `research-n2`, `research-r6`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mebn-1.22.0`, `mebn-1.23.0`, `mebn-1.24.0`, `mebn-1.25.0`, `mebn-1.26.0`, `mebn-1.27.0`, `mebn-1.28.0`, `mebn-case-study`, `mebn-revived`, `plugins-p11`, `plugins-p2`, `plugins-p4`, `plugins-p6`, `research-n2`, `research-r6`, `umpst-1.2.0`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
