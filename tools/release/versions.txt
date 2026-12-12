@@ -18,7 +18,7 @@ unbbayes                                                  4.49.0
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import
-unbbayes.learning                                         1.14.14 # 1.3.2 + 13 features, 12 bugs
+unbbayes.learning                                         1.14.15 # 1.3.2 + 13 features, 13 bugs
 unbbayes.learning.incrementalLearning                     1.2.6   # 1.2.0 + 5 bugs
 unbbayes.datamining                                       1.2.9   # 1.1.3 + 1 feature, 5 bugs
 unbbayes.metaphor                                         1.2.3   # 1.1.0 + 1 feature, 2 bugs
