@@ -33,7 +33,8 @@ contract with a version. It sits at the head of the longest chain in that plan:
 - A shared parity corpus that Java, REST and Python tests all run (decision 19).
 
 **Non-goals:**
-- Logins and roles (web 2.0, design D10).
+- Logins, roles and sharing themselves: the web login ADR (`web-login.md`, PR #1350) defines them. This
+  record only says how REST v1 carries them (§7).
 - GraphQL, gRPC, or streaming edits over REST. The WebSocket stays the live-editing channel, versioned
   separately.
 - Implementation, which comes after the Dec 14 budget reset (see Rollout).
@@ -115,7 +116,8 @@ logic of its own: it is routing, validation and the contract.
 **Idempotency (edits).**
 - The op log replays by `(network, author, clientOpId)`, and an edit needs a non-blank `clientOpId`.
   REST sets both itself:
-  - **`author`** is the constant **`rest`**. It must not be derived from the client's address: the
+  - **`author`** is **`user:<uuid>`** for a signed-in caller (the stable user id; collaborators see
+    the display name), and the constant **`rest`** for everyone else. It must not be derived from the client's address: the
     WebSocket broadcast shows `author` to every editor of the network, and a hash of an IPv4 address
     can be reversed by trying all of them. A per-address author would also break a retry that comes
     from another address, such as a phone switching networks.
@@ -157,7 +159,8 @@ logic of its own: it is routing, validation and the contract.
 | Status | Codes |
 |---|---|
 | 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
-| 403 | `deletes_disabled`, `not_owner`, `example_copy` |
+| 401 | **added by the login ADR (§7):** `unauthenticated`, `login_required`, with `WWW-Authenticate: Bearer` |
+| 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
 | 404 | `unknown_network` |
 | 409 | `not_deleted`, `no_network` |
 | 410 | `deleted_network` |
@@ -280,6 +283,24 @@ drift apart.
   evidence type (hard, soft, likelihood, Jeffrey), and the ADR-001 anchor.
 - **Growth:** every bug fix that changes numbers adds a case. So does every gallery model, with its
   default query.
+
+### 7. Authentication (with the web login ADR, PR #1350)
+
+These are additive under §4, with no v2. With `unbbayes.web.auth.mode=off` (self-hosted default)
+nothing here applies, and v1 behaves as described above.
+
+- **Credentials:** the session cookie (browser, with CSRF on state changes), or
+  `Authorization: Bearer ubb_pat_<token>`, a personal access token (scopes `read`, `write`, `mcp`;
+  expires within 1 year; stored hashed). Bearer requests are exempt from CSRF.
+- **`GET /api/v1/networks`:** a guest or anonymous caller gets the gallery only, as in §2. A signed-in
+  caller also gets their own networks and the ones shared with them, chosen with
+  `?scope=gallery|mine|shared` (default: all three).
+- **Access:** reads and edits follow the login ADR's `Authorizer`: owner, editor, viewer, share link,
+  and owner token for guest networks. A caller who can't read a network gets **404 `unknown_network`**,
+  so ids aren't confirmed.
+- **The Python client** reads `UNBBAYES_TOKEN`. Without it, it works as a guest (gallery and the guest
+  limits).
+
 
 ## Alternatives considered
 
