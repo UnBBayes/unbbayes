@@ -145,8 +145,8 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades:
               - pt/novidades/index.md
-              - "4.48.85": pt/novidades/4.48.85.md
-              - "4.38.64": pt/novidades/4.38.64.md
+              - pt/novidades/4.48.85.md
+              - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
@@ -258,8 +258,8 @@ nav:
       - project/index.md
       - What's new:
           - project/whats-new/index.md
-          - "4.48.85": project/whats-new/4.48.85.md
-          - "4.38.64": project/whats-new/4.38.64.md
+          - project/whats-new/4.48.85.md
+          - project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - Wiki home page: wiki/home.md
