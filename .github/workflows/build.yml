@@ -36,6 +36,7 @@ jobs:
         with:
           java-version: '21'
           scope: core
+          central-mirror: 'true'
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -77,6 +78,7 @@ jobs:
         with:
           java-version: '21'
           scope: core
+          central-mirror: 'true'
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -121,6 +123,7 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           scope: newer-java
+          central-mirror: 'true'
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
       - name: Test on Java ${{ matrix.java }}
@@ -197,6 +200,7 @@ jobs:
         with:
           java-version: '21'
           scope: modules
+          central-mirror: 'true'
 
       - name: Load the PRM.ru test databases
         if: matrix.shard == 'rest'
@@ -341,6 +345,7 @@ jobs:
         with:
           java-version: '21'
           scope: launchers
+          central-mirror: 'true'
 
       - name: Build the download
         run: mvn -B -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package org.apache.maven.plugins:maven-assembly-plugin:single
@@ -400,6 +405,7 @@ jobs:
         with:
           java-version: '21'
           scope: learning-macos
+          central-mirror: 'true'
 
       - name: Install the core
         run: mvn -B -DskipTests install
@@ -440,6 +446,7 @@ jobs:
         with:
           java-version: '21'
           scope: plugins
+          central-mirror: 'true'
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh

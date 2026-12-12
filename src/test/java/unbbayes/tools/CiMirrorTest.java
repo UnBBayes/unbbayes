@@ -44,13 +44,46 @@ public class CiMirrorTest {
 		assertEquals("ci-checksums", doc.getElementsByTagName("activeProfile").item(0).getTextContent().trim());
 	}
 
-	/** The maven-setup action sets MAVEN_ARGS to these settings; the publishing workflow does not use it. */
+	private static String read(String path) throws Exception {
+		return new String(Files.readAllBytes(new File(root(), path).toPath()), StandardCharsets.UTF_8);
+	}
+
+	/** The action uses the mirror only when a job asks for it (central-mirror: 'true'); the default is off. */
 	@Test
-	public void onlyTheCiSetupUsesTheMirror() throws Exception {
-		String setup = new String(Files.readAllBytes(new File(root(), ".github/actions/maven-setup/action.yml").toPath()), StandardCharsets.UTF_8);
+	public void theMirrorIsOptInInTheAction() throws Exception {
+		String setup = read(".github/actions/maven-setup/action.yml");
+		assertTrue(setup.contains("central-mirror:"));
+		assertTrue(setup.contains("default: 'false'"));
+		assertTrue(setup.contains("if: inputs.central-mirror == 'true'"));
 		assertTrue(setup.contains("MAVEN_ARGS=-s "));
 		assertTrue(setup.contains("tools/ci/settings.xml"));
-		String publish = new String(Files.readAllBytes(new File(root(), ".github/workflows/maven-central.yml").toPath()), StandardCharsets.UTF_8);
-		assertFalse("publishing resolves from Central itself", publish.contains("maven-setup") || publish.contains("MAVEN_ARGS"));
+	}
+
+	/** Jobs that build what we publish download from Central itself: none of them enables the mirror. */
+	@Test
+	public void releaseBuildingWorkflowsDoNotEnableTheMirror() throws Exception {
+		File dir = new File(root(), ".github/workflows");
+		int checked = 0;
+		for (File f : dir.listFiles()) {
+			String n = f.getName();
+			if (n.startsWith("mcp-packages") || n.startsWith("maven-central") || n.startsWith("web-release")) {
+				String yml = read(".github/workflows/" + n);
+				assertFalse(n + " must not enable the mirror", yml.contains("central-mirror") || yml.contains("MAVEN_ARGS"));
+				checked++;
+			}
+		}
+		assertTrue("mcp-packages, maven-central, maven-central-dry-run and web-release exist", checked >= 4);
+	}
+
+	/** The test workflows do enable it, in every maven-setup step, so the shards avoid Central's 429s. */
+	@Test
+	public void testWorkflowsEnableTheMirrorInEverySetup() throws Exception {
+		for (String n : new String[] { "build", "mcp-tests", "web" }) {
+			String yml = read(".github/workflows/" + n + ".yml");
+			int setups = yml.split("uses: \\./\\.github/actions/maven-setup", -1).length - 1;
+			int on = yml.split("central-mirror: 'true'", -1).length - 1;
+			assertTrue(n, setups > 0);
+			assertEquals(n + ": every maven-setup step sets central-mirror", setups, on);
+		}
 	}
 }
