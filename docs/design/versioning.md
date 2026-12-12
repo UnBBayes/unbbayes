@@ -1,6 +1,6 @@
 # Versioning and breaking changes across the projects
 
-**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only)
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only; §5 correction note)
 
 Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
 core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
@@ -139,6 +139,17 @@ contract (§1):
   - the #916 plug-in re-check green on JDK 21 and 25.
 
   The inventory is 5.0's M0 first task. It's filed by the PM as an issue under `core-5.0`.
+
+  > **Correction (2026-12-12).** Two facts above were wrong when written. The decisions don't change.
+  > - **No SecurityManager calls are left.** On `main` no Java file calls or names `SecurityManager`, so
+  >   there is nothing to remove. The inventory should confirm this with the JDK 21 and 25 builds and
+  >   record it, instead of filing a migration issue. This also corrects §7's "Trigger 2" line.
+  >   Trigger 2 doesn't depend on it: it is about the minimum Java version (§2).
+  > - **The PR-OWL 2 modules use Protégé 4.1 with OWL API 3.1, not Protégé 3.** They are
+  >   `unbbayes.gui.mebn.ontology.protege`, with `protege.version` 4.1.0.b213 and
+  >   `org.semanticweb.owl.owlapi` 3.1.0.1620. Protégé 3.2 appears only in the old core POMs copied
+  >   into `mvn_lib/` of the datamining and incremental-learning modules. The inventory should list
+  >   "Protégé 4.1 and OWL API 3.1", and check whether anything still uses those `mvn_lib` copies.
 - **Why not keep Java 21 in 4.x:** that only works if trigger 2 is rejected (see §2).
 - **Why not fold everything into one big 5.0:** with Java 21 as its first milestone, 5.0 can start as
   soon as the runtime work is ready. The API work follows inside the same major, behind #1048's check.
@@ -202,7 +213,8 @@ agreement covers:
 - **Trigger 3 and the 5.0 refactor** (#54, #37): core's model is his, and MEBN, SBN and MEDG
   subclass its nodes.
 - **Trigger 2:** the Protégé-based modules install a SecurityManager (`ProtegeBundleLauncher`), and
-  that call has to go for Java 21.
+  that call has to go for Java 21. (Corrected 2026-12-12: the call is already gone; see the correction
+  note in §5.)
 - **§4 and §6:** the numbering change covers his plug-ins' own versions, and every plug-in descriptor
   needs the new range form at the first semver release.
 - **File formats** (trigger 4): `.ubf` and PR-OWL are his.
