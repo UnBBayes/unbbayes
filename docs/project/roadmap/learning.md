@@ -92,7 +92,7 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** BOSS and GRaSP run from the API, exact search returns the optimal network up to 20 variables, and structural EM learns structure from data with missing values.
 - **What it gives users:** Matches Tetrad's and causal-learn's newest score-based searches and bnlearn's structural EM; exact search gives a ground truth for small problems.
-- **Comes after (soft):** `learning-1.25`
+- **Comes after (soft):** `learning-1.28`
 - **Other prerequisites:** learning-1.25 (scorecard)
 - **Milestones:**
     - M1 Searches: [#1144](https://github.com/UnBBayes/unbbayes/issues/1144 "Add BOSS and GRaSP permutation-based searches"), [#1145](https://github.com/UnBBayes/unbbayes/issues/1145 "Add exact search (dynamic programming) up to 20 variables")
@@ -103,7 +103,7 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** Counts come from a shared sufficient-statistics cache, score and CI-test evaluations run on all cores, and hill climbing, tabu and GES on Alarm at 10,000 rows finish within 2x of bnlearn.
 - **What it gives users:** Runtime parity on the scorecard;
-- **Comes after (soft):** `learning-1.25`
+- **Comes after (soft):** `learning-1.31`
 - **Other prerequisites:** learning-1.25 (timing harness); TL call on the Java level for the module (Java 8 today)
 - **Milestones:**
     - M1 Counts: [#1149](https://github.com/UnBBayes/unbbayes/issues/1149 "Add a shared sufficient-statistics cache (bitset or AD-tree counts) under scores and CI tests")
@@ -114,7 +114,7 @@
 - **Slot:** Backlog, approved 2026-12-09
 - **Goal:** A Learning wizard (data, variables, learner, prior knowledge, run with progress and cancel, arc review, parameters) in light and dark themes and EN/PT replaces the old windows, one public learning API replaces the 4-string paradigm, and the parity scorecard is green.
 - **What it gives users:** Learning reaches the defined parity with bnlearn, pgmpy, Tetrad and causal-learn in algorithms and runtime, behind a modern, guided UI; the API breaks once, with a migration guide.
-- **Comes after (soft):** `learning-1.28`, `learning-1.31`, `learning-1.34`
+- **Comes after (soft):** `learning-1.34`
 - **Other prerequisites:** learning-1.28; learning-1.31; learning-1.34; core theme (light/dark colours); designer; Shou agrees on removing old classes
 - **Milestones:**
     - M1 Design: [#1153](https://github.com/UnBBayes/unbbayes/issues/1153 "Design the Learning 2.0.0 wizard: steps, recommended defaults, review and comparison views, light/dark and EN/PT"), [#1154](https://github.com/UnBBayes/unbbayes/issues/1154 "Design the Learning 2.0.0 public API and list every removed class and method")

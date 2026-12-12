@@ -18,6 +18,7 @@
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** Release notes list every fix since 4.38.64, a check reports fixes with no RELEASE.txt line, MCP tests run in CI, and board labels match issue state
 - **What it gives users:** Next desktop RC can be cut with complete notes; MCP changes get a CI signal
+- **Comes after (soft):** `sourceforge-exit`
 - **Other prerequisites:** core: list of fixes for #1000; Rommel: approval recorded on #1001; TL gate for the CI step (#827); #826 retake at the RC commit
 - **Milestones:**
     - M1 Release numbers and gate: [#1000](https://github.com/UnBBayes/unbbayes/issues/1000 "Count the core fixes since 4.38.64 in the next release number") (closed), [#916](https://github.com/UnBBayes/unbbayes/issues/916 "Release gate: re-verify every plug-in and module on main before the alpha"), [#826](https://github.com/UnBBayes/unbbayes/issues/826 "Learning tutorial screenshots still show Net Learning Edition (retake for 4.38.66)"), [#1101](https://github.com/UnBBayes/unbbayes/issues/1101 "Report fixes merged since the last tag that have no RELEASE.txt line")
@@ -28,6 +29,7 @@
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** Dashboard shows every release from portfolio.yaml, flags stale roles and offers pause/approve, with zero model calls
 - **What it gives users:** 
+- **Comes after (soft):** `launch-2027`
 - **Other prerequisites:** agent-org approval; mapping output and clean-up approved
 - **Milestones:**
     - M1 Labels and release list: [#1102](https://github.com/UnBBayes/unbbayes/issues/1102 "Create the project: and status: labels and portfolio.yaml as the release list")
@@ -40,6 +42,7 @@
 - **Goal:** render.py produces the 4.46.66-alpha1 news post and what's-new pages (EN and PT) from the version file, and the download page links each product's release
 - **What it gives users:** Download page serves the right artifact per product once web-v1.0.0 exists; alpha release text generated, not hand-written
 - **Must ship first (hard):** `web-1.0.0` (the download page links the published web release)
+- **Comes after (soft):** `infra-2026.12a`
 - **Other prerequisites:** Rommel: render the alpha text now or at beta (Q7); assistant: wording of the post
 - **Milestones:**
     - M1 Alpha release text (news post, what's new): [#406](https://github.com/UnBBayes/unbbayes/issues/406 "Website: weekly news section with RSS (This week in UnBBayes)")
@@ -50,6 +53,7 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** Main requires build and headless, modules gates, and every commit range gets a full Build within an hour
 - **What it gives users:** A red Build on main points to a real failure: required checks, retried downloads, hourly full Build
+- **Comes after (soft):** `infra-2026.12b`
 - **Other prerequisites:** Flaky tests: assistant #870/#930, plug-ins #882/#887, learning #779; Rommel (Q3, Q4)
 - **Milestones:**
     - M1 Plug-in descriptor check: [#332](https://github.com/UnBBayes/unbbayes/issues/332 "PLUG-21: Add a build check that plugin.xml matches the pom") (closed)
@@ -86,7 +90,7 @@
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** SourceForge tickets, forums, news and legacy downloads are on GitHub, and docs links point there
 - **What it gives users:** Code, tickets, history and downloads in one place; no docs link depends on sourceforge.net
-- **Comes after (soft):** `docs-gallery-1`
+- **Comes after (soft):** `community-2027.01`
 - **Other prerequisites:** Rommel (Q1); Shou on SVN (Q2); #194 rebased to main
 - **Milestones:**
     - M1 Tickets, forums and news archive: [#188](https://github.com/UnBBayes/unbbayes/issues/188 "Archive the SourceForge tickets and turn the open ones into GitHub issues"), [#189](https://github.com/UnBBayes/unbbayes/issues/189 "Archive the SourceForge forums and news in the docs site") (closed)
@@ -109,6 +113,7 @@
 - **Goal:** 20 gallery models with source, licence and a one-paragraph page each, every one checked against the desktop by a scripted test
 - **What it gives users:** The front door of web.unbbayes.org: one-click textbook and domain models
 - **Must ship first (hard):** `web-1.3.0` (gallery pages open models through the gallery endpoint)
+- **Comes after (soft):** `docs-2026.12`
 - **Other prerequisites:** web-1.2.0 gallery (re-scoped #1246); core BIF reader
 - **Milestones:**
     - M1 Curate and import: [#1316](https://github.com/UnBBayes/unbbayes/issues/1316 "Gallery list: 20 models with source, licence and a one-paragraph description"), [#1317](https://github.com/UnBBayes/unbbayes/issues/1317 "Gallery importer: bnlearn/bnRep to BIF with provenance into gallery.yaml")
@@ -120,6 +125,7 @@
 - **Goal:** The launch post goes out when login, the gallery, an MCP registry listing, a working notebook, the read cache and two weeks of analytics are all live.
 - **What it gives users:** One coordinated moment that sends visitors to working front doors.
 - **Must ship first (hard):** `web-1.2.0` (launch gate: login live); `web-1.3.0` (launch gate: gallery and read cache live); `docs-gallery-1` (launch gate: gallery content); `python-0.2.0` (launch gate: a notebook runs with pip install); `mcp-1.0.0` (launch gate: MCP listed in a registry); `community-2027.01` (launch gate: analytics baseline and community set-up)
+- **Comes after (soft):** `docs-gallery-1`
 - **Milestones:**
     - M1 Post: [#1337](https://github.com/UnBBayes/unbbayes/issues/1337 "Launch post: Show HN and r/MachineLearning, once the three front doors are live")
 
@@ -128,7 +134,7 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** No Planned pages, module READMEs point to the site, the redesigned theme builds strictly with links resolving, and the PT scope passes a parity test
 - **What it gives users:** Every feature has a written, tested docs page; build, link and PT parity checks stay green
-- **Comes after (soft):** `docs-2026.12`
+- **Comes after (soft):** `docs-teach-1`
 - **Other prerequisites:** #308 retargeted to main; product designer (needs-design); PT scope (Q8)
 - **Milestones:**
     - M1 Missing pages: [#151](https://github.com/UnBBayes/unbbayes/issues/151 "Expand the docs: getting started, user guide for the editor, file formats, API/MCP, plug-in guide"), [#153](https://github.com/UnBBayes/unbbayes/issues/153 "Docs plan: improve, update and expand the UnBBayes documentation"), [#1125](https://github.com/UnBBayes/unbbayes/issues/1125 "Docs check: fail the build on a page still marked Planned")
@@ -142,6 +148,7 @@
 - **Goal:** EN/PT slides, 6 exercises with per-learner copy links, and an instructor page; each link passes the two-session copy test
 - **What it gives users:** Courses can switch from installed tools to a zero-install editor
 - **Must ship first (hard):** `web-1.3.0` (exercises use per-learner copy links)
+- **Comes after (soft):** `infra-2027.02a`
 - **Other prerequisites:** web-1.2.0 copy links (#1303); docs-gallery-1
 - **Milestones:**
     - M1 Kit: [#1324](https://github.com/UnBBayes/unbbayes/issues/1324 "Teaching kit: EN/PT slides, exercises with per-learner copy links, instructor page")

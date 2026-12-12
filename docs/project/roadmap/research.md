@@ -28,6 +28,7 @@
 - **Slot:** Next
 - **Goal:** Pre-registered five-arm study with a treewidth sweep; arXiv preprint in April 2027, then ECSQARU 2027 (May 10) or a UAI 2027 workshop
 - **Must ship first (hard):** `mcp-1.0.0` (the study cites a stable, released tool contract)
+- **Comes after (soft):** `research-n1`
 - **Other prerequisites:** mcp-1.0.0; mcp-1.1.0 (evidence levels)
 - **Milestones:**
     - M1: [#744](https://github.com/UnBBayes/unbbayes/issues/744 "Research note / paper: LLMs reasoning and learning with Bayesian networks (knowledge, data, hybrid, tools)"), [#1307](https://github.com/UnBBayes/unbbayes/issues/1307 "MCP evaluation: compare tool-assisted BN answers against the public BNqMark benchmark"), [#1319](https://github.com/UnBBayes/unbbayes/issues/1319 "R1 pre-registration: hypotheses, arms and metrics for When should an LLM call a BN engine?")
@@ -37,7 +38,7 @@
 - **Slot:** Next
 - **Goal:** Submitted to JOSS after the launch (or June 2027), with AI-usage disclosure
 - **Must ship first (hard):** `web-1.0.0` (JOSS cites released software); `mcp-1.0.0` (JOSS cites released software); `python-0.2.0` (reviewers install with pip)
-- **Comes after (soft):** `launch-2027`
+- **Comes after (soft):** `research-r1`, `launch-2027`
 - **Other prerequisites:** web-1.0.0; mcp-1.0.0; python-0.2.0; JOSS public-history gate
 - **Milestones:**
     - M1: [#1333](https://github.com/UnBBayes/unbbayes/issues/1333 "Software paper for JOSS: UnBBayes on the desktop, in the browser and for AI agents")
@@ -47,7 +48,7 @@
 - **Slot:** Later
 - **Goal:** Round-trip published BNs across tools and formats, with loss reported per hop
 - **Must ship first (hard):** `core-io-uai` (round trips need the .uai format); `python-groundwork` (uses the shared parity corpus)
-- **Comes after (soft):** `docs-gallery-1`
+- **Comes after (soft):** `research-r2`, `docs-gallery-1`
 - **Other prerequisites:** docs-gallery-1; core-io-uai; python-0.1.0 parity corpus
 - **Milestones:**
     - M1: [#1334](https://github.com/UnBBayes/unbbayes/issues/1334 "R3: BN reuse-fidelity study: round-trip published networks across tools and formats")
@@ -57,7 +58,7 @@
 - **Slot:** Later
 - **Goal:** Coverage of posterior intervals from elicited CPT ranges
 - **Must ship first (hard):** `core-causal-1` (needs interval answers from Provenance.range)
-- **Comes after (soft):** `research-r1`
+- **Comes after (soft):** `research-r3`
 - **Other prerequisites:** core-causal-1 (interval answers); research-r1 harness
 - **Milestones:**
     - M1: [#1335](https://github.com/UnBBayes/unbbayes/issues/1335 "R4: interval answers for LLM-elicited CPTs: do the intervals cover the true answer?")
@@ -67,6 +68,7 @@
 - **Slot:** Later
 - **Goal:** A semester of pre/post and usability data; EAAI-28
 - **Must ship first (hard):** `docs-teach-1` (the study uses the teaching kit for a semester)
+- **Comes after (soft):** `research-r4`
 - **Other prerequisites:** docs-teach-1; UnB ethics approval
 - **Milestones:**
     - M1: [#1336](https://github.com/UnBBayes/unbbayes/issues/1336 "R5: teaching study: pre/post and usability data from a semester using the kit")

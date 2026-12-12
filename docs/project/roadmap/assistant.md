@@ -75,7 +75,7 @@
 - **Goal:** Same tools and prompts drive a network in the web studio over MCP, no install.
 - **What it gives users:** Same tools and prompts in the browser over MCP, sharing the evaluation; may make #718 moot.
 - **Must ship first (hard):** `web-1.4.0` (the assistant panel lives in the web agents release)
-- **Comes after (soft):** `assistant-beta1`
+- **Comes after (soft):** `assistant-learn`
 - **Other prerequisites:** Web 1.0 (#974); web-v1.2.0; MCP over HTTP (#851)
 - **Milestones:**
     - M1 Design: [#1076](https://github.com/UnBBayes/unbbayes/issues/1076 "Design: web assistant panel (engine on server or browser, keys, privacy, one prompt)")

@@ -2,72 +2,90 @@
 
 # Release sequence, December 2026 – May 2027
 
-## The dependency rule
+## The rules
 
-- **A release becomes active only when every release it depends on (hard) is released.**
-- **Hard dependencies** are the ones where a release needs another release's published artifact or contract: a deployed endpoint, a released package, a cited version.
-- **Soft orderings** ("comes after") only order ties, for example consecutive releases of the same team. They never block.
-- **Among ready releases,** the order comes from the project's slot and the maintainer's priorities.
-- **Each project has one team,** and only that team works on its releases, within the active limits.
+- **One active release per team** (Rommel, 2026-12-12). Each team works its releases in the order below, one at a time. The others wait.
+- **The next release in a team's order becomes active when the current one ships,** and only if every release it depends on (hard) has shipped. A release that ships inside another release's build, like the assistant, learning and plug-in releases inside Desktop next, counts as shipped for its team once its work is merged and it is in release prep.
+- **Hard dependencies** are the ones where a release needs another release's published artifact or contract: a deployed endpoint, a released package, a cited version. They can cross teams.
+- **The order inside a team is planned here, not decided ad hoc.** The hard dependencies are a check on it: a release never comes before one it depends on.
+- **Each project has one team,** and only that team works on its releases.
+
+## Order per team
+
+The first release in each row is the one active now (or next to activate); the rest follow in this order.
+
+| Team | Active | Then, in order |
+|---|---|---|
+| Web | `web-1.0.0` | `web-1.1.0`, `web-1.2.0`, `web-1.3.0`, `web-1.4.0`, `web-2.0.0` |
+| MCP | `mcp-1.0.0` | `mcp-1.1.0`, `mcp-1.2.0`, `mcp-1.3.0` |
+| Python | `python-groundwork` | `python-0.1.0`, `python-0.2.0` |
+| Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-java-21`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-5.0` |
+| Assistant | `assistant-alpha2` | `assistant-beta1`, `assistant-final`, `assistant-learn`, `assistant-web` |
+| Learning | `learning-1.14.14` | `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
+| Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
+| Docs & community | `community-2027.01` | `sourceforge-exit`, `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
+| Research | `research-n1` | `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5` |
+
+Where a team would otherwise wait on another team, the order fills the gap with releases that need nothing from it. Docs & community runs sourceforge-exit, infra-2026.12a and docs-2026.12 while the gallery waits for Web 1.3. Web finishes 1.1.0, which is 5 of 6 done, before login (1.2.0).
 
 ## What a first visitor sees
 
-Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch (about Apr 1) waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
+Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch (about Apr 7) waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
 
 REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2 (the Python team starts earlier on python-groundwork: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
-Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work, and those releases start when their teams are staffed.
+Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
 
 The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Java 21 comes after it (soft), because removing those jars also clears a JDK 25 blocker.
 
 ## Timeline
 
-One lane per project. The dates are initial estimates.
+One lane per team, one release at a time. The dates are initial estimates. Releases that start after May are in the order above but not on the chart.
 
 ```mermaid
 gantt
-    title UnBBayes releases, Dec 2026 to May 2027 (initial estimates)
+    title UnBBayes releases, Dec 2026 to May 2027 (one release at a time per team; initial estimates)
     dateFormat YYYY-MM-DD
     axisFormat %b %d
-    section Web editor
-    web-1.0.0 (rc1 live)                 :w10, 2026-12-11, 2026-12-22
+    section Web
+    web-1.0.0                            :w10, 2026-12-11, 2026-12-22
     web-1.1.0                            :w11, 2026-12-22, 2027-01-12
-    web-1.2.0 accounts and login         :w12, 2027-01-05, 2027-02-07
-    web-1.3.0 gallery and copy links     :w13, 2027-02-08, 2027-03-07
-    web-1.4.0 agents (continues in June) :w14, 2027-05-16, 2027-05-31
+    web-1.2.0 accounts and login         :w12, 2027-01-12, 2027-02-14
+    web-1.3.0 gallery and copy links     :w13, 2027-02-14, 2027-03-14
     section MCP
     mcp-1.0.0                            :m10, 2026-12-11, 2026-12-24
     mcp-1.1.0 evidence levels            :m11, 2026-12-28, 2027-01-25
-    mcp-1.3.0 do_query (continues in June) :m13, 2027-05-16, 2027-05-31
     section Python
-    python-groundwork (corpus, packaging) :pg, 2027-01-05, 2027-01-31
-    python-0.1.0 REST client             :p01, 2027-02-08, 2027-02-28
-    python-0.2.0 wheels and notebooks    :p02, 2027-03-08, 2027-03-28
-    section Docs, community, infra
+    python-groundwork (corpus, packaging) :pg, 2026-12-12, 2027-01-31
+    python-0.1.0 REST client             :p01, 2027-02-15, 2027-03-07
+    python-0.2.0 wheels and notebooks    :p02, 2027-03-15, 2027-04-04
+    section Docs and community
     community-2027.01                    :c1, 2026-12-11, 2027-01-15
-    docs-gallery-1                       :g1, 2027-03-08, 2027-03-21
-    sourceforge-exit                     :sf, 2027-03-07, 2027-03-28
-    launch-2027                          :milestone, launch, 2027-04-01, 0d
-    docs-teach-1 teaching kit            :t1, 2027-03-08, 2027-04-05
-    section Core and desktop
+    sourceforge-exit                     :sf, 2027-01-16, 2027-02-06
+    infra-2026.12a                       :i1, 2027-02-07, 2027-02-21
+    docs-2026.12                         :d1, 2027-02-22, 2027-03-07
+    docs-gallery-1                       :g1, 2027-03-15, 2027-03-28
+    launch-2027                          :milestone, launch, 2027-04-07, 0d
+    section Core
     core-4.4x-stable-cut                 :k0, 2026-12-11, 2026-12-20
     core-desktop-next                    :k1, 2026-12-20, 2027-03-15
-    core-robust-edges                    :k2, 2027-03-01, 2027-04-10
-    core-java-21                         :k3, 2027-03-15, 2027-04-30
-    core-new-queries (do)                :k4, 2027-04-01, 2027-05-15
-    core-dbn-1                           :k5, 2027-05-01, 2027-05-31
-    section Assistant and learning
-    assistant-alpha2 and learning-1.14.14 (in desktop next) :a2, 2026-12-20, 2027-03-15
-    assistant-beta1                      :a3, 2027-03-15, 2027-04-30
-    learning-1.16.16                     :l2, 2027-03-15, 2027-04-30
+    core-robust-edges                    :k2, 2027-03-16, 2027-04-25
+    core-new-queries (do)                :k4, 2027-04-26, 2027-05-31
+    section Assistant
+    assistant-alpha2                     :a2, 2026-12-11, 2026-12-31
+    assistant-beta1                      :a3, 2027-01-04, 2027-03-15
+    section Learning
+    learning-1.14.14                     :l1, 2026-12-12, 2027-01-31
+    learning-1.16.16                     :l2, 2027-02-01, 2027-03-31
     section Plug-ins
-    plugins-p1 (in desktop next)         :x1, 2026-12-20, 2027-03-15
-    plugins-p12 PR-OWL, Protégé 3 retired :x12, 2027-01-11, 2027-03-14
+    plugins-p1                           :x1, 2026-12-12, 2027-01-31
+    plugins-p2                           :x2, 2027-02-01, 2027-02-28
+    plugins-p12 PR-OWL, Protégé 3 retired :x12, 2027-03-01, 2027-04-30
     section Research
     research-n1 memorization note        :n1, 2026-12-12, 2026-12-24
     research-r1 study and preprint       :r1, 2027-01-05, 2027-04-30
     R1 to ECSQARU 2027                   :milestone, ecs, 2027-05-10, 0d
-    research-r2 JOSS submission          :r2, 2027-04-01, 2027-04-22
+    research-r2 JOSS submission          :r2, 2027-05-01, 2027-05-22
 ```
 
 ## Hard dependencies
@@ -181,7 +199,6 @@ flowchart LR
 
 ## Ready now
 
-These releases have every hard dependency released, and they aren't active yet. Each one is promoted only when its project's team has room, in slot order.
+These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- **Next in line** (their soft orderings are also met): `assistant-beta1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `learning-1.14.14`, `plugins-p1`, `plugins-p11`, `python-groundwork`, `research-n1`, `web-1.2.0`.
-- **Ready but further back** in their project's order: `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-java-21`, `docs-2027.Q1`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-java-21`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mcp-1.1.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.

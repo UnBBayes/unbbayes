@@ -94,7 +94,7 @@ Covers: Example plug-ins and shared plug-in sweeps, LPE (MPE, edge strength), ME
 - **Slot:** Later
 - **Goal:** SSBN node names match entity names (#558) and the filed MEBN editor bugs are fixed, each with a test or scripted scenario
 - **What it gives users:** The query API finds SSBN nodes by entity name (#558); editor bugs on the tutorial paths fixed
-- **Comes after (soft):** `plugins-p2`
+- **Comes after (soft):** `plugins-p12`
 - **Other prerequisites:** P2 on the same screens
 - **Milestones:**
     - M1 Editor fixes: [#558](https://github.com/UnBBayes/unbbayes/issues/558 "MEBN: SSBN node names mix the case of entity names (HarmPotential__st3_T0 next to StarshipClass__ST3)"), [#235](https://github.com/UnBBayes/unbbayes/issues/235 "Warn user if the name of a MTheory is too long [SF bugs #135]"), [#295](https://github.com/UnBBayes/unbbayes/issues/295 "Option Save SSBN Generation Log [SF feature-requests #124]"), [#251](https://github.com/UnBBayes/unbbayes/issues/251 "Tree of object entities in GUI should automatically select newly created entity. [SF bugs #181]"), [#286](https://github.com/UnBBayes/unbbayes/issues/286 "Implement zoom to MTheory view [SF feature-requests #100]"), [#259](https://github.com/UnBBayes/unbbayes/issues/259 "MEBN save does not work [SF bugs #194]"), [#210](https://github.com/UnBBayes/unbbayes/issues/210 "Blank error when editing context node formula [SF bugs #86]"), [#199](https://github.com/UnBBayes/unbbayes/issues/199 "Can not edit MTheory name [SF bugs #44]")
@@ -122,7 +122,7 @@ Covers: MEBN (model, SSBN, editor).
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** An MCP client adds findings to a UBF or PR-OWL 1 MEBN model, queries it and gets the desktop's posteriors and SSBN warnings as JSON; a timed quick start measures the path before and after
 - **What it gives users:** First-order (MEBN) queries for any MCP client, checked on an evaluation set, without waiting for the PR-OWL 2 reader (P5); MEBNQueryService already runs headless on UBF models
-- **Comes after (soft):** `plugins-p3`
+- **Comes after (soft):** `plugins-p6`
 - **Other prerequisites:** P3 (#558: SSBN nodes named by entity, which the query API looks up); MCP 1.0.0 shipped, and the ActionProvider extension point (#1003) for plug-in actions; the Uber TL decides the allowed names (#342) and the API shape (#358; public API, TL trigger 1); Not P5: PR-OWL 2 models follow in P8
 - **Milestones:**
     - M0 Baseline: timed quick start: [#1212](https://github.com/UnBBayes/unbbayes/issues/1212 "MEBN quick start, timed: from a fresh install to a first query")
@@ -163,7 +163,7 @@ Covers: MEBN (model, SSBN, editor).
 - **Slot:** Later
 - **Goal:** One PR-OWL 2 reader that runs headless and round-trips every shipped example
 - **What it gives users:** Headless MEBN for MCP and CI; ~5,000 duplicate lines gone
-- **Comes after (soft):** `plugins-p3`
+- **Comes after (soft):** `plugins-p4`
 - **Other prerequisites:** The Uber TL's design first (file formats; #344 approved as the MEBN family's main project, 2026-12-09); P1 tidy
 - **Milestones:**
     - M1 One reader: [#344](https://github.com/UnBBayes/unbbayes/issues/344 "MEBN-12: Merge the two PR-OWL 2 implementations"), [#649](https://github.com/UnBBayes/unbbayes/issues/649 "PR-OWL 2 IO ignores the local pr-owl2.owl: the default file path is null while the super constructor runs"), [#262](https://github.com/UnBBayes/unbbayes/issues/262 "UnBBayes-PR-OWL2 plugin requires direct import of PR-OWL2 schema [SF bugs #199]"), [#252](https://github.com/UnBBayes/unbbayes/issues/252 "Wrong OV argument mapping when saving PR-OWL 2 ontology [SF bugs #183]"), [#250](https://github.com/UnBBayes/unbbayes/issues/250 "PR-OWL 2 plug-in is not properly handling n-ary relationship [SF bugs #180]") — not filed yet: Design note for one PR-OWL 2 reader: supported files, what changes on save, migration (for TL review); Round-trip tests: load, save and reload every shipped PR-OWL 2 example and compare the MTheory; Release PR-OWL 2 text mode 1.1 and Protégé 1.3: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts); with a migration note for the reader change
@@ -177,7 +177,7 @@ Covers: PR-OWL 2 Protégé editor, PR-OWL 2 RL, PR-OWL 2 text mode.
 - **Slot:** Later
 - **Goal:** An MLN error no longer closes UnBBayes; incremental JT works or is hidden; Noisy-MAX and MPE run headless
 - **What it gives users:** MLN errors are contained (test); Noisy-MAX and MPE callable headless, which MCP 1.3.0 needs
-- **Comes after (soft):** `plugins-p4`
+- **Comes after (soft):** `plugins-p5`
 - **Other prerequisites:** core accessors for #582; TL on #582, #535; the Uber TL chooses the #327 approach; Rommel on MLN
 - **Milestones:**
     - M1 Guard: not filed yet: Add a regression test for the MEBN Noisy-MAX SSBN algorithm before #327 lands; Release Plug-ins P6: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)
@@ -221,7 +221,7 @@ Covers: Example plug-ins and shared plug-in sweeps, HML (MEBN learning), LPE (MP
 - **Slot:** Later
 - **Goal:** pomcPlugin generates a PR-OWL 2 MTheory from a UMP-ST model (FileBuildPROWL2 and the mapping it belongs to, plus ThirdCriterionOfSelection, ported from generationOfPOPlugin); generationOfPOPlugin removed
 - **What it gives users:** UMP-ST goes from requirements to a PR-OWL 2 MTheory that loads and compiles, checked by a test on a shipped example; one UMP-ST module and artifact id instead of two
-- **Comes after (soft):** `plugins-p5`
+- **Comes after (soft):** `plugins-p9`
 - **Other prerequisites:** P2 (#555, #570: pomcPlugin texts and dark theme; the ported panels join the same bundles); P4 (#559: UMP-ST examples open; the generation test uses one); P5 (#344: one PR-OWL 2 reader; generation saves through it instead of the Protégé-era OWLAPICompatiblePROWL2IO that generationOfPOPlugin's MappingController imports); the Uber TL on the generated PR-OWL 2 output (file format, TL trigger 1)
 - **Milestones:**
     - M1 Build check and diff (first task): not filed yet: Check that generationOfPOPlugin builds on main (pinned core 4.22.19-SNAPSHOT, Protégé 1.2.7-SNAPSHOT, MEBN 1.19.15-SNAPSHOT, then the current core) and diff it against pomcPlugin file by file
@@ -237,6 +237,7 @@ Covers: UMP-ST (pomcPlugin), UMP-ST generationOfPOPlugin fork.
 - **Slot:** Later
 - **Goal:** MarkovEngineImpl split behind an unchanged interface (#380), state export that keeps dependencies between a node's parents (#842), the brute-force engine agreeing again (#162), and the first MarkovEngine jar published
 - **What it gives users:** A readable, tested prediction-market engine: same results before and after the split (golden test); export/import round trip within 0.0005 on random networks; MarkovEngine ships as a versioned jar for the first time
+- **Comes after (soft):** `plugins-p10`
 - **Other prerequisites:** P1 (#882 flake fixed, OptimizerUtils tests in nightly, modules job blocking); P6 (#582 and its core accessors: MarkovEngine uses the incremental JT API); core #880 and #926 settled (both change MarkovEngine test numbers); TL: #842 changes the export format SciCast states use (TL trigger 1, design note first); TL review of the #380 split
 - **Milestones:**
     - M1 Baseline: not filed yet: Golden-output test: record MarkovEngine's probabilities, assets and exported states on the test networks before the #380 split; Contract test: MarkovEngine's calls into the incremental junction tree API, run before and after P6's core accessors (#582)

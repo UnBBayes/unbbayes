@@ -64,7 +64,7 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** Decision and utility nodes show expected utilities, and names are drawn in full, in desktop and web
 - **What it gives users:** Expected utilities drawn on decision and utility nodes (#626) and whole node names (#625), checked by scripted screenshots
-- **Comes after (soft):** `core-robust-edges`
+- **Comes after (soft):** `core-dbn-1`
 - **Other prerequisites:** Designer spec (needs-design #625, #626); Rommel decides #627; web draws the same nodes
 - **Milestones:**
     - M1 Design and decision: [#627](https://github.com/UnBBayes/unbbayes/issues/627 "Influence diagrams: before a decision is entered, later decisions ignore its utility and chance nodes average over its options"), [#1039](https://github.com/UnBBayes/unbbayes/issues/1039 "UX spec: expected utilities on decision/utility nodes (#626) and full node names (#625), light/dark")
@@ -75,7 +75,7 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The model runs headless and multi-threaded, and the plug-in API is checked in CI
 - **What it gives users:** Headless, multi-threaded model, a CI-checked plug-in API and a core library artifact on Maven Central
-- **Comes after (soft):** `core-java-21`
+- **Comes after (soft):** `core-desktop-polish`
 - **Other prerequisites:** plug-in projects verified; TL design (triggers 1, 3); Shou agrees on contract changes
 - **Milestones:**
     - M1 Design and guard rails: [#1048](https://github.com/UnBBayes/unbbayes/issues/1048 "CI: API-compatibility check (japicmp or similar) on plug-in-facing core classes") — not filed yet: Design note: Swing-free model, stable node identity and plug-in contract changes, for TL review
@@ -87,7 +87,7 @@
 - **Slot:** Later, approved 2026-12-11
 - **Goal:** Build a two-slice DBN, unroll it, run exact online filtering and smoothing, and edit it in the desktop
 - **What it gives users:** Native DBNs with exact filter/predict/smooth, checked by the #1305 sensor-forecasting acceptance case
-- **Comes after (soft):** `core-new-queries`
+- **Comes after (soft):** `core-causal-1`
 - **Other prerequisites:** #289 decision (native DBN support, 2026-12-09); public junction-tree re-init hook for the interface algorithm; #1182 (learning) for the learned-parameter step of #1305
 - **Milestones:**
     - M1 Model and unroll: [#1177](https://github.com/UnBBayes/unbbayes/issues/1177 "DBN-1: Two-slice template (2TBN) model and unroll to a BN")
@@ -100,7 +100,7 @@
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** Counterfactuals by twin network (with stated mechanism assumptions) and interval answers from Provenance.range, as actions
 - **What it gives users:** Causal answers beyond do(), checked against textbook results
-- **Comes after (soft):** `core-new-queries`
+- **Comes after (soft):** `core-java-21`
 - **Other prerequisites:** core-new-queries (do); core Release A
 - **Milestones:**
     - M1 Counterfactuals: [#1325](https://github.com/UnBBayes/unbbayes/issues/1325 "Counterfactual queries by twin network, with stated mechanism assumptions")
@@ -111,7 +111,7 @@
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** Import and export .uai/.fg with round-trip belief parity on Alarm; MEBN to SSBN to UAI export after #358
 - **What it gives users:** Interop with libDAI and Merlin, and inputs for the cross-package benchmark
-- **Comes after (soft):** `core-robust-edges`
+- **Comes after (soft):** `core-new-queries`
 - **Other prerequisites:** #358 for the MEBN export
 - **Milestones:**
     - M1 Formats: [#1326](https://github.com/UnBBayes/unbbayes/issues/1326 "UAI and factor-graph formats: .uai/.fg import and export with belief parity") — not filed yet: MEBN to SSBN to UAI export
@@ -121,7 +121,7 @@
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** --release 21 across core and modules, CI green on JDK 21 and 25, log4j replaced by SLF4J, #916 plug-in re-check passes
 - **What it gives users:** Modern Java for contributors, one runtime for desktop, web and MCP packaging, no log4j 1.2 scanner flag
-- **Comes after (soft):** `core-desktop-next`, `plugins-p12`
+- **Comes after (soft):** `core-io-uai`, `plugins-p12`
 - **Other prerequisites:** core-desktop-next (Release A); #916; plugins-p12 removes one security-manager call
 - **Milestones:**
     - M1 Levels: [#1327](https://github.com/UnBBayes/unbbayes/issues/1327 "Java language level: one declared --release, then --release 21, running on JDK 25")

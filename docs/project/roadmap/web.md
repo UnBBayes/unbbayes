@@ -24,6 +24,18 @@
     - M2 Desktop parity fixes (group 5): [#969](https://github.com/UnBBayes/unbbayes/issues/969 "Web 1.0: node hierarchy folders") (closed), [#992](https://github.com/UnBBayes/unbbayes/issues/992 "Drop a conditional finding whose nodes no longer share a clique") (closed), [#995](https://github.com/UnBBayes/unbbayes/issues/995 "set_explanation: a phrase name can match another node's description and move") (closed)
     - M3 Installable build and ship: [#990](https://github.com/UnBBayes/unbbayes/issues/990 "Web: show the web and core versions in the editor") (closed), [#974](https://github.com/UnBBayes/unbbayes/issues/974 "Web 1.0 plan: desktop parity (excluding learning), then release"), [#1002](https://github.com/UnBBayes/unbbayes/issues/1002 "web/README.md: state the LGPL-3.0 licence") (closed) — not filed yet: Web: update the user guide for #961-#968 and hierarchy (#994), EN and PT, with screenshots; Web: drop CoreSetup.java once #876 (per-thread temporaries) merges, keep the concurrency test; Web: publish the Docker image for amd64 and arm64; Web: third-party licence notices (Maven and npm) inside the jar and the image; Web: web-v1.0.0 notes and what's-new page (EN/PT) with known limitations (#844, #627, no continuous nodes, no login, local only)
 
+### `web-1.1.0`: web-v1.1.0
+
+- **Slot:** Next
+- **Goal:** Noisy-OR/MAX, MPE and sampling algorithms in the browser, with the desktop's numbers.
+- **What it gives users:** Closes the remaining P2 modelling and inference rows of the gap table, each checked by a parity fixture.
+- **Comes after (soft):** `web-1.0.0`
+- **Other prerequisites:** web-v1.0.0; core: GaussianMixture stays deprecated or not (#971); core: set_cpt_noisy_max action (no issue yet); LPE plug-in headless MPE entry (no issue yet); #1003 mpe/map/lpe actions (LPE plug-in)
+- **Milestones:**
+    - M1 Modelling breadth: [#971](https://github.com/UnBBayes/unbbayes/issues/971 "Web 1.0: continuous nodes") — not filed yet: Web: Noisy-OR table editor on the set_cpt_noisy_or action; Core + web: set_cpt_noisy_max action and a Noisy-MAX table editor; Web: choose the inference algorithm per network (likelihood weighting, Gibbs) with a time limit; Web: most probable explanation (MPE) query and view; Web: parity fixtures for Noisy-OR/MAX tables, MPE answers and sampling within tolerance, compared with desktop output
+    - M2 Quality: accessibility, upgrades, latency: not filed yet: Web: accessibility pass (keyboard-only editing, contrast in both themes, labels) with an axe check in Playwright; Web: upgrade test: networks stored by 1.0 in PostgreSQL reopen in 1.1 (op replay across action schema versions); Web: propagation latency benchmark in CI: evidence to beliefs on 100- and 1000-node networks, p95 per run
+    - M3 Ship: not filed yet: Release: cut web-v1.1.0 (CHANGELOG, guide, notes, tag)
+
 ### `web-1.2.0`: 
 
 - **Slot:** Next, approved 2026-12-12
@@ -48,18 +60,6 @@
     - M1 Gallery and copy links: [#1339](https://github.com/UnBBayes/unbbayes/issues/1339 "Web 1.2: gallery endpoint and per-learner copy links"), [#1303](https://github.com/UnBBayes/unbbayes/issues/1303 "Web: validate a shareable classroom model with independent student copies")
     - M2 Read cache and ship: [#1340](https://github.com/UnBBayes/unbbayes/issues/1340 "Web 1.2: read-path cache and size cap for the public instance")
     - M3 Gallery maintainers (by account): [#1362](https://github.com/UnBBayes/unbbayes/issues/1362 "Web 1.3: gallery_maintainer role and the operator grant command (two linked providers required)"), [#1363](https://github.com/UnBBayes/unbbayes/issues/1363 "Web 1.3: publish to the gallery from the editor, with step-up re-auth and a 10/day cap"), [#1364](https://github.com/UnBBayes/unbbayes/issues/1364 "Web 1.3: unpublish a gallery model (soft; pinned URLs answer 410)"), [#1361](https://github.com/UnBBayes/unbbayes/issues/1361 "Web 1.3: gallery_events log and its operator page")
-
-### `web-1.1.0`: web-v1.1.0
-
-- **Slot:** Later
-- **Goal:** Noisy-OR/MAX, MPE and sampling algorithms in the browser, with the desktop's numbers.
-- **What it gives users:** Closes the remaining P2 modelling and inference rows of the gap table, each checked by a parity fixture.
-- **Comes after (soft):** `web-1.0.0`
-- **Other prerequisites:** web-v1.0.0; core: GaussianMixture stays deprecated or not (#971); core: set_cpt_noisy_max action (no issue yet); LPE plug-in headless MPE entry (no issue yet); #1003 mpe/map/lpe actions (LPE plug-in)
-- **Milestones:**
-    - M1 Modelling breadth: [#971](https://github.com/UnBBayes/unbbayes/issues/971 "Web 1.0: continuous nodes") — not filed yet: Web: Noisy-OR table editor on the set_cpt_noisy_or action; Core + web: set_cpt_noisy_max action and a Noisy-MAX table editor; Web: choose the inference algorithm per network (likelihood weighting, Gibbs) with a time limit; Web: most probable explanation (MPE) query and view; Web: parity fixtures for Noisy-OR/MAX tables, MPE answers and sampling within tolerance, compared with desktop output
-    - M2 Quality: accessibility, upgrades, latency: not filed yet: Web: accessibility pass (keyboard-only editing, contrast in both themes, labels) with an axe check in Playwright; Web: upgrade test: networks stored by 1.0 in PostgreSQL reopen in 1.1 (op replay across action schema versions); Web: propagation latency benchmark in CI: evidence to beliefs on 100- and 1000-node networks, p95 per run
-    - M3 Ship: not filed yet: Release: cut web-v1.1.0 (CHANGELOG, guide, notes, tag)
 
 ### `web-1.4.0`: web-v1.4.0
 

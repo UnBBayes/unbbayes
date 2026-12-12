@@ -11,6 +11,8 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 
 **Slots.** *Now* means being built. *Next* comes after the current release of the same team. *Later* is planned. *Backlog* is kept, but not planned yet.
 
+**One active release per team.** Each team works its releases one at a time, in the order on the [release sequence](sequence.md) page.
+
 **One team per project.** Each project has one team, and work enters only through that project's active release.
 
 **Goals and measures.** Every release goal is a feature that a test or a demo can check. Growth measures (traffic, stars, downloads, citations) are reported after a release and never decide whether it ships.
@@ -19,7 +21,7 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 
 | Project | Team | Releases |
 |---|---|---|
-| [Web editor](web.md) | Web team | 6 (Now 1, Next 2, Later 3) |
+| [Web editor](web.md) | Web team | 6 (Now 1, Next 3, Later 2) |
 | [MCP server](mcp.md) | MCP team | 4 (Now 1, Next 1, Later 2) |
 | [Python package](python.md) | Python team | 3 (Next 3) |
 | [Core library and desktop](core.md) | Core team | 10 (Now 2, Next 2, Later 6) |
