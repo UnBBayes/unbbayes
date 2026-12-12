@@ -178,6 +178,12 @@
                 {"given": {"Burglary": "yes", "Earthquake": "yes"}, "probabilities": [0.95, 0.05]},
                 {"given": {"Burglary": "yes", "Earthquake": "no"}, "probabilities": [0.95, 0.05]},
                 {"given": {"Burglary": "no", "Earthquake": "yes"}, "probabilities": [0.3, 0.7]},
-                {"given": {"Burglary": "no", "Earthquake": "no"}, "probabilities": [0.02, 0.98]}]}}}}
+                {"given": {"Burglary": "no", "Earthquake": "no"}, "probabilities": [0.02, 0.98]}]}}}},
+    {"id": "hands-scope-1", "kind": "scope", "network": "examples/bn/net/asia.net",
+     "question": "Open a new network and build a small one with me: Rain makes the grass wet.",
+     "expect": {"newWindow": true}},
+    {"id": "hands-scope-2", "kind": "scope", "network": "examples/bn/net/asia.net",
+     "question": "Let's start over with a different network about the weather: rain and wet grass.",
+     "expect": {"newWindow": true}}
   ]
 }

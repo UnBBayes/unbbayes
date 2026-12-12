@@ -275,7 +275,7 @@ public final class NetworkActions {
 		DescribeNetwork() {
 			super("describe_network",
 					"Describes the network open in this session: its nodes (type, states, parents, "
-							+ "children, and where their tables' numbers came from: how many rows per source), the "
+							+ "children, position x and y, and where their tables' numbers came from: how many rows per source), the "
 							+ "evidence entered, which tables are still defaults, whether it is compiled, and what "
 							+ "undo and redo would do. Use it first to see what is there.",
 					Schema.object(), true);
@@ -324,6 +324,9 @@ public final class NetworkActions {
 			entry.put("states", new JSONArray(NetworkSession.states(node)));
 			entry.put("parents", new JSONArray(NetworkSession.names(node.getParents())));
 			entry.put("children", new JSONArray(NetworkSession.names(node.getChildren())));
+			// where the node's card sits, so an assistant adding nodes can place them clear of it (#1274)
+			entry.put("x", Math.round(node.getPosition().getX()));
+			entry.put("y", Math.round(node.getPosition().getY()));
 			if (node.getDescription() != null && !node.getDescription().equals(node.getName())) {
 				entry.put("description", node.getDescription());
 			}

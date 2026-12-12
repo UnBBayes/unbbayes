@@ -118,6 +118,15 @@ public class AssistantPanel extends JPanel {
 		}
 
 		/**
+		 * True if {@link #create()} can open a new network, so the assistant may offer
+		 * {@link Assistant#NEW_WINDOW} (#1274). The editor says yes; a host that cannot create
+		 * one leaves this false, and the model sends the user to File &gt; New instead.
+		 */
+		default boolean canCreate() {
+			return false;
+		}
+
+		/**
 		 * Shows the editor's File &gt; Open dialog. The network the user opens becomes the
 		 * selected window, and so the next message's target.
 		 *
@@ -826,6 +835,7 @@ public class AssistantPanel extends JPanel {
 					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
 			assistant.setStepName(text("stepName"));
 			assistant.setStepByStep(stepBox.isSelected());
+			assistant.setWindowOpener(windowOpener()); // #1274: "a new network" opens a window
 			if (lesson != null) {
 				assistant.setLesson(lesson.context(locale));
 			}
@@ -838,6 +848,46 @@ public class AssistantPanel extends JPanel {
 				return assistant.ask(question);
 			}
 		});
+	}
+
+	/**
+	 * The assistant's {@link Assistant#NEW_WINDOW} (#1274): opens an empty network in a new
+	 * editor window with {@link Targets#create()} and makes it this conversation's target, so the
+	 * user's next message stays in the same conversation. The network that was open keeps its
+	 * nodes and undo history. Null if this host cannot create a network.
+	 */
+	Assistant.WindowOpener windowOpener() {
+		if (!targets.canCreate()) {
+			return null;
+		}
+		return () -> {
+			if (SwingUtilities.isEventDispatchThread()) {
+				return openWindow();
+			}
+			// the turn runs on a worker thread; the editor's windows are Swing's
+			final java.util.concurrent.atomic.AtomicReference<unbbayes.assistant.Workspace> opened =
+					new java.util.concurrent.atomic.AtomicReference<unbbayes.assistant.Workspace>();
+			try {
+				SwingUtilities.invokeAndWait(() -> opened.set(openWindow()));
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return null;
+			} catch (java.lang.reflect.InvocationTargetException e) {
+				return null;
+			}
+			return opened.get();
+		};
+	}
+
+	/** On the Swing thread: opens the new window, retargets the conversation and says so. */
+	private unbbayes.assistant.Workspace openWindow() {
+		Target created = targets.create();
+		if (created == null) {
+			return null;
+		}
+		target = created; // same conversation: send() sees the same key and keeps the assistant
+		note(text("openedNew", created.getName()));
+		return created.getWorkspace();
 	}
 
 	/** Goes on after a step-by-step pause (issue #723). */

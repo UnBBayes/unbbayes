@@ -57,6 +57,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * the model gets the question, and each of the task's {@code replies} answers it in turn until the
  * table is filled in. The expected table comes from running {@code expect.table} (set_cpt or
  * set_cpt_noisy_or with the user's numbers) on a fresh copy.
+ * <p>
+ * {@code scope} tasks (#1274) ask for a new network while one is open. The assistant gets a
+ * {@link Assistant.WindowOpener} that opens an empty session, as the desktop editor does; the task
+ * passes when a window was opened ({@code expect.newWindow}) and the open network is unchanged
+ * (see {@link EvalGrader#scope}).
  */
 public final class EvalRunner {
 
@@ -141,6 +146,16 @@ public final class EvalRunner {
 			Map<String, List<Float>> tablesBefore = tables(net);
 			Assistant assistant = new Assistant(new ChatClient(settings, transport),
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
+			// #1274: as in the desktop editor, the model can open a new, empty network window. Only
+			// for scope tasks, so the other kinds' results stay comparable with earlier runs.
+			final int[] opened = new int[1];
+			if ("scope".equals(kind)) {
+				assistant.setWindowOpener(() -> {
+					opened[0]++;
+					return new SessionWorkspace(new NetworkSession(empty(), new UndoManager(), null), registry);
+				});
+			}
+			String fingerprintBefore = fingerprint(session);
 			Assistant.Turn turn = assistant.ask(task.getString("question"));
 			answer = turn.getText();
 			tools.addAll(describe(turn));
@@ -225,6 +240,9 @@ public final class EvalRunner {
 					applyProposals(assistant, turn, tools);
 					failure = EvalGrader.edit(net, expect);
 				}
+			} else if ("scope".equals(kind)) {
+				failure = EvalGrader.scope(expect, opened[0], fingerprintBefore, fingerprint(session),
+						turn.getUnsupportedNumbers());
 			} else {
 				failure = "unknown kind " + kind;
 			}
@@ -475,6 +493,20 @@ public final class EvalRunner {
 
 	private static ProbabilisticNetwork load(String path) throws Exception {
 		return (ProbabilisticNetwork) new NetIO().load(new File(path));
+	}
+
+	/**
+	 * What the user would see of a network, for {@code scope} tasks (#1274): describe_network
+	 * (nodes, states, arcs, positions, evidence) without what only the history or compiling
+	 * changes ({@code undo}, {@code redo}, {@code compiled}), plus every table.
+	 */
+	static String fingerprint(NetworkSession session) {
+		ActionResult described = ActionRegistry.standard().run(session, "describe_network", new JSONObject());
+		JSONObject data = described.isOk() ? new JSONObject(described.getData().toString()) : new JSONObject();
+		data.remove("undo");
+		data.remove("redo");
+		data.remove("compiled");
+		return data.similar(new JSONObject()) ? "" : data.toString() + tables(session.getNetwork());
 	}
 
 	/** The report: totals per kind, then one row per task. */
