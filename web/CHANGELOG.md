@@ -51,6 +51,7 @@ CI or docs are not listed.
 
 | Issue | Summary |
 |---|---|
+| 1332 | On a public server the network list shows no one's networks (the start page lists the ones your browser opened), so a network's link is no longer found by listing; the server setting is `unbbayes.web.list-networks`. |
 | 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
 | 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
 | 1256 | Once a network is open you can get back to the start page (the logo and name), and the File menu has New network and Open a file. |
