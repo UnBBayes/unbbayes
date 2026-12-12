@@ -30,8 +30,8 @@ Only this: **test (list below), then say "push".** On your "push" the MCP team r
 
 1. tag `mcp-v1.0.0` on the release commit (this PR merged, `REVIEW-1.0.0.md` deleted) and create the
    GitHub release `mcp-v1.0.0`;
-2. attach the five zips, the `.mcpb` and `SHA256SUMS` (#739), built on the Mac against core 4.48.85
-   (`tools/release/mcp/package.sh`; the CI zips are built against `main`'s core and are only the check);
+2. attach the five zips, the `.mcpb` and `SHA256SUMS` (#739) from the `mcp-v1.0.0` tag's *MCP packages* run
+   (all built against core 4.48.85; the Mac-built files are only for your local test);
 3. change the "Status" note in `docs/developer/mcp-server.md` §1 and its PT twin;
 4. merge this PR and the home-site PR (set the post's `date`, `draft: false`).
 
@@ -104,7 +104,7 @@ Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the
 
 ## Known issues
 
-- **Core in the bundle** is the released 4.48.85. CI builds the check zips against `main`'s core (4.49.0-SNAPSHOT) because 4.48.85 is not on Maven Central; the files to attach are built on the Mac (step 2 above).
+- **Core in the bundle** is the released 4.48.85 in all six files: the MCP packages workflow builds that core from its tag `v4.48.85` (4.48.85 is not on Maven Central) and fails if a zip lacks `lib/unbbayes-4.48.85.jar`. The files to attach come from the `mcp-v1.0.0` tag's workflow run (five zips, the `.mcpb`, `SHA256SUMS`); the Mac-built files in the try-it folder are only for your local test.
 - **Only the macOS Apple silicon zip and the `.mcpb` were run on this Mac.** Intel, Linux and Windows
   are covered by the MCP packages workflow (green on the earlier head; the run for the final head is the one to cite) (the macOS Intel runner is `continue-on-error`: hosted macOS runners were
   often unavailable, see the workflow).
