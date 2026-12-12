@@ -8,7 +8,11 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-Nothing yet.
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 
 ## 1.0.0-rc2 (unreleased until it is published)
 
@@ -43,7 +47,6 @@ its gallery on request. Operators of public servers: read the
 | 897, 898, 899 | The desktop's look: its palette in light and dark themes, an app shell with a tool rail and status bar, and node cards like the desktop's. |
 | 902 | Undo and redo of every edit (⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y). |
 | 790, 903 | Auto layout in one click (L). |
-| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 | 904 | A home page: new network, open a file, examples, and the networks on this server. |
 | 905 | Command palette (⌘K / Ctrl+K) to find nodes and run commands, the desktop's shortcuts, and a shortcuts list (?). |
 | 906 | Soft (likelihood) evidence from a dialog. |
