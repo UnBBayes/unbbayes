@@ -274,6 +274,7 @@ nav:
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
           - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md
+          - "Public ontologies for example MEBN and PR-OWL 2 models": research/strategy/mebn-example-ontologies.md
   - Project:
       - project/index.md
       - Cite UnBBayes: project/cite.md
