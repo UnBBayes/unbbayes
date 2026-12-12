@@ -1,0 +1,190 @@
+# Versioning and breaking changes across the projects
+
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12
+
+Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
+core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
+"triggers 1, 3", but no document lists the triggers. This record does, for every project.
+
+## Decisions (recommended)
+
+1. **Semantic versioning per project**, each with a written public contract (§1). A major release
+   happens only when a numbered trigger (§2) fires. Nothing else counts as a reason.
+2. **Raising the minimum Java runtime is a major change for core** (trigger 2). So `--release 21` is
+   **core 5.0's first step**, not a 4.x release (§5).
+3. **Removal needs a deprecation first:** one minor release, and at least 3 months, before the major
+   that removes it, with a migration note (§3).
+4. **Core moves to plain semver after 4.46.83**, which keeps its number. The next core release is
+   4.47.0 for features, or 4.46.84 for fixes only (§4).
+5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
+   version follows the Maven version, and #1048's API check guards the plug-in-facing packages (§6).
+
+## 1. Projects and their public contracts
+
+| Project | Version today | Public contract (a break needs a major) | Not part of the contract |
+|---|---|---|---|
+| **core** (library, desktop, `actions`) | 4.46.66 (next: 4.46.83) | the plug-in-facing API (JPF extension points and the classes plug-ins import: #1048's list); the action registry (names, arguments, result fields: MCP, web and the assistant use it); file formats it reads and writes (`.net`, XMLBIF `.xml`, `.dne`); the launcher's command line; the minimum Java runtime | Swing layouts, menus, internal classes outside #1048's list, log output |
+| **modules and plug-ins** (MEBN, PR-OWL, learning, medg, …) | each its own (for example prs.mebn 1.13.10) | each plug-in's own extension points and file formats (`.ubf`, PR-OWL `.owl`), plus the **core range** it declares (§6) | its GUI |
+| **web** | 1.0.0-rc1 | REST `/api/v1` (#1329, with its own §4 rules); the self-hosted configuration (environment variables, `auth.mode`); database migrations are forward-only | the WebSocket protocol (client and server ship together), the UI |
+| **mcp** | 0.2.0 | tool names, argument schemas and result shapes (from the action registry, plus MCP-only tools); the server's flags; the bundle manifest | tool descriptions' wording |
+| **python** | not released | the `unbbayes` package's public functions and classes; the supported Python versions; it follows REST v1's major | private modules (`_…`) |
+| **learning** | 1.14.14 (its plug-in) | its algorithms' names and parameters in the action registry, and its file formats (data readers) | scores' internal tables |
+
+**Numbers that change with a bug fix aren't a break.** A fix that moves beliefs beyond a parity
+case's tolerance updates the corpus in the same PR, under `gate:tl`, with the reason in the
+changelog (#1329 §6). It's a patch or a minor, not a major.
+
+## 2. Breaking-change triggers
+
+A **major** release is needed when, and only when, a change does one of these to a project's public
+contract (§1):
+
+1. **The plug-in API.** It removes, or changes incompatibly, a plug-in-facing class, method or
+   extension point. #1048's check (japicmp) reports it as a binary or source break.
+2. **The minimum runtime.** It raises the minimum Java version (core and modules), or drops a Python
+   version (python).
+3. **Model semantics plug-ins rely on.** It changes identity, equality or threading in the model: for
+   example node equality by id instead of name (#37), or the Swing types removed from the model (#54).
+4. **Files.** It saves a file that earlier releases of the same major can't open, or it stops reading
+   a format. Writing an optional element that old readers ignore is a minor.
+5. **Names.** It removes or renames an action, argument, result field, CLI option, MCP tool or REST
+   endpoint or field, or changes a status code. REST v1 has its own rules and one announced exception
+   (#1329 §4).
+6. **Configuration.** It removes or renames a setting that self-hosted installs or plug-ins use, or
+   changes a default in a way that changes behaviour (for example `auth.mode`).
+
+`core-5.0`'s "triggers 1, 3" now resolve: the plug-in API (#1048, #1049) and the Swing-free model
+(#54, #37). With decision 2, trigger 2 joins them (§5).
+
+**Why the minimum runtime counts as major** (trigger 2):
+- **Who it breaks:** anyone who embeds the core library, or runs the jar on Java 8 to 20. Class files
+  built with `--release 21` don't load on an older JVM.
+- **Who it doesn't break:** desktop users who use the bundled runtime aren't affected, and plug-ins
+  compiled for Java 8 still run on 21.
+- **Why major anyway:** the version number is the only signal a library user gets. Spring 6 and
+  Hibernate 6 made the same call.
+- **The alternative** (a 4.x minor, as Jackson 2.x did) is cheaper. But it would let a Maven
+  dependency update break a Java 11 build with no warning, so this record doesn't recommend it.
+
+## 3. Deprecation policy
+
+- **Deprecate first, remove only in a major.** Anything listed in §1 is deprecated in a 4.x (or N.x)
+  minor release. The major that removes it comes **at least one minor release and at least 3 months
+  later**. REST v1 keeps its longer window: 6 months and two minors.
+- **How it's marked:**
+  - Java: `@Deprecated` and a Javadoc `@deprecated` tag that says *since* which version, *why*, and
+    *what to use instead*. While core compiles with `--release 8`, the annotation's `since` and
+    `forRemoval` attributes aren't available (they're Java 9), so the Javadoc carries them.
+  - Actions and MCP tools: a `deprecated` note in the tool description, and a warning field in the
+    result.
+  - REST: `Deprecation` and `Sunset` headers (#1329 §4).
+- **How it's announced:**
+  - a "Deprecated" section in `RELEASE.txt` and in the release notes;
+  - the migration guide (#1050) for anything plug-ins use;
+  - a news post before the major ships.
+- **The #1049 pattern:** for each API a major will remove, add the replacement and deprecate the old
+  one in the same 4.x release; migrate the project's own plug-ins in that release; then remove it in
+  5.0. Plug-in authors get one release in which both work.
+
+## 4. Core's numbering
+
+- **Today:** core's minor and patch numbers follow running counts of feature and fix entries (#1000
+  sets 4.46.83). That's my reading of `RELEASE.txt` and #1000, and the PM should confirm it. The
+  numbers say how much changed, not whether it's compatible, and a plug-in range (§6) can't be
+  written against them.
+- **Recommendation: plain semver from the release after 4.46.83.**
+  - **4.46.83 is shipping now and keeps its number.**
+  - After it:
+    - a release with any feature is **4.47.0**, then 4.48.0, …;
+    - a fixes-only release is **4.46.84**, …;
+    - the first major is **5.0.0**.
+  - Numbers keep increasing, so nothing collides with an old tag.
+- **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
+  the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
+  4.11.4 to 4.22.19.
+- **The alternative** is to keep the counts and document them. It's cheaper today, but the counts
+  would still have to be explained at every major, and plug-in ranges stay meaningless. Not
+  recommended.
+
+## 5. Where `core-java-21` goes
+
+- **The recommendation:** core 5.0 starts with Java 21. The work in today's `core-java-21` becomes
+  **5.0's first milestone**:
+  - step a stays in 4.x: one declared `--release 8`, which isn't a break and already rides
+    `core-robust-edges` (#1327);
+  - `--release 21`, the SecurityManager removals and the JDK 25 CI follow in 5.0.
+
+  The plug-in API work (#1048, then #1049's removals, #54 and #37) lands in the same 5.0. Plug-in
+  authors then migrate once, for both.
+- **Why not keep Java 21 in 4.x:** that only works if trigger 2 is rejected (see §2).
+- **Why not fold everything into one big 5.0:** with Java 21 as its first milestone, 5.0 can start as
+  soon as the runtime work is ready. The API work follows inside the same major, behind #1048's check.
+
+**Effect on Core's order** (`sequence.md`, "Order per team", #1345):
+- before: … `core-io-uai` → `plugins-p12` (soft) → `core-java-21` → `core-causal-1` → … → `core-5.0`;
+- after: … `core-io-uai` → `plugins-p12` (soft) → **`core-5.0`** (M0 Java 21, M1 guard rails #1048,
+  M2 refactor #54/#37, M3 removals) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
+  minors.
+
+The #1049 deprecations must ship in a 4.x release before 5.0. They go into the last 4.x feature
+release (likely `core-io-uai`'s).
+
+**Edits the PM makes to #1345 once Rommel decides:**
+1. `core.md`:
+   - remove the `core-java-21` section, and move its milestones into `core-5.0` as M0;
+   - change `core-5.0`'s title from "5.0 (if contracts break)" to "5.0: Java 21, Swing-free core,
+     stable plug-in API";
+   - replace "TL design (triggers 1, 3)" with "triggers 1, 2, 3 (`versioning.md` §2)".
+2. `core.md`: `core-causal-1`'s "comes after `core-java-21`" becomes "after `core-5.0`", and its slot
+   text becomes "a 5.x".
+3. `core.md`: put #1049 in the last 4.x feature release's milestones, with its note "plug-in authors
+   get one release of warning".
+4. `sequence.md`: Core's order as above. Re-date the targets after `core-io-uai`.
+5. `releases.md`: core's version line follows §4 (4.47.0 or 4.46.84 next; 5.0.0 for the major).
+6. #1327: its release becomes `core-5.0` (M0). Step a stays in `core-robust-edges`.
+7. The strategy (`portfolio.yaml`, agent-org): rename the release id `core-java-21` to `core-5.0`, or
+   drop it. That's a PM PR, reviewed by the Uber TL.
+
+If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-21` stays a 4.x.
+
+## 6. Plug-in compatibility
+
+- **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.47.0"
+  match="compatible"/>`, which in JPF means the same major and at least that version. JPF 1.5's match
+  rules should be checked against its documentation in #1048; that's unverified here. From 4.47.0 on,
+  a 5.0 core refuses 4.x plug-ins **at load, with a clear message**, not with a `NoSuchMethodError` in
+  the middle of a session.
+- **What #1048 enforces in CI:**
+  - japicmp compares the plug-in-facing packages against the last release tag of the same major;
+  - a binary or source break fails the build unless the major is bumped;
+  - an addition passes;
+  - the list of plug-in-facing packages is checked in, so a change to the list is reviewed (`gate:tl`).
+- **The project's own plug-ins** (in `modules/` and `plugins/`) are rebuilt and their tests run
+  against every core change, as today in the `modules` and `plugins` jobs. A 5.0 release ships only
+  when all of them are migrated (the release gate: "every plug-in and module works").
+
+## 7. Shou
+
+Shou maintains areas of the codebase, and decisions that change contracts there need his agreement,
+as `core-5.0` already says. Which areas are his is unverified here; the PM confirms before this
+merges. Probably MEBN and PR-OWL (`prs.mebn`, `prowl2`, the Protégé modules) and the plug-ins built on
+them. The decisions that touch him:
+- **Trigger 3 and the 5.0 refactor** (#54, #37): MEBN subclasses the node model.
+- **Trigger 2:** the Protégé-based modules install a SecurityManager (`ProtegeBundleLauncher`), and
+  that call has to go for Java 21.
+- **§4 and §6:** his plug-ins' descriptors import core versions, and need the new range form at the
+  first semver release.
+- **File formats** (trigger 4): `.ubf` and PR-OWL are his.
+
+## Decisions for Rommel
+
+1. **Semver per project**, with the contracts in §1 and the triggers in §2. Accept?
+2. **A minimum Java raise is a major** (trigger 2), so Java 21 starts core 5.0. Or keep it as a 4.x
+   minor?
+3. **Deprecation:** at least one minor release and 3 months before removal, with the #1049 pattern.
+   Accept?
+4. **Core numbering:** plain semver after 4.46.83 (next 4.47.0 or 4.46.84). Or keep the counts?
+5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
+   §5. Accept?
+6. **Shou:** the PM confirms his areas and asks for his agreement on §7's points before 5.0 work
+   starts. Accept?
