@@ -86,6 +86,46 @@ List<LearningBenchmark.Result> rows = new LearningBenchmark()
 Tools outside Java write one result file per run under `work/external/<tool>/`; see
 `ExternalResults` and `baselines_pgmpy.py`.
 
+## Results of 2026-12-12: every learner
+
+The [results page](learning-benchmark-results.md) now has a row for every learner in the plug-in,
+UnBBayes PC-stable included (issue #1080), next to pgmpy's hill climbing and PC-stable. Same data,
+seeds and time limit as the first results below; the full run took about 70 minutes on an Apple
+M5 Max (again mostly the CBL time-outs).
+
+**CPDAG SHD at 10,000 cases** (mean over 3 seeds; lower is better)
+
+| Learner | Asia | Sachs | Child | Insurance | Alarm |
+|---|---:|---:|---:|---:|---:|
+| No arcs (reference) | 8 | 17 | 25 | 52 | 46 |
+| UnBBayes K2, true order (upper bound) | 1.0 | 0.0 | 0.0 | 16.0 | 5.0 |
+| UnBBayes GES (BIC) | **0.7** | **0.0** | **0.0** | 29.3 | **5.0** |
+| UnBBayes Tabu (BIC); bootstrap, direction > 0.75 | **0.7** | **0.0** | 1.3 | **25.3** | 18.0 |
+| UnBBayes MMHC (BDeu 10) | 2.7 | 0.0 | 10.7 | 32.7 | 18.3 |
+| UnBBayes PC-stable (G2 0.01) | 2.3 | 14.0 | 11.0 (1 of 3 runs) | – (0 of 3) | 7.0 |
+| pgmpy HC (BIC) | 6.0 | 1.0 | 10.0 | 43.3 | 33.0 |
+| pgmpy PC-stable (chi2 0.01) | 2.7 | 14.0 | 10.7 | 39.3 | 8.3 |
+
+What changed and what it means:
+
+1. **GES with BIC is the best single learner in the plug-in.** It matches the true-order upper
+   bound on Sachs, Child and Alarm, and beats both pgmpy baselines on every network. This is the
+   evidence for the default-learner choice (#1082): at 10,000 cases it is the only learner within
+   1 of the upper bound on four of the five networks.
+2. **Insurance is still hard for everyone.** The bootstrap-averaged tabu search (25.3) is the best
+   there, ahead of GES (29.3) and of pgmpy (39.3 and 43.3).
+3. **UnBBayes PC-stable is level with pgmpy's where it finishes** (Asia 2.3 against 2.7, Sachs 14.0
+   against 14.0, Alarm 7.0 against 8.3), **but in 10 of its 45 runs it orients arcs into a directed
+   cycle**, which the benchmark scores as a failed run. The failures are on Sachs at 1,000 cases,
+   Child and Insurance at 10,000, and single seeds elsewhere, and they come with conflicting
+   v-structures. That is a bug, filed as #1444; until it is fixed the PC-stable row has gaps.
+4. **B changed** since the first results: its tie-break no longer depends on floating-point noise
+   (#779), and its Asia and Child scores improved (6.7 to 3.7, 18.7 to 9.3).
+5. **pgmpy's numbers moved on the same data and version** (pgmpy 1.1.2): HC on Child from 5.3 to 10.0, PC-stable
+   on Alarm from 15.0 to 8.3. The UnBBayes learners that did not change reproduce exactly (K2, HC),
+   so the data are the same; pgmpy's search is not reproducible from run to run here. The cause
+   is not investigated; read single pgmpy numbers with that in mind.
+
 ## First results (2026-12-07)
 
 Numbers from the [results page](learning-benchmark-results.md): means over 3 seeds, CPDAG SHD

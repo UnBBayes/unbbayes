@@ -140,6 +140,7 @@ public class LearningBenchmark {
 		ret.put("ges-bic", UnBBayesLearner.gesBic());
 		ret.put("mmhc-bdeu", UnBBayesLearner.mmhcBdeu());
 		ret.put("mmhc-bic", UnBBayesLearner.mmhcBic());
+		ret.put("pc-stable", UnBBayesLearner.pcStable());
 		ret.put("cbl-a", UnBBayesLearner.cblA());
 		ret.put("cbl-b", UnBBayesLearner.cblB());
 		// bootstrap model averaging (#833): tabu (BIC) on BOOTSTRAP_REPLICATES resamples, arcs in more than half
