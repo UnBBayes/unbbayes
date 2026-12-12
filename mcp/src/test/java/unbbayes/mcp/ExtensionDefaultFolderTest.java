@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -112,5 +113,67 @@ public class ExtensionDefaultFolderTest {
 		JSONObject saved = tools.call("save_network", new JSONObject().put("path", "mine.net"));
 		assertTrue(saved.toString(), saved.getBoolean("ok"));
 		assertTrue(Files.exists(home.resolve("Documents").resolve("UnBBayes").resolve("mine.net")));
+	}
+
+	private McpTools toolsWithNoSetting() throws Exception {
+		return new McpTools(ServerConfig.parse(unsetArgs("")));
+	}
+
+	private void assertRefused(JSONObject result) {
+		assertFalse(result.toString(), result.getBoolean("ok"));
+		assertEquals(result.toString(), "path_not_allowed", result.getJSONObject("error").getString("code"));
+	}
+
+	/** Saving into the examples through batch, nested batch, or with no path (after opening an example) is refused. */
+	@Test
+	public void batchAndPathlessSaveCannotWriteIntoTheExamples() throws Exception {
+		McpTools tools = toolsWithNoSetting();
+		java.io.File example = examples.resolve("asia.net").toFile();
+		byte[] before = Files.readAllBytes(example.toPath());
+		tools.call("open_network", new JSONObject().put("path", example.getPath()));
+
+		JSONObject save = new JSONObject().put("action", "save_network")
+				.put("args", new JSONObject().put("path", examples.resolve("copy.net").toString()));
+		assertRefused(tools.call("batch", new JSONObject().put("actions", new org.json.JSONArray().put(save))));
+		JSONObject nested = new JSONObject().put("action", "batch").put("args",
+				new JSONObject().put("actions", new org.json.JSONArray().put(save)));
+		assertRefused(tools.call("batch", new JSONObject().put("actions", new org.json.JSONArray().put(nested))));
+		// no path: the network was opened from an example, so saving writes back into it
+		assertRefused(tools.call("save_network", new JSONObject()));
+		assertRefused(tools.call("batch", new JSONObject().put("actions", new org.json.JSONArray()
+				.put(new JSONObject().put("action", "save_network").put("args", new JSONObject())))));
+
+		assertFalse(Files.exists(examples.resolve("copy.net")));
+		org.junit.Assert.assertArrayEquals(before, Files.readAllBytes(example.toPath()));
+	}
+
+	/** A path that reaches the examples through .. or a symbolic link is the same folder: refused. */
+	@Test
+	public void dotDotAndSymlinksDoNotGetAroundIt() throws Exception {
+		McpTools tools = toolsWithNoSetting();
+		tools.call("open_network", new JSONObject().put("path", examples.resolve("asia.net").toString()));
+		Path userFolder = home.resolve("Documents").resolve("UnBBayes").toRealPath();
+		String viaDotDot = userFolder.relativize(examples.resolve("viaDotDot.net")).toString();
+		assertRefused(tools.call("save_network", new JSONObject().put("path", viaDotDot)));
+		assertRefused(tools.call("save_network", new JSONObject().put("path", userFolder.resolve("..").resolve("..")
+				.resolve(home.relativize(examples)).resolve("viaDotDot2.net").toString())));
+		Files.createSymbolicLink(userFolder.resolve("link"), examples);
+		assertRefused(tools.call("save_network", new JSONObject().put("path", "link/viaLink.net")));
+		assertFalse(Files.exists(examples.resolve("viaDotDot.net")));
+		assertFalse(Files.exists(examples.resolve("viaLink.net")));
+	}
+
+	/** The only actions that take a file path are open_network and save_network: save_network is the one write path. */
+	@Test
+	public void saveNetworkIsTheOnlyWritePath() throws Exception {
+		java.util.TreeSet<String> withPath = new java.util.TreeSet<String>();
+		JSONArray definitions = toolsWithNoSetting().definitions();
+		for (int i = 0; i < definitions.length(); i++) {
+			JSONObject tool = definitions.getJSONObject(i);
+			if (tool.getJSONObject("inputSchema").getJSONObject("properties").has("path")) {
+				withPath.add(tool.getString("name"));
+			}
+		}
+		assertEquals(new java.util.TreeSet<String>(java.util.Arrays.asList("open_network", "save_network")), withPath);
 	}
 }
