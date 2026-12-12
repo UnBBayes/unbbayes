@@ -50,6 +50,17 @@ fi
 decide() { if [ "$1" = "$2" ] || [[ "$1" == *-SNAPSHOT ]]; then echo checkout; else echo tag; fi; }
 core_from=$(decide "$core" "$own_core"); mcp_from=$(decide "$mcp" "$own_mcp")
 echo "core $core: from the $core_from; MCP $mcp: from the $mcp_from"
+# The MCP module built from this checkout pins its own core (mcp/pom.xml): that one must be installed too
+# (release/mcp-1.0.0 pins 4.48.85 while main is 4.49.0-SNAPSHOT). A module built from its tag brings its pin
+# in its own pom, installed below after the fetch.
+mcp_core=""; mcp_core_from=""
+if [ "$mcp_from" = checkout ]; then
+  mcp_core=$(xml "${OWN_MCP_POM:-mcp/pom.xml}" prop:unbbayes.version)
+  if [ -n "$mcp_core" ] && [ "$mcp_core" != "$core" ]; then
+    mcp_core_from=$(decide "$mcp_core" "$own_core")
+    echo "MCP's own core $mcp_core: from the $mcp_core_from"
+  fi
+fi
 [ "${INSTALL_PINNED_DRY_RUN:-}" = 1 ] && exit 0
 
 # fetch <tag> <sha-or-empty> <dir>: a checkout of the tag, verified against its pinned commit
@@ -64,7 +75,21 @@ fetch() {
   echo "$tag at $got"
 }
 
-if [ "$core_from" = checkout ]; then mvn -B -q -DskipTests install
-else fetch "v$core" "${CORE_SHA:-}" .pinned/core; mvn -B -q -DskipTests install -f .pinned/core/pom.xml; fi
-if [ "$mcp_from" = checkout ]; then mvn -B -q -DskipTests install -f mcp/pom.xml
-else fetch "mcp-v$mcp" "${MCP_SHA:-}" .pinned/mcp; mvn -B -q -DskipTests install -f .pinned/mcp/mcp/pom.xml; fi
+install_core() { # <version> <expected sha or empty> <from>
+  if [ "$3" = checkout ]; then mvn -B -q -DskipTests install
+  else fetch "v$1" "$2" ".pinned/core-$1"; mvn -B -q -DskipTests install -f ".pinned/core-$1/pom.xml"; fi
+}
+install_core "$core" "${CORE_SHA:-}" "$core_from"
+[ -z "$mcp_core_from" ] || install_core "$mcp_core" "" "$mcp_core_from"
+if [ "$mcp_from" = checkout ]; then
+  mvn -B -q -DskipTests install -f mcp/pom.xml
+else
+  fetch "mcp-v$mcp" "${MCP_SHA:-}" .pinned/mcp
+  # the released module names the core it was built on: that one must be installed too
+  tag_core=$(xml .pinned/mcp/mcp/pom.xml prop:unbbayes.version)
+  if [ -n "$tag_core" ] && [ "$tag_core" != "$core" ]; then
+    echo "mcp-v$mcp pins core $tag_core, web pins $core: installing $tag_core too"
+    install_core "$tag_core" "" "$(decide "$tag_core" "$own_core")"
+  fi
+  mvn -B -q -DskipTests install -f .pinned/mcp/mcp/pom.xml
+fi
