@@ -1,6 +1,6 @@
 # Versioning and breaking changes across the projects
 
-**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only; §5 correction note)
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only, and carried modules released first; §5 correction note)
 
 Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
 core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
@@ -244,6 +244,40 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
+  plugin before the core makes it available then"). Every module a Core release carries with its own
+  version (Learning, each plug-in, the Assistant) is released on its own before the Core release
+  that makes it available goes final: its own tag (for example `learning-v1.14.11`), version, notes
+  and release kit, with its reviewer's sign-off. Core's RC may still carry candidate builds, named
+  in its notes.
+  - **What "released" means for a module with no separate download:** a tag plus a published
+    GitHub release with notes and the module's jar attached; Maven Central too, once the
+    `org.unbbayes` namespace is live.
+  - **The cycle, and how the cut breaks it.** A carried module builds against core (Learning 1.14.11
+    on main depends on `unbbayes 4.49.0-SNAPSHOT`), so under this section its final needs a released
+    core, while the rule above wants the module released before core goes final. The cut runs in
+    three steps:
+    1. **Core library: tag only.** Push the core tag (`v4.49.0`) from the release branch: no GitHub
+       release, no bundle, no news. A tag push doesn't run the docs deploy (`docs.yml` runs on
+       `release: published`) and doesn't mint a Zenodo DOI. Once the `org.unbbayes` namespace is
+       live, this step also publishes the core jars to Maven Central. For this section, a
+       module may pin a core that is tagged this way: the version is fixed, and the module's
+       release build compiles core from that tag (as `mcp-packages.yml` does).
+    2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
+       and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
+       sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
+       describe 4.49.0. `docs.yml` must skip the tags of bundled modules (#1506, not done yet:
+       today it deploys on every published release), so their docs go live in step 3. Until
+       #1506 merges, no bundled module publishes a GitHub release. Each GitHub release still mints its own Zenodo DOI.
+    3. **Core release.** The desktop bundle is built only from released core and released
+       modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
+       bundle attached. That publication deploys the docs from the tag, and the news follows.
+
+    Core 4.49.0 counts as **released** only at step 3, when its GitHub release is published. Between
+    steps 1 and 3 it stays active in the portfolio ("library tagged; final waits on its bundled
+    modules"), and deploy checks and promotions don't treat the bare tag as a release. Step 3
+    is the moment "the core makes it available". A module that needs nothing from the new core may
+    instead pin the previous released core and ship before step 1.
 - **Known blockers today:**
   - **core depends on `net.sf.jpf:jpf:1.5-SNAPSHOT`**, a jar kept in `lib/repository`. Core can't
     pass the check until that jar is published as a fixed version: rename it to a release number
@@ -269,3 +303,5 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
    library dependency that Java 21 or 25 breaks is migrated, with a tracked issue each and the #916
    re-check green, before 5.0 ships (§5). Accept?
 7. **Released dependencies only** (§8): decided by Rommel on 2026-12-12 ("Yes, lets use that rule").
+8. **Carried modules released first** (§8): rule given by Rommel on 2026-12-12, and the three-step cut
+   accepted by him the same day ("Yes, accept it").
