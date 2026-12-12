@@ -25,4 +25,4 @@ sdist.
 
 ## License
 
-LGPL-3.0, like the rest of UnBBayes.
+LGPL-3.0-or-later, like the rest of UnBBayes.

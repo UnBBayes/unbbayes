@@ -5,7 +5,7 @@ name = "unbbayes"
 version = "0.1.0.dev0"
 description = "Python client for UnBBayes, the Bayesian network and influence diagram toolkit"
 readme = "README.md"
-license = "LGPL-3.0-only"
+license = "LGPL-3.0-or-later"
 authors = [{ name = "The UnBBayes developers" }]
 # 3.10 reached end of life in October 2026; 3.11 is the oldest CPython still supported.
 requires-python = ">=3.11"
