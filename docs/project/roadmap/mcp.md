@@ -38,7 +38,7 @@
     - M2 protocol 2026-07-28: [#726](https://github.com/UnBBayes/unbbayes/issues/726 "MCP server: support protocol revision 2026-07-28 (stateless)") (closed), [#1011](https://github.com/UnBBayes/unbbayes/issues/1011 "Declare an outputSchema for every tool from its action's result and validate results against it in McpServerTest"), [#1012](https://github.com/UnBBayes/unbbayes/issues/1012 "Serve MCP prompts (prompts/list, prompts/get): build a network from a description, explain this belief, compare decisions")
     - M3 remote clients: [#727](https://github.com/UnBBayes/unbbayes/issues/727 "MCP server: step-by-step guide for ChatGPT and claude.ai through a tunnel, verified live"), [#1013](https://github.com/UnBBayes/unbbayes/issues/1013 "End-to-end test with a local Ollama MCP client against the zip, and its entry in the install guide (EN/PT)"), [#1014](https://github.com/UnBBayes/unbbayes/issues/1014 "Security check of --http before public tunnels: token strength, failed-token handling, logs, Origin rules, as tests")
     - M4 more than one call at a time: [#1015](https://github.com/UnBBayes/unbbayes/issues/1015 "Decide whether the busy guard (#859) can allow parallel calls once propagation is per thread (#816)")
-    - M5 ship: [#1016](https://github.com/UnBBayes/unbbayes/issues/1016 "Cut MCP 1.1.0: notes, registry entry update, links to the new client guides")
+    - M5 ship: [#1477](https://github.com/UnBBayes/unbbayes/issues/1477 "Maven Central: publish the MCP server"), [#1016](https://github.com/UnBBayes/unbbayes/issues/1016 "Cut MCP 1.1.0: notes, registry entry update, links to the new client guides")
 
 ### `mcp-1.2.0`: MCP 1.2.0: learning tools
 
