@@ -82,6 +82,16 @@
 - **Milestones:**
     - M1: [#1336](https://github.com/UnBBayes/unbbayes/issues/1336 "R5: teaching study: pre/post and usability data from a semester using the kit")
 
+### `research-r6`: R6: MEBN structure learning, stage L1 (bounded research track)
+
+- **Slot:** Later
+- **Goal:** Learn the parents inside a given MFrag on UnBBayes's own LGPL learners (GES, MMHC, BDeu, constraints) with a relational score and aggregates, checked on synthetic MTheories from a generator; it beats the join-flattened baseline on SHD
+- **What it gives users:** Shows whether MEBN structure learning is worth a product feature, one bounded stage at a time
+- **Comes after (soft):** `research-r5`
+- **Other prerequisites:** HMLP audit #157 (prerequisite); note #1500 (#1217)
+- **Milestones:**
+    - L1 parents inside a given MFrag: not filed yet: Research: synthetic MTheory generator for MEBN structure learning; Research: learn parents inside a given MFrag (relational score, aggregates) and compare with the join-flattened baseline
+
 ## Not planned
 
 - Grant applications (closed by Rommel 2026-12-12)
