@@ -43,3 +43,9 @@ e abra http://localhost:8080/ . Nesse caso as redes ficam na memória até você
 
 Ainda não há login, por isso o editor só aceita conexões deste computador (127.0.0.1). Não o
 exponha em uma rede.
+
+RELEASED DEPENDENCIES ONLY (docs/design/versioning.md section 8)
+A final release (no -rc, -alpha or -beta in the tag) builds only against released versions: the core,
+the MCP module and every other dependency, with no -SNAPSHOT anywhere. Set them on the release branch in
+a release commit; main keeps its development versions. The release workflow runs with -Prelease and
+fails on a snapshot. A release candidate may use snapshots; its notes must say which.

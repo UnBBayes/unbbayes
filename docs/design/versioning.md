@@ -1,6 +1,6 @@
 # Versioning and breaking changes across the projects
 
-**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only)
 
 Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
 core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
@@ -18,6 +18,9 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
    4.49.0 for features, or 4.48.86 for fixes only. The plug-ins move too (§4); Shou agreed (§7).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
    version follows the Maven version, and #1048's API check guards the plug-in-facing packages (§6).
+6. **Final releases depend only on released versions** (§8): no `-SNAPSHOT` anywhere in what a final
+   release of core, MCP, Web, Python or a plug-in builds against. Release candidates may, if their
+   notes say so. A build check enforces it on release builds and tags.
 
 ## 1. Projects and their public contracts
 
@@ -207,6 +210,38 @@ agreement covers:
   moves forward with the new web server and its REST v1 (#1329), not his SVN Spring Boot server. He
   doesn't plan to resume that server soon; when he does, he may contribute to the new one.
 
+## 8. Released dependencies only
+
+**Decision (Rommel, 2026-12-12: "Yes, lets use that rule").** Found while cutting 4.48.85 and Web 1.0.0
+rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#1453, #1470), and MCP
+1.0 needed a release branch to bundle the released core (#1471).
+
+- **Final releases** of core, MCP, Web, Python and every plug-in depend only on **released**
+  versions: no `-SNAPSHOT` in the release's own version, in a dependency, in a plug-in or parent
+  version, or in a jar a package bundles. "Released" means tagged and published as a GitHub release
+  today, and on Maven Central once that ships (`docs/design/maven-central.md`).
+- **Release candidates** (`-rcN`, alphas, betas) may use snapshots, and their notes **must say which**
+  (as Web rc2's changelog does).
+- **Enforced by the build.** A `release` Maven profile runs maven-enforcer's `requireReleaseDeps`
+  (with `onlyWhenRelease=false`, so it also checks the project's own version) and
+  `requireReleaseVersion`. Every release workflow runs with that profile when the tag is a final
+  release (no `-rc`, `-alpha`, `-beta`), and fails otherwise. Python: the wheel's metadata pins only
+  released versions, and a release job fails on a dev or local version.
+- **How a project gets there.** Cut a release branch and set its dependency versions to the released
+  ones in a release commit, as #1471 does for MCP. `main` keeps the development versions (§4), so
+  nothing on main pins an old release.
+- **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
+  released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **Known blockers today:**
+  - **core depends on `net.sf.jpf:jpf:1.5-SNAPSHOT`**, a jar kept in `lib/repository`. Core can't
+    pass the check until that jar is published as a fixed version: rename it to a release number
+    (for example `1.5.0-unbbayes.1`) in `lib/repository`, which is a pure rename if the bytes are
+    the same, or move to a JPF release on Central if one fits. One issue, before 4.49.0 final.
+  - **plug-ins with local-repository jars** (`guess:*` in datamining and MEBN, `tuffy` in MLN) are
+    fixed versions already, so they pass this rule. They matter for Maven Central, not here.
+- **4.48.85** shipped before this rule, with the JPF snapshot inside. That's recorded here, and it
+  isn't re-cut.
+
 ## Decisions for Rommel
 
 1. **Semver per project**, with the contracts in §1 and the triggers in §2. Accept?
@@ -221,3 +256,4 @@ agreement covers:
 6. **Shou:** his agreement is recorded as given (2026-12-12, via Rommel), with one condition: every
    library dependency that Java 21 or 25 breaks is migrated, with a tracked issue each and the #916
    re-check green, before 5.0 ships (§5). Accept?
+7. **Released dependencies only** (§8): decided by Rommel on 2026-12-12 ("Yes, lets use that rule").
