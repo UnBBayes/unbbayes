@@ -52,13 +52,31 @@ public class JpfCoordinatesTest {
 	/** The repository holds the jar and the POM, each with md5 and sha1 files that match. */
 	@Test
 	public void repositoryFolderIsCompleteAndChecksumsMatch() throws Exception {
-		for (String name : new String[] { "jpf-" + VERSION + ".jar", "jpf-" + VERSION + ".pom" }) {
+		for (String name : new String[] { "jpf-" + VERSION + ".jar", "jpf-" + VERSION + ".pom", "jpf-" + VERSION + "-sources.jar" }) {
 			File file = new File(FOLDER, name);
 			assertTrue(file + " exists", file.isFile());
 			assertEquals(name + " sha1", hex("SHA-1", file), read(new File(FOLDER, name + ".sha1")).trim());
 			assertEquals(name + " md5", hex("MD5", file), read(new File(FOLDER, name + ".md5")).trim());
 		}
 		assertFalse("the old snapshot folder is gone", new File("lib/repository/net/sf/jpf").exists());
+	}
+
+	/** The sources jar holds the JPF sources, the LGPL text and a notice that names the patched class. */
+	@Test
+	public void sourcesJarHasSourcesLicenceAndNotice() throws Exception {
+		java.util.Set<String> names = new java.util.HashSet<String>();
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new File(FOLDER, "jpf-" + VERSION + "-sources.jar"))) {
+			java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+			while (entries.hasMoreElements()) {
+				names.add(entries.nextElement().getName());
+			}
+			assertTrue(names.contains("org/java/plugin/PluginManager.java"));
+			assertTrue(names.contains("META-INF/LICENSE-LGPL-2.1.txt"));
+			String notice = new String(zip.getInputStream(zip.getEntry("META-INF/NOTICE-UNBBAYES.txt")).readAllBytes(),
+					StandardCharsets.UTF_8);
+			assertTrue(notice.contains("StandardPluginClassLoader"));
+			assertTrue(notice.contains("3795f316b28cf622738ccb3a197d36e2e49a96d057cb0b07c0798af22df77508"));
+		}
 	}
 
 	/** The republished POM carries the coordinates, the licence, and says whose work this is. */
