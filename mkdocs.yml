@@ -131,6 +131,7 @@ nav:
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
+          - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -142,8 +143,7 @@ nav:
           - Hospedar a versão web: pt/web-hosting.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
-          - Pergunte ao Claude com o UnBBayes (tutorial): pt/tutorial-mcp.md
-          - Servidor MCP, guia do usuário: pt/guia-mcp.md
+          - O servidor MCP do UnBBayes: pt/guia-mcp.md
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades:
@@ -155,7 +155,6 @@ nav:
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
-      - Ask Claude for exact probabilities (MCP server): tutorials/mcp.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
@@ -182,6 +181,7 @@ nav:
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Build and learn with the assistant: tutorials/assistant.md
       - Your first network in the browser: tutorials/web.md
+      - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
