@@ -88,6 +88,32 @@ public class Assistant {
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/**
+	 * The tool that opens an empty network in a new editor window and moves the conversation
+	 * there (#1274). Offered only when the host can open one ({@link #setWindowOpener}): the
+	 * desktop editor, not MCP, the web editor or a plain session.
+	 */
+	public static final String NEW_WINDOW = "new_network_window";
+	/** What {@link #NEW_WINDOW} does, for the model (#1274). */
+	static final String NEW_WINDOW_DESCRIPTION = "Opens an empty network in a new window and makes it the one you "
+			+ "work on; the network that was open stays as it was, with its undo history. Use it when the user asks "
+			+ "for a new network, or to start over with a different one; never build a new network inside the open "
+			+ "one.";
+
+	/**
+	 * Opens an empty network in a new window, for {@link #NEW_WINDOW} (#1274). The desktop panel
+	 * implements it with the editor's File &gt; New; tests with a new
+	 * {@link SessionWorkspace}.
+	 */
+	public interface WindowOpener {
+		/**
+		 * Opens the window and selects it. Called on the assistant's thread: an implementation
+		 * that touches Swing must hand the work to the event thread and wait for it.
+		 *
+		 * @return the new network's workspace, or null if no window could be opened
+		 */
+		Workspace open();
+	}
+	/**
 	 * Most model calls for one user message, so a confused model cannot loop forever. Some local
 	 * models make one edit per reply despite the prompt, and a "more complex network" took 22
 	 * edits with qwen3.5:9b and ran out at 24 before showing it (#711), hence 40.
@@ -261,6 +287,11 @@ public class Assistant {
 		private final ActionResult result;
 		private final UndoableEdit step;
 		private final String note;
+		/**
+		 * Where the change ran. The conversation may move to a new window after it (#1274), and
+		 * its card must still undo it in the window it changed.
+		 */
+		private Workspace workspace;
 		/** Whether the model was last told this change is undone. */
 		private boolean reportedUndone;
 
@@ -323,6 +354,11 @@ public class Assistant {
 
 		UndoableEdit getStep() {
 			return step;
+		}
+
+		/** The workspace the change ran in; null for one made outside {@link Assistant}. */
+		Workspace getWorkspace() {
+			return workspace;
 		}
 	}
 
@@ -496,7 +532,12 @@ public class Assistant {
 	}
 
 	private final ChatClient client;
-	private final Workspace workspace;
+	/** Where the tools run now; {@link #NEW_WINDOW} moves it to a new window (#1274). */
+	private Workspace workspace;
+	/** Opens a new window for {@link #NEW_WINDOW}; null when the host cannot (the tool is then not offered). */
+	private WindowOpener windowOpener;
+	/** The running lesson's context, appended to the instructions (#914); null when none. */
+	private String lessonContext;
 	private final ActionRegistry registry;
 	/** The read and edit tools of {@link #registry}, which may hold more than the standard actions. */
 	private final Set<String> readTools;
@@ -562,7 +603,7 @@ public class Assistant {
 		this.editTools = editTools(registry);
 		this.docs = docs;
 		this.locale = locale == null ? Locale.ENGLISH : locale;
-		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
+		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst, false)));
 	}
 
 	/**
@@ -599,8 +640,26 @@ public class Assistant {
 	 * @param context {@link LessonRun#context(Locale)}, or null when no lesson runs
 	 */
 	public void setLesson(String context) {
-		String base = systemPrompt(locale, askFirst);
-		messages.get(0).put("content", context == null ? base : base + "\n" + context);
+		lessonContext = context;
+		updateInstructions();
+	}
+
+	/**
+	 * Lets the model open an empty network in a new window with {@link #NEW_WINDOW} (#1274). The
+	 * desktop panel sets it; without one, the tool is not offered and the instructions send the
+	 * user to File &gt; New instead.
+	 *
+	 * @param opener opens the window; null to stop offering the tool
+	 */
+	public void setWindowOpener(WindowOpener opener) {
+		this.windowOpener = opener;
+		updateInstructions();
+	}
+
+	/** Rewrites the instructions (the first message) from the settings and the lesson, if any. */
+	private void updateInstructions() {
+		String base = systemPrompt(locale, askFirst, windowOpener != null);
+		messages.get(0).put("content", lessonContext == null ? base : base + "\n" + lessonContext);
 	}
 
 	/** Hears each part of a turn as it happens; null for none. */
@@ -672,8 +731,17 @@ public class Assistant {
 		return systemPrompt(locale, true);
 	}
 
-	/** The system prompt: a tutor that takes its numbers from UnBBayes. */
+	/** The system prompt without {@link #NEW_WINDOW}. */
 	static String systemPrompt(Locale locale, boolean askFirst) {
+		return systemPrompt(locale, askFirst, false);
+	}
+
+	/**
+	 * The system prompt: a tutor that takes its numbers from UnBBayes.
+	 *
+	 * @param newWindow true if {@link #NEW_WINDOW} is offered (#1274)
+	 */
+	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow) {
 		return "You are the UnBBayes Assistant, a hands-on helper inside UnBBayes, a tool for Bayesian networks "
 				+ "and influence diagrams. You work in the user's editor window, where they watch you: you build and "
 				+ "fix their network, fill in tables, and show how evidence changes beliefs, explaining each step as "
@@ -711,7 +779,16 @@ public class Assistant {
 								+ "changed. Change only what the user asked for; never remove nodes or overwrite tables "
 								+ "they did not ask to change. If an edit fails, nothing changed: fix it and try again. "
 								+ "An edit takes the window back to edit mode. ")
-				+ "When the user names a new node, use exactly that name.\n"
+				+ "When the user names a new node, use exactly that name. "
+				// #1274: with only edit tools, models "started fresh" by editing the open network
+				+ "If the user asks to open, load or start a new network, or to start over with a different one, "
+				+ "never edit the open network to do it: "
+				+ (newWindow ? "call " + NEW_WINDOW + ", then build in the new window. "
+						: "tell them to use File > New and to ask you again there. ")
+				+ "For a file, tell them to use File > Open. "
+				// #1274: added nodes landed on top of existing cards
+				+ "When you add a node to a network that has nodes, give it x and y clear of the others "
+				+ "(describe_network gives each node's x and y), at least 150 pixels from any of them.\n"
 				+ "If the network is empty and the user wants one built, build it in a few steps they can "
 				+ "follow: first the nodes with their states, then the edges, without stopping to ask unless "
 				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
@@ -754,6 +831,10 @@ public class Assistant {
 								"Remove all evidence first, back to the priors"))
 						.put("targets", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
 								.put("description", "Nodes to report; all when omitted")))));
+		if (windowOpener != null) {
+			ret.put(function(NEW_WINDOW, NEW_WINDOW_DESCRIPTION,
+					new JSONObject().put("type", "object").put("properties", new JSONObject())));
+		}
 		if (docs != null) {
 			ret.put(function(SEARCH_DOCS,
 					"Searches the UnBBayes documentation and returns the best sections with their addresses.",
@@ -884,7 +965,7 @@ public class Assistant {
 	}
 
 	public boolean undo(Change change) {
-		return workspace.undo(change.getStep());
+		return where(change).undo(change.getStep());
 	}
 
 	/**
@@ -893,7 +974,12 @@ public class Assistant {
 	 * @return true if the change is back
 	 */
 	public boolean redo(Change change) {
-		return workspace.redo(change.getStep());
+		return where(change).redo(change.getStep());
+	}
+
+	/** The workspace a change ran in, which may not be the current one (#1274). */
+	private Workspace where(Change change) {
+		return change.getWorkspace() != null ? change.getWorkspace() : workspace;
 	}
 
 	/** Introduces the docs added to a question by {@link #withDocs}. */
@@ -1189,6 +1275,7 @@ public class Assistant {
 			ActionResult result = workspace.apply(batch, stepName);
 			if (result.isOk()) {
 				Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied(), text);
+				change.workspace = workspace;
 				changes.add(change);
 				made.add(change);
 				listener.change(change);
@@ -1222,6 +1309,20 @@ public class Assistant {
 				content = error("docs_unavailable", "The docs could not be searched: " + e.getMessage());
 				ok = false;
 				summary = e.getMessage();
+			}
+		} else if (NEW_WINDOW.equals(call.getName()) && windowOpener != null) {
+			Workspace opened = windowOpener.open();
+			if (opened != null) {
+				// from now on every tool runs in the new window; the old one keeps its network and history
+				workspace = opened;
+				content = new JSONObject().put("ok", true).put("summary", "A new, empty network is open in its own "
+						+ "window, and your tools now work on it. The network that was open is unchanged.").toString();
+				ok = true;
+				summary = "opened a new network window";
+			} else {
+				content = error("not_opened", "No new window could be opened. Ask the user to use File > New.");
+				ok = false;
+				summary = "no window opened";
 			}
 		} else if (Workspace.SHOW.equals(call.getName())) {
 			ActionResult result = workspace.show(call.getArguments());

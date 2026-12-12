@@ -78,6 +78,11 @@ public class AssistantWindow {
 				return selected(frame, registry);
 			}
 
+			/** The editor can always open a new network window (#1274). */
+			public boolean canCreate() {
+				return true;
+			}
+
 			public boolean open() {
 				frame.new OpenFileUsingModulesActionListener(null).actionPerformed(null);
 				return true;
