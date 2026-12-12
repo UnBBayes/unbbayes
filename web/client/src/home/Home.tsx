@@ -25,7 +25,7 @@ import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
 import { EXAMPLES, type Example } from './examples';
-import { recentNetworks } from './recent';
+import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
 
 /** What the page is doing with a new network or a file. */
@@ -293,6 +293,8 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     deleteNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
+        // a deleted network is no longer one of this browser's: it must not come back on a reload
+        forgetNetwork(id);
         setDeleted((d) => new Set(d).add(id));
       })
       .catch((error: unknown) =>
@@ -307,6 +309,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     restoreNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
+        // restored: this browser's own again
+        const row = listing.kind === 'loaded' ? listing.networks.find((n) => n.id === id) : undefined;
+        rememberNetwork(id, row?.name ?? null);
         setDeleted((d) => {
           const next = new Set(d);
           next.delete(id);

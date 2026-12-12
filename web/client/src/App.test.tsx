@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { App } from './App';
 import { messagesFor } from './i18n';
@@ -77,6 +77,22 @@ describe('Home', () => {
     expect(screen.queryByText('Stale name')).toBeNull();
     // the rows are links to their editors, and a local-only row shows no edit count it can't know
     expect(screen.getByText('My model').closest('a')?.getAttribute('href')).toContain('mine');
+    localStorage.clear();
+  });
+
+  it('forgets a deleted network, so a reload does not list it again, and remembers it once restored (#1332)', async () => {
+    localStorage.setItem('unbbayes.owner.mine', 'token');
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'mine', name: 'My model', openedAt: '2026-12-11T10:00:00.000Z' }]));
+    const { fetcher } = service(() => new Response(null, { status: 204 }), () => Response.json([]), { ...info, deleteAllowed: true });
+    render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete: My model' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await screen.findByText(/was deleted/);
+    expect(JSON.parse(localStorage.getItem('unbbayes.recent') ?? '[]')).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('unbbayes.recent') ?? '[]')[0]?.id).toBe('mine'));
     localStorage.clear();
   });
 
