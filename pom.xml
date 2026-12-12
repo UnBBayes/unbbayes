@@ -780,6 +780,21 @@
 						</executions>
 					</plugin>
 
+					<!--
+						The tutorial test helpers jar (-tests.jar) is for the modules built in this repository, not for
+						Central, so a release build does not attach it (#1476).
+					-->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-jar-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>tutorial-test-helpers</id>
+								<phase>none</phase>
+							</execution>
+						</executions>
+					</plugin>
+
 					<!-- Central requires a sources jar... -->
 					<plugin>
 						<groupId>org.apache.maven.plugins</groupId>

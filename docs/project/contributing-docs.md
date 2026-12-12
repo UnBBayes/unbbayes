@@ -15,6 +15,9 @@ so: the pull request template has a checkbox, *Docs updated (or not needed)*.
 To find the pages that mention something, search `docs/` for the label, class or option you changed, for
 example `grep -rn "Propagate evidence" docs/`.
 
+The docs site goes live only when a release is published, not on every merge: see
+[When the docs go live](../developer/docs-on-release.md).
+
 ## Build the site locally
 
 The site is built with [MkDocs](https://www.mkdocs.org/) and the

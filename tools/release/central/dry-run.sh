@@ -73,4 +73,7 @@ for f in "unbbayes-$version.jar" "unbbayes-$version.pom" "unbbayes-$version-sour
   done
   gpg --batch --verify "$dir/$f.asc" "$dir/$f"
 done
+if ls "$dir"/*-tests.jar* >/dev/null 2>&1; then
+  echo "::error::the bundle carries the tests jar, which is not for Central"; exit 1
+fi
 echo "dry run complete: bundle $(du -h "$bundle" | cut -f1), signed and checked, nothing uploaded"
