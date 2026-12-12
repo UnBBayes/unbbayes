@@ -11,6 +11,8 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 
 **Slots.** *Now* means being built. *Next* comes after the current release of the same team. *Later* is planned. *Backlog* is kept, but not planned yet.
 
+**Deploys come from releases.** Hosted services deploy only from a published release. An urgent or security fix gets its own patch release, or a release candidate before 1.0.
+
 **One active release per team.** Each team works its releases one at a time, in the order on the [release sequence](sequence.md) page.
 
 **One team per project.** Each project has one team, and work enters only through that project's active release.

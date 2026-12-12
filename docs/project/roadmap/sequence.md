@@ -9,6 +9,7 @@
 - **Hard dependencies** are the ones where a release needs another release's published artifact or contract: a deployed endpoint, a released package, a cited version. They can cross teams.
 - **The order inside a team is planned here, not decided ad hoc.** The hard dependencies are a check on it: a release never comes before one it depends on.
 - **Each project has one team,** and only that team works on its releases.
+- **Hosted services deploy only from releases** (Rommel, 2026-12-12). Nothing goes to web.unbbayes.org or the hosted MCP server from a branch or an unreleased build. An urgent or security fix gets a new release of its own: a patch release, or a release candidate before 1.0 (web-v1.0.0-rc2, #1389). It goes inside the team's active release and doesn't change the order below.
 
 ## Order per team
 
