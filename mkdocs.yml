@@ -16,6 +16,11 @@ copyright: UnBBayes is free software under the GNU LGPL v3.
 docs_dir: docs
 exclude_docs: |
   requirements.txt
+# One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
+not_in_nav: |
+  /project/sourceforge/bugs/[0-9]*.md
+  /project/sourceforge/feature-requests/[0-9]*.md
+  /project/sourceforge/support-requests/[0-9]*.md
 
 theme:
   name: material
@@ -283,3 +288,8 @@ nav:
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
       - Mentored projects: project/mentored-projects.md
+      - SourceForge archive:
+          - project/sourceforge/index.md
+          - Bugs: project/sourceforge/bugs/index.md
+          - Feature requests: project/sourceforge/feature-requests/index.md
+          - Support requests: project/sourceforge/support-requests/index.md
