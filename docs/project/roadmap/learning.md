@@ -20,9 +20,9 @@
 - **What it gives users:** Stable gains seven learners/features over 1.4.10; golden tests are green on macOS and Linux in CI; the benchmark page has a row for every learner, so the default-learner choice has numbers.
 - **Other prerequisites:** Desktop next (4.4x numbered per #1000; gate #916); infra #332 / PR #597 (plugin.xml 1.3.2 vs pom 1.14.10)
 - **Milestones:**
-    - M1 Data reader fixes: [#891](https://github.com/UnBBayes/unbbayes/issues/891 "Learning: data reader splits state values that start with a digit (K2 fails with ArrayIndexOutOfBounds)"), [#390](https://github.com/UnBBayes/unbbayes/issues/390 "Learning: compressed data files with a tot column fail in TextModeConstructionController") (closed)
-    - M2 Same result on every platform: [#779](https://github.com/UnBBayes/unbbayes/issues/779 "Learning: LearningAlgorithmsGoldenTest.bWithMdl fails on macOS, passes on Linux CI") (closed), [#1079](https://github.com/UnBBayes/unbbayes/issues/1079 "Run the Learning module tests on macOS in CI")
-    - M3 Plug-in polish: [#565](https://github.com/UnBBayes/unbbayes/issues/565 "With the Learning plug-in, File > Open of a .net file asks which module to use (Virtual Evidence Learning)")
+    - M1 Data reader fixes: [#891](https://github.com/UnBBayes/unbbayes/issues/891 "Learning: data reader splits state values that start with a digit (K2 fails with ArrayIndexOutOfBounds)") (closed), [#390](https://github.com/UnBBayes/unbbayes/issues/390 "Learning: compressed data files with a tot column fail in TextModeConstructionController") (closed)
+    - M2 Same result on every platform: [#779](https://github.com/UnBBayes/unbbayes/issues/779 "Learning: LearningAlgorithmsGoldenTest.bWithMdl fails on macOS, passes on Linux CI") (closed), [#1079](https://github.com/UnBBayes/unbbayes/issues/1079 "Run the Learning module tests on macOS in CI") (closed)
+    - M3 Plug-in polish: [#565](https://github.com/UnBBayes/unbbayes/issues/565 "With the Learning plug-in, File > Open of a .net file asks which module to use (Virtual Evidence Learning)") (closed)
     - M4 Benchmark coverage and release cut: [#1080](https://github.com/UnBBayes/unbbayes/issues/1080 "Add PC-stable to the benchmark and refresh the results page with every learner and pgmpy rows"), [#1081](https://github.com/UnBBayes/unbbayes/issues/1081 "Write the Learning 1.14.14 release notes and What's new entry (EN/PT)")
 
 ### `learning-1.16.16`: Learning 1.16.16: benchmark-chosen default and CSV import

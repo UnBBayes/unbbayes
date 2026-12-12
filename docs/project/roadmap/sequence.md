@@ -20,7 +20,7 @@ The first release in each row is the one active now (or next to activate); the r
 | Web | `web-1.0.0` | `web-1.1.0`, `web-1.2.0`, `web-1.3.0`, `web-1.4.0`, `web-2.0.0` |
 | MCP | `mcp-1.0.0` | `mcp-1.1.0`, `mcp-1.2.0`, `mcp-1.3.0` |
 | Python | `python-groundwork` | `python-0.1.0`, `python-0.2.0` |
-| Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-java-21`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-5.0` |
+| Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish` |
 | Assistant | `assistant-alpha2` | `assistant-beta1`, `assistant-final`, `assistant-learn`, `assistant-web` |
 | Learning | `learning-1.14.14` | `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
 | Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
@@ -37,7 +37,7 @@ REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) 
 
 Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
 
-The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Java 21 comes after it (soft), because removing those jars also clears a JDK 25 blocker.
+The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Core 5.0, which starts with Java 21 ([versioning record](https://github.com/UnBBayes/unbbayes/blob/main/docs/design/versioning.md) §5), comes after it (soft), because removing those jars clears a JDK 25 blocker.
 
 ## Timeline
 
@@ -202,4 +202,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-java-21`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mcp-1.1.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `mcp-1.1.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
