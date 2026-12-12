@@ -30,7 +30,11 @@ numbers UnBBayes computes. It runs on your computer and sends nothing anywhere.
 |---|---|
 | 936 | For an influence diagram, `probabilityOfEvidence` is now returned, with a note that it assumes the undecided decisions are chosen uniformly at random. |
 | 812 | While a timed-out call is still running, new calls are refused instead of running beside it. |
-| 1202 | A `null` network name is refused as an unknown network. |
+
+### Known issues
+
+- `"network": null` in a tool call is refused as an unknown network instead of meaning the last network
+  used (#1202). Leave the argument out. Fix planned for 1.1.0.
 
 ### Checks
 
@@ -39,3 +43,6 @@ desktop engine (#1018), against independent oracles for query, likelihood, scena
 counts (#810), check that every tool is in `mcp/README.md` (#1019) and that the extension manifest lists
 the server's tools (#679). The *MCP packages* workflow builds the five zips and the `.mcpb`, and starts
 each one on its own system without a system Java (#1021).
+
+Also in 1.0.0, without a row of their own: the read-only tool list in the tests follows the action layer
+(#1017) and the docs' tool list and counts match the server (#1020).

@@ -20,7 +20,7 @@ Full list, one row per issue: [`mcp/CHANGELOG.md`](CHANGELOG.md). In short:
   oracles (#810); P(evidence) for influence diagrams with its uniform-decisions note (#936).
 - **Reusable by the web editor**: `ToolBackend` and a public `handleLine` (#890; Web's `/mcp` uses it).
 - **Demo**: medical base rates, EN and PT pages, scripted and tested (#741).
-- Safety fixes: calls refused while a timed-out call still runs (#812), `null` network refused (#1202).
+- Safety fix: calls are refused while a timed-out call still runs (#812).
 - Done earlier in the release: #1017, #1019, #1020. Protocol 2026-07-28 (#726) is in `main` already
   and ships here although the issue sits in mcp-1.1.0.
 
@@ -117,5 +117,6 @@ Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the
 - **Not in the registries yet** (#1313), and the docs' status note still says no zip is attached (step 1 above).
 - **The `.mcpb` needs Java 17+** on the computer; only the per-system zips carry Java. Say so in the guide and the post.
 - **Harmless stderr warning** on every start: "plug-in folder not found at .../lib/plugins. No plug-in will be loaded." It does not touch the stdio stream; Claude Desktop's log shows it. Fix later (create `lib/plugins` in `package.sh`).
+- **`"network": null`** in a tool call is refused as an unknown network (#1202, open, fix in 1.1.0; its test is `@Ignore`d). Leave the argument out and retry.
 - **Out of scope for 1.0:** structure learning and the plug-ins (MEBN, OOBN...) stay in the desktop program.
 - The remote branch `test/741-medical-demo` is a stray from a wrong push; it can be deleted.
