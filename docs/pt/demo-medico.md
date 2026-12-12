@@ -10,9 +10,9 @@ seu computador e não envia nada para lugar nenhum.
 
 ## A pergunta
 
-> Tenho 50 anos e minha mamografia de rastreamento deu positiva. Cerca de 1% das mulheres
+> A mamografia de rastreamento de uma mulher deu positiva. Cerca de 1% das mulheres
 > rastreadas têm câncer de mama, a mamografia detecta 80% dos cânceres e 9,6% das mulheres sem
-> câncer também dão positivo. Qual a chance de eu ter câncer? E se um segundo exame independente
+> câncer também dão positivo. Qual a chance de ela ter câncer? E se um segundo exame independente
 > também desse positivo?
 
 A maioria das pessoas, e no estudo de Eddy (1982) a maioria dos médicos, responde "cerca de 75%".
@@ -40,6 +40,15 @@ arredondamento da fonte. As taxas de base do BCSC e da Cochrane são ilustrativa
 faixa etária (por exemplo do NCI/SEER) ao perguntar. A demonstração mostra o quanto a resposta
 muda com a taxa de base, e que um resultado positivo está longe de ser um diagnóstico quando a
 doença é rara.
+
+## No Claude Desktop
+
+Esta é a mesma pergunta feita no Claude Desktop com a extensão do UnBBayes, depois de pedir ao Claude que usasse
+o UnBBayes. "Used UnBBayes" é a linha a procurar. Sem esse pedido, o Claude pode responder com a própria conta
+e sem chamar ferramenta; veja o [tutorial](tutorial-mcp.md#7-garanta-que-o-claude-use-o-unbbayes) para tornar
+isso confiável.
+
+![Claude Desktop respondendo à pergunta das duas mamografias com o UnBBayes: 7,76% após um teste positivo, 41,2% após dois](../assets/mcp-tutorial/claude-desktop/mammogram-with-unbbayes.png)
 
 ## Rode você mesmo
 

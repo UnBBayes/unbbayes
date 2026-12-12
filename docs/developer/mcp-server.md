@@ -10,6 +10,10 @@ It runs on your machine, reads and writes files only in the folders you give it,
 anywhere. (Decision 7 of the [LLM plan](../project/llm-plan.md): local first; a hosted server comes
 later.)
 
+**New here?** The [tutorial](../tutorials/mcp.md) goes from install to your first question, and the
+[user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
+reference page.
+
 ## 1. Get it
 
 **Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the

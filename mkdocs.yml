@@ -142,6 +142,8 @@ nav:
           - Hospedar a versão web: pt/web-hosting.md
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
+          - Pergunte ao Claude com o UnBBayes (tutorial): pt/tutorial-mcp.md
+          - Servidor MCP, guia do usuário: pt/guia-mcp.md
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades:
@@ -153,6 +155,7 @@ nav:
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
+      - Ask Claude for exact probabilities (MCP server): tutorials/mcp.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
@@ -199,6 +202,7 @@ nav:
       - The Bayesian network editor: user-guide/editor.md
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
+      - The MCP server (UnBBayes from an AI chat): user-guide/mcp.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:

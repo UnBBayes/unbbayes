@@ -1,0 +1,237 @@
+# Ask Claude for exact probabilities with UnBBayes
+
+This tutorial takes you from nothing to a working setup in which an AI assistant (Claude Desktop or
+Claude Code) builds, opens, saves and queries Bayesian networks with UnBBayes, and quotes the numbers
+UnBBayes computes instead of guessing them. It takes about thirty minutes. The
+[user guide](../user-guide/mcp.md) describes every tool, setting and limit; the
+[install page](../developer/mcp-server.md) has the full reference.
+
+*Em português: [Pergunte ao Claude com o UnBBayes](../pt/tutorial-mcp.md).*
+
+!!! note "How the pictures were made"
+    The two Claude Desktop pictures are real conversations. The Claude Code transcripts are real runs
+    of the 1.0.0 server (long answers are shortened, nothing is edited otherwise). The UnBBayes
+    pictures are the saved networks opened in the desktop editor.
+
+## 1. Install
+
+The server runs on your computer and reads and writes files only in one folder. Pick **one** of the
+three ways below. Each ends with a check you can see.
+
+### A. The zip, with Java inside (any assistant that speaks MCP)
+
+1. Open the [releases page](https://github.com/UnBBayes/unbbayes/releases) and download the zip for your
+   system: `unbbayes-mcp-1.0.0-macos-aarch64.zip` (Mac with Apple silicon), `-macos-x64.zip` (Intel Mac),
+   `-linux-x64.zip` or `-windows-x64.zip`. These carry their own Java.
+2. Unzip it somewhere that stays, for example `~/Applications/unbbayes-mcp`.
+3. On a Mac, if the system refuses to run it because it came from the internet, run this once:
+
+    ```sh
+    xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp
+    ```
+
+4. Check that it starts:
+
+    ```sh
+    ~/Applications/unbbayes-mcp/unbbayes-mcp --help
+    ```
+
+    You should see the usage text, starting with `usage: java -Djava.awt.headless=true -jar unbbayes-mcp.jar --root DIR`.
+
+### B. The Claude Desktop extension (one click)
+
+1. Install **Java 17 or later** ([Temurin](https://adoptium.net) is a good choice). The extension does not
+   carry Java.
+2. Download `unbbayes-mcp-1.0.0.mcpb` from the releases page and open it (double-click). Claude Desktop shows
+   an install dialog with the UnBBayes name, icon and version; confirm.
+3. There is no folder to choose. The extension uses **`~/Documents/UnBBayes`**, and makes it the first
+   time it starts, so the assistant sees that folder and not the rest of Documents. To change it, open
+   Settings → Extensions → UnBBayes → **Networks folder**. The **Read-only** switch next to it keeps the
+   assistant from changing or saving any network.
+4. Start a new chat. You should see UnBBayes among the tools of the chat.
+
+### C. Claude Code
+
+With the zip from A unpacked, register the launcher and give it a folder for your networks:
+
+```sh
+mkdir -p ~/Documents/UnBBayes
+claude mcp add unbbayes -- ~/Applications/unbbayes-mcp/unbbayes-mcp --root ~/Documents/UnBBayes
+```
+
+Start `claude` and type `/mcp`: `unbbayes` should be listed as connected.
+
+!!! tip "Some examples to open"
+    Copy [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) and
+    [`oil-wildcatter.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/oil-wildcatter.net)
+    from the repository's `examples/` folder into your networks folder. Steps 3 and 6 use them.
+
+## 2. Your first question
+
+Ask a probability question and ask for UnBBayes by name. (Why by name? See
+[step 7](#7-make-sure-claude-uses-unbbayes).)
+
+> 1% of women screened have breast cancer. A mammogram detects 80% of cancers and gives a false
+> positive for 9.6% of women without cancer. A woman tests positive. How likely is it that she has
+> cancer? Use UnBBayes.
+
+Here is a real answer from Claude Code. The lines starting with `[tool]` are the calls to UnBBayes:
+
+```text
+[tool] create_network {"name": "Mammography", "nodes": [{"name": "Cancer", "states": ["yes", "no"], ...}, {"name": "Mammogram", ...}]}
+[tool] query {"evidence": {"Mammogram": "positive"}, "targets": ["Cancer"]}
+
+There's about a 7.8% chance she has cancer. UnBBayes gives P(Cancer = yes | Mammogram = positive) = 0.0776.
+
+I built a two-node network in UnBBayes (Cancer → Mammogram) from your numbers. It passed the
+network check with no problems.
+
+  Cancer = yes: 0.07764 (about 7.8%)    Cancer = no: 0.92236
+  P(positive mammogram) = 0.10304
+
+The test is fairly accurate, but the result is still low because cancer is rare. Out of 1,000
+women, about 8 of the 10 with cancer test positive. About 95 of the 990 without cancer also test
+positive, so roughly 92% of positive results are false alarms.
+```
+
+Most people answer "about 80%" or "about 75%". The exact answer is 7.8%. That is the point of the
+server: the arithmetic is done by exact inference (the junction tree algorithm), not by the language
+model.
+
+In Claude Desktop the same conversation looks like this. "Used UnBBayes" is the row to look for: it
+means the numbers came from the server. Click it to see the calls.
+
+![Claude Desktop answering the two-mammograms question with UnBBayes: 7.76% after one positive test, 41.2% after two](../assets/mcp-tutorial/claude-desktop/mammogram-with-unbbayes.png)
+
+## 3. Open an existing network
+
+Ask about a network you already have (it must be inside your networks folder):
+
+> Use UnBBayes: open asia.net. What is the probability of tuberculosis for someone who has visited
+> Asia, and how does it change if their X-ray is also positive?
+
+```text
+[tool] open_network {"path": "asia.net"}
+[tool] query {"targets": ["T"]}
+[tool] query {"targets": ["T"], "evidence": {"A": "yes"}}
+[tool] query {"targets": ["T"], "evidence": {"A": "yes", "X": "yes"}}
+
+  Evidence                       P(Tuberculosis = yes)
+  None (baseline)                1.04%
+  Visited Asia                   5.0%
+  Visited Asia + positive X-ray  33.8%
+
+Visiting Asia makes tuberculosis about 5 times more likely than the baseline. A positive X-ray raises
+it about 7 times more, to roughly 34%. It stays well below 50% because lung cancer could also explain
+a positive X-ray.
+```
+
+To see the same network yourself, open `asia.net` in the [UnBBayes editor](../get-started/install.md),
+compile it and enter *Visit to Asia = yes* and *Positive X-ray? = yes* in the evidence tree. The numbers match
+the table above. (The picture enters only the X-ray, `X = yes`, so tuberculosis reads 9.2%.)
+
+![asia.net in UnBBayes: the compiled network with X = yes entered](../assets/mcp-tutorial/asia/light/03-evidence.png#only-light)
+![asia.net in UnBBayes: the compiled network with X = yes entered](../assets/mcp-tutorial/asia/dark/03-evidence.png#only-dark)
+
+## 4. Build a network
+
+You do not need a file to start. Describe the situation and give your numbers. The assistant uses
+`new_network`, `add_node`, `add_edge` and `set_cpt` (or `create_network`, which does it in one call), then
+compiles and queries. This is the same mammogram question with two tests, as the tool calls the assistant
+makes:
+
+| Step | Tool | What it does |
+|---|---|---|
+| 1 | `new_network` `{"name": "Mammogram_Screening"}` | an empty network |
+| 2 | `add_node` ×3 | `Cancer` (yes, no), `Mammogram1` and `Mammogram2` (positive, negative) |
+| 3 | `add_edge` ×2 | `Cancer → Mammogram1`, `Cancer → Mammogram2` |
+| 4 | `set_cpt` ×3 | the 1% prior, and the 80% / 9.6% table for each test |
+| 5 | `move_node` ×3 (optional) | lays the nodes out on the canvas |
+| 6 | `compile` | "Compiled Mammogram_Screening: 3 nodes in 2 cliques." |
+| 7 | `set_evidence` + `query` | `P(Cancer \| Mammogram1 = positive) = yes 0.07764`; after both: `yes 0.412269` |
+
+The network states one assumption: given the disease, the two tests are independent. If two scans of the
+same body are not, the second answer is lower. A good assistant says so, and Claude did in the
+conversation above (it offered a shared cause such as breast density).
+
+!!! warning "Numbers you did not give"
+    The assistant must ask you for probabilities it does not have. A table it left at its default is
+    flagged in every answer ("still defaults"), so you can tell when numbers are not yet yours.
+
+## 5. Save it and open it again
+
+> Save it for future use.
+
+The assistant calls `save_network`, and the file lands in your networks folder (for the extension,
+`~/Documents/UnBBayes`). Then, in a new chat or later:
+
+> Can you open it from the file and test it again?
+
+![Claude Desktop saving Mammogram_Screening.net and reopening it with the same answers](../assets/mcp-tutorial/claude-desktop/save-and-reopen.png)
+
+The file is an ordinary Hugin `.net` file. Open it in the UnBBayes desktop editor, with the evidence
+`Mammogram1 = positive` and `Mammogram2 = positive` entered, and you see the same 41.2%:
+
+![The saved Mammogram_Screening network in UnBBayes, compiled, with both tests positive](../assets/mcp-tutorial/mammogram/light/03-evidence.png#only-light)
+![The saved Mammogram_Screening network in UnBBayes, compiled, with both tests positive](../assets/mcp-tutorial/mammogram/dark/03-evidence.png#only-dark)
+
+If you ask the assistant to record where your numbers came from, it saves a `.provenance.json` file
+next to the network (the assistant offered this in the conversation above).
+
+## 6. A decision: the oil wildcatter
+
+An influence diagram has decisions and utilities as well as chances. Open `oil-wildcatter.net`
+and ask what to do:
+
+> Use UnBBayes: open oil-wildcatter.net. Should the wildcatter pay for the seismic test, and what
+> should he do if the result is a diffuse structure?
+
+```text
+[tool] open_network {"path": "oil-wildcatter.net"}
+[tool] expected_utilities {}
+[tool] expected_utilities {"evidence": {"Test": "yes", "Seismic": "diffuse"}}
+
+Yes, the wildcatter should pay for the seismic test. If the result is a diffuse structure, he should
+not drill.
+
+  Test?   Expected utility            Drill, after a diffuse result   Expected utility
+  Yes     22.5                        Yes                             -40.49
+  No      20.0                        No                              -10.00
+
+Testing comes out 2.5 ahead, after the test's cost of 10. Drilling on a diffuse result loses about 30.5
+more on average than walking away.
+```
+
+In the desktop editor the same network shows the decision and utility nodes. Enter *Test = yes* and
+*Seismic = diffuse* and the drill decision's expected utilities are the ones above.
+
+![oil-wildcatter.net in UnBBayes with Test = yes and Seismic = diffuse](../assets/mcp-tutorial/oil/light/03-evidence.png#only-light)
+![oil-wildcatter.net in UnBBayes with Test = yes and Seismic = diffuse](../assets/mcp-tutorial/oil/dark/03-evidence.png#only-dark)
+
+One thing to know: the probability of the evidence assumes the decisions you have not made yet are chosen
+uniformly at random (issue #936), and the answer says so.
+
+## 7. Make sure Claude uses UnBBayes
+
+Claude decides when to call a tool. For a question it thinks it can answer, it may reply from its own
+knowledge and make **no** tool call, and then the numbers are not from UnBBayes. (In a Claude Desktop test of
+the extension, Claude answered the mammogram question by its own arithmetic and made no calls; asking
+"with UnBBayes" made it use the server.) Two ways to make it dependable:
+
+- **Ask for it:** end the question with "use UnBBayes", or "with UnBBayes".
+- **Say it once, for every chat:** add this line to your Claude preferences, or to a project's instructions:
+
+    > For probability questions, use the UnBBayes tools.
+
+Check every time: the answer should show "Used UnBBayes" in Claude Desktop, or `[tool]` lines in Claude Code.
+Version 1.1 will make the server easier for the model to pick (a question-shaped tool, clearer tool
+descriptions and a tool-selection test; issues #1494, #1495 and #1496).
+
+## Where to go next
+
+- The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and
+  what to do when something goes wrong.
+- The [medical base-rate demo](../developer/mcp-demo-medical.md): the same idea with published numbers and a
+  script that checks them.
+- The [install page](../developer/mcp-server.md): HTTP mode for ChatGPT and claude.ai, other clients, and
+  how the downloads are made.

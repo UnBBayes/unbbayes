@@ -93,24 +93,22 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
 
 ## Previews (local, while this session's servers run)
 
-- Docs: <http://127.0.0.1:8765/unbbayes/developer/mcp-server/>, PT: <http://127.0.0.1:8765/unbbayes/pt/servidor-mcp/>,
-  demo: <http://127.0.0.1:8765/unbbayes/developer/mcp-demo-medical/>, what's new:
-  <http://127.0.0.1:8765/unbbayes/project/whats-new/> (the MCP bullet is under "For developers").
-- News draft: <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> (home-site PR, `draft: true`, so it is only
-  visible in the dev server).
+One page links everything: **<http://127.0.0.1:8770/hub/index.html>** (the tutorial, user guide, install guide and
+demo in English and Portuguese, the what's-new pages, the news post in light and dark, the try-it files, the
+2-minute final re-check and this file). Behind it: docs on port 8771 (`mkdocs serve` of this PR), the news
+draft on 4391 (`astro dev` of site#17, `draft: true`) and the files on 8770.
 
-If the servers are down in the morning, restart them (two terminals; the docs one needs the venv
-with `docs/requirements.txt`, here at `/private/tmp/claude-501/s/697134076046/scratchpad/venv`, or make
-your own with `python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt`):
+If the servers are down, restart them from the launch configurations `mcp-review-hub`, `mcp-docs-preview` and
+`mcp-news-preview` in `~/Developer/ai-prep/.claude/launch.json`, or by hand:
 
 ```sh
-# docs: the checkout of PR 1432
-cd ~/Developer/unbbayes/git/wt-mcp-pkg && /private/tmp/claude-501/s/697134076046/scratchpad/venv/bin/mkdocs serve -a 127.0.0.1:8765
-# news draft: the home-site checkout of site#17 (node_modules is installed there)
+cd /tmp && python3 -m http.server 8770 --bind 127.0.0.1 --directory ~/Developer/unbbayes/mcp-1.0.0-try-it
+cd ~/Developer/unbbayes/git/wt-mcp-pkg && /private/tmp/claude-501/s/697134076046/scratchpad/venv/bin/mkdocs serve -a 127.0.0.1:8771 --no-livereload
 cd ~/Developer/unbbayes-site-mcp-news && npx astro dev --host 127.0.0.1 --port 4391
 ```
 
-Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the docs at the links above.
+(The docs one needs the venv with `docs/requirements.txt`; if the scratchpad is gone, make your own with
+`python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt`.)
 
 ## Known issues
 

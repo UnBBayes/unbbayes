@@ -12,6 +12,10 @@ ferramentas para montar e conferir uma rede inteira. Compilar a partir do códig
 ferramentas e mais soluções de problemas estão no guia em inglês,
 [UnBBayes MCP server](../developer/mcp-server.md).
 
+**Novo por aqui?** O [tutorial](tutorial-mcp.md) vai da instalação à sua primeira pergunta, e o
+[guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
+referência.
+
 ## 1. Baixe
 
 As versões a partir da `mcp-v1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
