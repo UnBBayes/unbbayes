@@ -34,6 +34,7 @@ the plug-in installed from its ZIP, as you install it.
 | PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 | UnBBayes Assistant (LLM, preview) | [Build and learn with the assistant](assistant.md) ([português](../pt/tutorial-assistente.md)) | Preview: lessons replayed by `LessonTest`; screenshots from scripted replies |
 | Web editor (Web 1.0) | [Your first network in the browser](web.md) ([português](../pt/tutorial-web.md)) | Screenshots taken by `npm run docs-shots` (web/client), which drives the editor in both languages |
+| MCP server (UnBBayes from an AI chat) | [Ask Claude for exact probabilities with UnBBayes](mcp.md) ([português](../pt/tutorial-mcp.md)) | Preview: transcripts are real runs of the 1.0.0 server; screenshots painted in-process |
 
 ### Experimental plug-ins
 

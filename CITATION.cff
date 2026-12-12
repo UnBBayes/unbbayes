@@ -30,6 +30,9 @@ authors:
     given-names: Michael
   - family-names: Machado
     given-names: Emerson
+# Zenodo concept DOI: always resolves to the latest archived release (#1310). Each release also
+# gets its own version DOI (4.48.85: 10.5281/zenodo.25120518); the release pages list it.
+doi: 10.5281/zenodo.25120517
 repository-code: https://github.com/UnBBayes/unbbayes
 url: https://unbbayes.org
 license: LGPL-3.0-or-later

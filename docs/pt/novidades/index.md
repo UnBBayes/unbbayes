@@ -7,6 +7,10 @@ Cada versão tem a sua página, que não é reescrita quando sai uma versão pos
 
 Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência. [Novidades da 4.48.85](4.48.85.md).
 
+## Outros componentes
+
+O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versões próprias: veja o guia [Usar o UnBBayes a partir de um chat com IA](../servidor-mcp.md) e o [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês).
+
 ## Versões anteriores
 
 - [4.38.64](4.38.64.md), 6 de dezembro de 2026: A primeira versão no GitHub desde a 4.22.18: um editor novo com desfazer e refazer, inferência cancelável e todos os plug-ins recompilados.

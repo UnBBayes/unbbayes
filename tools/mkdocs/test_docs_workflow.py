@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+# Modules a Core release carries: their releases never deploy the docs (#1506, decision 8).
+BUNDLED = ("learning-v", "plugins-v", "assistant-v")
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "docs.yml"
 
 
@@ -28,7 +30,9 @@ class DocsOnReleaseTest(unittest.TestCase):
 
     def test_deploy_job_runs_only_for_a_release_or_a_named_tag(self):
         cond = " ".join(self.jobs["deploy"]["if"].split())
-        self.assertEqual(cond, "github.event_name == 'release' || "
+        self.assertEqual(cond, "(github.event_name == 'release' && "
+                               + " && ".join(f"!startsWith(github.event.release.tag_name, '{p}')"
+                                             for p in BUNDLED) + ") || "
                                "(github.event_name == 'workflow_dispatch' && inputs.tag != '')")
         for word in ("push", "refs/heads/main", "schedule", "pull_request"):
             self.assertNotIn(word, cond)
@@ -41,9 +45,19 @@ class DocsOnReleaseTest(unittest.TestCase):
 
     def test_deploy_tag_comes_only_from_a_release_or_the_manual_input(self):
         tag = " ".join(self.jobs["build"]["env"]["DEPLOY_TAG"].split())
-        self.assertIn("github.event_name == 'release' && github.event.release.tag_name", tag)
+        self.assertTrue(tag.startswith("${{ github.event_name == 'release' && "))
+        self.assertIn("&& github.event.release.tag_name ||", tag)
         self.assertIn("github.event_name == 'workflow_dispatch' && inputs.tag", tag)
         self.assertNotIn("github.ref", tag)
+
+    def test_bundled_module_releases_do_not_deploy(self):
+        tag = " ".join(self.jobs["build"]["env"]["DEPLOY_TAG"].split())
+        for prefix in BUNDLED:
+            guard = f"!startsWith(github.event.release.tag_name, '{prefix}')"
+            self.assertIn(guard, tag)
+            self.assertIn(guard, self.jobs["deploy"]["if"].replace("\n", " "))
+        # The manual input has no prefix guard: a dispatch with such a tag still deploys.
+        self.assertTrue(tag.endswith("github.event_name == 'workflow_dispatch' && inputs.tag || '' }}"))
 
     def test_checkout_builds_the_tag_not_a_branch(self):
         checkout = self.jobs["build"]["steps"][0]
