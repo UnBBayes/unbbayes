@@ -8,11 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-### Features
-
-| Issue | Summary |
-|---|---|
-| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
+Nothing yet.
 
 ## 1.0.0-rc2 (unreleased until it is published)
 
@@ -20,11 +16,17 @@ A security release candidate. The public server listed every network (#1332); a 
 its gallery on request. Operators of public servers: read the
 [security note](https://unbbayes.org/unbbayes/project/security-web-network-list/).
 
+**Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter: no cookies, only a
+fixed page name, never a network's id, name or content. It is off unless a server sets
+`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. To turn it off on a deployment, clear
+the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
+
 ### Features
 
 | Issue | Summary |
 |---|---|
 | 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
+| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 
 ### Bugs
 
