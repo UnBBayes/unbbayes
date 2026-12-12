@@ -1,6 +1,6 @@
 # Versioning and breaking changes across the projects
 
-**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only; §5 correction note)
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only, and carried modules released first; §5 correction note)
 
 Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
 core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
@@ -244,6 +244,29 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
+  plugin before the core makes it available then"). Every module a Core release carries with its own
+  version (Learning, each plug-in, the Assistant) is released on its own before the Core release
+  that makes it available goes final: its own tag (for example `learning-v1.14.11`), version, notes
+  and release kit, with its reviewer's sign-off. Core's RC may still carry candidate builds, named
+  in its notes.
+  - **What "released" means for a module with no separate download:** a tag plus a GitHub release
+    with notes and the module's jar attached; Maven Central too, once the `org.unbbayes` namespace
+    is live.
+  - **The cycle, and how the cut breaks it.** A carried module builds against core (Learning 1.14.11
+    on main depends on `unbbayes 4.49.0-SNAPSHOT`), so under this section its final needs a released
+    core, while the rule above wants the module released before core goes final. The cut runs in
+    three steps:
+    1. **Core library.** Tag core (`v4.49.0`) and publish its jars as the core release, without
+       the desktop bundle and without the news.
+    2. **Modules.** Each carried module cuts its release branch, pins the released core, and
+       ships its own tag, GitHub release, notes and kit, with its reviewer's sign-off.
+    3. **Bundle.** The desktop bundle is built only from released core and released modules, so
+       the enforcer passes. It's attached to the core release, and only then do the news and the
+       docs say it's available.
+
+    Step 3 is the moment "the core makes it available". A module that needs nothing from the new
+    core may instead pin the previous released core and ship before step 1.
 - **Known blockers today:**
   - **core depends on `net.sf.jpf:jpf:1.5-SNAPSHOT`**, a jar kept in `lib/repository`. Core can't
     pass the check until that jar is published as a fixed version: rename it to a release number
@@ -269,3 +292,5 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
    library dependency that Java 21 or 25 breaks is migrated, with a tracked issue each and the #916
    re-check green, before 5.0 ships (§5). Accept?
 7. **Released dependencies only** (§8): decided by Rommel on 2026-12-12 ("Yes, lets use that rule").
+8. **Carried modules released first** (§8): rule given by Rommel on 2026-12-12. The three-step cut that
+   breaks the cycle with released-dependencies-only is proposed here: accept?
