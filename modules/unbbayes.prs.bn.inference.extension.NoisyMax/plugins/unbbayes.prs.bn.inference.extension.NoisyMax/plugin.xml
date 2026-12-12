@@ -3,7 +3,7 @@
 <!-- This is a plugin descriptor for noisy-max feature -->
 <plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.5">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.48.85"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
