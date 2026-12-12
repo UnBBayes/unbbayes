@@ -47,6 +47,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [What would make MEBN and PR-OWL 2 widely used](strategy/mebn-adoption.md) | Draft | [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) |
+| [MEBN structure learning: a go or no-go for 2027](strategy/mebn-structure-learning.md) | Draft | [#1217](https://github.com/UnBBayes/unbbayes/issues/1217) |
 
 ## How a note is written
 

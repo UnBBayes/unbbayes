@@ -264,6 +264,7 @@ nav:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
+          - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md
   - Project:
       - project/index.md
       - Cite UnBBayes: project/cite.md
