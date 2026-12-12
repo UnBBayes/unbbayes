@@ -25,11 +25,11 @@
 ### `python-0.1.0`: python 0.1.0: thin REST client
 
 - **Slot:** Next, approved 2026-12-12
-- **Goal:** Thin client over REST v1; pytest against a CI server; Asia beliefs match the desktop; the parity corpus runs through the client and agrees with JUnit to 1e-9
+- **Goal:** Thin client over REST v1 served with auth.mode=off (a local or CI server, no keys); pytest against a CI server; Asia beliefs match the desktop; the parity corpus runs through the client and agrees with JUnit to 1e-9
 - **What it gives users:** Python users reach the engine in weeks, not months
-- **Must ship first (hard):** `web-1.2.0` (the client speaks REST v1 with personal tokens and per-user lists, which ship with login in web-1.2.0)
+- **Must ship first (hard):** `web-1.1.0` (the client speaks REST v1, which web-1.1.0 serves with auth.mode=off (no keys); keys and login stay in web-1.2.0)
 - **Comes after (soft):** `python-groundwork`
-- **Other prerequisites:** web-1.2.0 REST v1 (ADR by the Uber TL)
+- **Other prerequisites:** web-1.1.0 REST v1 with auth.mode=off (ADR #1315)
 - **Milestones:**
     - M1 Client: [#1320](https://github.com/UnBBayes/unbbayes/issues/1320 "Python package: python/unbbayes thin client over REST v1, mirroring the MCP tool names")
     - M2 Parity over the client: [#1355](https://github.com/UnBBayes/unbbayes/issues/1355 "Python: pytest runner over the client for the shared parity corpus")
