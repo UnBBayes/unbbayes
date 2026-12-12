@@ -10,7 +10,9 @@ Rules (the Uber TL's review bar on #1508):
    the core (``src/**``) and any failure to read the diff.
 2. Docs-only means only ``docs/**`` and ``*.md`` outside a ``src`` folder. Docs-only changes still run
    ``build`` (the core's ``unbbayes.docs`` tests read the pages), ``headless`` and ``plugins`` (the
-   modules' ``*PageTest`` check the tutorial pages), and skip the heavy jobs.
+   modules' ``*PageTest`` check the tutorial pages). A change under ``docs/`` also runs ``launchers``,
+   which compares the launcher's output with ``docs/get-started/first-network.md``; the rest of the
+   heavy jobs are skipped.
 3. ``mcp/**``, ``web/**`` and ``python/**`` have their own workflows; alone they need no Java job
    beyond the cheap ones that always run.
 4. A module's tests are skipped only if neither it nor anything it depends on changed. The dependency
@@ -123,7 +125,9 @@ def affected_closure(projects, changed):
 def owner(projects, path):
     """The folder of the closest project that holds ``path`` (not the core), or None."""
     parts = path.split("/")
-    for n in range(len(parts) - 1, 0, -1):
+    # at least two path parts (modules/<name>): the aggregator modules/pom.xml is a project too, and a
+    # path under an unknown module folder must not be mistaken for a change of the aggregator
+    for n in range(len(parts) - 1, 1, -1):
         folder = "/".join(parts[:n])
         if folder in projects and not SKIP_PROJECT_PARTS.intersection(parts[:n]):
             return folder
@@ -136,8 +140,10 @@ def classify(path, projects):
     name = parts[-1]
     if name == "pom.xml" or name in BUILD_FILES or parts[0] in BUILD_DIRS:
         return "full", "build file " + path
-    if parts[0] == "docs" or (name.endswith(".md") and "src" not in parts[:-1]):
-        return "docs", None
+    if parts[0] == "docs":
+        return "docs", "docs"
+    if name.endswith(".md") and "src" not in parts[:-1]:
+        return "docs", "markdown"
     if parts[0] in OWN_WORKFLOW_DIRS:
         return "own", None
     if parts[0] == "src":
@@ -170,6 +176,7 @@ def select(root, projects, files, event, ref):
         return full_run("no changed files known", projects)
     changed = set()
     kinds = set()
+    docs_pages = False  # a file under docs/: the launchers job compares its output with a tutorial page
     for path in files:
         kind, detail = classify(path, projects)
         if kind == "full":
@@ -177,6 +184,8 @@ def select(root, projects, files, event, ref):
         kinds.add(kind)
         if kind == "project":
             changed.add(detail)
+        elif kind == "docs" and detail == "docs":
+            docs_pages = True
     affected = affected_closure(projects, changed)
     modules = sorted(f for f in affected if f.startswith("modules/"))
     plugins = sorted(f for f in affected if f.startswith("plugins/"))
@@ -185,6 +194,10 @@ def select(root, projects, files, event, ref):
     jobs["modules"] = bool(modules)
     for job in HEAVY:
         jobs[job] = code
+    # launchers checks the output of the first tutorial against docs/get-started/first-network.md, so a
+    # change to the docs pages must run it (fail safe beats "docs-only skips the heavy jobs")
+    if docs_pages:
+        jobs["launchers"] = True
     what = ", ".join(sorted(kinds)) or "nothing"
     return {"full": False, "reason": "changed: " + what, "jobs": jobs, "modules": modules, "plugins": plugins}
 
@@ -232,7 +245,8 @@ def main(argv=None):
             for job in ALL_JOBS:
                 f.write("%s=%s\n" % (job.replace("-", "_"), "true" if result["jobs"][job] else "false"))
             f.write("full=%s\n" % ("true" if result["full"] else "false"))
-            f.write("modules=%s\n" % json.dumps(result["modules"]))
+            # not "modules": that name is the job's on/off flag above, and a repeated key keeps the last value
+            f.write("module_list=%s\n" % json.dumps(result["modules"]))
     return 0
 
 
