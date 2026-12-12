@@ -117,10 +117,12 @@ Compared with the 2026-12-07 run below:
 
 New failure patterns:
 
-- **An invented `source` argument.** qwen3.5:9b passed `source` to `suggest_cpt` four times, and
-  nemotron once. `set_cpt` takes a `source` (provenance), `suggest_cpt` doesn't, and the call fails.
-  The model recovers by calling it again without one, at the cost of a model call.
-- **Ollama refuses a malformed tool call.** Two qwen3.5:9b tasks (hands-build-3, hands-elicit-3) ended
+- **An invented `source` argument (#1457).** In run 1 (the report lists tools for run 1 only),
+  qwen3.5:9b passed `source` to `suggest_cpt` in four tasks and nemotron in one. `suggest_cpt`'s
+  description says it takes the same arguments as `set_cpt`, which has a `source` (provenance), but its
+  schema has none, so the call fails. The model recovers by calling it again without one, at the cost
+  of a model call.
+- **Ollama refuses a malformed tool call (#1458).** In run 1, two qwen3.5:9b tasks (hands-build-3, hands-elicit-3) ended
   with Ollama's own `error 500 (XML syntax error ... element <function> closed by </parameter>)`: the
   model wrote a broken tool call and the server rejected it, so the task ended
   with that error.
