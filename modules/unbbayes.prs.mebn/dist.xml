@@ -96,7 +96,7 @@
 			</includes>
 			<excludes>
 				<exclude>*:sources</exclude>
-				<exclude>br.unb.cic:*</exclude>
+				<exclude>org.unbbayes:*</exclude>
 				<exclude>javax.help:javahelp</exclude>
 				<exclude>jaxme:*</exclude>
 				<exclude>xalan:*</exclude>

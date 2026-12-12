@@ -17,7 +17,7 @@ in your Eclipse's maven plug-in in order to compile the classes.
 Please, make sure that the "dependencies" section of your pom.xml is pointing to correct version number.
 
 			<dependency>
-				<groupId>br.unb.cic</groupId>
+				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
 				<version>[THE VERSION NUMBER HERE MUST MATCH THE VERSION OF UNBBAYES CORE IN YOUR WORKSPACE]</version>
 			</dependency>

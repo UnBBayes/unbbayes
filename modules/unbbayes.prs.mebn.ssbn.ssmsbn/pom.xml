@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project>
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.mebn.ssbn.ssmsbn
 	</artifactId>
 	<name>MEBN to MSBN converter</name>
@@ -11,8 +11,7 @@
 		included as library
 	-->
 	<version>1.0.0</version>
-	<url>http://unbbayes.sourceforge.net
-	</url>
+	<url>https://unbbayes.github.io/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -248,7 +247,7 @@
 			classes from the MEBN plugin, MEBN plugin is indeed a dependency.
 		-->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
 			<version>1.20.20-SNAPSHOT</version>
 		</dependency>
@@ -257,7 +256,7 @@
 			plugin.
 		-->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.msbn</artifactId>
 			<version>1.1.5-SNAPSHOT</version>
 		</dependency>
@@ -335,4 +334,5 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
+	<description>MEBN to MSBN converter, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

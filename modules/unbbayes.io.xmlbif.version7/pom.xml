@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="UTF-8"?>
 <project>
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.io.xmlbif.version7
 	</artifactId>
 	<name>XMLBIF version 0.7</name>
@@ -11,8 +11,7 @@
 		included as library
 	-->
 	<version>1.0.0</version>
-	<url>http://unbbayes.sourceforge.net
-	</url>
+	<url>https://unbbayes.github.io/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -255,7 +254,7 @@
 			core, UnBBayes is indeed a dependency
 		-->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.49.0-SNAPSHOT</version>
 		</dependency>
@@ -400,4 +399,5 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
+	<description>XMLBIF version 0.7, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

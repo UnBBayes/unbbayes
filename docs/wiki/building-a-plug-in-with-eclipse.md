@@ -52,7 +52,7 @@ The UnBBayes-MEBN plug-in is `modules/unbbayes.prs.mebn`.
 
 ## Installing the UnBBayes core in your local Maven repository
 
-Plug-in projects declare a dependency to the UnBBayes core (`br.unb.cic:unbbayes`), often to an unreleased
+Plug-in projects declare a dependency to the UnBBayes core (`org.unbbayes:unbbayes`), often to an unreleased
 (`-SNAPSHOT`) version, which is not in any public Maven repository. Build the core and install it in your local
 Maven repository first, from the root of the repository:
 

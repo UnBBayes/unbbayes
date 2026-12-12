@@ -39,7 +39,7 @@ The new Maven project must contain, essentially, the following structure:
     - new plug-in name (e.g. `unbbayes.plugin.module.stub`): Subdirectory of `plugins`. Plug-in directory. Must contain the items below:
         - `icons`: The new plug-in icon that will appear on the interface could be here.
         - `plugin.xml`: It contains information about the plug-in (e.g. necessary plug-ins and resources, information about the extension point that binds UnBBayes to the plug-in).
-- `pom.xml`: Configuration file of a Maven project. It contains most of the information needed to build the plug-in: its identification, its dependencies (at least the UnBBayes core, `br.unb.cic:unbbayes`, with scope `provided`), and, optionally, licence, mailing lists and developers. It is a complex file and it is not necessary to understand all it does, just to know how to use it effectively.
+- `pom.xml`: Configuration file of a Maven project. It contains most of the information needed to build the plug-in: its identification, its dependencies (at least the UnBBayes core, `org.unbbayes:unbbayes`, with scope `provided`), and, optionally, licence, mailing lists and developers. It is a complex file and it is not necessary to understand all it does, just to know how to use it effectively.
 
 The example's `plugins/unbbayes.plugin.module.stub/plugin.xml` declares a plug-in that requires the core plug-in,
 puts its jar and its icons on the plug-in's class path, and extends the core's `Module` extension point with the
@@ -113,7 +113,7 @@ lists and developers):
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>br.unb.cic</groupId>
+  <groupId>org.unbbayes</groupId>
   <artifactId>unbbayes.plugin.module.stub</artifactId>
   <!-- the jar name in plugin.xml must match: unbbayes.plugin.module.stub-1.0.0.jar -->
   <version>1.0.0</version>
@@ -123,7 +123,7 @@ lists and developers):
   </properties>
   <dependencies>
     <dependency>
-      <groupId>br.unb.cic</groupId>
+      <groupId>org.unbbayes</groupId>
       <artifactId>unbbayes</artifactId>
       <!-- the version of the core you installed (core pom.xml) -->
       <version>4.22.19-SNAPSHOT</version>
