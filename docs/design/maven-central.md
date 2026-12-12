@@ -42,8 +42,9 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    updated in the same change.
 6. **How:** a `release` Maven profile with `maven-source-plugin`, `maven-javadoc-plugin`,
    `maven-gpg-plugin` and Sonatype's `central-publishing-maven-plugin`, plus the §8 enforcer check.
-   A GitHub workflow runs it on a **final** release tag (`v*` for core, `mcp-v*` for MCP), dispatched
-   on the tag (for core, at step 1 of the three-step cut in versioning.md §8; #1510), in a GitHub **environment `maven-central` with Rommel as required
+   A GitHub workflow runs it on a **final** release tag (`v*` for core, `mcp-v*` for MCP), after the
+   GitHub release is published (once #1510 lands: dispatched on the tag, for core at step 1 of the
+   three-step cut in versioning.md §8), in a GitHub **environment `maven-central` with Rommel as required
    reviewer**. So nothing reaches Central without his approval of that run, the same rule as
    deploys. The plugin uploads one bundle; publishing can be manual in the Portal at first
    (`autoPublish=false`), then automatic once the first releases look right. Central releases can't
@@ -71,8 +72,9 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 `maven-central` environment has Rommel as required reviewer and allows deployments only from tags
 `v*` and `mcp-v*`. The four secrets are present.
 
-Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
-dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
+Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. Once #1510 lands,
+the run is dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>`.
+Until then, the workflow runs only on `release: published`.
 
 ### Verifying signatures
 
