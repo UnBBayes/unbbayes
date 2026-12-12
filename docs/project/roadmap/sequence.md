@@ -26,7 +26,7 @@ The first release in each row is the one active now (or next to activate); the r
 | Python | `python-0.1.0` | `python-0.2.0` |
 | Core | `core-desktop-next` | `core-robust-edges`, `core-new-queries`, `core-io-uai`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish` |
 | Assistant | `assistant-alpha2` | `assistant-beta1`, `assistant-final`, `assistant-learn`, `assistant-web` |
-| Learning | `learning-1.14.14` | `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
+| Learning | `learning-1.14.11` | `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0` |
 | Plug-ins | `plugins-p1` | `plugins-p2`, `plugins-p12`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `plugins-p10`, `plugins-p11` |
 | Docs & community | `sourceforge-exit` | `infra-2026.12a`, `docs-2026.12`, `docs-gallery-1`, `launch-2027`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `docs-teach-1`, `docs-2027.Q1` |
 | Research | `research-n1` | `research-n2`, `research-r1`, `research-r2`, `research-r3`, `research-r4`, `research-r5` |
@@ -39,7 +39,7 @@ Login comes first (Web 1.2): signed-in users get the full feature set, and guest
 
 REST v1 comes in two steps (option A, Rommel, 2026-12-12). Web 1.1 serves it with auth.mode=off: no keys, for a local or CI server. Web 1.2 adds sign-in, personal API keys (read, write, mcp) and per-user network lists, and without login the hosted API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.1 (the Python team did python-groundwork first: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
-Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
+Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.11 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
 
 The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Core 5.0, which starts with Java 21 ([versioning record](https://github.com/UnBBayes/unbbayes/blob/main/docs/design/versioning.md) §5), comes after it (soft), because removing those jars clears a JDK 25 blocker.
 
@@ -80,8 +80,8 @@ gantt
     assistant-alpha2                     :a2, 2026-12-11, 2026-12-31
     assistant-beta1                      :a3, 2027-01-04, 2027-03-15
     section Learning
-    learning-1.14.14                     :l1, 2026-12-12, 2027-01-31
-    learning-1.16.16                     :l2, 2027-02-01, 2027-03-31
+    learning-1.14.11                     :l1, 2026-12-12, 2027-01-31
+    learning-1.15.0                     :l2, 2027-02-01, 2027-03-31
     section Plug-ins
     plugins-p1                           :x1, 2026-12-12, 2027-01-31
     plugins-p2                           :x2, 2027-02-01, 2027-02-28
@@ -129,7 +129,7 @@ flowchart LR
         assistant_web["assistant-web"]
     end
     subgraph learning["Learning"]
-        learning_1_19_16["learning-1.19.16"]
+        learning_1_16_0["learning-1.16.0"]
     end
     subgraph docs_infra["Docs, community, infra"]
         community_2027_01["community-2027.01"]
@@ -152,8 +152,8 @@ flowchart LR
     core_new_queries --> web_1_4_0
     docs_gallery_1 --> launch_2027
     docs_teach_1 --> research_r5
-    learning_1_19_16 --> assistant_learn
-    learning_1_19_16 --> mcp_1_2_0
+    learning_1_16_0 --> assistant_learn
+    learning_1_16_0 --> mcp_1_2_0
     mcp_1_0_0 --> launch_2027
     mcp_1_0_0 --> python_0_2_0
     mcp_1_0_0 --> research_r1
@@ -176,7 +176,7 @@ flowchart LR
 
 | Release | Must ship first | Why |
 |---|---|---|
-| `assistant-learn` | `learning-1.19.16` | the guide drives the learning actions |
+| `assistant-learn` | `learning-1.16.0` | the guide drives the learning actions |
 | `assistant-web` | `web-1.4.0` | the assistant panel lives in the web agents release |
 | `docs-2026.12` | `web-1.0.0` | the download page links the published web release |
 | `docs-gallery-1` | `web-1.3.0` | gallery pages open models through the gallery endpoint |
@@ -187,7 +187,7 @@ flowchart LR
 | `launch-2027` | `python-0.2.0` | launch gate: a notebook runs with pip install |
 | `launch-2027` | `web-1.2.0` | launch gate: login live |
 | `launch-2027` | `web-1.3.0` | launch gate: gallery and read cache live |
-| `mcp-1.2.0` | `learning-1.19.16` | the learning tools wrap load_data, learn_network and fit_cpts |
+| `mcp-1.2.0` | `learning-1.16.0` | the learning tools wrap load_data, learn_network and fit_cpts |
 | `mcp-1.3.0` | `core-new-queries` | do_query and MPE tools wrap the core query actions |
 | `python-0.1.0` | `web-1.1.0` | the client speaks REST v1, which web-1.1.0 serves with auth.mode=off (no keys); keys and login stay in web-1.2.0 |
 | `python-0.2.0` | `mcp-1.0.0` | the wheels bundle the jlink runtime published with MCP 1.0.0 |
@@ -208,4 +208,4 @@ flowchart LR
 
 These releases have every hard dependency released and aren't active yet. Each one waits for its turn in its team's order.
 
-- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `research-n2`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.
+- `assistant-beta1`, `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `core-robust-edges`, `docs-2027.Q1`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.15.0`, `learning-1.16.0`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p11`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `research-n2`, `web-1.1.0`, `web-1.2.0`, `web-1.3.0`.

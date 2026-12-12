@@ -13,7 +13,7 @@
 
 ## Releases
 
-### `learning-1.14.14`: Learning 1.14.14: modern structure learning in stable (inside Desktop next)
+### `learning-1.14.11`: Learning 1.14.11: modern structure learning in stable (inside Desktop next)
 
 - **Slot:** Now, approved 2026-12-09
 - **Goal:** 
@@ -25,26 +25,26 @@
     - M3 Plug-in polish: [#565](https://github.com/UnBBayes/unbbayes/issues/565 "With the Learning plug-in, File > Open of a .net file asks which module to use (Virtual Evidence Learning)") (closed)
     - M4 Benchmark coverage and release cut: [#1080](https://github.com/UnBBayes/unbbayes/issues/1080 "Add PC-stable to the benchmark and refresh the results page with every learner and pgmpy rows") (closed), [#1081](https://github.com/UnBBayes/unbbayes/issues/1081 "Write the Learning 1.14.14 release notes and What's new entry (EN/PT)") (closed), [#1444](https://github.com/UnBBayes/unbbayes/issues/1444 "Learning: PC-stable can orient arcs into a directed cycle") (closed), [#1460](https://github.com/UnBBayes/unbbayes/issues/1460 "Learning benchmark: regenerate the results page after the PC-stable cycle fix (#1444)") (closed)
 
-### `learning-1.16.16`: Learning 1.16.16: benchmark-chosen default and CSV import
+### `learning-1.15.0`: Learning 1.15.0: benchmark-chosen default and CSV import
 
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** The dialog defaults to the benchmark's best learner and warns on K2 without an order, loads CSV with a header row, and renders from EN/PT bundles in an owned, sized window.
 - **What it gives users:** The default learner no longer scores worse than no arcs on Child, Insurance and Alarm; CSV files load; dialog texts are in EN and PT bundles.
-- **Comes after (soft):** `learning-1.14.14`
-- **Other prerequisites:** learning-1.14.14 (benchmark numbers); core (#491 dialog lives in the core); designer (needs-design)
+- **Comes after (soft):** `learning-1.14.11`
+- **Other prerequisites:** learning-1.14.11 (benchmark numbers); core (#491 dialog lives in the core); designer (needs-design)
 - **Milestones:**
     - M1 Dialog design and default learner: [#391](https://github.com/UnBBayes/unbbayes/issues/391 "Learning: CBL-B without a variable order learns a cyclic structure"), [#1082](https://github.com/UnBBayes/unbbayes/issues/1082 "Design the Learning dialog flow: data, variables, learner, options, review"), [#1083](https://github.com/UnBBayes/unbbayes/issues/1083 "Make the benchmark's best learner the dialog default and warn when K2 runs without an order")
     - M2 Dialogs sized and translated: [#491](https://github.com/UnBBayes/unbbayes/issues/491 "Learning: the Net Learning Edition dialog is too small for the learned network and truncates node names"), [#492](https://github.com/UnBBayes/unbbayes/issues/492 "Learning dialogs: hard-coded English (and some Portuguese) text, typos, and no owner window"), [#1084](https://github.com/UnBBayes/unbbayes/issues/1084 "Read comma-separated files with a header row in the Learning plug-in")
     - M3 One hill climber: [#889](https://github.com/UnBBayes/unbbayes/issues/889 "Learning: retire the old HillClimbing class once the benchmark matches HillClimbingSearch"), [#1085](https://github.com/UnBBayes/unbbayes/issues/1085 "Add a test that pins the default learner's CPDAG SHD on Asia and Sachs"), [#1308](https://github.com/UnBBayes/unbbayes/issues/1308 "Learning CSV reader: declared missing-value markers (e.g. -99) and a messy-CSV fixture")
     - M4 Docs: [#826](https://github.com/UnBBayes/unbbayes/issues/826 "Learning tutorial screenshots still show Net Learning Edition (retake from the next core release, 4.48.85)"), [#1086](https://github.com/UnBBayes/unbbayes/issues/1086 "Update the EN and PT learning tutorials for the new default learner and the CBL decision"), [#1087](https://github.com/UnBBayes/unbbayes/issues/1087 "Release Learning 1.16.16: benchmark-chosen default and CSV import: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)"), [#1482](https://github.com/UnBBayes/unbbayes/issues/1482 "Maven Central: publish the Learning plug-ins")
 
-### `learning-1.19.16`: Learning 1.19.16: learning as actions
+### `learning-1.16.0`: Learning 1.16.0: learning as actions
 
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** load_data, learn_network and fit_cpts run in the action layer over the Learning engine, every learner is bounded in time, and results are the same on every platform.
 - **What it gives users:** An MCP client builds a hybrid network (LLM structure, data for the numbers) through learn_network and fit_cpts within the 30 s limit; the eval drops STATE_RENAMES.
-- **Comes after (soft):** `learning-1.16.16`
-- **Other prerequisites:** learning-1.14.14 (#891, #390, #779); core action layer (#486); mcp #736, #739 packaging; Uber TL layering call
+- **Comes after (soft):** `learning-1.15.0`
+- **Other prerequisites:** learning-1.14.11 (#891, #390, #779); core action layer (#486); mcp #736, #739 packaging; Uber TL layering call
 - **Milestones:**
     - M1 Engine tidy: [#888](https://github.com/UnBBayes/unbbayes/issues/888 "Learning: build ContingencyTest from DiscreteData so MMHC uses one data table"), [#883](https://github.com/UnBBayes/unbbayes/issues/883 "Learning: use commons-math3 for log-gamma and the chi-squared tail instead of hand-written copies")
     - M2 Actions and data loader: [#1088](https://github.com/UnBBayes/unbbayes/issues/1088 "Add load_data, learn_network and fit_cpts actions to the action layer over the Learning engine"), [#1089](https://github.com/UnBBayes/unbbayes/issues/1089 "Add a data loader for inline rows and files under --root, with typed errors")
@@ -56,8 +56,8 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The dialog shows bootstrap arc strength and edits required/forbidden arcs, structure search takes agent-proposed arcs as a soft prior, and every arc's source is saved.
 - **What it gives users:** Arc review with bootstrap strength and constraints in a GUI, and arc-level provenance (data, LLM, expert) that survives save and reload.
-- **Comes after (soft):** `learning-1.19.16`
-- **Other prerequisites:** learning-1.16.16; learning-1.19.16; mcp provenance (#735, closed: CPTs only); designer
+- **Comes after (soft):** `learning-1.16.0`
+- **Other prerequisites:** learning-1.15.0; learning-1.16.0; mcp provenance (#735, closed: CPTs only); designer
 - **Milestones:**
     - M1 Constraints everywhere: [#885](https://github.com/UnBBayes/unbbayes/issues/885 "PC-stable: accept StructureConstraints (background knowledge) and add Meek's rule R4"), [#1094](https://github.com/UnBBayes/unbbayes/issues/1094 "Let structure search take agent-proposed arcs and an order as a soft prior")
     - M2 Arc review in the GUI: [#1095](https://github.com/UnBBayes/unbbayes/issues/1095 "Design the arc review screen: bootstrap strength, accept or reject, required and forbidden arcs"), [#1096](https://github.com/UnBBayes/unbbayes/issues/1096 "Show constraints and bootstrap arc strength in the Learning dialog")

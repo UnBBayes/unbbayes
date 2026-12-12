@@ -46,9 +46,9 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** load_data, learn_network and fit_cpts over MCP: agents combine a modelled structure with data for the numbers, from every package.
 - **What it gives users:** Learning from data through MCP, with the hybrid accuracy (within 0.016 of the ceiling) measured through the tools; the evaluation backs this use most strongly (design D2, §5.2).
-- **Must ship first (hard):** `learning-1.19.16` (the learning tools wrap load_data, learn_network and fit_cpts)
+- **Must ship first (hard):** `learning-1.16.0` (the learning tools wrap load_data, learn_network and fit_cpts)
 - **Comes after (soft):** `mcp-1.1.0`
-- **Other prerequisites:** MCP 1.0.0; Learning 1.14.14, then Learning 1.19.16 (learning actions and data loader; strategy/learning.md §5); Uber TL layering decision
+- **Other prerequisites:** MCP 1.0.0; Learning 1.14.11, then Learning 1.16.0 (learning actions and data loader; strategy/learning.md §5); Uber TL layering decision
 - **Milestones:**
     - M1 decide the layering: [#1007](https://github.com/UnBBayes/unbbayes/issues/1007 "Design note: how learning reaches the MCP tools (dependency, packaging, time limits), for the TL")
     - M2 tools: [#736](https://github.com/UnBBayes/unbbayes/issues/736 "MCP server: load_data, learn_network and fit_cpts (hybrid building)"), [#1008](https://github.com/UnBBayes/unbbayes/issues/1008 "Ship the learning jar in the MCP zips and .mcpb and smoke-test learn_network from each zip")

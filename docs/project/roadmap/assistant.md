@@ -62,9 +62,9 @@
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** The Assistant takes a CSV to a checked network through the learning actions, with user-approved arc priors.
 - **What it gives users:** CSV to checked network through the Assistant, graded on held-out log-likelihood.
-- **Must ship first (hard):** `learning-1.19.16` (the guide drives the learning actions)
+- **Must ship first (hard):** `learning-1.16.0` (the guide drives the learning actions)
 - **Comes after (soft):** `assistant-final`
-- **Other prerequisites:** Learning 1.19.16 (learning as actions); assistant-final
+- **Other prerequisites:** Learning 1.16.0 (learning as actions); assistant-final
 - **Milestones:**
     - M1 Design and tools: [#1070](https://github.com/UnBBayes/unbbayes/issues/1070 "Design: guided learn-from-data flow (data check, algorithm choice, arc review)"), [#1071](https://github.com/UnBBayes/unbbayes/issues/1071 "Assistant: learning tools from the learning actions (load data, learn structure, fit tables)")
     - M2 Measure and teach: [#1072](https://github.com/UnBBayes/unbbayes/issues/1072 "Evaluation: learn-from-CSV task kind graded on held-out log-likelihood"), [#1073](https://github.com/UnBBayes/unbbayes/issues/1073 "Lesson: learn a network from data, EN and PT"), [#1074](https://github.com/UnBBayes/unbbayes/issues/1074 "Assistant: propose arcs from domain knowledge as priors for learning, user approves each"), [#1075](https://github.com/UnBBayes/unbbayes/issues/1075 "Release Learn with a guide: follow the release workflow (version and changelog, user docs and what's-new EN/PT, news post, tag, build and publish the assets, check each download starts)")
