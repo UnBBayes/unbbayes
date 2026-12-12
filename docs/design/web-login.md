@@ -260,7 +260,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 | Access | the guest principal (cookie) only | owner, members, link holders |
 | Creation rate | **3 per minute** | 10 per minute (today's) |
 | Edit rate | **5 per second**, burst 20 | 20 per second, burst 50 (today's) |
-| REST API tokens, Python, MCP | **no** | yes (scoped tokens) |
+| REST and Python | **anonymous read-only gallery only** (list, fetch, query a gallery model without saving), like any caller without credentials (#1329 §8); no tokens | everything, with scoped tokens |
+| MCP | **no** | yes (`mcp` scope, later) |
 | Assistant / LLM | **no** | per the assistant's rules |
 
 **Errors**
@@ -270,6 +271,11 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 - **`429 rate_limited`** with `Retry-After` for rates, the creation rate included, for guests and
   users alike.
 - Every value is a setting (`unbbayes.web.limits.guest.*`), used only when `auth.mode=on`.
+- **Anonymous API callers** (no cookie, no token: curl, notebooks, the Python quick-start) are a fourth
+  `Caller` kind next to guest, user and token. They may only read and run gallery models, rate-limited
+  per address. #1329 §8 has the full table, the Python client's token handling (`unbbayes.login()`,
+  environment variable, Colab secrets, keyring; never in a notebook file), and the per-caller limits.
+  Both records keep this policy identical.
 
 ### 5. Authorization (one `Authorizer`, used by REST, WebSocket and MCP)
 
@@ -378,6 +384,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   - #1329 states this. The "additive, no v2" claim now covers only the self-hosted `auth.mode=off`
     contract and the endpoints themselves.
 - **Credentials, scopes and precedence** as in §6. **`author`** is set by the server (§2).
+- **Anonymous, guest and signed-in access over REST**, the per-caller limits and the Python client's
+  sign-in path are in #1329 §8. With `auth.mode=off`, REST stays fully open, as today.
 - **`GET /api/v1/networks`:**
   - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
   - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
