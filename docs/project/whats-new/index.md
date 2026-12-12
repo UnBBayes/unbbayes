@@ -9,7 +9,7 @@ A security fix (XMLBIF files and external entities), atomic saving, and junction
 
 ## Other components
 
-The **MCP server** (use UnBBayes from an AI assistant) is released on its own, with its own version: see the [MCP server guide](../developer/mcp-server.md) and its [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md).
+The **MCP server** (use UnBBayes from an AI assistant) is released on its own, with its own version: see the [MCP server guide](../../developer/mcp-server.md) and its [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md).
 
 ## Previous releases
 
