@@ -49,3 +49,7 @@ A final release (no -rc, -alpha or -beta in the tag) builds only against release
 the MCP module and every other dependency, with no -SNAPSHOT anywhere. Set them on the release branch in
 a release commit; main keeps its development versions. The release workflow runs with -Prelease and
 fails on a snapshot. A release candidate may use snapshots; its notes must say which.
+
+install-pinned.sh (used by web.yml and web-release.yml): installs the core and the MCP module web/server
+names. -SNAPSHOT versions are built from the checkout (main); released versions are built from their tags
+(v<core>, mcp-v<mcp>), pinned to commits in web/pins.env on a release branch (versioning.md section 8).
