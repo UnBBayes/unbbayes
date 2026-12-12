@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
@@ -84,9 +85,44 @@ public class ParityCorpusFormatTest {
 		assertEquals("ok", ParityCorpus.read(file).getString("id"));
 	}
 
+	/** {@code expect} may be an array: one entry per action checked. */
+	@Test
+	public void testExpectArrayIsRead() throws Exception {
+		JSONObject spec = valid("ok").put("expect", new JSONArray().put(query(0.2))
+				.put(new JSONObject().put("action", "expected_utilities").put("expectedUtilities",
+						new JSONObject().put("D", new JSONObject().put("go", 10.0)))));
+		assertEquals(2, ParityCorpus.expects(ParityCorpus.read(write("ok", spec))).size());
+	}
+
+	@Test
+	public void testRecordedDropsActionArgsAndTolerance() {
+		JSONObject entry = query(0.2).put("args", new JSONObject()).put("tolerance", 1e-4);
+		assertEquals(new java.util.TreeSet<String>(java.util.Arrays.asList("beliefs", "probabilityOfEvidence")),
+				new java.util.TreeSet<String>(ParityCorpus.recorded(entry.put("probabilityOfEvidence", 1)).keySet()));
+	}
+
+	/** Regenerating keeps action, args, tolerance and the array form, and replaces the numbers. */
+	@Test
+	public void testWithResultsKeepsTheShape() throws Exception {
+		JSONObject spec = valid("ok").put("expect", new JSONArray().put(query(0.2).put("tolerance", 1e-4)));
+		JSONObject result = new JSONObject().put("beliefs", new JSONObject().put("Rain", new JSONObject().put("yes", 0.5)))
+				.put("probabilityOfEvidence", 1);
+		JSONObject written = new JSONObject(ParityCorpus.withResults(spec, java.util.Collections.singletonList(result)));
+		JSONObject entry = written.getJSONArray("expect").getJSONObject(0);
+		assertEquals("query", entry.getString("action"));
+		assertEquals(1e-4, entry.getDouble("tolerance"), 0);
+		assertEquals(0.5, entry.getJSONObject("beliefs").getJSONObject("Rain").getDouble("yes"), 0);
+		assertEquals(1, entry.getInt("probabilityOfEvidence"));
+	}
+
 	@Test
 	public void testMisspeltKeyIsRefused() throws Exception {
-		refused(valid("bad").put("tolerence", 1e-4), "unknown key \"tolerence\"");
+		refused(valid("bad").put("opps", new JSONArray()), "unknown key \"opps\"");
+	}
+
+	@Test
+	public void testOldEvidenceKeyIsRefused() throws Exception {
+		refused(valid("bad").put("evidence", new JSONObject()), "unknown key \"evidence\"");
 	}
 
 	@Test
@@ -110,19 +146,79 @@ public class ParityCorpusFormatTest {
 	}
 
 	@Test
+	public void testOpsMustBeAnArrayOfSteps() throws Exception {
+		refused(valid("bad").put("ops", new JSONObject()), "\"ops\" must be an array");
+		refused(valid("bad").put("ops", new JSONArray().put(new JSONObject().put("args", new JSONObject()))),
+				"ops[0]: \"action\" is required");
+		refused(valid("bad").put("ops", new JSONArray().put(new JSONObject().put("action", "query").put("arg", 1))),
+				"ops[0]: unknown key \"arg\"");
+	}
+
+	@Test
+	public void testExpectIsRequired() throws Exception {
+		JSONObject spec = valid("bad");
+		spec.remove("expect");
+		refused(spec, "\"expect\" is required");
+		refused(valid("bad").put("expect", new JSONArray()), "non-empty array");
+	}
+
+	@Test
+	public void testUnknownExpectActionIsRefused() throws Exception {
+		refused(valid("bad").put("expect", query(0.2).put("action", "get_cpt")), "\"action\" must be one of");
+	}
+
+	@Test
+	public void testResultKeyOfAnotherActionIsRefused() throws Exception {
+		refused(valid("bad").put("expect", query(0.2).put("expectedUtilities", new JSONObject())),
+				"unknown key \"expectedUtilities\" for query");
+	}
+
+	@Test
 	public void testEmptyBeliefsAreRefused() throws Exception {
-		refused(valid("bad").put("expected", new JSONObject().put("beliefs", new JSONObject())), "at least one node");
+		refused(valid("bad").put("expect", query(0.2).put("beliefs", new JSONObject())), "\"beliefs\" needs at least one entry");
 	}
 
 	@Test
 	public void testNonPositiveToleranceIsRefused() throws Exception {
-		refused(valid("bad").put("tolerance", 0), "\"tolerance\" must be a positive number");
+		refused(valid("bad").put("expect", query(0.2).put("tolerance", 0)), "\"tolerance\" must be a positive number");
+	}
+
+	/**
+	 * The README is the contract the REST and Python runners follow, so its key tables must list
+	 * exactly the keys this runner accepts: top-level keys, {@code expect} entries'
+	 * keys and their result keys.
+	 */
+	@Test
+	public void testReadmeListsExactlyTheAcceptedKeys() throws Exception {
+		File readme = new File(ParityCorpus.directory(), "README.md");
+		java.util.Set<String> documented = new java.util.TreeSet<String>();
+		java.util.regex.Matcher row = java.util.regex.Pattern.compile("(?m)^\\| `([A-Za-z]+)` \\|")
+				.matcher(new String(Files.readAllBytes(readme.toPath()), StandardCharsets.UTF_8));
+		while (row.find()) {
+			documented.add(row.group(1));
+		}
+		java.util.Set<String> accepted = new java.util.TreeSet<String>(ParityCorpus.KEYS);
+		accepted.addAll(ParityCorpus.EXPECT_KEYS);
+		for (java.util.List<String> results : ParityCorpus.RESULTS.values()) {
+			accepted.addAll(results);
+		}
+		assertEquals("keys in the README's tables", accepted, documented);
+		assertTrue("README states the format version", new String(Files.readAllBytes(readme.toPath()), StandardCharsets.UTF_8)
+				.contains("format version " + ParityCorpus.FORMAT));
+	}
+
+	/** One query entry checking Rain. */
+	private static JSONObject query(double yes) {
+		return new JSONObject().put("action", "query")
+				.put("beliefs", new JSONObject().put("Rain", new JSONObject().put("yes", yes).put("no", 1 - yes)));
 	}
 
 	/** A case that follows the format, on a network that is in the corpus. */
 	private static JSONObject valid(String id) {
 		return new JSONObject().put("format", 1).put("id", id).put("network", "testdata/parity/networks/two-components.net")
-				.put("source", "hand").put("expected", beliefs(0.2));
+				.put("source", "hand").put("ops", new JSONArray().put(new JSONObject().put("action", "set_evidence")
+						.put("args", new JSONObject().put("evidence", new JSONObject().put("Wet", "yes")))))
+				.put("expect", query(0.2));
 	}
 
 	private File write(String name, JSONObject spec) throws Exception {

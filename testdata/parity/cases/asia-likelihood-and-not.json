@@ -1,18 +1,8 @@
 {
 	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
 	"description": "Asia with likelihood (virtual) evidence on the X-ray and a ruled-out state on Smoker.",
-	"evidence": {
-		"S": {
-			"not": "yes"
-		},
-		"X": {
-			"likelihood": [
-				0.8,
-				0.2
-			]
-		}
-	},
-	"expected": {
+	"expect": {
+		"action": "query",
 		"beliefs": {
 			"A": {
 				"no": 0.9890935,
@@ -52,5 +42,23 @@
 	"format": 1,
 	"id": "asia-likelihood-and-not",
 	"network": "examples/bn/net/asia.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"S": {
+						"not": "yes"
+					},
+					"X": {
+						"likelihood": [
+							0.8,
+							0.2
+						]
+					}
+				}
+			}
+		}
+	],
 	"source": "engine"
 }

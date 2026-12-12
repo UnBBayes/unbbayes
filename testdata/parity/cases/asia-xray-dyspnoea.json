@@ -1,11 +1,8 @@
 {
 	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
 	"description": "Asia (chest clinic) with two hard findings: positive X-ray and dyspnoea.",
-	"evidence": {
-		"D": "yes",
-		"X": "yes"
-	},
-	"expected": {
+	"expect": {
+		"action": "query",
 		"beliefs": {
 			"A": {
 				"no": 0.98601633,
@@ -45,5 +42,16 @@
 	"format": 1,
 	"id": "asia-xray-dyspnoea",
 	"network": "examples/bn/net/asia.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"D": "yes",
+					"X": "yes"
+				}
+			}
+		}
+	],
 	"source": "engine"
 }

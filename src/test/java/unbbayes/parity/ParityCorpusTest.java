@@ -29,19 +29,21 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
- * Runs every case of the shared parity corpus ({@code testdata/parity/cases/*.json}, issue #1321)
- * on the engine. Adding a case is adding a JSON file: this class finds it.
+ * Runs every case of the shared parity corpus ({@code testdata/parity/cases/*.json}, issue #1321,
+ * format of the REST v1 ADR #1329 §6) on the engine. Adding a case is adding a JSON file: this class finds it.
  * <p>
  * Two checks per case:
  * <ol>
  * <li>{@link #testEngineMatchesExpected()}: the actions layer (the code under the REST API and
- * the MCP server) gives the case's {@code expected} numbers within its tolerance;</li>
+ * the MCP server), after the case's {@code ops}, gives each {@code expect} entry's numbers within
+ * its tolerance;</li>
  * <li>{@link #testDesktopAgrees()}: the desktop's own path (the file reader, a
  * {@link JunctionTreeAlgorithm}, {@link TreeVariable#addFinding(int)} or
  * {@link TreeVariable#addLikeliHood(float[])}, {@code propagate()}) gives the same beliefs, to
  * float precision. This is the cross-check of engine-made expected values against the desktop.</li>
  * </ol>
- * To fill in or refresh the {@code expected} block of the {@code "source": "engine"} cases, run
+ * This is also the recorder (§6's "recording comes from the core, not REST"): to fill in or refresh
+ * the numbers of the {@code "source": "engine"} cases, run
  * with {@code -Dparity.regenerate=true}; the test then writes the files and fails, so a
  * regeneration is never mistaken for a pass. {@code "source": "hand"} cases are never rewritten.
  */
@@ -69,29 +71,38 @@ public class ParityCorpusTest {
 		return ret;
 	}
 
-	/** The engine, through the actions layer, matches the case's expected block. */
+	/** The engine, through the actions layer, gives each {@code expect} entry's recorded numbers. */
 	@Test
 	public void testEngineMatchesExpected() throws Exception {
 		boolean regenerate = Boolean.getBoolean("parity.regenerate");
 		JSONObject spec = ParityCorpus.read(file, !regenerate);
-		JSONObject actual = ParityCorpus.run(spec);
-		if (regenerate && "engine".equals(spec.getString("source"))) {
-			Files.write(file.toPath(), ParityCorpus.withExpected(spec, actual).getBytes(StandardCharsets.UTF_8));
+		List<JSONObject> results = ParityCorpus.run(spec);
+		boolean engine = "engine".equals(spec.getString("source"));
+		if (regenerate && engine) {
+			Files.write(file.toPath(), ParityCorpus.withResults(spec, results).getBytes(StandardCharsets.UTF_8));
 			throw new AssertionError("regenerated " + file + "; review the diff and run again without -Dparity.regenerate");
 		}
-		List<String> problems = ParityCorpus.compare(spec.getJSONObject("expected"), actual, ParityCorpus.tolerance(spec));
-		assertTrue(file.getName() + " differs:\n  " + String.join("\n  ", problems), problems.isEmpty());
-		if ("engine".equals(spec.getString("source"))) {
-			// an engine-made case lists every chance node, so a node added to the network is noticed
-			assertEquals(file.getName() + ": the nodes in expected.beliefs",
-					actual.getJSONObject("beliefs").keySet(), spec.getJSONObject("expected").getJSONObject("beliefs").keySet());
+		List<JSONObject> entries = ParityCorpus.expects(spec);
+		for (int i = 0; i < entries.size(); i++) {
+			JSONObject entry = entries.get(i);
+			String label = file.getName() + " expect[" + i + "] " + entry.getString("action");
+			List<String> problems = ParityCorpus.compare(ParityCorpus.recorded(entry), results.get(i), ParityCorpus.tolerance(entry));
+			assertTrue(label + " differs:\n  " + String.join("\n  ", problems), problems.isEmpty());
+			JSONObject args = entry.optJSONObject("args");
+			if (engine && "query".equals(entry.getString("action")) && (args == null || !args.has("targets"))) {
+				// an engine-made query lists every chance node, so a node added to the network is noticed
+				assertEquals(label + ": the nodes in beliefs", results.get(i).getJSONObject("beliefs").keySet(),
+						entry.getJSONObject("beliefs").keySet());
+			}
 		}
 	}
 
 	/**
-	 * The desktop's propagation gives the case's expected beliefs. Skipped for evidence the
-	 * desktop path here does not enter (soft or conditional findings); those still run in
-	 * {@link #testEngineMatchesExpected()}.
+	 * The desktop's propagation gives the recorded beliefs of each {@code query} entry. Skipped
+	 * when {@code ops} has a step other than {@code set_evidence}, or a finding the desktop path
+	 * here does not enter (soft or conditional); those cases still run in
+	 * {@link #testEngineMatchesExpected()}. A query with its own what-if {@code evidence} is
+	 * left to the engine check too.
 	 */
 	@Test
 	public void testDesktopAgrees() throws Exception {
@@ -100,8 +111,11 @@ public class ParityCorpusTest {
 		ProbabilisticNetwork net = load(new File(ParityCorpus.root(), spec.getString("network")));
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
-		JSONObject evidence = spec.optJSONObject("evidence");
-		if (evidence != null) {
+		JSONArray ops = spec.optJSONArray("ops");
+		for (int i = 0; ops != null && i < ops.length(); i++) {
+			JSONObject op = ops.getJSONObject(i);
+			assumeTrue("desktop path covers set_evidence steps only", "set_evidence".equals(op.getString("action")));
+			JSONObject evidence = op.getJSONObject("args").getJSONObject("evidence");
 			for (String name : evidence.keySet()) {
 				TreeVariable node = (TreeVariable) net.getNode(name);
 				assertNotNull(file.getName() + ": no node " + name, node);
@@ -109,22 +123,31 @@ public class ParityCorpusTest {
 			}
 		}
 		algorithm.propagate();
-		JSONObject beliefs = spec.getJSONObject("expected").getJSONObject("beliefs");
-		for (String name : beliefs.keySet()) {
-			Node node = net.getNode(name);
-			assertNotNull(file.getName() + ": no node " + name, node);
-			JSONObject states = beliefs.getJSONObject(name);
-			for (int i = 0; i < node.getStatesSize(); i++) {
-				String state = node.getStateAt(i);
-				if (states.has(state)) {
-					double expected = states.getDouble(state);
-					double desktop = ((TreeVariable) node).getMarginalAt(i);
-					// a hand case is only as precise as its own tolerance
-					double tolerance = Math.max(DESKTOP_RELATIVE, ParityCorpus.tolerance(spec)) * Math.max(1.0, Math.abs(expected));
-					assertEquals(file.getName() + " desktop P(" + name + " = " + state + ")", expected, desktop, tolerance);
+		int checked = 0;
+		for (JSONObject entry : ParityCorpus.expects(spec)) {
+			JSONObject args = entry.optJSONObject("args");
+			if (!"query".equals(entry.getString("action")) || args != null && args.has("evidence")) {
+				continue;
+			}
+			checked++;
+			JSONObject beliefs = entry.getJSONObject("beliefs");
+			for (String name : beliefs.keySet()) {
+				Node node = net.getNode(name);
+				assertNotNull(file.getName() + ": no node " + name, node);
+				JSONObject states = beliefs.getJSONObject(name);
+				for (int i = 0; i < node.getStatesSize(); i++) {
+					String state = node.getStateAt(i);
+					if (states.has(state)) {
+						double expected = states.getDouble(state);
+						double desktop = ((TreeVariable) node).getMarginalAt(i);
+						// a hand case is only as precise as its own tolerance
+						double tolerance = Math.max(DESKTOP_RELATIVE, ParityCorpus.tolerance(entry)) * Math.max(1.0, Math.abs(expected));
+						assertEquals(file.getName() + " desktop P(" + name + " = " + state + ")", expected, desktop, tolerance);
+					}
 				}
 			}
 		}
+		assumeTrue("no query entry without what-if evidence", checked > 0);
 	}
 
 	/**

@@ -1,8 +1,8 @@
 {
 	"checked": "The ADR-001 Asia posteriors given a positive X-ray: brute-force enumeration of the joint, independent of UnBBayes (docs/research/algorithms/junction-tree/asia_enumeration.py; table in docs/research/algorithms/junction-tree.md, step 8), rounded to 4 decimals, hence the tolerance.",
 	"description": "Asia (chest clinic) given X = yes: the anchor case, whose numbers do not come from the engine.",
-	"evidence": {"X": "yes"},
-	"expected": {
+	"expect": {
+		"action": "query",
 		"beliefs": {
 			"A": {"no": 0.9868, "yes": 0.0132},
 			"B": {"no": 0.4937, "yes": 0.5063},
@@ -13,11 +13,12 @@
 			"T": {"no": 0.9076, "yes": 0.0924},
 			"X": {"no": 0, "yes": 1}
 		},
-		"probabilityOfEvidence": 0.1103
+		"probabilityOfEvidence": 0.1103,
+		"tolerance": 1e-4
 	},
 	"format": 1,
 	"id": "asia-xray-anchor",
 	"network": "examples/bn/net/asia.net",
-	"source": "hand",
-	"tolerance": 1e-4
+	"ops": [{"action": "set_evidence", "args": {"evidence": {"X": "yes"}}}],
+	"source": "hand"
 }
