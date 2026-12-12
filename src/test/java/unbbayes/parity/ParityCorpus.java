@@ -64,21 +64,21 @@ public final class ParityCorpus {
 
 	/**
 	 * Actions an {@code ops} step may not use: {@code ops} change the session only (README).
-	 * {@code save_network} writes a file; {@code open_network}, {@code new_network}, {@code undo}
-	 * and {@code redo} replace the network or step outside the batch, and the batch call refuses
-	 * them anyway; {@code batch} does not nest ({@code ops} is already one batch). Every other
+	 * {@code save_network} writes a file; {@code open_network}, {@code new_network} and
+	 * {@code create_network} replace the network the case opened; {@code undo} and {@code redo}
+	 * step outside the batch (the batch call refuses them, and open and new, anyway); {@code batch} does not nest ({@code ops} is already one batch). Every other
 	 * action is in {@link #SESSION_ONLY}, so a new action must be classified before a case can use
 	 * it (checked by {@code ParityCorpusFormatTest}).
 	 */
 	static final Set<String> REFUSED_OPS = new HashSet<String>(
-			Arrays.asList("save_network", "open_network", "new_network", "undo", "redo", "batch"));
+			Arrays.asList("save_network", "open_network", "new_network", "create_network", "undo", "redo", "batch"));
 
 	/**
 	 * The registered actions known to change only the in-memory session, never a file: the ones
 	 * an {@code ops} step may use.
 	 */
 	static final Set<String> SESSION_ONLY = new HashSet<String>(Arrays.asList("add_edge", "add_node",
-			"check_network", "clear_evidence", "compile", "create_network", "d_separated", "describe_network",
+			"check_network", "clear_evidence", "compile", "d_separated", "describe_network",
 			"evaluate", "evidence_impact", "expected_utilities", "get_cpt", "junction_tree", "move_node", "query",
 			"query_scenarios", "remove_edge", "remove_node", "rename_network", "rename_node", "set_cpt",
 			"set_cpt_from_counts", "set_cpt_noisy_or", "set_evidence", "set_explanation", "set_hierarchy",

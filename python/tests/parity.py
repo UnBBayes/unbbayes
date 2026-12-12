@@ -35,9 +35,26 @@ _OP_KEYS = frozenset({"action", "args"})
 _EXPECT_KEYS = frozenset({"action", "args", "tolerance"})
 
 #: Actions an ``ops`` step may not use, because ``ops`` change the session only: ``save_network``
-#: writes a file; the others replace the network, step outside the batch, or nest a batch. The
-#: Java runner also refuses actions it has not classified (ParityCorpus.SESSION_ONLY).
-REFUSED_OPS = frozenset({"save_network", "open_network", "new_network", "undo", "redo", "batch"})
+#: writes a file; ``open_network``, ``new_network`` and ``create_network`` replace the case's
+#: network; ``undo`` and ``redo`` step outside the batch; ``batch`` does not nest. Same list as the
+#: Java runner's ParityCorpus.REFUSED_OPS (checked by the tests).
+REFUSED_OPS = frozenset(
+    {"save_network", "open_network", "new_network", "create_network", "undo", "redo", "batch"}
+)
+
+#: The actions known to change only the in-memory session: the only ones an ``ops`` step may use.
+#: Same list as the Java runner's ParityCorpus.SESSION_ONLY (checked by the tests), where a test
+#: also fails until every registered action is in one of the two lists.
+SESSION_ONLY = frozenset(
+    {
+        "add_edge", "add_node", "check_network", "clear_evidence", "compile", "d_separated",
+        "describe_network", "evaluate", "evidence_impact", "expected_utilities", "get_cpt",
+        "junction_tree", "move_node", "query", "query_scenarios", "remove_edge", "remove_node",
+        "rename_network", "rename_node", "set_cpt", "set_cpt_from_counts", "set_cpt_noisy_or",
+        "set_evidence", "set_explanation", "set_hierarchy", "set_node_color", "set_states",
+        "suggest_cpt",
+    }
+)  # fmt: skip
 
 #: The actions an ``expect`` entry may check in format 1, with the result keys each records; the
 #: first is the one an entry must have.
@@ -118,6 +135,7 @@ def read(path: Path) -> dict[str, Any]:
             op["action"] not in REFUSED_OPS,
             at + f"{op['action']} is not allowed: ops change the session only",
         )
+        _require(op["action"] in SESSION_ONLY, at + f"unknown action {op['action']}")
         _require(isinstance(op.get("args", {}), dict), at + '"args" must be an object')
     _require("expect" in spec, where + '"expect" is required')
     expect = spec["expect"]

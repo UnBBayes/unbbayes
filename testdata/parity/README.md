@@ -41,8 +41,9 @@ A runner opens `network`, runs `ops` as **one batch call**, then runs each `expe
 and compares its result with the entry's recorded numbers.
 
 **`ops` change the session only.** They never write a file or replace the network:
-`save_network`, `open_network`, `new_network`, `undo`, `redo` and a nested `batch` are refused when
-a case is read, and so is an action the runner does not know yet. A new action must be classified
+`save_network`, `open_network`, `new_network`, `create_network`, `undo`, `redo` and a nested
+`batch` are refused when a case is read, and so is an action the runners do not know yet (both
+runners keep the same list of session-only actions). A new action must be classified
 first: the Java runner's test fails until it is.
 
 **`set_evidence` merges by node.** A later call keeps the findings on other nodes and replaces the

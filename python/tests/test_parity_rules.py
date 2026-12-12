@@ -123,6 +123,30 @@ def test_writing_or_replacing_actions_are_refused_in_ops(tmp_path: Path, action:
         parity.read(write(tmp_path, "bad", spec))
 
 
+def test_unknown_action_is_refused_in_ops(tmp_path: Path) -> None:
+    spec = valid("bad") | {"ops": [{"action": "delete_everything"}]}
+    with pytest.raises(parity.CorpusError, match="unknown action delete_everything"):
+        parity.read(write(tmp_path, "bad", spec))
+
+
+def java_set(name: str) -> set[str]:
+    """The action names in a ``static final Set<String> <name>`` of the Java runner."""
+    java = parity.repo_root() / "src/test/java/unbbayes/parity/ParityCorpus.java"
+    if not java.is_file():
+        pytest.skip("the Java runner is not here (running from an sdist)")
+    text = java.read_text(encoding="utf-8")
+    body = re.search(rf"Set<String> {name} = .*?;", text, re.S)
+    assert body, name
+    return set(re.findall(r'"([a-z_]+)"', body.group(0)))
+
+
+def test_lists_match_the_java_runner() -> None:
+    # the two runners must accept and refuse the same steps
+    assert java_set("REFUSED_OPS") == parity.REFUSED_OPS
+    assert java_set("SESSION_ONLY") == parity.SESSION_ONLY
+    assert not parity.REFUSED_OPS & parity.SESSION_ONLY
+
+
 def test_readme_names_the_refused_actions() -> None:
     readme = (parity.corpus_dir() / "README.md").read_text(encoding="utf-8")
     start = readme.index("**`ops` change the session only.**")
