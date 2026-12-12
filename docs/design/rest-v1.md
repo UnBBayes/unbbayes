@@ -115,15 +115,17 @@ logic of its own: it is routing, validation and the contract.
 **Idempotency (edits).**
 - The op log replays by `(network, author, clientOpId)`, and an edit needs a non-blank `clientOpId`.
   REST sets both itself:
-  - **`author`** is `rest:` plus the first 16 hex digits of SHA-256 of the caller's client key
-    (`NetworkService.clientOf`, the same key the limits use). REST clients never share one
-    `author = null` namespace.
+  - **`author`** is the constant **`rest`**. It must not be derived from the client's address: the
+    WebSocket broadcast shows `author` to every editor of the network, and a hash of an IPv4 address
+    can be reversed by trying all of them. A per-address author would also break a retry that comes
+    from another address, such as a phone switching networks.
   - **`clientOpId`** is the `Idempotency-Key` header. It must be a UUID (36 characters); anything
     else is **400 `invalid_arguments`**. Without the header, the server mints a random UUID: no replay,
     but the edit still applies.
-- A replay with the same key from the same client returns the first result. The same key from another
-  client is a different op.
-- Clients behind one NAT share a client key. With UUID keys, a collision between them is negligible.
+- **The UUID is what keeps clients apart.** Random UUIDs don't collide in practice, so sharing the
+  `rest` namespace is safe. A replay with the same key, from any address, returns the first result.
+- A client that resends someone else's key, seen in the broadcast, only gets back a result that
+  client could already see. Nothing is applied twice.
 
 **Optimistic concurrency (new, opt-in).**
 - `If-Match: "<etag>"` on an edit refuses it with **412 `stale_version`** (a new code) when the
@@ -333,6 +335,13 @@ drift apart.
    - the `reads-per-second` bucket.
 5. **The parity corpus**, size **S–M**: the recorder, plus the Java and REST runners. The Python
    runner comes with python-v0.1.0.
+
+**Left for the implementation issues** (from the reviewer's second pass, not ADR decisions):
+- whether `GET /networks/{id}` also takes `?version=N`, like `/query` and the read-only actions (item 3);
+- Tomcat's default 8 KB request-header limit, against the 8 KiB URL cap and its 414 (item 4): align
+  `server.max-http-request-header-size` with the cap, so the server's own 400 never pre-empts the 414;
+- which engine version goes in the result `ETag`: the web server's, the core's or both, and where it is
+  read from (item 4).
 
 ## Open questions
 
