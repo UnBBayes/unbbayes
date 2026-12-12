@@ -42,6 +42,8 @@ spec:
               value: "true"
             - name: UNBBAYES_WEB_ALLOW_DELETE        # no sign-in: nobody may delete others' networks (#1261)
               value: "false"
+            - name: UNBBAYES_WEB_LIST_NETWORKS       # no sign-in: a network is as private as its id, so the list shows only the gallery (#1332)
+              value: gallery
             - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
               value: "400000000"
             - name: SPRING_DATASOURCE_URL          # Neon: jdbc:postgresql://HOST/DB?sslmode=require
