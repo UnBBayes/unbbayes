@@ -41,6 +41,20 @@ For work with Multi-Entity Bayesian Networks (MEBN) or PR-OWL, cite the 2010 cha
 
 Some plug-ins have their own papers; see the plug-in's page.
 
+## Cite the software (Zenodo)
+
+Every release of UnBBayes is archived on Zenodo with a DOI. To cite the software itself, use the DOI of the
+version you ran: each release has one, and for 4.48.85 it is
+[10.5281/zenodo.25120518](https://doi.org/10.5281/zenodo.25120518). The release's Zenodo page lists it.
+
+The concept DOI always points to the latest release; use it to cite UnBBayes in general:
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25120517.svg)](https://doi.org/10.5281/zenodo.25120517)
+
+> UnBBayes (all versions). Zenodo. https://doi.org/10.5281/zenodo.25120517
+
+Cite the chapter above as well.
+
 The same citations are in [`CITATION.cff`](https://github.com/UnBBayes/unbbayes/blob/main/CITATION.cff) at the root
 of the repository; GitHub's **Cite this repository** button on the
 [repository page](https://github.com/UnBBayes/unbbayes) reads it.
