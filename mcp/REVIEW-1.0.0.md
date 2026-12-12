@@ -91,8 +91,18 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
 - News draft: <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> (home-site PR, `draft: true`, so it is only
   visible in the dev server).
 
-If the servers are down: `mkdocs serve` in this checkout; in the home-site checkout, `npm ci` and
-`npx astro dev`.
+If the servers are down in the morning, restart them (two terminals; the docs one needs the venv
+with `docs/requirements.txt`, here at `/private/tmp/claude-501/s/697134076046/scratchpad/venv`, or make
+your own with `python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt`):
+
+```sh
+# docs: the checkout of PR 1432
+cd ~/Developer/unbbayes/git/wt-mcp-pkg && /private/tmp/claude-501/s/697134076046/scratchpad/venv/bin/mkdocs serve -a 127.0.0.1:8765
+# news draft: the home-site checkout of site#17 (node_modules is installed there)
+cd ~/Developer/unbbayes-site-mcp-news && npx astro dev --host 127.0.0.1 --port 4391
+```
+
+Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the docs at the links above.
 
 ## Known issues
 
