@@ -1,15 +1,13 @@
-# Deploying a release to the public web copy
+# Hosting the public web copy
 
 This page is the runbook for putting a **release** on <https://web.unbbayes.org> (Cloud Run, with the
 networks in Neon). **Only releases are deployed.** A fix that can't wait, for example a security fix,
 gets a new release (or release candidate) first, built by `web-release.yml` (see [web-release.md](web-release.md)),
 and that release is what is deployed.
 
-**Which page wins.** The one-time setup of the Google Cloud project, Neon and the secret, the first deploy
-(`deploy/cloudrun/deploy.sh`, which applies `deploy/cloudrun/service.yaml`) and the table of settings and
-their reasons are in `docs/developer/web-hosting.md`, which arrives with pull request #1270 and wins for all
-of that. This page covers only what changes **per release**: build the image from the tag and move the running
-service to it, changing nothing else. If the two ever disagree about a setting, `service.yaml` wins.
+The one-time setup of the Google Cloud project, Neon and the secret, and `deploy/cloudrun/deploy.sh`, arrive
+with pull request #1270, which merges this page with its own (one page: setup, then this deploy). Until then,
+the steps below are the per-release part.
 
 Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't
 run them. Nothing below prints or changes the database password: it stays in Secret Manager as

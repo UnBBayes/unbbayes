@@ -27,7 +27,7 @@ There is no login yet (design D10). Both ways of running it must listen on local
   container.
 
 The public copy (<https://web.unbbayes.org>) is the exception, and only releases are deployed to it (see
-[web-deploy.md](web-deploy.md)): a separate Cloud Run deployment (#1266) that
+[web-hosting.md](web-hosting.md)): a separate Cloud Run deployment (#1266) that
 runs with `allow-remote`, deleting turned off and the per-client limits.
 
 ## Version numbers
