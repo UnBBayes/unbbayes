@@ -70,6 +70,23 @@ for publication, so it uses a looser tolerance (`1e-4` for 4 decimals).
 The Java runner also checks each case against the desktop's own propagation (the file reader, the
 junction tree, `addFinding`, `addLikeliHood`) to float precision (`1e-6` relative).
 
+## Who may change the numbers
+
+- **`engine` numbers are recorded, never typed.** They come from the Java recorder
+  (`-Dparity.regenerate=true`, which runs each case through `ActionRegistry.standard()` in process,
+  not through REST, so a REST-layer bug can't be recorded as truth). New or changed numbers are
+  reviewed in the PR that adds them, under `gate:tl`.
+- **`hand` numbers are independent anchors**, worked out outside UnBBayes and cited in `checked`.
+  `asia-xray-anchor` holds the ADR-001 Asia posteriors given X = yes, from brute-force enumeration
+  (`docs/research/algorithms/junction-tree/asia_enumeration.py`).
+- A bug fix that changes numbers adds or updates a case in the same PR.
+
+## Finding the corpus
+
+Runners look for the folder in this order: their own setting (Java: the system property
+`parity.dir`, which the POM sets), then the environment variable `UNBBAYES_PARITY_DIR` (for
+running from an sdist or another checkout), then `testdata/parity` under the repository root.
+
 ## Adding a case
 
 1. Add `cases/<id>.json` with `format`, `id`, `network`, `evidence`, `source: "engine"`, a

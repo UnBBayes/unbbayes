@@ -34,7 +34,8 @@ import unbbayes.actions.NetworkSession;
  * relative for large expected utilities.
  * <p>
  * Locations: the corpus folder is the system property {@code parity.dir} (the POM sets it to
- * {@code ${project.basedir}/testdata/parity}); case paths are relative to the repository root,
+ * {@code ${project.basedir}/testdata/parity}) or the environment variable
+ * {@code UNBBAYES_PARITY_DIR}; case paths are relative to the repository root,
  * the property {@code parity.root} (the POM's {@code ${project.basedir}}). Both default to the
  * working directory, which is the repository root when Maven runs the core module.
  */
@@ -60,9 +61,17 @@ public final class ParityCorpus {
 	private ParityCorpus() {
 	}
 
-	/** The corpus folder: {@code parity.dir}, else {@code testdata/parity} under the working directory. */
+	/**
+	 * The corpus folder: the system property {@code parity.dir}, else the environment variable
+	 * {@code UNBBAYES_PARITY_DIR} (the override the REST and Python runners also read), else
+	 * {@code testdata/parity} under the working directory.
+	 */
 	public static File directory() {
-		return new File(System.getProperty("parity.dir", "testdata/parity")).getAbsoluteFile();
+		String dir = System.getProperty("parity.dir");
+		if (dir == null || dir.isEmpty()) {
+			dir = System.getenv("UNBBAYES_PARITY_DIR");
+		}
+		return new File(dir == null || dir.isEmpty() ? "testdata/parity" : dir).getAbsoluteFile();
 	}
 
 	/** The folder that case paths are relative to: {@code parity.root}, else the working directory. */
