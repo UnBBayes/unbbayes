@@ -255,8 +255,13 @@ def stale_library_paths(root):
     return found
 
 
-# The first "... VERSION x.y.z" header of a RELEASE.txt: the newest section, released or next.
-_NOTES_HEADER = re.compile(r"VERSION\s+(\d+(?:\.\d+)*)")
+# The first section header of a RELEASE.txt: the newest section, released or next. A header is a
+# line that ends in "VERSION x.y.z", underlined by a line of dashes:
+#     UNBBAYES PLUGIN - SBN VERSION 0.2.0
+#     ----------------------------
+# Anchoring on both keeps "VERSION n" in prose (an intro line, a summary) from counting, and
+# skips headers where the number is not the plug-in's ("XMLBIF VERSION 0.7 I/O" names the format).
+_NOTES_HEADER = re.compile(r"^[^\r\n]*\bVERSION[ \t]+(\d+(?:\.\d+)*)[ \t]*\r?\n-{3,}", re.MULTILINE)
 
 # Components whose RELEASE.txt cannot agree with versions.txt, and why. The core is left out
 # because its RELEASE.txt section is written by the release work (#1027), after versions.txt
