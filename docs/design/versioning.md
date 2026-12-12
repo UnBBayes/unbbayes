@@ -31,7 +31,7 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
 | **web** | 1.0.0-rc1 | REST `/api/v1` (#1329, with its own §4 rules); the self-hosted configuration (environment variables, `auth.mode`); database migrations are forward-only | the WebSocket protocol (client and server ship together), the UI |
 | **mcp** | 0.2.0 | tool names, argument schemas and result shapes (from the action registry, plus MCP-only tools); the server's flags; the bundle manifest | tool descriptions' wording |
 | **python** | not released | the `unbbayes` package's public functions and classes; the supported Python versions; it follows REST v1's major | private modules (`_…`) |
-| **learning** | 1.14.14 (its plug-in) | its algorithms' names and parameters in the action registry, and its file formats (data readers) | scores' internal tables |
+| **learning** | 1.14.10 (its plug-in; next: 1.14.11) | its algorithms' names and parameters in the action registry, and its file formats (data readers) | scores' internal tables |
 
 **Numbers that change with a bug fix aren't a break.** A fix that moves beliefs beyond a parity
 case's tolerance updates the corpus in the same PR, under `gate:tl`, with the reason in the
