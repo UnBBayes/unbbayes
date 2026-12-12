@@ -302,5 +302,5 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
    library dependency that Java 21 or 25 breaks is migrated, with a tracked issue each and the #916
    re-check green, before 5.0 ships (§5). Accept?
 7. **Released dependencies only** (§8): decided by Rommel on 2026-12-12 ("Yes, lets use that rule").
-8. **Carried modules released first** (§8): rule given by Rommel on 2026-12-12. The three-step cut that
-   breaks the cycle with released-dependencies-only is proposed here: accept?
+8. **Carried modules released first** (§8): rule given by Rommel on 2026-12-12, and the three-step cut
+   accepted by him the same day ("Yes, accept it").
