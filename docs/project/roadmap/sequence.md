@@ -10,6 +10,7 @@
 - **The order inside a team is planned here, not decided ad hoc.** The hard dependencies are a check on it: a release never comes before one it depends on.
 - **Each project has one team,** and only that team works on its releases.
 - **Hosted services deploy only from releases** (Rommel, 2026-12-12). Nothing goes to web.unbbayes.org or the hosted MCP server from a branch or an unreleased build. An urgent or security fix gets a new release of its own: a patch release, or a release candidate before 1.0 (web-v1.0.0-rc2, #1389). It goes inside the team's active release and doesn't change the order below.
+- **The docs site deploys only from published releases too** (Rommel, 2026-12-12: "Docs only on release"). unbbayes.org/unbbayes/ is built from a release tag, not from every push to main. The news site (unbbayes.org) is unchanged.
 
 ## Order per team
 
@@ -57,7 +58,7 @@ gantt
     mcp-1.0.0                            :m10, 2026-12-11, 2026-12-24
     mcp-1.1.0 evidence levels            :m11, 2026-12-28, 2027-01-25
     section Python
-    python-groundwork (corpus, packaging) :pg, 2026-12-12, 2027-01-31
+    python-groundwork (corpus, packaging) :pg, 2026-12-12, 2026-12-14
     python-0.1.0 REST client             :p01, 2027-02-15, 2027-03-07
     python-0.2.0 wheels and notebooks    :p02, 2027-03-15, 2027-04-04
     section Docs and community
