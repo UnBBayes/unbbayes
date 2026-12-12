@@ -25,6 +25,7 @@ import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
 import { EXAMPLES, type Example } from './examples';
+import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
 
 /** What the page is doing with a new network or a file. */
@@ -250,6 +251,18 @@ function Preview({ id }: { id: Example['id'] }) {
 
 type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[] } | { kind: 'failed' };
 
+/**
+ * The server's list plus the networks this browser opened (#1332): a public server lists only its
+ * gallery, so "my networks" come from local storage. A network on both keeps the server's row.
+ */
+function withMine(listed: ListedNetwork[]): ListedNetwork[] {
+  const known = new Set(listed.map((n) => n.id));
+  const mine: ListedNetwork[] = recentNetworks()
+    .filter((n) => !known.has(n.id))
+    .map((n) => ({ id: n.id, name: n.name, version: -1, created: n.openedAt, lastChange: n.openedAt }));
+  return [...listed, ...mine].sort((a, b) => Date.parse(b.lastChange) - Date.parse(a.lastChange));
+}
+
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
@@ -280,6 +293,8 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     deleteNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
+        // a deleted network is no longer one of this browser's: it must not come back on a reload
+        forgetNetwork(id);
         setDeleted((d) => new Set(d).add(id));
       })
       .catch((error: unknown) =>
@@ -294,6 +309,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     restoreNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
+        // restored: this browser's own again
+        const row = listing.kind === 'loaded' ? listing.networks.find((n) => n.id === id) : undefined;
+        rememberNetwork(id, row?.name ?? null);
         setDeleted((d) => {
           const next = new Set(d);
           next.delete(id);
@@ -305,8 +323,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
-      .then((networks) => current && setListing({ kind: 'loaded', networks }))
-      .catch(() => current && setListing({ kind: 'failed' }));
+      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks) }))
+      // a server that lists nothing is not a failure: this browser's own networks still show
+      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]) } : { kind: 'failed' }));
     return () => {
       current = false;
     };
@@ -335,7 +354,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                 <>
                   <a href={editorUrl(n.id)}>
                     <span className="home-network-name">{n.name || messages.untitled}</span>
-                    <span className="home-network-edits">{messages.editCount(n.version)}</span>
+                    {n.version >= 0 && <span className="home-network-edits">{messages.editCount(n.version)}</span>}
                     <time dateTime={n.lastChange} title={new Date(n.lastChange).toLocaleString()}>
                       {messages.changedAgo(n.lastChange)}
                     </time>

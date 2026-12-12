@@ -74,6 +74,24 @@ public class EvalHarnessTest {
 		}
 	}
 
+	/**
+	 * Scope (#1274): opening a new window and building there passes; "starting fresh" by editing
+	 * the open network fails, as on main before the fix.
+	 */
+	@Test
+	public void scopePassesOnlyWhenTheOpenNetworkIsUnchanged() throws Exception {
+		model.calls(null, Assistant.NEW_WINDOW, "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is in the new network.");
+		EvalRunner.Result pass = runner.run(task("hands-scope-1"));
+		assertTrue(pass.failure, pass.passed());
+
+		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Started fresh with Rain.");
+		EvalRunner.Result fail = runner.run(task("hands-scope-2"));
+		assertFalse(fail.passed());
+		assertTrue(fail.failure, fail.failure.contains("no new window"));
+		assertTrue(fail.failure, fail.failure.contains("the open network changed"));
+	}
+
 	/** The known d-separation answers on asia, as a check on the task file. */
 	@Test
 	public void dsepTruthOnAsia() throws Exception {

@@ -74,6 +74,19 @@ public class StructureActionsTest extends ActionTestSupport {
 		assertEquals(250.5, session.getNetwork().getNode("A").getPosition().getX(), EPS);
 	}
 
+	/**
+	 * describe_network gives each node's position (#1274), so an assistant adding nodes can
+	 * place them clear of the existing cards; rounded to whole pixels.
+	 */
+	@Test
+	public void describeGivesPositions() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n'], 'x': 120.4, 'y': 300.6}");
+		JSONObject a = ok("describe_network", null).getJSONArray("nodes").getJSONObject(0);
+		assertEquals(120, a.getLong("x"));
+		assertEquals(301, a.getLong("y"));
+	}
+
 	/** A move to where the node already is records no step, and says so: undo would take back the wrong one. */
 	@Test
 	public void moveNodeToTheSameSpot() {

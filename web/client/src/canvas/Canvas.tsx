@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
+import { rememberNetwork } from '../home/recent';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
@@ -185,6 +186,15 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   const [spread, setSpread] = useState<Spread | null | undefined>(undefined);
 
   // the store is the source of truth; local state only adds selection and drags in progress
+  // this browser's own networks, for the start page: a public server lists only its gallery (#1332)
+  const openedId = doc?.networkId;
+  const openedName = doc?.name ?? null;
+  useEffect(() => {
+    if (openedId) {
+      rememberNetwork(openedId, openedName);
+    }
+  }, [openedId, openedName]);
+
   useEffect(() => {
     if (doc && spread === undefined) {
       return; // wait for the spread of the first document, so the cards never show stacked (#1257)
