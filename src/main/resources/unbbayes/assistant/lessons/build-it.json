@@ -9,8 +9,8 @@
   "pt": "Faça à mão uma rede de dois nós: nós, estados, uma seta, as tabelas. Depois compile e faça uma pergunta."
  },
  "tutorial": {
-  "en": "https://unbbayes.github.io/unbbayes/get-started/first-network/#5-build-it-yourself",
-  "pt": "https://unbbayes.github.io/unbbayes/pt/primeira-rede/"
+  "en": "https://unbbayes.org/unbbayes/get-started/first-network/#5-build-it-yourself",
+  "pt": "https://unbbayes.org/unbbayes/pt/primeira-rede/"
  },
  "start": "empty",
  "steps": [

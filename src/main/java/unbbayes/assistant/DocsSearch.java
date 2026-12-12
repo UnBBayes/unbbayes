@@ -65,7 +65,7 @@ public class DocsSearch {
 	private List<JSONObject> sections;
 
 	/**
-	 * @param site      the docs site, ending in '/', e.g. {@code https://unbbayes.github.io/unbbayes/}
+	 * @param site      the docs site, ending in '/', e.g. {@code https://unbbayes.org/unbbayes/}
 	 * @param transport how to fetch the index
 	 */
 	public DocsSearch(String site, Transport transport) {
