@@ -1,14 +1,15 @@
-UNBBAYES PLUGIN - LEARNING VERSION 1.14.15
+UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+From this release on, versions are semver and each release numbers its own lists from 1 (docs/design/versioning.md, section 4).
 
 BUG LIST
 Number	Request ID	Summary
-11	390		Data files with a repetition-count column failed to load in text mode, and parameter learning ignored the counts.
-12	565		File > Open of a .net file asked which module to use, because Virtual Evidence Learning claimed every file type.
-13	779		The B algorithm broke ties between equal gains by floating-point noise, so it learned different networks on macOS and Linux.
-14	891		The data reader split state values that start with a digit or a minus sign (such as 2-4), and K2 then failed with ArrayIndexOutOfBoundsException.
-15	1444		PC-stable could return arcs that formed a directed cycle when its independence tests disagreed; it now leaves such an edge undirected.
+1	390		Data files with a repetition-count column failed to load in text mode, and parameter learning ignored the counts.
+2	565		File > Open of a .net file asked which module to use, because Virtual Evidence Learning claimed every file type.
+3	779		The B algorithm broke ties between equal gains by floating-point noise, so it learned different networks on macOS and Linux.
+4	891		The data reader split state values that start with a digit or a minus sign (such as 2-4), and K2 then failed with ArrayIndexOutOfBoundsException.
+5	1444		PC-stable could return arcs that formed a directed cycle when its independence tests disagreed; it now leaves such an edge undirected.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.10
