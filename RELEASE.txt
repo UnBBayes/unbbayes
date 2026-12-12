@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.46.66
+UNBBAYES VERSION 4.48.85
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
@@ -38,6 +38,7 @@ Number	Request ID	Summary
 83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
 84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
 85	1289		Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list.
+86	1404		The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open; a test fails when a tutorial opens a network the zip lacks.
 
 
 UNBBAYES VERSION 4.38.64

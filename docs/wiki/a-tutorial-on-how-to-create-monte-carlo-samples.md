@@ -16,7 +16,8 @@ A tutorial on how to create samples from a Bayesian network is available at:
 <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Simulation/Monte%20Carlo/UnBBayesMonteCarloSamplingTutorial.pdf/download>
 
 The tutorial uses the Monte Carlo sampling plug-in (a "Logic Sampling" module in the **Sampling** menu). Its binary
-distribution is in the [SourceForge files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Simulation/);
+distribution is `unbbayes.simulation.montecarlo.sampling-<version>-dist.zip` in the [GitHub releases](https://github.com/UnBBayes/unbbayes/releases)
+(older versions: [SourceForge files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Simulation/));
 install it like the MEBN plug-in (see [Installing the MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)).
 Its source code is imported under `modules/unbbayes.simulation.montecarlo.sampling` by
 [PR #144](https://github.com/UnBBayes/unbbayes/pull/144), and builds with Maven as described in

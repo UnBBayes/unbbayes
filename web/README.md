@@ -129,6 +129,22 @@ only protection until there are logins (design D10). In Docker, publish the port
 `compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
 `docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
 
+### Visit counting (off by default)
+
+The hosted public copy, <https://web.unbbayes.org>, counts how many people open the editor, with
+[GoatCounter](https://www.goatcounter.com) (#1398). It is cookie-free and aggregate. Each page load sends
+one request to the counter with a fixed path (`/`), the title `UnBBayes` and an empty referrer, with no
+HTTP `Referer`. **A network's id, name and content are never sent**: the id is the only key to a network, so
+the editor never reads the address or the page title for the count (GoatCounter's own script isn't used,
+since its defaults send parts of the address). The counter sees the visitor's IP address and browser as
+any server would, and GoatCounter keeps no cookies and no profile.
+
+It is off unless a server sets `unbbayes.web.analytics.goatcounter` (environment variable
+`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) to a GoatCounter count address such as
+`https://unbbayes-web.goatcounter.com/count`. The jar, Docker and compose leave it empty, so a copy on your
+own computer sends nothing. To turn it off on a deployment, clear the variable and redeploy. `/api/info` shows
+`analytics` only while it is on.
+
 ### Storage
 
 By default the op log and snapshots live in memory, so no database is needed and a restart
@@ -163,25 +179,14 @@ docker compose up --build           # first build takes a few minutes; then http
 docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
 ```
 
-`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
-with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
-local use, not for hosting (#825).
-The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
-
-## Run everything with Docker
-
-To try the whole web version on one computer (the service, the editor and PostgreSQL), with
-only Docker installed:
-
-```sh
-cd web
-docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
-docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
-```
-
-`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
-with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
-local use, not for hosting (#825).
-The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
+`compose.yaml` builds the image from `Dockerfile`, with the repository root as the build context
+because the build compiles the core and the `mcp` module first (`docker build -f web/Dockerfile .`
+does the same without compose). The image holds the service with the editor inside one jar. Compose
+runs it with the `postgres` profile next to a `postgres:17-alpine` container (password
+`POSTGRES_PASSWORD`, `unbbayes` unless you set it) and publishes the port on `127.0.0.1:8080` only.
+Inside the container the jar listens on every interface (`SERVER_ADDRESS=0.0.0.0`,
+`UNBBAYES_WEB_ALLOW_REMOTE=true`), so never publish the port on another address while there are no
+logins. This setup is for local use, not for hosting (#825). The public copy at
+<https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 `web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).
