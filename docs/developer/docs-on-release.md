@@ -7,7 +7,8 @@ The docs site (unbbayes.org/unbbayes/) is published **only when a release is pub
 |---|---|---|
 | Pull request, push to `main` | yes (strict build, release-page check) | no |
 | Weekly run | yes, plus external links | no |
-| A GitHub release of any component is published (core `v*`, `web-v*`, `mcp-v*`, …, pre-releases included) | yes, from the release's tag | **yes, from that tag** |
+| A GitHub release of any other component is published (core `v*`, `web-v*`, `mcp-v*`, …, pre-releases included) | yes, from the release's tag | **yes, from that tag** |
+| A release of a module that a Core release carries (`learning-v*`, `plugins-v*`, `assistant-v*`; #1506, decision 8) | yes | no: its docs go live with the next Core release |
 | Manual run of the **Docs** workflow with `tag` set | yes, from that tag | **yes**, if the tag has a published release |
 | Manual run without `tag` | yes, plus external links | no |
 
