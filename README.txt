@@ -96,12 +96,16 @@ signs the whole bundle with a throwaway key on every change to pom.xml, and neve
 13b. Before tagging, confirm in GitHub (Settings > Environments) that the environment maven-central exists and that Rommel
 is its required reviewer: GitHub creates a missing environment on first use, with no protection rules, and the publish job
 would then run without his approval.
-14. After the GitHub release is published (final, not a pre-release), the workflow "Maven Central" starts and waits in the
-GitHub environment maven-central. Rommel approves that run (he is the required reviewer), the workflow uploads one bundle
-to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off). A release on
-Central cannot be deleted or replaced. Agents never hold the GPG key or the Portal token: they are secrets of that
-environment only (CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE). The first run
-also needs Rommel's account steps 1 to 5 from the design.
+14. Step 1 of the cut (docs/design/versioning.md section 8): push the tag, then run the workflow "Maven Central" ON THE TAG:
+git push origin v<version>
+gh workflow run maven-central.yml --ref v<version>
+The tag must be final (v<major>.<minor>.<patch>) and its commit on main or on a release/* branch. The run waits in the GitHub
+environment maven-central (tags v* and mcp-v* only). Rommel approves that run (he is the required reviewer), the workflow
+uploads one bundle to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off).
+It does not run when the GitHub release is published: by step 3 the version is on Central already. A release on Central
+cannot be deleted or replaced. Agents never hold the GPG key or the Portal token: they are secrets of that environment only
+(CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE). The first run also needs Rommel's
+account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
 ** To make sure you can deploy the website, please configure your machine to be able to connect 
