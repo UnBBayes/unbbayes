@@ -45,8 +45,16 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/** If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage */
 	private static boolean isToUseSingletonListsInAbsorb = true;
 	
-	/** This is the singleton temporary list used by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true */
-	private static List<Node> singletonListForAbsorb = new ArrayList<Node>(7);
+	/** 
+	 * The temporary list reused by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true.
+	 * It belongs to this tree: it used to be one static list shared by every tree, so two
+	 * propagations running at the same time on different networks overwrote each other's
+	 * list (#816). A tree is propagated by one thread at a time, so a per-tree list is safe
+	 * and costs nothing.
+	 * It is cleared at the end of {@link #absorb(Clique, Clique)}, so that it does not keep nodes (and their network) alive (#53).
+	 * Transient and lazily created, so a deserialized tree gets a new one.
+	 */
+	private transient List<Node> reusableListForAbsorb = null;
 
 //	/**
 //	 * Pre-calculated coordinates for optimizing the method absorb
@@ -316,7 +324,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		List<Node> nodesInClique2NotInSeparator = null;
 		PotentialTable dummyTable = null;
 		if (isToUseSingletonListsInAbsorb) {
-			nodesInClique2NotInSeparator = singletonListForAbsorb;
+			if (reusableListForAbsorb == null) {
+				reusableListForAbsorb = new ArrayList<Node>(7);
+			}
+			nodesInClique2NotInSeparator = reusableListForAbsorb;
 			nodesInClique2NotInSeparator.clear();
 			nodesInClique2NotInSeparator.addAll(clique2.getNodesList());
 			nodesInClique2NotInSeparator.removeAll(sep.getNodes());
@@ -334,7 +345,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		
 
 //		PotentialTable originalSeparatorTable = (PotentialTable) sepTab.clone();
-		// TODO the following only works because PotentialTable#getTemporaryClone() returns 2 different singleton instances alternately
+		// TODO the following only works because PotentialTable#getTemporaryClone() returns 2 different reusable instances alternately (per thread, #816)
 		PotentialTable originalSeparatorTable = (PotentialTable) sepTab.getTemporaryClone();
 		if (originalSeparatorTable == dummyTable) {
 			// PotentialTable#getTemporaryClone() stopped working as desired. Use normal clone, instead of temporary clones.
@@ -352,35 +363,59 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 //			sepTab.setValue(i, dummyTable.getValue(i));
 //		}
 		// the above loop was substituted with the following code, in order to keep safety regarding the order of variables
-		if (isUsingSafeOrdering) {
-			// assume we will not have problems regarding ordering of variables, so use unsafe (but fast) copy
-			System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
-		} else {
+		boolean isSameOrder = isUsingSafeOrdering;	// if true, assume we will not have problems regarding ordering of variables
+		if (!isSameOrder) {
 			// we may have cliques with variables not ordered in same way, so we need to check such ordering
-			boolean isOrdered = true; // becomes false if there is any variable not in the same order
+			isSameOrder = true; // becomes false if there is any variable not in the same order
 			int numVars = sepTab.variableCount();
 			// check if dummyTable and sepTab has same ordering of variables
 			for (int i = 0; i < numVars; i++) {
 				if (!sepTab.getVariableAt(i).equals(dummyTable.getVariableAt(i))) {
-					isOrdered = false;
+					isSameOrder = false;
 					break;
 				}
 			}
-			if (isOrdered) {
-				// just use fast copy of table data
-				System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
-			} else {
-				// filling table with 1 (neutral value in products) and then multiplying with dummyTable is equivalent to copying the content of dummyTable to sepTab
-				sepTab.fillTable(1f);
-				sepTab.directOpTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);	// this operation is supposedly safe (regarding the order of variables).
-			}
 		}
-
-		dummyTable.directOpTab(
-			originalSeparatorTable,
-			PotentialTable.DIVISION_OPERATOR);
-
-		clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+		if (isSameOrder) {
+			// same order of variables: cell k of one table is cell k of the other, so use the fast cell-by-cell operations
+			System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
+			
+			// message = new separator / old separator (directOpTab maps x/0 to 0)
+			dummyTable.directOpTab(
+					originalSeparatorTable,
+					PotentialTable.DIVISION_OPERATOR);
+			
+			clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+		} else {
+			// The separator lists its variables in another order than clique2 (and dummyTable), so
+			// cell k of one table is not cell k of the other: directOpTab, which works cell by
+			// cell, would mix up the cells (#815). opTab matches cells by variable and state.
+			
+			// filling the separator with 1 (neutral value in products) and then multiplying with dummyTable
+			// copies dummyTable into it, in the separator's own order
+			sepTab.fillTable(1f);
+			sepTab.opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+			
+			// message = new separator / old separator. Both are now in the separator's order, so the division
+			// can stay cell by cell, which keeps directOpTab's rule x/0 = 0: a cell that evidence set to 0
+			// stays 0. opTab's division has no such rule and would give 0/0 = NaN.
+			// This branch is only taken when isUsingSafeOrdering is false and the orders differ, so the
+			// allocation of the clone is acceptable.
+			PotentialTable message = (PotentialTable) sepTab.clone();
+			message.directOpTab(originalSeparatorTable, PotentialTable.DIVISION_OPERATOR);
+			
+			clique1.getProbabilityFunction().opTab(message, PotentialTable.PRODUCT_OPERATOR);
+		}
+		
+		// The reused list and the reusable temporary clones would otherwise keep
+		// the nodes of the last absorbed cliques, hence their network (and the GUI objects
+		// the network references, such as a closed NetworkWindow), reachable for as long as
+		// the tree or the thread lives (#53).
+		if (isToUseSingletonListsInAbsorb && reusableListForAbsorb != null) {
+			reusableListForAbsorb.clear();
+		}
+		ProbabilisticTable.releaseTemporaryClone(dummyTable);
+		ProbabilisticTable.releaseTemporaryClone(originalSeparatorTable);
     }
 	
 	/**
@@ -1001,19 +1036,25 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	}
 
 	/**
-	 * If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage
-	 * Turn this to false in concurrent calls of {@link #absorb(Clique, Clique)}
+	 * If true, {@link #absorb(Clique, Clique)} will reuse a temporary list (one per tree) in order to reduce garbage
 	 * @return the isToUseSingletonListsInAbsorb
+	 * @deprecated the reused list is no longer shared between trees (#816), so switching it
+	 * off is no longer needed to propagate different networks concurrently. The switch still
+	 * works (false makes each absorption allocate its own list).
 	 */
+	@Deprecated
 	public static boolean isToUseSingletonListsInAbsorb() {
 		return isToUseSingletonListsInAbsorb;
 	}
 
 	/**
-	 * If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage.
-	 * Turn this to false in concurrent calls of {@link #absorb(Clique, Clique)}
+	 * If true, {@link #absorb(Clique, Clique)} will reuse a temporary list (one per tree) in order to reduce garbage.
 	 * @param isToUseSingletonListsInAbsorb the isToUseSingletonListsInAbsorb to set
+	 * @deprecated the reused list is no longer shared between trees (#816), so switching it
+	 * off is no longer needed to propagate different networks concurrently. The switch still
+	 * works (false makes each absorption allocate its own list).
 	 */
+	@Deprecated
 	public static void setToUseSingletonListsInAbsorb(
 			boolean isToUseSingletonListsInAbsorb) {
 		JunctionTree.isToUseSingletonListsInAbsorb = isToUseSingletonListsInAbsorb;

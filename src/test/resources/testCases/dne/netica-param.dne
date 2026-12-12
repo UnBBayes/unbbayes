@@ -1,0 +1,38 @@
+// ~->[DNET-1]->~
+
+// Written by hand for UnBBayes (issue #113): a network fragment whose parent is a "param" block
+// (a disconnected input node, declared outside the fragment), as written by Netica for the
+// evidence models of the RNetica package.
+
+bnet Fragment {
+autoupdate = TRUE;
+
+param X_Skill_1 {
+	discrete = TRUE;
+	states = (Low, Medium, High);
+	kind = DISCONNECTED;
+	chance = CHANCE;
+	title = "Skill";
+	whenchanged = 1;
+	};
+
+node Task {
+	discrete = TRUE;
+	states = (Wrong, Right);
+	statetitles = ("Wrong", "Right");
+	kind = NATURE;
+	chance = CHANCE;
+	inputs = (Skill);
+	parents = (X_Skill_1);
+	probs = 
+		// Wrong        Right         // Skill  
+		 ((0.8,         0.2),         // Low    
+		  (0.5,         0.5),         // Medium 
+		  (0.2,         0.8));        // High   ;
+	title = "Task";
+	visual V1 {
+		center = (100, 200);
+		height = 1;
+		};
+	};
+};

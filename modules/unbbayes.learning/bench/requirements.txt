@@ -1,0 +1,7 @@
+# pgmpy baseline of the learning benchmark (issue #828); versions of the first published run.
+pgmpy==1.1.2
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+networkx==3.7
+scikit-learn==1.9.1

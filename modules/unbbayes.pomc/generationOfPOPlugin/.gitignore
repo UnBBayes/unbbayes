@@ -1,0 +1,3 @@
+# Protege writes its log here when the plug-in runs (issue #379).
+# target/ is ignored by the .gitignore at the repository root.
+logs/

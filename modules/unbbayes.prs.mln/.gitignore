@@ -1,0 +1,4 @@
+# Tuffy writes its results (out.txt, out.txt.map, out.txt.marginal) to the working directory
+# or a sample folder on every run (issue #333)
+out.txt
+out.txt.*

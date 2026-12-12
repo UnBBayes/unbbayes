@@ -1,0 +1,36 @@
+network,config,n,median,q1,q3,min,max,max/min,loads
+alarm,h-unbbayes-1t,5,57.64,56.63,72.4,50.47,72.79,1.442,8.2/7.4/7.1/7.2/8.2
+alarm,h-flat-1t,5,10.43,9.034,11.3,9.018,13.33,1.478,8.2/7.4/7.1/7.2/8.2
+alarm,h-flat-1t-nomarg,5,7.03,6.806,8.588,5.75,8.626,1.500,8.2/7.4/7.1/7.2/8.2
+alarm,h-unbbayes-reset+consistency,5,0.0415,0.0393,0.0477,0.0393,0.0553,1.407,8.2/7.4/7.1/7.2/8.2
+alarm,h-flat-18t,5,1.615,1.547,2.388,1.526,3.652,2.393,8.2/7.4/7.1/7.2/8.2
+Pathfinder,h-unbbayes-1t,5,9861,9066,1.084e+04,9001,1.276e+04,1.418,7.8/7.9/6.9/7.7/7.3
+Pathfinder,h-flat-1t,5,2080,1878,2130,1678,2816,1.679,7.8/7.9/6.9/7.7/7.3
+Pathfinder,h-flat-1t-nomarg,5,1222,1183,1261,1073,2258,2.104,7.8/7.9/6.9/7.7/7.3
+Pathfinder,h-unbbayes-reset+consistency,5,8.443,8.425,9.218,7.513,11.48,1.529,7.8/7.9/6.9/7.7/7.3
+Pathfinder,h-flat-18t,5,335.1,329.8,421.3,327.4,555.3,1.696,7.8/7.9/6.9/7.7/7.3
+syn-n200-k3-p3-w8-s1,h-unbbayes-1t,5,6.241e+04,6.124e+04,8.022e+04,5.144e+04,1.045e+05,2.031,7.9/7.9/7.3/7.2/7.6
+syn-n200-k3-p3-w8-s1,h-flat-1t,5,1.608e+04,1.456e+04,1.89e+04,1.216e+04,2.001e+04,1.646,7.9/7.9/7.3/7.2/7.6
+syn-n200-k3-p3-w8-s1,h-flat-1t-nomarg,5,1.188e+04,1.183e+04,1.513e+04,1.068e+04,1.606e+04,1.503,7.9/7.9/7.3/7.2/7.6
+syn-n200-k3-p3-w8-s1,h-unbbayes-reset+consistency,5,53.06,52.72,80.43,47.72,82.5,1.729,7.9/7.9/7.3/7.2/7.6
+syn-n200-k3-p3-w8-s1,h-flat-18t,5,2093,2090,2503,2035,3543,1.741,7.9/7.9/7.3/7.2/7.6
+alarm,batch-seq-singletons-true,5,55.62,55.33,56.09,49.01,64.83,1.323,8.2/7.6/7.3/8.1/7.2
+Pathfinder,batch-seq-singletons-true,5,8637,8518,9251,8062,1.315e+04,1.631,7.9/7.8/7.2/7.6/7.5
+alarm,batch-seq-singletons-false,5,67.16,63.82,87.9,59.24,107,1.807,7.5/7.2/6.9/7.8/7.1
+Pathfinder,batch-seq-singletons-false,5,1.006e+04,9867,1.255e+04,8232,1.354e+04,1.645,7.7/7.5/6.8/7.9/6.7
+
+network,ratio,n,median,q1,q3,min,max
+alarm,unbbayes/flat1t,5,5.597,5.527,6.268,5.432,6.442
+alarm,flat1t/flat18t,5,5.595,5.581,5.831,3.094,6.834
+alarm,unbbayes/flat18t,5,32.631,30.314,35.069,19.932,37.774
+alarm,kernel: reset+consistency/flat-nomarg,5,6.098,5.590,6.439,5.530,6.835
+Pathfinder,unbbayes/flat1t,5,4.826,4.225,6.135,3.502,6.463
+Pathfinder,flat1t/flat18t,5,5.086,5.071,5.737,5.056,6.206
+Pathfinder,unbbayes/flat18t,5,27.690,21.364,32.872,17.757,38.073
+Pathfinder,kernel: reset+consistency/flat-nomarg,5,6.999,6.893,7.137,5.085,7.308
+syn-n200-k3-p3-w8-s1,unbbayes/flat1t,5,4.208,4.008,4.230,3.881,5.527
+syn-n200-k3-p3-w8-s1,flat1t/flat18t,5,6.965,5.974,7.685,5.335,7.996
+syn-n200-k3-p3-w8-s1,unbbayes/flat18t,5,29.483,29.308,29.823,25.270,32.051
+syn-n200-k3-p3-w8-s1,kernel: reset+consistency/flat-nomarg,5,4.484,4.468,5.139,4.438,5.315
+alarm,statics off/on,5,1.214,1.209,1.356,1.138,1.924
+Pathfinder,statics off/on,5,1.164,0.966,1.464,0.750,1.557

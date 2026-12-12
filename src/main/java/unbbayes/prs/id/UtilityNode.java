@@ -76,6 +76,12 @@ public class UtilityNode extends Node implements IRandomVariable, IProbabilityFu
     }
 
     
+	/** The decision or utility colour of the desktop (issue #964). */
+	@Override
+	public int getDefaultColorRGB() {
+		return getStaticColor().getRGB();
+	}
+
     /**
      *  Get the node's color.
      *	@return The node's color.

@@ -1,0 +1,63 @@
+# Dry run of the Maven Central publication (#1476, docs/design/maven-central.md).
+#
+# Builds and signs the bundle the publish workflow would upload, with a throwaway key made inside the
+# run, and checks the released-dependencies rule. It uploads nothing and reads no secret: the job
+# has no environment, so GitHub gives it none, and the script sets no Central credentials.
+name: Maven Central dry run
+
+on:
+  push:
+    paths:
+      - 'pom.xml'
+      - 'tools/release/central/**'
+      - '.github/workflows/maven-central*.yml'
+  pull_request:
+    paths:
+      - 'pom.xml'
+      - 'tools/release/central/**'
+      - '.github/workflows/maven-central*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  dry-run:
+    # A PR from a branch of this repository is already built by its push event.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: core
+
+      - name: Build and sign a bundle with a throwaway key, upload nothing
+        run: tools/release/central/dry-run.sh
+
+      - name: Keep the bundle for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-dry-run
+          path: target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: core
+          complete: ${{ job.status == 'success' }}

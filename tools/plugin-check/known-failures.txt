@@ -1,0 +1,4 @@
+# Plug-ins known to fail the load check, each with the open issue that fixes it.
+# One per line: the ZIP's artifact id (the ZIP folder name up to the version), then the issue.
+# A listed plug-in that fails is reported as KNOWN and does not fail the check.
+# A listed plug-in that passes fails the check, so fixed entries get removed here.

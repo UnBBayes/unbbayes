@@ -5,10 +5,12 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
+import unbbayes.testutil.RestoreGlobalState;
 import unbbayes.util.Debug;
 
 /**
@@ -19,6 +21,11 @@ public class TestNodeWithNoStates {
 
 	private static boolean debugMode;
 	private static boolean tableProxyFlagBackup;
+
+	/** Restores the table factory and other global settings after each test, so that
+	 * {@link #testWithProxy()} does not switch proxies on for the other tests of this class (issue #123). */
+	@Rule
+	public final RestoreGlobalState globalState = new RestoreGlobalState();
 
 	/**
 	 * @throws java.lang.Exception

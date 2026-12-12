@@ -1,0 +1,361 @@
+package unbbayes.web.network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * The rules every {@link OpLog} keeps (issue #746). Each implementation's test extends this, so
+ * the PostgreSQL log is held to exactly what the in-memory log does.
+ */
+public abstract class OpLogContract {
+
+	/** The log under test; it may hold other tests' networks, so each test uses fresh ids. */
+	protected abstract OpLog log();
+
+	protected static String newId() {
+		return "net-" + UUID.randomUUID();
+	}
+
+	protected static OpRecord op(String network, long version, String author, String clientOpId) {
+		return new OpRecord(network, version, author, clientOpId, version - 1, "add_node",
+				"{\"name\":\"N" + version + "\",\"states\":[\"a\",\"b\"]}", "{\"ok\":true}",
+				Instant.now().truncatedTo(ChronoUnit.MICROS));
+	}
+
+	@Test
+	void aNewNetworkExistsAtVersionZero() {
+		String id = newId();
+		assertFalse(log().exists(id));
+		log().create(id);
+		assertTrue(log().exists(id));
+		assertEquals(0, log().latestVersion(id));
+		assertEquals(List.of(), log().read(id, 0));
+	}
+
+	@Test
+	void creatingANetworkTwiceFails() {
+		String id = newId();
+		log().create(id);
+		assertThrows(OpLogException.class, () -> log().create(id));
+	}
+
+	@Test
+	void appendedOpsReadBackInOrderAndUnchanged() {
+		String id = newId();
+		log().create(id);
+		List<OpRecord> ops = List.of(op(id, 1, "ana", "c1"), op(id, 2, "bia", "c1"), op(id, 3, "ana", "c2"));
+		for (OpRecord r : ops) {
+			log().append(r);
+		}
+		assertEquals(3, log().latestVersion(id));
+		assertEquals(ops, log().read(id, 0));
+		assertEquals(ops.subList(1, 3), log().read(id, 1));
+		assertEquals(List.of(), log().read(id, 3));
+	}
+
+	@Test
+	void nullArgsAndResultAreKept() {
+		String id = newId();
+		log().create(id);
+		OpRecord r = new OpRecord(id, 1, "ana", "c1", 0, "compile", null, null,
+				Instant.now().truncatedTo(ChronoUnit.MICROS));
+		log().append(r);
+		assertEquals(List.of(r), log().read(id, 0));
+	}
+
+	@Test
+	void findsAnOpByAuthorAndClientOpId() {
+		String id = newId();
+		log().create(id);
+		OpRecord r = op(id, 1, "ana", "c1");
+		log().append(r);
+		assertEquals(r, log().find(id, "ana", "c1").orElseThrow());
+		assertTrue(log().find(id, "bia", "c1").isEmpty());
+		assertTrue(log().find(newId(), "ana", "c1").isEmpty());
+	}
+
+	@Test
+	void refusesAnOpForAnUnknownNetwork() {
+		String id = newId();
+		assertThrows(OpLogException.class, () -> log().append(op(id, 1, "ana", "c1")));
+		assertFalse(log().exists(id));
+	}
+
+	@Test
+	void refusesAGapOrAnOldVersion() {
+		String id = newId();
+		log().create(id);
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "c1")));
+		log().append(op(id, 1, "ana", "c1"));
+		assertThrows(OpLogException.class, () -> log().append(op(id, 1, "ana", "c2")));
+		assertThrows(OpLogException.class, () -> log().append(op(id, 3, "ana", "c2")));
+		assertEquals(1, log().latestVersion(id));
+	}
+
+	@Test
+	void refusesTheSameClientOpIdOfOneAuthorTwice() {
+		String id = newId();
+		log().create(id);
+		OpRecord first = op(id, 1, "ana", "c1");
+		log().append(first);
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "c1")));
+		assertEquals(List.of(first), log().read(id, 0));
+	}
+
+	@Test
+	void networksDoNotShareVersionsOrClientOpIds() {
+		String a = newId();
+		String b = newId();
+		log().create(a);
+		log().create(b);
+		log().append(op(a, 1, "ana", "c1"));
+		log().append(op(b, 1, "ana", "c1"));
+		assertEquals(1, log().latestVersion(a));
+		assertEquals(1, log().latestVersion(b));
+	}
+
+	/**
+	 * Several writers race for each next version, as two server instances owning one network
+	 * would: exactly one append wins each version and the log has no gaps.
+	 */
+	@Test
+	void racingWritersGetOneOpPerVersion() throws Exception {
+		String id = newId();
+		log().create(id);
+		int writers = 4;
+		int versions = 25;
+		ExecutorService pool = Executors.newFixedThreadPool(writers);
+		try {
+			List<String> winners = Collections.synchronizedList(new ArrayList<>());
+			for (long v = 1; v <= versions; v++) {
+				CountDownLatch start = new CountDownLatch(1);
+				List<Future<?>> futures = new ArrayList<>();
+				for (int w = 0; w < writers; w++) {
+					long version = v;
+					String author = "writer" + w;
+					futures.add(pool.submit(() -> {
+						start.await();
+						try {
+							log().append(op(id, version, author, "c" + version));
+							winners.add(author);
+						} catch (OpLogException expected) {
+							// another writer got this version
+						}
+						return null;
+					}));
+				}
+				start.countDown();
+				for (Future<?> f : futures) {
+					f.get(30, TimeUnit.SECONDS);
+				}
+			}
+			assertEquals(versions, winners.size());
+			List<OpRecord> ops = log().read(id, 0);
+			assertEquals(versions, ops.size());
+			for (int i = 0; i < ops.size(); i++) {
+				assertEquals(i + 1, ops.get(i).version());
+			}
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
+	@Test
+	void listsNetworksTheLatestChangeFirstWithTheirFirstOp() {
+		String older = newId();
+		String newer = newId();
+		String empty = newId();
+		log().create(older);
+		log().create(newer);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(3600);
+		log().append(new OpRecord(older, 1, "ana", "o1", 0, "new_network", "{\"name\":\"Old\"}", null, start));
+		log().append(new OpRecord(newer, 1, "ana", "n1", 0, "new_network", "{\"name\":\"New\"}", null,
+				start.plusSeconds(1)));
+		log().append(new OpRecord(older, 2, "ana", "o2", 1, "add_node", null, null, start.plusSeconds(2)));
+		log().create(empty);
+
+		List<OpLog.Entry> all = log().list(Integer.MAX_VALUE);
+		List<String> ours = all.stream().map(OpLog.Entry::networkId)
+				.filter(id -> id.equals(older) || id.equals(newer)).toList();
+		assertEquals(List.of(older, newer), ours); // older changed last, so it comes first
+		OpLog.Entry first = all.stream().filter(e -> e.networkId().equals(older)).findFirst().orElseThrow();
+		assertEquals(2, first.version());
+		assertEquals(start.plusSeconds(2), first.lastChange());
+		assertEquals("{\"name\":\"Old\"}", first.named().args());
+		OpLog.Entry none = all.stream().filter(e -> e.networkId().equals(empty)).findFirst().orElseThrow();
+		assertEquals(0, none.version());
+		assertEquals(null, none.named());
+		assertEquals(none.created(), none.lastChange());
+
+		assertEquals(1, log().list(1).size());
+		assertEquals(List.of(), log().list(0));
+	}
+
+	@Test
+	void deletesANetworkWithItsOpsForGood() {
+		String id = newId();
+		log().create(id);
+		long bytesBefore = log().storedBytes();
+		log().append(op(id, 1, "ana", "c1"));
+		long count = log().count();
+		assertTrue(log().delete(id));
+		assertFalse(log().exists(id));
+		assertEquals(count - 1, log().count());
+		assertTrue(log().read(id, 0).isEmpty());
+		assertEquals(0, log().latestVersion(id));
+		assertTrue(log().storedBytes() <= bytesBefore, "its ops no longer count as stored");
+		assertFalse(log().delete(id), "a second delete finds nothing");
+		// the id can be used again: nothing of the old network is left
+		log().create(id);
+		assertEquals(0, log().latestVersion(id));
+	}
+
+	@Test
+	void theListStillFollowsRenamesAfterADelete() {
+		String kept = newId();
+		String doomed = newId();
+		log().create(kept);
+		log().create(doomed);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(7300);
+		log().append(new OpRecord(kept, 1, "ana", "k1", 0, "new_network", "{\"name\":\"Kept\"}", null, start));
+		log().append(new OpRecord(doomed, 1, "ana", "d1", 0, "new_network", "{\"name\":\"Doomed\"}", null,
+				start.plusSeconds(1)));
+		assertTrue(log().delete(doomed));
+		log().append(new OpRecord(kept, 2, "bia", "k2", 1, "rename_network", "{\"name\":\"Renamed\"}", null,
+				start.plusSeconds(2)));
+
+		List<OpLog.Entry> listed = log().list(Integer.MAX_VALUE);
+		assertTrue(listed.stream().noneMatch(e -> e.networkId().equals(doomed)));
+		OpLog.Entry entry = listed.stream().filter(e -> e.networkId().equals(kept)).findFirst().orElseThrow();
+		assertEquals(2, entry.version());
+		assertEquals("{\"name\":\"Renamed\"}", entry.named().args());
+	}
+
+	@Test
+	void aSoftDeleteHidesTheNetworkUntilARestoreOrThePurge() {
+		String id = newId();
+		log().create(id);
+		log().append(op(id, 1, "ana", "s1"));
+		long count = log().count();
+		Instant at = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+		assertTrue(log().markDeleted(id, at));
+		assertFalse(log().markDeleted(id, at), "deleted already");
+		assertFalse(log().exists(id));
+		assertEquals(at, log().deletedAt(id).orElseThrow());
+		assertTrue(log().list(Integer.MAX_VALUE).stream().noneMatch(e -> e.networkId().equals(id)));
+		assertEquals(count, log().count(), "still counted until the purge");
+		assertThrows(OpLogException.class, () -> log().append(op(id, 2, "ana", "s2")), "no ops while deleted");
+		assertTrue(log().deletedBefore(at.plusSeconds(1)).contains(id));
+		assertFalse(log().deletedBefore(at).contains(id), "deleted at, not before");
+
+		assertTrue(log().restore(id));
+		assertFalse(log().restore(id), "not deleted");
+		assertTrue(log().exists(id));
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertEquals(1, log().latestVersion(id), "its ops came back");
+		log().append(op(id, 2, "ana", "s2"));
+
+		assertTrue(log().markDeleted(id, at));
+		assertTrue(log().delete(id), "the purge");
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertFalse(log().restore(id));
+		assertFalse(log().markDeleted("no-such-network", at));
+	}
+
+	@Test
+	void thePurgeTakesOnlyANetworkStillDeletedBeforeTheCutoff() {
+		String id = newId();
+		log().create(id);
+		log().append(op(id, 1, "ana", "s1"));
+		Instant at = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)), "live: never purged");
+		assertTrue(log().markDeleted(id, at));
+		assertFalse(log().purgeDeletedBefore(id, at), "deleted at the cutoff, not before");
+		// restored after the purge listed it (#1286): the purge leaves it alone
+		assertTrue(log().restore(id));
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)));
+		assertTrue(log().exists(id));
+		assertEquals(1, log().latestVersion(id));
+
+		assertTrue(log().markDeleted(id, at));
+		long count = log().count();
+		assertTrue(log().purgeDeletedBefore(id, at.plusSeconds(1)));
+		assertEquals(count - 1, log().count());
+		assertTrue(log().deletedAt(id).isEmpty());
+		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)), "gone already");
+
+		// a far-future cutoff, up to Instant.MAX, means any deleted network (#1286)
+		String other = newId();
+		log().create(other);
+		assertTrue(log().markDeleted(other, at));
+		assertTrue(log().purgeDeletedBefore(other, Instant.MAX));
+		assertTrue(log().deletedAt(other).isEmpty());
+	}
+
+	@Test
+	void keepsTheOwnerTokensHash() {
+		String id = newId();
+		log().create(id);
+		assertTrue(log().ownerHash(id).isEmpty(), "networks start without an owner");
+		log().setOwnerHash(id, "ab12");
+		assertEquals("ab12", log().ownerHash(id).orElseThrow());
+		assertThrows(OpLogException.class, () -> log().setOwnerHash("no-such-network", "ab12"));
+	}
+
+	@Test
+	void countsTheNetworks() {
+		long before = log().count();
+		log().create(newId());
+		log().create(newId());
+		assertEquals(before + 2, log().count());
+	}
+
+	@Test
+	void storedBytesGrowWithEveryOp() {
+		String id = newId();
+		log().create(id);
+		long before = log().storedBytes();
+		OpRecord first = op(id, 1, "ana", "c1");
+		log().append(first);
+		long grown = log().storedBytes() - before;
+		// a database may answer from a short-lived cache: either the new size, or the old one
+		assertTrue(grown == 0 || grown == first.args().length() + first.result().length(), "grew by " + grown);
+	}
+
+	@Test
+	void listsARenamedNetworkUnderItsLatestRename() {
+		String id = newId();
+		log().create(id);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(7200);
+		log().append(new OpRecord(id, 1, "ana", "r1", 0, "new_network", "{\"name\":\"First\"}", null, start));
+		log().append(new OpRecord(id, 2, "ana", "r2", 1, "rename_network", "{\"name\":\"Second\"}", null,
+				start.plusSeconds(1)));
+		log().append(new OpRecord(id, 3, "bia", "r3", 2, "rename_network", "{\"name\":\"Third\"}", null,
+				start.plusSeconds(2)));
+		log().append(new OpRecord(id, 4, "ana", "r4", 3, "add_node", "{\"name\":\"A\"}", null, start.plusSeconds(3)));
+
+		OpLog.Entry entry = log().list(Integer.MAX_VALUE).stream().filter(e -> e.networkId().equals(id)).findFirst()
+				.orElseThrow();
+		assertEquals(4, entry.version());
+		assertEquals(3, entry.named().version());
+		assertEquals("bia", entry.named().author());
+		assertEquals("{\"name\":\"Third\"}", entry.named().args());
+	}
+}

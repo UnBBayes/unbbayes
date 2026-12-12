@@ -1,0 +1,542 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#"
+     xml:base="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#">
+    <owl:Ontology rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl">
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2.owl"/>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode -->
+
+
+    <owl:ObjectProperty rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#hasInputInstance -->
+
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#hasInputInstance"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode -->
+
+
+    <owl:DatatypeProperty rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity -->
+
+
+    <owl:Class rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+        <rdfs:comment>This is another entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity&gt;</rdfs:comment>
+        <rdfs:label>Another object entity</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity -->
+
+
+    <owl:Class rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity">
+        <rdfs:comment>This is my object entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity&gt;</rdfs:comment>
+        <rdfs:label>My object entity</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity -->
+
+
+    <owl:Class rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity">
+        <rdfs:subClassOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity"/>
+        <rdfs:comment>This is a sub-entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity&gt;</rdfs:comment>
+        <rdfs:label>Child of my entity.</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#Thing -->
+
+
+    <rdf:Description rdf:about="http://www.w3.org/2002/07/owl#Thing">
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherMFrag.another -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherMFrag.another">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OV of type AnotherEntity in AnotherMFrag</rdfs:comment>
+        <rdfs:label>OV another (type = AnotherEntity)</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_AnotherNode"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherMFrag.another"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_Table -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>[a = .6]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ContextNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_CX1"/>
+        <pr-owl2:isContextNodeIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag"/>
+        <rdfs:comment>Just a context node to add some constraint.</rdfs:comment>
+        <rdfs:label>Variable my must not be equal to variable another</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpressionArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_CX1"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_1"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_2"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2.owl#equalTo"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.my"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_2 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.another"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.AnotherMFrag -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.AnotherMFrag">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherMFrag.another"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.AnotherNode"/>
+        <pr-owl2:isMFragOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEBN"/>
+        <rdfs:comment>MFrag containing another node</rdfs:comment>
+        <rdfs:label>The other MFrag</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasContextNode rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1"/>
+        <pr-owl2:hasInputNode rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.another"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.my"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.MainNode"/>
+        <pr-owl2:isMFragOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEBN"/>
+        <rdfs:comment>MFrag with main node</rdfs:comment>
+        <rdfs:label>The Main MFrag</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.AnotherNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.AnotherNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasInputInstance rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_AnotherNode"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.AnotherMFrag"/>
+        <rdfs:comment>This is another node whose possible states are individuals of MyEntity</rdfs:comment>
+        <rdfs:label>Another node</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.MainNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.MainNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_MainNode"/>
+        <pr-owl2:hasParent rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag"/>
+        <rdfs:comment>The main node (boolean)</rdfs:comment>
+        <rdfs:label>Main node</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#GenerativeInputNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:isInputNodeIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag"/>
+        <rdfs:comment>Reference to AnotherNode</rdfs:comment>
+        <rdfs:label>The other node</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.another"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEBN -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEBN">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+        <pr-owl2:hasMFrag rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.AnotherMFrag"/>
+        <pr-owl2:hasMFrag rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_MFrag.MainMFrag"/>
+        <rdfs:comment>This is a test MTheory</rdfs:comment>
+        <rdfs:label>Test MTheory</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_AnotherNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_AnotherNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.AnotherNode"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_CX1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_CX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2.owl#not"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_IX1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_IX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_MainNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_MainNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#Domain_Res.MainNode"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.another -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.another">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_2"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#IX1_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OV of type AnotherEntity in Main MFrag</rdfs:comment>
+        <rdfs:label>OV another (type = AnotherEntity)</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.my -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.my">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner_1"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>The ov of type MyEntity</rdfs:comment>
+        <rdfs:label>OV my (type = MyEntity)</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_MainNode"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainMFrag.my"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_Table -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>if all another,my have (AnotherNode=my) [
+	absurd = 0,
+	true = .9
+] else if any another,my have (AnotherNode=my) [
+	absurd = 0,
+	true = .75
+] else [
+	absurd = 1
+]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_AnotherNode"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:definesUncertaintyOf rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherNode</pr-owl2:definesUncertaintyOf>
+        <pr-owl2:hasPossibleValues rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity</pr-owl2:hasPossibleValues>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_AnotherNode"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_MainNode"/>
+        <pr-owl2:definesUncertaintyOf rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MainNode</pr-owl2:definesUncertaintyOf>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode_1 -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#RV_MainNode"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a">
+        <rdf:type rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity"/>
+        <pr-owl2:hasUID>!a</pr-owl2:hasUID>
+        <rdfs:comment>Individual of my entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a&gt;</rdfs:comment>
+        <rdfs:label>First individual</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b">
+        <rdf:type rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity"/>
+        <pr-owl2:hasUID>!b</pr-owl2:hasUID>
+        <rdfs:comment>Individual of another entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b&gt;</rdfs:comment>
+        <rdfs:label>Second individual</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c -->
+
+
+    <owl:NamedIndividual rdf:about="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c">
+        <rdf:type rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity"/>
+        <rdf:type rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity"/>
+        <pr-owl2:hasUID>!c</pr-owl2:hasUID>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#equalTo -->
+
+
+    <rdf:Description rdf:about="http://www.pr-owl.org/pr-owl2.owl#equalTo">
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#CX1_1_inner"/>
+    </rdf:Description>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#not -->
+
+
+    <rdf:Description rdf:about="http://www.pr-owl.org/pr-owl2.owl#not">
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MEXPRESSION_CX1"/>
+    </rdf:Description>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 5.1.11) https://github.com/owlcs/owlapi/ -->
+
+

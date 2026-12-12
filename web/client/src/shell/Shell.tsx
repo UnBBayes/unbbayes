@@ -1,0 +1,281 @@
+// The editor's app shell (issue #898, design docs/design/web-editor-ux.md): a top bar, a tool rail
+// and a status bar around the canvas, in the desktop's colours and icons.
+
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+
+import type { Messages } from '../i18n';
+import { ThemeToggle } from '../theme/ThemeToggle';
+import { BrandMark } from './BrandMark';
+import { Icon } from './Icon';
+import { Tip } from './Tip';
+
+export interface TopBarProps {
+  messages: Messages;
+  /** The network's name, or the app's while it loads. */
+  title: string;
+  /** Buttons for the network shown, before the export menu. */
+  actions?: ReactNode;
+  /** Export links; no menu while there is nothing to export. */
+  exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
+  exportHint?: string;
+  /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
+  onShortcuts?: () => void;
+  /** Where the logo and name lead (the start page, #1256); without it they are not a link. */
+  homeHref?: string;
+  /** The File menu's items (New network, Open a file…, #1256); no menu without any. */
+  fileItems?: { label: string; onSelect: () => void }[];
+  /**
+   * Makes the title editable in place (#1262): it is called with the trimmed new name when that
+   * changed and is not empty. Without it the title is plain text (a closed network, the start page).
+   */
+  onRename?: (name: string) => void;
+  /** True while the title is being edited; the parent holds it so F2 and the palette can start an edit. */
+  renaming?: boolean;
+  /** Starts or ends the edit. */
+  onRenaming?: (renaming: boolean) => void;
+}
+
+/** Longest network name; the service's rename_network refuses longer ones. */
+const MAX_NAME = 100;
+
+/**
+ * The network's name in the top bar, editable in place (#1262). Shown as a button; while renaming,
+ * a field that starts with the whole name selected. Enter or leaving the field keeps the new name,
+ * Esc drops it. One rename is one edit, so one undo step.
+ */
+function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
+  messages: Messages;
+  title: string;
+  renaming: boolean;
+  onRenaming: (renaming: boolean) => void;
+  onRename: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState(title);
+  const input = useRef<HTMLInputElement>(null);
+  // Enter ends the edit and then the field blurs: this keeps the second from renaming again
+  const finished = useRef(false);
+  useEffect(() => {
+    if (renaming) {
+      finished.current = false;
+      setDraft(title);
+      input.current?.focus();
+      input.current?.select();
+    }
+    // the draft starts from the title when the edit begins, not each time the title changes
+  }, [renaming]);
+  if (!renaming) {
+    return (
+      <h1 className="ub-title">
+        <Tip label={messages.renameNetworkHint}>
+          <button
+            type="button"
+            className="ub-title-button"
+            aria-label={`${messages.renameNetwork}: ${title}`}
+            onClick={() => onRenaming(true)}
+          >
+            {title}
+          </button>
+        </Tip>
+      </h1>
+    );
+  }
+  const finish = (keep: boolean) => {
+    if (finished.current) {
+      return;
+    }
+    finished.current = true;
+    const name = draft.trim();
+    onRenaming(false);
+    if (keep && name !== '' && name !== title) {
+      onRename(name);
+    }
+  };
+  return (
+    <h1 className="ub-title">
+      <input
+        ref={input}
+        className="ub-title-input"
+        aria-label={messages.networkNameLabel}
+        value={draft}
+        maxLength={MAX_NAME}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(true);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            finish(false);
+          }
+        }}
+        onBlur={() => finish(true)}
+      />
+    </h1>
+  );
+}
+
+export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+  return (
+    <header className="ub-topbar">
+      {homeHref ? (
+        <Tip label={messages.backToStart}>
+          <a className="ub-brand" href={homeHref} aria-label={messages.backToStart}>
+            <BrandMark className="ub-logo" size={28} />
+            <span className="ub-brand-name">{messages.title}</span>
+          </a>
+        </Tip>
+      ) : (
+        <BrandMark className="ub-logo" size={28} />
+      )}
+      {onRename && onRenaming ? (
+        <TitleEdit messages={messages} title={title} renaming={renaming} onRenaming={onRenaming} onRename={onRename} />
+      ) : (
+        <h1 className="ub-title">{title}</h1>
+      )}
+      <div className="ub-spacer" />
+      {actions}
+      {fileItems && fileItems.length > 0 && (
+        <Menu.Root>
+          <Menu.Trigger className="ub-button">
+            <Icon name="folder-open" />
+            {messages.fileMenu}
+            <span className="ub-caret" aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              {fileItems.map((item) => (
+                <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.onSelect}>
+                  {item.label}
+                </Menu.Item>
+              ))}
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      {exports && exports.length > 0 && (
+        <Menu.Root>
+          {wrapTip(
+            exportHint,
+            <Menu.Trigger className="ub-button">
+              <Icon name="save" />
+              {messages.exportMenu}
+              <span className="ub-caret" aria-hidden="true" />
+            </Menu.Trigger>,
+          )}
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              {exports.map((e) =>
+                'href' in e ? (
+                  <Menu.Item key={e.label} className="ub-menu-item" asChild>
+                    <a href={e.href} download>
+                      {e.label}
+                    </a>
+                  </Menu.Item>
+                ) : (
+                  <Menu.Item key={e.label} className="ub-menu-item" onSelect={e.onSelect}>
+                    {e.label}
+                  </Menu.Item>
+                ),
+              )}
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      <span className="ub-separator" aria-hidden="true" />
+      <ThemeToggle messages={messages} />
+      {onShortcuts ? (
+        <Menu.Root>
+          <Tip label={messages.helpMenu}>
+            <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu}>
+              <Icon name="circle-question-mark" />
+            </Menu.Trigger>
+          </Tip>
+          <Menu.Portal>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+              <Menu.Item className="ub-menu-item" asChild>
+                <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
+                  {messages.userGuide}
+                </a>
+              </Menu.Item>
+              <Menu.Item className="ub-menu-item" onSelect={onShortcuts}>
+                {messages.shortcutsTitle}
+                <kbd>?</kbd>
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      ) : (
+        <Tip label={messages.userGuide}>
+          <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide}>
+            <Icon name="circle-question-mark" />
+          </a>
+        </Tip>
+      )}
+    </header>
+  );
+}
+
+/** A control with a tooltip when there is text for one, else the control alone. */
+function wrapTip(label: string | undefined, control: ReactElement<{ disabled?: boolean }>) {
+  return label ? <Tip label={label}>{control}</Tip> : control;
+}
+
+export interface RailTool {
+  id: string;
+  icon: string;
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+/** The vertical tool bar; groups are separated by a rule. */
+export function ToolRail({ messages, groups }: { messages: Messages; groups: RailTool[][] }) {
+  return (
+    <nav className="ub-rail" aria-label={messages.toolsLabel}>
+      {groups.map((group, i) => (
+        <div className="ub-rail-group" key={i}>
+          {group.map((tool) => (
+            <Tip key={tool.id} label={tool.label} side="right">
+              <button
+                type="button"
+                className={`ub-tool${tool.active ? ' active' : ''}`}
+                aria-label={tool.label}
+                aria-pressed={tool.active === undefined ? undefined : tool.active}
+                disabled={tool.disabled}
+                onClick={tool.onClick}
+              >
+                <Icon name={tool.icon} size={18} />
+              </button>
+            </Tip>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export interface StatusBarProps {
+  /** The connection, read out when it changes. */
+  connection: string;
+  connected: boolean;
+  items: ReactNode[];
+  /** Shown at the right end. */
+  trailing?: ReactNode;
+}
+
+export function StatusBar({ connection, connected, items, trailing }: StatusBarProps) {
+  return (
+    <footer className="ub-statusbar">
+      <span className={`ub-connection${connected ? ' ok' : ''}`}>
+        <span className="ub-dot" aria-hidden="true" />
+        <span role="status">{connection}</span>
+      </span>
+      {items.map((item, i) => (item ? <span key={i}>{item}</span> : null))}
+      <div className="ub-spacer" />
+      {trailing}
+    </footer>
+  );
+}

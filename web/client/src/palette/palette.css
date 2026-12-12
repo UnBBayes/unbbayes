@@ -1,0 +1,91 @@
+/* the command palette and the shortcuts (#905) */
+.palette-backdrop {
+  place-items: start center;
+  padding-top: 12vh;
+}
+
+.ub-dialog.palette {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+}
+
+.palette-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid var(--ub-divider);
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  font-size: 15px;
+}
+
+.palette-input:focus {
+  outline: none;
+}
+
+.palette-list {
+  max-height: 50vh;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.palette-list li.group-start:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--ub-divider);
+  border-radius: 0 0 6px 6px;
+}
+
+.palette-list li[aria-selected='true'] {
+  background: var(--ub-selection);
+}
+
+.palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-node {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.palette-description {
+  margin-left: 8px;
+  color: var(--ub-muted);
+}
+
+.palette-empty,
+.palette-footer {
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.palette-footer {
+  border-top: 1px solid var(--ub-divider);
+}
+
+.shortcuts-table td {
+  padding: 4px 12px 4px 0;
+}
+
+.palette-open kbd {
+  margin-left: 6px;
+  color: var(--ub-muted);
+}

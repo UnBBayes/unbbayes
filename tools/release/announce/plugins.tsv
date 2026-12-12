@@ -1,0 +1,29 @@
+# The plug-in table of the release notes ({{plugin_table}}), rendered by render.py.
+# One plug-in per line: artifactId, tier (supported or experimental), the plug-ins it also needs
+# (comma-separated artifactIds, or -), and an optional label. Columns are separated by tabs.
+unbbayes.prs.mebn	supported	-	MEBN / PR-OWL
+unbbayes.gui.mebn.ontology.protege	supported	unbbayes.prs.mebn	PR-OWL 2
+unbbayes.prs.mebn.ontology.prowl2.textmode	supported	unbbayes.prs.mebn
+unbbayes.prs.mebn.simulation.sampling.GibbsSampling	supported	unbbayes.prs.mebn,unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.montecarlo.sampling
+unbbayes.prs.mebn.ssbn.noisymax	supported	unbbayes.prs.mebn,unbbayes.prs.bn.inference.extension.NoisyMax
+unbbayes.learning	supported	-
+unbbayes.learning.incrementalLearning	supported	unbbayes.learning
+unbbayes.simulation.montecarlo.sampling	supported	-
+unbbayes.simulation.likelihoodweighting.inference	supported	unbbayes.simulation.montecarlo.sampling
+unbbayes.simulation.sampling.GibbsSampling	supported	unbbayes.simulation.montecarlo.sampling
+unbbayes.prs.msbn	supported	-
+unbbayes.prs.oobn	supported	unbbayes.prs.msbn
+unbbayes.oobn.resources.ja	supported	unbbayes.prs.oobn,unbbayes.prs.msbn
+unbbayes.prs.bn.incrementalJT	supported	-
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	supported	unbbayes.prs.bn.incrementalJT
+unbbayes.prs.bn.inference.extension.NoisyMax	supported	-
+unbbayes.datamining	experimental	unbbayes.learning
+unbbayes.gui.mebn.prowl2rl	experimental	unbbayes.prs.mebn,unbbayes.gui.mebn.ontology.protege
+unbbayes.prs.medg	experimental	unbbayes.prs.mebn,unbbayes.gui.mebn.ontology.protege
+unbbayes.metaphor	experimental	-
+unbbayes.metaphor.afin	experimental	-
+unbbayes.model.umpst	experimental	-
+unbbayes.prs.mln	experimental	-
+unbbayes.prs.prm	experimental	-
+unbbayes.prs.prm2	experimental	-
+unbbayes.prs.sbn.plugin	experimental	unbbayes.learning

@@ -1,0 +1,201 @@
+# Make a decision with an influence diagram
+
+A Bayesian network tells you how likely things are. An **influence diagram** also tells you what to *do*: it
+adds **decision** nodes (the choices you can make) and **utility** nodes (what each outcome is worth), and
+UnBBayes computes the **expected utility** of each choice. The best choice is the one with the highest
+expected utility. This page solves a classic example, the *oil wildcatter*, in about ten minutes.
+
+*Em português: [Tomar uma decisão com um diagrama de influência](../pt/diagramas-de-influencia.md).
+Without the editor, from Java code: [Make a decision with the API](influence-diagrams-api.md).*
+
+Before you start, [install and run UnBBayes](../get-started/install.md) and read
+[Your first Bayesian network](../get-started/first-network.md): this page uses the same buttons and the same
+evidence tree. Influence diagrams are part of UnBBayes itself: there is no plug-in to install.
+
+<!-- tutorial-test: unbbayes.docs.InfluenceDiagramPageTest -->
+<!-- The test reads every table of this page and of docs/pt/diagramas-de-influencia.md and checks it against
+     examples/bn/net/oil-wildcatter.net, compiled and propagated with the junction tree as the editor does (#413). -->
+
+!!! success "Checked by a test"
+    Every number on this page is read from `oil-wildcatter.net` or recomputed from it on each build by
+    [`InfluenceDiagramPageTest`](../../src/test/java/unbbayes/docs/InfluenceDiagramPageTest.java),
+    so what you see is what UnBBayes gives. See [Tutorials](index.md) for the others.
+
+## The story
+
+An oil wildcatter owns the drilling rights to a field and must decide whether to **drill**. The field may be
+dry, wet or soaking. Before drilling, she can pay for a **seismic test**, which tells her the structure of
+the ground: closed, open or diffuse. A closed structure is a good sign; a diffuse one, a bad sign. Is the
+test worth its cost, and should she drill?
+
+The example has six nodes:
+
+- `Oil` (chance node, oval): the amount of oil, dry, wet or soaking;
+- `Test` (decision node, rectangle): do the seismic test, yes or no;
+- `Seismic` (chance node): the result of the test, closed, open or diffuse;
+- `Drill` (decision node): drill, yes or no. Its parents `Test` and `Seismic` are *information arcs*: she
+  decides to drill after she knows whether she tested and what the test said;
+- `Cost` (utility node, diamond): the cost of the test;
+- `Payoff` (utility node): what drilling gains or loses, given the amount of oil.
+
+Before any test, the amount of oil is:
+
+| Amount of oil | Probability |
+|---|---|
+| dry | 50 % |
+| wet | 30 % |
+| soaking | 20 % |
+
+When she does the test, its result depends on the oil (each row adds up to 100 %; without the test, the result
+says nothing):
+
+| Oil | closed | open | diffuse |
+|---|---|---|---|
+| dry | 10 % | 30 % | 60 % |
+| wet | 30 % | 40 % | 30 % |
+| soaking | 50 % | 40 % | 10 % |
+
+Drilling a dry hole loses money, a wet or soaking one gains some; not drilling gains nothing. The test has a
+cost. In thousands of dollars, say:
+
+| Drill | dry | wet | soaking |
+|---|---|---|---|
+| yes | -70 | 50 | 200 |
+| no | 0 | 0 | 0 |
+
+| Test | Cost |
+|---|---|
+| yes | -10 |
+| no | 0 |
+
+## 1. Open the example
+
+Choose **File > Open...** and open `examples/bn/net/oil-wildcatter.net` from your UnBBayes folder
+([`examples/bn/net/oil-wildcatter.net`](../../examples/bn/net/oil-wildcatter.net) in the source code).
+
+![The oil wildcatter influence diagram in edit mode: ovals Oil and Seismic, rectangles Test and Drill, diamonds Cost and Payoff](../assets/tutorials/influence-diagrams/light/01-open.png#only-light)
+![The oil wildcatter influence diagram in edit mode: ovals Oil and Seismic, rectangles Test and Drill, diamonds Cost and Payoff](../assets/tutorials/influence-diagrams/dark/01-open.png#only-dark)
+
+The diagram opens in edit mode. Some names are cut short in the drawing (`Sei...` is `Seismic`, `Pa...` is
+`Payoff`, [#625](https://github.com/UnBBayes/unbbayes/issues/625)); click a node to see its whole name.
+
+## 2. Look at a utility table
+
+Click the diamond `Payoff`. Its table appears above the drawing: one **utility** per combination of its
+parents, `Drill` and `Oil`, the numbers of the table above. A chance node has a probability table instead, and a
+decision node has none: you choose it.
+
+![Payoff selected: its utility table, one utility per option of Drill and amount of oil](../assets/tutorials/influence-diagrams/light/02-payoff.png#only-light)
+![Payoff selected: its utility table, one utility per option of Drill and amount of oil](../assets/tutorials/influence-diagrams/dark/02-payoff.png#only-dark)
+
+To build your own diagram, the edit toolbar has **Insert decision variable** (rectangle) and **Insert utility
+variable** (diamond) next to the chance node button; see [The Bayesian network editor](../user-guide/editor.md).
+
+## 3. Compile: should she test?
+
+Click **Compile Bayesian Network** in the toolbar. The evidence tree on the left shows probabilities for the
+chance nodes and, for each decision node, the **expected utility** of each option, a number, not a
+percentage:
+
+![After Compile: the evidence tree shows the expected utility of each option of Test](../assets/tutorials/influence-diagrams/light/03-compiled.png#only-light)
+![After Compile: the evidence tree shows the expected utility of each option of Test](../assets/tutorials/influence-diagrams/dark/03-compiled.png#only-dark)
+
+| Test | Expected utility |
+|---|---|
+| yes | 22.5 |
+| no | 20 |
+
+Testing is better. These numbers already assume she will then make the best drilling decision for each test
+result, and they count the cost of the test. Without a test, the best she can do is drill blind (the *no* row);
+with it, she can skip the dry holes the test warns her about, which is worth more than the cost of the test.
+
+Read the first decision first, and enter it before you read anything after it.
+
+### What the numbers show before a decision is entered
+
+Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided, and
+UnBBayes does not use any plan for `Test` there. It treats both options of `Test` as equally likely (as if she
+chose by tossing a coin) and, for `Drill`, leaves out the cost of the test. For example:
+
+- `Drill` shows 20 for *yes* and 0 for *no*. These are the numbers of "no test": the cost of the test (-10) is
+  missing. After `Test = yes` the same options are 10 and -10 (step 4).
+- `Seismic` shows closed 28.67 %, open 34.17 %, diffuse 37.17 %. That is the average of "tested" (24, 35 and
+  41 %) and "not tested" (one third each). It is neither the result of the best plan (testing: 24, 35, 41 %)
+  nor anything she could act on.
+
+The numbers are not wrong for what they compute, they just answer a question nobody asked. Only the first
+decision of the diagram has numbers that are final after Compile (`Test`: 22.5 and 20). So:
+
+- **Read a decision only after you have entered every decision and observation before it**, in the order of
+  the story: `Test`, then `Seismic`, then `Drill`. After that, every number is right (steps 4 and 5).
+- **Do not read the other nodes right after Compile** to choose a plan, and do not copy those numbers into a
+  report.
+- The editor does not mark these nodes as "not decided yet" today. Whether it should show the numbers of the
+  best plan instead, or hide them, is still open ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); this
+  page will change when it is decided.
+
+## 4. Decide to test
+
+The wildcatter follows the advice. In the evidence tree, under **Test**, double-click **yes**, then click
+**Propagate evidence**.
+
+![After Test = yes: the probabilities of the test results, and the expected utilities of Drill](../assets/tutorials/influence-diagrams/light/04-test.png#only-light)
+![After Test = yes: the probabilities of the test results, and the expected utilities of Drill](../assets/tutorials/influence-diagrams/dark/04-test.png#only-dark)
+
+`Seismic` now shows how likely each result of the test is (the table in step 5). `Drill` shows:
+
+| Drill | Expected utility, Test = yes |
+|---|---|
+| yes | 10 |
+| no | -10 |
+
+Both include the cost of the test, already paid. These are the values of drilling, or not, *whatever the test
+says*: she has not read the result yet. That is the next step.
+
+## 5. Read the test, then decide to drill
+
+The test comes back **closed**. Under **Seismic**, double-click **closed** and click **Propagate evidence**.
+
+![After Seismic = closed: drilling has the higher expected utility](../assets/tutorials/influence-diagrams/light/05-closed.png#only-light)
+![After Seismic = closed: drilling has the higher expected utility](../assets/tutorials/influence-diagrams/dark/05-closed.png#only-dark)
+
+Drilling is now worth much more than not drilling: a closed structure makes a dry hole less likely. She drills.
+
+Had the test come back **diffuse**, the advice would change. Click **Reset beliefs** (it removes all the
+evidence), double-click **yes** under **Test**, propagate, then double-click **diffuse** under **Seismic** and
+propagate again:
+
+![After Test = yes and Seismic = diffuse: not drilling has the higher expected utility](../assets/tutorials/influence-diagrams/light/06-diffuse.png#only-light)
+![After Test = yes and Seismic = diffuse: not drilling has the higher expected utility](../assets/tutorials/influence-diagrams/dark/06-diffuse.png#only-dark)
+
+Now not drilling is better: she loses only the cost of the test. Here are all three results (try **open**
+yourself). *P(Seismic)* is the probability of the result once she decides to test, from step 4:
+
+| Seismic | P(Seismic) | Drill = yes | Drill = no | Best decision |
+|---|---|---|---|---|
+| closed | 24 % | 77.5 | -10 | drill |
+| open | 35 % | 22.86 | -10 | drill |
+| diffuse | 41 % | -40.49 | -10 | don't drill |
+
+This table is the whole plan: test, then drill unless the structure is diffuse. Weigh the best value of each
+row by its probability and add them up: you get the expected utility of testing from step 3. That is how
+UnBBayes solved the diagram.
+
+## Known issues
+
+- [#625](https://github.com/UnBBayes/unbbayes/issues/625): the drawing cuts names of six letters or more
+  (`Sei...`, `Pa...`).
+- [#626](https://github.com/UnBBayes/unbbayes/issues/626): in compiled mode, decision and utility nodes show
+  only their names in the drawing; read the expected utilities in the evidence tree.
+- [#627](https://github.com/UnBBayes/unbbayes/issues/627): before a decision is entered, the nodes after it show
+  numbers that do not use it; enter the decisions and observations in order (see "What the numbers show before a
+  decision is entered" in step 3).
+- [#291](https://github.com/UnBBayes/unbbayes/issues/291): right-clicking a state of a decision node in the
+  evidence tree shows an error. Double-click instead.
+
+## Next steps
+
+- [Make a decision with the API](influence-diagrams-api.md): the same steps from Java code.
+- Change the cost of the test (click `Cost` in edit mode, edit its table) and see when testing stops being
+  worth it.
+- [Inference and learning algorithms](../reference/algorithms.md).

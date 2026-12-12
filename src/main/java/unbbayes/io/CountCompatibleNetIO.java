@@ -160,7 +160,10 @@ public class CountCompatibleNetIO extends NetIO {
 		super.load(input, net, networkBuilder);
 		
 		// prepare component to normalize potential table.
-		NormalizeTableFunction normalizer = new NormalizeTableFunction();
+		// A column that is already a distribution within float rounding is left as the file has it (#863):
+		// counts are normalized as always, but a plain probability file keeps its numbers, so that what the
+		// service imports is what NetIO reads (DesktopParityTest).
+		NormalizeTableFunction normalizer = new NormalizeTableFunction(true);
 		
 		// copy the counts to proper place (property of network) and normalize the original potential table (so that they become probabilities)
 		for (Node node : net.getNodes()) {
@@ -240,7 +243,7 @@ public class CountCompatibleNetIO extends NetIO {
 			}
 		}
 		if (commaSeparatedNodeList.length() > 0) {
-			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + commaSeparatedNodeList.toString() + "\";");
+			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + escapeString(commaSeparatedNodeList.toString()) + "\";");
 		}
 	}
 	

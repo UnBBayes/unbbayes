@@ -1,0 +1,121 @@
+net
+{
+     node_size = (0 0);
+     name = "NewNetwork";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Asia
+{
+     label = "Asia";
+     position = (0 10);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Visit" "Visit");
+}
+
+node Tuberculose
+{
+     label = "Tuberculose";
+     position = (120 110);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Absent" "Present");
+}
+
+node Fumante
+{
+     label = "Fumante";
+     position = (240 210);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Smoker" "NonSmoker");
+}
+
+node Cance
+{
+     label = "Cance";
+     position = (360 310);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Absent" "Present");
+}
+
+node TbOrca
+{
+     label = "TbOrca";
+     position = (480 10);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("False" "True");
+}
+
+node XRay
+{
+     label = "XRay";
+     position = (600 110);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Abnormal");
+}
+
+node Bronquite
+{
+     label = "Bronquite";
+     position = (720 210);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Present" "Absent");
+}
+
+node Dispneia
+{
+     label = "Dispneia";
+     position = (840 310);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Present" "Absent");
+}
+
+potential (Asia)
+{
+ data = ( 0.98902196 0.010978044 );
+}
+
+potential (Tuberculose)
+{
+ data = ( 0.993014 0.006986028 );
+}
+
+potential (Fumante)
+{
+ data = ( 0.48702595 0.512974 );
+}
+
+potential (Cance | Fumante)
+{
+ data = (( 0.8997955 0.1002045 )
+( 0.9786408 0.021359224 ));
+}
+
+potential (TbOrca | Tuberculose Cance)
+{
+ data = ((( 0.9989339 0.0010660981 )
+( 0.016666668 0.98333335 ))
+(( 0.125 0.875 )
+( 0.5 0.5 )));
+}
+
+potential (XRay | TbOrca)
+{
+ data = (( 0.93710023 0.06289978 )
+( 0.030303031 0.969697 ));
+}
+
+potential (Bronquite | Fumante)
+{
+ data = (( 0.58691204 0.41308793 )
+( 0.2990291 0.7009709 ));
+}
+
+potential (Dispneia | Cance Bronquite)
+{
+ data = ((( 0.7764128 0.22358723 )
+( 0.098330244 0.90166974 ))
+(( 0.8333333 0.16666667 )
+( 0.7692308 0.23076923 )));
+}
+

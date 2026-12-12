@@ -1,0 +1,92 @@
+net
+{
+     node_size = (0 0);
+     name = "Oil wildcatter";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Oil
+{
+     label = "Amount of oil";
+     position = (100 50);
+     states = ("dry" "wet" "soaking");
+     %descricao "How much oil there is under the ground"
+     %frase "Seismic" "0" "A closed structure triggers the oil hypothesis"
+     %frase "Test" "1" "The test is necessary"
+     %frase "Drill" "2" "Drilling complements the evidence"
+     %frase "Cost" "3" "The cost excludes it"
+     %frase "Payoff" "4" ""
+}
+
+decision Test
+{
+     label = "Seismic test?";
+     position = (300 50);
+     states = ("yes" "no");
+}
+
+node Seismic
+{
+     label = "Seismic structure";
+     position = (300 200);
+     states = ("closed" "open" "diffuse");
+}
+
+decision Drill
+{
+     label = "Drill?";
+     position = (500 200);
+     states = ("yes" "no");
+}
+
+utility Cost
+{
+     label = "Cost of the test";
+     position = (500 50);
+}
+
+utility Payoff
+{
+     label = "Payoff of drilling";
+     position = (300 350);
+}
+
+potential (Oil)
+{
+ data = ( 0.5 0.3 0.2 );
+}
+
+potential (Test)
+{
+}
+
+potential (Seismic | Oil Test)
+{
+ data = ((( 0.1 0.3 0.6 )
+( 0.33333334 0.33333334 0.33333334 ))
+(( 0.3 0.4 0.3 )
+( 0.33333334 0.33333334 0.33333334 ))
+(( 0.5 0.4 0.1 )
+( 0.33333334 0.33333334 0.33333334 )));
+}
+
+potential (Drill | Seismic Test)
+{
+}
+
+potential (Cost | Test)
+{
+ data = ( -10.0 
+ 0.0 );
+}
+
+potential (Payoff | Drill Oil)
+{
+ data = (( -70.0 
+ 50.0 
+ 200.0 )
+( 0.0 
+ 0.0 
+ 0.0 ));
+}

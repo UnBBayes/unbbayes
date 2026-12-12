@@ -7,7 +7,6 @@ import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 /*
  * TODO : since unbbayes.evaluation package is using 
@@ -75,6 +74,7 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 	 * in milliseconds
 	 */
 	public void start(ProbabilisticNetwork pn , int nTrials, long elapsedTimeMillis){
+		checkStatesFitInByte(pn);
 		this.pn = pn;
 		this.nTrials = nTrials;
 		// set max value allowed for the progress
@@ -108,16 +108,33 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 	 * @param nTrial The trial number to simulate.
 	 */
 	protected void simulate(int nTrial){
-		List<Integer> parentsIndexes = new ArrayList<Integer>();
-		double[] pmf;
-		int[] sampledStates = new int[samplingNodeOrderQueue.size()];
-		for(int i = 0 ; i < samplingNodeOrderQueue.size(); i++){			
-			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);									
-			parentsIndexes = getParentsIndexesInQueue(node);
-			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);													
-			sampledStates[i] = getState(pmf);
-			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
-		}				
+		// Parents and table strides are computed once per run, and the buffers are reused, so a
+		// sample costs no lookups and no allocation (#839). The random draws are the same, in the
+		// same order, as with the per-sample lookups this replaced.
+		int size = samplingNodeOrderQueue.size();
+		int[] sampledStates = getSampledStatesBuffer(size);
+		byte[] row = sampledStatesMatrix[nTrial];
+		for(int i = 0 ; i < size; i++){
+			sampledStates[i] = getState(getProbabilityMassFunction(i, sampledStates));
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
+			row[i] = (byte)sampledStates[i];
+		}
+	}
+
+	/** States of the sample being drawn, indexed by position in the queue; reused by every sample. */
+	private int[] sampledStatesBuffer = null;
+
+	/**
+	 * Returns a buffer for the states of one sample, reused across samples (#839). Every entry
+	 * is written, in queue order, before it is read, so it needs no clearing.
+	 * @param size number of nodes in the queue.
+	 * @return an array of that length, owned by this sampler.
+	 */
+	protected int[] getSampledStatesBuffer(int size) {
+		if (sampledStatesBuffer == null || sampledStatesBuffer.length != size) {
+			sampledStatesBuffer = new int[size];
+		}
+		return sampledStatesBuffer;
 	}
 	
 

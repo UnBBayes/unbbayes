@@ -1239,97 +1239,18 @@ public class MSeparationUtility implements IDSeparationUtility {
 			return ret;
 		}
 
-		// start m-separation algorithm
-
-		// step 1 - use only nodes within "from", "consideredNodes",
-		// "separators" and their ancestors.
-		// we assume a Set will prevent adding same nodes
-		Set<INode> usedNodes = new HashSet<>(); 
-		usedNodes.addAll(from);
-		usedNodes.addAll(consideredNodes);
-		usedNodes.addAll(separators);
-		usedNodes.addAll(this.getAllAncestors(from));
-		usedNodes.addAll(this.getAllAncestors(consideredNodes));
-		usedNodes.addAll(this.getAllAncestors(separators));
-
-		// step 2 & 3 - create a non-oriented representation of this graph
-		// (containing only usedNodes)
-		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph = this
-				.buildClosedAdjacentNodeMap(usedNodes);
-
-		// step 2 & 3 - make it moral: propose parents' marriage...
-		mapRepresentingNonOrientedGraph = this
-				.makeItMoral(mapRepresentingNonOrientedGraph);
-
-		/*
-		 * Optimization attempts: #1 - If a node n has the i-th adjacent node
-		 * A(n,i) with no active path to query node, no adjacent node A(n,j) as
-		 * j != i has an active path to query node passing by A(n,i). So, there
-		 * is no need to test such path again. #2 - Ancestors and descendants of
-		 * query nodes are not d-separated if they are not blocked by a finding.
-		 * So, we do not have to test d-separation for a) ancestors of queries
-		 * which are not ancestors of findings; b) descendants of queries which
-		 * are not descendants of findings. #3 - If a child node is a query or a
-		 * finding, its parent's moralyzed path will exist at any testing
-		 * context (no matter what nodes are being tested; those nodes would be
-		 * moralyzed). #4 - Since we are testing path existence (path with no
-		 * findings blocking its way), we can assume that if a node n has an
-		 * active path to query, any node having an active path to n has also an
-		 * active path to query. In that case, n may be considered as query node
-		 * as well (having a path to n means directly that there is a path to
-		 * query too).
-		 */
-
-		// optimization attempt #2 and #4
-		from.addAll(this.getAllAncestors(from, separators));
-
-		// optimization attempt #2 and #4 and some initializations for #3
-		Set<INode> reachableSeparators = new HashSet<>();
-		from.addAll(this.getAllDescendants(from, separators,
-				new MSeparationUtilityNodeVisitor<Set<INode>>(
-						reachableSeparators) {
-					public Collection<INode> visit(INode... param) {
-						// we are just adding to set reachableSeparators the
-						// findings that are reachable from query.
-						// we assume param[0] is the finding which
-						// getAllDescendants above has detected.
-						// reachableSeparators will be used after this in order
-						// to do optimization attempt #3
-						this.attribute.add(param[0]);
-						// attribute is reachableSeparators
-						return Collections.emptyList(); // do nothing else
-					}
-				}));
-
-		/*
-		 * optimization attempt #3 and #4 Since param is a finding which is a
-		 * descendant of query, this means that this finding has at least 1
-		 * parent which has an active path to query. Since every ancestors of
-		 * findings are present for every possible contexts at m-separation
-		 * algorithm, and all parents of this finding are moralyzed (connected),
-		 * all ancestors of this finding has an active path to query as well if
-		 * they have an active path to any parent of this finding.
-		 */
-		from.addAll(this.getAllAncestors(reachableSeparators, separators));
-
-		// it is obvious that there is no self-d-separation, so, lets remove
-		// from and separators from consideredNodes
-		consideredNodes.removeAll(from);
-		consideredNodes.removeAll(separators);
-
-		// step 4 - if there is no path from the considered node to "from",
-		// not-blocked by separator,
-		// the considered node is m-separated from "from"
+		// The moral graph must be built per candidate node (only from the
+		// ancestors of from, the candidate and separators). Sharing a single
+		// moral graph among all candidates marries parents of unrelated
+		// descendants and creates spurious paths (see #192).
+		// Nodes in "from" or "separators" are never d-separated from "from".
 		for (INode consideredNode : consideredNodes) {
-			// optimization attempt #1 is implemented by getRoutesRec within
-			// this method.
-			if (this.getRoutes(consideredNode, from,
-					mapRepresentingNonOrientedGraph, separators, 1)
-					.isEmpty()) {
+			if (from.contains(consideredNode) || separators.contains(consideredNode)) {
+				continue;
+			}
+			if (this.isDSeparated(consideredNodes, from,
+					Collections.singleton(consideredNode), separators)) {
 				ret.add(consideredNode);
-			} else {
-				// optimization attempt #4
-				from.add(consideredNode);
 			}
 		}
 

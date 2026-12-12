@@ -1,0 +1,99 @@
+/*
+ * The editor's design tokens (issue #897, design docs/design/web-editor-ux.md, D1 and D6).
+ *
+ * Colours marked "palette" are the desktop's CanvasPalette (src/main/java/unbbayes/draw/
+ * CanvasPalette.java), LIGHT and DARK; tokens.test.ts fails when they differ, so change both
+ * together. Sizes are NodeStyle's. The other tokens are web-only (the app shell around the canvas).
+ *
+ * Theme: theme.ts sets data-theme="light" or "dark" on <html>, from the user's choice or, by
+ * default, the system's (prefers-color-scheme).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* palette (CanvasPalette.LIGHT) */
+  --ub-canvas: #f6f7f9;
+  --ub-grid: #d5dae1;
+  --ub-surface: #ffffff;
+  --ub-explanation-fill: #e3f5e9;
+  --ub-decision-fill: #f3eeff;
+  --ub-utility-fill: #fdeef5;
+  --ub-node-border: #cdd3dc;
+  --ub-text: #111827;
+  --ub-muted: #525b6a;
+  --ub-arc: #7d8696;
+  --ub-accent: #2563eb;
+  --ub-selection: rgba(37, 99, 235, 0.118);
+  --ub-shadow-color: rgba(16, 24, 40, 0.035);
+  --ub-bar-low: #1f5fd1;
+  --ub-bar-high: #00a03e;
+  --ub-divider: #e6e9ee;
+  --ub-interval: rgba(229, 72, 77, 0.667);
+  --ub-badge-chance: #d97706;
+  --ub-badge-decision: #7c3aed;
+  --ub-badge-utility: #db2777;
+  --ub-evidence: #16a34a;
+  --ub-table-header: #f3f4f7;
+  --ub-table-header-text: #111827;
+  --ub-warning: #c2410c;
+  --ub-warning-fill: #fff1e6;
+
+  /* web only */
+  --ub-chrome: #fbfbfc;
+  --ub-hover: #eef1f5;
+  --ub-track: #e9ecf1;
+  --ub-on-accent: #ffffff;
+  --ub-evidence-tint: color-mix(in srgb, var(--ub-evidence) 10%, transparent);
+  --ub-shadow: 0 1px 2px var(--ub-shadow-color), 0 2px 6px var(--ub-shadow-color);
+
+  /* NodeStyle */
+  --ub-card-radius: 8px;
+  --ub-decision-radius: 3px;
+  --ub-header-height: 28px;
+  --ub-row-height: 20px;
+  --ub-bar-height: 6px;
+  --ub-badge-size: 7px;
+  --ub-grid-spacing: 20px;
+  --ub-arc-width: 1.4px;
+
+  /* type: Inter, as FlatLaf on desktop, with tabular numbers for probabilities */
+  --ub-font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ub-font-size: 13px;
+}
+
+/* palette (CanvasPalette.DARK) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ub-canvas: #121418;
+  --ub-grid: #2a2f38;
+  --ub-surface: #1e2129;
+  --ub-explanation-fill: #173323;
+  --ub-decision-fill: #272238;
+  --ub-utility-fill: #321f2a;
+  --ub-node-border: #343a46;
+  --ub-text: #e7e9ee;
+  --ub-muted: #a3abb8;
+  --ub-arc: #7a8495;
+  --ub-accent: #60a5fa;
+  --ub-selection: rgba(96, 165, 250, 0.157);
+  --ub-shadow-color: rgba(0, 0, 0, 0.235);
+  --ub-bar-low: #3b82f6;
+  --ub-bar-high: #22c55e;
+  --ub-divider: #2c313b;
+  --ub-interval: rgba(248, 113, 113, 0.667);
+  --ub-badge-chance: #fbbf24;
+  --ub-badge-decision: #a78bfa;
+  --ub-badge-utility: #f472b6;
+  --ub-evidence: #4ade80;
+  --ub-table-header: #262a33;
+  --ub-table-header-text: #e7e9ee;
+  --ub-warning: #fb923c;
+  --ub-warning-fill: #3a2a20;
+
+  --ub-chrome: #181b21;
+  --ub-hover: #262a33;
+  --ub-track: #2c313b;
+  --ub-on-accent: #0b1220;
+}

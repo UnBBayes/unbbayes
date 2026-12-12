@@ -4,9 +4,17 @@
 > **Source:** [Typed entities in UnBBayes-MEBN](https://sourceforge.net/p/unbbayes/wiki/Typed%20entities%20in%20UnBBayes-MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-27  
 > **Copied:** 2026-12-03  
-> **Updated here:** not changed; reviewed for [#150](https://github.com/UnBBayes/unbbayes/issues/150), nothing outdated found.  
+> **Updated here:** reviewed for [#150](https://github.com/UnBBayes/unbbayes/issues/150), nothing outdated found; checked against the code for [#311](https://github.com/UnBBayes/unbbayes/issues/311).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Checked in code against UnBBayes-MEBN 1.19.15-SNAPSHOT from the `modules/` tree (PR #161), on core 4.22.19-SNAPSHOT
+    (`main` e7f4fa50e): the three kinds of entity are in `unbbayes.prs.mebn.entity` (`BooleanStatesEntityContainer` with
+    true/false/absurd, `ObjectEntity`/`ObjectEntityInstance`, `CategoricalStateEntity`), and a resident node's states are
+    one of `BOOLEAN_RV_STATES`, `CATEGORY_RV_STATES` or `OBJECT_ENTITY`. Boolean and categorical nodes were also used in
+    the LPD checks of [UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md) (Java 21, macOS). The rest of the page is
+    conceptual and was not changed.
 
 # Typed entities in UnBBayes-MEBN
 
@@ -36,6 +44,7 @@ This simply represents a binary true/false value:
 - The "absurd" value is just a special state to represent an invalid probability distribution (e.g., when all the context nodes fail).
 - If the possible states/values of a resident node has this type, then the resident node represents a ***predicate***.
 - All instances/individuals are known in advance: "true", "false", and "absurd." 
+- A new resident node created in the GUI starts with these Boolean states (`MEBNController`).
 
 - **Pros**: it's simple and computationally fast to handle.
 

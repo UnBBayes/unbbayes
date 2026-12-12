@@ -1,0 +1,60 @@
+
+   Java Methods that Executes the Most
+
+Method   Samples Percent
+---------- ------- -------
+unbbayes.prs.bn.PotentialTable.sumAux(int, int, int, int, boolean[])   267  37.50%
+unbbayes.prs.bn.PotentialTable.fastOpTabProd(int, int, int, int[], PotentialTable)   219  30.76%
+unbbayes.prs.bn.PotentialTable.getValue(int)   95  13.34%
+unbbayes.prs.bn.PotentialTable.sum(int)   29   4.07%
+unbbayes.prs.bn.PotentialTable.normalize()   29   4.07%
+java.util.ArrayList.indexOfRange(Object, int, int)   7   0.98%
+java.util.ArrayList.clear()   6   0.84%
+unbbayes.prs.bn.PotentialTable.computeFactors()   5   0.70%
+java.util.HashMap$HashIterator.<init>(HashMap)   5   0.70%
+java.util.ArrayList.shiftTailOverGap(Object[], int, int)   4   0.56%
+unbbayes.prs.bn.PotentialTable.directOpTab(PotentialTable, int)   3   0.42%
+unbbayes.prs.bn.PotentialTable.updateEvidences(float[], int)   3   0.42%
+java.util.Arrays.copyOf(Object[], int)   3   0.42%
+unbbayes.prs.bn.PotentialTable.opTab(PotentialTable, int)   2   0.28%
+unbbayes.prs.bn.SingleEntityNetwork.arvoreForte()   2   0.28%
+unbbayes.util.SetToolkit.containsAllExact(List, Collection)   2   0.28%
+java.util.ArrayList.retainAll(Collection)   2   0.28%
+unbbayes.util.SetToolkit.containsExact(List, Object)   2   0.28%
+java.util.HashMap.getNode(Object)   2   0.28%
+unbbayes.prs.bn.ProbabilisticTable.verifyConsistency()   2   0.28%
+unbbayes.prs.bn.SingleEntityNetwork.associateCliques()   2   0.28%
+unbbayes.prs.bn.SingleEntityNetwork.compileJT(IJunctionTree)   2   0.28%
+unbbayes.prs.bn.JunctionTree.copyTableData()   2   0.28%
+unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling.getProbabilityMassFunction(int[], List, ProbabilisticNode)   1   0.14%
+unbbayes.prs.bn.PotentialTable.addVariable(INode)   1   0.14%
+
+   Allocation by Class
+
+Object Type   Allocation Pressure
+---------- -------------------
+float[]   45.72%
+double[]   27.20%
+java.lang.Object[]   12.24%
+double[][]   6.09%
+int[]   3.18%
+java.util.HashMap$Node   3.17%
+byte[]   0.87%
+java.util.ArrayList   0.21%
+com.sun.tools.javac.code.Type$JCPrimitiveType$1   0.15%
+java.lang.String   0.14%
+java.lang.Integer   0.14%
+java.util.HashMap$KeyIterator   0.14%
+java.util.ArrayList$Itr   0.09%
+java.util.regex.Pattern$Bound   0.07%
+java.util.HashMap$KeySet   0.07%
+com.sun.tools.javac.parser.Tokens$NamedToken   0.07%
+unbbayes.prs.bn.ProbabilisticTable   0.07%
+com.sun.tools.javac.jvm.ClassReader$$Lambda.0x000000780118bcd0   0.07%
+com.sun.tools.javac.util.List$2   0.07%
+jdk.internal.jimage.ImageLocation   0.07%
+java.lang.StringBuffer   0.07%
+java.util.concurrent.ConcurrentHashMap$Node   0.06%
+java.lang.Long   0.02%
+java.lang.Class[]   0.01%
+java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode   0.00%

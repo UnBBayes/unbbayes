@@ -10,9 +10,13 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 
 import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm;
+import unbbayes.testutil.RestoreGlobalState;
 import unbbayes.util.Debug;
 
 /**
@@ -20,6 +24,23 @@ import unbbayes.util.Debug;
  * @author cardialfly
  */
 public class TextModeRunnerTest {
+
+	/** Restores the debug flag and other global settings after each test (issue #123). */
+	@Rule
+	public final RestoreGlobalState globalState = new RestoreGlobalState();
+
+	/**
+	 * {@link #testMainSystemOut()} writes structure.json to the working directory. Removes it before
+	 * (so that a file left by an earlier run cannot make the test pass) and after each test.
+	 */
+	@Before
+	@After
+	public void deleteStructureJson() {
+		File jsonFile = new File("structure.json");
+		if (jsonFile.exists()) {
+			assertTrue(jsonFile.delete());
+		}
+	}
 
 	/**
 	 * Test method for {@link unbbayes.example.TextModeRunner#main(java.lang.String[])}.

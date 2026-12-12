@@ -7,7 +7,7 @@ public class ObjectFactory {
 
 
   public ObjectFactory() throws javax.xml.bind.JAXBException {
-    jaxbContext = (org.apache.ws.jaxme.impl.JAXBContextImpl) javax.xml.bind.JAXBContext.newInstance("unbbayes.io.xmlclasses");
+    jaxbContext = (org.apache.ws.jaxme.impl.JAXBContextImpl) javax.xml.bind.JAXBContext.newInstance("unbbayes.io.xmlbif.version4.xmlclasses");
   }
 
   public java.lang.Object newInstance(java.lang.Class pElementInterface) throws javax.xml.bind.JAXBException {

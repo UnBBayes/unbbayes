@@ -1,0 +1,318 @@
+/* The app shell (#898): top bar, tool rail, status bar, and the controls they hold. */
+
+.editor {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) 28px;
+  grid-template-areas:
+    'top top'
+    'rail body'
+    'status status';
+  height: 100vh;
+  background: var(--ub-chrome);
+}
+
+.ub-spacer {
+  flex: 1;
+}
+
+/* top bar */
+.ub-topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 10px;
+  border-bottom: 1px solid var(--ub-divider);
+  background: var(--ub-chrome);
+  min-width: 0;
+}
+
+/* The UnBBayes mark: the desktop app's icon (src/main/resources/icons/unbbayes.png). */
+.ub-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  object-fit: contain;
+}
+
+.ub-title {
+  margin: 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ub-separator {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--ub-divider);
+}
+
+.ub-caret {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* menus (Radix) */
+.ub-menu {
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  z-index: 20;
+}
+
+.ub-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ub-text);
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.ub-menu-item[data-highlighted] {
+  background: var(--ub-selection);
+}
+
+.ub-menu-item[data-disabled] {
+  color: var(--ub-muted);
+  cursor: default;
+}
+
+.ub-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ub-node-border);
+}
+
+/* tool rail */
+.ub-rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  border-right: 1px solid var(--ub-divider);
+  background: var(--ub-chrome);
+}
+
+.ub-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ub-rail-group + .ub-rail-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ub-divider);
+}
+
+.ub-tool {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ub-muted);
+  cursor: pointer;
+}
+
+.ub-tool:hover:not(:disabled) {
+  background: var(--ub-hover);
+  color: var(--ub-text);
+}
+
+.ub-tool.active {
+  background: var(--ub-selection);
+  color: var(--ub-accent);
+}
+
+.ub-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* status bar */
+.ub-statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 12px;
+  border-top: 1px solid var(--ub-divider);
+  background: var(--ub-chrome);
+  color: var(--ub-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ub-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ub-muted);
+}
+
+.ub-connection.ok .ub-dot {
+  background: var(--ub-evidence);
+}
+
+.ub-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* notices over the canvas */
+.ub-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(640px, 90%);
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--ub-warning);
+  border-radius: 9px;
+  background: var(--ub-warning-fill);
+  color: var(--ub-warning);
+  box-shadow: var(--ub-shadow);
+  z-index: 10;
+}
+
+.ub-notice span {
+  color: var(--ub-text);
+}
+
+/* the logo and name, a link to the start page (#1256) */
+.ub-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ub-brand:hover .ub-brand-name {
+  text-decoration: underline;
+}
+
+.ub-brand-name {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* the network's name, edited in place (#1262) */
+.ub-title-button {
+  all: unset;
+  display: block;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.ub-title-button:hover {
+  background: var(--ub-selection);
+}
+
+.ub-title-button:focus-visible {
+  outline: 2px solid var(--ub-accent);
+}
+
+.ub-title-input {
+  font: inherit;
+  /* narrow enough that the brand next to it keeps its name in a small window */
+  width: min(28em, 26vw);
+  min-width: 9em;
+  padding: 2px 6px;
+  border: 1px solid var(--ub-accent);
+  border-radius: 4px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+}
+
+/* Tooltips on the icon buttons (#1264): the menus' surface, small type, never over the button. */
+.ub-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 5px 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 6px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  z-index: 30;
+  user-select: none;
+}
+
+.ub-tip kbd {
+  color: var(--ub-muted);
+  font: inherit;
+  white-space: nowrap;
+}
+
+/* A disabled button swallows pointer events without firing them, so the span would never see the
+   pointer leave and the tooltip would stay open: let the events pass through to the span. */
+.ub-tip-wrap {
+  display: inline-flex;
+}
+
+.ub-tip-wrap > :disabled {
+  pointer-events: none;
+}
+
+/* The UnBBayes mark (#1269), coloured as on the site: Brazil's blue, lighter on the dark theme,
+   and cut lines in the colour behind the mark (the top bar and the page are both --ub-chrome). */
+.ub-mark {
+  flex: none;
+}
+
+.ub-mark-azul {
+  fill: #002776;
+}
+
+[data-theme='dark'] .ub-mark-azul {
+  fill: #1f4fbf;
+}
+
+.ub-mark-gap {
+  stroke: var(--ub-mark-gap, var(--ub-chrome));
+}

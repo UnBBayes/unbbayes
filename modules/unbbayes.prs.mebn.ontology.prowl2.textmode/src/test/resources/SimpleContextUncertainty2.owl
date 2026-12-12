@@ -1,0 +1,682 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#"
+     xml:base="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#">
+    <owl:Ontology rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl">
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2.owl"/>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#hasInputInstance -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#hasInputInstance"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine -->
+
+    <owl:DatatypeProperty rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine">
+        <rdfs:domain rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK -->
+
+    <owl:DatatypeProperty rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK">
+        <rdfs:domain rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2 -->
+
+    <owl:Class rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#Thing -->
+
+    <rdf:Description rdf:about="http://www.w3.org/2002/07/owl#Thing">
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ContextNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1"/>
+        <pr-owl2:isContextNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2"/>
+        <rdfs:comment>CX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX2 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ContextNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2"/>
+        <pr-owl2:isContextNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2"/>
+        <rdfs:comment>CX2</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag1.OX1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag1.OX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_1"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1_1"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2_1"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_1"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.x -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.x">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.y -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.y">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX2</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag1.OX1"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isFine"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isOK"/>
+        <pr-owl2:isMFragOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEBN"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label>DMFrag1</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasContextNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX1"/>
+        <pr-owl2:hasContextNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX2"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX3"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX4"/>
+        <pr-owl2:isMFragOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEBN"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label>DMFrag2</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag3 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag3">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasInputNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.x"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.y"/>
+        <pr-owl2:hasResidentNode rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.Trigger"/>
+        <pr-owl2:isMFragOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEBN"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label>DMFrag3</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX3 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX3">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX3"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2"/>
+        <rdfs:comment>RX3</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX4 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX4">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasInputInstance rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX4"/>
+        <pr-owl2:hasParent rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX3"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2"/>
+        <rdfs:comment>RX4</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.Trigger -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.Trigger">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_Trigger"/>
+        <pr-owl2:hasParent rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag3"/>
+        <rdfs:comment>RX5</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isFine -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isFine">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isFine"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag1"/>
+        <rdfs:comment>RX2</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isOK -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isOK">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isOK"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag1"/>
+        <rdfs:comment>RX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#GenerativeInputNode"/>
+        <pr-owl2:hasMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:isInputNodeIn rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag3"/>
+        <rdfs:comment>IX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.y"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEBN -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEBN">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+        <pr-owl2:hasMFrag rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag1"/>
+        <pr-owl2:hasMFrag rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag2"/>
+        <pr-owl2:hasMFrag rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_MFrag.DMFrag3"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label>MEBN</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#CX2"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_IX1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_IX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#IX1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX3 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX3">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX3"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX4 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX4">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.RX4"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_Trigger -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_Trigger">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.Trigger"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isFine -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isFine">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isFine"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isOK -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isOK">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Domain_Res.isOK"/>
+        <pr-owl2:typeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX3"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX3"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_IX1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX4"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_RX4"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_Trigger"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_Trigger"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX2"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isFine"/>
+        <pr-owl2:definesUncertaintyOf rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine</pr-owl2:definesUncertaintyOf>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isFine"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_CX1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isOK"/>
+        <pr-owl2:definesUncertaintyOf rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK</pr-owl2:definesUncertaintyOf>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RV_isOK"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX3"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_Table -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX3_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>if any x have ( ~ x=a) [true = .8]
+else if any x have (x=a) [false = .8]
+else [false = 0.4 , true = 0.4]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_RX4"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag2.x"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_Table -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#RX4_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>if any x have (RX3=false) [false = .9, true = .1]
+else if any x have (RX3=true) [true = .9 , false = .1]
+else if any x have (RX3=absurd) [absurd = .9, false = .05, true = .05]
+else [absurd = 1]
+</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_Trigger"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag3.x"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_Table -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#Trigger_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration></pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#a -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#a">
+        <rdf:type rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2"/>
+        <pr-owl2:hasUID>!a</pr-owl2:hasUID>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#b -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#b">
+        <rdf:type rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#EX2"/>
+        <isFine rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</isFine>
+        <isOK rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</isOK>
+        <pr-owl2:hasUID>!b</pr-owl2:hasUID>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isFine"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag1.OX1"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_Table -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isFine_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>[true = 0.65]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_1 -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#MEXPRESSION_isOK"/>
+        <pr-owl2:typeOfArgument rdf:resource="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#DMFrag1.OX1"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_Table -->
+
+    <owl:NamedIndividual rdf:about="file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/SimpleContextUncertainty2.owl#isOK_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>[true = .7]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
+

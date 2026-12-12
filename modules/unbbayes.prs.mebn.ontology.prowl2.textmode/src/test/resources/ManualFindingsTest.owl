@@ -1,0 +1,304 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#"
+     xml:base="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl">
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2.owl"/>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1 -->
+
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1"/>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2 -->
+
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX1 -->
+
+
+    <owl:Class rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX1">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX2 -->
+
+
+    <owl:Class rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX2">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#Thing -->
+
+
+    <rdf:Description rdf:about="http://www.w3.org/2002/07/owl#Thing">
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX1</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX2 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <pr-owl2:isTypeOfArgumentIn rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_1"/>
+        <pr-owl2:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#EX2</pr-owl2:isSubstitutedBy>
+        <rdfs:comment>OX2</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_MFrag.DMFrag1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_MFrag.DMFrag1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX1"/>
+        <pr-owl2:hasOrdinaryVariable rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX2"/>
+        <pr-owl2:hasResidentNode rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX1"/>
+        <pr-owl2:hasResidentNode rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX2"/>
+        <pr-owl2:isMFragOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEBN"/>
+        <rdfs:label>DMFrag1</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX1"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_MFrag.DMFrag1"/>
+        <rdfs:comment>RX1</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX2 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <pr-owl2:hasMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX2"/>
+        <pr-owl2:hasParent rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX1"/>
+        <pr-owl2:hasProbabilityDistribution rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_Table"/>
+        <pr-owl2:isResidentNodeIn rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_MFrag.DMFrag1"/>
+        <rdfs:comment>RX2</rdfs:comment>
+        <rdfs:label></rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEBN -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEBN">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+        <pr-owl2:hasMFrag rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_MFrag.DMFrag1"/>
+        <rdfs:comment></rdfs:comment>
+        <rdfs:label>MEBN</rdfs:label>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX1"/>
+        <pr-owl2:typeOfMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX2 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <pr-owl2:hasArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_1"/>
+        <pr-owl2:isMExpressionOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#Domain_Res.RX2"/>
+        <pr-owl2:typeOfMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1_1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX1"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <pr-owl2:hasArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2_1"/>
+        <pr-owl2:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX2"/>
+        <pr-owl2:definesUncertaintyOf rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2</pr-owl2:definesUncertaintyOf>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2_1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RV_RX2"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+        <pr-owl2:isSubjectIn rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2</pr-owl2:isSubjectIn>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX1"/>
+        <pr-owl2:typeOfArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX1"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_Table -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX1_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_1 -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <pr-owl2:isArgumentOf rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#MEXPRESSION_RX2"/>
+        <pr-owl2:typeOfArgument rdf:resource="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#DMFrag1.OX2"/>
+        <pr-owl2:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2:hasArgumentNumber>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_Table -->
+
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#RX2_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <pr-owl2:hasDeclaration>if all OX1 have (RX1=false) [
+	true = 0,
+	false = 1 - true
+] else if any OX1 have (RX1=true) [
+	true = 0.75,
+	false = 1 - true
+] else [
+	absurd = 1
+]</pr-owl2:hasDeclaration>
+        <pr-owl2:isRepresentedAs>UnBBayes</pr-owl2:isRepresentedAs>
+    </owl:NamedIndividual>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 5.1.11) https://github.com/owlcs/owlapi/ -->
+
+

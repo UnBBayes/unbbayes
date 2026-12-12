@@ -1,0 +1,36 @@
+{
+	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
+	"description": "Two disconnected components: evidence on Wet moves Rain (to 0.18/0.26) and leaves Coin at its prior 0.3.",
+	"expect": {
+		"action": "query",
+		"beliefs": {
+			"Coin": {
+				"heads": 0.3,
+				"tails": 0.7
+			},
+			"Rain": {
+				"no": 0.30769235,
+				"yes": 0.6923077
+			},
+			"Wet": {
+				"no": 0,
+				"yes": 1
+			}
+		},
+		"probabilityOfEvidence": 0.26
+	},
+	"format": 1,
+	"id": "two-components",
+	"network": "testdata/parity/networks/two-components.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"Wet": "yes"
+				}
+			}
+		}
+	],
+	"source": "engine"
+}

@@ -1,0 +1,6 @@
+# Releases that have a what's-new page, for the index pages (docs/project/whats-new/index.md, docs/pt/novidades/index.md).
+# One release per line, any order (the index lists newest first): version, date in English, date in
+# Portuguese, one-line summary in English, one-line summary in Portuguese. Columns are separated by tabs.
+# Add a line when a release is rendered; never remove one, so an old page stays in the list.
+4.48.85	December 2026	dezembro de 2026	A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes.	Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência.
+4.38.64	6 December 2026	6 de dezembro de 2026	The first release from GitHub since 4.22.18: a new editor with undo and redo, cancellable inference, and every plug-in rebuilt.	A primeira versão no GitHub desde a 4.22.18: um editor novo com desfazer e refazer, inferência cancelável e todos os plug-ins recompilados.

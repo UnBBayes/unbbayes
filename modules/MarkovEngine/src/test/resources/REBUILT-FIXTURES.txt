@@ -1,0 +1,11 @@
+Test files rebuilt in 2026 because the originals were lost (in neither Git nor the
+SourceForge SVN). See issue #500.
+
+GreekExit.xml     XMLBIF export of GreekExit.net (same network), made with UnBBayes' NetIO/XMLBIFIO.
+244-treated.csv   Copy of 196-treated.csv (Withdraw question, same columns: date, probability %).
+245-treated.csv   Copy of 195-treated.csv (Germany question).
+246-treated.csv   Copy of 109-treated.csv (Hypothesis market).
+DAGGRE1.net       Questions 1-196 of DAGGRE.csv as binary nodes, uniform, no arcs
+                  ("100+ nodes and no arcs", MarkovEngineCSVTest's comment).
+DAGGRE5p5.net     Same nodes in groups of five consecutive ids; the first of each group is
+                  the parent of the other four, uniform CPTs ("20ish groups of five").

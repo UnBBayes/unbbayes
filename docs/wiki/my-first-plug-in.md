@@ -4,9 +4,12 @@
 > **Source:** [My First Plug-In](https://sourceforge.net/p/unbbayes/wiki/My%20First%20Plug-In/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2022-10-13  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Created the plug-in below in a new folder (the `plugin.xml` and `UnBBayesMainDelegator` of this page, a small `StubModule`, the `pom.xml` and `dist.xml` below, and `plugins/unbbayes.core` and `plugins/unbbayes.io.NetIO` copied from the core). Built it against core 4.22.19-SNAPSHOT (branch `build/148-modules-aggregator`, PR #161) with Java 21 (Temurin 21.0.13), Maven 3.10.2, macOS. `UnBBayesMainDelegator` started UnBBayes with `plug-in started - unbbayes.plugin.module.stub@1.0.0` in the log, and so did the zip unzipped into `plugins/` of a build of `main` (2aa972a71); JPF loaded `StubModule` from the plug-in's jar. Opening the Stub window from the menu was not checked.
 
 <b>by Estevão Aguiar, 2012</b>
 
@@ -104,8 +107,74 @@ public class UnBBayesMainDelegator {
 }
 ```
 
-To install the plug-in in UnBBayes, build its zip with `mvn -DskipTests package assembly:single` (the zip's content is
-described by the project's `dist.xml`) and unzip it into the `plugins` folder of an UnBBayes installation.
+A minimal `pom.xml` for this plug-in (the example's `pom.xml` has the same coordinates, plus a licence, mailing
+lists and developers):
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>br.unb.cic</groupId>
+  <artifactId>unbbayes.plugin.module.stub</artifactId>
+  <!-- the jar name in plugin.xml must match: unbbayes.plugin.module.stub-1.0.0.jar -->
+  <version>1.0.0</version>
+  <properties>
+    <maven.compiler.release>8</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>br.unb.cic</groupId>
+      <artifactId>unbbayes</artifactId>
+      <!-- the version of the core you installed (core pom.xml) -->
+      <version>4.22.19-SNAPSHOT</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <version>3.7.1</version>
+        <configuration>
+          <descriptors>
+            <descriptor>dist.xml</descriptor>
+          </descriptors>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+
+To install the plug-in in UnBBayes, build its zip with `mvn -DskipTests package assembly:single` and unzip it into
+the `plugins` folder of an UnBBayes installation. The zip's content is described by the project's `dist.xml`. This
+one puts the plug-in's folder (`plugin.xml`, `icons/` and the jar) at the root of the zip:
+
+```xml
+<assembly>
+  <id>dist</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <fileSets>
+    <fileSet>
+      <directory>plugins/unbbayes.plugin.module.stub</directory>
+      <outputDirectory>unbbayes.plugin.module.stub</outputDirectory>
+    </fileSet>
+    <fileSet>
+      <directory>target</directory>
+      <outputDirectory>unbbayes.plugin.module.stub</outputDirectory>
+      <includes>
+        <include>*.jar</include>
+      </includes>
+    </fileSet>
+  </fileSets>
+</assembly>
+```
+
+The `dist.xml` of `modules/unbbayes.plugins.examples.helloworld` copies the plug-in's folder into `icons/`, so its
+zip has the icon at `icons/icons/plugin-icon.png`, not at `icons/plugin-icon.png` where `plugin.xml` looks for it.
 
 ---
 

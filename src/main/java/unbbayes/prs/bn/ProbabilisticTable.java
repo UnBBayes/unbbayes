@@ -20,11 +20,42 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.prs.bn.resources.BnResources.class.getName());
   	
-  	// TODO use multipleton instead of singleton, if performance is not a problem
-  	private static PotentialTable temporarySingletonClone1 = null;
-  	private static PotentialTable temporarySingletonClone2 = null;
-  	/** if true, will use {@link #temporarySingletonClone1}. If false, will use {@link #temporarySingletonClone2} */
-  	private static boolean temporarySingletonCloneSwitch = true;	
+  	/**
+  	 * The two reusable temporary clones of one thread, and which of them
+  	 * {@link ProbabilisticTable#getTemporaryClone()} returns next.
+  	 * <br/><br/>
+  	 * They used to be two static singletons shared by every thread, so two propagations
+  	 * running at the same time (even on different networks) overwrote each other's
+  	 * temporaries and returned wrong marginals or threw exceptions (#816). Keeping one
+  	 * pair per thread gives every propagation its own pair while keeping the
+  	 * allocation-free reuse that made the singletons fast: a propagation runs on one
+  	 * thread, and on that thread the pair behaves exactly as the static pair did.
+  	 */
+  	private static final class TemporaryClonePair {
+  		/** Returned when {@link #isFirstNext} is true. Lazily created. */
+  		private PotentialTable first;
+  		/** Returned when {@link #isFirstNext} is false. Lazily created. */
+  		private PotentialTable second;
+  		/**
+  		 * Two consecutive calls must return different objects, because
+  		 * {@link JunctionTree#absorb(Clique, Clique)} holds two temporary clones at once.
+  		 */
+  		private boolean isFirstNext = true;
+  	}
+  	
+  	/** One {@link TemporaryClonePair} per thread (#816). */
+  	private static final ThreadLocal<TemporaryClonePair> temporaryClonePairs = new ThreadLocal<TemporaryClonePair>() {
+  		protected TemporaryClonePair initialValue() {
+  			return new TemporaryClonePair();
+  		}
+  	};
+  	
+  	/**
+  	 * True only on the reusable instances kept in {@link #temporaryClonePairs}, so that
+  	 * {@link #releaseTemporaryClone(PotentialTable)} recognises them from any thread
+  	 * without looking them up. Transient: a deserialized copy is an ordinary table.
+  	 */
+  	private transient boolean isReusableTemporaryClone = false;
 
 	private static boolean isToUseSingletonInstanceAsTemporaryClone = true;
 
@@ -167,46 +198,37 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	 * but some optimizations may be performed by implementations (subclasses), assuming that
 	 * the copy will only be alive temporary.
 	 * @return A copy of the data from the table.
-	 * CAUTION: by default, it will return a singleton instance if
-	 * {@link #isToUseSingletonInstanceAsTemporaryClone()} is true.
-	 * In the default case, this method is not thread safe (except of singleton instantiation).
+	 * CAUTION: by default ({@link #isToUseSingletonInstanceAsTemporaryClone()} is true), it
+	 * returns one of two reusable instances that belong to the calling thread, alternately, and
+	 * overwrites it at each call: the result is only valid until the next-but-one call on the
+	 * same thread. Different threads get different instances, so propagations on different
+	 * networks may run at the same time (#816); one table or one network still must not be
+	 * used by two threads at once.
 	 * @see unbbayes.prs.bn.PotentialTable#getTemporaryClone()
+	 * @see #releaseTemporaryClone(PotentialTable)
 	 * @see unbbayes.prs.bn.JunctionTree#absorb(Clique, Clique)
 	 */
 	public PotentialTable getTemporaryClone() {
 		if (isToUseSingletonInstanceAsTemporaryClone) {
-			// use lazily instantiated singleton object
-			
+			// reuse one of the two temporary clones of the current thread (#816):
+			// no allocation, and no sharing with propagations running on other threads.
+			TemporaryClonePair pair = temporaryClonePairs.get();
 			PotentialTable auxTab;
-			
-			// TODO stop leaving it overly fit to {@link unbbayes.prs.bn.JunctionTree#absorb(Clique, Clique)}.
-			// 2 consecutive calls will not return the same object, because {@link unbbayes.prs.bn.JunctionTree#absorb(Clique, Clique)} makes 2 calls assuming they are different objects
-			if (temporarySingletonCloneSwitch) {
-				if (temporarySingletonClone1 == null) {
-					// instantiate new object
-					synchronized(PotentialTable.class) {	// double checking avoids race condition
-						if (temporarySingletonClone1 == null) {
-							temporarySingletonClone1 = newInstance();
-						}
-					}
+			// 2 consecutive calls do not return the same object, because
+			// JunctionTree#absorb(Clique, Clique) holds two temporary clones at once
+			if (pair.isFirstNext) {
+				if (pair.first == null) {
+					pair.first = newReusableTemporaryClone();
 				}
-				auxTab = temporarySingletonClone1;
+				auxTab = pair.first;
 			} else {
-				if (temporarySingletonClone2 == null) {
-					// instantiate new object
-					synchronized(PotentialTable.class) {	// double checking avoids race condition
-						if (temporarySingletonClone2 == null) {
-							temporarySingletonClone2 = newInstance();
-						}
-					}
+				if (pair.second == null) {
+					pair.second = newReusableTemporaryClone();
 				}
-				auxTab = temporarySingletonClone2;
+				auxTab = pair.second;
 			}
-			// swap switch at each call
-			temporarySingletonCloneSwitch = !temporarySingletonCloneSwitch;
-			
-			// TODO see how much the synchronization methods would reduce performance. If small, then use synchronization
-			
+			// swap at each call
+			pair.isFirstNext = !pair.isFirstNext;
 			
 			// TODO check which is faster - just do clear + addAll or to use set(index,value) if size is OK
 			auxTab.variableList.clear();
@@ -242,6 +264,34 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		}
 	}
 
+	/**
+	 * Creates one of the reusable instances returned by {@link #getTemporaryClone()}
+	 * and marks it, so that {@link #releaseTemporaryClone(PotentialTable)} recognises it.
+	 * @return a new instance of this table's class ({@link #newInstance()}).
+	 */
+	private PotentialTable newReusableTemporaryClone() {
+		PotentialTable instance = newInstance();
+		if (instance instanceof ProbabilisticTable) {
+			((ProbabilisticTable) instance).isReusableTemporaryClone = true;
+		}
+		return instance;
+	}
+	
+	/**
+	 * @param table : a table, possibly null.
+	 * @return true if the table is one of the reusable instances returned by
+	 * {@link #getTemporaryClone()} on any thread.
+	 */
+	private static boolean isReusableTemporaryClone(PotentialTable table) {
+		if (table instanceof ProbabilisticTable && ((ProbabilisticTable) table).isReusableTemporaryClone) {
+			return true;
+		}
+		// a subclass whose newInstance() is not a ProbabilisticTable cannot carry the mark:
+		// compare with the current thread's pair (the usual case: released where it was taken)
+		TemporaryClonePair pair = temporaryClonePairs.get();
+		return table != null && (table == pair.first || table == pair.second);
+	}
+
 	/* (non-Javadoc)
 	 * @see java.lang.Object#toString()
 	 */
@@ -266,19 +316,60 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	}
 
 	/**
-	 * If true, {@link #getTemporaryClone()} will return singleton instances.
+	 * Drops the references that a temporary clone returned by {@link #getTemporaryClone()}
+	 * holds to the variables (nodes) and to the sum operation of the table it was copied from.
+	 * Call it when the temporary clone is no longer used.
+	 * <br/><br/>
+	 * By default the temporary clones are two reusable instances per thread
+	 * (see {@link #isToUseSingletonInstanceAsTemporaryClone()}). Each one keeps the
+	 * variable list of the last table copied into it, and a node keeps its network, so
+	 * after a propagation the last compiled network (and, through the GUI objects the
+	 * network references, its closed window) could never be garbage collected (#53).
+	 * A thread that lives long (a pool thread, the GUI thread) keeps its pair alive,
+	 * so the same applies to it.
+	 * <br/><br/>
+	 * If the given table is not one of the reusable instances (e.g. it is an ordinary clone
+	 * because singletons are disabled, or it was created by another
+	 * {@link PotentialTable} implementation), it is left untouched.
+	 * The table can still be obtained again with {@link #getTemporaryClone()},
+	 * which fills the variable list and the sum operation again.
+	 * @param temporaryClone : an object returned by {@link #getTemporaryClone()}. Null is ignored.
+	 * @see JunctionTree#absorb(Clique, Clique)
+	 */
+	public static void releaseTemporaryClone(PotentialTable temporaryClone) {
+		if (!isReusableTemporaryClone(temporaryClone)) {
+			return;
+		}
+		temporaryClone.variableList.clear();
+		// a sum operation can be an inner object of the original table (which holds its variables)
+		temporaryClone.setSumOperation(DEFAULT_MARGINALIZATION_OP);
+	}
+
+	/**
+	 * If true, {@link #getTemporaryClone()} will return reusable instances
+	 * (two per thread) instead of new clones.
 	 * This is true by default.
 	 * @return the isToUseSingletonInstanceAsTemporaryClone
+	 * @deprecated the reusable instances are no longer shared between threads (#816), so
+	 * switching them off is no longer needed to run propagations concurrently. The switch
+	 * still works (false makes {@link #getTemporaryClone()} return ordinary clones).
 	 */
+	@Deprecated
 	public static boolean isToUseSingletonInstanceAsTemporaryClone() {
 		return isToUseSingletonInstanceAsTemporaryClone;
 	}
 
 	/**
-	 * If true, {@link #getTemporaryClone()} will return singleton instances
+	 * If true, {@link #getTemporaryClone()} will return reusable instances
+	 * (two per thread) instead of new clones.
 	 * This is true by default.
 	 * @param isToUseSingletonInstanceAsTemporaryClone the isToUseSingletonInstanceAsTemporaryClone to set
+	 * @deprecated the reusable instances are no longer shared between threads (#816), so
+	 * switching them off is no longer needed to run propagations concurrently. The switch
+	 * still works (false makes {@link #getTemporaryClone()} return ordinary clones, which
+	 * costs about 20% more time in propagation because of the allocations).
 	 */
+	@Deprecated
 	public static void setToUseSingletonInstanceAsTemporaryClone(
 			boolean isToUseSingletonInstanceAsTemporaryClone) {
 		ProbabilisticTable.isToUseSingletonInstanceAsTemporaryClone = isToUseSingletonInstanceAsTemporaryClone;

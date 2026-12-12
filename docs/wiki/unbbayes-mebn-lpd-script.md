@@ -4,9 +4,15 @@
 > **Source:** [UnBBayes-MEBN LPD script](https://sourceforge.net/p/unbbayes/wiki/UnBBayes-MEBN%20LPD%20script/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2024-12-12  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); grammar checked against the current parser ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Every script on this page, plus scripts for each grammar rule below, was parsed with `unbbayes.prs.mebn.compiler.Compiler`
+    of UnBBayes-MEBN 1.19.15-SNAPSHOT from the `modules/` tree (PR #161), on core 4.22.19-SNAPSHOT (`main` e7f4fa50e),
+    Java 21, macOS. The nodes come from this page's attachment [example.ubf](unbbayes-mebn-lpd-script/example.ubf). Only
+    parsing was run; how a parsed script fills a CPT (the sections after the grammar) was checked in code.
 
 **Contents**
 
@@ -19,17 +25,9 @@
 - [Soft/likelihood evidence for dynamically changing the probability of a node](#softlikelihood-evidence-for-dynamically-changing-the-probability-of-a-node)
 
 # UnBBayes-MEBN Local Probability Distribution (LPD) Script
-This document briefly describes the Local Probability Distribution (LPD) script of UnBBayes-MEBN version 1.14.13.
-
-Please, notice that LPDs of versions different from 1.14.13 may have different syntaxes or semantics.
-
-!!! warning "Needs review"
-    This page describes version 1.14.13; the source imported by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) is
-    version 1.19.15-SNAPSHOT (`modules/unbbayes.prs.mebn/pom.xml`). Its parser,
-    `modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/compiler/Compiler.java`, also accepts `UNIFORM()` and
-    user-defined functions contributed by plug-ins (`IUserDefinedFunctionBuilder`). Its Javadoc grammar also lists `,` as a
-    MIN/MAX separator, an optional CARDINALITY argument, quoted strings and parent arguments in `b_factor` (some marked TODO).
-    The grammar below has not been compared with the parser yet.
+This document briefly describes the Local Probability Distribution (LPD) script of UnBBayes-MEBN. It was written for
+version 1.14.13 and has been updated for version 1.19.15-SNAPSHOT (the source under `modules/unbbayes.prs.mebn`).
+Older versions may have a different syntax or semantics.
 
 The LPD script can be stored in a PR-OWL ontology by using the OWL data property http://www.pr-owl.org/pr-owl.owl#hasDeclaration; or http://www.pr-owl.org/pr-owl2.owl#hasDeclaration, whose domains are respectively the OWL classes http://www.pr-owl.org/pr-owl.owl#DeclarativeDist and http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution. 
 Consequently, if you open a PR-OWL ontology document, you will often find LPD scripts as ranges (values) of these data properties.
@@ -39,29 +37,32 @@ Consequently, if you open a PR-OWL ontology document, you will often find LPD sc
 The following is a BNF grammar of the syntax of LPD script (words are non-terminals, and terminals are between quotation marks).
 
 
-      table := statement | if_statement
-      if_statement  ::= 
-      	"if" allop varsetname "have" "(" b_expression ")" statement 
-      	"else" else_statement 
+      table ::= statement | if_statement
+      if_statement  ::=
+      	"if" allop varsetname "have" "(" b_expression ")" statement
+      	"else" else_statement
       allop ::= "any" | "all"
-      varsetname ::= ident [[","|"."] ident]*
+      varsetname ::= ident [ ("," | ".") ident ]*
       b_expression ::= b_term [ "|" b_term ]*
       b_term ::= not_factor [ "&" not_factor ]*
       not_factor ::= [ "~" ] b_factor
-      b_factor ::= ident "=" ident | "(" b_expression ")"
+      b_factor ::= "(" b_expression ")"
+             | ident [ "(" arguments ")" ] "=" ident [ "(" arguments ")" ]
+      arguments ::= ident [ ("," | ".") ident ]*
       else_statement ::= statement | if_statement
-      statement ::= "[" assignment_or_if "]" 
-      assignment_or_if ::= assignment | if_statement
+      statement ::= "[" assignment_or_if "]"
+      assignment_or_if ::= if_statement | assignment [ [ "," ] if_statement ]
       assignment ::= ident "=" expression [ "," assignment ]*
-      expression ::= term [ addop term ]*
-      term ::= signed_factor [ mulop signed_factor ]*
+      expression ::= term [ addop term ]
+      term ::= signed_factor [ mulop signed_factor ]
       signed_factor ::= [ addop ] factor
-      factor ::= number | function | "(" expression ")"
-      function ::= possibleVal 
- 	     | "CARDINALITY" "(" varsetname ")"
- 	     | "CARDINALITY" "(" ")"
- 	     | "MIN" "(" expression ";" expression ")"
- 	     | "MAX" "(" expression ";" expression ")"
+      factor ::= number | string | function | "(" expression ")"
+      function ::= possibleVal
+             | "CARDINALITY" "(" [ varsetname ] ")"
+             | "MIN" "(" expression (";" | ",") expression ")"
+             | "MAX" "(" expression (";" | ",") expression ")"
+             | "UNIFORM" "(" ")"
+             | user_function "(" [ expression [ (";" | ",") expression ]* ] ")"
       possibleVal ::= ident
       addop ::= "+" | "-"
       mulop ::= "*" | "/"
@@ -70,7 +71,9 @@ The following is a BNF grammar of the syntax of LPD script (words are non-termin
 
 The non-terminal *table* represents the script itself.
 
-The non-terminal *number* is any floating point number that can be parsed with java.lang.Float#parseFloat(String).
+The non-terminal *number* is a sequence of decimal digits with at most one dot (for example `1`, `0.25` or `.5`). There is no exponent notation; a minus sign comes from *signed_factor*.
+
+The non-terminal *string* is any text between double quotes (`"`). Strings are only useful as arguments of user-defined functions: assigning a string to a state is rejected ("Number (probability) expected").
 
 Possible values of *letter* are characters from a to z (lower case letters), from A to Z (upper case letters), and underscore ("_").
 
@@ -79,9 +82,13 @@ Possible values of *digit* are the decimal characters {0,1,2,3,4,5,6,7,8,9}.
 The non-terminal *varsetname* is a comma or dot-separated list of ordinary variables (which are used in arguments of parent nodes). Only parent nodes containing any of the variables declared in *varsetname* can be used in *b_factor*. 
 Any declaration in the format *ident "=" ident* in *b_factor* which uses parent nodes with arguments not declared in *varsetname* will be automatically considerd as "false" (i.e. the test *ident "=" ident* will automatically fail).
 
-The left *ident* in *b_factor* is a name of a parent node. The right *ident* in *b_factor* is a possible state of a parent node.
+The left *ident* in *b_factor* is a name of a parent node or of an ordinary variable of the MFrag. The right *ident* is usually a possible state of that parent node (or an entity instance, when the left side is an ordinary variable). It can also be the name of another parent node or ordinary variable; the test is then true when both have the same value.
 
-The *possibleVal* is a possible state of the resident node which owns the LPD script.
+The optional *arguments* after a parent name list the ordinary variables in that parent's arguments, for example `Parent(x) = true`. Use them to tell apart two parents that are instances of the same resident node with different arguments.
+
+The *possibleVal* is a possible state of the resident node which owns the LPD script, or a temporary variable declared earlier in the same block (see *assignment*).
+
+The keywords `if`, `else`, `any`, `all` and `have` and the function names (`CARDINALITY`, `MIN`, `MAX`, `UNIFORM`) are not case-sensitive.
  
  The symbols &, |, ~ are respectively the Boolean operators AND, OR, NOT.
  Similarly, the symbols +, -, \*, / respectively represent addition, subtraction (or negative number), multiplication, and division operators.
@@ -90,14 +97,25 @@ The *possibleVal* is a possible state of the resident node which owns the LPD sc
 If the *allop* non-terminal is "any", then the if-clause will be used when any states of parents match with the criterion in *b_expression*. On the other hand, if the *allop* non-terminal is "all", then the if-clause will be used when all states of parents match with the criterion in *b_expression*. See [next section](#lpd-script-does-not-follow-imperative-paradigm) about a description of what a "match" means.
 
 
-The non-terminal *assignment* represents an assignment of some probability value to a state of current node. Assignments are **separated** by commas (i.e. the last assignment should not be followed by comma).
+The non-terminal *assignment* represents an assignment of some probability value to a state of current node. Assignments are **separated** by commas (i.e. the last assignment should not be followed by comma). If the left *ident* is not a state of the node, the assignment declares a temporary (user-defined) variable that later expressions in the block can use. A block can also start with assignments to temporary variables followed by a nested if-clause (the comma before `if` is optional); assignments to states are not allowed before a nested if-clause.
 
-The *MIN* function returns the smaller of the two numeric expressions (separated by a **semicolon**) provided in the argument. Similarly, the *MAX* returns the larger of the two numeric expressions in the argument.
+The *MIN* function returns the smaller of the two numeric expressions (separated by a **semicolon** or a comma) provided in the argument. Similarly, the *MAX* returns the larger of the two numeric expressions in the argument.
+
+The *UNIFORM* function takes no argument and returns 1 divided by the number of states of the node.
+
+A *user_function* is a function contributed by another plug-in: a class implementing `unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder`, declared as an extension of the `UserDefinedLPDFunction` extension point of the `unbbayes.prs.mebn` plug-in. Its arguments are separated by semicolons or commas. The MEBN plug-in itself ships no such function; any other name followed by `(` is an error.
 
 The argument of *CARDINALITY* needs to be the *varsetname* (comma or dot-separated list of ordinary variables) used in an if-clause where the function is invoked. This function counts the **number of combinations of parents** that passed the if-clause. If the function is invoked within a nested if-clause, then *varsetname* will identify which if-clause the function refers to. If this function is invoked with no arguments, then it will simply count the number of parents (instead of the number of combination of parents) regardless of the if-clause. More details are described in [later section](#the-cardinality-function).
 
 
-It is recommended that expressions (Boolean and numeric expressions) are **fully parenthesized**, although not all expressions are required to be between parenthesis.
+It is recommended that expressions (Boolean and numeric expressions) are **fully parenthesized**. For numeric expressions it is required as soon as an operator is repeated: *expression* and *term* take **one** operator each, so `0.1 + 0.2 + 0.3` and `0.5 * 0.5 * 0.5` are rejected, while `(0.1 + 0.2) + 0.3` and `0.1 + 0.2 * 0.5` are accepted.
+
+If every state of the node is declared and the probabilities add up to less than 1, the script is rejected ("the sum must be 1").
+
+!!! note "Parser quirk"
+    After a comma inside a block, a lower-case `i` is taken as the start of a nested `if`. So an assignment whose name starts
+    with a lower-case `i` cannot follow a comma: `[ s1 = .5, ival = .1, s2 = .4 ]` is rejected. Put it first in the block
+    or rename it. For the same reason, a nested `if` that follows an assignment must be written in lower case.
 
 ## LPD Script Does NOT Follow Imperative Paradigm
 

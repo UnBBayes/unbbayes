@@ -1,0 +1,146 @@
+% UBF file header
+Version=2.0
+PrOwl="GoalAchievementPolymorphismLPDScript.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=5
+NextResident=5
+NextInput=2
+NextContext=1
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=4
+
+% Resident nodes
+
+
+Node=AssessMissionGoalAchievement
+Type=DomainResidentNode
+Position=71.0,354.0
+Size=247,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=96.0,196.0
+Size=160,60
+Color=-2302756
+
+% Ordinary Variables
+
+
+Node=asset
+Type=OrdinalVar
+Position=13.0,41.0
+Size=159,60
+Color=-5178237
+
+Node=coa
+Type=OrdinalVar
+Position=164.0,33.0
+Size=122,60
+Color=-5178237
+
+Node=t
+Type=OrdinalVar
+Position=93.0,112.0
+Size=131,60
+Color=-5178237
+
+% MFrag
+MFrag=GEOMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=isNeutralized
+Type=DomainResidentNode
+Position=103.0,151.0
+Size=164,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=asset
+Type=OrdinalVar
+Position=68.0,32.0
+Size=159,60
+Color=-5178237
+
+Node=t
+Type=OrdinalVar
+Position=231.0,31.0
+Size=131,60
+Color=-5178237
+
+% MFrag
+MFrag=MEOMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=MEOMFrag.isNeutralized
+Type=DomainResidentNode
+Position=78.0,194.0
+Size=164,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=asset
+Type=OrdinalVar
+Position=32.0,53.0
+Size=132,60
+Color=-5178237
+
+Node=t
+Type=OrdinalVar
+Position=186.0,56.0
+Size=131,60
+Color=-5178237
+
+% MFrag
+MFrag=NEOMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=NEOMFrag.isNeutralized
+Type=DomainResidentNode
+Position=100.0,223.0
+Size=164,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=asset
+Type=OrdinalVar
+Position=18.0,62.0
+Size=132,60
+Color=-5178237
+
+Node=t
+Type=OrdinalVar
+Position=201.0,57.0
+Size=131,60
+Color=-5178237
+
+% Object Entity Instances

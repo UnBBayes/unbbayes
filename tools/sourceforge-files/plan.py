@@ -109,8 +109,11 @@ for r in R.values():
         if cand: best=max(cand,key=lambda x:x[1]); r["commit_how"]="date"
         else: best=min(rows,key=lambda x:x[1]); r["commit_how"]="earliest"
         r["commit"],r["commit_date"],r["svn_rev"]=best[0],best[1].isoformat(),best[2]
-    r["latest"]= r["tag"]=="core-4.22.18"
-    if not r["latest"]: r["title"]+=" (legacy)"
+    # #194 review: a legacy release is never "Latest" (the current release keeps that), its title
+    # starts with "(legacy)", and its tag sits under legacy/ so it never sorts among vX.Y.Z tags.
+    r["latest"]=False
+    r["title"]="(legacy) "+r["title"]
+    r["tag"]="legacy/"+r["tag"]
     r["total"]=sum(x["size"] for x in r["files"])
     plan.append(r)
 json.dump(plan,open(S+"plan.json","w"),indent=1)

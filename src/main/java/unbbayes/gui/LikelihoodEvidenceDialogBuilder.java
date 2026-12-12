@@ -107,6 +107,8 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 		
 		GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
 		factory.setPotentialTable(dummyTable);
+		// likelihoods are ratios, not a distribution: do not warn about their sum (issue #50)
+		factory.setToCheckColumnSums(false);
 		return factory.makeTable();
 	}
 	

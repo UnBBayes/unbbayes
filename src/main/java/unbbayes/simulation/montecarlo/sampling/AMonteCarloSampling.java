@@ -1,8 +1,10 @@
 package unbbayes.simulation.montecarlo.sampling;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -141,6 +143,35 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	private long elapsedTimeMillis = Long.MAX_VALUE;
 
 	/**
+	 * Source of the uniform numbers used to pick sampled states in {@link #getState(double[])}.
+	 * It is unseeded by default, so each run differs; use {@link #setRandom(Random)} with a
+	 * seeded generator to make the sample reproducible (e.g. in tests, see #43).
+	 */
+	private Random random = new Random();
+
+	/**
+	 * @return the source of the uniform numbers used to pick sampled states.
+	 * @see #setRandom(Random)
+	 */
+	public Random getRandom() {
+		return random;
+	}
+
+	/**
+	 * Sets the source of the uniform numbers used to pick sampled states. Passing a
+	 * {@link Random} built with a fixed seed makes the generated sample reproducible,
+	 * as long as the network and the number of trials are the same.
+	 * @param random the generator to use; must not be null.
+	 * @throws IllegalArgumentException if random is null.
+	 */
+	public void setRandom(Random random) {
+		if (random == null) {
+			throw new IllegalArgumentException("random must not be null");
+		}
+		this.random = random;
+	}
+
+	/**
 	 * Return the order the nodes are in the sampled matrix.
 	 * @return The order the nodes are in the sampled matrix.
 	 */
@@ -213,6 +244,25 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	}
 
 	/**
+	 * Checks that every node of the network fits in a sampled byte, i.e. has at most
+	 * {@link IMonteCarloSampling#MAX_STATES} states. Call it before sampling, so that a network
+	 * that cannot be sampled is rejected at once with a message naming the node, rather than
+	 * failing (or wrapping states around) part way through (#73).
+	 * @param pn the network to sample.
+	 * @throws IllegalArgumentException if a node has more than {@link IMonteCarloSampling#MAX_STATES} states.
+	 */
+	protected void checkStatesFitInByte(ProbabilisticNetwork pn) {
+		for (int i = 0; i < pn.getNodeCount(); i++) {
+			Node node = pn.getNodeAt(i);
+			if (node.getStatesSize() > MAX_STATES) {
+				throw new IllegalArgumentException("Node \"" + node.getName() + "\" has "
+						+ node.getStatesSize() + " states, but the Monte Carlo samplers support at most "
+						+ MAX_STATES + " states per node.");
+			}
+		}
+	}
+
+	/**
 	 * Initializes the queue with the nodes that are root. In other words. 
 	 * It will put in the queue the nodes that do not have parents.
 	 * @param nodeAddedList Keeps track of the nodes that have already been 
@@ -242,9 +292,8 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 				Node n2 = pn.getNodeAt(j);
 				if(n1.getName().equals(n2.getName())){
 					if(!nodeAddedList[j]){
-						samplingNodeOrderQueue.add(n1);	
-						System.out.println(n1);
-						nodeAddedList[j] = true;						
+						samplingNodeOrderQueue.add(n1);
+						nodeAddedList[j] = true;
 						break;						
 					}										
 				}				
@@ -273,6 +322,12 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	 * @return
 	 */
 	protected Integer getIndexInQueue(Node node) {
+		// Subclasses that sample on their own (Gibbs, second order) call this per node per sample;
+		// use the name index built for this run while it still describes the queue (#839).
+		Map<String, Integer> byName = getQueueIndexByName();
+		if (byName != null) {
+			return byName.get(node.getName());
+		}
 		for(int i = 0 ; i <samplingNodeOrderQueue.size();i++){
 			if(node.getName().equals(samplingNodeOrderQueue.get(i).getName())){				
 				return i;				
@@ -284,30 +339,219 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	/**
 	 * Uses the pmf to retrieve the cdf to choose a state from a random generated number (between 0 and 1).
 	 * @param pmf The probability mass function for the node RV that we want to sample the state for.
-	 * @return The sampled state for a given RV (based on its pmf).
+	 * @return The sampled state for a given RV (based on its pmf). It is an int, as states past
+	 * 127 do not fit in a signed byte (#73); store it with <code>(byte)</code> and read it back
+	 * with {@link IMonteCarloSampling#stateIndex(byte)}.
 	 */
-	protected byte getState(double[] pmf) {
-		// Cumulative distribution function
-		double[][] cdf;
-		double numero = Math.random();		
-		cdf = getCumulativeDistributionFunction(pmf);
-		for(byte i = 0; i < cdf.length; i++) {
-			if(i == 0) {				
-				if (numero <= cdf[i][1]) {
-					return i;							
+	protected int getState(double[] pmf) {
+		// Draw from the configurable generator (not Math.random()) so samples can be seeded (#43).
+		double numero = random.nextDouble();
+		// Walk the cumulative distribution without building it (#839). The bounds are summed in
+		// the same order as getCumulativeDistributionFunction(pmf) and compared in the same way
+		// (lower bound excluded, upper bound included, the last state unbounded above), so the
+		// state drawn for a given number is exactly the one the cdf table gave.
+		int last = pmf.length - 1;
+		double lower = 0.0d;
+		for(int i = 0; i < pmf.length; i++) {
+			double upper = pmf[i] + lower;
+			if(i == 0) {
+				if (numero <= upper) {
+					return i;
 				}
-				continue;  				
-			} else if (i == cdf.length - 1) {				
-				if (numero > cdf[i][0]) {
-					return i;	
-				}				
-			} else {				
-				if (numero <= cdf[i][1] && numero > cdf[i][0]) {
-					return i;	
-				}				
-			}			
+			} else if (i == last) {
+				if (numero > lower) {
+					return i;
+				}
+			} else if (numero <= upper && numero > lower) {
+				return i;
+			}
+			lower = upper;
 		}
-		return -1;				
+		return -1;
+	}
+
+	/* PRECOMPUTED SAMPLING CONSTANTS (#839) */
+
+	/** The queue the constants below were computed for; null before the first run. */
+	private List<Node> precomputedQueue = null;
+	/** Size of {@link #precomputedQueue} when the constants were computed. */
+	private int precomputedQueueSize = -1;
+	/** Position in the queue of each node name (the first one, as the linear search found). */
+	private Map<String, Integer> queueIndexByName;
+	/** The queue {@link #queueIndexByName} was built for, and its size then. */
+	private List<Node> indexedQueue = null;
+	private int indexedQueueSize = -1;
+	/** For each position in the queue, the positions in the queue of the node's parents. */
+	private int[][] parentQueueIndexes;
+	/** For each position in the queue, the step in the node's table of one state of each parent. */
+	private int[][] parentStrides;
+	/** For each position in the queue, the step in the node's table of one state of the node itself. */
+	private int[] stateStrides;
+	/** For each position in the queue, the table the strides above were computed from. */
+	private PotentialTable[] precomputedTables;
+	/** For each position in the queue, a pmf buffer reused by every sample. */
+	private double[][] pmfBuffers;
+
+	/**
+	 * Computes, once per run, what every sample needs for every node: the positions of its
+	 * parents in {@link #getSamplingNodeOrderQueue()}, the steps (strides) in its table for its
+	 * own states and for each parent, and a reusable pmf buffer. Before #839 these were found
+	 * again for every node of every sample, by looking each parent up by name in the queue and
+	 * allocating a list and three arrays.
+	 * <p>
+	 * The strides come from the table's own {@link PotentialTable#getLinearCoord(int[])} on unit
+	 * coordinates, so a cell is found exactly as {@link PotentialTable#getValue(int[])} finds it.
+	 * Call it after the queue is built; {@link #getProbabilityMassFunction(int, int[])} calls it
+	 * by itself when the queue changed.
+	 * @throws ClassCastException if a node in the queue is not a {@link ProbabilisticNode}, as the
+	 * per-sample code did before.
+	 */
+	protected void precomputeSamplingConstants() {
+		int size = samplingNodeOrderQueue.size();
+		Map<String, Integer> byName = getQueueIndexByName();
+		parentQueueIndexes = new int[size][];
+		parentStrides = new int[size][];
+		stateStrides = new int[size];
+		precomputedTables = new PotentialTable[size];
+		pmfBuffers = new double[size][];
+		for (int i = 0; i < size; i++) {
+			ProbabilisticNode node = (ProbabilisticNode) samplingNodeOrderQueue.get(i);
+			List<Node> parents = node.getParents();
+			int[] indexes = new int[parents.size()];
+			for (int j = 0; j < indexes.length; j++) {
+				Integer index = byName.get(parents.get(j).getName());
+				if (index == null) {
+					throw new IllegalStateException("Parent \"" + parents.get(j).getName() + "\" of node \""
+							+ node.getName() + "\" is not in the sampling queue.");
+				}
+				indexes[j] = index;
+			}
+			parentQueueIndexes[i] = indexes;
+			pmfBuffers[i] = new double[node.getStatesSize()];
+			computeStrides(i, node);
+		}
+		precomputedQueue = samplingNodeOrderQueue;
+		precomputedQueueSize = size;
+	}
+
+	/**
+	 * Returns the position in {@link #getSamplingNodeOrderQueue()} of each node name, built once
+	 * per queue (#839). The Gibbs and second-order samplers find parents through
+	 * {@link #getIndexInQueue(Node)} for every node of every sample, so they gain from it too.
+	 * It is rebuilt when the queue is replaced or its size changes.
+	 * @return the map, or null if there is no queue yet.
+	 */
+	protected Map<String, Integer> getQueueIndexByName() {
+		if (samplingNodeOrderQueue == null) {
+			return null;
+		}
+		int size = samplingNodeOrderQueue.size();
+		if (indexedQueue != samplingNodeOrderQueue || indexedQueueSize != size) {
+			Map<String, Integer> byName = new HashMap<String, Integer>();
+			for (int i = 0; i < size; i++) {
+				String name = samplingNodeOrderQueue.get(i).getName();
+				// keep the first position, as the linear search in getIndexInQueue did
+				if (!byName.containsKey(name)) {
+					byName.put(name, i);
+				}
+			}
+			queueIndexByName = byName;
+			indexedQueue = samplingNodeOrderQueue;
+			indexedQueueSize = size;
+		}
+		return queueIndexByName;
+	}
+
+	/**
+	 * Computes the strides of the node at a position of the queue from its current table.
+	 * @param queueIndex position of the node in the queue.
+	 * @param node the node at that position.
+	 */
+	private void computeStrides(int queueIndex, ProbabilisticNode node) {
+		PotentialTable pt = node.getProbabilityFunction();
+		int[] unit = new int[pt.getVariablesSize()];
+		// The node is the table's first variable: the old code put its state in coordinate 0.
+		unit[0] = 1;
+		stateStrides[queueIndex] = pt.getLinearCoord(unit);
+		unit[0] = 0;
+		List<Node> parents = node.getParents();
+		int[] strides = new int[parents.size()];
+		for (int j = 0; j < strides.length; j++) {
+			int position = pt.indexOfVariable(parents.get(j));
+			unit[position] = 1;
+			strides[j] = pt.getLinearCoord(unit);
+			unit[position] = 0;
+		}
+		parentStrides[queueIndex] = strides;
+		precomputedTables[queueIndex] = pt;
+	}
+
+	/**
+	 * @return true if the constants from {@link #precomputeSamplingConstants()} were computed for
+	 * the current {@link #getSamplingNodeOrderQueue()} (same list, same size).
+	 */
+	protected boolean isSamplingConstantsCurrent() {
+		return precomputedQueue != null && precomputedQueue == samplingNodeOrderQueue
+				&& precomputedQueueSize == samplingNodeOrderQueue.size();
+	}
+
+	/**
+	 * Returns the linear index, in the table of the node at a position of the queue, of the cell
+	 * for state 0 of that node and the states already sampled for its parents.
+	 * The table is checked against the one the strides were computed from, so a CPT replaced
+	 * between runs (or during one) is still read correctly.
+	 */
+	private int baseCell(int queueIndex, int[] sampledStates) {
+		if (!isSamplingConstantsCurrent()) {
+			precomputeSamplingConstants();
+		}
+		ProbabilisticNode node = (ProbabilisticNode) samplingNodeOrderQueue.get(queueIndex);
+		if (node.getProbabilityFunction() != precomputedTables[queueIndex]) {
+			computeStrides(queueIndex, node);
+		}
+		int[] indexes = parentQueueIndexes[queueIndex];
+		int[] strides = parentStrides[queueIndex];
+		int cell = 0;
+		for (int j = 0; j < indexes.length; j++) {
+			cell += sampledStates[indexes[j]] * strides[j];
+		}
+		return cell;
+	}
+
+	/**
+	 * Fast version of {@link #getProbabilityMassFunction(int[], List, ProbabilisticNode)} for the
+	 * node at a position of the queue, using the constants from
+	 * {@link #precomputeSamplingConstants()}: no name lookups and no allocation. It returns the
+	 * same values, read from the same cells.
+	 * @param queueIndex position of the node in {@link #getSamplingNodeOrderQueue()}.
+	 * @param sampledStates states sampled so far, indexed by position in the queue; the node's
+	 * parents must already be sampled.
+	 * @return the node's pmf given its parents' states. The array is a buffer owned by this
+	 * sampler and is overwritten the next time this is called for the same node: copy it to keep it.
+	 */
+	protected double[] getProbabilityMassFunction(int queueIndex, int[] sampledStates) {
+		int cell = baseCell(queueIndex, sampledStates);
+		PotentialTable pt = precomputedTables[queueIndex];
+		int stride = stateStrides[queueIndex];
+		double[] pmf = pmfBuffers[queueIndex];
+		for (int state = 0; state < pmf.length; state++) {
+			pmf[state] = pt.getValue(cell + state * stride);
+		}
+		return pmf;
+	}
+
+	/**
+	 * The probability of one state of the node at a position of the queue given its parents'
+	 * sampled states: element <code>state</code> of {@link #getProbabilityMassFunction(int, int[])},
+	 * without computing the others (used for evidence nodes in likelihood weighting).
+	 * @param queueIndex position of the node in {@link #getSamplingNodeOrderQueue()}.
+	 * @param sampledStates states sampled so far, indexed by position in the queue.
+	 * @param state the node's state.
+	 * @return P(node = state | parents' sampled states).
+	 */
+	protected double getProbabilityOfState(int queueIndex, int[] sampledStates, int state) {
+		int cell = baseCell(queueIndex, sampledStates);
+		return precomputedTables[queueIndex].getValue(cell + state * stateStrides[queueIndex]);
 	}
 
 	/**
@@ -369,19 +613,24 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one (which is the the state for each possible node - target and evidence).
 	 * FactorForNode[i + 1] = ProductOf(NumberOfStates[i]), for all previous nodes (i).
+	 * @throws IllegalStateException if the number of configurations of the sampled nodes (the
+	 * product of their numbers of states) exceeds Integer.MAX_VALUE, so that the int linear
+	 * coordinate would overflow and different configurations would share it (#69).
 	 */
 	protected void computeFactors() {
 		int size = samplingNodeOrderQueue.size();
-		if (factors == null || factors.length != size) {
-		   factors = new int[size];
+		int[] newFactors = new int[size];
+		int product = 1;
+		for (int i = 0; i < size; i++) {
+			newFactors[i] = product;
+			try {
+				product = Math.multiplyExact(product, samplingNodeOrderQueue.get(i).getStatesSize());
+			} catch (ArithmeticException e) {
+				throw new IllegalStateException("The sampled network has more state configurations than "
+						+ "Integer.MAX_VALUE, so they cannot be indexed by an int linear coordinate.", e);
+			}
 		}
-		
-		factors[0] = 1;
-		Node node;
-		for (int i = 1; i < size; i++) {
-			node = samplingNodeOrderQueue.get(i-1);
-			factors[i] = factors[i-1] * node.getStatesSize();
-		}
+		factors = newFactors;
 	}
 
 	/**
@@ -417,6 +666,7 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 		int i = size - 1;
 		while (linearCoord != 0) {
 			factorI = factors[i];
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			multidimensionalCoord[i--] = (byte)(linearCoord / factorI);
 			linearCoord %= factorI;
 		}

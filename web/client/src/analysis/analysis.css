@@ -1,0 +1,236 @@
+/* the analysis panel (#907): on the right, where the inspector goes */
+.analysis-panel {
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  min-height: 0;
+  background: var(--ub-surface);
+  border-left: 1px solid var(--ub-divider);
+  font-size: 0.875rem;
+}
+
+.analysis-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.25rem 1rem 1rem;
+}
+
+.analysis-body .ub-hint {
+  color: var(--ub-muted);
+  white-space: normal;
+}
+
+.analysis-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.analysis-form label {
+  display: grid;
+  gap: 3px;
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.analysis-result {
+  margin-top: 12px;
+}
+
+.analysis-headline {
+  font-weight: 600;
+}
+
+.analysis-outdated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--ub-warning-fill);
+  color: var(--ub-warning);
+}
+
+.analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-table th,
+.analysis-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ub-divider);
+  text-align: left;
+  vertical-align: top;
+  font-weight: normal;
+}
+
+.analysis-table thead th {
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.analysis-table tr.biggest > th {
+  font-weight: 600;
+}
+
+.analysis-roles td {
+  text-align: center;
+}
+
+.analysis-paths {
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.analysis-change.up {
+  color: var(--ub-evidence);
+}
+
+.analysis-change.down {
+  color: var(--ub-warning);
+}
+
+.analysis-node {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ub-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.analysis-node:hover {
+  text-decoration: underline;
+}
+
+.analysis-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-problems li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.analysis-problems p {
+  margin: 4px 0 0 22px;
+  color: var(--ub-muted);
+}
+
+.analysis-problem-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ub-warning);
+  font-weight: 600;
+}
+
+/* nodes a result is about, on the canvas */
+.belief-node.highlighted {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ub-accent) 45%, transparent), var(--ub-shadow);
+}
+
+/* evidence scenarios (#962) */
+.scenario-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 0;
+  border: none;
+}
+
+.scenario-targets legend {
+  margin-bottom: 4px;
+  color: var(--ub-muted);
+}
+
+.scenario-targets label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* junction tree (#965) */
+.junction-tree {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.junction-tree li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 2px;
+}
+
+.junction-tree button[aria-pressed='true'] {
+  background: var(--ub-selection);
+}
+
+.junction-separator {
+  color: var(--ub-muted);
+  font-size: 0.9em;
+}
+
+.junction-log pre {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
+/* the evaluation tab (#968) */
+.evaluation-options {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.evaluation-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scenario-results {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.evaluation-options input {
+  width: 7em;
+}
+
+.evaluation-cost {
+  width: 5em;
+}
+
+.evaluation-matrix caption,
+.analysis-result table caption {
+  caption-side: top;
+  text-align: start;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+.evaluation-diagonal {
+  font-weight: 600;
+}

@@ -1,0 +1,1124 @@
+// The network canvas (issue #795, phase 2 slice 4 of #764). It draws the store's view of the
+// network with React Flow and turns gestures into ops sent through NetworkStore.edit, so they
+// show at once and roll back if the service refuses them. Clicking a state enters evidence (#798).
+
+import '@xyflow/react/style.css';
+import './canvas.css';
+
+import {
+  Background,
+  BackgroundVariant,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge as FlowEdge,
+  type EdgeChangeset,
+  type NodeChangeset,
+  type OnDelete,
+  type OnNodeDrag,
+} from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+
+import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
+import { rememberNetwork } from '../home/recent';
+import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
+import { layoutNetwork, type Layouter } from '../layout/runLayout';
+import type { Messages } from '../i18n';
+import { EvidencePanel } from '../evidence/EvidencePanel';
+import { capped, evidenceFileText, parseEvidenceFile } from '../evidence/evidenceFile';
+import { MAX_FILE_BYTES, MAX_PROBLEMS } from '../analysis/scenarios';
+import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
+import { ConditionalLikelihoodDialog } from '../evidence/ConditionalLikelihoodDialog';
+import { isSoft } from '../evidence/softEvidence';
+import { NodePanel } from '../panel/NodePanel';
+import '../shell/shell.css';
+
+import { Icon } from '../shell/Icon';
+import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
+import { Tip } from '../shell/Tip';
+import { ServiceVersions } from '../shell/Versions';
+import type { NetworkStore } from '../protocol/store';
+import { BeliefNode, HighlightContext, NodeViewContext, type NodeView } from './BeliefNode';
+import { AnalysisPanel, type AnalysisFocus, type AnalysisTab } from '../analysis/AnalysisPanel';
+import { CommandPalette } from '../palette/CommandPalette';
+import { ShortcutsDialog } from '../palette/ShortcutsDialog';
+import { keys, type Command } from '../palette/commands';
+import { EvidenceContext, type EvidenceHandler } from './evidence';
+import { ALIGNMENTS, DISTRIBUTIONS, arrange, minimumFor, type Arrangement } from './align';
+import { NO_SPREAD, cappedSpread, cardSize, fromView, spreadFor, type Spread } from './spread';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import {
+  asOne,
+  clearAllOp,
+  deleteOps,
+  evidenceOp,
+  freeName,
+  moveOps,
+  toFlowEdges,
+  toFlowNodes,
+  wouldCycle,
+  type BeliefFlowNode,
+  type CanvasOp,
+} from './graph';
+import { useNetwork } from './useNetwork';
+import { useExpectedUtilities } from './useExpectedUtilities';
+import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
+import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
+import { inLightTheme, networkHtml, printHtml, tableHtml } from '../print/print';
+
+const nodeTypes = { belief: BeliefNode };
+const deleteKeys = ['Backspace', 'Delete'];
+/**
+ * The core keeps a node's x and y as its centre (as the desktop draws it), so React Flow places
+ * nodes by their centre too: a drop's position and a double-click point are centres.
+ */
+export const nodeOrigin: [number, number] = [0.5, 0.5];
+
+/** The rail's tools: select, or place a node of one type (#908). */
+type Tool = 'select' | NodeType;
+type NodeType = 'chance' | 'decision' | 'utility';
+const PLACING: readonly NodeType[] = ['chance', 'decision', 'utility'];
+
+const VIEW_KEY = 'unbbayes.nodeView';
+
+function loadView(): NodeView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'compact' ? 'compact' : 'beliefs';
+  } catch {
+    return 'beliefs';
+  }
+}
+
+function saveView(view: NodeView) {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // storage blocked: the view still changes, it is just not kept
+  }
+}
+
+export interface CanvasProps {
+  store: NetworkStore;
+  messages: Messages;
+  /** Zoom to fit the network when it first shows (default true; tests turn it off for a 1:1 view). */
+  fitView?: boolean;
+  /** For tests: how the Auto layout button computes positions (default: ELK in a worker). */
+  layouter?: Layouter;
+  /** For tests: how New network and Open a file reach the service and the next page (#1256). */
+  start?: Partial<StartDeps>;
+}
+
+export function Canvas(props: CanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <Flow {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
+
+/** The evidence panel is open unless it was closed (kept per browser). */
+function loadLeftPanel(): boolean {
+  try {
+    return localStorage.getItem(LEFT_PANEL_KEY) !== 'closed';
+  } catch {
+    return true;
+  }
+}
+
+function saveLeftPanel(open: boolean) {
+  try {
+    localStorage.setItem(LEFT_PANEL_KEY, open ? 'open' : 'closed');
+  } catch {
+    // private mode: the choice lasts until the page closes
+  }
+}
+
+function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
+  const { doc, beliefs, stale, status, deleted, rejection, history } = useNetwork(store);
+  const expected = useExpectedUtilities(store, doc, status !== 'closed');
+  const flow = useReactFlow();
+  const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
+  const [edges, setEdges] = useState<FlowEdge[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  // New network and Open a file… (#1256): the way back to the start of things from inside a network
+  const filePicker = useRef<HTMLInputElement>(null);
+  // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
+  const [renaming, setRenaming] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, ...start }), [start]);
+  const newNetwork = useCallback(() => {
+    void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
+  }, [messages, startDeps]);
+  const openFileAsNew = useCallback(
+    (file: File) => {
+      void startFromFile(file, messages, startDeps).then((problem) => problem && setNotice(problem));
+    },
+    [messages, startDeps],
+  );
+  /** A node just renamed from the panel: select it under its new name once it shows. */
+  const renamed = useRef<string | null>(null);
+  /** Nodes just pasted (#909): select them once they show. */
+  const pastedNames = useRef<string[] | null>(null);
+  /** How many times the clipboard was pasted since the last copy, to place each paste further. */
+  const pastes = useRef(0);
+  /** The rail's tool: with a node type, the next click on the empty canvas places such a node. */
+  const [tool, setTool] = useState<Tool>('select');
+  const [view, setView] = useState<NodeView>(loadView);
+  const [leftPanel, setLeftPanel] = useState<boolean>(loadLeftPanel);
+  const toggleLeftPanel = useCallback(() => {
+    setLeftPanel((open) => {
+      saveLeftPanel(!open);
+      return !open;
+    });
+  }, []);
+  const chooseView = useCallback((next: NodeView) => {
+    setView(next);
+    saveView(next);
+  }, []);
+  /**
+   * How the file's positions are scaled so the cards of this view do not overlap (#1257): undefined
+   * until the first document arrives, null when no scaling is needed. A view change, not an edit.
+   */
+  const [spread, setSpread] = useState<Spread | null | undefined>(undefined);
+
+  // the store is the source of truth; local state only adds selection and drags in progress
+  // this browser's own networks, for the start page: a public server lists only its gallery (#1332)
+  const openedId = doc?.networkId;
+  const openedName = doc?.name ?? null;
+  useEffect(() => {
+    if (openedId) {
+      rememberNetwork(openedId, openedName);
+    }
+  }, [openedId, openedName]);
+
+  useEffect(() => {
+    if (doc && spread === undefined) {
+      return; // wait for the spread of the first document, so the cards never show stacked (#1257)
+    }
+    if (doc) {
+      // nodes to select once they show: pasted ones (#909), or one just renamed. Read here, not
+      // in the updater, which StrictMode runs twice.
+      const has = (name: string) => doc.nodes.some((n) => n.name === name);
+      let select: string[] | null = null;
+      let only = false;
+      if (pastedNames.current && pastedNames.current.every(has)) {
+        select = pastedNames.current;
+        only = true;
+        pastedNames.current = null;
+      } else if (renamed.current && has(renamed.current)) {
+        select = [renamed.current];
+        renamed.current = null;
+      }
+      setNodes((previous) => {
+        const next = toFlowNodes(doc, beliefs, stale, previous, expected.utilities, spread);
+        if (select === null) {
+          return next;
+        }
+        // a paste selects just the copies; a rename keeps the selection and adds the new name
+        return next.map((n) => (select.includes(n.id) ? { ...n, selected: true } : only && n.selected ? { ...n, selected: false } : n));
+      });
+      setEdges((previous) => toFlowEdges(doc, previous));
+    }
+  }, [doc, beliefs, stale, expected.utilities, spread]);
+
+  useEffect(() => {
+    if (rejection) {
+      setNotice(messages.rejected(rejection.action, rejection.error.message));
+    }
+  }, [rejection, messages]);
+
+  const send = useCallback(
+    (op: CanvasOp | null) => {
+      if (op) {
+        setNotice(null);
+        void store.edit(op.action, op.args);
+      }
+    },
+    [store],
+  );
+
+  const onNodesChange = useCallback((changes: NodeChangeset<BeliefFlowNode>) => setNodes((n) => changes.applyTo(n)), []);
+  const onEdgesChange = useCallback((changes: EdgeChangeset<FlowEdge>) => setEdges((e) => changes.applyTo(e)), []);
+
+  const isValidConnection = useCallback(
+    (c: FlowEdge | Connection) => !!doc && !!c.source && !!c.target && !wouldCycle(doc, c.source, c.target),
+    [doc],
+  );
+
+  const onConnect = useCallback(
+    (c: Connection) => {
+      if (!doc || !c.source || !c.target) {
+        return;
+      }
+      if (doc.nodes.find((n) => n.name === c.source)?.type === 'utility') {
+        setNotice(messages.utilityNoChildren(c.source));
+        return;
+      }
+      if (wouldCycle(doc, c.source, c.target)) {
+        setNotice(messages.cycle(c.source, c.target));
+        return;
+      }
+      if (!doc.edges.some((e) => e.from === c.source && e.to === c.target)) {
+        send({ action: 'add_edge', args: { from: c.source, to: c.target } });
+      }
+    },
+    [doc, messages, send],
+  );
+
+  const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
+    ({ nodes: gone, edges: cut }) => {
+      const ops = deleteOps(
+        gone.map((n) => n.id),
+        cut.map((e) => ({ from: e.source, to: e.target })),
+      );
+      send(asOne(ops, messages.deleteStep));
+    },
+    [messages, send],
+  );
+
+  const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
+    (_event, _node, dropped) => {
+      if (doc) {
+        // the canvas shows the spread positions: the file keeps the unspread ones (#1257)
+        const inFile = dropped.map((d) => ({ id: d.id, position: spread ? fromView(spread, d.position) : d.position }));
+        send(asOne(moveOps(doc, inFile), messages.moveStep));
+      }
+    },
+    [doc, messages, send, spread],
+  );
+
+  const addNodeAt = useCallback(
+    (clientX: number, clientY: number, type: NodeType = 'chance') => {
+      if (!doc) {
+        return;
+      }
+      const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
+      const position = spread ? fromView(spread, at) : { x: Math.round(at.x), y: Math.round(at.y) };
+      // a decision's options start as the chance node's states; a utility node has none (#908)
+      const args =
+        type === 'utility'
+          ? { name: freeName(doc, messages.newUtilityBase), type, ...position }
+          : type === 'decision'
+            ? { name: freeName(doc, messages.newDecisionBase), type, states: messages.newNodeStates, ...position }
+            : { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, ...position };
+      send({ action: 'add_node', args });
+    },
+    [doc, flow, messages, send, spread],
+  );
+
+  const onDoubleClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      // only on empty canvas: not on a node, an arc, a handle or the controls
+      const target = event.target as Element;
+      if (!doc || !target.closest?.('.react-flow') || target.closest('.react-flow__node, .react-flow__edge, .react-flow__handle, .react-flow__panel')) {
+        return;
+      }
+      addNodeAt(event.clientX, event.clientY);
+    },
+    [doc, addNodeAt],
+  );
+
+  const onPaneClick = useCallback(
+    (event: MouseEvent) => {
+      if (tool !== 'select') {
+        if (status !== 'closed') {
+          addNodeAt(event.clientX, event.clientY, tool);
+        }
+        setTool('select');
+      }
+    },
+    [tool, status, addNodeAt],
+  );
+
+  // the chance tool needs a network and a connection, as its rail button does
+  const canPlace = !!doc && status !== 'closed';
+
+  const canEdit = status !== 'closed';
+  const undo = useCallback(
+    (again: boolean) => {
+      if (!canEdit) {
+        return;
+      }
+      setNotice(null);
+      const problem = again ? store.redo() : store.undo();
+      if (problem?.kind === 'changed') {
+        setNotice(messages.undoChanged(problem.node));
+      }
+    },
+    [store, messages, canEdit],
+  );
+
+  // an edit that can't be taken back emptied the undo stack: say so once
+  const resets = useRef(history.resets);
+  useEffect(() => {
+    if (history.resets !== resets.current) {
+      resets.current = history.resets;
+      setNotice(messages.undoReset);
+    }
+  }, [history.resets, messages]);
+
+  const [layingOut, setLayingOut] = useState(false);
+  /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
+  const autoLayout = useCallback(async () => {
+    if (!doc || layingOut) {
+      return;
+    }
+    setLayingOut(true);
+    try {
+      const measured = new Map(flow.getNodes().map((n) => [n.id, n.measured]));
+      const op = await layoutNetwork(
+        doc.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y, width: measured.get(n.name)?.width ?? cardSize(n, view).width, height: measured.get(n.name)?.height ?? cardSize(n, view).height })),
+        doc.edges,
+        layouter,
+      );
+      if (op) {
+        send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
+        setSpread(null); // the layout's positions are made for the cards: no scaling on top (#1257)
+        requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
+      }
+    } catch (error) {
+      setNotice(messages.layoutFailed(error instanceof Error ? error.message : String(error)));
+    } finally {
+      setLayingOut(false);
+    }
+  }, [doc, flow, layingOut, layouter, messages, send, view]);
+
+  // The spread (#1257): when the first document arrives, and when the view changes (cards grow from
+  // compact to beliefs), scale the file's positions about their centre until the cards clear each
+  // other. If even the capped factor leaves overlaps, lay the network out (once per change) when
+  // editing is allowed, else show the capped spread. Then fit the network on screen.
+  const latestDoc = useRef(doc);
+  latestDoc.current = doc;
+  const spreadView = useRef<NodeView | null>(null);
+  const [fellBack, setFellBack] = useState(false);
+  useEffect(() => {
+    const current = latestDoc.current;
+    if (!current || spreadView.current === view) {
+      return;
+    }
+    const first = spreadView.current === null;
+    spreadView.current = view;
+    let next = spreadFor(current.nodes, view);
+    if (next === null) {
+      if (status !== 'closed' && !fellBack) {
+        setFellBack(true);
+        void autoLayout();
+        next = NO_SPREAD; // the layout moves the nodes themselves
+      } else {
+        next = cappedSpread(current.nodes);
+      }
+    }
+    setSpread(next === NO_SPREAD || next.factor === 1 ? null : next);
+    if (!first) {
+      requestAnimationFrame(() => void flow.fitView({ padding: 0.15, duration: 200 }));
+    }
+  }, [doc, view, status, fellBack, autoLayout, flow]);
+
+  const clearEvidence = useCallback(() => {
+    if (doc && status !== 'closed') {
+      send(clearAllOp(doc));
+    }
+  }, [doc, status, send]);
+  /** Ctrl+L: the evidence panel's filter, opening the panel if needed (#905). */
+  const filterNodes = useCallback(() => {
+    setLeftPanel(true);
+    saveLeftPanel(true);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
+  }, []);
+
+  // ⌘P prints the network (#958); set once printNetwork exists, further down
+  const printRef = useRef<() => void>(() => {});
+
+  // V, N, D and U pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
+  // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const key = event.key.toLowerCase();
+      const mod = (event.metaKey || event.ctrlKey) && !event.altKey;
+      // ⌘K opens the palette from anywhere, even a field
+      if (mod && key === 'k') {
+        event.preventDefault();
+        setPalette(true);
+        return;
+      }
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
+      // the desktop's shortcuts (#905): find, filter, clear evidence, select all
+      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a' || key === 'p')) {
+        event.preventDefault();
+        if (key === 'p') {
+          printRef.current();
+        } else if (key === 'f') {
+          setPalette(true);
+        } else if (key === 'l') {
+          filterNodes();
+        } else if (key === 'r') {
+          clearEvidence();
+        } else {
+          setNodes((ns) => ns.map((n) => (n.selected ? n : { ...n, selected: true })));
+        }
+        return;
+      }
+      if (event.key === 'F2' && !mod && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        if (status !== 'closed') {
+          setRenaming(true);
+        }
+        return;
+      }
+      if (event.key === '?' && !mod) {
+        event.preventDefault();
+        setShortcuts(true);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && (key === 'z' || (key === 'y' && event.ctrlKey))) {
+        event.preventDefault();
+        undo(key === 'y' || event.shiftKey);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (key === 'v' || key === 'escape') {
+        setTool('select');
+      } else if (key === 'n' && canPlace) {
+        setTool('chance');
+      } else if (key === 'd' && canPlace) {
+        setTool('decision');
+      } else if (key === 'u' && canPlace) {
+        setTool('utility');
+      } else if (key === 'l' && canPlace) {
+        void autoLayout();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status]);
+
+  const selected = nodes.filter((n) => n.selected);
+  /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
+  const loadEvidence = useCallback(
+    async (file: File) => {
+      if (!doc) {
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        setNotice(messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000));
+        return;
+      }
+      const parsed = parseEvidenceFile(await file.text(), doc);
+      const count = Object.keys(parsed.evidence).length;
+      if (count > 0) {
+        send({ action: 'set_evidence', args: { evidence: parsed.evidence } });
+      }
+      const { shown, more } = capped([...parsed.unknownNodes, ...parsed.unknownStates], MAX_PROBLEMS);
+      setNotice(messages.evidenceLoaded(count, shown, more));
+    },
+    [doc, messages, send],
+  );
+  /** Saves the observed states as an evidence file the desktop can load (#962). */
+  const saveEvidence = useCallback(() => {
+    if (!doc) {
+      return;
+    }
+    const { text, skipped } = evidenceFileText(doc);
+    download(new Blob([text], { type: 'text/plain' }), `${doc.name ?? 'network'}-evidence.txt`);
+    if (skipped.length > 0) {
+      setNotice(messages.evidenceSaved(skipped));
+    }
+  }, [doc, messages]);
+  /** Aligns or distributes the selected nodes as one step (#964). */
+  const arrangeSelection = useCallback(
+    (arrangement: Arrangement) => {
+      if (!doc) {
+        return;
+      }
+      const boxes = flow
+        .getNodes()
+        .filter((n) => n.selected)
+        .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0 }));
+      // the boxes are on the canvas, spread; the moves are in the file's positions (#1257)
+      const moves = arrange(boxes, arrangement).map((m) => ({ id: m.id, position: spread ? fromView(spread, m.position) : m.position }));
+      send(asOne(moveOps(doc, moves), messages.arrangeStep));
+    },
+    [doc, flow, messages, send, spread],
+  );
+  const arrangeLabels = useMemo<Record<Arrangement, string>>(() => ({
+    left: messages.alignLeft,
+    center: messages.alignCenter,
+    right: messages.alignRight,
+    top: messages.alignTop,
+    middle: messages.alignMiddle,
+    bottom: messages.alignBottom,
+    distributeHorizontally: messages.distributeHorizontally,
+    distributeVertically: messages.distributeVertically,
+  }), [messages]);
+  const onRenamed = useCallback((name: string) => {
+    renamed.current = name;
+  }, []);
+
+  const onState = useCallback(
+    (node: string, state: string, ruleOut = false) => {
+      if (doc) {
+        send(evidenceOp(doc, node, state, ruleOut));
+      }
+    },
+    [doc, send],
+  );
+
+  /** The node whose soft evidence dialog is open (#906). */
+  const [softNode, setSoftNode] = useState<string | null>(null);
+  const softTarget = softNode ? doc?.nodes.find((n) => n.name === softNode) : undefined;
+  const [conditionalNode, setConditionalNode] = useState<string | null>(null);
+  const conditionalTarget = conditionalNode ? doc?.nodes.find((n) => n.name === conditionalNode) : undefined;
+
+  /** The analysis panel (#907) and the nodes its result is about. */
+  const [analysis, setAnalysis] = useState(false);
+  const [analysisFocus, setAnalysisFocus] = useState<AnalysisFocus | undefined>(undefined);
+  const openAnalysis = useCallback((tab: AnalysisTab, node?: string) => {
+    setAnalysis(true);
+    setAnalysisFocus((f) => ({ tab, node, seq: (f?.seq ?? 0) + 1 }));
+  }, []);
+  /** The command palette and the shortcuts dialog (#905). */
+  const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
+  const onHighlight = useCallback((names: string[]) => {
+    setHighlight((current) => (names.length === 0 && current.size === 0 ? current : new Set(names)));
+  }, []);
+
+  const evidence: EvidenceHandler = useMemo(
+    () => ({ onState, onSoft: setSoftNode, enabled: status !== 'closed', messages }),
+    [onState, status, messages],
+  );
+
+  const clearAll = doc ? clearAllOp(doc) : null;
+
+  /** Selects a node and brings it to the middle of the view (the Nodes outline, #900). */
+  const findNode = useCallback(
+    (name: string) => {
+      setNodes((ns) => ns.map((n) => (n.selected === (n.id === name) ? n : { ...n, selected: n.id === name })));
+      const node = flow.getNode(name);
+      if (node) {
+        void flow.setCenter(node.position.x, node.position.y, { zoom: Math.max(flow.getZoom(), 0.8), duration: 200 });
+      }
+    },
+    [flow],
+  );
+  // what the beliefs say about the evidence, only when they are for the network shown
+  const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
+  const pEvidence =
+    !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
+      ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
+        Object.values(doc.evidence).some((f) => isSoft(f))
+        ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
+        : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
+      : null;
+
+  // copy, cut and paste of the selected nodes with the arcs between them (#909), through the
+  // system clipboard; not while typing in a field or a dialog, which keep their own
+  const selectedNames = useMemo(() => nodes.filter((n) => n.selected).map((n) => n.id), [nodes]);
+  const copySelection = useCallback(
+    (data: DataTransfer | null, cut: boolean) => {
+      const clip = doc ? copyNodes(doc, selectedNames) : null;
+      if (!clip || !data) {
+        return false;
+      }
+      data.setData('text/plain', JSON.stringify(clip));
+      pastes.current = 0;
+      if (cut && status !== 'closed') {
+        send(asOne(deleteOps(clip.nodes.map((n) => n.name), []), messages.cutStep));
+      }
+      return true;
+    },
+    [doc, selectedNames, status, send, messages],
+  );
+  const pasteClip = useCallback(
+    (text: string | null | undefined) => {
+      if (doc && isOversizedClip(text)) {
+        setNotice(messages.pasteTooLarge);
+        return true;
+      }
+      const clip = parseClip(text);
+      if (!doc || !clip || status === 'closed') {
+        return false;
+      }
+      const pasted = pasteOps(doc, clip, { x: 40 * (pastes.current + 1), y: 40 * (pastes.current + 1) }, messages.pasteStep);
+      // the server would close the socket on it, and the store would resend it on every reconnect
+      if (pasted && opChars(pasted.op) > MAX_OP_CHARS) {
+        setNotice(messages.pasteTooLarge);
+        return true;
+      }
+      pastes.current += 1;
+      if (pasted) {
+        pastedNames.current = pasted.names;
+        send(pasted.op);
+      }
+      return true;
+    },
+    [doc, status, send, messages],
+  );
+  useEffect(() => {
+    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+    // text selected on the page (in a panel, the status bar) is copied as text, not as nodes
+    const selectingText = () => {
+      const selection = window.getSelection();
+      return !!selection && !selection.isCollapsed && selection.toString().length > 0;
+    };
+    const onCopy = (event: ClipboardEvent) => {
+      if (!inField(event) && !selectingText() && copySelection(event.clipboardData, event.type === 'cut')) {
+        event.preventDefault();
+      }
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (!inField(event) && pasteClip(event.clipboardData?.getData('text/plain'))) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCopy);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCopy);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [copySelection, pasteClip]);
+
+  /** Saves the canvas as SVG or PNG (#909). */
+  const exportImage = useCallback(
+    async (format: ImageFormat) => {
+      const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
+      const shown = flow.getNodes();
+      if (!doc || !viewport || shown.length === 0) {
+        return;
+      }
+      try {
+        download(await renderImage(viewport, flow.getNodesBounds(shown), format), imageFileName(doc.name ?? '', format));
+      } catch (error) {
+        setNotice(messages.imageFailed(error instanceof Error ? error.message : String(error)));
+      }
+    },
+    [doc, flow, messages],
+  );
+
+  /** Prints the whole network, fitted to the page, in the light theme (#958). */
+  const printNetwork = useCallback(async () => {
+    const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
+    const shown = flow.getNodes();
+    if (!doc || !viewport || shown.length === 0) {
+      return;
+    }
+    try {
+      const bounds = flow.getNodesBounds(shown);
+      const image = await inLightTheme(() => renderImage(viewport, bounds, 'svg', true));
+      const url = URL.createObjectURL(image);
+      await printHtml(networkHtml(doc.name ?? '', url), bounds.width > bounds.height, () => URL.revokeObjectURL(url));
+    } catch (error) {
+      setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
+    }
+  }, [doc, flow, messages]);
+
+  useEffect(() => {
+    printRef.current = () => void printNetwork();
+  }, [printNetwork]);
+
+  /** Prints a chance node's table in the desktop's orientation (#958). */
+  const printTable = useCallback(
+    (name: string) => {
+      const node = doc?.nodes.find((n) => n.name === name);
+      const html = node && tableHtml(node, { probability: messages.probabilityHeading });
+      if (html) {
+        void printHtml(html, (node.table?.rows.length ?? 0) > 8);
+      }
+    },
+    [doc, messages],
+  );
+
+  // what the command palette offers (#905): the editor's commands, then each node's
+  const commands = useMemo<Command[]>(() => {
+    if (!doc) {
+      return [];
+    }
+    const editing = status !== 'closed';
+    const list: Command[] = [];
+    const add = (id: string, label: string, run: () => void, shortcut?: string, when = true) => {
+      if (when) {
+        list.push({ id, label, node: null, shortcut, run });
+      }
+    };
+    add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', editing);
+    add('new-network', messages.newNetwork, newNetwork);
+    add('open-file', messages.openFile, () => filePicker.current?.click());
+    add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
+    for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
+      add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
+    }
+    add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
+    add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
+    add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
+    add('impact', messages.impactTab, () => openAnalysis('impact'));
+    add('separation', messages.separationTab, () => openAnalysis('separation'));
+    add('check', messages.checkRun, () => openAnalysis('check'));
+    add('evaluation', messages.evaluationTab, () => openAnalysis('evaluation'), undefined, doc.nodes.some((n) => n.type === 'chance'));
+    add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
+    add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
+    add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
+    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
+    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
+    add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
+    add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
+    add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
+    for (const n of doc.nodes) {
+      const description = n.description && n.description !== n.name ? n.description : undefined;
+      const node = (id: string, label: string, run: () => void, when = true) => {
+        if (when) {
+          list.push({ id: `${id}:${n.name}`, label, node: n.name, description, run });
+        }
+      };
+      const evidenceNode = n.type === 'chance' || n.type === 'decision';
+      node('goto', messages.cmdGoTo, () => findNode(n.name));
+      node('edit', messages.cmdEditTable, () => {
+        setAnalysis(false);
+        findNode(n.name);
+      });
+      node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
+      node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
+      node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
+      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
+      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
+      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
+    }
+    return list;
+  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
+
+  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+
+  const connected = status === 'ready';
+  return (
+    <div
+      className={`editor${tool !== 'select' ? ' placing' : ''}${dropping ? ' dropping' : ''}`}
+      data-drop-label={messages.dropToOpen}
+      onDragOver={(event) => {
+        // only a file: dragging a node or text keeps its own behaviour
+        if (hasFiles(event.dataTransfer?.types)) {
+          event.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) {
+          setDropping(false);
+        }
+      }}
+      onDrop={(event) => {
+        setDropping(false);
+        const file = event.dataTransfer?.files?.[0];
+        if (file) {
+          event.preventDefault();
+          openFileAsNew(file);
+        }
+      }}
+    >
+      <input
+        ref={filePicker}
+        type="file"
+        hidden
+        accept={IMPORT_EXTENSIONS.join(',')}
+        aria-label={messages.openFile}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // so that choosing the same file again fires a change
+          event.target.value = '';
+          if (file) {
+            openFileAsNew(file);
+          }
+        }}
+      />
+      <TopBar
+        messages={messages}
+        homeHref={homeUrl()}
+        renaming={renaming}
+        onRenaming={setRenaming}
+        onRename={doc && status !== 'closed' ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
+        fileItems={[
+          { label: messages.newNetwork, onSelect: newNetwork },
+          { label: messages.openFile, onSelect: () => filePicker.current?.click() },
+        ]}
+        onShortcuts={() => setShortcuts(true)}
+        title={doc?.name ?? messages.title}
+        exportHint={messages.exportHint}
+        exports={
+          doc
+            ? [
+                { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
+                { label: messages.exportNetGz, href: exportUrl(doc.networkId, 'net.gz') },
+                { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
+                { label: messages.exportDne, href: exportUrl(doc.networkId, 'dne') },
+                { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
+                { label: messages.exportPng, onSelect: () => void exportImage('png') },
+                { label: messages.printNetwork, onSelect: () => void printNetwork() },
+              ]
+            : undefined
+        }
+        actions={
+          <>
+            <Tip label={messages.paletteLabel} shortcut="Mod+K">
+              <button type="button" className="ub-button palette-open" disabled={!doc} onClick={() => setPalette(true)}>
+                <Icon name="search" />
+                {messages.paletteOpen}
+                <kbd>{keys('Mod+K')}</kbd>
+              </button>
+            </Tip>
+            <Tip label={messages.undo} shortcut="Mod+Z">
+              <button
+                type="button"
+                className="ub-icon-button"
+                aria-label={messages.undo}
+                disabled={!canEdit || !history.undoReady}
+                onClick={() => undo(false)}
+              >
+                <Icon name="undo-2" />
+              </button>
+            </Tip>
+            <Tip label={messages.redo} shortcut="Mod+Shift+Z">
+              <button
+                type="button"
+                className="ub-icon-button ub-flip"
+                aria-label={messages.redo}
+                disabled={!canEdit || !history.redoReady}
+                onClick={() => undo(true)}
+              >
+                <Icon name="undo-2" />
+              </button>
+            </Tip>
+            <Menu.Root>
+              <Tip label={messages.arrangeHint}>
+                <Menu.Trigger className="ub-button" disabled={!canEdit || selected.length < 2}>
+                  <Icon name="align-start-vertical" />
+                  {messages.arrangeMenu}
+                  <span className="ub-caret" aria-hidden="true" />
+                </Menu.Trigger>
+              </Tip>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+                  {ALIGNMENTS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="ub-menu-separator" />
+                  {DISTRIBUTIONS.map((a) => (
+                    <Menu.Item key={a} className="ub-menu-item" disabled={selected.length < minimumFor(a)} onSelect={() => arrangeSelection(a)}>
+                      {arrangeLabels[a]}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
+            <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
+              <Icon name="bn-reset-evidence" />
+              {messages.clearEvidence}
+            </button>
+          </>
+        }
+      />
+      <ToolRail
+        messages={messages}
+        groups={[
+          [
+            { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
+            ...PLACING.map((type) => ({
+              id: type,
+              icon: type === 'chance' ? 'bn-node-probabilistic' : `bn-node-${type}`,
+              label: type === 'chance' ? messages.toolChance : type === 'decision' ? messages.toolDecision : messages.toolUtility,
+              active: tool === type,
+              disabled: !canPlace,
+              onClick: () => setTool(tool === type ? 'select' : type),
+            })),
+          ],
+          [
+            {
+              id: 'left-panel',
+              icon: 'columns-2',
+              label: leftPanel ? messages.hideLeftPanel : messages.showLeftPanel,
+              active: leftPanel,
+              onClick: toggleLeftPanel,
+            },
+            {
+              id: 'analysis',
+              icon: 'scan-eye',
+              label: analysis ? messages.hideAnalysis : messages.showAnalysis,
+              active: analysis,
+              disabled: !doc,
+              onClick: () => setAnalysis((a) => !a),
+            },
+            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
+          ],
+          [
+            { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
+            { id: 'zoom-out', icon: 'minus', label: messages.zoomOut, onClick: () => void flow.zoomOut() },
+            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => void flow.fitView({ padding: 0.15 }) },
+          ],
+        ]}
+      />
+      <div className="editor-body">
+        {leftPanel && doc && (
+          <EvidencePanel
+            nodes={nodes}
+            hierarchy={doc.hierarchy}
+            evidence={evidence}
+            messages={messages}
+            pEvidence={pEvidence}
+            onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
+            onLoadEvidence={status !== 'closed' ? (file) => void loadEvidence(file) : null}
+            onSaveEvidence={Object.keys(doc.evidence).length > 0 ? saveEvidence : null}
+            onFind={findNode}
+            onClose={toggleLeftPanel}
+          />
+        )}
+        <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+          <HighlightContext value={highlight}>
+          <NodeViewContext value={view}>
+          <EvidenceContext value={evidence}>
+            <ReactFlow<BeliefFlowNode, FlowEdge>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              onDelete={onDelete}
+              onNodeDragStop={onNodeDragStop}
+              onPaneClick={onPaneClick}
+              deleteKeyCode={deleteKeys}
+              nodeOrigin={nodeOrigin}
+              zoomOnDoubleClick={false}
+              nodesConnectable={status !== 'closed'}
+              fitView={fitView}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+              <MiniMap
+                ariaLabel={messages.minimapLabel}
+                pannable
+                zoomable
+                nodeBorderRadius={3}
+                style={{ width: 150, height: 96 }}
+                nodeColor={(n) => ((n as BeliefFlowNode).data.finding !== null ? 'var(--ub-evidence)' : 'var(--ub-node-border)')}
+              />
+            </ReactFlow>
+          </EvidenceContext>
+          </NodeViewContext>
+          </HighlightContext>
+          <div className="ub-view-switch" role="group" aria-label={messages.viewLabel}>
+            <button type="button" aria-pressed={view === 'beliefs'} onClick={() => chooseView('beliefs')}>
+              {messages.viewBeliefs}
+            </button>
+            <button type="button" aria-pressed={view === 'compact'} onClick={() => chooseView('compact')}>
+              {messages.viewCompact}
+            </button>
+          </div>
+          {deleted && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.networkDeleted}</span>
+              {ownerToken(store.networkId) && (
+                // this browser made it: it can bring it back while the server keeps it (#1283)
+                <button
+                  type="button"
+                  onClick={() =>
+                    void restoreNetwork(store.networkId).then(
+                      () => window.location.reload(),
+                      () => setNotice(messages.restoreFailed),
+                    )
+                  }
+                >
+                  {messages.restoreNetwork}
+                </button>
+              )}
+              <a href={homeUrl()}>{messages.deletedBackToStart}</a>
+            </div>
+          )}
+          {(notice ?? (deleted ? null : beliefsError)) && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{notice ?? beliefsError}</span>
+              {notice && (
+                <Tip label={messages.dismiss}>
+                  <button type="button" className="ub-icon-button" aria-label={messages.dismiss} onClick={() => setNotice(null)}>
+                    <Icon name="minus" />
+                  </button>
+                </Tip>
+              )}
+            </div>
+          )}
+        </div>
+        {analysis && doc ? (
+          <AnalysisPanel
+            store={store}
+            doc={doc}
+            messages={messages}
+            enabled={status !== 'closed'}
+            onFind={findNode}
+            onHighlight={onHighlight}
+            onClose={() => setAnalysis(false)}
+            focus={analysisFocus}
+          />
+        ) : (
+          selected.length === 1 && (
+            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} onConditional={status !== 'closed' ? setConditionalNode : undefined} />
+          )
+        )}
+        {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
+        {shortcuts && <ShortcutsDialog messages={messages} onClose={() => setShortcuts(false)} />}
+        {softTarget && doc && status !== 'closed' && (
+          <SoftEvidenceDialog
+            key={softTarget.name}
+            node={softTarget.name}
+            states={softTarget.states}
+            finding={doc.evidence[softTarget.name] ?? null}
+            messages={messages}
+            onSend={send}
+            onClose={() => setSoftNode(null)}
+          />
+        )}
+        {conditionalTarget && doc && status !== 'closed' && (
+          <ConditionalLikelihoodDialog
+            key={conditionalTarget.name}
+            doc={doc}
+            node={conditionalTarget}
+            messages={messages}
+            onSend={send}
+            onClose={() => setConditionalNode(null)}
+          />
+        )}
+      </div>
+      <StatusBar
+        connection={statusText}
+        connected={connected}
+        items={[
+          doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
+          pEvidence,
+          // the beliefs' notice already says why the network doesn't compile
+          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
+          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+        ]}
+        trailing={
+          <>
+            <ServiceVersions messages={messages} />
+            <span className="ub-hint">{messages.canvasHint}</span>
+          </>
+        }
+      />
+    </div>
+  );
+}

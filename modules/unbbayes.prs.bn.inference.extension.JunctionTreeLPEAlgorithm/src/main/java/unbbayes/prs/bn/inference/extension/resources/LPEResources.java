@@ -1,0 +1,31 @@
+package unbbayes.prs.bn.inference.extension.resources;
+
+import java.util.ListResourceBundle;
+
+/**
+ * User-visible texts of the least/most probable explanation plug-in, English (issue #534).
+ * The plug-in owns its texts, as the other plug-ins do (for example {@code MCResources} of the sampling plug-in),
+ * so it works with any core version.
+ */
+public class LPEResources extends ListResourceBundle {
+
+	/** @return pairs of a key and its text */
+	@Override
+	public Object[][] getContents() {
+		return contents;
+	}
+
+	static final Object[][] contents = {
+		{"lpeAlgorithmName", "Junction Tree Least PE"},
+		{"lpeAlgorithmDescription", "Least Probable Explanation with Junction Tree"},
+		{"lpeComplementAlgorithmName", "Junction Tree Least PE, Compl"},
+		{"lpeComplementAlgorithmDescription", "Least Probable Explanation with Junction Tree using MPE with complementar value"},
+		{"mapAlgorithmName", "Maximum a Posteriori"},
+		{"mapAlgorithmDescription", "Most Probable Explanation with Junction Tree"},
+		{"entropyArcExplanationName", "Entropy-based arc explanation ({0})"},
+		{"bayesFactorArcExplanationName", "Bayes factor arc explanation ({0})"},
+		{"mapSelectNodes", "Select the nodes to consider:"},
+		{"mapIgnoreEvidence", "Ignore evidence in unselected nodes."},
+		{"lpeLabel", "LPE"}
+	};
+}

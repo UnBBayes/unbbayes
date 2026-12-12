@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<!-- Mockup of the redesigned UnBBayes web editor (issue: see docs/design/web-editor-ux.md).
+     Static HTML, not product code. Open with ?theme=dark and/or ?view=home|palette|editor.
+     Colours are the desktop's CanvasPalette (src/main/java/unbbayes/draw/CanvasPalette.java);
+     icons are the desktop's Lucide and UnBBayes SVGs (src/main/resources/icons/svg). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UnBBayes web editor mockup</title>
+<style>
+:root {
+  --canvas: #F6F7F9; --grid: #D5DAE1; --surface: #FFFFFF; --node-border: #CDD3DC;
+  --text: #111827; --muted: #525B6A; --arc: #7D8696; --accent: #2563EB;
+  --accent-soft: rgba(37, 99, 235, .12); --shadow: 0 1px 2px rgba(16,24,40,.06), 0 2px 6px rgba(16,24,40,.05);
+  --divider: #E6E9EE; --evidence: #16A34A; --evidence-soft: rgba(22,163,74,.10);
+  --badge-chance: #D97706; --badge-decision: #7C3AED; --badge-utility: #DB2777;
+  --table-header: #F3F4F7; --warning: #C2410C; --warning-fill: #FFF1E6;
+  --chrome: #FBFBFC; --track: #E9ECF1; --hover: #EEF1F5;
+  --bar-low: 31,95,209; --bar-high: 0,160,62;
+}
+[data-theme=dark] {
+  --canvas: #121418; --grid: #2A2F38; --surface: #1E2129; --node-border: #343A46;
+  --text: #E7E9EE; --muted: #A3ABB8; --arc: #7A8495; --accent: #60A5FA;
+  --accent-soft: rgba(96,165,250,.16); --shadow: 0 1px 2px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.3);
+  --divider: #2C313B; --evidence: #4ADE80; --evidence-soft: rgba(74,222,128,.10);
+  --badge-chance: #FBBF24; --badge-decision: #A78BFA; --badge-utility: #F472B6;
+  --table-header: #262A33; --warning: #FB923C; --warning-fill: #3A2A20;
+  --chrome: #181B21; --track: #2C313B; --hover: #262A33;
+  --bar-low: 59,130,246; --bar-high: 34,197,94;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.4 Inter, system-ui, sans-serif; color: var(--text); background: var(--chrome);
+  font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
+svg.i { width: 16px; height: 16px; flex: none; }
+.app { display: grid; height: 100vh; grid-template-rows: 48px 1fr 28px; grid-template-columns: 48px 280px 1fr 380px; }
+/* top bar */
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px;
+  border-bottom: 1px solid var(--divider); background: var(--chrome); }
+.logo { width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #1F5FD1, #00A03E);
+  display: grid; place-items: center; color: #fff; }
+.crumb { color: var(--muted); }
+.title { font-weight: 600; font-size: 14px; padding: 3px 6px; border-radius: 6px; }
+.title:hover { background: var(--hover); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+  color: var(--muted); background: var(--hover); }
+.pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--evidence); }
+.spacer { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px;
+  border: 1px solid var(--node-border); background: var(--surface); color: var(--text); font: inherit; font-weight: 500; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.icon { width: 30px; padding: 0; justify-content: center; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme=dark] .btn.primary { color: #0B1220; }
+.btn.ghost:hover, .btn.icon:hover { background: var(--hover); }
+.search { display: flex; align-items: center; gap: 8px; width: 300px; height: 30px; padding: 0 10px; border-radius: 7px;
+  background: var(--hover); color: var(--muted); }
+kbd { font: 11px Inter, sans-serif; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--node-border);
+  background: var(--surface); color: var(--muted); }
+.search kbd { margin-left: auto; }
+.sep { width: 1px; height: 20px; background: var(--divider); margin: 0 2px; }
+/* rail */
+.rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0;
+  border-right: 1px solid var(--divider); background: var(--chrome); }
+.tool { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); position: relative; }
+.tool.on { background: var(--accent-soft); color: var(--accent); }
+.tool svg.i { width: 18px; height: 18px; }
+.rail hr { width: 22px; border: 0; border-top: 1px solid var(--divider); margin: 4px 0; }
+/* side panels */
+.side { background: var(--surface); border-right: 1px solid var(--divider); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--divider); }
+.tab { padding: 6px 10px 8px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.on { color: var(--text); border-color: var(--accent); }
+.side-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--divider); }
+.pe { font-size: 12px; color: var(--muted); }
+.pe b { color: var(--text); font-weight: 600; }
+.tree { overflow: auto; padding: 6px 6px 12px; }
+.tnode { padding: 4px 6px 2px; }
+.tname { display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 2px 0; }
+.tname .desc { font-weight: 400; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { width: 7px; height: 7px; border-radius: 50%; background: var(--badge-chance); flex: none; }
+.check { width: 15px; height: 15px; border-radius: 50%; background: var(--evidence); color: #fff; display: grid; place-items: center; flex: none; }
+[data-theme=dark] .check { color: #0B1220; }
+.check svg { width: 10px; height: 10px; stroke-width: 3.5; }
+.trow { display: grid; grid-template-columns: 1fr 58px 84px; align-items: center; gap: 8px; padding: 2px 6px 2px 20px;
+  border-radius: 5px; color: var(--text); }
+.trow.obs { background: var(--evidence-soft); font-weight: 600; }
+.trow .v { text-align: right; color: var(--muted); }
+.trow.obs .v { color: var(--text); }
+.track { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.fill { height: 100%; border-radius: 3px; }
+/* canvas */
+.canvas { position: relative; overflow: hidden; background-color: var(--canvas);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 20px 20px; }
+.edges { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card { position: absolute; width: 176px; background: var(--surface); border: 1px solid var(--node-border); border-radius: 8px;
+  box-shadow: var(--shadow); }
+.card.obs { border: 1.5px solid var(--evidence); }
+.card.sel { border: 1.5px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow); }
+.card .head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 10px; border-bottom: 1px solid var(--divider); font-weight: 600; }
+.card .head .check { margin-left: auto; }
+.card .rows { padding: 3px 4px 5px; }
+.crow { display: grid; grid-template-columns: 1fr 50px 66px; gap: 6px; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; }
+.crow .v { text-align: right; color: var(--muted); font-size: 12px; }
+.crow.obs { background: var(--evidence-soft); font-weight: 600; }
+.crow.obs .v { color: var(--text); }
+.handle { position: absolute; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+  background: var(--surface); border: 1.5px solid var(--accent); }
+.zoom { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 2px; padding: 3px; background: var(--surface);
+  border: 1px solid var(--node-border); border-radius: 9px; box-shadow: var(--shadow); align-items: center; }
+.zoom span { font-size: 12px; color: var(--muted); padding: 0 6px; }
+.minimap { position: absolute; right: 12px; bottom: 12px; width: 150px; height: 96px; background: var(--surface);
+  border: 1px solid var(--node-border); border-radius: 9px; box-shadow: var(--shadow); overflow: hidden; }
+.minimap i { position: absolute; width: 22px; height: 9px; border-radius: 2px; background: var(--node-border); }
+.minimap i.o { background: var(--evidence); }
+.minimap .view { position: absolute; left: 8px; top: 8px; width: 120px; height: 78px; border: 1.5px solid var(--accent); border-radius: 4px; background: var(--accent-soft); }
+.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
+  background: var(--surface); border: 1px solid var(--node-border); border-radius: 9px; padding: 4px; box-shadow: var(--shadow); }
+.seg { display: flex; background: var(--hover); border-radius: 7px; padding: 2px; }
+.seg span { padding: 4px 10px; border-radius: 5px; color: var(--muted); font-weight: 500; }
+.seg span.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+/* inspector */
+.insp { background: var(--surface); border-left: 1px solid var(--divider); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.insp-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--divider); }
+.insp-head .n { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.kind { font-size: 11px; font-weight: 500; color: var(--badge-chance); background: color-mix(in srgb, var(--badge-chance) 12%, transparent);
+  padding: 1px 7px; border-radius: 999px; }
+.insp-head .d { color: var(--muted); margin-top: 2px; }
+.sec { padding: 12px 14px; border-bottom: 1px solid var(--divider); }
+.sec h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: 6px; }
+.sec h3 .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.field { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+.field label { color: var(--muted); }
+.input { height: 30px; border: 1px solid var(--node-border); border-radius: 7px; padding: 0 9px; display: flex; align-items: center; background: var(--surface); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px 0 9px; border-radius: 6px;
+  border: 1px solid var(--node-border); background: var(--surface); }
+.chip svg { width: 12px; height: 12px; color: var(--muted); }
+.chip.add { border-style: dashed; color: var(--muted); padding: 0 9px; }
+.cpt-tools { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+.cpt-tools .btn { height: 26px; font-size: 12px; padding: 0 8px; }
+table.cpt { border-collapse: separate; border-spacing: 0; width: 100%; border: 1px solid var(--node-border); border-radius: 8px; overflow: hidden; }
+.cpt th, .cpt td { height: 28px; padding: 0 8px; border-bottom: 1px solid var(--divider); border-right: 1px solid var(--divider); text-align: right; font-weight: 500; }
+.cpt th { background: var(--table-header); color: var(--muted); font-weight: 500; text-align: center; }
+.cpt th.p { text-align: left; color: var(--text); font-weight: 600; }
+.cpt td.s { text-align: left; background: var(--table-header); font-weight: 500; }
+.cpt tr:last-child td { border-bottom: 0; }
+.cpt td:last-child, .cpt th:last-child { border-right: 0; }
+.cpt td.edit { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.cpt tr.sum td { color: var(--muted); font-size: 12px; background: var(--surface); }
+.cpt tr.sum td.ok { color: var(--evidence); }
+.apply { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.apply .note { color: var(--muted); font-size: 12px; margin-right: auto; }
+.post { display: grid; gap: 2px; }
+/* status bar */
+.status { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 12px; font-size: 12px; color: var(--muted);
+  border-top: 1px solid var(--divider); background: var(--chrome); }
+.status .ok { display: inline-flex; gap: 6px; align-items: center; }
+.status .ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--evidence); }
+/* palette overlay */
+.overlay { position: fixed; inset: 0; background: rgba(15,18,24,.28); display: none; }
+[data-view=palette] .overlay { display: block; }
+.palette { position: absolute; left: 50%; top: 110px; width: 600px; transform: translateX(-50%); background: var(--surface);
+  border: 1px solid var(--node-border); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; }
+.palette .q { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--divider); font-size: 15px; }
+.palette .q .caret { width: 1.5px; height: 18px; background: var(--accent); margin-left: -8px; }
+.palette .grp { padding: 8px 14px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.palette .it { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; }
+.palette .it.on { background: var(--accent-soft); }
+.palette .it .k { margin-left: auto; display: flex; gap: 3px; }
+.palette .it .sub { color: var(--muted); }
+/* home */
+.home { display: none; }
+[data-view=home] .app { display: none; }
+[data-view=home] .home { display: block; height: 100vh; overflow: hidden; background: var(--canvas); }
+.home .top { height: 48px; }
+.home main { max-width: 1080px; margin: 0 auto; padding: 36px 24px; }
+.home h1 { font-size: 22px; margin: 0 0 4px; }
+.home .lead { color: var(--muted); margin: 0 0 24px; }
+.starts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 30px; }
+.start { background: var(--surface); border: 1px solid var(--node-border); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); display: flex; gap: 12px; }
+.start .ic { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.start b { display: block; font-size: 14px; margin-bottom: 2px; }
+.start span { color: var(--muted); }
+.drop { border: 1.5px dashed var(--node-border); box-shadow: none; background: transparent; }
+.home h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+.grid3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+.ex { background: var(--surface); border: 1px solid var(--node-border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.ex .thumb { height: 110px; background-color: var(--canvas); background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 12px 12px; position: relative; border-bottom: 1px solid var(--divider); }
+.ex .thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ex .meta { padding: 10px 12px; }
+.ex .meta b { display: block; }
+.ex .meta span { color: var(--muted); font-size: 12px; }
+.recent { background: var(--surface); border: 1px solid var(--node-border); border-radius: 12px; overflow: hidden; }
+.recent div { display: grid; grid-template-columns: 1fr 140px 140px 30px; padding: 10px 14px; border-bottom: 1px solid var(--divider); align-items: center; }
+.recent div:last-child { border-bottom: 0; }
+.recent span { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo" data-i="bn-network"></div>
+    <span class="crumb">Networks /</span>
+    <span class="title">Chest-clinic</span>
+    <span class="pill"><span class="dot"></span>Saved · v14</span>
+    <div class="spacer"></div>
+    <div class="search"><span data-i="search"></span>Search nodes and commands<kbd>⌘K</kbd></div>
+    <div class="spacer"></div>
+    <button class="btn icon ghost" title="Undo" data-i="undo-2"></button>
+    <button class="btn icon ghost" title="Redo" data-i="undo-2" style="transform: scaleX(-1)"></button>
+    <span class="sep"></span>
+    <button class="btn icon ghost" title="Theme" data-i="moon" data-dark-i="sun"></button>
+    <button class="btn icon ghost" title="User guide" data-i="circle-question-mark"></button>
+    <button class="btn ghost"><span data-i="assistant"></span>Assistant</button>
+    <button class="btn"><span data-i="download"></span>Export<span data-i="chevron-down"></span></button>
+    <button class="btn primary"><span data-i="share"></span>Share</button>
+  </header>
+
+  <nav class="rail">
+    <div class="tool on" title="Select (V)" data-i="mouse-pointer-2"></div>
+    <div class="tool" title="Chance node (N)" data-i="bn-node-probabilistic"></div>
+    <div class="tool" title="Decision node (D)" data-i="bn-node-decision"></div>
+    <div class="tool" title="Utility node (U)" data-i="bn-node-utility"></div>
+    <div class="tool" title="Arc (A)" data-i="bn-edge"></div>
+    <hr>
+    <div class="tool" title="Auto layout (L)" data-i="list-tree"></div>
+    <div class="tool" title="Fit to screen" data-i="expand"></div>
+    <hr>
+    <div class="tool" title="Analysis" data-i="gauge"></div>
+    <div class="tool" title="Learn from data" data-i="chart-bell-curve"></div>
+    <div class="spacer"></div>
+    <div class="tool" title="Settings" data-i="settings"></div>
+  </nav>
+
+  <aside class="side">
+    <div class="tabs"><span class="tab on">Evidence</span><span class="tab">Nodes</span><span class="tab">Scenarios</span></div>
+    <div class="side-head">
+      <span class="pe">P(evidence) = <b>0.000988</b></span>
+      <div class="spacer"></div>
+      <button class="btn" style="height:26px;font-size:12px"><span data-i="bn-reset-evidence"></span>Clear all</button>
+    </div>
+    <div class="tree" id="tree"></div>
+  </aside>
+
+  <section class="canvas" id="canvas">
+    <svg class="edges" id="edges"></svg>
+    <div class="hint">
+      <div class="seg"><span class="on">Beliefs</span><span>Compact</span></div>
+      <span class="sep"></span>
+      <button class="btn ghost" style="height:26px;font-size:12px"><span data-i="list-tree"></span>Layout</button>
+    </div>
+    <div class="zoom">
+      <button class="btn icon ghost" data-i="minus" style="height:26px;width:26px"></button><span>100%</span>
+      <button class="btn icon ghost" data-i="plus" style="height:26px;width:26px"></button>
+      <button class="btn icon ghost" data-i="expand" style="height:26px;width:26px"></button>
+    </div>
+    <div class="minimap" id="minimap"><div class="view"></div></div>
+  </section>
+
+  <aside class="insp">
+    <div class="insp-head">
+      <div class="n"><span class="badge"></span>D<span class="kind">Chance</span>
+        <div class="spacer"></div><span class="check" data-i="check"></span></div>
+      <div class="d">Dyspnoea?</div>
+    </div>
+    <div class="sec">
+      <h3>Node</h3>
+      <div class="field"><label>Name</label><div class="input">D</div></div>
+      <div class="field"><label>Description</label><div class="input">Dyspnoea?</div></div>
+    </div>
+    <div class="sec">
+      <h3>States <span class="r" style="color:var(--muted)">drag to reorder</span></h3>
+      <div class="chips"><span class="chip">yes<span data-i="x"></span></span><span class="chip">no<span data-i="x"></span></span><span class="chip add">+ Add state</span></div>
+    </div>
+    <div class="sec">
+      <h3>Probability table <span class="r"><span class="seg" style="display:inline-flex"><span class="on">States ↓</span><span>Parents ↓</span></span></span></h3>
+      <div class="cpt-tools">
+        <button class="btn">Uniform</button><button class="btn">Normalize</button><button class="btn">Zeros → uniform</button>
+        <div class="spacer"></div><button class="btn icon ghost" style="height:26px;width:26px" data-i="table"></button>
+      </div>
+      <table class="cpt">
+        <tr><th class="p">B</th><th colspan="2">yes</th><th colspan="2">no</th></tr>
+        <tr><th class="p">E</th><th>yes</th><th>no</th><th>yes</th><th>no</th></tr>
+        <tr><td class="s">yes</td><td>0.9</td><td class="edit">0.75</td><td>0.7</td><td>0.1</td></tr>
+        <tr><td class="s">no</td><td>0.1</td><td>0.2</td><td>0.3</td><td>0.9</td></tr>
+        <tr class="sum"><td class="s" style="color:var(--muted)">Σ</td><td class="ok">1</td><td style="color:var(--warning);font-weight:600">0.95</td><td class="ok">1</td><td class="ok">1</td></tr>
+      </table>
+      <div class="apply"><span class="note">1 column does not sum to 1</span><button class="btn">Revert</button><button class="btn primary">Apply</button></div>
+    </div>
+    <div class="sec" style="border-bottom:0">
+      <h3>Belief</h3>
+      <div class="post" id="post"></div>
+    </div>
+  </aside>
+
+  <footer class="status">
+    <span class="ok"><i></i>Connected</span><span>8 nodes · 8 arcs</span><span>Junction tree · 2 ms</span>
+    <div class="spacer"></div><span>Evidence on A, X, D</span><span>English</span>
+  </footer>
+</div>
+
+<div class="overlay"><div class="palette">
+  <div class="q"><span data-i="search"></span>lung<span class="caret"></span></div>
+  <div class="grp">Nodes</div>
+  <div class="it on"><span class="badge"></span><b>L</b><span class="sub">Has lung cancer</span><span class="k"><kbd>↵</kbd></span></div>
+  <div class="grp">Commands</div>
+  <div class="it"><span data-i="bn-remove-evidence"></span>Clear evidence on L</div>
+  <div class="it"><span data-i="gauge"></span>Evidence impact on L<span class="k"><kbd>⌘</kbd><kbd>I</kbd></span></div>
+  <div class="it"><span data-i="search"></span>Is L d-separated from …</div>
+  <div class="it"><span data-i="table"></span>Edit probability table of L<span class="k"><kbd>T</kbd></span></div>
+  <div class="it"><span data-i="assistant"></span>Ask the assistant about L</div>
+</div></div>
+
+<div class="home">
+  <header class="top">
+    <div class="logo" data-i="bn-network"></div><span class="title">UnBBayes</span>
+    <div class="spacer"></div>
+    <button class="btn icon ghost" data-i="moon" data-dark-i="sun"></button>
+    <button class="btn icon ghost" data-i="circle-question-mark"></button>
+  </header>
+  <main>
+    <h1>Bayesian networks, in the browser</h1>
+    <p class="lead">Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.</p>
+    <div class="starts">
+      <div class="start"><div class="ic" data-i="file-plus"></div><div><b>New network</b><span>Start from an empty canvas</span></div></div>
+      <div class="start"><div class="ic" data-i="folder-open"></div><div><b>Open a file</b><span>.net, .xml (XMLBIF) or .dne</span></div></div>
+      <div class="start drop"><div class="ic" data-i="upload"></div><div><b>Drop a file here</b><span>or paste a network's text</span></div></div>
+    </div>
+    <h2><span data-i="book-open"></span>Examples</h2>
+    <div class="grid3" id="examples"></div>
+    <h2><span data-i="clock"></span>Recent</h2>
+    <div class="recent">
+      <div><b>Chest-clinic</b><span>8 nodes</span><span>2 minutes ago</span><span data-i="chevron-down"></span></div>
+      <div><b>Garden</b><span>5 nodes</span><span>Yesterday</span><span data-i="chevron-down"></span></div>
+      <div><b>Oil wildcatter (influence diagram)</b><span>4 nodes</span><span>3 days ago</span><span data-i="chevron-down"></span></div>
+    </div>
+  </main>
+</div>
+
+<script>
+const ICONS = {"assistant": "<path d=\"M10 3c.6 3.9 2.1 5.4 6 6-3.9.6-5.4 2.1-6 6-.6-3.9-2.1-5.4-6-6 3.9-.6 5.4-2.1 6-6z\" /> <path d=\"M18 14c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z\" />", "bn-compile": "<circle cx=\"6\" cy=\"5\" r=\"3\" /> <circle cx=\"6\" cy=\"19\" r=\"3\" /> <path d=\"M6 8v8\" /> <path d=\"M13 7.5v9a.5.5 0 0 0 .76.43l7.5-4.5a.5.5 0 0 0 0-.86l-7.5-4.5A.5.5 0 0 0 13 7.5z\" />", "bn-edge": "<circle cx=\"5.5\" cy=\"18.5\" r=\"3\" /> <path d=\"M7.8 16.2 19 5\" /> <path d=\"M12 5h7v7\" />", "bn-network": "<circle cx=\"6\" cy=\"6\" r=\"3\" /> <circle cx=\"18\" cy=\"6\" r=\"3\" /> <circle cx=\"12\" cy=\"18\" r=\"3\" /> <path d=\"M7.6 8.6 10.4 15.4\" /> <path d=\"M16.4 8.6 13.6 15.4\" />", "bn-node-decision": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"1.5\" />", "bn-node-probabilistic": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"6\" />", "bn-node-utility": "<path d=\"M12 2.5 21.5 12 12 21.5 2.5 12z\" />", "bn-propagate": "<circle cx=\"12\" cy=\"5\" r=\"3\" /> <circle cx=\"5\" cy=\"19.5\" r=\"2.5\" /> <circle cx=\"19\" cy=\"19.5\" r=\"2.5\" /> <path d=\"M10.7 7.8 6.6 15.9\" /> <path d=\"M9.5 14.5 6.6 15.9 5.8 12.8\" /> <path d=\"M13.3 7.8 17.4 15.9\" /> <path d=\"M18.2 12.8 17.4 15.9 14.5 14.5\" />", "bn-remove-evidence": "<ellipse cx=\"10\" cy=\"9\" rx=\"8\" ry=\"5.5\" /> <path d=\"m16 16 5 5\" /> <path d=\"m21 16-5 5\" />", "bn-reset-evidence": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "bn-state": "<circle cx=\"12\" cy=\"12\" r=\"4.5\" />", "book-open": "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>", "chart-bell-curve": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"M7 16c3.5 0 2.5-10 6-10s2.5 10 6 10\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\"/>", "circle-question-mark": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>", "cloud-check": "<path d=\"m17 15-5.5 5.5L9 18\"/><path d=\"M5 17.7A7 7 0 1 1 15.7 10h1.8a4.5 4.5 0 0 1 2.5 8.2\"/>", "columns-2": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M12 3v18\" />", "command": "<path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\"/>", "download": "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>", "expand": "<path d=\"m15 15 6 6\" /> <path d=\"m15 9 6-6\" /> <path d=\"M21 16v5h-5\" /> <path d=\"M21 8V3h-5\" /> <path d=\"M3 16v5h5\" /> <path d=\"m3 21 6-6\" /> <path d=\"M3 8V3h5\" /> <path d=\"M9 9 3 3\" />", "file-plus": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M9 15h6\" /> <path d=\"M12 18v-6\" />", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />", "folder-open": "<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />", "funnel": "<path d=\"M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z\" />", "gauge": "<path d=\"m12 14 4-4\" /> <path d=\"M3.34 19a10 10 0 1 1 17.32 0\" />", "image-down": "<path d=\"M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21\" /> <path d=\"m14 19 3 3v-5.5\" /> <path d=\"m17 22 3-3\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" />", "info": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 16v-4\" /> <path d=\"M12 8h.01\" />", "layers-2": "<path d=\"M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z\" /> <path d=\"m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845\" />", "list-chevrons-down-up": "<path d=\"M3 5h8\" /> <path d=\"M3 12h8\" /> <path d=\"M3 19h8\" /> <path d=\"m15 5 3 3 3-3\" /> <path d=\"m15 19 3-3 3 3\" />", "list-chevrons-up-down": "<path d=\"M3 5h8\" /> <path d=\"M3 12h8\" /> <path d=\"M3 19h8\" /> <path d=\"m15 8 3-3 3 3\" /> <path d=\"m15 16 3 3 3-3\" />", "list-tree": "<path d=\"M8 5h13\" /> <path d=\"M13 12h8\" /> <path d=\"M13 19h8\" /> <path d=\"M3 10a2 2 0 0 0 2 2h3\" /> <path d=\"M3 5v12a2 2 0 0 0 2 2h3\" />", "map": "<path d=\"M14.1 4.6 9.9 2.4a2 2 0 0 0-1.8 0L3.6 4.7A1 1 0 0 0 3 5.6v13.6a1 1 0 0 0 1.4.9l3.7-2a2 2 0 0 1 1.8 0l4.2 2.2a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V3.6a1 1 0 0 0-1.4-.9l-3.7 2a2 2 0 0 1-1.8 0z\"/><path d=\"M15 5.8v15\"/><path d=\"M9 3.2v15\"/>", "minus": "<path d=\"M5 12h14\" />", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" /> <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" /> <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "mouse-pointer-2": "<path d=\"M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /> <path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /> <rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />", "puzzle": "<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\" />", "rows-2": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 12h18\" />", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\" />", "scan-eye": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" /> <path d=\"M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0\" />", "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "share": "<circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><path d=\"m8.6 13.5 6.8 4\"/><path d=\"m15.4 6.5-6.8 4\"/>", "square-pen": "<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\" /> <path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /> <path d=\"M12 2v2\" /> <path d=\"M12 20v2\" /> <path d=\"m4.93 4.93 1.41 1.41\" /> <path d=\"m17.66 17.66 1.41 1.41\" /> <path d=\"M2 12h2\" /> <path d=\"M20 12h2\" /> <path d=\"m6.34 17.66-1.41 1.41\" /> <path d=\"m19.07 4.93-1.41 1.41\" />", "table": "<path d=\"M12 3v18\" /> <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M3 15h18\" />", "table-preview": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"1\" /> <path d=\"M7 12h10\" /> <path d=\"M12 7v10\" />", "table-print": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /> <path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /> <rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" /> <path d=\"M12 14v8\" /> <path d=\"M6 18h12\" />", "table-save": "<path d=\"M21 10V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6\" /> <path d=\"M3 9h18\" /> <path d=\"M9 3v18\" /> <path d=\"M3 15h8\" /> <path d=\"M17 13v8\" /> <path d=\"m14 18 3 3 3-3\" />", "trash-2": "<path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />", "undo-2": "<path d=\"M9 14 4 9l5-5\" /> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />", "upload": "<path d=\"M12 3v12\"/><path d=\"m17 8-5-5-5 5\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>", "x": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>"};
+const q = new URLSearchParams(location.search);
+document.documentElement.dataset.theme = q.get('theme') || 'light';
+document.body.dataset.view = q.get('view') || 'editor';
+const dark = document.documentElement.dataset.theme === 'dark';
+const svg = (n) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+document.querySelectorAll('[data-i]').forEach((el) => {
+  const n = dark && el.dataset.darkI ? el.dataset.darkI : el.dataset.i;
+  el.insertAdjacentHTML('afterbegin', svg(n));
+});
+const css = getComputedStyle(document.documentElement);
+const lo = css.getPropertyValue('--bar-low').split(',').map(Number), hi = css.getPropertyValue('--bar-high').split(',').map(Number);
+const ramp = (p) => `rgb(${lo.map((c, i) => Math.round(c + p * (hi[i] - c))).join(',')})`;
+const pct = (p) => (p === 1 ? '100%' : p === 0 ? '0%' : (p * 100).toFixed(1) + '%');
+const N = [
+  ['A', 'Visit to Asia?', 40, 40, [1, 0], 0],
+  ['S', 'Smoker?', 470, 40, [.702, .298]],
+  ['T', 'Has tuberculosis', 40, 180, [.3917, .6083]],
+  ['L', 'Has lung cancer', 290, 180, [.4443, .5557]],
+  ['B', 'Has bronchitis', 540, 180, [.6288, .3712]],
+  ['E', 'Tuberculosis or cancer', 165, 320, [.8138, .1862]],
+  ['X', 'Positive X-ray?', 40, 460, [1, 0], 0],
+  ['D', 'Dyspnoea?', 420, 460, [1, 0], 0],
+];
+const E = [['A','T'],['S','L'],['S','B'],['T','E'],['L','E'],['E','X'],['E','D'],['B','D']];
+const W = 176, H = 72, OX = 0, OY = 30;
+const canvas = document.getElementById('canvas');
+const pos = {};
+for (const [name, desc, x, y, p, obs] of N) {
+  pos[name] = [x + OX, y + OY];
+  const sel = name === 'D';
+  const rows = ['yes', 'no'].map((s, i) => `<div class="crow${obs === i ? ' obs' : ''}"><span>${s}</span><span class="v">${pct(p[i])}</span>
+    <div class="track"><div class="fill" style="width:${p[i] * 100}%;background:${obs === i ? 'var(--evidence)' : ramp(p[i])}"></div></div></div>`).join('');
+  canvas.insertAdjacentHTML('beforeend', `<div class="card${obs !== undefined ? ' obs' : ''}${sel ? ' sel' : ''}" style="left:${x + OX}px;top:${y + OY}px">
+    <div class="head"><span class="badge"></span>${name}${obs !== undefined ? `<span class="check">${svg('check')}</span>` : ''}</div>
+    <div class="rows">${rows}</div>${sel ? '<span class="handle" style="top:-5px"></span><span class="handle" style="bottom:-5px"></span>' : ''}</div>`);
+  document.getElementById('tree').insertAdjacentHTML('beforeend', `<div class="tnode"><div class="tname"><span class="badge"></span>${name}<span class="desc">${desc}</span>${obs !== undefined ? `<span class="check" style="margin-left:auto">${svg('check')}</span>` : ''}</div>
+    ${['yes', 'no'].map((s, i) => `<div class="trow${obs === i ? ' obs' : ''}"><span>${s}</span><span class="v">${pct(p[i])}</span><div class="track"><div class="fill" style="width:${p[i] * 100}%;background:${obs === i ? 'var(--evidence)' : ramp(p[i])}"></div></div></div>`).join('')}</div>`);
+  if (name === 'D') {
+    document.getElementById('post').innerHTML = ['yes', 'no'].map((s, i) => `<div class="trow${obs === i ? ' obs' : ''}" style="padding-left:6px"><span>${s}${obs === i ? ' · observed' : ''}</span><span class="v">${pct(p[i])}</span><div class="track"><div class="fill" style="width:${p[i] * 100}%;background:${obs === i ? 'var(--evidence)' : ramp(p[i])}"></div></div></div>`).join('');
+  }
+  document.getElementById('minimap').insertAdjacentHTML('beforeend', `<i class="${obs !== undefined ? 'o' : ''}" style="left:${10 + x / 5.4}px;top:${10 + y / 7.4}px"></i>`);
+}
+const es = document.getElementById('edges');
+es.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="var(--arc)"/></marker></defs>` +
+  E.map(([a, b]) => { const [ax, ay] = pos[a], [bx, by] = pos[b];
+    return `<line x1="${ax + W / 2}" y1="${ay + H + 1}" x2="${bx + W / 2}" y2="${by - 3}" stroke="var(--arc)" stroke-width="1.4" marker-end="url(#ar)"/>`; }).join('');
+// home: example thumbnails
+const ex = [['Chest clinic (Asia)', '8 nodes · diagnosis'], ['Sprinkler', '4 nodes · first steps'], ['Oil wildcatter', 'influence diagram'], ['Alarm', '37 nodes · monitoring']];
+document.getElementById('examples').innerHTML = ex.map(([t, s], k) => {
+  const pts = [[30, 25], [90, 25], [150, 25], [60, 60], [120, 60], [90, 92]].slice(0, 4 + (k % 3));
+  const lines = pts.slice(1).map((p, i) => `<line x1="${pts[Math.floor(i / 2)][0] + 10}" y1="${pts[Math.floor(i / 2)][1] + 6}" x2="${p[0] + 10}" y2="${p[1]}" stroke="var(--arc)" stroke-width="1"/>`).join('');
+  const rects = pts.map(([x, y], i) => `<rect x="${x}" y="${y}" width="22" height="12" rx="3" fill="var(--surface)" stroke="${i === 0 && k === 0 ? 'var(--evidence)' : 'var(--node-border)'}"/>`).join('');
+  return `<div class="ex"><div class="thumb"><svg viewBox="0 0 220 110">${lines}${rects}</svg></div><div class="meta"><b>${t}</b><span>${s}</span></div></div>`;
+}).join('');
+</script>
+</body>
+</html>

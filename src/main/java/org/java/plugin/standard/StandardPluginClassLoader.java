@@ -76,6 +76,34 @@ public class StandardPluginClassLoader extends PluginClassLoader {
         return null;
     }
 
+    /**
+     * The key under which a library's {@link ResourceFilter} is stored and looked up. The same
+     * library reaches this class as different URLs: the path resolver gives a jar as
+     * {@code jar:file:/a/x.jar!/} and a folder as {@code file:/a/dir/}, a class's code source gives
+     * {@code file:/a/x.jar} or {@code file:/a/dir/}, and a resource gives {@code jar:file:/a/x.jar!/}.
+     * This drops the {@code jar:} scheme and everything from {@code !/} on, so all of them give
+     * {@code file:/a/x.jar} or {@code file:/a/dir/}.
+     * <p>
+     * The filters used to be stored under {@link URL#getPath()}, which has no {@code file:} scheme
+     * for a folder, so classes in a folder library were never visible to other plug-ins (#601).
+     *
+     * @param url a library, code-source or resource-base URL
+     * @return the normalized key, never {@code null}
+     */
+    static String filterKey(final URL url) {
+        String key = url.toExternalForm();
+        if (key.startsWith("jar:")) { //$NON-NLS-1$
+            key = key.substring("jar:".length()); //$NON-NLS-1$
+        }
+        int bang = key.indexOf("!/"); //$NON-NLS-1$
+        if (bang >= 0) {
+            key = key.substring(0, bang);
+        } else if (key.endsWith("!")) { //$NON-NLS-1$
+            key = key.substring(0, key.length() - 1);
+        }
+        return key;
+    }
+
     private static URL[] getUrls(final PluginManager manager,
             final PluginDescriptor descr) {
         List<URL> result = new LinkedList<URL>();
@@ -238,10 +266,8 @@ public class StandardPluginClassLoader extends PluginClassLoader {
         for (Library lib : getPluginDescriptor().getLibraries()) {
         	URL url = getPluginManager().getPathResolver().resolvePath(lib,
                     lib.getPath());
-            resourceFilters.put(
-                    url.getPath().replace("!", "").replace(".jar/", ".jar")
-                    .replace("jar:file:", "file:"),
-                    new ResourceFilter(lib));
+            // One key for jars and folders alike (#601).
+            resourceFilters.put(filterKey(url), new ResourceFilter(lib));
         }
     }
 
@@ -481,13 +507,7 @@ public class StandardPluginClassLoader extends PluginClassLoader {
             ((StandardPluginClassLoader) loader).checkClassVisibility(cls,
                     requestor);
         } else {
-        	String externalForm = lib.toExternalForm();
-            ResourceFilter filter = resourceFilters.get(externalForm);
-            if (filter == null) {
-            	// retry with old URI format for jar files (without the "jar!/")
-            	filter = resourceFilters.get(externalForm.replace("!", "").replace(".jar/", ".jar")
-            			.replace("jar:file:", "file:"));
-            }
+            ResourceFilter filter = resourceFilters.get(filterKey(lib));
             log.debug("Searching for exports of " + lib + ", external form = " + lib.toExternalForm());
             if (filter == null) {
                 log.warn("class not visible, no class filter found, lib=" + lib //$NON-NLS-1$
@@ -806,7 +826,7 @@ public class StandardPluginClassLoader extends PluginClassLoader {
             log.error("can't get resource library URL", mue); //$NON-NLS-1$
             return false;
         }
-        ResourceFilter filter = resourceFilters.get(lib.toExternalForm());
+        ResourceFilter filter = resourceFilters.get(filterKey(lib));
         if (filter == null) {
             log.warn("no resource filter found for library " //$NON-NLS-1$
                     + lib + ", name=" + name //$NON-NLS-1$

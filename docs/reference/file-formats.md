@@ -115,7 +115,8 @@ difference, including what `.net` loses: individual node sizes, influence diagra
 ## Netica DNE
 
 `.dne`, the text format of [Netica](https://www.norsys.com/). Class:
-[`DneIO`](../../src/main/java/unbbayes/io/DneIO.java). On `main` it is a format to **open**, not to save.
+[`DneIO`](../../src/main/java/unbbayes/io/DneIO.java). In the GUI it is a format to **open**, not to save;
+through the API, `DneIO.save` writes `.dne` (#89, #90).
 
 **What is read**: for each `node`, `title` (as the description), `states`, `statetitles` (only when there
 is no `states` line, [#113](https://github.com/UnBBayes/unbbayes/issues/113)), `parents`, `probs`,
@@ -155,7 +156,7 @@ OUTPUT`). Class: [`JSONStructureIO`](../../src/main/java/unbbayes/io/structure/J
 describes the compiled network and cannot be loaded as a network.
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -json
+java -jar unbbayes.jar -n examples/bn/net/asia.net -json
 ```
 
 ```json

@@ -1,0 +1,182 @@
+# The UnBBayes MCP server: user guide
+
+The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
+**35 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
+the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
+connecting each client is on the [install page](../developer/mcp-server.md).
+
+*Em português: [Guia do servidor MCP](../pt/guia-mcp.md).*
+
+The tool names below are what the assistant calls, and what you see when you click "Used UnBBayes" in
+Claude Desktop. You rarely type them: you ask in plain words and the assistant picks the tools. Each
+example shows a real call and the summary the server returned (shortened).
+
+Every tool takes an optional `network` argument, the id that `new_network`, `create_network` or
+`open_network` returns. Without it, the tool works on the network used last. Up to eight networks stay open
+at once.
+
+## Open, create and save
+
+| Tool | What it does |
+|---|---|
+| `open_network` | opens a `.net`, `.xml` or `.ubf` file from the networks folder |
+| `save_network` | saves the network to a file in the networks folder (and a `.provenance.json` next to it if the assistant recorded sources) |
+| `new_network` | an empty network |
+| `create_network` | a whole network (nodes, parents, tables) from one description, with a check report |
+| `describe_network` | the nodes, states, parents and tables |
+| `rename_network` | changes the network's name |
+
+Example: *"Open asia.net."* The assistant calls `open_network` `{"path": "asia.net"}` and gets "Opened asia.net:
+8 nodes and 8 arcs. Every table is set: query gives exact probabilities." Paths are relative to the networks
+folder; a path outside it is refused (`path_not_allowed`).
+
+## Build the structure
+
+| Tool | What it does |
+|---|---|
+| `add_node` | a chance, decision or utility node, with its states |
+| `remove_node`, `rename_node` | removes a node with its edges, or changes its name or label |
+| `set_states` | sets the states of a node |
+| `add_edge`, `remove_edge` | adds or removes an arrow from a parent to a child |
+| `move_node` | moves a node on the canvas |
+| `set_explanation` | makes a node an explanation node, with text and phrases |
+| `set_hierarchy` | groups chance nodes into folders |
+| `set_node_color` | colours a node |
+
+Example: *"Add a Cough node that depends on bronchitis."*
+`add_node` `{"name": "Cough", "states": ["yes", "no"]}`, then `add_edge` `{"from": "B", "to": "Cough"}`:
+"Added an arc from B to Cough. The table of Cough now has 2 rows (copies of the old one); set it with set_cpt."
+A new node starts with a uniform table, and every result flags tables still at their defaults.
+
+## Probability tables
+
+| Tool | What it does |
+|---|---|
+| `get_cpt` | reads a table |
+| `set_cpt` | writes a table (rows or a flat list); `source`, `reference` and `range` record where the numbers came from |
+| `suggest_cpt` | checks a proposed table **without** writing it, so the assistant can show you numbers before using them |
+| `set_cpt_noisy_or` | fills a two-state node's table from one number per cause and a leak |
+| `set_cpt_from_counts` | builds a table from counts, for example the result of a SQL `GROUP BY`, with a prior weight |
+
+Example: *"Cough is caused by bronchitis (80%) and happens 10% of the time without it."*
+`set_cpt_noisy_or` `{"node": "Cough", "state": "yes", "causes": [{"parent": "B", "state": "yes", "probability": 0.8}], "leak": 0.1}`:
+"Set the table of Cough (2 rows) with noisy-OR from 1 cause and a leak." The rows: B = yes gives 0.8 / 0.2,
+B = no gives 0.1 / 0.9.
+
+The assistant should not make up numbers. When it lacks one it asks you, and `suggest_cpt` is how it shows
+a proposal first.
+
+## Evidence and questions
+
+| Tool | What it does |
+|---|---|
+| `compile` | compiles the network into a junction tree (queries do it when needed) |
+| `junction_tree` | the compilation log, with cliques and separators |
+| `set_evidence`, `clear_evidence` | enters or removes findings (hard or soft evidence) |
+| `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
+| `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
+| `evidence_impact` | explains why a probability moved: how much each finding contributes |
+
+Example: *"What do we know about tuberculosis, lung cancer and bronchitis if the X-ray is positive?"*
+`query` `{"evidence": {"X": "yes"}, "targets": ["T", "L", "B"]}`:
+"P(T | X = yes) = yes 0.092411, no 0.907589; P(L | X = yes) = yes 0.488711, no 0.511289; P(B | X = yes) = yes
+0.506326, no 0.493674." The data also holds `probabilityOfEvidence` (0.110290).
+
+Example: *"Compare a person who visited Asia with a smoker."* `query_scenarios`
+`{"targets": ["T"], "scenarios": [{"A": "yes"}, {"S": "yes"}]}` runs both: P(T = yes) is 0.05 and 0.0104.
+
+Example: *"Why does a positive X-ray matter so much for lung cancer?"* `evidence_impact`
+`{"target": "L", "state": "yes", "evidence": {"X": "yes", "S": "yes"}}`: "P(L = yes | S = yes, X = yes) = 0.645991
+(prior 0.055). Biggest mover: X = yes (without it 0.1, difference 0.545991), via X <- E <- L."
+
+## Reasoning about structure and decisions
+
+| Tool | What it does |
+|---|---|
+| `d_separated` | whether two sets of nodes are independent given a third |
+| `expected_utilities` | the expected utility of each decision option in an influence diagram |
+| `evaluate` | how well evidence nodes identify a target: confusion matrix, PCC and the value of each node |
+| `check_network` | lists problems (default tables, extreme probabilities, cut-off nodes) with a fix for each |
+
+Example: `d_separated` `{"x": ["A"], "y": ["S"], "z": []}`: "[A] and [S] are d-separated." With `"z": ["X"]`:
+"[A] and [S] are not d-separated given [X]." (Visiting Asia and smoking are independent, until you know the
+X-ray result.)
+
+Example, in `oil-wildcatter.net`: `expected_utilities` `{}` gives "Best option for Test: yes. Best option for
+Drill: yes." with the utilities 22.5 (test) and 20.0 (no test). With `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}`
+the best Drill option is no (−10 against −40.49). The probability of the evidence assumes the decisions
+not yet made are chosen uniformly at random (#936).
+
+## Undo, redo and batch
+
+| Tool | What it does |
+|---|---|
+| `undo`, `redo` | undo or redo the last change to a network (the desktop editor's history) |
+| `batch` | runs several actions as one step, which `undo` reverts all at once |
+
+Example: after `add_node` and `add_edge`, `undo` answers "Undid Add Arc.", and `undo` again "Undid Add Node."
+A `batch` `{"name": "Add Cough", "actions": [...]}` does both in one step, so a single `undo` removes both.
+
+## Settings
+
+| Setting | Claude Desktop extension | Zip or Claude Code |
+|---|---|---|
+| **Networks folder** | Settings → Extensions → UnBBayes → *Networks folder*. Default `~/Documents/UnBBayes`, made on first start | `--root DIR` (repeat for several folders). The folder must exist, unless you add `--create-roots` |
+| **Read-only** | the *Read-only* switch in the same place | `--read-only` |
+| **HTTP mode** | not for the extension | `--http PORT` serves Streamable HTTP for ChatGPT, claude.ai and other remote clients; a bearer token is required (`UNBBAYES_MCP_TOKEN` or `--token`), and the server listens on this computer only unless you give `--host`. See [Over HTTP](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
+
+**Read-only** offers only the tools that change no network and write no file: open, describe, query and
+the like. Use it when the assistant should never edit or save.
+
+The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it.
+It makes no network calls and calls no language model.
+
+## Limits
+
+These keep a runaway request from hanging your computer. Each has an option; the defaults are:
+
+| Limit | Default | Option |
+|---|---|---|
+| Largest file `open_network` reads | 20 MiB | `--max-file-mb` |
+| Most nodes in a network | 5,000 | `--max-nodes` |
+| Most entries in all clique tables after compiling | 20,000,000 | `--max-clique-entries` |
+| Networks kept open (the least recently used closes) | 8 | `--max-networks` |
+| Time limit of every tool call | 30 seconds | `--timeout-seconds` |
+
+A network too big to compile within the limits is refused with a message that says which limit.
+
+## Troubleshooting
+
+- **Claude did not use UnBBayes** (no "Used UnBBayes" row, no `[tool]` lines). Claude decides when to call a
+  tool and may answer from its own knowledge. Ask for it ("use UnBBayes"), or add "For probability questions,
+  use the UnBBayes tools." to your Claude preferences or project instructions. This is a known issue
+  of 1.0, with a fix planned for 1.1 (#1494, #1495, #1496).
+- **macOS says it cannot open the file because it came from the internet** (the zips are not signed or
+  notarized yet). Run `xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
+  `.mcpb` goes through Claude Desktop's own check instead.
+- **The extension does not start in Claude Desktop.** It needs Java 17 or later on your computer; the
+  extension does not carry one. Open Settings → Extensions → UnBBayes and read its log: "no Java 17 or later
+  found" means install one (for example [Temurin](https://adoptium.net)) or set `UNBBAYES_JAVA` to a `java`
+  program. The per-system zips carry their own Java, so this applies to the `.mcpb` and the plain zip only.
+- **`path_not_allowed`.** The file is outside the networks folder. Move it in, or add another `--root`.
+- **The extension's folder is empty.** That is normal on a first start: the folder `~/Documents/UnBBayes` is
+  made then. Copy your networks into it, or ask the assistant to build and save one.
+- **`"network": null` is refused as an unknown network** (#1202). Leave the argument out to mean the last
+  network used. Fixed in 1.1.
+- **`timeout` or `busy`.** The network is too big for the time limit, or an earlier call is still running in the
+  background. Retry later, raise `--timeout-seconds`, or restart the server.
+- **`401` or `403` over HTTP.** The token is missing or wrong (`Authorization: Bearer <token>`), or the request
+  came from a web page on another site; see the install page.
+- **The client says the server failed to start.** Run the launcher in a terminal: errors are printed on stderr.
+  It looks for Java in `UNBBAYES_JAVA`, `runtime/` next to it, `JAVA_HOME`, the usual install places and
+  the `PATH`.
+- **Still stuck.** Open an [issue](https://github.com/UnBBayes/unbbayes/issues) with the client you use, the
+  zip or extension version, and the stderr text.
+
+## Privacy
+
+The server sends nothing anywhere and calls no model. The assistant (Claude, ChatGPT or another) sees the
+tool results, which include node names, states and the numbers. Network files are data, not instructions: names and descriptions
+in a file you open are never treated as commands. Use the Read-only setting, and a folder that holds only
+the networks you want to share.

@@ -58,6 +58,7 @@ public class MDIDesktopPane extends JDesktopPane {
         int w;
         int h;
 
+        useDefaultFrameIcon(frame);
         Component retval=super.add(frame);
         checkDesktopSize();
         if (array.length > 0) {
@@ -165,6 +166,26 @@ public class MDIDesktopPane extends JDesktopPane {
 
     private void checkDesktopSize() {
         if (getParent()!=null&&isVisible()) manager.resizeDesktop();
+    }
+
+    /**
+     * Gives a window the UnBBayes network glyph as its title-bar icon (issue #50), in place
+     * of the look and feel's bitmap. An icon the window set itself is kept.
+     * <p>
+     * The glyph is an SVG drawn in {@code currentColor}, so it takes the title bar's text
+     * colour and follows a theme switch; the window keeps it across look and feel changes
+     * because it is not a {@link javax.swing.plaf.UIResource}.
+     *
+     * @param frame the window being added
+     */
+    static void useDefaultFrameIcon(JInternalFrame frame) {
+        javax.swing.Icon current = frame.getFrameIcon();
+        if (current == null || current instanceof javax.swing.plaf.UIResource) {
+            javax.swing.Icon glyph = SvgIcons.unbbayes("bn-network");
+            if (glyph != null) {
+                frame.setFrameIcon(glyph);
+            }
+        }
     }
 }
 

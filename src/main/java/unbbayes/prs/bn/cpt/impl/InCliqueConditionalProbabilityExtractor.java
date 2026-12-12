@@ -442,6 +442,8 @@ public class InCliqueConditionalProbabilityExtractor implements
 				for (int i = 0; (i < cloneCliqueTable.tableSize() ); retIndex++, i++) {
 					ret.setValue(retIndex, cloneCliqueTable.getValue(i));
 				}
+				// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+				ProbabilisticTable.releaseTemporaryClone(cloneCliqueTable);
 			}
 		}
 		

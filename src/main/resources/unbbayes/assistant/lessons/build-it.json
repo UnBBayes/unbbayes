@@ -1,0 +1,125 @@
+{
+ "id": "build-it",
+ "title": {
+  "en": "Build it yourself",
+  "pt": "Monte você mesmo"
+ },
+ "summary": {
+  "en": "Make a two-node network by hand: nodes, states, an arrow, the tables. Then compile it and ask it a question.",
+  "pt": "Faça à mão uma rede de dois nós: nós, estados, uma seta, as tabelas. Depois compile e faça uma pergunta."
+ },
+ "tutorial": {
+  "en": "https://unbbayes.github.io/unbbayes/get-started/first-network/#5-build-it-yourself",
+  "pt": "https://unbbayes.github.io/unbbayes/pt/primeira-rede/"
+ },
+ "start": "empty",
+ "steps": [
+  {
+   "do": {
+    "en": "Add a node named **Rain** with the states **yes** and **no**. Click **Insert probabilistic variable** in the toolbar, then click the drawing area. Type the name in **Name** and press Enter; rename the states by double-clicking them in the table.",
+    "pt": "Adicione um nó chamado **Rain** com os estados **yes** e **no**. Clique em **Inserir variável de probabilidade** na barra e depois na área de desenho. Digite o nome em **Nome** e tecle Enter; renomeie os estados com clique duplo na tabela."
+   },
+   "hint": {
+    "en": "A new node is called C1 or similar and has the states false and true. Or ask me to add it, and watch.",
+    "pt": "Um nó novo se chama C1 ou parecido e tem os estados false e true. Ou peça que eu adicione, e observe."
+   },
+   "check": {
+    "type": "nodes",
+    "nodes": {
+     "Rain": [
+      "yes",
+      "no"
+     ]
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "Add a second node, **WetGrass**, with the states **yes** and **no**, below Rain.",
+    "pt": "Adicione um segundo nó, **WetGrass**, com os estados **yes** e **no**, abaixo de Rain."
+   },
+   "hint": {
+    "en": "Same as before: the node tool, then a click below Rain.",
+    "pt": "Como antes: a ferramenta de nó e um clique abaixo de Rain."
+   },
+   "check": {
+    "type": "nodes",
+    "nodes": {
+     "Rain": [
+      "yes",
+      "no"
+     ],
+     "WetGrass": [
+      "yes",
+      "no"
+     ]
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "Rain makes the grass wet, so draw an arrow from **Rain** to **WetGrass**: click **Insert edge**, then drag from Rain to WetGrass. WetGrass's table now has a column for each state of Rain.",
+    "pt": "A chuva molha a grama, então desenhe uma seta de **Rain** para **WetGrass**: clique em **Inserir arco** e arraste de Rain até WetGrass. A tabela de WetGrass ganha uma coluna para cada estado de Rain."
+   },
+   "hint": {
+    "en": "Arrows go from cause to effect.",
+    "pt": "As setas vão da causa para o efeito."
+   },
+   "check": {
+    "type": "edges",
+    "edges": [
+     [
+      "Rain",
+      "WetGrass"
+     ]
+    ]
+   }
+  },
+  {
+   "do": {
+    "en": "Fill in both tables. For Rain: how often does it rain, say 20%? For WetGrass: how often is the grass wet when it rains, and when it doesn't? Double-click a cell to type a number; each column adds up to 1. Or ask me: I'll suggest numbers and ask you before writing them.",
+    "pt": "Preencha as duas tabelas. Para Rain: com que frequência chove, digamos 20%? Para WetGrass: com que frequência a grama fica molhada quando chove, e quando não chove? Clique duas vezes numa célula para digitar; cada coluna soma 1. Ou peça a mim: eu sugiro números e pergunto antes de escrevê-los."
+   },
+   "hint": {
+    "en": "Rain: yes 0.2, no 0.8. WetGrass given Rain = yes: 0.9 and 0.1; given Rain = no: 0.15 and 0.85, if you have no better numbers.",
+    "pt": "Rain: yes 0,2, no 0,8. WetGrass dado Rain = yes: 0,9 e 0,1; dado Rain = no: 0,15 e 0,85, se não tiver números melhores."
+   },
+   "check": {
+    "type": "tables",
+    "nodes": [
+     "Rain",
+     "WetGrass"
+    ]
+   }
+  },
+  {
+   "do": {
+    "en": "**Compile** the network and look at the probabilities.",
+    "pt": "**Compile** a rede e veja as probabilidades."
+   },
+   "hint": {
+    "en": "Compile Bayesian Network, in the window's toolbar.",
+    "pt": "Compilar árvore de junção, na barra da janela."
+   },
+   "check": {
+    "type": "compiled"
+   }
+  },
+  {
+   "do": {
+    "en": "You walk out and the grass is wet. Set **WetGrass = yes** and propagate: how likely is it now that it rained? Reasoning from effect back to cause is what the network is for.",
+    "pt": "Você sai e a grama está molhada. Marque **WetGrass = yes** e propague: qual a chance agora de ter chovido? Raciocinar do efeito de volta à causa é para isso que serve a rede."
+   },
+   "hint": {
+    "en": "Double-click yes under WetGrass in the evidence tree, then Propagate. Or ask me to show it.",
+    "pt": "Clique duas vezes em yes sob WetGrass na árvore de evidências e propague. Ou peça que eu mostre."
+   },
+   "check": {
+    "type": "evidence",
+    "evidence": {
+     "WetGrass": "yes"
+    }
+   }
+  }
+ ]
+}

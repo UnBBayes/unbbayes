@@ -46,7 +46,7 @@ release add none. The choice is used by **Compile Bayesian Network**
 `-a` names another class:
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L \
+java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L \
      -a unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm
 ```
 

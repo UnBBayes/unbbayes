@@ -1,0 +1,137 @@
+<?xml version='1.0' encoding='US-ASCII'?>
+<xbifns:XMLBIF version="0.6" xmlns:xbifns="http://unbbayes.sourceforge.net/xml/XMLBIF_0_6.xsd">
+  <xbifns:header>
+    <xbifns:version>1.0</xbifns:version>
+    <xbifns:name>Greek_Exit_Draft_3-18-2012</xbifns:name>
+    <xbifns:creator>UnBBayes</xbifns:creator>
+  </xbifns:header>
+  <xbifns:staticProperty>
+    <xbifns:nodeSize>0</xbifns:nodeSize>
+    <xbifns:nodeFontSize>0</xbifns:nodeFontSize>
+    <xbifns:colorUtilityNode>0</xbifns:colorUtilityNode>
+    <xbifns:colorDecisionNode>0</xbifns:colorDecisionNode>
+    <xbifns:colorDiscreteProbabilisticNode>0</xbifns:colorDiscreteProbabilisticNode>
+    <xbifns:colorContinuousProbilisticNode>0</xbifns:colorContinuousProbilisticNode>
+    <xbifns:colorExplanationNode>0</xbifns:colorExplanationNode>
+  </xbifns:staticProperty>
+  <xbifns:hierarchy>
+    <xbifns:root name="Information Variable">
+      <xbifns:level name="Germany uses political and economic influence to keep Greece in EU"/>
+      <xbifns:level name="Greek Election Results"/>
+      <xbifns:level name="Greek Govt chooses to withdraw"/>
+      <xbifns:level name="DAGGRE Now"/>
+      <xbifns:level name="DAGGRE Prev"/>
+      <xbifns:level name="Other Poll or Market"/>
+      <xbifns:level name="EU Votes to Eject Greece"/>
+      <xbifns:level name="Will Greece exit the EU?"/>
+      <xbifns:level name="Social pressures from German population will force Greece to exit"/>
+      <xbifns:level name="Alternative legal propositions to keep Greece in te EU"/>
+      <xbifns:level name="C0"/>
+      <xbifns:level name="Others"/>
+      <xbifns:level name="C1"/>
+      <xbifns:level name="C2"/>
+      <xbifns:level name="C3"/>
+      <xbifns:level name="C11"/>
+      <xbifns:level name="C12"/>
+      <xbifns:level name="C10"/>
+    </xbifns:root>
+  </xbifns:hierarchy>
+  <xbifns:network>
+    <xbifns:variables>
+      <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="192" xPos="114" type="DiscreteProbabilistic" name="Germany">
+        <xbifns:description>Germany uses political and economic influence to keep Greece in EU</xbifns:description>
+        <xbifns:state name="True"/>
+        <xbifns:state name="False"/>
+      </xbifns:variable>
+      <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="326" xPos="562" type="DiscreteProbabilistic" name="Withdraw">
+        <xbifns:description>Greek Govt chooses to withdraw</xbifns:description>
+        <xbifns:state name="True"/>
+        <xbifns:state name="False"/>
+      </xbifns:variable>
+      <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="322" xPos="282" type="DiscreteProbabilistic" name="Ejected">
+        <xbifns:description>EU Votes to Eject Greece</xbifns:description>
+        <xbifns:state name="True"/>
+        <xbifns:state name="False"/>
+      </xbifns:variable>
+      <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="478" xPos="414" type="DiscreteProbabilistic" name="Hypothesis">
+        <xbifns:description>Will Greece exit the EU?</xbifns:description>
+        <xbifns:state name="True"/>
+        <xbifns:state name="False"/>
+      </xbifns:variable>
+      <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="192" xPos="411" type="DiscreteProbabilistic" name="Others">
+        <xbifns:description>Others</xbifns:description>
+        <xbifns:state name="True"/>
+        <xbifns:state name="False"/>
+      </xbifns:variable>
+    </xbifns:variables>
+    <xbifns:structure>
+      <xbifns:edge child="Ejected" parent="Germany"/>
+      <xbifns:edge child="Ejected" parent="Others"/>
+      <xbifns:edge child="Hypothesis" parent="Ejected"/>
+      <xbifns:edge child="Hypothesis" parent="Withdraw"/>
+      <xbifns:edge child="Others" parent="Germany"/>
+    </xbifns:structure>
+    <xbifns:conditionalDistributionSet>
+      <xbifns:conditionalDistribution type="Discrete">
+        <xbifns:owner name="Germany"/>
+        <xbifns:CPT>
+          <xbifns:dependentParentIndex index="0">0.20000000298023224</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="1">0.800000011920929</xbifns:dependentParentIndex>
+        </xbifns:CPT>
+      </xbifns:conditionalDistribution>
+      <xbifns:conditionalDistribution type="Discrete">
+        <xbifns:owner name="Withdraw"/>
+        <xbifns:CPT>
+          <xbifns:dependentParentIndex index="0">0.10000000149011612</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="1">0.8999999761581421</xbifns:dependentParentIndex>
+        </xbifns:CPT>
+      </xbifns:conditionalDistribution>
+      <xbifns:conditionalDistribution type="Discrete">
+        <xbifns:owner name="Ejected"/>
+        <xbifns:parents>
+          <xbifns:parent index="0" name="Others"/>
+          <xbifns:parent index="1" name="Germany"/>
+        </xbifns:parents>
+        <xbifns:CPT>
+          <xbifns:dependentParentIndex index="0">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="1">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="2">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="3">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="4">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="5">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="6">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="7">1.0</xbifns:dependentParentIndex>
+        </xbifns:CPT>
+      </xbifns:conditionalDistribution>
+      <xbifns:conditionalDistribution type="Discrete">
+        <xbifns:owner name="Hypothesis"/>
+        <xbifns:parents>
+          <xbifns:parent index="0" name="Withdraw"/>
+          <xbifns:parent index="1" name="Ejected"/>
+        </xbifns:parents>
+        <xbifns:CPT>
+          <xbifns:dependentParentIndex index="0">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="1">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="2">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="3">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="4">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="5">1.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="6">0.0</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="7">1.0</xbifns:dependentParentIndex>
+        </xbifns:CPT>
+      </xbifns:conditionalDistribution>
+      <xbifns:conditionalDistribution type="Discrete">
+        <xbifns:owner name="Others"/>
+        <xbifns:parents>
+          <xbifns:parent index="0" name="Germany"/>
+        </xbifns:parents>
+        <xbifns:CPT>
+          <xbifns:dependentParentIndex index="0">0.8999999761581421</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="1">0.10000000149011612</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="2">0.10000000149011612</xbifns:dependentParentIndex>
+          <xbifns:dependentParentIndex index="3">0.8999999761581421</xbifns:dependentParentIndex>
+        </xbifns:CPT>
+      </xbifns:conditionalDistribution>
+    </xbifns:conditionalDistributionSet>
+  </xbifns:network>
+</xbifns:XMLBIF>

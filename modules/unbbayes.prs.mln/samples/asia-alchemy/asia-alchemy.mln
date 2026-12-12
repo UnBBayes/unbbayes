@@ -1,0 +1,23 @@
+//predicate declarations
+VisitToAsia(Person)
+LungCancer(Person)
+Smoking(Person)
+TuberculosisOrCancer(Person)
+Bronchitis(Person)
+Tuberculosis(Person)
+Dyspnea(Person)
+XRayResult(Person)
+
+3.92007    TuberculosisOrCancer(a1)
+1.33059    XRayResult(a1)
+-4.17707   Tuberculosis(a1)
+3.33529    Dyspnea(a1)
+1.05807    LungCancer(a1)
+-3.53333   Bronchitis(a1)
+-4.49997   VisitToAsia(a1)
+0.698105   Smoking(a1)
+1.39127    !Smoking(a1) v LungCancer(a1) v TuberculosisOrCancer(a1)
+8.37525    Tuberculosis(a1) v Bronchitis(a1) v !TuberculosisOrCancer(a1)
+-6.26247   Tuberculosis(a1) v Bronchitis(a1) v TuberculosisOrCancer(a1) v Dyspnea(a1)
+-3.505     Tuberculosis(a1) v LungCancer(a1) v Bronchitis(a1) v TuberculosisOrCancer(a1) v XRayResult(a1)
+

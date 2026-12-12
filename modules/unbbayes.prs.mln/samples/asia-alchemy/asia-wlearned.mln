@@ -1,0 +1,44 @@
+//Asia example for MLN
+
+//Predicates
+VisitToAsia(Person)
+Tuberculosis(Person)
+Smoking(Person)
+LungCancer(Person)
+Bronchitis(Person)
+TuberculosisOrCancer(Person)
+XRayResult(Person)
+Dyspnea(Person)
+
+//Formulas
+
+// 1 VisitToAsia(x) => Tuberculosis(x)
+-2.4305 !VisitToAsia(x) v Tuberculosis(x)
+
+// 1 Smoking(x) => LungCancer(x)
+0.4207 !Smoking(x) v LungCancer(x)
+
+// 1 Smoking(x) => Bronchitis(x)
+-2.2554 !Smoking(x) v Bronchitis(x)
+
+
+// 1 (Tuberculosis(x) v LungCancer(x)) <=> TuberculosisOrCancer(x)
+// 1 (Tuberculosis(x) v LungCancer(x)) => TuberculosisOrCancer(x)
+// 1 !(Tuberculosis(x) v LungCancer(x)) v TuberculosisOrCancer(x)
+// 1 TuberculosisOrCancer(x) => (Tuberculosis(x) v LungCancer(x))
+15.4264  !Tuberculosis(x) v TuberculosisOrCancer(x)
+-2.4233 !LungCancer(x) v TuberculosisOrCancer(x)
+-0.1757 !TuberculosisOrCancer(x) v Tuberculosis(x) v LungCancer(x)
+
+
+14.5973 !Tuberculosis(x) v !LungCancer(x) v TuberculosisOrCancer(x)
+-0.1757 Tuberculosis(x) v LungCancer(x) v !TuberculosisOrCancer(x)
+
+// 1 TuberculosisOrCancer(x) => XRayResult(x)
+0.1844 !TuberculosisOrCancer(x) v XRayResult(x)
+
+// 1 TuberculosisOrCancer(x) => Dyspnea(x)
+2.5435  !TuberculosisOrCancer(x) v Dyspnea(x)
+
+// 1 Bronchitis(x) => Dyspnea(x)
+1.1539 !Bronchitis(x) v Dyspnea(x)

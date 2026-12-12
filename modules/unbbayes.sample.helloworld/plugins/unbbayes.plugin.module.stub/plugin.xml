@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This is the plugin descriptor for UnBBayes' stub module. -->
+<plugin id="unbbayes.plugin.module.stub" version="1.0.0">
+    <requires>
+        <import plugin-id="unbbayes.util.extension.core"/>
+    </requires>
+    <runtime>
+        <library type="resources" path="icons/" id="icons">
+        	<export prefix="*"/>
+        </library>
+        <!-- It seems that loaders does not work as expected on jar files -->
+        <!-- If you change/add the libraries, change/add these library declaration too -->
+        <library id="unbbayes.plugin.module.stub" path="unbbayes.plugin.module.stub-1.0.0.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+    </runtime>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="stub">
+        <parameter id="class" value="unbbayes.plugin.module.stub.StubModule" />
+        <parameter id="name" value="stub" />
+        <!-- If  PomcModule doesen'have default construtor, i'll need to add a new parameter 
+        here <parameter id="builder" value="PomcModuleBuilder">  -->
+        
+		<parameter id="description" value="Stub" />
+		<!-- This icon must be changed -->
+		<parameter id="icon" value="plugin-icon.png" />
+		<parameter id="category" value="tool" />
+    </extension>
+</plugin>

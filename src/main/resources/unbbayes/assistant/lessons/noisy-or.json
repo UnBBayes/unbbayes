@@ -1,0 +1,109 @@
+{
+ "id": "noisy-or",
+ "title": {
+  "en": "Big tables with noisy-OR",
+  "pt": "Tabelas grandes com noisy-OR"
+ },
+ "summary": {
+  "en": "A fever with three causes has an 8-row table. Fill it from four numbers instead, with noisy-OR.",
+  "pt": "Uma febre com três causas tem uma tabela de 8 linhas. Preencha-a com quatro números, usando noisy-OR."
+ },
+ "tutorial": {
+  "en": "https://unbbayes.github.io/unbbayes/tutorials/noisy-max/",
+  "pt": "https://unbbayes.github.io/unbbayes/pt/tabela-noisy-max/"
+ },
+ "start": "empty",
+ "steps": [
+  {
+   "do": {
+    "en": "Make four nodes with the states **yes** and **no**: **Cold**, **Flu** and **Malaria** on top, **Fever** below. You can draw them, or ask me: \"add Cold, Flu and Malaria as causes of Fever\".",
+    "pt": "Crie quatro nós com os estados **yes** e **no**: **Cold**, **Flu** e **Malaria** em cima, **Fever** embaixo. Você pode desenhá-los, ou pedir: \"adicione Cold, Flu e Malaria como causas de Fever\"."
+   },
+   "check": {
+    "type": "nodes",
+    "nodes": {
+     "Cold": [
+      "yes",
+      "no"
+     ],
+     "Flu": [
+      "yes",
+      "no"
+     ],
+     "Malaria": [
+      "yes",
+      "no"
+     ],
+     "Fever": [
+      "yes",
+      "no"
+     ]
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "Draw an arrow from each cause to **Fever**. Its table now has 8 rows, one per combination of the three causes: too many to guess one by one.",
+    "pt": "Desenhe uma seta de cada causa para **Fever**. A tabela dela passa a ter 8 linhas, uma por combinação das três causas: muitas para chutar uma a uma."
+   },
+   "check": {
+    "type": "edges",
+    "edges": [
+     [
+      "Cold",
+      "Fever"
+     ],
+     [
+      "Flu",
+      "Fever"
+     ],
+     [
+      "Malaria",
+      "Fever"
+     ]
+    ]
+   }
+  },
+  {
+   "do": {
+    "en": "Noisy-OR assumes each cause acts on its own. Then four numbers fill the table: the chance of fever with **only** a cold, with only flu, with only malaria, and with none of them (the *leak*). Ask me \"help me fill in the table of Fever\", and answer my questions.",
+    "pt": "O noisy-OR supõe que cada causa age sozinha. Aí quatro números preenchem a tabela: a chance de febre **só** com resfriado, só com gripe, só com malária, e sem nenhuma delas (o *vazamento*). Peça \"me ajude a preencher a tabela de Fever\" e responda às minhas perguntas."
+   },
+   "hint": {
+    "en": "If you have no numbers at hand: cold 40 in 100, flu 80, malaria 90, none 5.",
+    "pt": "Se não tiver números: resfriado 40 em 100, gripe 80, malária 90, nenhuma 5."
+   },
+   "check": {
+    "type": "tables",
+    "nodes": [
+     "Fever"
+    ]
+   }
+  },
+  {
+   "do": {
+    "en": "Fill in the three causes too (how common is each?), then **compile**, and set **Fever = yes**. Which cause became most likely? Ask me why.",
+    "pt": "Preencha também as três causas (quão comum é cada uma?), depois **compile** e marque **Fever = yes**. Qual causa ficou mais provável? Pergunte-me por quê."
+   },
+   "check": {
+    "type": "all",
+    "checks": [
+     {
+      "type": "tables",
+      "nodes": [
+       "Cold",
+       "Flu",
+       "Malaria"
+      ]
+     },
+     {
+      "type": "evidence",
+      "evidence": {
+       "Fever": "yes"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+# A GraphDB repository for the example FraudInPublicProcurement.ubf (#606): ID "procurement", with the
+# OWL 2 RL rule set the PR-OWL 2 RL plug-in is made for. Create it with
+#   curl -X POST -F config=@FraudInPublicProcurement-graphdb.ttl http://localhost:7200/rest/repositories
+# Checked with GraphDB 10.8 Free.
+
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rep: <http://www.openrdf.org/config/repository#> .
+@prefix sr: <http://www.openrdf.org/config/repository/sail#> .
+@prefix sail: <http://www.openrdf.org/config/sail#> .
+@prefix graphdb: <http://www.ontotext.com/config/graphdb#> .
+
+[] a rep:Repository ;
+   rep:repositoryID "procurement" ;
+   rdfs:label "PR-OWL 2 RL example: fraud in public procurement" ;
+   rep:repositoryImpl [
+      rep:repositoryType "graphdb:SailRepository" ;
+      sr:sailImpl [
+         sail:sailType "graphdb:Sail" ;
+         graphdb:ruleset "owl2-rl-optimized"
+      ]
+   ] .

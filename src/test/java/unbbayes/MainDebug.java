@@ -5,7 +5,6 @@ package unbbayes;
 
 import java.util.Locale;
 
-import unbbayes.controller.MainController;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 
@@ -26,7 +25,8 @@ public class MainDebug {
 		// uncomment the below line and change the locale to test resources and locales
 		Locale.setDefault(Locale.ENGLISH);
 		ResourceController.newInstance().setDefaultLocale(Locale.ENGLISH);
-		new MainController();
+		// build the GUI on the event dispatch thread, like Main does (issue #36)
+		Main.startGraphicalMode(args);
 	}
 
 }

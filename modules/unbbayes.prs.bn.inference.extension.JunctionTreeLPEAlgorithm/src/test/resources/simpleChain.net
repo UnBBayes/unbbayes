@@ -1,0 +1,92 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(Grand parent,Parent,Main,Child,Grand child)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node N0
+{
+     label = "Grand parent";
+     position = (26 16);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N1
+{
+     label = "Parent";
+     position = (26 116);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N2
+{
+     label = "Main";
+     position = (27 218);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N3
+{
+     label = "Child";
+     position = (288 218);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N4
+{
+     label = "Grand child";
+     position = (287 116);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N5
+{
+     label = "Negligible";
+     position = (287 16);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+potential (N0)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (N1 | N0)
+{
+ data = (( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
+potential (N2 | N1)
+{
+ data = (( 1.0 0.0 )
+( 0.25 0.75 ));
+}
+
+potential (N3 | N2)
+{
+ data = (( 1.0 0.0 )
+( 0.1 0.9 ));
+}
+
+potential (N4 | N3)
+{
+ data = (( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
+potential (N5 | N4)
+{
+ data = (( 0.5 0.5 )
+( 0.5 0.5 ));
+}
+

@@ -9,13 +9,17 @@ from scratch.
 
 Before you start, [install and run UnBBayes](install.md).
 
-!!! note "Screenshots pending (new look)"
-    The editor's look is being renewed in open pull requests. This page describes the editor on `main`;
-    screenshots will be added once the new look is merged. The probabilities below do not depend on the
-    look: they were computed with UnBBayes itself (see [the last section](#check-it-from-the-command-line)).
+The screenshots follow the light or dark look of this site; switch with the toggle at the top of the
+page. UnBBayes has both themes too: the sun (**Light theme**) and moon (**Dark theme**) buttons in its toolbar.
 
-<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
-     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+<!-- tutorial-test: unbbayes.docs.FirstNetworkPageTest -->
+<!-- The test reads the tables of sections 3 and 4 and the command-line output from this page and from
+     docs/pt/primeira-rede.md, and checks every number against UnBBayes (#152, #410). -->
+
+!!! success "Checked by a test"
+    Every probability on this page is recomputed from `examples/bn/net/asia.net` on each build by
+    [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java), so the numbers
+    you see are the numbers UnBBayes gives. See [Tutorials](../tutorials/index.md) for the others.
 
 ## The story
 
@@ -45,19 +49,27 @@ An arc (arrow) goes from each parent to its child: `A → T`, `S → L`, `S → 
 1. Choose **File > Open...**.
 2. Go to the `examples/bn/net/` folder of your UnBBayes folder and open `asia.net`.
 
-Or start UnBBayes with the file: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+Or start UnBBayes with the file: `java -jar unbbayes.jar -gui -n examples/bn/net/asia.net`.
 
 The same network is in [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the
 source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
 
-A window titled **Chest-clinic [asia.net]** opens in *edit mode*: the nodes are drawn as ovals with their
-names and the arcs as arrows.
+A window titled **Chest-clinic [asia.net]** opens in *edit mode*: each node is a rounded box with its name,
+and the arcs are arrows.
+
+![The Asia network open in edit mode: eight nodes, A, S, T, L, B, E, X and D, joined by arrows](../assets/tutorials/first-network/light/01-open.png#only-light)
+![The Asia network open in edit mode: eight nodes, A, S, T, L, B, E, X and D, joined by arrows](../assets/tutorials/first-network/dark/01-open.png#only-dark)
+
 
 ## 2. Nodes, states and probability tables
 
 Click a node to select it. Its name and description appear in the **Name** and **Description** fields, and
 its *conditional probability table* (CPT) appears in the **Table** tab above the drawing. If a node is out
 of sight (`X` and `D` are at the bottom), scroll or maximize the window.
+
+![Node D selected: its name and description at the top, and its probability table with one column per combination of B and E](../assets/tutorials/first-network/light/02-table.png#only-light)
+![Node D selected: its name and description at the top, and its probability table with one column per combination of B and E](../assets/tutorials/first-network/dark/02-table.png#only-dark)
+
 
 - A node without parents has a single row: its *prior* probabilities. `A` (Visit to Asia?) is `yes` with
   probability 0.01; `S` (Smoker?) is `yes` with 0.5.
@@ -93,9 +105,12 @@ Click the **Compile Bayesian Network** button in the window's toolbar (hover ove
 names). UnBBayes builds a *junction tree*, the structure it uses to compute probabilities, and switches to
 *compiled mode*:
 
-- on the left, the *evidence tree* lists every node by its name (`X`, `B`, ...), already expanded, with the
-  probability of each state in percent (`yes: 11.03`);
-- on the right, the network, each node drawn as a box with its states and their probabilities.
+- on the left, the *evidence tree* lists every node by its name (`X`, `B`, ...) with the probability of each
+  state in percent and a bar (`yes 11.03%`);
+- on the right, the network, each node drawn as a box with its states, their probabilities and bars.
+
+![Compiled mode: the evidence tree on the left and the network on the right, every node showing the probabilities of yes and no](../assets/tutorials/first-network/light/03-compiled.png#only-light)
+![Compiled mode: the evidence tree on the left and the network on the right, every node showing the probabilities of yes and no](../assets/tutorials/first-network/dark/03-compiled.png#only-dark)
 
 Before any evidence, these are the prior probabilities of `yes`:
 
@@ -116,8 +131,8 @@ To go back and edit the network, click **Return to edit mode**.
 
 The patient's X-ray is positive.
 
-1. In the evidence tree, under **X**, double-click the state **yes**. It becomes `yes: 100` and the node
-   `X` turns grey in the drawing: it has evidence (a *finding*). The other nodes do not change yet.
+1. In the evidence tree, under **X**, double-click the state **yes**. It becomes `yes 100%`, and `X` gets a
+   check mark and a green border: it has evidence (a *finding*). The other nodes do not change yet.
 2. Click **Propagate evidence** (or press Ctrl + P).
 
 Every probability is updated given the evidence: these are the *posterior* probabilities.
@@ -131,6 +146,9 @@ Every probability is updated given the evidence: these are the *posterior* proba
 | S Smoker? | 50.00 % | 68.78 % |
 | D Dyspnoea? | 43.60 % | 64.08 % |
 | A Visit to Asia? | 1.00 % | 1.32 % |
+
+![After X = yes and Propagate evidence: T is 9.24%, L 48.87%, B 50.63%](../assets/tutorials/first-network/light/04-xray.png#only-light)
+![After X = yes and Propagate evidence: T is 9.24%, L 48.87%, B 50.63%](../assets/tutorials/first-network/dark/04-xray.png#only-dark)
 
 A positive X-ray makes lung cancer about nine times more likely, and also raises tuberculosis. Bronchitis
 changes less: the X-ray does not depend on it, only on smoking, which the X-ray makes more likely.
@@ -150,10 +168,13 @@ The visit to Asia makes tuberculosis much more likely, and lung cancer *less* li
 said about smoking: tuberculosis now *explains away* the X-ray. This reasoning in both directions, from
 causes to effects and back, is what a Bayesian network does.
 
+![With X, D and A all yes: T rises to 39.17% and L falls to 44.43%](../assets/tutorials/first-network/light/05-explaining-away.png#only-light)
+![With X, D and A all yes: T rises to 39.17% and L falls to 44.43%](../assets/tutorials/first-network/dark/05-explaining-away.png#only-dark)
+
+
 To start over, click **Reset beliefs** (Ctrl + R), which removes all evidence. To remove the evidence of
-one node only, click its name in the evidence tree, then click the *second* button called **Reset beliefs**,
-the one with Ctrl + Shift + R in its tooltip; the probabilities are updated at once. (On `main` both buttons
-have the same name, see [#159](https://github.com/UnBBayes/unbbayes/issues/159).)
+one node only, click its name in the evidence tree, then click **Remove evidence of selected node**
+(Ctrl + Shift + R); the probabilities are updated at once.
 
 ## 5. Build it yourself
 
@@ -187,18 +208,18 @@ X: yes
 Then run, in the UnBBayes folder (see [command-line options](install.md#command-line-options)):
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B
+java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B
 ```
 
 ```text
-T=0.092410885,0.9075891
-L=0.48871133,0.51128864
-B=0.50632614,0.4936738
+T=0.092410885,0.9075892
+L=0.48871142,0.51128864
+B=0.5063262,0.49367386
 ```
 
 Each line gives the probabilities of the states `yes` and `no`: P(T = yes | X = yes) = 0.0924,
 P(L = yes | X = yes) = 0.4887, P(B = yes | X = yes) = 0.5063, the numbers of step 4. This output was
-produced by release 4.22.18 and by the current `main` branch.
+checked against the current code on every build, and 4.22.18 (2020) gives the same numbers.
 
 ## Next steps
 

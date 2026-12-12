@@ -1,0 +1,60 @@
+net
+{
+     node_size = (0 0);
+     name = "Fever";
+}
+
+node Cold
+{
+     label = "Has a cold";
+     position = (60 40);
+     states = ("no" "yes");
+}
+
+node Flu
+{
+     label = "Has flu";
+     position = (460 40);
+     states = ("no" "yes");
+}
+
+node Malaria
+{
+     label = "Has malaria";
+     position = (860 40);
+     states = ("no" "yes");
+}
+
+node Fever
+{
+     label = "Has fever";
+     position = (460 260);
+     states = ("no" "yes");
+}
+
+potential (Cold)
+{
+ data = ( 0.7 0.3 );
+}
+
+potential (Flu)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (Malaria)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (Fever | Cold Flu Malaria)
+{
+ data = (((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))
+((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))));
+}

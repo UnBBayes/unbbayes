@@ -1,104 +1,40 @@
 package unbbayes.controller;
 
 import java.awt.Component;
-import java.awt.Cursor;
-import java.util.ResourceBundle;
 
-import javax.help.HelpSet;
-import javax.help.JHelp;
-import javax.swing.JFrame;
+import unbbayes.gui.util.DocsBrowser;
 
 /**
- * Controller for Java Helper
+ * Opens help for a window. It used to show the JavaHelp help sets bundled in the core;
+ * since issue #449 it opens the documentation site instead, and JavaHelp is gone.
+ * <p>
+ * The class stays so that plug-ins compiled against older cores (the data-mining tools
+ * call {@link #openHelp(Component)} from their Help buttons) keep working unchanged.
+ *
+ * @deprecated use {@link DocsBrowser#openFor(Component)}.
  */
+@Deprecated
 public class JavaHelperController {
 
-	private static JavaHelperController singleton; 
-	
-	private ResourceBundle resource = 
-		unbbayes.util.ResourceController.newInstance().getBundle(
-				unbbayes.controller.resources.ControllerResources.class.getName());
-	
-	public static JavaHelperController getInstance(){
-		if(singleton == null){
-			singleton = new JavaHelperController(); 
-		}
-		
-		return singleton; 
-	}
-	
-	/**
-	 * Open a help using the JavaHelp System.
-	 * 
-	 * @param component Component father of the JavaHelp Component
-	 */
-	public void openHelp(Component component) throws Exception
-	{	 component.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-	
-		String className = component.getClass().getName();
-		HelpSet set = null;
-		boolean find = false; 
-		
-		if (className.equals("unbbayes.datamining.gui.InvokerMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/DataMiningHelp/Data_Mining.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.id3.DecisionTreeMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/DataMiningHelp/Decision_Tree.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.c45.DecisionTreeMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/C45Help/C45.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.evaluation.EvaluationMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/DataMiningHelp/Evaluation.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.naivebayes.NaiveBayesMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/DataMiningHelp/Naive_Bayes.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.preprocessor.PreprocessorMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/DataMiningHelp/Preprocessor.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.neuralmodel.NeuralModelMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/CNMHelp/cnm.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.datamining.gui.neuralnetwork.NeuralNetworkMain")){	 
-			set = new HelpSet(null, getClass().getResource("/help/BpnHelp/BpnHelp.hs"));
-			find = true; 
-		}
-		
-		if (className.equals("unbbayes.gui.UnBBayesFrame")){	 
-			set = new HelpSet(null, getClass().getResource("/help/JUnBBayes.hs"));
-			find = true; 
-		}
-		
-		if (!find){
-			component.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-			throw new Exception("HelpSet not found "+this.getClass().getName());
-		}
+	private static JavaHelperController singleton;
 
-		JHelp help = new JHelp(set);
-		JFrame f = new JFrame();
-		f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		f.setContentPane(help);
-		f.pack();
-		f.setLocationRelativeTo(component); 
-		f.setTitle(resource.getString("helperDialogTitle"));
-		f.setVisible(true);
-		
-		component.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-	}	
-	
+	/** @return the shared instance */
+	public static JavaHelperController getInstance() {
+		if (singleton == null) {
+			singleton = new JavaHelperController();
+		}
+		return singleton;
+	}
+
+	/**
+	 * Opens the documentation page for the window that asked (see
+	 * {@link unbbayes.util.DocsLinks#forWindow(String, java.util.Locale)}), or shows its
+	 * address when no browser can be opened.
+	 *
+	 * @param component the window that asked for help
+	 * @throws Exception never since #449; kept in the signature for callers' catch blocks
+	 */
+	public void openHelp(Component component) throws Exception {
+		DocsBrowser.openFor(component);
+	}
 }

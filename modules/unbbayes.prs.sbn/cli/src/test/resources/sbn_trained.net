@@ -1,0 +1,378 @@
+net
+{
+     node_size = (0 0);
+     name = "NewNetwork";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+     UnBBayes_Count_Tables = "Performer_Participant_0vsodfj,Asset_Flow_1chf9o0,Performer_Participant_0uci2xt,Performer_Lane_08mw5lb,Performer_Lane_0motn16,Asset_Flow_1wx7ndn,Performer_Participant_0ycvtel,Performer_Lane_0uwans2,Task_Activity_1vu9vvw,Service_Collaboration_1iq2twn,Task_Activity_1mizk6r,Task_Activity_08de82z,ANDPrecedenceTaskList_Gateway_06vfc7x,Task_Activity_0ykhmca,Task_Activity_07y81cl,Task_Activity_15e33ak,Task_Activity_14llohk,Task_Activity_0qctz4b,Task_Activity_0obqpid,ANDPrecedenceTaskList_Gateway_0z9ba90,Task_Activity_0gm9kom,Mission";
+}
+
+node Performer_Participant_0vsodfj
+{
+     label = "Performer_Participant_0vsodfj";
+     position = (1120 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Asset_Flow_1chf9o0
+{
+     label = "Asset_Flow_1chf9o0";
+     position = (560 1080);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Performer_Participant_0uci2xt
+{
+     label = "Performer_Participant_0uci2xt";
+     position = (1400 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Performer_Lane_08mw5lb
+{
+     label = "Performer_Lane_08mw5lb";
+     position = (840 720);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Performer_Lane_0motn16
+{
+     label = "Performer_Lane_0motn16";
+     position = (560 720);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Asset_Flow_1wx7ndn
+{
+     label = "Asset_Flow_1wx7ndn";
+     position = (840 1080);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Performer_Participant_0ycvtel
+{
+     label = "Performer_Participant_0ycvtel";
+     position = (280 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Performer_Lane_0uwans2
+{
+     label = "Performer_Lane_0uwans2";
+     position = (280 1080);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_1vu9vvw
+{
+     label = "Task_Activity_1vu9vvw";
+     position = (560 960);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Service_Collaboration_1iq2twn
+{
+     label = "Service_Collaboration_1iq2twn";
+     position = (840 960);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_1mizk6r
+{
+     label = "Task_Activity_1mizk6r";
+     position = (280 840);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_08de82z
+{
+     label = "Task_Activity_08de82z";
+     position = (840 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node ANDPrecedenceTaskList_Gateway_06vfc7x
+{
+     label = "ANDPrecedenceTaskList_Gateway_06vfc7x";
+     position = (1400 720);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_0ykhmca
+{
+     label = "Task_Activity_0ykhmca";
+     position = (1400 600);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_07y81cl
+{
+     label = "Task_Activity_07y81cl";
+     position = (2240 600);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_15e33ak
+{
+     label = "Task_Activity_15e33ak";
+     position = (1680 480);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_14llohk
+{
+     label = "Task_Activity_14llohk";
+     position = (1120 480);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_0qctz4b
+{
+     label = "Task_Activity_0qctz4b";
+     position = (1960 600);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_0obqpid
+{
+     label = "Task_Activity_0obqpid";
+     position = (840 480);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node ANDPrecedenceTaskList_Gateway_0z9ba90
+{
+     label = "ANDPrecedenceTaskList_Gateway_0z9ba90";
+     position = (840 360);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task_Activity_0gm9kom
+{
+     label = "Task_Activity_0gm9kom";
+     position = (560 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Mission
+{
+     label = "Mission";
+     position = (280 120);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+potential (Performer_Participant_0vsodfj)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Asset_Flow_1chf9o0)
+{
+ data = ( 11.0 0.0 );
+}
+
+potential (Performer_Participant_0uci2xt)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Performer_Lane_08mw5lb)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Performer_Lane_0motn16)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Asset_Flow_1wx7ndn)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Performer_Participant_0ycvtel)
+{
+ data = ( 10.0 1.0 );
+}
+
+potential (Performer_Lane_0uwans2)
+{
+ data = ( 11.0 0.0 );
+}
+
+potential (Task_Activity_1vu9vvw | Performer_Lane_0uwans2)
+{
+ data = (( 11.0 0.0 )
+( 0.0 0.0 ));
+}
+
+potential (Service_Collaboration_1iq2twn | Asset_Flow_1chf9o0 Asset_Flow_1wx7ndn)
+{
+ data = ((( 0.0 10.0 )
+( 0.0 1.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_1mizk6r | Performer_Lane_0uwans2 Service_Collaboration_1iq2twn Task_Activity_1vu9vvw)
+{
+ data = (((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 11.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 ))));
+}
+
+potential (Task_Activity_08de82z | Service_Collaboration_1iq2twn)
+{
+ data = (( 0.0 0.0 )
+( 11.0 0.0 ));
+}
+
+potential (ANDPrecedenceTaskList_Gateway_06vfc7x | Task_Activity_1mizk6r)
+{
+ data = (( 11.0 0.0 )
+( 0.0 0.0 ));
+}
+
+potential (Task_Activity_0ykhmca | ANDPrecedenceTaskList_Gateway_06vfc7x Performer_Lane_0uwans2)
+{
+ data = ((( 11.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_07y81cl | ANDPrecedenceTaskList_Gateway_06vfc7x Performer_Lane_08mw5lb)
+{
+ data = ((( 10.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_15e33ak | Performer_Lane_08mw5lb Task_Activity_07y81cl)
+{
+ data = ((( 10.0 0.0 )
+( 0.0 0.0 ))
+(( 1.0 0.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_14llohk | Performer_Lane_0uwans2 Task_Activity_0ykhmca)
+{
+ data = ((( 0.0 11.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_0qctz4b | Performer_Lane_0motn16 ANDPrecedenceTaskList_Gateway_06vfc7x)
+{
+ data = ((( 0.0 10.0 )
+( 0.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 0.0 )));
+}
+
+potential (Task_Activity_0obqpid | Performer_Lane_0motn16 Task_Activity_0qctz4b)
+{
+ data = ((( 0.0 0.0 )
+( 10.0 0.0 ))
+(( 0.0 0.0 )
+( 1.0 0.0 )));
+}
+
+potential (ANDPrecedenceTaskList_Gateway_0z9ba90 | Task_Activity_1mizk6r Task_Activity_0obqpid Task_Activity_14llohk Task_Activity_15e33ak)
+{
+ data = ((((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 11.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 ))))
+(((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))));
+}
+
+potential (Task_Activity_0gm9kom | ANDPrecedenceTaskList_Gateway_0z9ba90 Service_Collaboration_1iq2twn Performer_Lane_0uwans2)
+{
+ data = (((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 11.0 0.0 )
+( 0.0 0.0 ))));
+}
+
+potential (Mission | Task_Activity_0gm9kom Task_Activity_08de82z Performer_Participant_0vsodfj Performer_Participant_0uci2xt Performer_Participant_0ycvtel)
+{
+ data = (((((( 10.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 1.0 ))))
+(((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))))
+((((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 ))))
+(((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 )))
+((( 0.0 0.0 )
+( 0.0 0.0 ))
+(( 0.0 0.0 )
+( 0.0 0.0 ))))));
+}

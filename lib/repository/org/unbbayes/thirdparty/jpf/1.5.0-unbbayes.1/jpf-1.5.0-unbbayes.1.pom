@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.unbbayes.thirdparty</groupId>
+  <artifactId>jpf</artifactId>
+  <version>1.5.0-unbbayes.1</version>
+  <packaging>jar</packaging>
+  <name>Java Plug-in Framework (JPF) 1.5, republished by UnBBayes</name>
+  <description>The Java Plug-in Framework (JPF) 1.5 library of the JPF project (http://jpf.sourceforge.net/), as UnBBayes has used it (net.sf.jpf:jpf:1.5-SNAPSHOT in its lib/repository): the 2007 JPF 1.5 classes plus one patched class, org.java.plugin.standard.StandardPluginClassLoader (2021-04-16), which retries a plug-in library URL without jar:file: and !/ so that plug-ins load on current OpenJDK. Republished under the UnBBayes coordinates so that UnBBayes depends only on published versions. Not an UnBBayes work.</description>
+  <url>http://jpf.sourceforge.net/</url>
+  <licenses>
+    <license>
+      <name>GNU Lesser General Public License, Version 2.1, February 1999</name>
+      <url>https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <name>The JPF project developers</name>
+      <organizationUrl>http://jpf.sourceforge.net/</organizationUrl>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+    <developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+    <url>https://github.com/UnBBayes/unbbayes</url>
+    <tag>HEAD</tag>
+  </scm>
+  <!-- The original project's own POM (net.sf.jpf:jpf:1.5) lists the commons-logging dependency in the jar's
+       manifest class path only; UnBBayes declares commons-logging itself, as before. -->
+</project>

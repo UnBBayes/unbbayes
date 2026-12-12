@@ -1,0 +1,63 @@
+name: Set up Java and Maven for CI
+description: >-
+  Java, a Maven repository cache that only main writes, and a mvn shim that retries failed
+  downloads (issue #1242). Run it after actions/checkout.
+
+inputs:
+  java-version:
+    description: Java version to install
+    default: '21'
+  scope:
+    description: >-
+      Name of the job family, so jobs that resolve different dependencies (core, modules, web, ...)
+      keep separate caches instead of one job's cache hiding the others' downloads
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # No cache here: setup-java would save one per branch and per pom change, which filled the
+    # repository's 10 GB cache limit and evicted the caches of main (#1242).
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+        cache: ''
+
+    # Every run restores, from its own earlier save or, failing that, from the newest cache of
+    # main (restore-keys), so the first job after a pom change downloads only what changed.
+    # Only main saves, in the maven-cache-save action at the end of the job (it runs even when a
+    # test step failed, #1245; the post step of actions/cache@v4 would not).
+    - name: Maven repository cache
+      id: m2
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository
+        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+
+    # A run that saved the cache while Central was throttling can leave failure markers in it
+    # (`*.lastUpdated`, `*.part`). Maven reads a marker as "this download failed recently" and
+    # fails every run that restores the entry, even on an exact hit and through all the shim's
+    # retries (PR #1374: maven-jar-plugin 3.1.1 could not read its dependencies' descriptors).
+    # Dropping the markers only makes Maven try those downloads again; real artifacts are kept.
+    - name: Drop Maven failure markers from the restored cache
+      shell: bash
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          n=$(find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -print -delete | wc -l)
+          echo "Removed $n Maven failure marker file(s) from the restored cache"
+        fi
+
+    # Tells maven-cache-save whether the exact key was found (nothing new to save then).
+    - name: Remember whether the cache was an exact hit
+      shell: bash
+      run: echo "M2_CACHE_HIT=${{ steps.m2.outputs.cache-hit }}" >> "$GITHUB_ENV"
+
+    # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
+    # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.
+    - name: Retry failed Maven downloads
+      if: runner.os != 'Windows'
+      shell: bash
+      run: echo "$GITHUB_WORKSPACE/tools/ci" >> "$GITHUB_PATH"

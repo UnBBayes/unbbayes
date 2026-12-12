@@ -6,6 +6,7 @@ package unbbayes.util.extension.bn.inference;
 import javax.swing.JPanel;
 
 import unbbayes.controller.INetworkMediator;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 
 /**
  * JPanel containing some forms that a user 
@@ -57,6 +58,10 @@ public abstract class InferenceAlgorithmOptionPanel extends JPanel {
 	
 	/**
 	 * The main controller (mediator) of BN module.
+	 * <br/>
+	 * If the algorithm of this panel is a {@link unbbayes.prs.bn.JunctionTreeAlgorithm},
+	 * this also registers {@link JunctionTreeAlgorithmGUIListener} in it, which performs the
+	 * GUI updates (compilation pane, status label) that used to be hard-coded in the algorithm (issue #40).
 	 * @param mediator 
 	 */
 	public void setMediator(INetworkMediator mediator){
@@ -66,6 +71,11 @@ public abstract class InferenceAlgorithmOptionPanel extends JPanel {
 		if (algorithm != null
 				&& algorithm.getMediator() != mediator) {
 			algorithm.setMediator(mediator);
+		}
+		if (mediator != null) {
+			// the algorithm is now attached to a GUI: let the GUI listener update the window.
+			// This does nothing if the algorithm is not supported or the listener is already registered.
+			JunctionTreeAlgorithmGUIListener.install(algorithm);
 		}
 	}
 	

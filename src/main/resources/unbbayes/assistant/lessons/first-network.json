@@ -1,0 +1,104 @@
+{
+ "id": "first-network",
+ "title": {
+  "en": "Your first network",
+  "pt": "Sua primeira rede"
+ },
+ "summary": {
+  "en": "Open the chest-clinic network, compile it, enter evidence and watch an explanation explain another away. About ten minutes.",
+  "pt": "Abra a rede da clínica de tórax, compile, entre evidências e veja uma explicação descartar a outra. Uns dez minutos."
+ },
+ "tutorial": {
+  "en": "https://unbbayes.github.io/unbbayes/get-started/first-network/",
+  "pt": "https://unbbayes.github.io/unbbayes/pt/primeira-rede/"
+ },
+ "start": "asia.net",
+ "steps": [
+  {
+   "do": {
+    "en": "This is **Chest-clinic** (Asia): a patient with shortness of breath (D). Tuberculosis (T), lung cancer (L) and bronchitis (B) can cause it; a visit to Asia (A) raises tuberculosis, smoking (S) raises cancer and bronchitis, and the X-ray (X) can't tell T from L. Click a node, for example **D**, to see its table: one column per combination of its parents. Click **Next** when you have looked.",
+    "pt": "Esta é a **Chest-clinic** (Asia): um paciente com falta de ar (D). Tuberculose (T), câncer de pulmão (L) e bronquite (B) podem causá-la; uma visita à Ásia (A) aumenta a tuberculose, fumar (S) aumenta câncer e bronquite, e o raio X (X) não distingue T de L. Clique num nó, por exemplo **D**, para ver a tabela: uma coluna por combinação dos pais. Clique em **Próximo** quando tiver olhado."
+   },
+   "hint": {
+    "en": "Each column of a table adds up to 1. Ask me what any number means.",
+    "pt": "Cada coluna da tabela soma 1. Pergunte-me o que qualquer número significa."
+   },
+   "check": {
+    "type": "none"
+   }
+  },
+  {
+   "do": {
+    "en": "**Compile** the network: click **Compile Bayesian Network** in the window's toolbar. Every node now shows its probabilities, and the evidence tree appears on the left.",
+    "pt": "**Compile** a rede: clique em **Compilar árvore de junção** na barra da janela. Cada nó passa a mostrar suas probabilidades, e a árvore de evidências aparece à esquerda."
+   },
+   "hint": {
+    "en": "Hover over the toolbar buttons to see their names. Compiling builds the junction tree UnBBayes computes with.",
+    "pt": "Passe o mouse nos botões da barra para ver os nomes. Compilar monta a árvore de junção com que o UnBBayes calcula."
+   },
+   "check": {
+    "type": "compiled"
+   }
+  },
+  {
+   "do": {
+    "en": "The X-ray is positive. In the evidence tree, under **X**, double-click **yes**, then click **Propagate evidence**. Lung cancer jumps from 5.5% to about 49%.",
+    "pt": "O raio X deu positivo. Na árvore de evidências, em **X**, clique duas vezes em **yes** e depois em **Propagar as evidências**. Câncer de pulmão salta de 5,5% para cerca de 49%."
+   },
+   "hint": {
+    "en": "Or ask me: \"show me a positive X-ray\", and I'll set it in your window.",
+    "pt": "Ou peça: \"mostre um raio X positivo\", e eu marco na sua janela."
+   },
+   "check": {
+    "type": "evidence",
+    "evidence": {
+     "X": "yes"
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "The patient also has shortness of breath. Set **D = yes** the same way and propagate. Both cancer and bronchitis go up.",
+    "pt": "O paciente também tem falta de ar. Marque **D = yes** do mesmo jeito e propague. Câncer e bronquite sobem."
+   },
+   "hint": {
+    "en": "Double-click yes under D in the evidence tree, then Propagate.",
+    "pt": "Clique duas vezes em yes sob D na árvore de evidências e propague."
+   },
+   "check": {
+    "type": "evidence",
+    "evidence": {
+     "X": "yes",
+     "D": "yes"
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "Now the patient says they visited Asia: set **A = yes** and propagate. Tuberculosis rises to about 39%, and lung cancer *falls*, though nothing was said about smoking. Tuberculosis now *explains away* the X-ray. Ask me why, if you like.",
+    "pt": "Agora o paciente diz que visitou a Ásia: marque **A = yes** e propague. Tuberculose sobe para cerca de 39%, e câncer de pulmão *cai*, embora nada se tenha dito sobre fumar. A tuberculose agora *explica* o raio X. Pergunte-me por quê, se quiser."
+   },
+   "hint": {
+    "en": "Ask me \"why did lung cancer go down?\" and I'll show which finding moved it, and along which path.",
+    "pt": "Pergunte \"por que o câncer caiu?\" e eu mostro qual evidência o moveu, e por qual caminho."
+   },
+   "check": {
+    "type": "evidence",
+    "evidence": {
+     "X": "yes",
+     "D": "yes",
+     "A": "yes"
+    }
+   }
+  },
+  {
+   "do": {
+    "en": "That's reasoning in both directions: from causes to effects and back. To start over, click **Reset beliefs**. The tutorial goes on to build this network from scratch; the lesson **Build it yourself** does that with you.",
+    "pt": "Isso é raciocinar nas duas direções: das causas aos efeitos e de volta. Para recomeçar, clique em **Reiniciar as crenças**. O tutorial segue montando esta rede do zero; a lição **Monte você mesmo** faz isso com você."
+   },
+   "check": {
+    "type": "none"
+   }
+  }
+ ]
+}

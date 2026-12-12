@@ -61,6 +61,9 @@ public class ReplaceTextCellEditor extends DefaultCellEditor {
 		this.previousValue = value.toString();
 
 		this.textField.setText(this.previousValue);
+
+		// looks only: the edited cell gets the CPT editor's accent ring and alignment (issue #50)
+		CptTableStyle.styleEditor(this.textField, table, column);
 		
 		
 

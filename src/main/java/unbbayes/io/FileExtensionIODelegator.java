@@ -25,6 +25,9 @@ public class FileExtensionIODelegator implements BaseIO {
 	
 	private String name = "Delegator by file extension";
 	
+	/** The I/O that was used by the last call of {@link #load(File)}, or null (issue #116). */
+	private BaseIO lastLoadIO;
+
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead.
 	 * @deprecated
@@ -68,6 +71,7 @@ public class FileExtensionIODelegator implements BaseIO {
 	 * @see unbbayes.io.BaseIO#load(java.io.File)
 	 */
 	public Graph load(File input) throws LoadException, IOException {
+		this.lastLoadIO = null;
 		if (this.getDelegators() == null || input == null) {
 			throw new LoadException();
 		}
@@ -77,7 +81,8 @@ public class FileExtensionIODelegator implements BaseIO {
 		
 		if (compatibleIOs.size() == 1) {
 			// there is only one compatible IO. Use it.
-			return compatibleIOs.iterator().next().load(input);
+			this.lastLoadIO = compatibleIOs.iterator().next();
+			return this.lastLoadIO.load(input);
 		} else if (compatibleIOs.size() > 1) {
 			// there were more than 1 compatible IO. This is unexpected.
 			throw new MoreThanOneCompatibleIOException(compatibleIOs);
@@ -302,6 +307,19 @@ public class FileExtensionIODelegator implements BaseIO {
 	 */
 	public String getName() {
 		return name;
+	}
+
+	/**
+	 * @return the warnings of the I/O used by the last call of {@link #load(File)} (issue #116),
+	 * or an empty list if no I/O was used.
+	 * @see BaseIO#getLoadWarnings()
+	 */
+	public List<LoadWarning> getLoadWarnings() {
+		BaseIO io = this.lastLoadIO;
+		if (io == null) {
+			return java.util.Collections.emptyList();
+		}
+		return io.getLoadWarnings();
 	}
 
 	/**

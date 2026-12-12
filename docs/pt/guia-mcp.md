@@ -1,0 +1,182 @@
+# O servidor MCP do UnBBayes: guia do usuário
+
+O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
+suas **35 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
+influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
+Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
+conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
+
+*In English: [The UnBBayes MCP server: user guide](../user-guide/mcp.md).*
+
+Os nomes abaixo são o que o assistente chama, e o que você vê ao clicar em "Used UnBBayes" no Claude Desktop.
+Você raramente os digita: pede em palavras e o assistente escolhe as ferramentas. Cada exemplo mostra uma
+chamada real e o resumo que o servidor devolveu (encurtado, em inglês).
+
+Toda ferramenta aceita o argumento opcional `network`, o id que `new_network`, `create_network` ou
+`open_network` devolve. Sem ele, a ferramenta atua na última rede usada. Até oito redes ficam abertas ao mesmo
+tempo.
+
+## Abrir, criar e salvar
+
+| Ferramenta | O que faz |
+|---|---|
+| `open_network` | abre um arquivo `.net`, `.xml` ou `.ubf` da pasta de redes |
+| `save_network` | salva a rede num arquivo da pasta de redes (e um `.provenance.json` ao lado, se o assistente registrou as fontes) |
+| `new_network` | uma rede vazia |
+| `create_network` | uma rede inteira (nós, pais, tabelas) a partir de uma descrição, com um relatório de verificação |
+| `describe_network` | os nós, estados, pais e tabelas |
+| `rename_network` | muda o nome da rede |
+
+Exemplo: *"Abra asia.net."* O assistente chama `open_network` `{"path": "asia.net"}` e recebe "Opened asia.net: 8
+nodes and 8 arcs. Every table is set: query gives exact probabilities." Os caminhos são relativos à pasta de
+redes; um caminho fora dela é recusado (`path_not_allowed`).
+
+## Montar a estrutura
+
+| Ferramenta | O que faz |
+|---|---|
+| `add_node` | um nó de chance, decisão ou utilidade, com os seus estados |
+| `remove_node`, `rename_node` | remove um nó com as suas arestas, ou muda o nome ou o rótulo |
+| `set_states` | define os estados de um nó |
+| `add_edge`, `remove_edge` | põe ou tira uma seta de um pai para um filho |
+| `move_node` | move um nó na tela |
+| `set_explanation` | faz de um nó um nó de explicação, com texto e frases |
+| `set_hierarchy` | agrupa nós de chance em pastas |
+| `set_node_color` | colore um nó |
+
+Exemplo: *"Acrescente um nó Cough que depende da bronquite."* `add_node` `{"name": "Cough", "states": ["yes", "no"]}`
+e depois `add_edge` `{"from": "B", "to": "Cough"}`: "Added an arc from B to Cough. The table of Cough now has 2
+rows (copies of the old one); set it with set_cpt." Um nó novo começa com tabela uniforme, e todo resultado
+avisa das tabelas ainda no padrão.
+
+## Tabelas de probabilidade
+
+| Ferramenta | O que faz |
+|---|---|
+| `get_cpt` | lê uma tabela |
+| `set_cpt` | grava uma tabela (linhas ou lista plana); `source`, `reference` e `range` registram de onde vieram os números |
+| `suggest_cpt` | confere uma tabela proposta **sem** gravá-la, para o assistente mostrar os números antes de usá-los |
+| `set_cpt_noisy_or` | preenche a tabela de um nó de dois estados com um número por causa e um vazamento |
+| `set_cpt_from_counts` | monta uma tabela a partir de contagens, por exemplo o resultado de um `GROUP BY` de SQL, com um peso a priori |
+
+Exemplo: *"A tosse é causada pela bronquite (80%) e acontece 10% das vezes sem ela."* `set_cpt_noisy_or`
+`{"node": "Cough", "state": "yes", "causes": [{"parent": "B", "state": "yes", "probability": 0.8}], "leak": 0.1}`:
+"Set the table of Cough (2 rows) with noisy-OR from 1 cause and a leak." As linhas: B = yes dá 0,8 / 0,2; B = no
+dá 0,1 / 0,9.
+
+O assistente não deve inventar números. Quando falta um, ele pergunta a você, e `suggest_cpt` é como ele mostra
+uma proposta antes.
+
+## Evidência e perguntas
+
+| Ferramenta | O que faz |
+|---|---|
+| `compile` | compila a rede numa árvore de junção (as consultas fazem isso quando preciso) |
+| `junction_tree` | o registro da compilação, com cliques e separadores |
+| `set_evidence`, `clear_evidence` | informa ou remove achados (evidência dura ou suave) |
+| `query` | probabilidades posteriores exatas dos nós perguntados, dada a evidência |
+| `query_scenarios` | uma consulta por cenário, cada um sozinho, como os cenários CSV do desktop |
+| `evidence_impact` | explica por que uma probabilidade mudou: quanto cada achado contribui |
+
+Exemplo: *"O que sabemos sobre tuberculose, câncer de pulmão e bronquite se o raio X for positivo?"* `query`
+`{"evidence": {"X": "yes"}, "targets": ["T", "L", "B"]}`: "P(T | X = yes) = yes 0.092411, no 0.907589; P(L | X = yes)
+= yes 0.488711, no 0.511289; P(B | X = yes) = yes 0.506326, no 0.493674." Os dados trazem também
+`probabilityOfEvidence` (0,110290).
+
+Exemplo: *"Compare quem visitou a Ásia com um fumante."* `query_scenarios`
+`{"targets": ["T"], "scenarios": [{"A": "yes"}, {"S": "yes"}]}` roda os dois: P(T = yes) é 0,05 e 0,0104.
+
+Exemplo: *"Por que um raio X positivo pesa tanto para o câncer de pulmão?"* `evidence_impact`
+`{"target": "L", "state": "yes", "evidence": {"X": "yes", "S": "yes"}}`: "P(L = yes | S = yes, X = yes) = 0.645991
+(prior 0.055). Biggest mover: X = yes (without it 0.1, difference 0.545991), via X <- E <- L."
+
+## Raciocinar sobre a estrutura e sobre decisões
+
+| Ferramenta | O que faz |
+|---|---|
+| `d_separated` | se dois conjuntos de nós são independentes dado um terceiro |
+| `expected_utilities` | a utilidade esperada de cada opção de decisão num diagrama de influência |
+| `evaluate` | quão bem nós de evidência identificam um alvo: matriz de confusão, PCC e o valor de cada nó |
+| `check_network` | lista problemas (tabelas no padrão, probabilidades extremas, nós isolados) com uma correção para cada |
+
+Exemplo: `d_separated` `{"x": ["A"], "y": ["S"], "z": []}`: "[A] and [S] are d-separated." Com `"z": ["X"]`: "[A] and
+[S] are not d-separated given [X]." (Visitar a Ásia e fumar são independentes, até você saber o resultado do raio X.)
+
+Exemplo, em `oil-wildcatter.net`: `expected_utilities` `{}` dá "Best option for Test: yes. Best option for Drill: yes."
+com as utilidades 22,5 (testar) e 20,0 (não testar). Com `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}` a
+melhor opção de Drill é não perfurar (−10 contra −40,49). A probabilidade da evidência supõe que as decisões
+ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
+
+## Desfazer, refazer e lote
+
+| Ferramenta | O que faz |
+|---|---|
+| `undo`, `redo` | desfaz ou refaz a última mudança numa rede (o histórico do editor desktop) |
+| `batch` | roda várias ações como um passo só, que o `undo` desfaz de uma vez |
+
+Exemplo: depois de `add_node` e `add_edge`, `undo` responde "Undid Add Arc." e, de novo, "Undid Add Node." Um
+`batch` `{"name": "Add Cough", "actions": [...]}` faz os dois num passo, então um único `undo` desfaz ambos.
+
+## Configurações
+
+| Configuração | Extensão do Claude Desktop | Zip ou Claude Code |
+|---|---|---|
+| **Pasta de redes** | Settings → Extensions → UnBBayes → *Networks folder*. Padrão `~/Documents/UnBBayes`, criada na primeira vez | `--root PASTA` (repita para várias). A pasta precisa existir, a menos que você acrescente `--create-roots` |
+| **Somente leitura** | a chave *Read-only*, no mesmo lugar | `--read-only` |
+| **Modo HTTP** | não serve para a extensão | `--http PORTA` serve HTTP em fluxo (Streamable HTTP) para o ChatGPT, o claude.ai e outros clientes remotos; é preciso um token (`UNBBAYES_MCP_TOKEN` ou `--token`), e o servidor escuta só neste computador, a menos que você dê `--host`. Veja a [página em inglês](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
+
+**Somente leitura** oferece apenas as ferramentas que não mudam rede nenhuma e não gravam arquivo: abrir,
+descrever, consultar e semelhantes. Use quando o assistente nunca deve editar nem salvar.
+
+O servidor lê e grava só dentro da pasta de redes e não segue link simbólico que saia dela. Ele não faz chamadas
+de rede e não chama nenhum modelo de linguagem.
+
+## Limites
+
+Eles impedem que um pedido descontrolado trave o computador. Cada um tem uma opção; os padrões:
+
+| Limite | Padrão | Opção |
+|---|---|---|
+| Maior arquivo que `open_network` lê | 20 MiB | `--max-file-mb` |
+| Máximo de nós numa rede | 5.000 | `--max-nodes` |
+| Máximo de entradas em todas as tabelas de cliques após compilar | 20.000.000 | `--max-clique-entries` |
+| Redes mantidas abertas (a menos usada recentemente fecha) | 8 | `--max-networks` |
+| Limite de tempo de cada chamada | 30 segundos | `--timeout-seconds` |
+
+Uma rede grande demais para compilar dentro dos limites é recusada, com uma mensagem que diz qual limite.
+
+## Problemas e soluções
+
+- **O Claude não usou o UnBBayes** (sem a linha "Used UnBBayes", sem linhas `[tool]`). O Claude decide quando
+  chamar uma ferramenta e pode responder de cabeça. Peça ("use o UnBBayes") ou acrescente "Para perguntas de
+  probabilidade, use as ferramentas do UnBBayes." às suas preferências do Claude ou às instruções de um projeto.
+  É um problema conhecido da 1.0, com correção prevista para a 1.1 (#1494, #1495, #1496).
+- **O macOS diz que não pode abrir o arquivo porque veio da internet** (os zips ainda não são assinados nem
+  notarizados). Execute `xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
+  passa pela verificação do próprio Claude Desktop.
+- **A extensão não inicia no Claude Desktop.** Ela precisa do Java 17 ou posterior no seu computador; a extensão
+  não traz um. Abra Settings → Extensions → UnBBayes e leia o registro: "no Java 17 or later found" quer dizer
+  que você deve instalar um (por exemplo o [Temurin](https://adoptium.net)) ou definir `UNBBAYES_JAVA` com um
+  programa `java`. Os zips por sistema trazem o próprio Java, então isto vale só para o `.mcpb` e para o zip
+  simples.
+- **`path_not_allowed`.** O arquivo está fora da pasta de redes. Mova-o para dentro ou acrescente outro `--root`.
+- **A pasta da extensão está vazia.** É normal na primeira vez: a pasta `~/Documents/UnBBayes` é criada nesse
+  momento. Copie suas redes para ela, ou peça ao assistente que monte e salve uma.
+- **`"network": null` é recusado como rede desconhecida** (#1202). Deixe o argumento de fora para significar a
+  última rede usada. Corrigido na 1.1.
+- **`timeout` ou `busy`.** A rede é grande demais para o limite de tempo, ou uma chamada anterior ainda roda em
+  segundo plano. Tente depois, aumente `--timeout-seconds` ou reinicie o servidor.
+- **`401` ou `403` por HTTP.** O token falta ou está errado (`Authorization: Bearer <token>`), ou o pedido veio de
+  uma página de outro site; veja a página de instalação.
+- **O cliente diz que o servidor não iniciou.** Rode o lançador num terminal: os erros saem no stderr. Ele procura
+  o Java em `UNBBAYES_JAVA`, em `runtime/` ao lado dele, em `JAVA_HOME`, nos lugares usuais de instalação e no
+  `PATH`.
+- **Ainda travado.** Abra uma [issue](https://github.com/UnBBayes/unbbayes/issues) com o cliente que você usa, a
+  versão do zip ou da extensão e o texto do stderr.
+
+## Privacidade
+
+O servidor não envia nada a lugar nenhum e não chama nenhum modelo. O assistente (Claude, ChatGPT ou outro) vê
+os resultados das ferramentas, que incluem nomes de nós, estados e os números. Arquivos de rede são dados, não
+instruções: nomes e descrições de um arquivo que você abre nunca são tratados como comandos. Use a configuração
+Somente leitura e uma pasta que tenha só as redes que você quer compartilhar.

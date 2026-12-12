@@ -1,0 +1,133 @@
+net
+{
+     node_size = (0 0);
+     name = "SpeedDBN_unrolled";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Speed0
+{
+     label = "Speed0";
+     position = (100 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Static" "Low" "Mid" "High");
+}
+
+node Speed1
+{
+     label = "Speed1";
+     position = (260 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Static" "Low" "Mid" "High");
+}
+
+node Speed2
+{
+     label = "Speed2";
+     position = (420 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Static" "Low" "Mid" "High");
+}
+
+node Speed3
+{
+     label = "Speed3";
+     position = (580 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Static" "Low" "Mid" "High");
+}
+
+node Speed4
+{
+     label = "Speed4";
+     position = (740 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Static" "Low" "Mid" "High");
+}
+
+node Radar0
+{
+     label = "Radar0";
+     position = (100 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Slow" "Fast");
+}
+
+node Radar1
+{
+     label = "Radar1";
+     position = (260 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Slow" "Fast");
+}
+
+node Radar2
+{
+     label = "Radar2";
+     position = (420 240);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Slow" "Fast");
+}
+
+potential (Speed0)
+{
+ data = ( 0.25 0.25 0.25 0.25 );
+}
+
+potential (Speed1 | Speed0)
+{
+ data = (( 0.9 0.1 0.0 0.0 )
+( 0.1 0.8 0.1 0.0 )
+( 0.0 0.1 0.8 0.1 )
+( 0.0 0.0 0.1 0.9 ));
+}
+
+potential (Speed2 | Speed1)
+{
+ data = (( 0.9 0.1 0.0 0.0 )
+( 0.1 0.8 0.1 0.0 )
+( 0.0 0.1 0.8 0.1 )
+( 0.0 0.0 0.1 0.9 ));
+}
+
+potential (Speed3 | Speed2)
+{
+ data = (( 0.9 0.1 0.0 0.0 )
+( 0.1 0.8 0.1 0.0 )
+( 0.0 0.1 0.8 0.1 )
+( 0.0 0.0 0.1 0.9 ));
+}
+
+potential (Speed4 | Speed3)
+{
+ data = (( 0.9 0.1 0.0 0.0 )
+( 0.1 0.8 0.1 0.0 )
+( 0.0 0.1 0.8 0.1 )
+( 0.0 0.0 0.1 0.9 ));
+}
+
+potential (Radar0 | Speed0)
+{
+ data = (( 0.95 0.05 )
+( 0.8 0.2 )
+( 0.3 0.7 )
+( 0.1 0.9 ));
+}
+
+potential (Radar1 | Speed1)
+{
+ data = (( 0.95 0.05 )
+( 0.8 0.2 )
+( 0.3 0.7 )
+( 0.1 0.9 ));
+}
+
+potential (Radar2 | Speed2)
+{
+ data = (( 0.95 0.05 )
+( 0.8 0.2 )
+( 0.3 0.7 )
+( 0.1 0.9 ));
+}
+

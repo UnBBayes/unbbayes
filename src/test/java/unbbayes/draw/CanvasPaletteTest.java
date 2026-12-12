@@ -1,0 +1,141 @@
+package unbbayes.draw;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+
+import org.junit.Test;
+
+import unbbayes.draw.CanvasPalette.Role;
+
+/** Unit tests for {@link CanvasPalette}. */
+public class CanvasPaletteTest {
+
+	@Test
+	public void picksDarkPaletteForDarkBackgrounds() {
+		assertSame(CanvasPalette.DARK, CanvasPalette.forBackground(new Color(0x1E1E1E)));
+		assertSame(CanvasPalette.LIGHT, CanvasPalette.forBackground(new Color(0xECECEC)));
+		assertSame(CanvasPalette.LIGHT, CanvasPalette.forBackground(null));
+	}
+
+	@Test
+	public void mapsLegacyColoursToThePalette() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertEquals(p.nodeFill(), p.themed(Color.yellow, Role.FILL));
+			assertEquals(p.explanationFill(), p.themed(Color.green, Role.FILL));
+			assertEquals(p.decisionFill(), p.themed(Color.orange, Role.FILL));
+			assertEquals(p.utilityFill(), p.themed(Color.cyan, Role.FILL));
+			assertEquals(p.nodeBorder(), p.themed(Color.blue, Role.LINE));
+			assertEquals(p.text(), p.themed(Color.blue, Role.TEXT));
+			assertEquals(p.accent(), p.themed(Color.red, Role.LINE));
+			assertEquals(p.canvas(), p.themed(Color.white, Role.BACKGROUND));
+			assertEquals(p.nodeFillTop(), p.themed(Color.white, Role.FILL));
+		}
+	}
+
+	@Test
+	public void keepsColoursTheUserChose() {
+		Color custom = new Color(12, 200, 99);
+		assertSame(custom, CanvasPalette.DARK.themed(custom, Role.FILL));
+		assertNull(CanvasPalette.DARK.themed(null, Role.FILL));
+	}
+
+	@Test
+	public void textContrastsWithCanvasInBothThemes() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			// WCAG contrast of at least 7:1 (AAA) for canvas text
+			assertAtLeast(7, p.text(), p.canvas());
+			// and on every default node fill, where labels are drawn
+			assertAtLeast(7, p.text(), p.nodeFill());
+			assertAtLeast(7, p.text(), p.explanationFill());
+			assertAtLeast(7, p.text(), p.decisionFill());
+			assertAtLeast(7, p.text(), p.utilityFill());
+			// secondary text (probabilities) still meets AA on cards
+			assertAtLeast(4.5, p.mutedText(), p.nodeFill());
+		}
+	}
+
+	@Test
+	public void graphicsContrastWithTheirBackground() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			// WCAG 1.4.11: 3:1 for meaningful graphics
+			assertAtLeast(3, p.arc(), p.canvas());
+			assertAtLeast(3, p.accent(), p.canvas());
+			assertAtLeast(3, p.accent(), p.nodeFill());
+			assertAtLeast(3, p.evidence(), p.nodeFill());
+			for (NodeStyle.Kind kind : NodeStyle.Kind.values()) {
+				assertAtLeast(3, p.badge(kind), p.nodeFill());
+			}
+		}
+	}
+
+	@Test
+	public void gridAndCardsAreQuietButVisible() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			double grid = CanvasPalette.contrast(p.grid(), p.canvas());
+			assertTrue("grid visible: " + grid, grid > 1.1);
+			assertTrue("grid quiet: " + grid, grid < 1.6);
+			// cards stand apart from the canvas without a heavy outline
+			assertNotEquals(p.canvas(), p.nodeFill());
+		}
+	}
+
+	@Test
+	public void typeBadgesAreDistinct() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertNotEquals(p.badge(NodeStyle.Kind.CHANCE), p.badge(NodeStyle.Kind.DECISION));
+			assertNotEquals(p.badge(NodeStyle.Kind.DECISION), p.badge(NodeStyle.Kind.UTILITY));
+			assertNotEquals(p.badge(NodeStyle.Kind.CHANCE), p.badge(NodeStyle.Kind.UTILITY));
+			assertNotEquals(p.decisionFill(), p.utilityFill());
+		}
+	}
+
+	@Test
+	public void contrastMatchesWcag() {
+		assertEquals(21, CanvasPalette.contrast(Color.black, Color.white), 0.01);
+		assertEquals(1, CanvasPalette.contrast(Color.gray, Color.gray), 0.0001);
+		assertEquals(0, CanvasPalette.relativeLuminance(Color.black), 0);
+		assertEquals(1, CanvasPalette.relativeLuminance(Color.white), 0.0001);
+	}
+
+	@Test
+	public void textOnPicksAReadableColourForAnyFill() {
+		// the theme's own text where it reads
+		assertEquals(CanvasPalette.DARK.text(), CanvasPalette.DARK.textOn(CanvasPalette.DARK.nodeFill()));
+		assertEquals(CanvasPalette.LIGHT.text(), CanvasPalette.LIGHT.textOn(null));
+		// a yellow node in the dark theme gets dark text, a navy node in the light theme white
+		assertEquals(CanvasPalette.LIGHT.text(), CanvasPalette.DARK.textOn(Color.yellow));
+		assertEquals(Color.white, CanvasPalette.LIGHT.textOn(new Color(0x1A3670)));
+		for (Color fill : new Color[] {Color.yellow, Color.orange, Color.cyan, Color.red, Color.blue,
+				Color.black, Color.white, Color.gray, new Color(0x1A3670)}) {
+			for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+				assertAtLeast(4.5, p.textOn(fill), fill);
+			}
+		}
+	}
+
+	@Test
+	public void barColourGoesFromLowToHigh() {
+		CanvasPalette p = CanvasPalette.LIGHT;
+		assertEquals(p.barLow(), p.barColor(0));
+		assertEquals(p.barHigh(), p.barColor(1));
+		assertEquals(p.barHigh(), p.barColor(5)); // clamped
+		assertNotEquals(p.barLow(), p.barColor(0.5));
+	}
+
+	@Test
+	public void darkPaletteKnowsItIsDark() {
+		assertTrue(CanvasPalette.DARK.isDarkPalette());
+		assertFalse(CanvasPalette.LIGHT.isDarkPalette());
+	}
+
+	private static void assertAtLeast(double min, Color a, Color b) {
+		double ratio = CanvasPalette.contrast(a, b);
+		assertTrue(a + " on " + b + ": " + ratio, ratio >= min);
+	}
+}

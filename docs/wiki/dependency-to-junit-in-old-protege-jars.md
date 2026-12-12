@@ -4,9 +4,12 @@
 > **Source:** [Dependency to JUnit in old protege jars](https://sourceforge.net/p/unbbayes/wiki/Dependency%20to%20JUnit%20in%20old%20protege%20jars/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2021-04-25  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Ran the Linux and macOS command in the folder unzipped from a build of `main` (2aa972a71, core 4.22.19-SNAPSHOT) with Java 21 (Temurin 21.0.13) on macOS: UnBBayes started with `junit-4.12.jar` on its class path. `pom.xml` uses JUnit 4.12 (scope `test`), `src/assembly/dist.xml` excludes it from the zip, and the Maven Central link answers (same SHA-1 as the jar Maven downloads). The Windows command was not run, and no Protégé ontology was opened.
 
 # Dependency to JUnit in old protege jars
 

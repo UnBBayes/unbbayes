@@ -1,0 +1,17 @@
+ID	A1	A2	A3	A4
+I0	false	false	false	false
+I1	false	false	false	true
+I2	false	false	true	false
+I3	false	false	true	true
+I4	false	true	false	false
+I5	false	true	false	true
+I6	false	true	true	false
+I7	false	true	true	true
+I8	true	false	false	false
+I9	true	false	false	true
+I10	true	false	true	false
+I11	true	false	true	true
+I12	true	true	false	false
+I13	true	true	false	true
+I14	true	true	true	false
+I15	true	true	true	true

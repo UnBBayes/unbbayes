@@ -1,0 +1,51 @@
+
+   Java Methods that Executes the Most
+
+Method   Samples Percent
+---------- ------- -------
+InferenceBench$FlatModel.lw(int, int[], Random, double[][])   547  66.30%
+InferenceBench$FlatModel.base(int, int[])   121  14.67%
+unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling.getParentsIndexesInQueue(ProbabilisticNode)   62   7.52%
+java.util.Random.next(int)   28   3.39%
+java.util.Arrays.copyOf(Object[], int)   13   1.58%
+unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling.getProbabilityMassFunction(int[], List, ProbabilisticNode)   9   1.09%
+unbbayes.prs.bn.PotentialTable.getLinearCoord(int[])   7   0.85%
+java.util.ArrayList.indexOfRange(Object, int, int)   7   0.85%
+unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling.simulate(int)   5   0.61%
+unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling.getCumulativeDistributionFunction(double[])   5   0.61%
+unbbayes.simulation.montecarlo.sampling.AMonteCarloSampling.getState(double[])   2   0.24%
+java.util.Random.nextDouble()   2   0.24%
+com.sun.tools.javac.jvm.Gen.internalVisitBlock(JCTree$JCBlock)   1   0.12%
+com.sun.org.apache.xerces.internal.util.URI.isConformantSchemeName(String)   1   0.12%
+com.sun.tools.javac.jvm.PoolReader.resolve(ByteBuffer, int, int)   1   0.12%
+com.sun.tools.javac.comp.Resolve.findGlobalType(Env, Scope, Name, Resolve$RecoveryLoadClass)   1   0.12%
+java.util.Arrays.mismatch(byte[], int, int, byte[], int, int)   1   0.12%
+com.sun.tools.javac.comp.Flow$AssignAnalyzer.visitUnary(JCTree$JCUnary)   1   0.12%
+InferenceBench$FlatModel.lwParallel(int, int[], long, int)   1   0.12%
+com.sun.tools.javac.comp.Check.checkFlags(JCDiagnostic$DiagnosticPosition, long, Symbol, JCTree)   1   0.12%
+java.util.HashMap.putVal(int, Object, Object, boolean, boolean)   1   0.12%
+com.sun.tools.javac.comp.Attr.visitSelect(JCTree$JCFieldAccess)   1   0.12%
+jdk.internal.jimage.ImageStringsReader.match(int, String, int)   1   0.12%
+java.util.zip.ZipFile$Source.getEntryPos(String, boolean)   1   0.12%
+com.sun.tools.javac.comp.Modules.addVisiblePackages(Symbol$ModuleSymbol, Map, Symbol$ModuleSymbol, Collection)   1   0.12%
+
+   Allocation by Class
+
+Object Type   Allocation Pressure
+---------- -------------------
+double[]   45.09%
+int[]   20.21%
+double[][]   13.28%
+java.lang.Object[]   12.60%
+java.util.ArrayList   7.88%
+byte[]   0.76%
+byte[][]   0.06%
+java.lang.Class   0.03%
+com.sun.tools.javac.comp.AttrContext   0.02%
+java.lang.String   0.01%
+com.sun.tools.javac.jvm.ClassReader$$Lambda.0x000000900118d878   0.01%
+java.util.regex.Pattern$Slice   0.01%
+java.nio.file.FileTreeWalker$Event   0.01%
+java.lang.Class[]   0.01%
+java.util.ArrayList$Itr   0.00%
+java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode   0.00%

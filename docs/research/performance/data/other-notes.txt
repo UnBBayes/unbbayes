@@ -1,0 +1,12 @@
+# asia flat LW (2e5 samples) max |estimate - exact| = 0.0009
+# alarm flat LW (2e5 samples) max |estimate - exact| = 0.0017
+# Pathfinder flat LW (2e5 samples) max |estimate - exact| = 0.0031
+# syn-n400-k2-p3-w12-s1 flat LW (2e5 samples) max |estimate - exact| = 0.0050
+# alarm parallel T=8 singletons=true maxAbsDiffVsSequential=6.95 exceptions=815367
+# alarm parallel T=8 singletons=false maxAbsDiffVsSequential=0.00 exceptions=0
+# Pathfinder parallel T=8 singletons=true maxAbsDiffVsSequential=0.960 exceptions=3744
+# Pathfinder parallel T=8 singletons=false maxAbsDiffVsSequential=0.00 exceptions=0
+# exported target/bench/alarm.json nodes=37 edges=46 cliques=27 maxCliqueVars=5 maxCliqueCells=144 totalCliqueCells=1065 totalSepCells=247
+# exported target/bench/Pathfinder.json nodes=135 edges=200 cliques=118 maxCliqueVars=5 maxCliqueCells=10395 totalCliqueCells=178741 totalSepCells=28960
+# exported target/bench/syn200k2w8.json nodes=200 edges=594 cliques=145 maxCliqueVars=11 maxCliqueCells=2048 totalCliqueCells=37200 totalSepCells=13624
+# exported target/bench/syn200k3w8.json nodes=200 edges=594 cliques=143 maxCliqueVars=11 maxCliqueCells=177147 totalCliqueCells=1786293 totalSepCells=324000

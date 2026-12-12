@@ -1,0 +1,66 @@
+{
+	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run, with the findings X = yes, S = no, D = yes.",
+	"description": "set_evidence's contract: a second call keeps findings on other nodes (X stays yes) and replaces the finding on the same node (S: yes becomes no).",
+	"expect": {
+		"action": "query",
+		"beliefs": {
+			"A": {
+				"no": 0.98056436,
+				"yes": 0.019435547
+			},
+			"B": {
+				"no": 0.43479496,
+				"yes": 0.56520504
+			},
+			"D": {
+				"no": 0,
+				"yes": 0.99999994
+			},
+			"E": {
+				"no": 0.50113773,
+				"yes": 0.4988622
+			},
+			"L": {
+				"no": 0.75420666,
+				"yes": 0.24579334
+			},
+			"S": {
+				"no": 1,
+				"yes": 0
+			},
+			"T": {
+				"no": 0.7443748,
+				"yes": 0.25562513
+			},
+			"X": {
+				"no": 0,
+				"yes": 0.99999994
+			}
+		},
+		"probabilityOfEvidence": 0.015150938
+	},
+	"format": 1,
+	"id": "asia-evidence-merge-and-replace",
+	"network": "examples/bn/net/asia.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"S": "yes",
+					"X": "yes"
+				}
+			}
+		},
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"D": "yes",
+					"S": "no"
+				}
+			}
+		}
+	],
+	"source": "engine"
+}

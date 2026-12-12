@@ -1,0 +1,1478 @@
+package unbbayes.actions;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+
+import javax.swing.undo.CompoundEdit;
+import javax.swing.undo.UndoManager;
+import javax.swing.undo.UndoableEdit;
+
+import org.json.JSONObject;
+
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
+
+/**
+ * The state that actions work on (issue #486): one network, its file, its undo history, the
+ * evidence entered, and the compiled junction tree, which is a cache.
+ * <p>
+ * <b>Evidence</b> is kept here by node name, not in the nodes. Each query resets the network,
+ * enters the session's findings (and any extra ones given to that query), propagates, reads
+ * the numbers and resets again. So editing the network never leaves stale findings in it, and
+ * a query always sees the network as it is now.
+ * <p>
+ * <b>Compilation</b> is cached: {@link #ensureCompiled()} compiles again only if the network
+ * changed since the last compile, which it detects with a fingerprint of the structure and
+ * tables. Edits made outside the actions (in the editor) are therefore noticed too.
+ * <p>
+ * <b>Undo</b>: editing actions record the same undoable edits the editor records
+ * ({@link unbbayes.prs.undo.NodeEdit}, {@link unbbayes.prs.undo.NodeGroupEdit}; ADR-002) in
+ * the session's {@link UndoManager}. In the editor, pass the editor's undo manager, so Edit →
+ * Undo takes back an action like any other edit. {@link #beginGroup(String)} makes several
+ * actions one undo step.
+ * <p>
+ * The session is not thread-safe by itself; {@link ActionRegistry#run} synchronises on it.
+ * In the editor, run actions on the event dispatch thread.
+ */
+public class NetworkSession {
+
+	/** Default for {@link #getMaxNodes()}: small networks first (decision 6 of the LLM plan). */
+	public static final int DEFAULT_MAX_NODES = 200;
+	/** Default for {@link #getMaxStates()}. */
+	public static final int DEFAULT_MAX_STATES = 50;
+	/** Default for {@link #getMaxCliqueEntries()}: keeps compile and query fast. */
+	public static final long DEFAULT_MAX_CLIQUE_ENTRIES = 2000000L;
+
+	private ProbabilisticNetwork network;
+	private File file;
+	private final UndoManager undoManager;
+	/** The step the last group recorded; see {@link #getLastStep()}. */
+	private UndoableEdit lastStep;
+	private Runnable refresh;
+	private FileAccess files = FileAccess.unrestricted();
+	private int maxNodes = DEFAULT_MAX_NODES;
+	private int maxStates = DEFAULT_MAX_STATES;
+	private long maxCliqueEntries = DEFAULT_MAX_CLIQUE_ENTRIES;
+	/** See {@link #setMaxEstimatedCells(long)}; 0 for no pre-check. */
+	private long maxEstimatedCells;
+	private boolean exactNodeNames;
+
+	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+	/** Chance nodes whose table is still the default made by add_node or a resize. */
+	private final Set<Node> defaultTables = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** Where the numbers of each chance node's table came from (#735); kept by node identity. */
+	private final Map<Node, Provenance> provenance = new IdentityHashMap<Node, Provenance>();
+
+	private JunctionTreeAlgorithm algorithm;
+	private String compiledFingerprint;
+	private long cliqueEntries;
+	private int cliqueCount;
+	/** Notes on findings dropped by the last compiles, until {@link #takeCompileNotes()}. */
+	private final List<String> compileNotes = new ArrayList<String>();
+
+	private CompoundEdit group;
+	private String groupName;
+
+	/** The calls running now, innermost first: a batch runs its actions as calls inside its own. */
+	private final java.util.Deque<Call> calls = new java.util.ArrayDeque<Call>();
+
+	/** A session with no network yet and its own undo history. */
+	public NetworkSession() {
+		this(null, new SessionUndoManager(), null);
+	}
+
+	/**
+	 * A session on an existing network, e.g. the one open in the editor.
+	 *
+	 * @param network     the network; null for none yet
+	 * @param undoManager where edits are recorded, e.g. the editor's; not null
+	 * @param refresh     run after each edit and after each undo or redo of one, e.g. to
+	 *                    redraw the canvas; may be null
+	 */
+	public NetworkSession(ProbabilisticNetwork network, UndoManager undoManager, Runnable refresh) {
+		if (undoManager == null) {
+			throw new IllegalArgumentException("undoManager");
+		}
+		this.network = network;
+		this.undoManager = undoManager;
+		this.refresh = refresh;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// configuration
+
+	/** The network, or null before new_network or open_network. */
+	public ProbabilisticNetwork getNetwork() {
+		return network;
+	}
+
+	/** The file the network was opened from or last saved to; null if none. */
+	public File getFile() {
+		return file;
+	}
+
+	/** Where edits are recorded. */
+	public UndoManager getUndoManager() {
+		return undoManager;
+	}
+
+	/**
+	 * The name of the edit undo would take back ("Add Node"), or null. In the editor's undo
+	 * manager this is its presentation name ("Undo Add Node").
+	 */
+	public String getUndoName() {
+		if (undoManager instanceof SessionUndoManager) {
+			return ((SessionUndoManager) undoManager).getUndoName();
+		}
+		return undoManager.canUndo() ? undoManager.getUndoPresentationName() : null;
+	}
+
+	/** The name of the edit redo would do again, or null; see {@link #getUndoName()}. */
+	public String getRedoName() {
+		if (undoManager instanceof SessionUndoManager) {
+			return ((SessionUndoManager) undoManager).getRedoName();
+		}
+		return undoManager.canRedo() ? undoManager.getRedoPresentationName() : null;
+	}
+
+	/** Which files open_network and save_network may use; unrestricted by default. */
+	public FileAccess getFileAccess() {
+		return files;
+	}
+
+	/** Sets which files open_network and save_network may use. */
+	public void setFileAccess(FileAccess files) {
+		this.files = files == null ? FileAccess.unrestricted() : files;
+	}
+
+	/** The most nodes a network may have here. */
+	public int getMaxNodes() {
+		return maxNodes;
+	}
+
+	/** Sets the most nodes a network may have here. */
+	public void setMaxNodes(int maxNodes) {
+		this.maxNodes = maxNodes;
+	}
+
+	/** The most states a node may have here. */
+	public int getMaxStates() {
+		return maxStates;
+	}
+
+	/** Sets the most states a node may have here. */
+	public void setMaxStates(int maxStates) {
+		this.maxStates = maxStates;
+	}
+
+	/** The largest junction tree allowed, in clique table entries. */
+	public long getMaxCliqueEntries() {
+		return maxCliqueEntries;
+	}
+
+	/** Sets the largest junction tree allowed, in clique table entries. */
+	public void setMaxCliqueEntries(long maxCliqueEntries) {
+		this.maxCliqueEntries = maxCliqueEntries;
+	}
+
+	/**
+	 * True if actions find nodes by their exact name only. A session whose calls are logged
+	 * and replayed later (the web service, #749) sets it, so a replay under newer code finds
+	 * the same nodes: any looser lookup, such as by label, must not apply when this is true.
+	 */
+	public boolean isExactNodeNames() {
+		return exactNodeNames;
+	}
+
+	/** @see #isExactNodeNames() */
+	public void setExactNodeNames(boolean exactNodeNames) {
+		this.exactNodeNames = exactNodeNames;
+	}
+
+	/** Sets what runs after each edit and undo/redo; may be null. */
+	public void setRefresh(Runnable refresh) {
+		this.refresh = refresh;
+	}
+
+	/**
+	 * Runs the refresh hook, if any. Edits hold a hook that calls this, so a hook set later
+	 * (e.g. when the editor opens) still runs on undo of an earlier edit.
+	 */
+	void refresh() {
+		if (refresh != null) {
+			refresh.run();
+		}
+	}
+
+	/** What edits run after undo and redo: {@link #refresh()} as it is then. */
+	Runnable refreshHook() {
+		return new Runnable() {
+			public void run() {
+				refresh();
+			}
+		};
+	}
+
+	// ------------------------------------------------------------------------------------
+	// the network
+
+	/**
+	 * Replaces the network (new_network, open_network): forgets the evidence, the compiled
+	 * tree and the undo history, which belonged to the old network.
+	 */
+	void replaceNetwork(ProbabilisticNetwork network, File file) {
+		switchNetwork(network, file);
+		undoManager.discardAllEdits();
+		group = null;
+		groupName = null;
+	}
+
+	/**
+	 * Puts {@code network} in place of the current one and forgets the evidence, default-table
+	 * marks and compiled tree, but keeps the undo history, so that a replacement that fails
+	 * can be taken back with {@link #restore(Saved)} (create_network, #881).
+	 */
+	void switchNetwork(ProbabilisticNetwork network, File file) {
+		this.network = network;
+		this.file = file;
+		evidence.clear();
+		defaultTables.clear();
+		provenance.clear();
+		invalidate();
+	}
+
+	/** The network, file, evidence and default-table marks, as {@link #save()} took them. */
+	static final class Saved {
+		private final ProbabilisticNetwork network;
+		private final File file;
+		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Node> defaultTables;
+
+		private Saved(NetworkSession session) {
+			network = session.network;
+			file = session.file;
+			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			defaultTables = new ArrayList<Node>(session.defaultTables);
+		}
+	}
+
+	/** What {@link #switchNetwork} would forget, to put back with {@link #restore(Saved)}. */
+	Saved save() {
+		return new Saved(this);
+	}
+
+	/**
+	 * Puts back the network, file, evidence and default-table marks of {@code saved}, drops the
+	 * compiled tree and runs the refresh hook. The undo history is not touched.
+	 */
+	void restore(Saved saved) {
+		network = saved.network;
+		file = saved.file;
+		evidence.clear();
+		evidence.putAll(saved.evidence);
+		defaultTables.clear();
+		defaultTables.addAll(saved.defaultTables);
+		invalidate();
+		refresh();
+	}
+
+	/** Sets the file the network was saved to. */
+	void setFile(File file) {
+		this.file = file;
+	}
+
+	/** The network; fails with {@link ActionException#NO_NETWORK} if there is none. */
+	public ProbabilisticNetwork requireNetwork() throws ActionException {
+		if (network == null) {
+			throw new ActionException(ActionException.NO_NETWORK, "no network is open",
+					"Call new_network or open_network first.");
+		}
+		return network;
+	}
+
+	/**
+	 * The node {@code name} refers to. Models and people often say a node's description, which
+	 * .net files call its label ("Has bronchitis", "bronchitis", "lung_cancer"), where they mean
+	 * its name ("B", "L"), so after the
+	 * exact name this tries, in order, and takes a match only when it is the only one:
+	 * <ol>
+	 * <li>the name, ignoring case;</li>
+	 * <li>the description, ignoring case, spaces, '_' and '-' (see {@link #normalized(String)});</li>
+	 * <li>the description's last words ("lung cancer" for "Has lung cancer").</li>
+	 * </ol>
+	 * Results and summaries then use the node's real name, so the caller learns it. With
+	 * {@link #isExactNodeNames()} on, only the exact name is tried (#749).
+	 *
+	 * @throws ActionException {@link ActionException#UNKNOWN_NODE}, with the node names in the
+	 *                         hint, or the candidates if {@code name} fits several nodes
+	 */
+	public Node node(String name) throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		Node node = name == null ? null : net.getNode(name);
+		if (node != null && net.getNodes().contains(node)) {
+			return node;
+		}
+		List<Node> candidates = name == null || exactNodeNames ? Collections.<Node>emptyList()
+				: resolve(net.getNodes(), name);
+		if (candidates.size() == 1) {
+			return candidates.get(0);
+		}
+		if (candidates.size() > 1) {
+			List<String> which = new ArrayList<String>();
+			for (Node candidate : candidates) {
+				which.add(candidate.getName() + " (" + candidate.getDescription() + ")");
+			}
+			throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+					"'" + name + "' fits " + which + "; use the node's name.");
+		}
+		List<String> names = names(net.getNodes());
+		throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+				names.isEmpty() ? "The network has no nodes yet; add one with add_node."
+						: "The nodes are " + abbreviate(names) + ".");
+	}
+
+	/**
+	 * The nodes {@code name} may mean when it is not a node's exact name: the first of the rules
+	 * of {@link #node(String)} that matches anything gives the candidates.
+	 */
+	static List<Node> resolve(List<Node> nodes, String name) {
+		List<Node> ret = new ArrayList<Node>();
+		for (Node node : nodes) {
+			if (node.getName().equalsIgnoreCase(name)) {
+				ret.add(node);
+			}
+		}
+		String wanted = normalized(name);
+		if (!ret.isEmpty() || wanted.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			if (wanted.equals(normalized(node.getDescription()))) {
+				ret.add(node);
+			}
+		}
+		if (!ret.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			String label = normalized(node.getDescription());
+			if (label.endsWith(" " + wanted)) {
+				ret.add(node);
+			}
+		}
+		return ret;
+	}
+
+	/** Lower case, '_' and '-' as spaces, no punctuation, single spaces: "Positive X-ray?" is "positive x ray". */
+	static String normalized(String text) {
+		if (text == null) {
+			return "";
+		}
+		return text.toLowerCase(java.util.Locale.ROOT).replaceAll("[_\\-]", " ").replaceAll("[^\\p{L}\\p{N} ]", "")
+				.replaceAll("\\s+", " ").trim();
+	}
+
+	/** The index of {@code state} in {@code node}, or {@link ActionException#UNKNOWN_STATE}. */
+	public static int stateIndex(Node node, String state) throws ActionException {
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (node.getStateAt(i).equals(state)) {
+				return i;
+			}
+		}
+		throw new ActionException(ActionException.UNKNOWN_STATE, node.getName() + " has no state " + state,
+				"Its states are " + states(node) + ".");
+	}
+
+	/** The node's state names, in order. */
+	public static List<String> states(Node node) {
+		List<String> ret = new ArrayList<String>(node.getStatesSize());
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			ret.add(node.getStateAt(i));
+		}
+		return ret;
+	}
+
+	/** The nodes' names, in order. */
+	public static List<String> names(Collection<? extends Node> nodes) {
+		List<String> ret = new ArrayList<String>(nodes.size());
+		for (Node node : nodes) {
+			ret.add(node.getName());
+		}
+		return ret;
+	}
+
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
+	 * the desktop's colour for its type, and for an explanation node the explanation colour.
+	 */
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
+	}
+
+	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
+	public static String customColorOf(Node node) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
+			return null;
+		}
+		return String.format("#%06x", color.intValue() & 0xffffff);
+	}
+
+	/** {@code chance}, {@code decision}, {@code utility}, {@code continuous} (hybrid networks) or {@code other}. */
+	public static String typeOf(Node node) {
+		if (node instanceof DecisionNode) {
+			return "decision";
+		}
+		if (node instanceof UtilityNode) {
+			return "utility";
+		}
+		if (node instanceof ProbabilisticNode) {
+			return "chance";
+		}
+		if (node instanceof unbbayes.prs.hybridbn.ContinuousNode) {
+			return "continuous";
+		}
+		return "other";
+	}
+
+	/** The first 30 names, and how many more. */
+	static String abbreviate(List<String> names) {
+		if (names.size() <= 30) {
+			return names.toString();
+		}
+		return names.subList(0, 30) + " and " + (names.size() - 30) + " more";
+	}
+
+	// ------------------------------------------------------------------------------------
+	// default tables (principle 4 of the plan: ask, don't invent)
+
+	/**
+	 * Marks a node's table as a default nobody has set yet. Public so a workspace that builds a
+	 * new session for each call (the editor's) can carry the marks over from the last one.
+	 */
+	public void markDefaultTable(Node node) {
+		defaultTables.add(node);
+	}
+
+	/** Marks a node's table as set by the user. */
+	void markTableSet(Node node) {
+		defaultTables.remove(node);
+	}
+
+	/** True if the node's table is still a default from add_node or a resize. */
+	public boolean hasDefaultTable(Node node) {
+		return defaultTables.contains(node);
+	}
+
+	/** The names of the nodes in the network whose tables are still defaults, in network order. */
+	public List<String> nodesWithDefaultTables() {
+		List<String> ret = new ArrayList<String>();
+		if (network != null) {
+			for (Node node : network.getNodes()) {
+				if (defaultTables.contains(node)) {
+					ret.add(node.getName());
+				}
+			}
+		}
+		return ret;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// provenance (#735)
+
+	/** The provenance kept for a node, whether or not it fits its table now; null if none. */
+	Provenance getProvenance(Node node) {
+		return provenance.get(node);
+	}
+
+	/**
+	 * The provenance of a table as it is laid out now; null if it has none, or if it was
+	 * recorded for another layout (an arc or a state was added or removed since).
+	 */
+	Provenance provenance(CptLayout layout) {
+		Provenance ret = provenance.get(layout.getNode());
+		return ret != null && ret.fits(layout) ? ret : null;
+	}
+
+	/**
+	 * Sets a node's provenance; null removes it. Actions record a {@link Provenance.Edit} so
+	 * undo restores the earlier one.
+	 *
+	 * @return the provenance it had before, or null
+	 */
+	Provenance putProvenance(Node node, Provenance value) {
+		return value == null ? provenance.remove(node) : provenance.put(node, value);
+	}
+
+	/**
+	 * The provenance summary of a node, as describe_network shows it: how many rows have each
+	 * source ({@code {"data": 3, "none": 1}}); null if its table has no provenance.
+	 */
+	public JSONObject provenanceSummary(Node node) {
+		CptLayout layout = Provenance.layoutOrNull(node);
+		Provenance kept = layout == null ? null : provenance(layout);
+		return kept == null ? null : kept.summary();
+	}
+
+	// ------------------------------------------------------------------------------------
+	// undo
+
+	/**
+	 * Records an edit: in the open group if there is one, else in the undo manager. Also
+	 * drops the compiled tree and runs the refresh hook.
+	 *
+	 * @param edit the edit; null records nothing (the action changed nothing)
+	 */
+	void record(UndoableEdit edit) {
+		invalidate();
+		if (edit != null) {
+			if (!calls.isEmpty()) {
+				// endCall() tells this wrapper what the call did to the flags and evidence
+				BookkeepingEdit wrapped = new BookkeepingEdit(edit, this);
+				calls.peek().edits.add(wrapped);
+				edit = wrapped;
+			}
+			if (group != null) {
+				group.addEdit(edit);
+			} else {
+				undoManager.addEdit(edit);
+			}
+		}
+		refresh();
+	}
+
+	/**
+	 * Starts recording edits as one undo step named {@code name}, until {@link #endGroup()}.
+	 * The assistant uses this to apply a group of proposed changes as one step (section 4.4 of
+	 * the plan). Groups do not nest.
+	 *
+	 * @throws IllegalStateException if a group is already open
+	 */
+	public void beginGroup(String name) {
+		if (group != null) {
+			throw new IllegalStateException("a group is already open: " + groupName);
+		}
+		group = new Step(name);
+		groupName = name;
+	}
+
+	/**
+	 * Ends the group and records it as one undo step, if it holds any edit.
+	 *
+	 * @return true if a step was recorded
+	 */
+	public boolean endGroup() {
+		CompoundEdit done = group;
+		group = null;
+		groupName = null;
+		if (done == null) {
+			return false;
+		}
+		done.end();
+		if (!done.isSignificant()) {
+			return false;
+		}
+		undoManager.addEdit(done);
+		lastStep = done;
+		return true;
+	}
+
+	/**
+	 * A group of edits recorded as one undo step. It remembers whether it was undone when the
+	 * history dropped it ({@link #die()}), so the assistant's change card still knows the change
+	 * is gone after an edit made since cleared the redo list (issue #702).
+	 */
+	public static final class Step extends CompoundEdit {
+		private static final long serialVersionUID = 1L;
+		private final String name;
+		private boolean diedUndone;
+
+		Step(String name) {
+			this.name = name;
+		}
+
+		@Override
+		public String getPresentationName() {
+			return name;
+		}
+
+		@Override
+		public void die() {
+			diedUndone = canRedo();
+			super.die();
+		}
+
+		/** True if the step is undone, or was undone when the history dropped it. */
+		public boolean isUndone() {
+			return canRedo() || diedUndone;
+		}
+	}
+
+	/**
+	 * The undo step the last {@link #endGroup()} recorded, or null if none. The assistant keeps
+	 * it so its "Undo" button takes back exactly this step (issue #702).
+	 */
+	public UndoableEdit getLastStep() {
+		return lastStep;
+	}
+
+	/**
+	 * Undoes {@code step} if it is the next edit this session's history would undo
+	 * ({@link StepUndo#undo}); the compiled tree is dropped if it was.
+	 *
+	 * @return true if the step is now undone
+	 */
+	public boolean undoStep(UndoableEdit step) {
+		boolean ret = StepUndo.undo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
+	}
+
+	/**
+	 * Redoes {@code step} if it is the next edit this session's history would redo.
+	 *
+	 * @return true if the step is done again
+	 */
+	public boolean redoStep(UndoableEdit step) {
+		boolean ret = StepUndo.redo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
+	}
+
+	/**
+	 * Ends the group and takes back every edit in it, e.g. when one action of a batch failed.
+	 * Nothing is recorded.
+	 */
+	public void cancelGroup() {
+		CompoundEdit done = group;
+		group = null;
+		groupName = null;
+		if (done != null) {
+			done.end();
+			if (done.canUndo()) {
+				done.undo();
+			}
+			invalidate();
+			refresh();
+		}
+	}
+
+	/** True while a group is open. */
+	public boolean isGroupOpen() {
+		return group != null;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// calls: flags and evidence follow undo, redo and failures (issue #810)
+
+	/** One action call running now; see {@link #beginCall()}. */
+	private static final class Call {
+		/** The flags and evidence when the call began. */
+		final Bookkeeping before;
+		/** The network when the call began, to tell new_network or open_network replaced it. */
+		final ProbabilisticNetwork network;
+		/** The edits this call recorded itself (not those of calls inside it), in order. */
+		final List<BookkeepingEdit> edits = new ArrayList<BookkeepingEdit>();
+
+		Call(Bookkeeping before, ProbabilisticNetwork network) {
+			this.before = before;
+			this.network = network;
+		}
+	}
+
+	/**
+	 * Marks the start of an action call; {@link ActionRegistry#run} calls it around every action.
+	 * The default-table flags and the evidence are kept here beside the network, outside the undo
+	 * records, so the session remembers them as they were when the call began, to give them back
+	 * on failure or on undo (see {@link #endCall(boolean)}). Calls nest: a batch runs each of its
+	 * actions as a call inside its own.
+	 */
+	void beginCall() {
+		calls.push(new Call(new Bookkeeping(defaultTables, evidence), network));
+	}
+
+	/**
+	 * Marks the end of the call {@link #beginCall()} began.
+	 * <ul>
+	 * <li>If it failed, the flags and evidence are put back as they were when it began (a failed
+	 * call changes nothing; the network itself was already restored by the action, or by
+	 * {@link #cancelGroup()} for a batch).</li>
+	 * <li>If it succeeded and recorded edits itself, what it changed in the flags and evidence
+	 * (e.g. the finding remove_node dropped, the key rename_node moved, the flag add_edge set) is
+	 * attached to the last of them, so undo takes it back and redo does it again, also when the
+	 * edit is undone as part of a group. Each call inside a batch keeps its own change: undoing
+	 * the batch takes them back one by one, in reverse, so a flag that changed several times
+	 * inside the batch comes back as it was before it (#861).</li>
+	 * </ul>
+	 * Nothing is restored if the call replaced the network (new_network, open_network,
+	 * create_network): the old flags and evidence belong to the old network.
+	 *
+	 * @param succeeded true if the call returned a successful result
+	 */
+	void endCall(boolean succeeded) {
+		Call call = calls.poll();
+		if (call == null || network != call.network) {
+			return;
+		}
+		if (!succeeded) {
+			call.before.restore(this);
+		} else if (!call.edits.isEmpty()) {
+			Bookkeeping.Delta delta = call.before.deltaTo(new Bookkeeping(defaultTables, evidence));
+			if (!delta.isEmpty()) {
+				call.edits.get(call.edits.size() - 1).setDelta(delta);
+			}
+		}
+	}
+
+	/** The default-table flags and the evidence at one moment. */
+	static final class Bookkeeping {
+		private final Set<Node> flags;
+		private final LinkedHashMap<String, Finding> findings;
+
+		Bookkeeping(Set<Node> flags, Map<String, Finding> findings) {
+			this.flags = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			this.flags.addAll(flags);
+			this.findings = new LinkedHashMap<String, Finding>(findings);
+		}
+
+		/** Puts these flags and this evidence back into the session, replacing what is there. */
+		void restore(NetworkSession session) {
+			session.defaultTables.clear();
+			session.defaultTables.addAll(flags);
+			session.evidence.clear();
+			session.evidence.putAll(findings);
+		}
+
+		/** What changed from this moment to {@code after}. */
+		Delta deltaTo(Bookkeeping after) {
+			Delta ret = new Delta();
+			for (Node node : after.flags) {
+				if (!flags.contains(node)) {
+					ret.flagged.add(node);
+				}
+			}
+			for (Node node : flags) {
+				if (!after.flags.contains(node)) {
+					ret.unflagged.add(node);
+				}
+			}
+			// findings are compared by identity: rename and prune move or drop the same object
+			for (Map.Entry<String, Finding> entry : after.findings.entrySet()) {
+				if (findings.get(entry.getKey()) != entry.getValue()) {
+					ret.added.put(entry.getKey(), entry.getValue());
+				}
+			}
+			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
+				if (after.findings.get(entry.getKey()) != entry.getValue()) {
+					ret.removed.put(entry.getKey(), entry.getValue());
+				}
+			}
+			return ret;
+		}
+
+		/**
+		 * The flags and findings one call added and removed. It is applied as a change, not as a
+		 * snapshot, so undo leaves alone evidence entered after the edit (undo takes back edits to
+		 * the network, not later evidence).
+		 */
+		static final class Delta {
+			final List<Node> flagged = new ArrayList<Node>();
+			final List<Node> unflagged = new ArrayList<Node>();
+			final LinkedHashMap<String, Finding> added = new LinkedHashMap<String, Finding>();
+			final LinkedHashMap<String, Finding> removed = new LinkedHashMap<String, Finding>();
+
+			boolean isEmpty() {
+				return flagged.isEmpty() && unflagged.isEmpty() && added.isEmpty() && removed.isEmpty();
+			}
+
+			/** Takes the change back ({@code forward} false) or does it again (true). */
+			void apply(NetworkSession session, boolean forward) {
+				for (Node node : forward ? unflagged : flagged) {
+					session.defaultTables.remove(node);
+				}
+				for (Node node : forward ? flagged : unflagged) {
+					session.defaultTables.add(node);
+				}
+				for (Map.Entry<String, Finding> entry : (forward ? removed : added).entrySet()) {
+					// only if it is still the same finding: one entered since is the user's
+					if (session.evidence.get(entry.getKey()) == entry.getValue()) {
+						session.evidence.remove(entry.getKey());
+					}
+				}
+				for (Map.Entry<String, Finding> entry : (forward ? added : removed).entrySet()) {
+					if (!session.evidence.containsKey(entry.getKey())) {
+						session.evidence.put(entry.getKey(), entry.getValue());
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * An edit recorded by an action, with what the action did to the session's flags and
+	 * evidence: undo takes back both, redo does both again. The name and significance are the
+	 * wrapped edit's, so the Edit menu and the assistant see no difference.
+	 */
+	static final class BookkeepingEdit extends javax.swing.undo.AbstractUndoableEdit {
+		private static final long serialVersionUID = 1L;
+		private final UndoableEdit edit;
+		private final transient NetworkSession session;
+		private transient Bookkeeping.Delta delta;
+
+		BookkeepingEdit(UndoableEdit edit, NetworkSession session) {
+			this.edit = edit;
+			this.session = session;
+		}
+
+		void setDelta(Bookkeeping.Delta delta) {
+			this.delta = delta;
+		}
+
+		/** The edit wrapped. */
+		UndoableEdit getEdit() {
+			return edit;
+		}
+
+		@Override
+		public void undo() {
+			super.undo();
+			edit.undo();
+			if (delta != null) {
+				delta.apply(session, false);
+			}
+		}
+
+		@Override
+		public void redo() {
+			super.redo();
+			edit.redo();
+			if (delta != null) {
+				delta.apply(session, true);
+			}
+		}
+
+		@Override
+		public void die() {
+			edit.die();
+			super.die();
+		}
+
+		@Override
+		public boolean isSignificant() {
+			return edit.isSignificant();
+		}
+
+		@Override
+		public String getPresentationName() {
+			return edit.getPresentationName();
+		}
+
+		@Override
+		public String getUndoPresentationName() {
+			return edit.getUndoPresentationName();
+		}
+
+		@Override
+		public String getRedoPresentationName() {
+			return edit.getRedoPresentationName();
+		}
+	}
+
+	// ------------------------------------------------------------------------------------
+	// evidence
+
+	/** The session's findings, by node name, in the order entered. */
+	public Map<String, Finding> getEvidence() {
+		return Collections.unmodifiableMap(evidence);
+	}
+
+	/** Sets the finding on a node, replacing any earlier one; the caller has checked it. */
+	void putEvidence(String node, Finding finding) {
+		evidence.put(node, finding);
+	}
+
+	/** Removes the finding on a node; true if there was one. */
+	boolean removeEvidence(String node) {
+		return evidence.remove(node) != null;
+	}
+
+	/** Removes every finding. */
+	void clearEvidence() {
+		evidence.clear();
+	}
+
+	/**
+	 * Drops findings that no longer fit the network (the node was removed or renamed, or the
+	 * state is gone), e.g. after an edit or an undo.
+	 *
+	 * @return one sentence per finding dropped
+	 */
+	List<String> pruneEvidence() {
+		List<String> notes = new ArrayList<String>();
+		if (network == null) {
+			return notes;
+		}
+		for (Iterator<Map.Entry<String, Finding>> it = evidence.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<String, Finding> entry = it.next();
+			Node node = network.getNode(entry.getKey());
+			String why = null;
+			if (node == null) {
+				why = "the node is gone";
+			} else {
+				try {
+					entry.getValue().check(node);
+					if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+						entry.getValue().conditionalTable(node, givenNodes(node, entry.getValue()));
+					}
+				} catch (ActionException e) {
+					why = e.getMessage();
+				}
+			}
+			if (why != null) {
+				it.remove();
+				notes.add("Removed the evidence on " + entry.getKey() + " (" + why + ").");
+			}
+		}
+		return notes;
+	}
+
+	/** Renames the key of a finding after a node was renamed. */
+	void renameEvidence(String from, String to) {
+		LinkedHashMap<String, Finding> copy = new LinkedHashMap<String, Finding>();
+		for (Map.Entry<String, Finding> entry : evidence.entrySet()) {
+			// a conditional likelihood names its given nodes too (#966)
+			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue().renameGiven(from, to));
+		}
+		evidence.clear();
+		evidence.putAll(copy);
+	}
+
+	// ------------------------------------------------------------------------------------
+	// compilation and inference
+
+	/**
+	 * Forgets the compiled tree; the next query compiles again. The tree is also taken off the
+	 * network: {@link ProbabilisticNetwork#removeNode(Node)} purges a removed node from the
+	 * network's junction tree, and a tree left from before an edit no longer matches the
+	 * nodes (issue #789: remove_node after set_states failed with an index out of bounds).
+	 */
+	void invalidate() {
+		algorithm = null;
+		compiledFingerprint = null;
+		if (network != null) {
+			network.setJunctionTree(null);
+		}
+	}
+
+	/** True if the network is compiled and unchanged since. */
+	public boolean isCompiled() {
+		return algorithm != null && network != null && fingerprint().equals(compiledFingerprint);
+	}
+
+	/** The number of cliques of the last compile. */
+	public int getCliqueCount() {
+		return cliqueCount;
+	}
+
+	/** The clique table entries of the last compile (its size). */
+	public long getCliqueEntries() {
+		return cliqueEntries;
+	}
+
+	/**
+	 * A string that changes whenever the structure, a state or a table value changes, to tell
+	 * whether the compiled tree is still the network's.
+	 */
+	String fingerprint() {
+		StringBuilder ret = new StringBuilder();
+		for (Node node : network.getNodes()) {
+			ret.append(System.identityHashCode(node)).append(node.getName()).append(states(node))
+					.append(names(node.getParents()));
+			if (node instanceof ProbabilisticNode) {
+				unbbayes.prs.bn.PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+				ret.append('#').append(table.getVariablesSize());
+				int hash = 1;
+				for (int i = 0; i < table.tableSize(); i++) {
+					hash = 31 * hash + Float.floatToIntBits(table.getValue(i));
+				}
+				ret.append(':').append(hash);
+			}
+			ret.append('|');
+		}
+		return ret.toString();
+	}
+
+	/**
+	 * Compiles the network into a junction tree if it is not compiled or changed since.
+	 *
+	 * @return true if it compiled now, false if the cached tree was still good
+	 * @throws ActionException {@link ActionException#COMPILE_FAILED},
+	 *                         {@link ActionException#INVALID_TABLE} or
+	 *                         {@link ActionException#TOO_LARGE}
+	 */
+	public boolean ensureCompiled() throws ActionException {
+		if (isCompiled()) {
+			return false;
+		}
+		compile();
+		return true;
+	}
+
+	/**
+	 * Compiles with the network's compilation log on, as the desktop does when its "create log"
+	 * option is set (issue #965), and returns the log. The option is put back afterwards.
+	 */
+	public String compileWithLog() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		boolean before = net.isCreateLog();
+		boolean toDisk = net.isWriteLogToDisk();
+		net.setCreateLog(true);
+		// the desktop also writes "<network>.txt" to the working folder; a server must not
+		net.setWriteLogToDisk(false);
+		try {
+			compile();
+			net.finishLog();
+			return net.getLog();
+		} finally {
+			net.setCreateLog(before);
+			net.setWriteLogToDisk(toDisk);
+		}
+	}
+
+	/**
+	 * Compiles the network into a junction tree now, after checking it can be: at least one
+	 * node, no cycle, every chance node's table valid, within the limits.
+	 */
+	public void compile() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		invalidate();
+		if (net.getNodeCount() == 0) {
+			throw new ActionException(ActionException.COMPILE_FAILED, "the network has no nodes",
+					"Add nodes with add_node first.");
+		}
+		if (net.getNodeCount() > maxNodes) {
+			throw new ActionException(ActionException.TOO_LARGE,
+					"the network has " + net.getNodeCount() + " nodes; the limit here is " + maxNodes);
+		}
+		if (net.hasCycle()) {
+			throw new ActionException(ActionException.COMPILE_FAILED, "the network has a directed cycle",
+					"Remove one of the arcs of the cycle with remove_edge.");
+		}
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode && !(node instanceof DecisionNode)) {
+				CptLayout layout = new CptLayout(node);
+				int row = layout.firstInvalidRow();
+				if (row >= 0) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							"the table of " + node.getName() + " is not a distribution in "
+									+ layout.describeRow(row) + " (" + layout.describeProblem(row) + ")",
+							"Set the table with set_cpt; every row must sum to 1.");
+				}
+			}
+		}
+		// as the desktop does on compile: otherwise the first reset puts back the marginals
+		// saved by the previous compile, which are the wrong size after set_states (#789)
+		net.setFirstInitialization(true);
+		checkDecisionOrder(net);
+		checkEstimatedCost(net);
+		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
+		try {
+			jta.run();
+		} catch (RuntimeException e) {
+			throw new ActionException(ActionException.COMPILE_FAILED, "could not compile: " + describe(e), null, e);
+		}
+		long entries = 0;
+		int cliques = 0;
+		if (net.getJunctionTree() != null) {
+			for (Clique clique : net.getJunctionTree().getCliques()) {
+				entries += clique.getProbabilityFunction().tableSize();
+				cliques++;
+			}
+		}
+		if (entries > maxCliqueEntries) {
+			throw new ActionException(ActionException.TOO_LARGE, "the junction tree has " + entries
+					+ " clique table entries; the limit here is " + maxCliqueEntries,
+					"Use fewer parents per node or fewer states.");
+		}
+		algorithm = jta;
+		cliqueEntries = entries;
+		cliqueCount = cliques;
+		compiledFingerprint = fingerprint();
+		dropUnshareableConditionals();
+	}
+
+	/**
+	 * Makes compile refuse, before it allocates any table, a network whose estimated junction tree
+	 * (see {@link CompileCost}) has more than this many table cells, naming the largest clique
+	 * (issue #1263). The exact check on the compiled tree, {@link #getMaxCliqueEntries()}, stays.
+	 *
+	 * @param cells the limit; 0 or less turns the estimate off
+	 */
+	public void setMaxEstimatedCells(long cells) {
+		this.maxEstimatedCells = cells;
+	}
+
+	/** The limit set with {@link #setMaxEstimatedCells(long)}; 0 for none. */
+	public long getMaxEstimatedCells() {
+		return maxEstimatedCells;
+	}
+
+	/** Refuses the compile if the cheap estimate already passes the limit. */
+	private void checkEstimatedCost(ProbabilisticNetwork net) throws ActionException {
+		if (maxEstimatedCells <= 0) {
+			return;
+		}
+		CompileCost cost = CompileCost.of(net, maxEstimatedCells);
+		if (cost.isOverLimit()) {
+			throw new ActionException(ActionException.TOO_LARGE,
+					"the junction tree would need more than " + maxEstimatedCells + " table cells; its largest clique, "
+							+ cost.getLargestClique() + ", alone has " + cost.getLargestCells(),
+					"Use fewer parents per node or fewer states, or remove arcs among " + cost.getLargestClique() + ".");
+		}
+	}
+
+	/**
+	 * Drops the session's conditional findings whose node and given nodes no longer share a
+	 * clique of the tree just compiled (e.g. after {@code remove_edge Disease -> Test}), so they
+	 * do not fail every later query with {@code invalid_evidence} (issue #992). A note for each
+	 * goes to {@link #takeCompileNotes()}.
+	 */
+	private void dropUnshareableConditionals() {
+		for (Iterator<Map.Entry<String, Finding>> it = evidence.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<String, Finding> entry = it.next();
+			if (entry.getValue().getKind() != Finding.Kind.CONDITIONAL) {
+				continue;
+			}
+			Node node = network.getNode(entry.getKey());
+			try {
+				List<INode> all = new ArrayList<INode>();
+				all.add(node);
+				all.addAll(givenNodes(node, entry.getValue()));
+				if (network.getJunctionTree() != null
+						&& !network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+					continue;
+				}
+			} catch (ActionException e) {
+				// a given node that is gone is pruneEvidence's business; leave it to report
+				continue;
+			}
+			it.remove();
+			compileNotes.add("Removed the conditional evidence on " + entry.getKey()
+					+ " (its given nodes " + entry.getValue().getGiven() + " no longer share a clique with it).");
+		}
+	}
+
+	/** The notes about findings dropped by compiles since the last call; the list is then emptied. */
+	List<String> takeCompileNotes() {
+		List<String> ret = new ArrayList<String>(compileNotes);
+		compileNotes.clear();
+		return ret;
+	}
+
+	/** Work done on the network with evidence entered; see {@link #withEvidence}. */
+	interface Work<T> extends Callable<T> {
+		@Override
+		T call() throws ActionException;
+	}
+
+	/**
+	 * Compiles if needed, resets the network, enters the session's findings and then
+	 * {@code extra} (which win for the same node), propagates, runs {@code read} and resets
+	 * again, so the network is left with no evidence in it.
+	 *
+	 * @param extra findings for this call only; may be empty
+	 * @throws ActionException {@link ActionException#IMPOSSIBLE_EVIDENCE} if the evidence has
+	 *                         probability 0
+	 */
+	<T> T withEvidence(Map<String, Finding> extra, Work<T> read) throws ActionException {
+		Map<String, Finding> all = new LinkedHashMap<String, Finding>(evidence);
+		all.putAll(extra);
+		return withFindings(all, read);
+	}
+
+	/**
+	 * As {@link #withEvidence}, but with exactly the findings in {@code all}: the session's own
+	 * evidence is not added. {@code evidence_impact} (issue #722) uses it to leave one finding
+	 * out. The session's evidence is not changed.
+	 *
+	 * @param all every finding to enter, by node name; may be empty
+	 */
+	<T> T withFindings(Map<String, Finding> all, Work<T> read) throws ActionException {
+		Map<String, Finding> before = new LinkedHashMap<String, Finding>(evidence);
+		ensureCompiled();
+		// a compile may have dropped session findings that no longer fit (#992); leave them out here too
+		all = new LinkedHashMap<String, Finding>(all);
+		for (Map.Entry<String, Finding> entry : before.entrySet()) {
+			if (evidence.get(entry.getKey()) != entry.getValue() && all.get(entry.getKey()) == entry.getValue()) {
+				all.remove(entry.getKey());
+			}
+		}
+		// check everything before touching the network
+		Map<Node, Finding> apply = new LinkedHashMap<Node, Finding>();
+		for (Map.Entry<String, Finding> entry : all.entrySet()) {
+			Node node = node(entry.getKey());
+			entry.getValue().check(node);
+			apply.put(node, entry.getValue());
+		}
+		try {
+			algorithm.reset();
+			Map<Node, float[]> soft = softEvidenceRatios(apply);
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (soft.containsKey(entry.getKey())) {
+					((TreeVariable) entry.getKey()).addLikeliHood(soft.get(entry.getKey()));
+				} else if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else {
+					entry.getValue().apply(entry.getKey());
+				}
+			}
+			try {
+				algorithm.propagate();
+			} catch (RuntimeException e) {
+				throw impossible(e);
+			}
+			if (!apply.isEmpty() && !evidenceIsPossible()) {
+				throw impossible(null);
+			}
+			return read.call();
+		} finally {
+			try {
+				// likelihood evidence leaves virtual nodes behind; the editor removes them
+				// when it goes back to edit mode, and so do we
+				algorithm.clearVirtualNodes();
+				algorithm.reset();
+			} catch (RuntimeException e) {
+				// the next query compiles again rather than use a tree in an unknown state
+				invalidate();
+			}
+		}
+	}
+
+	/** The given nodes of a conditional likelihood, in its order; fails if one is missing or takes no evidence. */
+	List<Node> givenNodes(Node node, Finding finding) throws ActionException {
+		List<Node> ret = new ArrayList<Node>();
+		for (String name : finding.getGiven()) {
+			Node given = node(name);
+			if (!(given instanceof TreeVariable) || given instanceof UtilityNode) {
+				throw new ActionException(ActionException.UNSUPPORTED_NODE,
+						"the conditional likelihood of " + node.getName() + " is given " + name
+								+ ", which is not a chance or decision node");
+			}
+			ret.add(given);
+		}
+		return ret;
+	}
+
+	/**
+	 * Enters a conditional likelihood (issue #966) as the desktop's dialog does: the flat table
+	 * and the given nodes go to {@link TreeVariable#addLikeliHood(float[], List)}, and the
+	 * propagation adds a virtual node whose parents are the node and the given nodes. Those must
+	 * share a clique of the junction tree, as the desktop requires too.
+	 */
+	private void applyConditional(Node node, Finding finding) throws ActionException {
+		List<Node> given = givenNodes(node, finding);
+		float[] table = finding.conditionalTable(node, given);
+		List<INode> all = new ArrayList<INode>();
+		all.add(node);
+		all.addAll(given);
+		if (network.getJunctionTree() == null
+				|| network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the conditional likelihood of " + node.getName() + " is given " + finding.getGiven()
+							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
+					"Condition on nodes close to it, such as its parents.");
+		}
+		((TreeVariable) node).addLikeliHood(table, new ArrayList<INode>(given));
+	}
+
+	/**
+	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
+	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
+	 * soft finding becomes the likelihood ratio target / current probability, so that the node
+	 * ends up with the target. All soft findings are worked out from the same propagation, like
+	 * the desktop's; when several soft findings depend on each other, each lands near its target
+	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 *
+	 * @return the ratio for each node with soft evidence; empty when there is none
+	 */
+	private Map<Node, float[]> softEvidenceRatios(Map<Node, Finding> apply) throws ActionException {
+		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
+		boolean any = false;
+		for (Finding finding : apply.values()) {
+			any |= finding.getKind() == Finding.Kind.SOFT;
+		}
+		if (!any) {
+			return ratios;
+		}
+		try {
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					entry.getValue().apply(entry.getKey());
+				}
+			}
+			try {
+				algorithm.propagate();
+			} catch (RuntimeException e) {
+				throw impossible(e);
+			}
+			if (!evidenceIsPossible()) {
+				throw impossible(null);
+			}
+			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
+					continue;
+				}
+				Node node = entry.getKey();
+				TreeVariable variable = (TreeVariable) node;
+				double[] target = entry.getValue().getLikelihood();
+				double total = 0;
+				for (double t : target) {
+					total += t;
+				}
+				float[] ratio = new float[target.length];
+				for (int i = 0; i < target.length; i++) {
+					double now = variable.getMarginalAt(i);
+					double wanted = target[i] / total;
+					if (now <= 0 && wanted > 0) {
+						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+								"the soft evidence on " + node.getName() + " gives probability to "
+										+ node.getStateAt(i) + ", which the other findings make impossible",
+								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
+					}
+					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
+				}
+				ratios.put(node, ratio);
+			}
+			return ratios;
+		} finally {
+			algorithm.clearVirtualNodes();
+			algorithm.reset();
+		}
+	}
+
+	/**
+	 * The note to add to a result that reports P(evidence) when the network is an influence diagram
+	 * and some decision has no finding, or null when there is nothing to say (no decisions, or every
+	 * decision fixed). With an undecided decision the number is not "the" probability of the
+	 * evidence: it is P(evidence) with the undecided decisions chosen uniformly at random, the
+	 * same weighting the chance marginals use (#935, #936). Clients quote the number, so the
+	 * assumption has to travel with it.
+	 *
+	 * @param findings the findings the probability was computed with, by node name
+	 */
+	public String probabilityOfEvidenceNote(Map<String, Finding> findings) {
+		List<String> undecided = new ArrayList<String>();
+		for (Node node : network.getNodes()) {
+			if (node instanceof DecisionNode && !findings.containsKey(node.getName())) {
+				undecided.add(node.getName());
+			}
+		}
+		if (undecided.isEmpty()) {
+			return null;
+		}
+		return "For an influence diagram, P(evidence) assumes the undecided decisions " + undecided
+				+ " are chosen uniformly at random.";
+	}
+
+	/** True if the network has a decision node (an influence diagram). */
+	public boolean isInfluenceDiagram() {
+		for (Node node : network.getNodes()) {
+			if (node instanceof DecisionNode) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * After propagation: true if the evidence entered is possible, that is P(evidence) &gt; 0.
+	 * In an influence diagram, P(evidence) fixes decisions that have a finding and weights the
+	 * other decisions uniformly, as the chance marginals do; so this is true when the evidence
+	 * is possible under at least one decision (#193).
+	 */
+	boolean evidenceIsPossible() {
+		return network.PET() > 0;
+	}
+
+	/** The error for evidence with probability 0. */
+	static ActionException impossible(Throwable cause) {
+		return new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+				"the evidence has probability 0 in this network",
+				"The findings contradict each other or a zero in a table. Remove one with clear_evidence.", cause);
+	}
+
+	/** A float as written in decimal: 0.05f gives 0.05, not 0.05000000074505806. */
+	static double decimal(float value) {
+		return Double.parseDouble(Float.toString(value));
+	}
+
+	/** Rounds to 6 significant decimals for messages. */
+	static double round(double value) {
+		return Math.round(value * 1e6) / 1e6;
+	}
+
+	/**
+	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
+	 * needs a directed path through every decision, and otherwise fails with a message in the
+	 * resource bundle's words. Checked here by structure, so the message and hint don't depend on
+	 * the locale.
+	 */
+	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
+		List<Node> decisions = new ArrayList<Node>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof DecisionNode) {
+				decisions.add(node);
+			}
+		}
+		for (int i = 0; i < decisions.size(); i++) {
+			for (int j = i + 1; j < decisions.size(); j++) {
+				Node a = decisions.get(i);
+				Node b = decisions.get(j);
+				if (!StructureActions.reaches(a, b) && !StructureActions.reaches(b, a)) {
+					throw new ActionException(ActionException.COMPILE_FAILED,
+							"could not compile: the decisions " + a.getName() + " and " + b.getName()
+									+ " are not in one order",
+							"An influence diagram decides one decision after another: add an arc from "
+									+ "each decision to the next (an informational arc), so every decision is "
+									+ "an ancestor of the later ones.");
+				}
+			}
+		}
+	}
+
+	/**
+	 * The exception's message, or its class name; a wrapper whose message is only its cause's
+	 * toString() gives the cause's message instead.
+	 */
+	static String describe(Throwable e) {
+		// a wrapper whose message is just its cause (new RuntimeException(cause)) says nothing more
+		Throwable t = e;
+		while (t.getCause() != null && t.getCause() != t
+				&& (t.getMessage() == null || t.getMessage().equals(t.getCause().toString()))) {
+			t = t.getCause();
+		}
+		return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+	}
+}

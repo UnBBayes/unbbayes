@@ -4,9 +4,12 @@
 > **Source:** [Running UnBBayes in debug mode](https://sourceforge.net/p/unbbayes/wiki/Running%20UnBBayes%20in%20debug%20mode/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2021-05-24  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Ran every command on this page, and `unbbayes.sh -d` with `JAVA_OPTS`, in the folder unzipped from a build of `main` (2aa972a71, core 4.22.19-SNAPSHOT) with Java 21 (Temurin 21.0.13) on macOS: `log.txt` starts with `Debug mode is on.` and has `[DEBUG]` lines; with the Log4j file below it also has JPF's `plug-in started` lines, and with `log4j.rootLogger = OFF` the Log4j warning is gone. The Windows launcher (`unbbayes.bat`) was not run.
 
 # Running UnBBayes in debug mode
 
@@ -31,12 +34,16 @@ In the commands below, replace `<version>` with the version in the name of your 
    [issue on GitHub](https://github.com/UnBBayes/unbbayes/issues) and attach the file.
 
 The launchers in the installation folder (`unbbayes.sh`, `unbbayes.bat`) run the same `java -jar` command with
-more memory and an XML setting: `-Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer`
-(see `src/assembly/unbbayes.sh`). To debug with the same settings, add `-d` to that command, for example:
+more memory, an XML setting and the installation folder: `-Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer -Dunbbayes.home=<folder>`
+(see `src/assembly/unbbayes.sh`). They pass their arguments on to UnBBayes, so to debug with the same settings
+add `-d` to the launcher:
 
 ```sh
-java -Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer -jar unbbayes-<version>.jar -d > log.txt 2>&1
+./unbbayes.sh -d > log.txt 2>&1
 ```
+
+On Windows, `unbbayes.bat -d > log.txt 2>&1`. Extra Java options go in the `JAVA_OPTS` environment variable
+(`unbbayes.sh` only).
 
 ## Log4j
 
@@ -47,6 +54,18 @@ messages, give Log4j a configuration file:
 
 ```sh
 java -Dlog4j.configuration=file:/path/to/log4j.properties -jar unbbayes-<version>.jar -d > log.txt 2>&1
+# or, with the launcher
+JAVA_OPTS="-Dlog4j.configuration=file:/path/to/log4j.properties" ./unbbayes.sh -d > log.txt 2>&1
+```
+
+For example, this `log4j.properties` prints Log4j messages of level INFO and above to the console, such as the
+plug-ins that JPF loads (`plug-in started - unbbayes.io.NetIO@1.0.1`):
+
+```properties
+log4j.rootLogger = INFO, console
+log4j.appender.console = org.apache.log4j.ConsoleAppender
+log4j.appender.console.layout = org.apache.log4j.PatternLayout
+log4j.appender.console.layout.ConversionPattern = %5p [%t] (%F:%L) - %m%n
 ```
 
 A `log4j.properties` file with `log4j.rootLogger = OFF` turns Log4j off. These two kinds of logs are also

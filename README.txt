@@ -1,18 +1,35 @@
-CONFIGURING MAVEN
-------------------
+See README.md for an overview, build and run instructions, and CONTRIBUTING.md
+for how to contribute.
 
-The first thing needed is to install the maven project in your computer.
-The newest version should work, but UnBBayes was built using maven 2, so you may want to download version 2 for compatibility.
+BUILDING
+--------
+
+UnBBayes is a Maven project. You need a JDK (8 or later; the build is tested
+with Java 21) and Maven 3. From the project's root folder:
+
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
+
+This creates the distribution zip in target/. The jar in target/ does not start
+on its own, because it needs the lib/ folder that only the zip contains.
+Any IDE with Maven support can import the project from pom.xml.
+
+See README.md and the documentation site (docs/, built with MkDocs) for more.
 
 
-You will also need to install a maven plugin for your Eclipse, so that
-dependencies are automatically solved for projects in your workspace.
-Newer versions of eclipse already comes with a maven plugin. Please, make sure you have
-downloaded an eclipse version which comes with the "m2e" plugin.
 
-Sometimes, your maven plugin may not understand that UnBBayes is a maven project.
-In such case, please right click the project's root folder, and
-choose "Configure > Convert to Maven Project".
+RUNNING FROM AN IDE (TRACKPAD PINCH ZOOM)
+------------------------------------------
+
+Trackpad pinch zoom on macOS needs a package that Java does not export by
+default. "java -jar unbbayes-<version>.jar" and the shipped unbbayes.sh and
+unbbayes.bat get it from the jar manifest (Add-Exports). When you run
+unbbayes.Main directly (an IDE run configuration, mvn exec, a plug-in
+launcher or "java -cp ..."), add this to the VM arguments:
+
+--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED
+
+Without it, UnBBayes prints one line on standard error saying so, pinch does
+nothing, and Cmd + scroll still zooms. Other platforms can ignore this.
 
 
 
@@ -21,16 +38,26 @@ CREATING A RELEASE
 
 -> NEW RELEASE - ZIP FILE
 1. Change the pom file so that it defines the right version (majorVersion.NumberOfFeatures.NumberOfFixedBugs).
+   The versions of the core and of every plug-in are listed in tools/release/versions.txt; run
+   python3 tools/release/set_versions.py tools/release/versions.txt (add --core-suffix=-rc1 for a
+   release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
 3. Change the unbbayes.properties file to the correct version
+3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
+the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
+maven-enforcer's requireReleaseDeps and fails on any snapshot: mvn -Prelease ... A release candidate
+may use snapshots if its notes say which.
 4. Create dist file. Go to the projects root folder command line and run*:
 
-mvn assembly:assembly -Dmaven.test.skip=true
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).
-b) Rename the jar file to unbbayes.jar.
+b) Rename the jar file to unbbayes.jar. The launchers unbbayes.sh and unbbayes.bat find the jar under
+either name and can be started from any folder (the plug-ins and config.cfg are looked up next to the jar).
+A config.cfg next to the jar is only read, as defaults: each user's settings are saved to ~/.unbbayes/config.cfg
+(or the folder given with -Dunbbayes.config.dir), so the installation folder can be read-only.
 c) Zip the remain files again (without the '-dist' part).
 
 -> NEW WEBSITE**
@@ -45,6 +72,36 @@ change the css file to make the left menu box big enough to fit the powered by i
 easier, there are files already changed on src/site/changes folder.
 10. Deploy the new website. Go to the projects root folder command line and run**:
 mvn site:deploy -Dmaven.test.skip=true
+
+-> AFTER THE RELEASE (merge back and open the next version)
+11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
+publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
+Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
+first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
+raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run
+python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
+descriptor still names an older jar of its module). The first feature of a plug-in
+raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
+plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
+PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+
+-> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
+13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
+profile refuses a SNAPSHOT in the project's own version or in a dependency (build plug-ins are not checked; docs/design/versioning.md
+section 8). A release candidate that depends on a snapshot passes only with -Drelease.allowSnapshots=true, and its
+release notes must say which snapshot. The Maven Central dry-run workflow (tools/release/central/dry-run.sh) builds and
+signs the whole bundle with a throwaway key on every change to pom.xml, and never uploads.
+13b. Before tagging, confirm in GitHub (Settings > Environments) that the environment maven-central exists and that Rommel
+is its required reviewer: GitHub creates a missing environment on first use, with no protection rules, and the publish job
+would then run without his approval.
+14. After the GitHub release is published (final, not a pre-release), the workflow "Maven Central" starts and waits in the
+GitHub environment maven-central. Rommel approves that run (he is the required reviewer), the workflow uploads one bundle
+to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off). A release on
+Central cannot be deleted or replaced. Agents never hold the GPG key or the Portal token: they are secrets of that
+environment only (CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE). The first run
+also needs Rommel's account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
 ** To make sure you can deploy the website, please configure your machine to be able to connect 
@@ -72,8 +129,31 @@ using a log4j.properties file containing the following configuration:
 
 	log4j.rootLogger = OFF
 
+SWING-FREE CORE GUARD RAILS
+---------------------------
+The model and I/O code (unbbayes.prs, unbbayes.io, unbbayes.util) is being made usable
+without Swing (see GitHub issue #54). Two tests in src/test/java/unbbayes/architecture
+keep it from getting worse:
+
+1. CoreGuiDependencyAllowListTest compares the references from the core to
+javax.swing, java.awt, unbbayes.gui, unbbayes.draw and unbbayes.controller with the
+allow-list src/test/resources/unbbayes/architecture/core-gui-dependencies.txt.
+A new reference fails the build, and so does a listed reference that no longer exists.
+After removing a GUI dependency (or, with a good reason, adding one), regenerate the
+list and commit the diff:
+
+	mvn test -Dtest=CoreGuiDependencyAllowListTest -Dunbbayes.updateGuiAllowList=true
+
+2. HeadlessSwingClassCountTest loads, compiles, propagates and saves asia.net in a
+headless JVM and counts the javax.swing and UnBBayes GUI classes it loaded. The counts
+may only go down: when the test prints that they went down, lower MAX_SWING_CLASSES and
+MAX_UNBBAYES_GUI_CLASSES in that test to the printed values.
+
 CANDIDATES FOR NEXT RELEASE
 ---------------------------
+
+Since 4.37.52 the candidates are the open GitHub issues: https://github.com/UnBBayes/unbbayes/issues
+The list below is the SourceForge tracker of 2010; it is kept for history (#187).
 
 --add--
  2955219	plugin dependency resolution	 Open	 2010-02-19	 nobody	 nobody	 5

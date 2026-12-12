@@ -1,0 +1,164 @@
+# Contributing to UnBBayes
+
+Thank you for helping. Everyone taking part in the project follows the
+[Code of Conduct](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1).
+
+**Where to start.** Issues labelled
+[`good first issue`](https://github.com/UnBBayes/unbbayes/labels/good%20first%20issue)
+are small, standalone and come with a done-when. Bigger pieces of work with a
+mentor are on the
+[mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
+start, so that two people don't do the same work.
+
+## Where changes go
+
+This GitHub repository is the official home of UnBBayes: the maintainers
+agreed in December 2026 to move development here from Subversion on
+SourceForge, whose full history (trunk, branches and tags) has been imported.
+Send changes as pull requests here; do not commit to the SourceForge SVN,
+which is kept for now only as a read-only archive. Open pull requests and the
+order to review them in are listed in issue
+[#97](https://github.com/UnBBayes/unbbayes/issues/97).
+
+## Build and test
+
+You need a JDK (the code targets Java 8; JDK 21 works) and Maven
+(3.9 works).
+
+```sh
+mvn -q -DskipTests package   # compile and build target/unbbayes-<version>.jar
+xvfb-run -a mvn -q test      # run the tests on Linux without a display
+mvn -q test                  # on a desktop (macOS, Windows, Linux with a display)
+```
+
+Some tests open Swing windows, so on a headless Linux machine run them under
+`xvfb-run`. On `main` at the time of writing, `xvfb-run -a mvn test` runs 115
+tests with 0 failures and 1 skipped, in about 15 seconds once dependencies
+are downloaded. To build a runnable zip, see "Build" in [README.md](README.md).
+
+Other parts of the repository have their own checks:
+
+```sh
+# one plug-in module (add xvfb-run -a on a headless Linux machine)
+mvn -q install -DskipTests && mvn -B test -f modules/pom.xml -pl <module> -am \
+  -Dsurefire.failIfNoSpecifiedTests=false
+# the documentation site: --strict fails on broken links
+pip install -r docs/requirements.txt && mkdocs build --strict
+```
+
+CI runs the same checks on every pull request; `build` and `headless` must
+pass before a PR can merge.
+
+## Code style
+
+- Follow the style of the file you are editing (tabs, brace placement,
+  Javadoc).
+- **Line endings are mixed.** About half of the Java files use CRLF and the
+  rest LF, and there is no `.gitattributes`. Keep each file's existing line
+  endings so diffs only show real changes: set your editor to preserve them
+  and use `git config core.autocrlf false`. Check a file with
+  `git ls-files --eol <path>`. Do not convert files in an unrelated change.
+- Sources are UTF-8 (`project.build.sourceEncoding`).
+- User-visible text goes in the resource bundles (for example
+  `unbbayes/gui/resources/GuiResources.java` and its `_pt` variant), not in
+  the code.
+
+## Reporting bugs
+
+Open an issue with: what you did (steps, and the network file if you can
+share it), what you expected, what happened (stack trace or screenshot),
+and the UnBBayes version, Java version and operating system. Running with
+`-d` prints debug output that often helps. Issues are tracked on GitHub;
+the old SourceForge tracker is being migrated (#187).
+
+## Pull requests
+
+The conventions used in this repository:
+
+1. **Issue first.** Open (or find) an issue describing the problem or
+   feature, and reference it in the PR title or body (`Fixes #123`).
+   One issue per change keeps PRs small.
+2. **Failing test first.** For a bug, add a test that fails on `main` and
+   passes with the fix; say in the PR that it failed before.
+3. **PR description:** what changed and why, how it was tested (commands
+   and test counts before and after), and a **"Revisit"** section listing
+   decisions the reviewer may want to change and anything not verified.
+4. **Stacked PRs.** When a change builds on another open PR, base it on that
+   PR's branch rather than `main`, and say so in the body. Issue #97 lists
+   the stacks in merge order.
+5. Keep `mvn -DskipTests package` and the test suite passing on every
+   commit.
+6. Code is contributed under the project's license, the GNU LGPL v3
+   (`LICENSE.txt`).
+7. **Review.** Every PR is reviewed before it merges, and a PR that changes
+   what a page under `docs/` describes updates that page in the same PR (see
+   [Contributing to the docs](docs/project/contributing-docs.md)). The PR
+   template has the checklist.
+
+## Agent attribution
+
+Much of the work here is done by AI agents (Claude Code sessions), reviewed by
+other agents and by the maintainers; [AGENTS.md](AGENTS.md) and
+[the agent-team page](docs/developer/agent-team.md) describe how they work. So
+that a reader can always tell who or what wrote a change:
+
+- **Commits** written with an AI assistant end with a `Co-Authored-By:`
+  trailer naming the model, for example
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Pull requests** opened by an agent say which role wrote them in an
+  `Agent-Role:` line (`hunter`, `implementer`, `reviewer` or `uber-tl`), end
+  with a "Generated with Claude Code" line, and carry the session's label
+  (`claude-mac` or `claude-cloud`).
+- **Bugs** found by agents are labelled `bot-found`.
+
+Human contributors are welcome to use AI tools too. Add the same trailer to
+the commits, and say so in the PR. You stay responsible for the change: run
+the tests and read the diff before you ask for review.
+
+## Names and versions
+
+**Version numbers.** Every component (the core and each plug-in) is numbered
+`major.features.bugs`, as `README.txt` ("CREATING A RELEASE") describes:
+`features` and `bugs` count every feature added and every bug fixed since the
+component's first release, so the number says how much changed. The items
+behind each number are in the component's `RELEASE.txt` (the core's in the
+root, a plug-in's in its module); the core's are also in
+`src/changes/changes.xml`. Changes that only touch tests, the build, CI or the
+docs are not counted.
+
+- On `main`, versions end in `-SNAPSHOT` and carry the number of the next
+  release.
+- `tools/release/versions.txt` lists the next version of every component, and
+  `tools/release/set_versions.py` writes them into the poms, the plug-in
+  manifests (`plugin.xml` jar paths) and `application.properties`
+  (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
+  After a change that counts as a feature or a bug fix, add it to the
+  component's `RELEASE.txt` and raise its number in `versions.txt`.
+- A plug-in that did not change keeps its number. Its ZIP is still rebuilt
+  against the current core.
+
+**Releases and tags.** A release ships the core and the plug-in ZIPs together.
+
+| What | Name | Example |
+|---|---|---|
+| Release tag (core version) | `vX.Y.Z` | `v4.37.52` |
+| Release candidate | `vX.Y.Z-rcN`, a GitHub pre-release | `v4.37.52-rc1` |
+| Release branch | `release/X.Y.Z` | `release/4.37.52` |
+| Core download | `unbbayes-X.Y.Z.zip`, with `unbbayes.jar` inside | `unbbayes-4.37.52.zip` |
+| Plug-in download | `<artifactId>-<version>-dist.zip` | `unbbayes.prs.mebn-1.20.18-dist.zip` |
+| Old SourceForge files (#190, #194) | `core-`, `plugin-<name>-`, `framework-` prefixes, "(legacy)" in the title | `core-4.22.18` |
+
+On a release branch the versions lose `-SNAPSHOT`, and the core alone gets
+`-rcN` while it is a candidate
+(`set_versions.py tools/release/versions.txt --core-suffix=-rc1`). A fix found
+in a candidate goes to `main` first, with its `RELEASE.txt` line and number,
+and is then cherry-picked, so the final number counts it. The next candidate
+therefore carries the new number and starts again at rc1 (after four fixes,
+`v4.37.52-rc1` is followed by `v4.37.56-rc1`).
+
+**Branches and pull requests.** Branches are named `<kind>/<issue>-<words>`,
+with kind `feat`, `fix`, `docs`, `test`, `build` or `ci`
+(`fix/438-evidence-decimal-separator`). PR titles say what changes, in the
+imperative, and end with the issue: `Help opens the docs site (#449)`. An
+item of the imported backlog keeps its id in front
+(`LEARN-05: EM for missing data converges on every state (#363)`).

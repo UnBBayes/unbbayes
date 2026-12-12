@@ -1,0 +1,52 @@
+
+   Java Methods that Executes the Most
+
+Method   Samples Percent
+---------- ------- -------
+unbbayes.prs.bn.PotentialTable.fastOpTabProd(int, int, int, int[], PotentialTable)   1,053  53.07%
+unbbayes.prs.bn.PotentialTable.sumAux(int, int, int, int, boolean[])   693  34.93%
+unbbayes.prs.bn.PotentialTable.sum(int)   113   5.70%
+unbbayes.prs.bn.PotentialTable.normalize()   53   2.67%
+unbbayes.prs.bn.PotentialTable.getValue(int)   12   0.60%
+unbbayes.prs.bn.PotentialTable.directOpTab(PotentialTable, int)   10   0.50%
+unbbayes.prs.bn.PotentialTable.computeFactors()   7   0.35%
+java.util.ArrayList.indexOfRange(Object, int, int)   5   0.25%
+java.util.HashMap.getNode(Object)   3   0.15%
+java.util.Arrays.copyOf(Object[], int)   3   0.15%
+java.util.HashMap$HashIterator.nextNode()   2   0.10%
+unbbayes.prs.Node.equals(Object)   2   0.10%
+unbbayes.prs.bn.JunctionTreeAlgorithm.cliques(ProbabilisticNetwork, List, IJunctionTree)   2   0.10%
+unbbayes.prs.bn.JunctionTreeAlgorithm.getMinWeightNode(List)   2   0.10%
+unbbayes.prs.bn.SingleEntityNetwork.verifyConectivity()   2   0.10%
+unbbayes.prs.bn.ProbabilisticTable.releaseTemporaryClone(PotentialTable)   2   0.10%
+unbbayes.prs.bn.JunctionTree.distributeEvidences(Clique, boolean)   1   0.05%
+unbbayes.prs.bn.SingleEntityNetwork.updateEvidences()   1   0.05%
+unbbayes.prs.bn.PotentialTable.opTab(PotentialTable, int)   1   0.05%
+unbbayes.prs.bn.JunctionTree.initBeliefs()   1   0.05%
+com.sun.tools.javac.util.DiagnosticSource.findLine(int)   1   0.05%
+com.sun.tools.javac.code.Types.isSubtypeUncheckedInternal(Type, Type, boolean, Warner)   1   0.05%
+unbbayes.prs.bn.JunctionTree.collectEvidence(Clique, boolean, boolean)   1   0.05%
+unbbayes.util.SetToolkit.containsAllExact(List, Collection)   1   0.05%
+java.util.ArrayList.addAll(Collection)   1   0.05%
+
+   Allocation by Class
+
+Object Type   Allocation Pressure
+---------- -------------------
+float[]   86.22%
+java.lang.Object[]   5.02%
+byte[]   4.26%
+char[]   0.78%
+com.sun.tools.javac.comp.Resolve$MethodResolutionContext$Candidate   0.44%
+java.util.ArrayList$Itr   0.40%
+java.lang.String   0.39%
+com.sun.tools.javac.code.Symtab$$Lambda.0x000000800115b160   0.39%
+jdk.nio.zipfs.ZipFileSystem$IndexNode   0.39%
+java.lang.Integer   0.39%
+java.lang.StringBuilder   0.39%
+com.sun.tools.javac.code.Symbol$ClassSymbol   0.39%
+unbbayes.prs.bn.ProbabilisticTable   0.28%
+unbbayes.util.FloatCollection   0.16%
+java.lang.Class[]   0.07%
+jdk.jfr.internal.event.EventWriter   0.01%
+java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode   0.00%

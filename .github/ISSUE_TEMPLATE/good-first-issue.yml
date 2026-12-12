@@ -1,0 +1,58 @@
+# Issue form for a "good first issue" (#1312): a small, standalone issue kept for new
+# contributors. Team reviewers file these, 3-5 per team per release. The rules and the
+# definition are in docs/developer/agent-team.md, "Good first issues".
+name: Good first issue
+description: A small, standalone task for a new contributor, with a done-when and a mentor note.
+title: "<what changes, in the imperative>"
+labels: ["good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For maintainers and team reviewers. Keep it to a few hours or up to two days of work, in one
+        module, with no design decision left open. Agents don't claim these issues.
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: The problem or improvement, in two or three sentences a newcomer can follow.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: A checkable result, such as a test that passes or a page that shows the fix.
+      placeholder: "- `mvn -q test -Dtest=...` passes with a new test for ...\n- the ... dialog shows ..."
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where to look
+      description: Files, classes or pages involved, and how to run the relevant tests.
+    validations:
+      required: true
+  - type: dropdown
+    id: team
+    attributes:
+      label: Mentor team
+      description: The team that answers questions on this issue and reviews the PR.
+      options:
+        - Core
+        - Web
+        - MCP
+        - Assistant
+        - Learning
+        - Plug-ins
+        - Docs & community
+        - Python
+    validations:
+      required: true
+  - type: textarea
+    id: mentor-note
+    attributes:
+      label: Mentor note
+      description: One hint on the approach, without the answer, and anything a newcomer might trip on.
+    validations:
+      required: true

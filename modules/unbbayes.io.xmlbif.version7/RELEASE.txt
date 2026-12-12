@@ -1,0 +1,9 @@
+UNBBAYES PLUGIN - XMLBIF VERSION 0.7 I/O (unbbayes.io.xmlbif.version7)
+----------------------------
+FEATURE LIST		
+Number	Request ID	Summary
+1				.
+
+
+BUG LIST		
+Number	Request ID	Summary

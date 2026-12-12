@@ -1,0 +1,8 @@
+-ActivateAll;activateAll;Mark all unknown atoms as active during grounding.;Boolean;
+-cw;cwaPreds;Especifica os predicados de mundo fechado. Separado por vírgula.;String;
+Qualquer;qualquer;Especifica os predicados de mundo fechado. Separado por vírgula.;Boolean;true
+-maxTries;options.maxTries;Número máximo de tentativas no WalkSAT.;Integer;100
+-maxFlips;options.maxFlips;Número máximo de inversões por tentativa.;Float;100
+-learnwt;a;Run Tuffy in discriminative weight learning mode.;Boolean;false
+-mcsatSamples;a;Number of samples used by MC-SAT.;Integer;20
+-dMaxIter;a;Max number of iterations for learning.;Integer;500
