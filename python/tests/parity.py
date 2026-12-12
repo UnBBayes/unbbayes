@@ -1,13 +1,16 @@
 """Reads the shared parity corpus (``testdata/parity/``, format version 1; issue #1321).
 
+A case opens ``network``, runs ``ops`` (``[{action, args}]``, the body of REST v1's batch call) as
+one batch, then checks each ``expect`` entry (``{action, args, tolerance, <recorded results>}``).
+
 The same rules as the Java runner (``src/test/java/unbbayes/parity/ParityCorpus.java``), so a case
 that one side accepts the other accepts too. The comparison is
 
     |actual - expected| <= tolerance * max(1, |expected|)
 
 (absolute for probabilities, relative for large expected utilities). The pytest runner over the
-client (#1355) feeds the client's results to :func:`compare`; until then the tests check the corpus
-itself.
+client (#1355) sends ``ops`` as one batch call, runs each entry's action and feeds the result to
+:func:`compare` with :func:`recorded`; until then the tests check the corpus itself.
 """
 
 from __future__ import annotations
@@ -24,23 +27,19 @@ FORMAT = 1
 #: The tolerance of a case that gives none.
 DEFAULT_TOLERANCE = 1e-9
 
-#: Where a case's expected numbers came from.
+#: Where a case's recorded numbers came from.
 SOURCES = frozenset({"engine", "hand"})
 
-_KEYS = frozenset(
-    {
-        "format",
-        "id",
-        "description",
-        "network",
-        "evidence",
-        "tolerance",
-        "source",
-        "checked",
-        "expected",
-    }
-)
-_EXPECTED_KEYS = frozenset({"beliefs", "probabilityOfEvidence", "expectedUtilities"})
+_KEYS = frozenset({"format", "id", "description", "network", "ops", "expect", "source", "checked"})
+_OP_KEYS = frozenset({"action", "args"})
+_EXPECT_KEYS = frozenset({"action", "args", "tolerance"})
+
+#: The actions an ``expect`` entry may check in format 1, with the result keys each records; the
+#: first is the one an entry must have.
+RESULTS: dict[str, tuple[str, ...]] = {
+    "expected_utilities": ("expectedUtilities",),
+    "query": ("beliefs", "probabilityOfEvidence"),
+}
 
 
 class CorpusError(ValueError):
@@ -85,7 +84,7 @@ def _is_number(value: Any) -> bool:
 
 
 def read(path: Path) -> dict[str, Any]:
-    """Reads one case file and checks it against format version 1."""
+    """Reads one case file and checks it against format version 1 (#1329 section 6)."""
     spec = json.loads(path.read_text(encoding="utf-8"))
     where = f"{path.name}: "
     _require(isinstance(spec, dict), where + "a case is a JSON object")
@@ -99,27 +98,59 @@ def read(path: Path) -> dict[str, Any]:
         (network_root() / network).is_file(),
         where + f"no network file {network} under {network_root()}",
     )
-    _require(isinstance(spec.get("evidence", {}), dict), where + '"evidence" must be an object')
-    tolerance = spec.get("tolerance", DEFAULT_TOLERANCE)
-    _require(
-        _is_number(tolerance) and tolerance > 0, where + '"tolerance" must be a positive number'
-    )
     _require(spec.get("source") in SOURCES, where + f'"source" must be one of {sorted(SOURCES)}')
-    expected = spec.get("expected")
-    _require(isinstance(expected, dict), where + '"expected" is required')
-    for key in expected:
-        _require(key in _EXPECTED_KEYS, where + f'unknown key "expected.{key}"')
-    beliefs = expected.get("beliefs")
+    ops = spec.get("ops", [])
+    _require(isinstance(ops, list), where + '"ops" must be an array of {action, args}')
+    for i, op in enumerate(ops):
+        at = where + f"ops[{i}]: "
+        _require(isinstance(op, dict), at + "a step is an object {action, args}")
+        for key in op:
+            _require(key in _OP_KEYS, at + f'unknown key "{key}"')
+        _require(
+            isinstance(op.get("action"), str) and op["action"] != "", at + '"action" is required'
+        )
+        _require(isinstance(op.get("args", {}), dict), at + '"args" must be an object')
+    _require("expect" in spec, where + '"expect" is required')
+    expect = spec["expect"]
     _require(
-        isinstance(beliefs, dict) and len(beliefs) > 0,
-        where + '"expected.beliefs" needs at least one node',
+        isinstance(expect, dict) or (isinstance(expect, list) and len(expect) > 0),
+        where + '"expect" must be an entry or a non-empty array of entries',
     )
+    for i, entry in enumerate(expects(spec)):
+        at = where + ("expect" + (f"[{i}]" if isinstance(expect, list) else "") + ": ")
+        _require(isinstance(entry, dict), at + "an entry is an object")
+        results = RESULTS.get(entry.get("action"))
+        _require(results is not None, at + f'"action" must be one of {sorted(RESULTS)}')
+        for key in entry:
+            _require(
+                key in _EXPECT_KEYS or key in results,
+                at + f'unknown key "{key}" for {entry["action"]}',
+            )
+        _require(isinstance(entry.get("args", {}), dict), at + '"args" must be an object')
+        tol = entry.get("tolerance", DEFAULT_TOLERANCE)
+        _require(_is_number(tol) and tol > 0, at + '"tolerance" must be a positive number')
+        main = entry.get(results[0])
+        _require(
+            isinstance(main, dict) and len(main) > 0,
+            at + f'"{results[0]}" needs at least one entry',
+        )
     return spec
 
 
-def tolerance(spec: dict[str, Any]) -> float:
-    """The case's tolerance, or :data:`DEFAULT_TOLERANCE`."""
-    return float(spec.get("tolerance", DEFAULT_TOLERANCE))
+def expects(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """A case's ``expect`` entries: the one object, or each element of the array."""
+    expect = spec["expect"]
+    return list(expect) if isinstance(expect, list) else [expect]
+
+
+def tolerance(entry: dict[str, Any]) -> float:
+    """An entry's tolerance, or :data:`DEFAULT_TOLERANCE`."""
+    return float(entry.get("tolerance", DEFAULT_TOLERANCE))
+
+
+def recorded(entry: dict[str, Any]) -> dict[str, Any]:
+    """An entry's recorded numbers: the entry without ``action``, ``args`` and ``tolerance``."""
+    return {key: value for key, value in entry.items() if key not in _EXPECT_KEYS}
 
 
 def compare(expected: Any, actual: Any, tol: float, path: str = "") -> list[str]:

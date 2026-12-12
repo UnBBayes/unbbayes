@@ -50,13 +50,18 @@ def test_extra_actual_keys_are_ignored() -> None:
     assert parity.compare(beliefs(0.25), actual, 1e-9) == []
 
 
+def query(yes: float) -> dict:
+    return {"action": "query", "beliefs": {"Rain": {"yes": yes, "no": 1 - yes}}}
+
+
 def valid(case_id: str) -> dict:
     return {
         "format": 1,
         "id": case_id,
         "network": "testdata/parity/networks/two-components.net",
         "source": "hand",
-        "expected": beliefs(0.2),
+        "ops": [{"action": "set_evidence", "args": {"evidence": {"Wet": "yes"}}}],
+        "expect": query(0.2),
     }
 
 
@@ -70,23 +75,50 @@ def test_valid_case_is_read(tmp_path: Path) -> None:
     assert parity.read(write(tmp_path, "ok", valid("ok")))["id"] == "ok"
 
 
+def test_expect_array_is_read(tmp_path: Path) -> None:
+    utilities = {"action": "expected_utilities", "expectedUtilities": {"D": {"go": 10.0}}}
+    spec = valid("ok") | {"expect": [query(0.2), utilities]}
+    assert len(parity.expects(parity.read(write(tmp_path, "ok", spec)))) == 2
+
+
+def test_recorded_drops_action_args_and_tolerance() -> None:
+    entry = query(0.2) | {"args": {}, "tolerance": 1e-4, "probabilityOfEvidence": 1}
+    assert set(parity.recorded(entry)) == {"beliefs", "probabilityOfEvidence"}
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"tolerence": 1e-4}, 'unknown key "tolerence"'),
+        ({"opps": []}, 'unknown key "opps"'),
+        ({"evidence": {}}, 'unknown key "evidence"'),
         ({"format": 2}, '"format" must be 1'),
         ({"id": "other"}, '"id" must be the file name'),
         ({"network": "testdata/parity/networks/nowhere.net"}, "no network file"),
         ({"source": "guess"}, '"source" must be one of'),
-        ({"expected": {"beliefs": {}}}, "at least one node"),
-        ({"tolerance": 0}, '"tolerance" must be a positive number'),
-        ({"tolerance": True}, '"tolerance" must be a positive number'),
-        ({"evidence": ["X", "yes"]}, '"evidence" must be an object'),
+        ({"ops": {}}, '"ops" must be an array'),
+        ({"ops": [{"args": {}}]}, 'ops\\[0\\]: "action" is required'),
+        ({"ops": [{"action": "query", "arg": 1}]}, 'ops\\[0\\]: unknown key "arg"'),
+        ({"expect": []}, "non-empty array"),
+        ({"expect": query(0.2) | {"action": "get_cpt"}}, '"action" must be one of'),
+        (
+            {"expect": query(0.2) | {"expectedUtilities": {}}},
+            'unknown key "expectedUtilities" for query',
+        ),
+        ({"expect": query(0.2) | {"beliefs": {}}}, '"beliefs" needs at least one entry'),
+        ({"expect": query(0.2) | {"tolerance": 0}}, '"tolerance" must be a positive number'),
+        ({"expect": query(0.2) | {"tolerance": True}}, '"tolerance" must be a positive number'),
     ],
 )
 def test_bad_case_is_refused(tmp_path: Path, change: dict, message: str) -> None:
     spec = valid("bad") | change
     with pytest.raises(parity.CorpusError, match=message):
+        parity.read(write(tmp_path, "bad", spec))
+
+
+def test_missing_expect_is_refused(tmp_path: Path) -> None:
+    spec = valid("bad")
+    del spec["expect"]
+    with pytest.raises(parity.CorpusError, match='"expect" is required'):
         parity.read(write(tmp_path, "bad", spec))
 
 

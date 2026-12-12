@@ -1,4 +1,4 @@
-"""The shared parity corpus under pytest (issues #1321, #1354).
+"""The shared parity corpus under pytest (issues #1321, #1354; format of #1329 section 6).
 
 Every case must follow format version 1 and be self-consistent. Comparing the cases with the
 client's results is #1355; this file covers what needs no server.
@@ -34,20 +34,28 @@ class TestCase:
 
     def test_beliefs_are_probabilities_that_sum_to_one(self, path: Path) -> None:
         spec = parity.read(path)
-        tol = max(parity.tolerance(spec), 1e-6)  # engine numbers are floats: about 7 digits
-        for node, states in spec["expected"]["beliefs"].items():
-            # the engine's floats can overshoot by a step: after {"not": "yes"} on Smoker it
-            # reports P(S = no) = 1.0000001, so the bounds get the same float allowance
-            assert all(-tol <= p <= 1 + tol for p in states.values()), (node, states)
-            # a hand case may list some states only; a full row must sum to 1
-            if spec["source"] == "engine":
-                assert sum(states.values()) == pytest.approx(1, abs=len(states) * tol), node
+        for entry in parity.expects(spec):
+            if entry["action"] != "query":
+                continue
+            tol = max(parity.tolerance(entry), 1e-6)  # engine numbers are floats: about 7 digits
+            for node, states in entry["beliefs"].items():
+                # the engine's floats can overshoot by a step: after {"not": "yes"} on Smoker it
+                # reports P(S = no) = 1.0000001, so the bounds get the same float allowance
+                assert all(-tol <= p <= 1 + tol for p in states.values()), (node, states)
+                # a hand case may list some states only; a full row must sum to 1
+                if spec["source"] == "engine":
+                    assert sum(states.values()) == pytest.approx(1, abs=len(states) * tol), node
 
-    def test_expected_agrees_with_itself(self, path: Path) -> None:
+    def test_recorded_numbers_agree_with_themselves(self, path: Path) -> None:
         # the comparison the client runner will use, applied to the recorded numbers
-        spec = parity.read(path)
-        expected = spec["expected"]
-        assert parity.compare(expected, expected, parity.tolerance(spec)) == []
+        for entry in parity.expects(parity.read(path)):
+            recorded = parity.recorded(entry)
+            assert parity.compare(recorded, recorded, parity.tolerance(entry)) == []
+
+    def test_ops_are_a_batch_body(self, path: Path) -> None:
+        # REST v1's batch call takes {"actions": ops} as it is (#1329 section 3)
+        for op in parity.read(path).get("ops", []):
+            assert set(op) <= {"action", "args"}
 
     def test_file_is_canonical_for_engine_cases(self, path: Path) -> None:
         # engine cases are written by the Java recorder: sorted keys, tabs, trailing newline
