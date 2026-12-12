@@ -44,7 +44,7 @@
 - **Slot:** Next, approved 2026-12-12
 - **Goal:** Thin client over REST v1; pytest against a CI server; Asia beliefs match the desktop; shared JSON parity corpus runs in JUnit and pytest
 - **What it gives users:** Python users reach the engine in weeks, not months
-- **Must ship first (hard):** `web-1.2.0` (the client speaks REST v1 with auth, which ships in web-1.2.0)
+- **Must ship first (hard):** `web-1.2.0` (the client speaks REST v1 with personal tokens and per-user lists, which ship with login in web-1.2.0)
 - **Comes after (soft):** `mcp-1.1.0`
 - **Other prerequisites:** web-1.2.0 REST v1 (ADR by the Uber TL)
 - **Milestones:**
@@ -55,7 +55,7 @@
 - **Slot:** Next, approved 2026-12-12
 - **Goal:** Platform wheels with a jlink runtime; pip install unbbayes runs three Colab notebooks in CI (nbmake) with no user-installed JDK
 - **What it gives users:** pip install with no JDK, the gate for the launch post
-- **Must ship first (hard):** `mcp-1.0.0` (the wheels bundle the jlink runtime published with MCP 1.0.0)
+- **Must ship first (hard):** `mcp-1.0.0` (the wheels bundle the jlink runtime published with MCP 1.0.0); `web-1.3.0` (notebooks run anonymously on gallery models, read-only without login)
 - **Comes after (soft):** `python-0.1.0`
 - **Other prerequisites:** python-0.1.0; mcp #739 jlink work; Rommel owns the PyPI project
 - **Milestones:**

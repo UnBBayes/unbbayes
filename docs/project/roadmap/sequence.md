@@ -12,7 +12,9 @@
 
 ## What a first visitor sees
 
-Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
+Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch (about Apr 1) waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
+
+REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2, and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
 ## Timeline
 
@@ -28,18 +30,18 @@ gantt
     web-1.1.0                            :w11, 2026-12-22, 2027-01-12
     web-1.2.0 accounts and login         :w12, 2027-01-05, 2027-02-07
     web-1.3.0 gallery and copy links     :w13, 2027-02-08, 2027-03-07
-    web-1.4.0 agents on the web          :w14, 2027-04-15, 2027-05-31
+    web-1.4.0 agents (continues in June) :w14, 2027-05-16, 2027-05-31
     section MCP and Python
     mcp-1.0.0                            :m10, 2026-12-11, 2026-12-24
     mcp-1.1.0 evidence levels            :m11, 2026-12-28, 2027-01-25
     python-0.1.0 REST client             :p01, 2027-02-08, 2027-02-28
-    python-0.2.0 wheels and notebooks    :p02, 2027-02-22, 2027-03-14
-    mcp-1.3.0 explanation and do_query   :m13, 2027-04-15, 2027-05-31
+    python-0.2.0 wheels and notebooks    :p02, 2027-03-08, 2027-03-28
+    mcp-1.3.0 do_query (continues in June) :m13, 2027-05-16, 2027-05-31
     section Docs, community, infra
     community-2027.01                    :c1, 2026-12-11, 2027-01-15
-    docs-gallery-1                       :g1, 2027-03-01, 2027-03-14
+    docs-gallery-1                       :g1, 2027-03-08, 2027-03-21
     sourceforge-exit                     :sf, 2027-03-07, 2027-03-28
-    launch-2027                          :milestone, launch, 2027-03-23, 0d
+    launch-2027                          :milestone, launch, 2027-04-01, 0d
     docs-teach-1 teaching kit            :t1, 2027-03-08, 2027-04-05
     section Core and desktop
     core-4.4x-stable-cut                 :k0, 2026-12-11, 2026-12-20
@@ -59,7 +61,7 @@ gantt
     research-n1 memorization note        :n1, 2026-12-12, 2026-12-24
     research-r1 study and preprint       :r1, 2027-01-05, 2027-04-30
     R1 to ECSQARU 2027                   :milestone, ecs, 2027-05-10, 0d
-    research-r2 JOSS submission          :r2, 2027-03-24, 2027-04-15
+    research-r2 JOSS submission          :r2, 2027-04-01, 2027-04-22
 ```
 
 ## Hard dependencies
@@ -134,6 +136,7 @@ flowchart LR
     web_1_3_0 --> docs_gallery_1
     web_1_3_0 --> docs_teach_1
     web_1_3_0 --> launch_2027
+    web_1_3_0 --> python_0_2_0
     web_1_4_0 --> assistant_web
 ```
 
@@ -152,8 +155,9 @@ flowchart LR
 | `launch-2027` | `web-1.3.0` | launch gate: gallery and read cache live |
 | `mcp-1.2.0` | `learning-1.19.16` | the learning tools wrap load_data, learn_network and fit_cpts |
 | `mcp-1.3.0` | `core-new-queries` | do_query and MPE tools wrap the core query actions |
-| `python-0.1.0` | `web-1.2.0` | the client speaks REST v1 with auth, which ships in web-1.2.0 |
+| `python-0.1.0` | `web-1.2.0` | the client speaks REST v1 with personal tokens and per-user lists, which ship with login in web-1.2.0 |
 | `python-0.2.0` | `mcp-1.0.0` | the wheels bundle the jlink runtime published with MCP 1.0.0 |
+| `python-0.2.0` | `web-1.3.0` | notebooks run anonymously on gallery models, read-only without login |
 | `research-r1` | `mcp-1.0.0` | the study cites a stable, released tool contract |
 | `research-r2` | `mcp-1.0.0` | JOSS cites released software |
 | `research-r2` | `python-0.2.0` | reviewers install with pip |
