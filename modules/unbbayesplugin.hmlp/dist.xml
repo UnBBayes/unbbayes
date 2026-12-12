@@ -73,7 +73,7 @@
         <exclude>javax.help:javahelp</exclude>
         <exclude>jaxme:*</exclude>
         <exclude>xalan:*</exclude>
-        <exclude>net.sf.jpf:*</exclude>
+        <exclude>org.unbbayes.thirdparty:*</exclude>
         <exclude>log4j:*</exclude>
         <exclude>commons-logging:commons-logging</exclude>
       </excludes>

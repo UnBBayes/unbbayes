@@ -17,7 +17,7 @@
     Current builds do not need the workaround below. The fix (retry a plug-in library's URL without `jar:file:` and
     `!/`) is in the core since April 2021 (commit 43f6cdc56, a patched copy of JPF's `StandardPluginClassLoader` in
     `src/main/java/org/java/plugin/standard/`), and the JPF jar the core builds with,
-    `lib/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/`, also has a patched
+    `lib/repository/org/unbbayes/thirdparty/jpf/1.5.0-unbbayes.1/`, also has a patched
     `StandardPluginClassLoader` (dated 2021-04-16; its other classes date from 2007). The workaround is only for older releases
     (which releases have the fix was not checked).
 
@@ -30,4 +30,4 @@ A workaround is available at <https://sourceforge.net/projects/unbbayes/files/Un
 and <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/misc/older/jpf-1.5.jar/download> (please, try both and use the one that works in your environment).
 
 You can download the `jpf-1.5.jar` file from above link and use it to overwrite the JPF jar in the `lib/` folder of your UnBBayes installation, in order to fix the URI/URL incompatibility issue of JPF running on newer versions of OpenJDK. Keep the file name of the jar it replaces: the UnBBayes jar lists its libraries by file name in its manifest (for a build of `main`, `lib/jpf-1.5-20211106.193911-1.jar`, the snapshot's timestamped name, or `lib/jpf-1.5-SNAPSHOT.jar` if JPF was installed in the local Maven repository with `lib/install_repository.sh`; `ls lib/jpf*` shows it).
-If you build UnBBayes from source (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)), the JPF jar comes from `lib/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/` in the repository and already has the fix.
+If you build UnBBayes from source (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)), the JPF jar comes from `lib/repository/org/unbbayes/thirdparty/jpf/1.5.0-unbbayes.1/` in the repository and already has the fix.
