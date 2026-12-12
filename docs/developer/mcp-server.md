@@ -10,13 +10,17 @@ It runs on your machine, reads and writes files only in the folders you give it,
 anywhere. (Decision 7 of the [LLM plan](../project/llm-plan.md): local first; a hosted server comes
 later.)
 
+**New here?** The [tutorial](../tutorials/mcp.md) goes from install to your first question, and the
+[user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
+reference page.
+
 ## 1. Get it
 
-**Download (no Maven).** Releases from `mcp-1.0.0` on have these zips on the
+**Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the
 [releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
 
 > **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
-> attached to a release yet (the first is planned with `mcp-1.0.0`). Until then, build from the
+> attached to a release yet (the first is planned with `mcp-v1.0.0`). Until then, build from the
 > source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
 
 | File | For | Needs Java? |
@@ -90,9 +94,10 @@ extension/build.sh       # needs Node.js; writes target/unbbayes.mcpb
 open target/unbbayes.mcpb   # macOS; on Windows or Linux, double-click the file
 ```
 
-Claude Desktop shows an install dialog. Pick your networks folder there (the default is
-`Documents`), and turn on **Read-only** if the model should never edit or save a network. You
-change both later under Settings → Extensions → UnBBayes. The extension uses the Claude plan you
+Claude Desktop shows an install dialog. The extension uses the folder `~/Documents/UnBBayes` by
+default (the server makes it on the first start if it is not there), so the assistant sees only
+that folder, not all of Documents. Change it under Settings → Extensions → UnBBayes → **Networks
+folder**. The **Read-only** switch next to it keeps the model from editing or saving a network. The extension uses the Claude plan you
 are signed in with: no API key.
 
 It still needs Java 17 or later on your computer (it does not ship one). Its launcher looks in
@@ -138,6 +143,11 @@ Add `--read-only` to the arguments if the model should only open and query netwo
 save one.
 
 ## 4. Ask
+
+Claude decides when to call a tool, and it may answer a probability question from its own
+knowledge without using UnBBayes. To make it use UnBBayes, ask for it ("use UnBBayes"), or add this
+line to your Claude preferences or to a project's instructions: *For probability questions, use the
+UnBBayes tools.*
 
 Some things to try:
 

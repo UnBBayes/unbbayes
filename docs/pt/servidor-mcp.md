@@ -12,13 +12,17 @@ ferramentas para montar e conferir uma rede inteira. Compilar a partir do códig
 ferramentas e mais soluções de problemas estão no guia em inglês,
 [UnBBayes MCP server](../developer/mcp-server.md).
 
+**Novo por aqui?** O [tutorial](tutorial-mcp.md) vai da instalação à sua primeira pergunta, e o
+[guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
+referência.
+
 ## 1. Baixe
 
-As versões a partir da `mcp-1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
+As versões a partir da `mcp-v1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
 terão estes arquivos zip:
 
 > **Situação (09/12/2026):** os zips são montados pelo workflow *MCP packages*, mas ainda nenhum
-> está anexado a uma versão (o primeiro está previsto para a `mcp-1.0.0`). Até lá, compile a partir
+> está anexado a uma versão (o primeiro está previsto para a `mcp-v1.0.0`). Até lá, compile a partir
 > do código (guia em inglês) ou pegue os zips na execução do workflow na `main` (Actions, MCP
 > packages, artefatos).
 
@@ -79,12 +83,20 @@ No Windows, `"command"` é o arquivo `.cmd`, com as barras invertidas dobradas n
 (`"C:\\Program Files\\unbbayes-mcp\\unbbayes-mcp.cmd"`). Depois, reinicie o Claude Desktop.
 
 O Claude Desktop também instala o servidor como extensão (arquivo `.mcpb`), com um clique; veja a
-[página em inglês](../developer/mcp-server.md).
+[página em inglês](../developer/mcp-server.md). A extensão usa por padrão a pasta
+`~/Documents/UnBBayes` (o servidor a cria na primeira vez), e não toda a pasta Documentos. Para
+mudar, vá em Configurações → Extensões → UnBBayes → **Networks folder**. Ao lado há a chave
+**Read-only**.
 
 Acrescente `--read-only` aos argumentos se o modelo só puder abrir e consultar redes, nunca
 editá-las ou salvá-las.
 
 ## 4. Pergunte
+
+O Claude decide quando chamar uma ferramenta e pode responder uma pergunta de probabilidade só com
+o que ele sabe, sem usar o UnBBayes. Para que ele use o UnBBayes, peça ("use o UnBBayes"), ou
+acrescente esta linha às suas preferências do Claude ou às instruções de um projeto: *Para perguntas
+de probabilidade, use as ferramentas do UnBBayes.*
 
 Algumas ideias:
 

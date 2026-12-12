@@ -10,9 +10,9 @@ sends nothing anywhere.
 
 ## The question
 
-> I'm 50 and my screening mammogram came back positive. About 1% of women screened have breast
+> A woman's screening mammogram came back positive. About 1% of women screened have breast
 > cancer, the mammogram detects 80% of cancers, and 9.6% of women without cancer also test
-> positive. How likely is it that I have cancer? And if a second, independent test also came back
+> positive. How likely is it that she has cancer? And if a second, independent test also came back
 > positive?
 
 Most people, and in Eddy's 1982 study most physicians, answer "about 75%". The right answer is
@@ -39,6 +39,15 @@ The published figures are rounded, so the demo checks each one within the source
 base rates for BCSC and Cochrane are illustrative: use the rate for your own age group (for
 example from NCI/SEER) when you ask. What the demo shows is how much the answer moves with the
 base rate, and that a positive result is far from a diagnosis when the condition is rare.
+
+## In Claude Desktop
+
+This is the same question asked in Claude Desktop with the UnBBayes extension, after asking Claude to
+use UnBBayes. "Used UnBBayes" is the row to look for. Without that ask, Claude may answer by its own
+arithmetic and make no tool call; see the [tutorial](../tutorials/mcp.md#7-make-sure-claude-uses-unbbayes)
+for how to make it dependable.
+
+![Claude Desktop answering the two-mammograms question with UnBBayes: 7.76% after one positive test, 41.2% after two](../assets/mcp-tutorial/claude-desktop/mammogram-with-unbbayes.png)
 
 ## Run it yourself
 

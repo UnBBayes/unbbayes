@@ -7,6 +7,10 @@ Every release has its own page, which is never rewritten when a later release co
 
 A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes. [What's new in 4.48.85](4.48.85.md).
 
+## Other components
+
+The **MCP server** (use UnBBayes from an AI assistant) is released on its own, with its own version: see the [MCP server guide](../../developer/mcp-server.md) and its [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md).
+
 ## Previous releases
 
 - [4.38.64](4.38.64.md), 6 December 2026: The first release from GitHub since 4.22.18: a new editor with undo and redo, cancellable inference, and every plug-in rebuilt.

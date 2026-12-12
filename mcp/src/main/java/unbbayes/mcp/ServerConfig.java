@@ -20,6 +20,7 @@ public final class ServerConfig {
 	static final String USAGE = String.join("\n",
 			"usage: java -Djava.awt.headless=true -jar unbbayes-mcp.jar --root DIR [--root DIR ...] [options]",
 			"  --root DIR              folder the tools may open and save networks in (at least one; repeatable)",
+			"  --create-roots          make a --root folder that does not exist yet (the extension's default one)",
 			"  --max-file-mb N         largest network file to open, in MiB (default 20)",
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
@@ -90,6 +91,8 @@ public final class ServerConfig {
 	 */
 	static ServerConfig parse(String[] args, Map<String, String> env) {
 		List<Path> roots = new ArrayList<Path>();
+		List<String> rootValues = new ArrayList<String>();
+		boolean createRoots = false;
 		ServerConfig config = new ServerConfig(roots);
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
@@ -105,6 +108,10 @@ public final class ServerConfig {
 				config.debug = true;
 				continue;
 			}
+			if (arg.equals("--create-roots")) {
+				createRoots = true;
+				continue;
+			}
 			if (arg.equals("--no-auth")) {
 				config.noAuth = true;
 				continue;
@@ -115,7 +122,7 @@ public final class ServerConfig {
 			String value = args[++i];
 			switch (arg) {
 			case "--root":
-				roots.add(realFolder(value));
+				rootValues.add(value);
 				break;
 			case "--max-file-mb":
 				config.maxFileBytes = positive(arg, value) * 1024L * 1024L;
@@ -147,6 +154,9 @@ public final class ServerConfig {
 			default:
 				throw new IllegalArgumentException("unknown option " + arg);
 			}
+		}
+		for (String value : rootValues) {
+			roots.add(realFolder(value, createRoots));
 		}
 		if (roots.isEmpty() && !config.help) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
@@ -232,8 +242,15 @@ public final class ServerConfig {
 		return origin.toLowerCase(java.util.Locale.ROOT);
 	}
 
-	private static Path realFolder(String value) {
+	private static Path realFolder(String value, boolean create) {
 		Path path = Paths.get(value);
+		if (create && !Files.exists(path)) {
+			try {
+				Files.createDirectories(path);
+			} catch (IOException e) {
+				throw new IllegalArgumentException("--root " + value + " could not be created: " + e.getMessage());
+			}
+		}
 		if (!Files.isDirectory(path)) {
 			throw new IllegalArgumentException("--root " + value + " is not an existing folder");
 		}
