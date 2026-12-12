@@ -1,0 +1,61 @@
+# The one list of exceptions for the fast PR checks (issue #1509, .github/workflows/checks.yml).
+#
+# Every entry says why it is allowed. Globs are relative to the repository root and use
+# fnmatch rules: `*` also matches `/`, so `modules/*/examples/*` reaches any depth.
+# Keep entries narrow: prefer one file over a folder, and a placeholder user over a file.
+# Each check also fails when an entry here no longer matches anything, so the list shrinks
+# when the file it names goes away.
+
+[private_paths]
+# Placeholder user names that may follow /Users/ or C:\Users\ in docs and examples.
+placeholder_users = [
+  "you",        # docs/developer/mcp-server.md, tools/release/mcp/README.txt
+  "voce",       # docs/pt/servidor-mcp.md (Portuguese "você")
+  "Shared",     # macOS's shared folder, named in tools/docs-screenshots/MlnTutorial.java
+]
+
+# SHA-256 hashes (hex) of private workspace names, lower-cased, so the names themselves never
+# reach this public repository. Any word of an added line whose hash is listed fails the check.
+# To add one: printf '%s' "<name in lower case>" | shasum -a 256
+private_name_sha256 = [
+  "d5ec6451007957d44a64f9a2bf05b39141946f78652774afcea2483861cd1ae3",
+]
+
+# Exact snippets that are not private: generic paths in explanations, with no user name.
+allowed_text = [
+  "/private/tmp/x",   # src/main/java/unbbayes/actions/FileAccess.java: how macOS links /tmp
+  "`/private/tmp`",   # CONTRIBUTING.md, "Fast PR checks": names the folder the check looks for
+]
+
+# Whole files skipped by the private-path check (token patterns still apply to them).
+files = [
+  # Legacy example and test ontologies saved with their authors' absolute paths (2008-2015).
+  # Their IRIs are data that the examples and tests load; rewriting them changes the models.
+  "examples/mebn/MSO/MSO.repository",
+  "modules/edu.gmu.scicast.mebn.questionGenerator/examples/VehicleIdentification/VehicleIdentification.owl",
+  "modules/unbbayes.gui.mebn.ontology.protege/examples/SPL/FeatureRecommendation10.owl",
+  "modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/forward_comp/test.owl",
+  # Legacy Eclipse classpath and help-build scripts of unmaintained modules.
+  "modules/unbbayes.prs.mln.old/.classpath",
+  "modules/unbbayes.pomc/generationOfPOPlugin/help/UMPHelp/teste.bat",
+  "modules/unbbayes.pomc/pomcPlugin/help/UMPHelp/teste.bat",
+  # The check's own pattern list and tests spell out what they look for.
+  "tools/checks/private_paths.py",
+  "tools/checks/test_checks.py",
+  "tools/checks/allowlist.toml",
+]
+
+[doc_links]
+# Markdown files whose relative links are not checked. docs/ is built by MkDocs with
+# --strict instead, so it is never listed here.
+files = [
+  # Release-note templates: their links are relative to where render.py writes them inside
+  # docs/, and they hold {{placeholders}}; the rendered pages are checked by mkdocs --strict.
+  "tools/release/announce/templates/*.md",
+]
+
+[release_kit]
+# REVIEW files written before the release-kit rule (Rommel, 2026-12-12).
+files = [
+  "mcp/REVIEW-1.0.0.md",   # MCP 1.0.0 review package (#1432), written before the rule
+]

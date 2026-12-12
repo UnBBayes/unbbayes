@@ -1,0 +1,43 @@
+# Dry run of the CI job selection (#1508, phase 3a). It PRINTS which jobs of the Build workflow the change
+# would need (tools/ci/select_jobs.py) and changes nothing: every job of every workflow still runs as
+# before. Phase 3b wires the answer into the jobs.
+name: CI job selection (dry run)
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    # a same-repo PR is already covered by its push event
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Print the jobs this change needs
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          {
+            echo '### Jobs this change needs (dry run, nothing is skipped yet)'
+            echo '```'
+            python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" --base origin/main --head HEAD
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -142,6 +142,23 @@ public class CentralPublishingSetupTest {
 		assertFalse("secrets: inherit would hand over every secret", yml.contains("secrets: inherit"));
 	}
 
+	/**
+	 * Core goes to Central by a manual run on the tag (#1510): no release or tag-push trigger, and the
+	 * tag and ancestry checks run before anything is built.
+	 */
+	@Test
+	public void publishWorkflowIsAManualRunOnTheTag() throws Exception {
+		String yml = read(".github/workflows/maven-central.yml");
+		String on = yml.substring(yml.indexOf("\non:"), yml.indexOf("\npermissions:"));
+		assertTrue("must be dispatched by hand", on.contains("workflow_dispatch:"));
+		assertFalse("no release trigger", on.contains("release:"));
+		assertFalse("no tag-push trigger", on.contains("push:") || on.contains("tags:"));
+		assertTrue("must check the tag and its ancestry", yml.contains("tools/release/central/check-tag.sh"));
+		assertTrue("the check must come before the upload",
+				yml.indexOf("check-tag.sh") < yml.indexOf("mvn -B -P release -DskipTests deploy"));
+		assertTrue(read(".github/workflows/maven-central-dry-run.yml").contains("tools/release/central/test-check-tag.sh"));
+	}
+
 	/** The dry run has no secret, no environment, and never uploads. */
 	@Test
 	public void dryRunHasNoSecretsNoEnvironmentAndNeverUploads() throws Exception {

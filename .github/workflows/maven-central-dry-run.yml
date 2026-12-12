@@ -43,6 +43,11 @@ jobs:
           java-version: '21'
           scope: core
 
+      # the tag checks of the publish run, on a throwaway repository: a final tag cut from a release/*
+      # branch passes; a release candidate, a bad name and an unreviewed commit are refused (#1510)
+      - name: Tag checks of the publish workflow
+        run: tools/release/central/test-check-tag.sh
+
       - name: Build and sign a bundle with a throwaway key, upload nothing
         run: tools/release/central/dry-run.sh
 

@@ -42,9 +42,14 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    updated in the same change.
 6. **How:** a `release` Maven profile with `maven-source-plugin`, `maven-javadoc-plugin`,
    `maven-gpg-plugin` and Sonatype's `central-publishing-maven-plugin`, plus the §8 enforcer check.
-   A GitHub workflow runs it on a **final** release tag (`v*` for core, `mcp-v*` for MCP), after the
-   GitHub release is published, in a GitHub **environment `maven-central` with Rommel as required
-   reviewer**. So nothing reaches Central without his approval of that run, the same rule as
+   A GitHub workflow runs it **by hand on a final tag** (`v*` for core, `mcp-v*` for MCP), in a
+   GitHub **environment `maven-central` with Rommel as required reviewer**, limited to those tags.
+   For core it runs at **step 1 of the three-step cut** (`versioning.md` §8), because the carried
+   modules pin that core in step 2: push the tag, then `gh workflow run maven-central.yml --ref
+   v4.49.0`. There is no tag-push trigger (a release candidate or a mistaken tag must not start an
+   upload) and no trigger on the GitHub release (at step 3 the version is already on Central). The job
+   refuses a tag that isn't `v<major>.<minor>.<patch>`, and a tagged commit that is on neither main
+   nor a `release/*` branch (#1510, `tools/release/central/check-tag.sh`). So nothing reaches Central without his approval of that run, the same rule as
    deploys. The plugin uploads one bundle; publishing can be manual in the Portal at first
    (`autoPublish=false`), then automatic once the first releases look right. Central releases can't
    be deleted or replaced, so the first uploads are checked by hand.
@@ -64,8 +69,33 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 5. In GitHub (UnBBayes/unbbayes → Settings → Environments), create the environment `maven-central`
    with himself as required reviewer, and add four environment secrets: `CENTRAL_TOKEN_USER`,
    `CENTRAL_TOKEN_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` (the armoured key) and `MAVEN_GPG_PASSPHRASE`.
-6. For each release: approve the `maven-central` run; at first, press Publish in the Portal after
-   checking the deployment.
+6. For each release, at step 1 (the tag is pushed): approve the `maven-central` run; at first, press
+   Publish in the Portal after checking the deployment.
+
+**Status (2026-12-12): steps 1–5 are done.** The namespace `org.unbbayes` is Verified. The
+`maven-central` environment has Rommel as required reviewer and allows deployments only from tags
+`v*` and `mcp-v*`. The four secrets are present.
+
+Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
+dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
+
+### Verifying signatures
+
+Every artifact on Central is signed with the UnBBayes release key:
+
+| | |
+|---|---|
+| Key | RSA 4096, key ID `9EC908EC9EE2E1A7`, expires 2029-12-11 |
+| Fingerprint | `5E0F FF8C 50F9 740A 3306 8D59 9EC9 08EC 9EE2 E1A7` |
+| Published on | keyserver.ubuntu.com, keys.openpgp.org |
+
+```sh
+gpg --keyserver keys.openpgp.org --recv-keys 5E0FFF8C50F9740A33068D599EC908EC9EE2E1A7
+gpg --verify unbbayes-<version>.jar.asc unbbayes-<version>.jar
+```
+
+Two earlier keys, `AF74A9B8889FFA8E` and `34DA14AF743E8647`, are revoked and published as revoked.
+Nothing was ever signed with them, so a signature by either one isn't from UnBBayes.
 
 ## Implementation (issues for the PM; release in brackets)
 
