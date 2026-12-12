@@ -239,6 +239,7 @@ nav:
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+      - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
       - research/index.md
