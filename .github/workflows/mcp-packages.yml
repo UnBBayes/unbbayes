@@ -79,6 +79,12 @@ jobs:
         run: |
           test -f "mcp/target/lib/unbbayes-$UNBBAYES_CORE.jar" || { echo "core $UNBBAYES_CORE is not in mcp/target/lib" >&2; ls mcp/target/lib | grep -i '^unbbayes' >&2; exit 1; }
 
+      - name: Check there is one JPF jar, and no SNAPSHOT in the libraries
+        run: |
+          n=$(ls mcp/target/lib | grep -ci '^jpf')
+          [ "$n" -eq 1 ] || { echo "expected one jpf jar in mcp/target/lib, found $n" >&2; ls mcp/target/lib | grep -i jpf >&2; exit 1; }
+          if ls mcp/target/lib | grep -i 'SNAPSHOT'; then echo "a SNAPSHOT jar is in mcp/target/lib" >&2; exit 1; fi
+
       - name: Zip (needs Java 17+)
         run: |
           tools/release/mcp/package.sh zip

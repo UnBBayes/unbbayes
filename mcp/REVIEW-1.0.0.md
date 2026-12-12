@@ -100,6 +100,49 @@ draft on 4391 (`astro dev` of site#17, `draft: true`) and the files on 8770.
 
 If the servers are down, restart the preview servers from your local launch configuration.
 
+## Dependencies of the release (no SNAPSHOT)
+
+On `release/mcp-1.0.0`: `mcp/pom.xml` is `1.0.0`, pins the released core `4.48.85`, excludes `net.sf.jpf:jpf` (the
+core's pom still asks for `1.5-SNAPSHOT`) and adds `org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1` from
+`lib/repository` (git blob `9e84186`, byte-identical; SHA-1 `dfa8049d...` as in its `.sha1`). The enforcer
+(`requireReleaseVersion`, `requireReleaseDeps`) runs in `validate` and passes. `mvn dependency:tree`:
+
+```text
+br.unb.cic:unbbayes-mcp:jar:1.0.0
++- br.unb.cic:unbbayes:jar:4.48.85:compile
+|  +- com.formdev:flatlaf:jar:3.8:compile
+|  +- com.formdev:flatlaf-extras:jar:3.8:compile
+|  |  \- com.github.weisj:jsvg:jar:2.2.0:runtime
+|  +- org.commonmark:commonmark:jar:0.21.0:compile
+|  +- org.commonmark:commonmark-ext-gfm-tables:jar:0.21.0:compile
+|  +- jaxme:jaxme2:jar:0.5.1:compile
+|  +- jaxme:jaxme2-rt:jar:0.5.1:compile
+|  +- jaxme:jaxmeapi:jar:0.5.1:compile
+|  +- jaxme:jaxmejs:jar:0.5.1:compile
+|  +- jaxme:jaxmexs:jar:0.5.1:compile
+|  +- xalan:xalan:jar:2.7.0:compile
+|  |  \- xml-apis:xml-apis:jar:1.0.b2:compile
+|  +- log4j:log4j:jar:1.2.17:compile
+|  +- org.apache.commons:commons-math3:jar:3.6.1:compile
+|  +- cc.mallet:mallet:jar:2.0.8:compile
+|  |  +- org.beanshell:bsh:jar:2.0b4:compile
+|  |  +- jgrapht:jgrapht:jar:0.6.0:compile
+|  |  +- net.sf.jwordnet:jwnl:jar:1.4_rc3:compile
+|  |  |  \- commons-logging:commons-logging:jar:1.1.1:compile
+|  |  +- net.sf.trove4j:trove4j:jar:2.0.2:compile
+|  |  +- com.googlecode.matrix-toolkits-java:mtj:jar:0.9.14:compile
+|  |  |  \- com.googlecode.netlib-java:netlib-java:jar:0.9.3:compile
+|  |  |     \- net.sourceforge.f2j:arpack_combined_all:jar:0.1:compile
+|  |  \- org.jdom:jdom:jar:1.1:compile
+|  +- org.apache.commons:commons-csv:jar:1.5:compile
+|  \- org.json:json:jar:20190722:compile
++- org.unbbayes.thirdparty:jpf:jar:1.5.0-unbbayes.1:compile
+\- junit:junit:jar:4.12:test
+   \- org.hamcrest:hamcrest-core:jar:1.3:test
+```
+
+Every zip has one JPF jar (`lib/jpf-1.5.0-unbbayes.1.jar`) and `lib/unbbayes-4.48.85.jar`; the packages workflow checks both.
+
 ## Known issues
 
 - **Claude may not call UnBBayes.** In Rommel's Claude Desktop test, Claude answered the mammogram
