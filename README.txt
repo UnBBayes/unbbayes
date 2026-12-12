@@ -89,10 +89,13 @@ PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #14
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
-profile refuses a SNAPSHOT in the project's own version, in a dependency or in a plug-in (docs/design/versioning.md
+profile refuses a SNAPSHOT in the project's own version or in a dependency (build plug-ins are not checked; docs/design/versioning.md
 section 8). A release candidate that depends on a snapshot passes only with -Drelease.allowSnapshots=true, and its
 release notes must say which snapshot. The Maven Central dry-run workflow (tools/release/central/dry-run.sh) builds and
 signs the whole bundle with a throwaway key on every change to pom.xml, and never uploads.
+13b. Before tagging, confirm in GitHub (Settings > Environments) that the environment maven-central exists and that Rommel
+is its required reviewer: GitHub creates a missing environment on first use, with no protection rules, and the publish job
+would then run without his approval.
 14. After the GitHub release is published (final, not a pre-release), the workflow "Maven Central" starts and waits in the
 GitHub environment maven-central. Rommel approves that run (he is the required reviewer), the workflow uploads one bundle
 to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off). A release on

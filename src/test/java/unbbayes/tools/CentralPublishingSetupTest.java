@@ -79,6 +79,9 @@ public class CentralPublishingSetupTest {
 		NodeList plugins = profile.getElementsByTagName("plugin");
 		for (int i = 0; i < plugins.getLength(); i++) {
 			String version = text((Element) plugins.item(i), "version");
+			if (version == null && "maven-jar-plugin".equals(text((Element) plugins.item(i), "artifactId"))) {
+				continue; // only switches off an execution; the version is the one pinned in the main build
+			}
 			assertNotNull("plug-in without a version: " + text((Element) plugins.item(i), "artifactId"), version);
 			assertFalse("a release build must not float on " + version, version.matches("(?i).*(SNAPSHOT|LATEST|RELEASE).*"));
 		}
@@ -95,6 +98,20 @@ public class CentralPublishingSetupTest {
 		// a release candidate declares its snapshots with a property, off by default
 		assertEquals("false", text((Element) profile.getElementsByTagName("properties").item(0), "release.allowSnapshots"));
 		assertEquals("${release.allowSnapshots}", text(profile, "skip"));
+	}
+
+	/** The tutorial helpers jar stays out of the Central bundle: the release profile turns its execution off. */
+	@Test
+	public void releaseProfileDoesNotAttachTheTestsJar() throws Exception {
+		Element profile = releaseProfile();
+		assertTrue(profile.getTextContent().contains("tutorial-test-helpers"));
+		NodeList executions = profile.getElementsByTagName("execution");
+		boolean off = false;
+		for (int i = 0; i < executions.getLength(); i++) {
+			Element e = (Element) executions.item(i);
+			off |= "tutorial-test-helpers".equals(text(e, "id")) && "none".equals(text(e, "phase"));
+		}
+		assertTrue("tutorial-test-helpers must have phase none in the release profile", off);
 	}
 
 	/** The upload waits in the Portal for a human to publish, and signing needs no keyring. */
