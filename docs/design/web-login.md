@@ -53,7 +53,7 @@ Google) with owner, editor and viewer roles; no passwords to store", `web-platfo
 | Guests | a **server-set `HttpOnly` guest cookie**; limits keyed by it plus the client address, **soft** |
 | WebSocket | cookie-authenticated handshake plus an `Origin` allow-list; **the server sets `author`**; per-op role checks; close codes 4401/4403 |
 | API | personal access tokens `ubb_pat_<id>_<secret>`, scoped, stored hashed; **bearer wins** over a cookie |
-| Today's networks | a **`legacy`** state: the id still grants access for a **90-day grace period** with a banner, claimable after sign-in. **Rommel to confirm** |
+| Today's networks | a **`legacy`** state: the id still grants access for a **90-day grace period** (confirmed by Rommel, 2026-12-12) with a banner, claimable after sign-in; owner-token holders can still claim afterwards, until purge |
 | Gallery | **one meaning:** curated, immutable, versioned models (#1329 §2). #1342's "unedited example copies" is the interim list until that ships |
 | Self-hosted | `unbbayes.web.auth.mode=off` by default: today's behaviour |
 | Secrets | OAuth client secrets in **Secret Manager**, put there by Rommel; never in the repo or handled by an agent |
@@ -157,7 +157,7 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   stores only its SHA-256 as the guest principal. Owner tokens it issues are recorded against that
   principal, so the browser never needs script-readable tokens.
 - **CSRF:** `CookieCsrfTokenRepository` (an `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`) on every
-  cookie-authenticated state change. **If a request carries `Authorization: Bearer`, the bearer token
+  cookie-authenticated state change, whichever cookie authenticates it: session, guest or link grant. **If a request carries `Authorization: Bearer`, the bearer token
   wins and every cookie is ignored.** Only that makes the CSRF exemption for bearer requests safe.
 
 **WebSocket** (`/ws/networks/*`)
@@ -210,13 +210,22 @@ spring_session, spring_session_attributes
 
 **Network states**
 - **`legacy`:** every network that exists when login is turned on. The id grants read and edit, as
-  today. Each one carries a banner, and it can be claimed (below). **Rommel to confirm** the grace
-  period; the proposal is **90 days**.
-  - At the end of the grace period, an unclaimed legacy network becomes `guest` (§4's retention then
-    applies), after a final 14-day banner.
+  today. Each one carries a banner, and it can be claimed (below). The grace period is **90 days**
+  (confirmed by Rommel, 2026-12-12), counted from the day login goes live on the public instance.
+  - At the end of the grace period, after a final 14-day banner, an unclaimed legacy network becomes
+    an **orphaned `guest`** network: no guest principal, and §4's retention clock starts (7 days, then
+    7 in soft delete).
+  - Until it is purged, **its owner-token holder can still read and claim it** (§5). Nobody else can
+    reach it, so the end of grace removes link access but doesn't cut off the owner.
   - The data notice states the dates.
   - There's no e-mail channel, so the banner and the notice are the channel.
-- **`guest`:** made by a guest. Readable and editable by its guest principal only (guests can't share).
+- **`guest`:** made by a guest in the web studio (it needs the guest cookie). Readable and editable by
+  its guest principal only (guests can't share). Orphaned former legacy networks have no principal (see
+  above).
+- **Anonymous REST callers can't create or edit any network.** A script, curl or a notebook has no
+  cookie jar, so it can't hold a guest principal, and no new `legacy` networks are made after the
+  switch. Creating, importing and editing over the API need a signed-in caller or a `write` token;
+  without one the answer is `401 login_required` (#1329 §8).
 - **`private`:** owned by a user. Readable by the owner, members and link holders; editable by the
   owner and editors.
 
@@ -281,11 +290,11 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 | Action | `legacy` | `guest` | `private` |
 |---|---|---|---|
-| read (open, query, export) | anyone with the id | the guest principal | owner, member, link holder |
+| read (open, query, export) | anyone with the id | the guest principal; for an orphaned former legacy network, its owner-token holder until purge | owner, member, link holder |
 | edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
 | rename, delete, restore | owner-token holder | the guest principal | owner |
 | share (links, members) | — (claim first) | — | owner |
-| claim | owner-token holder; the guest principal that made it | — | — |
+| claim | owner-token holder; the guest principal that made it | the guest principal (after sign-in); for an orphaned former legacy network, its owner-token holder until purge | — |
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
@@ -378,7 +387,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 - **Turning login on for the public instance is a one-time, deployment-level breaking change**: some
   reads return 404 instead of 200 for non-owners. It must happen **before the first web release that
   ships `/api/v1`**, so no v1 client ever depended on the old behaviour. Legacy networks keep
-  answering 200 during the grace period, and their end follows the announced dates.
+  answering 200 during the grace period. Their 200→404 at the end of grace is listed in #1329 §4 as
+  the one announced exception to "no status change", with its date in the changelog and the notice.
   - The rollout below enforces the order: item 7, login on in production, comes before #1315's v1
     release.
   - #1329 states this. The "additive, no v2" claim now covers only the self-hosted `auth.mode=off`
@@ -393,8 +403,10 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
     `ETag`s are never shared with the public gallery list;
   - the cursor is opaque and stable over the union.
 - **Errors:**
-  - `401 unauthenticated`, with `WWW-Authenticate: Bearer`;
-  - `401 login_required`, without it;
+  - `401 unauthenticated`, with `WWW-Authenticate: Bearer`, for invalid, expired or revoked
+    credentials;
+  - `401 login_required`, without it, for a guest limit and for an anonymous caller asking for
+    something only a signed-in caller or token may do (create, import, edit, delete, MCP);
   - `403 forbidden_role`;
   - `404 unknown_network` for what the caller can't read.
 
@@ -411,8 +423,9 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 ## Risks
 
-- **The cut-over still ends legacy access eventually.** The 90-day grace period, the banners and the
-  claim flow reduce the damage, and Rommel confirms the length.
+- **The cut-over still ends legacy access eventually.** The 90-day grace period (confirmed), the
+  banners, and claiming by owner-token holders until purge reduce the damage. The end of grace is the
+  one announced status change on a released v1 (#1329 §4).
 - **Soft guest limits** can be evaded by a determined user. Per-address limits cap the abuse.
 - **One-instance assumptions** (the socket registry and role invalidation) must be revisited before
   scaling out.
@@ -456,10 +469,19 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
    `gate:rommel`; not filed yet. Rommel creates the OAuth apps and secrets, and deploys. **It must land
    before the first release that ships `/api/v1`** (§9).
 
+## Left for the implementation issues
+
+Small details from the Web reviewer's second pass, settled in the issues rather than here:
+- **#1348:** the lifetime and renewal of `__Host-ubb_guest`. It's renewed on use and outlives guest
+  retention, so it never orphans a live network.
+- **#1349:** `__Host-ubb_grant` expires with its share link, or at revocation, whichever comes first.
+- **#1347:** display names can be edited, so member lists and presence also show the provider (for
+  example "Ana (GitHub)"), and flag a name that matches another collaborator's.
+
 ## Open questions for Rommel
 
-1. **The cut-over:** the `legacy` state with a 90-day grace period, banners, and claiming after
-   sign-in, then guest retention. Confirm, or set another length.
+1. ~~The cut-over~~: **decided.** 90 days, confirmed by Rommel, 2026-12-12 (relayed by the Chief of
+   Staff).
 2. **Soft guest limits:** accept "per browser" as a soft limit (a guest cookie plus the address), and
    the starting values in §4.
 3. **Gallery maintainers:** by account, or deploy-only?
