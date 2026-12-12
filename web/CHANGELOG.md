@@ -18,7 +18,8 @@ its gallery on request. Operators of public servers: read the
 
 **Core.** The jar and the image build the UnBBayes core from this repository's `main` at the tagged
 commit, not from a released core. `GET /api/info` shows it as `coreVersion` (a `-SNAPSHOT` number). Web 1.0.0
-final decides whether to pin a released core (#1452).
+final decides whether to pin a released core and a released MCP module (#1452).
+The MCP module is a `0.2.0-SNAPSHOT` build from the same tree.
 
 **Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter: no cookies, only a
 fixed page name, never a network's id, name or content. It is off unless a server sets
