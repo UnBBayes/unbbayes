@@ -11,7 +11,7 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 
 **Slots.** *Now* means being built. *Next* comes after the current release of the same team. *Later* is planned. *Backlog* is kept, but not planned yet.
 
-**Deploys come from releases.** Hosted services deploy only from a published release. An urgent or security fix gets its own patch release, or a release candidate before 1.0. The docs site deploys from releases too, and news, docs and tutorials about a release ship with it. Final releases build only on published versions, and releases go to Maven Central.
+**Deploys come from releases.** Hosted services deploy only from a published release. An urgent or security fix gets its own patch release, or a release candidate before 1.0. The docs site deploys from releases too, and news, docs and tutorials about a release ship with it: docs in its tag, the news post right after publishing. Final releases build only on published versions, and releases go to Maven Central.
 
 **One active release per team.** Each team works its releases one at a time, in the order on the [release sequence](sequence.md) page.
 
