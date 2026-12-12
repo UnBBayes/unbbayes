@@ -38,6 +38,7 @@ Number	Request ID	Summary
 83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
 84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
 85	1289		Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list.
+87	1402		Help > About showed the same Build ID (20211106-01) for every build; it is now stamped at build time with the UTC build time and the git commit (unknown when the build did not pass one).
 
 
 UNBBAYES VERSION 4.38.64
