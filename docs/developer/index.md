@@ -15,6 +15,7 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
   actions with JSON in and out; the API behind the UnBBayes Assistant and the MCP server.
 - [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop, ChatGPT, claude.ai and
   other MCP clients ([em português](../pt/servidor-mcp.md)); its [design](mcp-server-design.md).
+- [When the docs go live](docs-on-release.md): the docs site deploys only when a release is published.
 - [Releasing the web editor](web-release.md): version numbers, changelog, artifacts and the release
   checklist for `web/`.
 - [Hosting the public web copy](web-hosting.md): the settings the running service keeps, and how a

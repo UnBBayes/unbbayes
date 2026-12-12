@@ -217,6 +217,7 @@ nav:
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
       - MCP demo, medical base rates: developer/mcp-demo-medical.md
+      - When the docs go live: developer/docs-on-release.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
