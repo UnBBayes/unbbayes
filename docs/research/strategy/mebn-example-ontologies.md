@@ -400,7 +400,7 @@ For the PM's entity-import test cases, the short form:
 | Findings from a live endpoint (Wikidata, TED) | No: extract a slice offline with a SPARQL `CONSTRUCT` and ship it | — | — | **Yes** |
 | Soft evidence from ranks or confidence | No | — | — | **Yes** |
 | Random variables with three arguments bound to OWL | *To be checked* | Format can state the binding | — | — |
-| Recursion along a chain of people or owners (examples 1 and 4) | **No**: the SSBN builder recurses only through one orderable ordinary variable (`createRecursiveParents`, `RV_NOT_RECURSIVE`); the examples use a separate random variable for the advisor or parent | — | — | — (an SSBN builder change; no issue yet) |
+| Recursion along a chain of people or owners (examples 1 and 4) | **No**: the SSBN builder recurses only through one orderable ordinary variable (`createRecursiveParents`, `RV_NOT_RECURSIVE`); the examples use a separate random variable for the advisor or parent | — | — | — (an SSBN builder change: [#1521](https://github.com/UnBBayes/unbbayes/issues/1521)) |
 
 So, *(recommendation)*: build **Scholars and Procurement first**, as offline slices on today's
 plug-in, because they need no live endpoint and the fewest three-argument variables; write them in the
