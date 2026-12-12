@@ -10,3 +10,6 @@ Number	Request ID	Summary
 4	432		The plug-in ZIP did not load its libraries.
 
 
+5	321		Ids and states with a quote broke the database queries, and a crafted id could change them; values are now SQL parameters.
+6	322		Derby 10.1 and MySQL Connector/J 5.1.21 had known CVEs; the plug-in now uses Derby 10.14.2.0 and MySQL Connector/J 26.10.0. MySQL 5.7 servers are no longer supported: use MySQL 8.0 or later.
+7	322		The "New data source" dialog started with a real database user and password; its URL now leaves both empty.
