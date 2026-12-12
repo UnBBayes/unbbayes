@@ -4,13 +4,14 @@ Longer notes about how UnBBayes works and why. They sit between the reference pa
 does) and the design docs (what we plan to build): each note explains something that already
 exists, in depth, with the evidence behind it. Some may later grow into papers.
 
-There are four series.
+There are five series.
 
 | Series | Each note covers | Reviewed by |
 |---|---|---|
 | **[Design deep dives](#design-deep-dives)** | One key design decision in the core or a plug-in: what we built, why, the alternatives, the trade-offs, and what we would improve | The Uber TL persona ([`uber-tl`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/uber-tl.md)) |
 | **[Algorithm notes](#algorithm-notes)** | One algorithm, from theory to code: the method, a worked example, then how UnBBayes implements it, class by class | The research scientist persona ([`research-scientist`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/research-scientist.md)) |
 | **[Performance studies](#performance-studies)** | Where an algorithm spends its time, measured, and which optimisations (threads, SIMD, GPU) are worth building | Both |
+| **[Evaluation notes](#evaluation-notes)** | One finding from an evaluation of UnBBayes or of tools around it (such as LLMs calling the MCP server): the set-up, the numbers with the run that produced them, what they mean and their limits | The research scientist persona |
 | **[Strategy notes](#strategy-notes)** | A question about where UnBBayes should go: the landscape, the evidence, and a ranked list of interventions, each with its size and an adoption metric | The research scientist persona |
 
 Notes are announced in the weekly news, in a *Research Corner* section with a short summary.
@@ -34,6 +35,12 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [Where inference spends its time, and what a GPU would buy](performance/inference-performance.md) | Reviewed | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+
+## Evaluation notes
+
+| Note | Status | Issue |
+|---|---|---|
+| [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Draft | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
 
 ## Strategy notes
 
