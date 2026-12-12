@@ -35,7 +35,7 @@
     - M2 TL verdicts and the independent PRs (merged; ships in 4.48.85): [#814](https://github.com/UnBBayes/unbbayes/issues/814 "Junction tree: likelihood evidence entered into a separator is inverted (1/λ) when the virtual-node path fails") (closed), [#840](https://github.com/UnBBayes/unbbayes/issues/840 "Exact evaluation recompiles the network three times per row; second-order BN recompiles every iteration") (closed), [#839](https://github.com/UnBBayes/unbbayes/issues/839 "Likelihood weighting: precompute parents instead of looking them up by name per sample (11–55× on one core)") (closed), [#810](https://github.com/UnBBayes/unbbayes/issues/810 "Action layer: undo and failed batches lose the default-table flag and evidence") (closed), [#861](https://github.com/UnBBayes/unbbayes/issues/861 "Action layer: invariant tests over seeded random action sequences") (closed)
     - M3 RC: plug-in re-check (#916), notes, publish: [#1033](https://github.com/UnBBayes/unbbayes/issues/1033 "Release notes: why your numbers changed (#847 precision, #814 soft evidence), with before/after examples") (closed), [#916](https://github.com/UnBBayes/unbbayes/issues/916 "Release gate: re-verify every plug-in and module on main before the Desktop next RC (Assistant alpha 2)"), [#1032](https://github.com/UnBBayes/unbbayes/issues/1032 "Release: Desktop next RC: core A, Assistant -alpha2, Learning 1.14.14 and plug-ins P1 from one commit")
 
-### `core-robust-edges`: a later 4.4x: robust file I/O and influence diagrams
+### `core-robust-edges`: a 4.x minor: robust file I/O and influence diagrams
 
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** Loaders, savers and decision nodes never hang, crash or drift
@@ -43,12 +43,12 @@
 - **Comes after (soft):** `core-desktop-next`
 - **Other prerequisites:** Core A merged first (#880 and #926 both change normalization); TL on #863; learning and plug-in tests on #926
 - **Milestones:**
-    - M1 Files and evidence: [#846](https://github.com/UnBBayes/unbbayes/issues/846 "NET loader hangs on a file cut inside a plain % comment line") (closed), [#292](https://github.com/UnBBayes/unbbayes/issues/292 "Text-mode evidence file: state names with spaces fail, quoted names are dropped silently, unknown states print the usage"), [#260](https://github.com/UnBBayes/unbbayes/issues/260 "Plug-ins may not save a network appropriately while in compilation mode [SF bugs #197]"), [#998](https://github.com/UnBBayes/unbbayes/issues/998 "Compile-log race: deterministic regression test, and the same fix in JunctionTreeLPEAlgorithm"), [#1034](https://github.com/UnBBayes/unbbayes/issues/1034 "Truncated and corrupted file tests for the NET, DNE and XMLBIF loaders: no hang, a LoadException within a time limit") (closed), [#1035](https://github.com/UnBBayes/unbbayes/issues/1035 "Save NET, XMLBIF and DNE atomically (temp file, then rename)") (closed)
+    - M1 Files and evidence: [#846](https://github.com/UnBBayes/unbbayes/issues/846 "NET loader hangs on a file cut inside a plain % comment line") (closed), [#292](https://github.com/UnBBayes/unbbayes/issues/292 "Text-mode evidence file: state names with spaces fail, quoted names are dropped silently, unknown states print the usage"), [#260](https://github.com/UnBBayes/unbbayes/issues/260 "Plug-ins may not save a network appropriately while in compilation mode [SF bugs #197]"), [#998](https://github.com/UnBBayes/unbbayes/issues/998 "Compile-log race: deterministic regression test, and the same fix in JunctionTreeLPEAlgorithm"), [#1034](https://github.com/UnBBayes/unbbayes/issues/1034 "Truncated and corrupted file tests for the NET, DNE and XMLBIF loaders: no hang, a LoadException within a time limit") (closed), [#1035](https://github.com/UnBBayes/unbbayes/issues/1035 "Save NET, XMLBIF and DNE atomically (temp file, then rename)") (closed), [#1440](https://github.com/UnBBayes/unbbayes/issues/1440 "Build: one declared --release 8 in the parent POM (step a of #1327, stays in 4.x)")
     - M2 Compile and table stability: [#863](https://github.com/UnBBayes/unbbayes/issues/863 "compile rewrites CPT values in float precision, and each recompile drifts further") (closed), [#844](https://github.com/UnBBayes/unbbayes/issues/844 "set_cpt: accept tiny negative values (float noise) and store them as 0"), [#633](https://github.com/UnBBayes/unbbayes/issues/633 "Layout-only edits should not drop the compiled junction tree")
     - M3 Influence-diagram crashes and texts: [#291](https://github.com/UnBBayes/unbbayes/issues/291 "Evidence tree: right-clicking a decision node state shows a ClassCastException"), [#306](https://github.com/UnBBayes/unbbayes/issues/306 "Evaluation dialog fails with a ClassCastException on influence diagrams"), [#202](https://github.com/UnBBayes/unbbayes/issues/202 "Error messages while compiling a BN with several node types [SF bugs #62]"), [#236](https://github.com/UnBBayes/unbbayes/issues/236 "Tool tip text for BN compilation button [SF bugs #136]"), [#203](https://github.com/UnBBayes/unbbayes/issues/203 "New GUI's popup menu localization/internationalization [SF bugs #69]"), [#1036](https://github.com/UnBBayes/unbbayes/issues/1036 "EN/PT resource-bundle key-parity test, and add the 2 missing PT keys")
     - M4 Plug-in hook and RC: [#1037](https://github.com/UnBBayes/unbbayes/issues/1037 "Core: declare the extension-point parameter Noisy-MAX needs for PR #645"), [#1038](https://github.com/UnBBayes/unbbayes/issues/1038 "Release: 4.4x robust file I/O, RC and notes")
 
-### `core-new-queries`: a later 4.4x: query actions
+### `core-new-queries`: a 4.x minor: query actions
 
 - **Slot:** Next, approved 2026-12-09
 - **Goal:** The action layer answers joint, marginal, VOI, do-intervention and MPE queries, sets Noisy-MAX tables and runs sampling algorithms
@@ -59,7 +59,7 @@
     - M1 Queries as actions: [#303](https://github.com/UnBBayes/unbbayes/issues/303 "calculation of joint probability [SF support-requests #7]"), [#275](https://github.com/UnBBayes/unbbayes/issues/275 "Marginalization [SF feature-requests #56]"), [#1041](https://github.com/UnBBayes/unbbayes/issues/1041 "Action: value of information per observable node (expected entropy reduction on a target)"), [#1042](https://github.com/UnBBayes/unbbayes/issues/1042 "Action: do-intervention query (graph surgery) with tests against hand-computed results"), [#1043](https://github.com/UnBBayes/unbbayes/issues/1043 "Action: set_cpt_noisy_max, tested against the desktop's Noisy-MAX table"), [#1044](https://github.com/UnBBayes/unbbayes/issues/1044 "Action: query with a selectable algorithm (junction tree, likelihood weighting; Gibbs if the sampling plug-in is present) and a time limit, within a stated tolerance of junction tree")
     - M2 Plug-in accessors, docs, RC: [#1045](https://github.com/UnBBayes/unbbayes/issues/1045 "Core: public accessors the Incremental JT plug-in needs (#582)"), [#1046](https://github.com/UnBBayes/unbbayes/issues/1046 "Docs: action reference for the new query actions, EN/PT"), [#1047](https://github.com/UnBBayes/unbbayes/issues/1047 "Release: 4.4x query actions")
 
-### `core-desktop-polish`: a later 4.4x: influence-diagram display
+### `core-desktop-polish`: a 5.x minor: influence-diagram display
 
 - **Slot:** Later, approved 2026-12-09
 - **Goal:** Decision and utility nodes show expected utilities, and names are drawn in full, in desktop and web
@@ -70,19 +70,20 @@
     - M1 Design and decision: [#627](https://github.com/UnBBayes/unbbayes/issues/627 "Influence diagrams: before a decision is entered, later decisions ignore its utility and chance nodes average over its options"), [#1039](https://github.com/UnBBayes/unbbayes/issues/1039 "UX spec: expected utilities on decision/utility nodes (#626) and full node names (#625), light/dark")
     - M2 Build and RC: [#625](https://github.com/UnBBayes/unbbayes/issues/625 "Node shapes cut names of six letters or more (Sei..., Pa...); node_size does not widen them"), [#626](https://github.com/UnBBayes/unbbayes/issues/626 "Compiled influence diagram: decision and utility nodes show no expected utilities in the drawing"), [#230](https://github.com/UnBBayes/unbbayes/issues/230 "Save Features [SF bugs #129]"), [#206](https://github.com/UnBBayes/unbbayes/issues/206 "Nodes going to negative positions [SF bugs #79]"), [#1040](https://github.com/UnBBayes/unbbayes/issues/1040 "Release: 4.4x influence-diagram display, with scripted light/dark EN/PT screenshots")
 
-### `core-5.0`: 5.0 (if contracts break): Swing-free core, stable plug-in API
+### `core-5.0`: 5.0: Java 21, Swing-free core, stable plug-in API
 
 - **Slot:** Later, approved 2026-12-09
-- **Goal:** The model runs headless and multi-threaded, and the plug-in API is checked in CI
+- **Goal:** Core runs on Java 21 and JDK 25 with every broken dependency migrated (Shou's condition); the model runs headless and multi-threaded; the plug-in API is checked in CI
 - **What it gives users:** Headless, multi-threaded model, a CI-checked plug-in API and a core library artifact on Maven Central
-- **Comes after (soft):** `core-desktop-polish`
-- **Other prerequisites:** plug-in projects verified; TL design (triggers 1, 3); Shou agrees on contract changes
+- **Comes after (soft):** `core-io-uai`, `plugins-p12`
+- **Other prerequisites:** plug-in projects verified; triggers 1, 2, 3 (versioning.md §2); every dependency Java 21 or 25 breaks migrated, one tracked issue each (#1433), and the #916 re-check green on JDK 21 and 25 (#1438); plugins-p12 removes the Protégé 3 jars; the #1049 deprecations shipped in a 4.x release at least 3 months before 5.0 (versioning.md §3)
 - **Milestones:**
+    - M0 Java 21 and the dependencies it breaks (versioning.md §5): [#1433](https://github.com/UnBBayes/unbbayes/issues/1433 "Core 5.0 M0: inventory of the libraries and calls Java 21 or 25 breaks"), [#1327](https://github.com/UnBBayes/unbbayes/issues/1327 "Java language level: --release 21 across core and modules, running on JDK 25 (core 5.0 M0)"), [#1434](https://github.com/UnBBayes/unbbayes/issues/1434 "Java 21/25: migrate or confirm the JPF 1.5 plug-in loader"), [#1382](https://github.com/UnBBayes/unbbayes/issues/1382 "Move the core and plug-ins off log4j 1.x"), [#1436](https://github.com/UnBBayes/unbbayes/issues/1436 "Java 21/25: OWL API 3.x and the Protégé 4.1 bundles in the PR-OWL 2 modules"), [#1437](https://github.com/UnBBayes/unbbayes/issues/1437 "Java 21/25: no SecurityManager use anywhere (core, modules, bundled Felix)"), [#1438](https://github.com/UnBBayes/unbbayes/issues/1438 "Core 5.0 release gate: the #916 plug-in re-check green on JDK 21 and 25")
     - M1 Design and guard rails: [#1048](https://github.com/UnBBayes/unbbayes/issues/1048 "CI: API-compatibility check (japicmp or similar) on plug-in-facing core classes") — not filed yet: Design note: Swing-free model, stable node identity and plug-in contract changes, for TL review
     - M2 Refactor: [#54](https://github.com/UnBBayes/unbbayes/issues/54 "Make the core model Swing-free (INode/TreeNode, SingleEntityNetwork JTree)"), [#37](https://github.com/UnBBayes/unbbayes/issues/37 "Do not use mutable names for Node.equals/hashCode"), [#12](https://github.com/UnBBayes/unbbayes/issues/12 "Design and implement undo/redo through model edit operations (ADR-002)"), [#285](https://github.com/UnBBayes/unbbayes/issues/285 "Extension point for CPT functions [SF feature-requests #97]"), [#293](https://github.com/UnBBayes/unbbayes/issues/293 "Logger [SF feature-requests #117]")
-    - M3 Deprecate, migrate, publish: [#1049](https://github.com/UnBBayes/unbbayes/issues/1049 "Deprecate name-based node lookups and Swing-typed methods in a 4.x release before 5.0 removes them"), [#1050](https://github.com/UnBBayes/unbbayes/issues/1050 "Docs: plug-in migration guide 4.x to 5.0, EN/PT"), [#1051](https://github.com/UnBBayes/unbbayes/issues/1051 "Publish the core library to Maven Central, checked by a sample project that resolves it and runs one query"), [#1052](https://github.com/UnBBayes/unbbayes/issues/1052 "Release: 5.0 notes and RC")
+    - M3 Migrate and publish: [#1050](https://github.com/UnBBayes/unbbayes/issues/1050 "Docs: plug-in migration guide 4.x to 5.0, EN/PT"), [#1051](https://github.com/UnBBayes/unbbayes/issues/1051 "Publish the core library to Maven Central, checked by a sample project that resolves it and runs one query"), [#1052](https://github.com/UnBBayes/unbbayes/issues/1052 "Release: 5.0 notes and RC")
 
-### `core-dbn-1`: a later 4.4x: dynamic BNs (2TBN, exact filtering, editor)
+### `core-dbn-1`: a 5.x minor: dynamic BNs (2TBN, exact filtering, editor)
 
 - **Slot:** Later, approved 2026-12-11
 - **Goal:** Build a two-slice DBN, unroll it, run exact online filtering and smoothing, and edit it in the desktop
@@ -95,18 +96,18 @@
     - M3 Editor: [#1179](https://github.com/UnBBayes/unbbayes/issues/1179 "DBN-3: Editor support for DBNs: temporal arcs, unroll, per-slice evidence, beliefs over time")
     - M4 Acceptance case and RC: [#1305](https://github.com/UnBBayes/unbbayes/issues/1305 "DBN: publish a sensor forecasting example with a held-out baseline and sequence scoring")
 
-### `core-causal-1`: a later 4.5x: counterfactuals and interval answers
+### `core-causal-1`: a 5.x minor: counterfactuals and interval answers
 
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** Counterfactuals by twin network (with stated mechanism assumptions) and interval answers from Provenance.range, as actions
 - **What it gives users:** Causal answers beyond do(), checked against textbook results
-- **Comes after (soft):** `core-java-21`
+- **Comes after (soft):** `core-5.0`
 - **Other prerequisites:** core-new-queries (do); core Release A
 - **Milestones:**
     - M1 Counterfactuals: [#1325](https://github.com/UnBBayes/unbbayes/issues/1325 "Counterfactual queries by twin network, with stated mechanism assumptions")
     - M2 Intervals: not filed yet: Interval answers by vertex enumeration over Provenance.range (capped)
 
-### `core-io-uai`: a later 4.4x: UAI and factor-graph formats
+### `core-io-uai`: a 4.x minor: UAI and factor-graph formats
 
 - **Slot:** Later, approved 2026-12-12
 - **Goal:** Import and export .uai/.fg with round-trip belief parity on Alarm; MEBN to SSBN to UAI export after #358
@@ -115,17 +116,7 @@
 - **Other prerequisites:** #358 for the MEBN export
 - **Milestones:**
     - M1 Formats: [#1326](https://github.com/UnBBayes/unbbayes/issues/1326 "UAI and factor-graph formats: .uai/.fg import and export with belief parity") — not filed yet: MEBN to SSBN to UAI export
-
-### `core-java-21`: a later 4.4x: Java 21 language level, runs on JDK 25
-
-- **Slot:** Later, approved 2026-12-12
-- **Goal:** --release 21 across core and modules, CI green on JDK 21 and 25, log4j replaced by SLF4J, #916 plug-in re-check passes
-- **What it gives users:** Modern Java for contributors, one runtime for desktop, web and MCP packaging, no log4j 1.2 scanner flag
-- **Comes after (soft):** `core-io-uai`, `plugins-p12`
-- **Other prerequisites:** core-desktop-next (Release A); #916; plugins-p12 removes one security-manager call
-- **Milestones:**
-    - M1 Levels: [#1327](https://github.com/UnBBayes/unbbayes/issues/1327 "Java language level: one declared --release, then --release 21, running on JDK 25")
-    - M2 Dependencies: not filed yet: log4j 1.2 to SLF4J/Logback (#293); CI matrix on JDK 21 and 25
+    - M2 Deprecations before 5.0 (plug-in authors get one release of warning): [#1049](https://github.com/UnBBayes/unbbayes/issues/1049 "Deprecate name-based node lookups and Swing-typed methods in a 4.x release before 5.0 removes them")
 
 ## Not planned
 

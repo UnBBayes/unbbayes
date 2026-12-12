@@ -105,7 +105,7 @@
 - **Other prerequisites:** Rommel: Discussions setting, LGPL wording, analytics tool
 - **Milestones:**
     - M1 Measure and cite: [#1309](https://github.com/UnBBayes/unbbayes/issues/1309 "Analytics with referrers on the site and web.unbbayes.org, plus a weekly growth snapshot"), [#1310](https://github.com/UnBBayes/unbbayes/issues/1310 "Add CITATION.cff with CI validation, and a Cite block in the README and on the site"), [#1331](https://github.com/UnBBayes/unbbayes/issues/1331 "LGPL licence line on the site, README and docs home") (closed)
-    - M2 Community: [#1311](https://github.com/UnBBayes/unbbayes/issues/1311 "CONTRIBUTING.md, CODE_OF_CONDUCT.md and a mentored-projects page"), [#1312](https://github.com/UnBBayes/unbbayes/issues/1312 "Good-first-issue pipeline: 3–5 per release per team, counted on the dashboard") — not filed yet: GitHub Discussions with category templates
+    - M2 Community: [#1311](https://github.com/UnBBayes/unbbayes/issues/1311 "CONTRIBUTING.md, CODE_OF_CONDUCT.md and a mentored-projects page") (closed), [#1312](https://github.com/UnBBayes/unbbayes/issues/1312 "Good-first-issue pipeline: 3–5 per release per team, counted on the dashboard") (closed) — not filed yet: GitHub Discussions with category templates
 
 ### `docs-gallery-1`: Model gallery content
 

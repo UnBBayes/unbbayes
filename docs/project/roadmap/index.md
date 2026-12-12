@@ -26,7 +26,7 @@ This roadmap shows the order in which UnBBayes releases are planned, project by 
 | [Web editor](web.md) | Web team | 6 (Now 1, Next 3, Later 2) |
 | [MCP server](mcp.md) | MCP team | 4 (Now 1, Next 1, Later 2) |
 | [Python package](python.md) | Python team | 3 (Next 3) |
-| [Core library and desktop](core.md) | Core team | 10 (Now 2, Next 2, Later 6) |
+| [Core library and desktop](core.md) | Core team | 9 (Now 2, Next 2, Later 5) |
 | [Assistant](assistant.md) | Assistant team (ships inside the desktop build) | 6 (Now 2, Next 1, Later 3) |
 | [Learning](learning.md) | Learning team (ships inside the desktop build) | 9 (Now 1, Next 1, Later 3, Backlog 4) |
 | [Plug-ins (MEBN, PR-OWL, sampling, OOBN, ...)](plugins.md) | Plug-ins team | 12 (Now 1, Next 1, Later 10) |
