@@ -13,7 +13,14 @@ people. This page says what is measured and with which tools (issue
 
 The [web editor](https://web.unbbayes.org) is counted separately in GoatCounter, from its own release on.
 
-The desktop editor and the plug-ins collect nothing and send nothing.
+The desktop editor and the plug-ins have no analytics: they don't count use or send telemetry. They go online only
+when you ask them to:
+
+- the [Assistant](../user-guide/assistant.md) sends your messages and the open network to the model provider you
+  choose;
+- the learning benchmarks download their networks from the [bnlearn repository](https://www.bnlearn.com/bnrepository/);
+- PR-OWL 2 RL connects to the triplestore you set up;
+- **Help** opens these docs in your browser, where the counting above applies.
 
 ## How the numbers are used
 
