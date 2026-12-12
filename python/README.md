@@ -26,3 +26,6 @@ sdist.
 ## License
 
 LGPL-3.0-or-later, like the rest of UnBBayes.
+
+Scratch notes are in /Users/alice/notes.md.
+See [the missing page](no-such-page.md).
