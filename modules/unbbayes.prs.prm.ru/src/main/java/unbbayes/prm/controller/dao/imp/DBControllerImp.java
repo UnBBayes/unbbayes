@@ -2,6 +2,7 @@ package unbbayes.prm.controller.dao.imp;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +26,12 @@ import unbbayes.prm.util.helper.DBSchemaHelper;
 
 /**
  * Get a relational schema from a DB.
+ * <p>
+ * Values that come from the data or from the user (instance ids, states) are
+ * never written into the SQL text: each one is a {@code ?} parameter, bound by
+ * DdlUtils through a {@link java.sql.PreparedStatement} (issue #321). Table and
+ * column names still are, because they come from the schema DdlUtils reads
+ * from the database, not from row values.
  * 
  * @author David Saldaña
  * 
@@ -243,8 +250,7 @@ public class DBControllerImp implements IDBController {
 		// .getPrimaryKeyColumns()[0]);
 		// }
 
-		// Get the index as a char or integer.
-		String queryIndex = "'" + queryIndex2 + "'";
+		// The index value is bound as a parameter, never written in the SQL (#321).
 
 		int initInChain = fkToIdDirection ? path.length - 2 : path.length - 3;
 		// Path example: PERSON.BLOODTYPE -> PERSON.MOTHER -> PERSON.ID ->
@@ -252,7 +258,7 @@ public class DBControllerImp implements IDBController {
 		// Then we have path[0]=PERSON.BLOODTYPE, path[1]=PERSON.MOTHER, etc.
 
 		// The fist id in the query.
-		String where = " WHERE " + keyAtt + "=" + queryIndex;
+		String where = " WHERE " + keyAtt + "=?";
 
 		// Slot chain.
 		for (int i = initInChain; i > 1; i -= 2) {
@@ -319,7 +325,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL query = " + sqlQuery);
 
 		// Query to DB.
-		Iterator<?> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<?> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(queryIndex2));
 
 		// Convert to string[]
 		List<String[]> instances = new ArrayList<String[]>();
@@ -353,21 +360,23 @@ public class DBControllerImp implements IDBController {
 		int indexInChain = 2;
 
 		Attribute keyAtt = path[indexInChain];
-		// If it is a char type
-		String queryIndex = "'" + queryIndex2 + "'";
+		// Values of the WHERE clause, bound in order to its '?' (#321).
+		List<Object> parameters = new ArrayList<Object>();
+		parameters.add(queryIndex2);
 
 		// Path example: PERSON.BLOODTYPE -> PERSON.MOTHER -> PERSON.ID ->
 		// PERSON.BLOODTYPE. Child to -> parent.
 		// Then we have path[0]=PERSON.BLOODTYPE, path[1]=PERSON.MOTHER, etc.
 
 		// The fist FK is the query.
-		String where = " WHERE " + keyAtt + "=" + queryIndex;
+		String where = " WHERE " + keyAtt + "=?";
 
 		if (fkToIdDirection) {
-			String sIndex = "'" + indexValue + "'";
+			// Bound as text, as the old quoted literal was.
+			parameters.add(String.valueOf(indexValue));
 
 			where += " AND " + path[0].getTable().getName() + "."
-					+ indexCol.getName() + "=" + sIndex;
+					+ indexCol.getName() + "=?";
 		}
 
 		// Index position depends on the direction
@@ -440,7 +449,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL query = " + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				parameters);
 
 		// Convert to string[]
 		List<String[]> instances = new ArrayList<String[]>();
@@ -469,18 +479,16 @@ public class DBControllerImp implements IDBController {
 	 */
 	public String getSpecificValue(Column queryColumn, Attribute localIdColum,
 			String instanceId) {
-		// Id string.
-		instanceId = "'" + instanceId + "'";
-
-		// SQL query.
+		// SQL query; the id is bound as a parameter (#321).
 		String sqlQuery = "SELECT " + queryColumn.getName() + " FROM "
 				+ localIdColum.getTable().getName() + " WHERE "
-				+ localIdColum.toString() + "=" + instanceId;
+				+ localIdColum.toString() + "=?";
 
 		log.debug("SQL for specific value=" + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(instanceId));
 
 		if (it1.hasNext()) {
 			DynaBean bean = it1.next();
@@ -505,8 +513,7 @@ public class DBControllerImp implements IDBController {
 	public String getSpecificValue(Column queryColumn,
 			Attribute destinyIdAttribute, Attribute origRefAttribute,
 			Attribute origIdAttribute, String originInstanceId) {
-		// id string
-		originInstanceId = "'" + originInstanceId + "'";
+		// The origin id is bound as a parameter, never written in the SQL (#321).
 
 		// Validate if the origin attribute exists.
 		// String originAtt = origAttribute.getAttribute().getName();
@@ -526,8 +533,7 @@ public class DBControllerImp implements IDBController {
 		String fkInstanceValue = "(SELECT "
 				+ origRefAttribute.getAttribute().getName() + " FROM "
 				+ origRefAttribute.getTable().getName() + " WHERE "
-				+ origIdAttribute.getAttribute().getName() + "="
-				+ originInstanceId + ")";
+				+ origIdAttribute.getAttribute().getName() + "=?)";
 
 		// Instance query.
 		String fromTable = destinyIdAttribute.getTable().getName();
@@ -540,7 +546,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL for specific value=" + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(originInstanceId));
 
 		if (it1.hasNext()) {
 			DynaBean bean = it1.next();
@@ -551,6 +558,13 @@ public class DBControllerImp implements IDBController {
 		}
 	}
 
+	/**
+	 * Relative frequency of each state of an attribute in its table.
+	 * 
+	 * @param attributeStates
+	 *            the attribute and its states
+	 * @return for each state, the share of the rows whose value is that state
+	 */
 	public double[] getStateProbability(AttributeStates attributeStates) {
 		Attribute attribute = attributeStates.getAttribute();
 		String columnName = attribute.getAttribute().getName();
@@ -560,14 +574,16 @@ public class DBControllerImp implements IDBController {
 		double[] probs = new double[states.length];
 
 		for (int i = 0; i < states.length; i++) {
-			// SELECT COUNT(isECMDeployed) FROM SHIP WHERE isECMDeployed='F'
+			// SELECT COUNT(isECMDeployed) FROM SHIP WHERE isECMDeployed=?
+			// with the state bound as a parameter (#321).
 			String sqlQuery = "SELECT COUNT(" + columnName + ") AS R  FROM "
 					+ attribute.getTable().getName() + " WHERE " + columnName
-					+ "='" + states[i] + "'";
+					+ "=?";
 
 			log.debug("query=" + sqlQuery);
 
-			Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+			Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+					Collections.singletonList(states[i]));
 			DynaBean bean = it1.next();
 
 			probs[i] = Double.parseDouble(bean.get("R").toString());
