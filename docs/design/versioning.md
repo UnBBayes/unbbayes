@@ -266,8 +266,9 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
        and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
        sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
-       describe 4.49.0. `docs.yml` skips the tags of bundled modules, and their docs go live in
-       step 3. Each GitHub release still mints its own Zenodo DOI.
+       describe 4.49.0. `docs.yml` must skip the tags of bundled modules (#1506, not done yet:
+       today it deploys on every published release), so their docs go live in step 3. Until
+       #1506 merges, no bundled module publishes a GitHub release. Each GitHub release still mints its own Zenodo DOI.
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
        bundle attached. That publication deploys the docs from the tag, and the news follows.
