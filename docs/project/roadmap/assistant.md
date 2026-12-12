@@ -31,7 +31,7 @@
 - **Other prerequisites:** assistant-alpha1-launch; #1000 numbering; rebase of PR #869; action-layer PRs #858, #866 -> #867; Desktop next RC (core)
 - **Milestones:**
     - M1 Green main: [#930](https://github.com/UnBBayes/unbbayes/issues/930 "AssistantPanel: 'Shown in your window' card can land after the answer (flaky evidenceCardOrderInTheEditor)") (closed)
-    - M2 Tools and settings: [#862](https://github.com/UnBBayes/unbbayes/issues/862 "Assistant: derive READ_TOOLS/EDIT_TOOLS from Action.isReadOnly()") (closed), [#698](https://github.com/UnBBayes/unbbayes/issues/698 "Assistant: a setting to turn off model thinking (qwen3 on Ollama is 15x slower with it)") (closed), [#1053](https://github.com/UnBBayes/unbbayes/issues/1053 "Re-run the 39-task evaluation on the alpha 2 commit and record it")
+    - M2 Tools and settings: [#862](https://github.com/UnBBayes/unbbayes/issues/862 "Assistant: derive READ_TOOLS/EDIT_TOOLS from Action.isReadOnly()") (closed), [#698](https://github.com/UnBBayes/unbbayes/issues/698 "Assistant: a setting to turn off model thinking (qwen3 on Ollama is 15x slower with it)") (closed), [#1053](https://github.com/UnBBayes/unbbayes/issues/1053 "Re-run the 39-task evaluation on the alpha 2 commit and record it") (closed)
     - M3 Docs and tag: [#1054](https://github.com/UnBBayes/unbbayes/issues/1054 "Refresh strategy.md, the llm-plan.md header and Known failures (point at #930)") (closed), [#1055](https://github.com/UnBBayes/unbbayes/issues/1055 "Release: alpha 2 notes, tag and a smoke check of the zip")
 
 ### `assistant-beta1`: 4.4x-beta1, Assistant beta
