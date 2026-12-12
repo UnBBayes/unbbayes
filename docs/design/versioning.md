@@ -14,7 +14,7 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
    **core 5.0's first step**, not a 4.x release (§5).
 3. **Removal needs a deprecation first:** one minor release, and at least 3 months, before the major
    that removes it, with a migration note (§3).
-4. **Core moves to plain semver after 4.48.85**, which keeps its number. The next core release is
+4. **Core and the plug-ins move to plain semver after 4.48.85**, which keeps its number. The next core release is
    4.49.0 for features, or 4.48.86 for fixes only (§4).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
    version follows the Maven version, and #1048's API check guards the plug-in-facing packages (§6).
@@ -86,13 +86,15 @@ contract (§1):
   one in the same 4.x release; migrate the project's own plug-ins in that release; then remove it in
   5.0. Plug-in authors get one release in which both work.
 
-## 4. Core's numbering
+## 4. Numbering for core and the plug-ins
 
-- **Today:** core's minor and patch numbers follow running counts of feature and fix entries (the stable
-  release now shipping is 4.48.85, from the RC 4.48.85-rc1; #1000 sets it). That's my reading of
-  `RELEASE.txt` and #1000, and the PM should confirm it. The numbers say how much changed, not whether it's compatible, and a plug-in range (§6) can't be
-  written against them.
-- **Recommendation: plain semver from the release after 4.48.85.**
+- **Today:** every component, core and each plug-in, is numbered `major.features.bugs`, where
+  features and bugs are running counts since the component's first release (README.txt, "CREATING A
+  RELEASE"; the header of `tools/release/versions.txt`, #475). `RELEASE.txt`'s FEATURE LIST and BUG
+  LIST carry the counts. #1000 counts the fixes since 4.38.64 into the stable release now shipping,
+  4.48.85 (from the RC 4.48.85-rc1). The numbers say how much changed, not whether it's compatible,
+  so a plug-in range (§6) can't be written against them.
+- **Recommendation: plain semver for core and every plug-in, from the release after 4.48.85.**
   - **4.48.85 is shipping now and keeps its number.** No tag for it is on GitHub yet; the release
     checklist confirms the number against the tag.
   - After it:
@@ -100,6 +102,12 @@ contract (§1):
     - a fixes-only release is **4.48.86**, …;
     - the first major is **5.0.0**.
   - Numbers keep increasing, so nothing collides with an old tag.
+  - **Plug-ins too:** each plug-in's next release bumps its own minor (features) or patch (fixes only)
+    from its current number in `versions.txt`, and its major only on a §2 trigger. `versions.txt`
+    keeps one line per component, with no counts. Its rule for a plug-in's base number (the higher
+    of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
+  - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
+    totals.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -166,16 +174,21 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 
 ## 7. Shou
 
-Shou maintains areas of the codebase, and decisions that change contracts there need his agreement,
-as `core-5.0` already says. Which areas are his is unverified here; the PM confirms before this
-merges. Probably MEBN and PR-OWL (`prs.mebn`, `prowl2`, the Protégé modules) and the plug-ins built on
-them. The decisions that touch him:
-- **Trigger 3 and the 5.0 refactor** (#54, #37): MEBN subclasses the node model.
+Shou is the principal maintainer of core and most plug-ins: MEBN, PR-OWL 1 and 2, SBN, learning,
+sampling, LPE, NoisyMax, MEDG and datamining. That's from the SVN history since 2019, where he made
+most human commits in each of them. His current work is PR-OWL 2 text mode and the Spring Boot server
+(`unbbayes.server.springframework.boot`, which this repo doesn't touch). Decisions that change
+contracts in his areas need his agreement, as `core-5.0` already says, and that covers nearly every
+one here:
+- **Trigger 3 and the 5.0 refactor** (#54, #37): core's model is his, and MEBN, SBN and MEDG
+  subclass its nodes.
 - **Trigger 2:** the Protégé-based modules install a SecurityManager (`ProtegeBundleLauncher`), and
   that call has to go for Java 21.
-- **§4 and §6:** his plug-ins' descriptors import core versions, and need the new range form at the
-  first semver release.
+- **§4 and §6:** the numbering change covers his plug-ins' own versions, and every plug-in descriptor
+  needs the new range form at the first semver release.
 - **File formats** (trigger 4): `.ubf` and PR-OWL are his.
+- **REST v1 and the Spring Boot server:** the web server's REST v1 (#1329) and his SVN Spring Boot
+  server are separate. Agree with him whether they should converge before v1 is frozen.
 
 ## Decisions for Rommel
 
@@ -184,8 +197,8 @@ them. The decisions that touch him:
    minor?
 3. **Deprecation:** at least one minor release and 3 months before removal, with the #1049 pattern.
    Accept?
-4. **Core numbering:** plain semver after 4.48.85 (next 4.49.0 or 4.48.86). Or keep the counts?
+4. **Numbering:** plain semver for core and every plug-in after 4.48.85 (next 4.49.0 or 4.48.86). Or keep the counts?
 5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
    §5. Accept?
-6. **Shou:** the PM confirms his areas and asks for his agreement on §7's points before 5.0 work
-   starts. Accept?
+6. **Shou:** he maintains core and most plug-ins, so his agreement on §7's points comes before 5.0
+   work and before the first semver release. Accept?
