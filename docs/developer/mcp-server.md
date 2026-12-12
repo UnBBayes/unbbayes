@@ -140,6 +140,11 @@ save one.
 
 ## 4. Ask
 
+Claude decides when to call a tool, and it may answer a probability question from its own
+knowledge without using UnBBayes. To make it use UnBBayes, ask for it ("use UnBBayes"), or add this
+line to your Claude preferences or to a project's instructions: *For probability questions, use the
+UnBBayes tools.*
+
 Some things to try:
 
 - "1% of people have the disease. The test detects it 90% of the time and gives a false positive 5%

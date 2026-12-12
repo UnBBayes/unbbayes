@@ -89,6 +89,11 @@ editá-las ou salvá-las.
 
 ## 4. Pergunte
 
+O Claude decide quando chamar uma ferramenta e pode responder uma pergunta de probabilidade só com
+o que ele sabe, sem usar o UnBBayes. Para que ele use o UnBBayes, peça ("use o UnBBayes"), ou
+acrescente esta linha às suas preferências do Claude ou às instruções de um projeto: *Para perguntas
+de probabilidade, use as ferramentas do UnBBayes.*
+
 Algumas ideias:
 
 - "1% das pessoas têm a doença. O exame detecta 90% dos casos e dá falso positivo em 5%. Meu

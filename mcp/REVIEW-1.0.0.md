@@ -114,6 +114,11 @@ Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the
 
 ## Known issues
 
+- **Claude may not call UnBBayes.** In Rommel's Claude Desktop test, Claude answered the mammogram
+  question from its own knowledge and made no tool call. For 1.0 the install guide (EN, PT) tells users
+  to ask ("use UnBBayes") or to add "For probability questions, use the UnBBayes tools." to their
+  preferences or project instructions. The real fix is planned for 1.1 (a question-shaped tool,
+  sharper tool descriptions, a tool-selection eval).
 - **Core in the bundle** is the released 4.48.85 in all six files. The pin (`unbbayes.version` in `mcp/pom.xml`) is on `release/mcp-1.0.0` and its tag only (main stays on the SNAPSHOT, #1471). There the MCP packages workflow builds that core from its tag `v4.48.85` (it is not on Maven Central) and fails if a zip lacks `lib/unbbayes-4.48.85.jar`. The files to attach come from the `mcp-v1.0.0` tag's run (five zips, the `.mcpb`, `SHA256SUMS`); the Mac-built files in the try-it folder are only for your local test. On main the same workflow builds the check zips against main's core.
 - **Only the macOS Apple silicon zip and the `.mcpb` were run on this Mac.** Intel, Linux and Windows
   are covered by the MCP packages workflow (green on the earlier head; the run for the final head is the one to cite) (the macOS Intel runner is `continue-on-error`: hosted macOS runners were

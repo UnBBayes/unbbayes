@@ -33,6 +33,9 @@ numbers UnBBayes computes. It runs on your computer and sends nothing anywhere.
 
 ### Known issues
 
+- Claude decides when to call a tool, and may answer a probability question without UnBBayes. Ask
+  for it ("use UnBBayes") or add a line to your Claude preferences; the guide says how. Fix planned
+  for 1.1.0 (a question-shaped tool, sharper tool descriptions, a tool-selection eval).
 - `"network": null` in a tool call is refused as an unknown network instead of meaning the last network
   used (#1202). Leave the argument out. Fix planned for 1.1.0.
 
