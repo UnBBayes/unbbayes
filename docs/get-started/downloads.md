@@ -50,7 +50,7 @@ README and release-note files from each SourceForge folder are attached to the n
 
 | Release | Files | Date | SourceForge folder |
 |---|---|---|---|
-| [core-4.22.18](https://github.com/UnBBayes/unbbayes/releases/tag/legacy/core-4.22.18) | `unbbayes-<version>.zip` | 2020-03-21 | [Core/4.22.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.22.X/) |
+| [core-4.22.18](https://github.com/UnBBayes/unbbayes/releases/tag/legacy/core-4.22.18) | `unbbayes-4.22.18-dist.zip`, `README.txt` | 2020-03-21 | [Core/4.22.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.22.X/) |
 | [core-4.21.18](https://github.com/UnBBayes/unbbayes/releases/tag/legacy/core-4.21.18) | `unbbayes-4.21.18-dist.zip` | 2016-02-19 | [Core/4.21.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.21.X/) |
 | [core-4.21.15](https://github.com/UnBBayes/unbbayes/releases/tag/legacy/core-4.21.15) | `unbbayes-4.21.15-dist.zip` | 2015-08-22 | [Core/4.21.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.21.X/) |
 | [core-4.18.10](https://github.com/UnBBayes/unbbayes/releases/tag/legacy/core-4.18.10) | `unbbayes-4.18.10-dist.zip` | 2014-09-18 | [Core/4.18.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.18.X/) |
