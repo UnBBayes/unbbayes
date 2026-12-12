@@ -14,6 +14,7 @@ CI or docs are not listed.
 |---|---|
 | 747, 755 | The service: networks are edited through a REST API and live over a WebSocket, so every open editor sees each change. |
 | 825 | Runs on your own computer with `docker compose up` (with PostgreSQL), or as one jar. |
+| 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
 | 782, 795 | The editor in the browser: the network canvas with belief bars, opened at `/?network=<id>`. |
 | 798, 900 | Evidence: click a state to observe it, Alt-click to rule it out; the evidence panel lists every node's beliefs and P(evidence). |
 | 797, 901 | The node inspector: name, description, states (add, remove, reorder) and the probability table in the desktop's orientation, with Uniform, Normalize and Zeros → uniform. |
@@ -51,7 +52,7 @@ CI or docs are not listed.
 
 | Issue | Summary |
 |---|---|
-| 1332 | On a public server the network list shows no one's networks (the start page lists the ones your browser opened), so a network's link is no longer found by listing; the server setting is `unbbayes.web.list-networks`. |
+| 1332 | **Security.** The public server listed every network, so anyone could find and open anyone's model. A server can now list only the gallery (example copies nobody edited) or nothing: set `unbbayes.web.list-networks` (`UNBBAYES_WEB_LIST_NETWORKS`) to `gallery` on a hosted server. Your own computer keeps the full list (`all`). The start page lists the networks your browser opened. A network still opens by its link. |
 | 992 | After you remove an arc, a conditional finding that no longer makes sense is dropped, instead of making every query fail until you clear it. |
 | 995 | Setting an explanation phrase no longer moves it to another node whose description happens to match the phrase's name. |
 | 1256 | Once a network is open you can get back to the start page (the logo and name), and the File menu has New network and Open a file. |

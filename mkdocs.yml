@@ -214,6 +214,7 @@ nav:
       - MCP demo, medical base rates: developer/mcp-demo-medical.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
+      - Hosting the public web copy: developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
       - Learning benchmark: developer/learning-benchmark.md
