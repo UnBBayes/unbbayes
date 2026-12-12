@@ -19,7 +19,10 @@ import doc_links  # noqa: E402
 import private_paths  # noqa: E402
 import release_kit  # noqa: E402
 
-ALLOW = {"placeholder_users": ["you", "voce"], "allowed_text": ["/private/tmp/x"], "files": ["legacy/*"]}
+#: A made-up private workspace name; the allow-list holds only its hash, as for the real ones.
+FAKE_NAME_HASH = "ca0410f3da08a49bd1e7d06b210522b8fdc0fe8a1e4a16f6ae0de902a21847b5"  # sha256("secret-garden")
+ALLOW = {"placeholder_users": ["you", "voce"], "allowed_text": ["/private/tmp/x"], "files": ["legacy/*"],
+         "private_name_sha256": [FAKE_NAME_HASH]}
 HOME = "/" + "Users/"  # kept apart so this file's own text has no home-folder path
 
 
@@ -46,8 +49,16 @@ class PrivatePathsTest(unittest.TestCase):
     def test_allowed_snippet_is_blanked(self):
         self.assertEqual(self.names("{@code /private" + "/tmp/x} on macOS"), [])
 
-    def test_private_workspace_is_reported(self):
-        self.assertEqual(len(self.names("see ~/Developer/" + "ai" + "-prep/plan")), 1)
+    def test_private_workspace_name_is_found_by_hash_and_not_echoed(self):
+        for text in ("see ~/Developer/secret-garden/plan", "the Secret-Garden notes.",
+                     r"C:\\work\\secret-garden\\x"):
+            with self.subTest(text):
+                found = self.names(text)
+                self.assertEqual(found, ["private workspace name"])
+        self.assertEqual(self.names("a secret garden, secret-gardens"), [])
+
+    def test_name_hash_ignores_case_and_edge_punctuation(self):
+        self.assertEqual(private_paths.name_hash("-Secret-Garden."), FAKE_NAME_HASH)
 
     def test_each_secret_shape_is_reported_without_its_value(self):
         tokens = {
@@ -55,15 +66,16 @@ class PrivatePathsTest(unittest.TestCase):
             "GitHub fine-grained token": "github" + "_pat_" + "B2" * 30,
             "AWS access key id": "AK" + "IA" + "ABCDEFGHIJKLMNOP",
             "Anthropic API key": "sk" + "-ant-" + "api03-" + "x" * 30,
-            "OpenAI API key": "sk" + "-proj-" + "Z9" * 20,
+            "OpenAI API key": "sk" + "-proj-" + "Z9_-" * 10,
             "Slack token": "xo" + "xb-" + "1234567890-abc",
             "Google API key": "AI" + "za" + "C" * 35,
             "private key": "-----BEGIN " + "RSA PRIVATE" + " KEY-----",
         }
+        tokens["OpenAI API key (legacy)"] = "sk" + "-" + "Q8" * 24
         for name, token in tokens.items():
             with self.subTest(name):
                 found = self.names(f"key = {token}")
-                self.assertEqual(found, [name])
+                self.assertEqual(found, [name.split(" (")[0]])
                 self.assertNotIn(token, " ".join(found))
 
     def test_ordinary_text_is_clean(self):

@@ -6,7 +6,9 @@ looks for:
 
 * **Private paths:** a maintainer's home folder (``/Users/<name>``, ``C:\\Users\\<name>``), the
   macOS temporary folders (``/private/tmp``, ``/private/var/folders``, ``/var/folders/xx/``) and
-  the name of the maintainer's private workspace. #1432 put such paths in a REVIEW file; this check
+  the names of private workspaces. Those names are kept only as SHA-256 hashes
+  (``private_name_sha256`` in the allow-list file), so the check never publishes what it guards:
+  each word of the text (letters, digits, ``.``, ``_``, ``-``) is lower-cased and hashed. #1432 put such paths in a REVIEW file; this check
   would have caught it before review.
 * **Secrets:** well-known token shapes (GitHub, AWS, Anthropic, OpenAI, Slack, Google API keys,
   private-key blocks).
@@ -29,6 +31,7 @@ Tests: ``python3 -m unittest discover tools/checks``.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import sys
 
@@ -39,7 +42,6 @@ import common
 #: the ~500 MB tree to a few seconds. A home-folder match is allowed when the user name after it
 #: is a placeholder from the allow-list.
 PRIVATE_PATHS: list[tuple[str, tuple[str, ...], re.Pattern[str]]] = [
-    ("private workspace", ("ai-prep",), re.compile(r"ai-prep")),
     ("macOS temporary folder", ("/private/", "/var/folders/"),
      re.compile(r"/private/(?:tmp|var/folders)\b|/var/folders/[A-Za-z0-9_+-]{2}/")),
     # The user name stops at a separator, a quote, whitespace or markup.
@@ -53,11 +55,20 @@ SECRETS: list[tuple[str, tuple[str, ...], re.Pattern[str]]] = [
     ("GitHub fine-grained token", ("github_pat_",), re.compile(r"\bgithub_pat_[A-Za-z0-9_]{50,}\b")),
     ("AWS access key id", ("AKIA", "ASIA"), re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("Anthropic API key", ("sk-ant-",), re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
-    ("OpenAI API key", ("sk-",), re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9]{32,}\b")),
+    ("OpenAI API key", ("sk-",), re.compile(r"\bsk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{32,}")),
     ("Slack token", ("xox",), re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
     ("Google API key", ("AIza",), re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("private key", ("PRIVATE KEY",), re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")),
 ]
+
+
+#: A word as private names are matched: path segments and plain words alike.
+WORD = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def name_hash(word: str) -> str:
+    """The SHA-256 (hex) of a word, lower-cased and without leading or trailing ``.``, ``_``, ``-``."""
+    return hashlib.sha256(word.strip("._-").lower().encode("utf-8")).hexdigest()
 
 
 def scan_text(text: str, allow: dict, paths: bool = True) -> list[tuple[int, str]]:
@@ -71,11 +82,20 @@ def scan_text(text: str, allow: dict, paths: bool = True) -> list[tuple[int, str
     for snippet in allow.get("allowed_text", []):
         text = text.replace(snippet, " " * len(snippet))
     placeholders = set(allow.get("placeholder_users", []))
+    private_hashes = set(allow.get("private_name_sha256", []))
     found: list[tuple[int, str]] = []
 
     def line_of(offset: int) -> int:
         return text.count("\n", 0, offset) + 1
 
+    if paths and private_hashes:
+        # Hash each distinct word once; look for positions only when one matches (rare).
+        hits = {w for w in set(WORD.findall(text)) if name_hash(w) in private_hashes}
+        if hits:
+            for m in WORD.finditer(text):
+                if m.group(0) in hits:
+                    # Never echo the name: that would publish it.
+                    found.append((line_of(m.start()), "private workspace name"))
     if paths:
         for name, triggers, rx in PRIVATE_PATHS:
             if not any(t in text for t in triggers):
