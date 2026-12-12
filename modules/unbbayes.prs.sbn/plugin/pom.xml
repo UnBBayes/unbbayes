@@ -5,7 +5,7 @@
 
 
 	<parent>
-		<groupId>edu.gmu.c4i</groupId>
+		<groupId>org.unbbayes</groupId>
 		<artifactId>unbbayes.prs.sbn</artifactId>
 		<version>0.1.4-SNAPSHOT</version>
 	</parent>
@@ -66,7 +66,7 @@
 
 		<!-- TutorialPage, which reads the numbers of the SBN tutorial pages (SbnPageTest, #504, #443) -->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
@@ -75,4 +75,25 @@
 
 	</dependencies>
 
+	<description>UnBBayes-SBN plug-in, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
+	<url>https://unbbayes.github.io/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 </project>

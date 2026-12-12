@@ -3,7 +3,7 @@
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>edu.gmu.c4i</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.sbn</artifactId>
 	<name>UnBBayes-SBN Parent project</name>
 	<description>Implementation of Subjective Bayesian Network -- a Bayesian Network with second-order uncertainty based on Subjective Logic's opinions</description>
@@ -11,7 +11,7 @@
 	<!-- change version and library settings on plugin.xml too, because this 
 		is included as library -->
 	<version>0.1.4-SNAPSHOT</version>
-	<url>http://unbbayes.sourceforge.net</url>
+	<url>https://unbbayes.github.io/unbbayes/</url>
 	<packaging>pom</packaging>
 
 	<licenses>
@@ -116,7 +116,7 @@
 		<!-- This is a plug-in project for UnBBayes. Since it uses classes from 
 			the core, UnBBayes is indeed a dependency -->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.49.0-SNAPSHOT</version>
 			<scope>compile</scope>
@@ -138,7 +138,7 @@
 		<!-- This plug-in project also uses Beta & Diriclet distribution features 
 			from the unbbayes.learning -->
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.learning</artifactId>
 			<version>1.14.11-SNAPSHOT</version>
 			<scope>compile</scope>
@@ -195,4 +195,10 @@
 			</plugin>
 		</plugins>
 	</build>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 </project>

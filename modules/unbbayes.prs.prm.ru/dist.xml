@@ -63,7 +63,7 @@
       <useProjectArtifact>false</useProjectArtifact>
       <useTransitiveFiltering>true</useTransitiveFiltering>
       <excludes>
-        <exclude>br.unb.cic:unbbayes</exclude>
+        <exclude>org.unbbayes:unbbayes</exclude>
         <exclude>log4j:log4j</exclude>
         <exclude>junit:junit</exclude>
         <!-- the core download has commons-logging 1.1.1 -->

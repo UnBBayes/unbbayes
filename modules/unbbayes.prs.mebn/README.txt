@@ -16,7 +16,7 @@ To actually install the above libraries in your local maven repository, please f
 If you do not have UnBBayes core in your local mvn repository already, 
 then please build a jar file of UnBBayes core (or download it from sourceforge <https://sourceforge.net/projects/unbbayes/>)
 and run the "mvn install:install-file" command.
-For example: mvn install:install-file -DgroupId=br.unb.cic -DartifactId=unbbayes -Dversion=<VERSION OF YOUR JAR> -Dpackaging=jar -Dfile=<YOUR JAR FILE>
+For example: mvn install:install-file -DgroupId=org.unbbayes -DartifactId=unbbayes -Dversion=<VERSION OF YOUR JAR> -Dpackaging=jar -Dfile=<YOUR JAR FILE>
 
 In the near future, these files shall be in unbbayes's remote project.
 
