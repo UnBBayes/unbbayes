@@ -170,10 +170,11 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| core GUI tests | `AssistantPanelTest.evidenceCardOrderInTheEditor` fails in the `headless` job | #870 |
 | MarkovEngine | `testGetLinkStrengthComplexityAll` compares millisecond timings and fails on one clock tick | #882 |
 
-Each one should get its own issue. Until then, this list is the quarantine.
+Each one should get its own issue. Until then, this list is the quarantine. Take a row out
+when its fix merges: `AssistantPanelTest.evidenceCardOrderInTheEditor` (#870, a duplicate of
+#930) was fixed by PR #1360, and a failure there now is a real one.
 
 ## Measuring it
 
