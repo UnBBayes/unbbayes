@@ -13,7 +13,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes-mcp</artifactId>
-	<version>1.0.0-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>UnBBayes MCP server (prototype)</name>
 	<description>Read-only MCP server (JSON-RPC 2.0 over stdio) exposing UnBBayes inference as tools.</description>
 
@@ -28,7 +28,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core stays at 1.8; only this module needs 17 (records). See open question 6 in #138. -->
 		<maven.compiler.release>17</maven.compiler.release>
-		<unbbayes.version>4.49.0-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.48.85</unbbayes.version>
 	</properties>
 
 	<repositories>
@@ -46,6 +46,19 @@
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>${unbbayes.version}</version>
+			<exclusions>
+				<!-- core 4.48.85's pom asks for jpf 1.5-SNAPSHOT; a final release has no SNAPSHOT (versioning.md section 8, #1485) -->
+				<exclusion>
+					<groupId>net.sf.jpf</groupId>
+					<artifactId>jpf</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- the same JPF, byte-identical (blob 9e84186), under a released version; in lib/repository (the repository above) -->
+		<dependency>
+			<groupId>org.unbbayes.thirdparty</groupId>
+			<artifactId>jpf</artifactId>
+			<version>1.5.0-unbbayes.1</version>
 		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
@@ -57,6 +70,30 @@
 
 	<build>
 		<plugins>
+			<!-- A final release has no SNAPSHOT in its version, dependencies or plug-ins (versioning.md section 8) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>3.7.0</version>
+				<executions>
+					<execution>
+						<id>released-dependencies-only</id>
+						<phase>validate</phase>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireReleaseVersion/>
+								<requireReleaseDeps>
+									<onlyWhenRelease>false</onlyWhenRelease>
+								</requireReleaseDeps>
+							</rules>
+							<fail>true</fail>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
