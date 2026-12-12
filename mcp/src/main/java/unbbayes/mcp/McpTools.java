@@ -109,6 +109,10 @@ public class McpTools implements ToolBackend {
 		for (java.nio.file.Path root : config.getRoots()) {
 			roots.add(root.toFile());
 		}
+		// the bundled examples come last: relative paths still resolve against the first (writable) folder
+		for (java.nio.file.Path root : config.getReadOnlyRoots()) {
+			roots.add(root.toFile());
+		}
 		this.files = FileAccess.within(roots);
 	}
 
@@ -176,6 +180,20 @@ public class McpTools implements ToolBackend {
 		}
 		if (STARTERS.contains(name)) {
 			return start(name, args);
+		}
+		if ("save_network".equals(name) && args.opt("path") instanceof String && !config.getReadOnlyRoots().isEmpty()) {
+			try {
+				java.nio.file.Path target = files.resolve(args.getString("path"), false).toPath();
+				for (java.nio.file.Path examples : config.getReadOnlyRoots()) {
+					if (target.startsWith(examples)) {
+						return failure(name, null, new ActionException(ActionException.PATH_NOT_ALLOWED,
+								args.getString("path") + " is in the bundled examples, which are read-only",
+								"Save into your networks folder instead, for example just a file name."));
+					}
+				}
+			} catch (ActionException e) {
+				// the action itself reports a path outside the folders, with its own hint
+			}
 		}
 		String id = args.has(NETWORK_ARG) ? String.valueOf(args.remove(NETWORK_ARG)) : current;
 		NetworkSession session = id == null ? null : sessions.get(id);
