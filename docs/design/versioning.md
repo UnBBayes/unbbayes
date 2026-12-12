@@ -14,8 +14,8 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
    **core 5.0's first step**, not a 4.x release (§5).
 3. **Removal needs a deprecation first:** one minor release, and at least 3 months, before the major
    that removes it, with a migration note (§3).
-4. **Core moves to plain semver after 4.46.83**, which keeps its number. The next core release is
-   4.47.0 for features, or 4.46.84 for fixes only (§4).
+4. **Core moves to plain semver after 4.48.85**, which keeps its number. The next core release is
+   4.49.0 for features, or 4.48.86 for fixes only (§4).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
    version follows the Maven version, and #1048's API check guards the plug-in-facing packages (§6).
 
@@ -23,7 +23,7 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
 
 | Project | Version today | Public contract (a break needs a major) | Not part of the contract |
 |---|---|---|---|
-| **core** (library, desktop, `actions`) | 4.46.66 (next: 4.46.83) | the plug-in-facing API (JPF extension points and the classes plug-ins import: #1048's list); the action registry (names, arguments, result fields: MCP, web and the assistant use it); file formats it reads and writes (`.net`, XMLBIF `.xml`, `.dne`); the launcher's command line; the minimum Java runtime | Swing layouts, menus, internal classes outside #1048's list, log output |
+| **core** (library, desktop, `actions`) | 4.46.66 on `main` (shipping: 4.48.85) | the plug-in-facing API (JPF extension points and the classes plug-ins import: #1048's list); the action registry (names, arguments, result fields: MCP, web and the assistant use it); file formats it reads and writes (`.net`, XMLBIF `.xml`, `.dne`); the launcher's command line; the minimum Java runtime | Swing layouts, menus, internal classes outside #1048's list, log output |
 | **modules and plug-ins** (MEBN, PR-OWL, learning, medg, …) | each its own (for example prs.mebn 1.13.10) | each plug-in's own extension points and file formats (`.ubf`, PR-OWL `.owl`), plus the **core range** it declares (§6) | its GUI |
 | **web** | 1.0.0-rc1 | REST `/api/v1` (#1329, with its own §4 rules); the self-hosted configuration (environment variables, `auth.mode`); database migrations are forward-only | the WebSocket protocol (client and server ship together), the UI |
 | **mcp** | 0.2.0 | tool names, argument schemas and result shapes (from the action registry, plus MCP-only tools); the server's flags; the bundle manifest | tool descriptions' wording |
@@ -88,15 +88,16 @@ contract (§1):
 
 ## 4. Core's numbering
 
-- **Today:** core's minor and patch numbers follow running counts of feature and fix entries (#1000
-  sets 4.46.83). That's my reading of `RELEASE.txt` and #1000, and the PM should confirm it. The
-  numbers say how much changed, not whether it's compatible, and a plug-in range (§6) can't be
+- **Today:** core's minor and patch numbers follow running counts of feature and fix entries (the stable
+  release now shipping is 4.48.85, from the RC 4.48.85-rc1; #1000 sets it). That's my reading of
+  `RELEASE.txt` and #1000, and the PM should confirm it. The numbers say how much changed, not whether it's compatible, and a plug-in range (§6) can't be
   written against them.
-- **Recommendation: plain semver from the release after 4.46.83.**
-  - **4.46.83 is shipping now and keeps its number.**
+- **Recommendation: plain semver from the release after 4.48.85.**
+  - **4.48.85 is shipping now and keeps its number.** No tag for it is on GitHub yet; the release
+    checklist confirms the number against the tag.
   - After it:
-    - a release with any feature is **4.47.0**, then 4.48.0, …;
-    - a fixes-only release is **4.46.84**, …;
+    - a release with any feature is **4.49.0**, then 4.50.0, …;
+    - a fixes-only release is **4.48.86**, …;
     - the first major is **5.0.0**.
   - Numbers keep increasing, so nothing collides with an old tag.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
@@ -140,7 +141,7 @@ release (likely `core-io-uai`'s).
 3. `core.md`: put #1049 in the last 4.x feature release's milestones, with its note "plug-in authors
    get one release of warning".
 4. `sequence.md`: Core's order as above. Re-date the targets after `core-io-uai`.
-5. `releases.md`: core's version line follows §4 (4.47.0 or 4.46.84 next; 5.0.0 for the major).
+5. `releases.md`: core's version line follows §4 (4.49.0 or 4.48.86 next; 5.0.0 for the major).
 6. #1327: its release becomes `core-5.0` (M0). Step a stays in `core-robust-edges`.
 7. The strategy (`portfolio.yaml`, agent-org): rename the release id `core-java-21` to `core-5.0`, or
    drop it. That's a PM PR, reviewed by the Uber TL.
@@ -149,9 +150,9 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 
 ## 6. Plug-in compatibility
 
-- **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.47.0"
+- **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0"
   match="compatible"/>`, which in JPF means the same major and at least that version. JPF 1.5's match
-  rules should be checked against its documentation in #1048; that's unverified here. From 4.47.0 on,
+  rules should be checked against its documentation in #1048; that's unverified here. From 4.49.0 on,
   a 5.0 core refuses 4.x plug-ins **at load, with a clear message**, not with a `NoSuchMethodError` in
   the middle of a session.
 - **What #1048 enforces in CI:**
@@ -183,7 +184,7 @@ them. The decisions that touch him:
    minor?
 3. **Deprecation:** at least one minor release and 3 months before removal, with the #1049 pattern.
    Accept?
-4. **Core numbering:** plain semver after 4.46.83 (next 4.47.0 or 4.46.84). Or keep the counts?
+4. **Core numbering:** plain semver after 4.48.85 (next 4.49.0 or 4.48.86). Or keep the counts?
 5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
    §5. Accept?
 6. **Shou:** the PM confirms his areas and asks for his agreement on §7's points before 5.0 work
