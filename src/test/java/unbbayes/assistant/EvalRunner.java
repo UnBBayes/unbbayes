@@ -66,7 +66,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 public final class EvalRunner {
 
 	/** Where the docs search reads the site's index. */
-	static final String DOCS_SITE = "https://unbbayes.github.io/unbbayes/";
+	static final String DOCS_SITE = "https://unbbayes.org/unbbayes/";
 
 	/** One graded task. */
 	static final class Result {

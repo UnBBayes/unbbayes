@@ -24,7 +24,7 @@ import org.junit.Test;
  */
 public class DocsBrowserTest {
 
-	private static final URI PAGE = URI.create("https://unbbayes.github.io/unbbayes/");
+	private static final URI PAGE = URI.create("https://unbbayes.org/unbbayes/");
 
 	/** Records the pages the fallback was asked to show. */
 	private static final class RecordingFallback implements DocsBrowser.Fallback {

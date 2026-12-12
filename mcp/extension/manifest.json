@@ -13,8 +13,8 @@
     "type": "git",
     "url": "https://github.com/UnBBayes/unbbayes"
   },
-  "homepage": "https://unbbayes.github.io/unbbayes/",
-  "documentation": "https://unbbayes.github.io/unbbayes/developer/mcp-server/",
+  "homepage": "https://unbbayes.org/unbbayes/",
+  "documentation": "https://unbbayes.org/unbbayes/developer/mcp-server/",
   "support": "https://github.com/UnBBayes/unbbayes/issues",
   "icon": "icon.png",
   "server": {
