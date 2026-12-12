@@ -94,15 +94,16 @@ Release candidate (needs Rommel's go):
   draft pre-release.
 - [ ] Rommel publishes the draft. He tries it on his Mac with the compose zip and with the jar:
   open, import, edit, evidence, an influence diagram, export.
-- [ ] The news post, what's-new, docs and tutorial PRs that name this release are approved but
-  not merged. They merge only after Rommel publishes, as publish steps (Rommel, 2026-12-12: any
-  reference to a new release ships with it). This covers the news site (unbbayes.org) too.
+- [ ] The release's docs, what's-new and tutorial pages are on the branch the release will be tagged
+  from. No other release is cut from that branch before this one publishes; otherwise those pages
+  say "Coming in X". The news post PR is approved but not merged (Rommel, 2026-12-12: any
+  reference to a new release ships with it).
 - [ ] Fixes go in as normal PRs, then rc<n+1>.
 
 Final (needs Rommel's go):
 - [ ] Same steps with `<version>`. Then a PR moves `main` to the next `-SNAPSHOT` and opens an
   empty "Unreleased" section.
-- [ ] After Rommel publishes, merge the release's news post, what's-new, docs and tutorial PRs, never
-  before.
+- [ ] The tag contains the release's docs pages and none for another unpublished release. After
+  Rommel publishes, merge the news post PR.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.
