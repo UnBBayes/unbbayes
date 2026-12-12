@@ -1,0 +1,41 @@
+# MCP server changes
+
+What changed for people using the UnBBayes MCP server (`mcp/`), one row per GitHub issue of
+https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Changes that only touch
+tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
+on the "Unreleased" heading.
+
+## 1.0.0 (unreleased: the release candidate is being reviewed)
+
+The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,
+ChatGPT, IDEs, agents) can open, build, query and save Bayesian networks with UnBBayes, and quote the
+numbers UnBBayes computes. It runs on your computer and sends nothing anywhere.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 139, 186, 487 | The server: 35 tools, one for every action of the core's action layer (open, build, edit, query, expected utilities, d-separation, learning from counts, undo and redo), plus the open networks as `network://` resources. |
+| 724 | Two ways to run it: over stdio (`unbbayes-mcp --root DIR`) or as a Streamable HTTP server (`--http`) with a bearer token, for ChatGPT and claude.ai. |
+| 726 | Speaks the protocol revision 2026-07-28 (stateless) as well as the earlier ones, on stdio and HTTP. |
+| 739 | Install without Maven: five zips, one that needs Java 17 or later and one per system (macOS Apple silicon, macOS Intel, Linux, Windows) with its own Java inside. |
+| 679, 1021 | A Claude Desktop extension, `unbbayes-mcp-1.0.0.mcpb`: install it by opening the file. |
+| 734, 735, 1262 | Create, check and rename networks through the tools; tables filled from counts say where their numbers came from. |
+| 741 | A worked demo, medical base rates end to end, with sources and safety text (EN and PT pages). |
+| 890 | Other servers can reuse the MCP server: it takes a `ToolBackend` and `handleLine` is public (the web editor's `/mcp` uses it). |
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 936 | For an influence diagram, `probabilityOfEvidence` is now returned, with a note that it assumes the undecided decisions are chosen uniformly at random. |
+| 812 | While a timed-out call is still running, new calls are refused instead of running beside it. |
+| 1202 | A `null` network name is refused as an unknown network. |
+
+### Checks
+
+Tests run in CI on every pull request (#848). They compare beliefs and expected utilities with the
+desktop engine (#1018), against independent oracles for query, likelihood, scenarios, d-separation and
+counts (#810), check that every tool is in `mcp/README.md` (#1019) and that the extension manifest lists
+the server's tools (#679). The *MCP packages* workflow builds the five zips and the `.mcpb`, and starts
+each one on its own system without a system Java (#1021).

@@ -94,6 +94,9 @@ A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
 
 - Uma **camada de ações**: uma API Java para montar, editar e consultar redes bayesianas sem a interface. Veja
   [Action layer](../developer/action-layer.md) (em inglês).
+- O **servidor MCP 1.0** (um download à parte, com versão própria): um assistente de IA como o Claude ou o ChatGPT
+  monta e consulta redes com o UnBBayes, no seu computador, e cita os números que o UnBBayes calcula. Veja
+  [Usar o UnBBayes a partir de um chat com IA](servidor-mcp.md).
 - Java 21 e Maven; um comando compila o núcleo (`mvn package`) e um agregador compila todos os módulos.
 - Integração contínua no GitHub Actions com cerca de 850 testes que rodam sem tela, mais a verificação dos ZIPs
   dos plug-ins e os testes dos tutoriais.

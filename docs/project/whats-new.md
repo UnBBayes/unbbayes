@@ -93,6 +93,9 @@ The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the
 
 - An **action layer**: a Java API to build, edit and query Bayesian networks without the GUI. See
   [Action layer](../developer/action-layer.md).
+- The **MCP server 1.0** (a separate download with its own version): an AI assistant such as Claude or ChatGPT can
+  build and query networks with UnBBayes, on your computer, and quote the numbers UnBBayes computes. See
+  [MCP server](../developer/mcp-server.md).
 - Java 21 and Maven; one command builds the core (`mvn package`) and an aggregator builds every module.
 - GitHub Actions CI with about 850 tests that run headless, plus the plug-in ZIP check and the tutorial tests.
 - The tutorials on this site are tested: CI repeats each tutorial's steps through the API and checks every

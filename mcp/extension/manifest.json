@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "unbbayes",
   "display_name": "UnBBayes",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Build, open, query and save Bayesian networks with UnBBayes. Every probability comes from exact inference, not from the model.",
   "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, and build or edit networks (with undo and redo). The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
   "author": {
