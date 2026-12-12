@@ -250,23 +250,33 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   that makes it available goes final: its own tag (for example `learning-v1.14.11`), version, notes
   and release kit, with its reviewer's sign-off. Core's RC may still carry candidate builds, named
   in its notes.
-  - **What "released" means for a module with no separate download:** a tag plus a GitHub release
-    with notes and the module's jar attached; Maven Central too, once the `org.unbbayes` namespace
-    is live.
+  - **What "released" means for a module with no separate download:** a tag plus a published
+    GitHub release with notes and the module's jar attached; Maven Central too, once the
+    `org.unbbayes` namespace is live.
   - **The cycle, and how the cut breaks it.** A carried module builds against core (Learning 1.14.11
     on main depends on `unbbayes 4.49.0-SNAPSHOT`), so under this section its final needs a released
     core, while the rule above wants the module released before core goes final. The cut runs in
     three steps:
-    1. **Core library.** Tag core (`v4.49.0`) and publish its jars as the core release, without
-       the desktop bundle and without the news.
-    2. **Modules.** Each carried module cuts its release branch, pins the released core, and
-       ships its own tag, GitHub release, notes and kit, with its reviewer's sign-off.
-    3. **Bundle.** The desktop bundle is built only from released core and released modules, so
-       the enforcer passes. It's attached to the core release, and only then do the news and the
-       docs say it's available.
+    1. **Core library: tag only.** Push the core tag (`v4.49.0`) from the release branch: no GitHub
+       release, no bundle, no news. A tag push doesn't run the docs deploy (`docs.yml` runs on
+       `release: published`) and doesn't mint a Zenodo DOI. Once the `org.unbbayes` namespace is
+       live, this step also publishes the core jars to Maven Central. For this section, a
+       module may pin a core that is tagged this way: the version is fixed, and the module's
+       release build compiles core from that tag (as `mcp-packages.yml` does).
+    2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
+       and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
+       sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
+       describe 4.49.0. `docs.yml` skips the tags of bundled modules, and their docs go live in
+       step 3. Each GitHub release still mints its own Zenodo DOI.
+    3. **Core release.** The desktop bundle is built only from released core and released
+       modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
+       bundle attached. That publication deploys the docs from the tag, and the news follows.
 
-    Step 3 is the moment "the core makes it available". A module that needs nothing from the new
-    core may instead pin the previous released core and ship before step 1.
+    Core 4.49.0 counts as **released** only at step 3, when its GitHub release is published. Between
+    steps 1 and 3 it stays active in the portfolio ("library tagged; final waits on its bundled
+    modules"), and deploy checks and promotions don't treat the bare tag as a release. Step 3
+    is the moment "the core makes it available". A module that needs nothing from the new core may
+    instead pin the previous released core and ship before step 1.
 - **Known blockers today:**
   - **core depends on `net.sf.jpf:jpf:1.5-SNAPSHOT`**, a jar kept in `lib/repository`. Core can't
     pass the check until that jar is published as a fixed version: rename it to a release number
