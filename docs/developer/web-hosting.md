@@ -31,7 +31,9 @@ Project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
    repository above, tagged with the short SHA.
 3. **Look at the running revision** and keep what it has:
    `gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format export`.
-4. **Deploy a new revision** with the new image. Keep every flag and variable of the running revision, and
+4. **Deploy a new revision** with the new image. First check that the running revision has every setting in
+   the table above, in particular `UNBBAYES_WEB_ALLOW_DELETE=false`, `UNBBAYES_WEB_ALLOW_REMOTE=true` and
+   `UNBBAYES_WEB_TRUST_PROXY=true`, and add any that is missing. Keep every other flag and variable, and
    add or change only what this release needs (for rc2: `UNBBAYES_WEB_LIST_NETWORKS=gallery`):
    `gcloud run deploy unbbayes-web --image <image>:<sha> --update-env-vars UNBBAYES_WEB_LIST_NETWORKS=gallery ...`.
    `--update-env-vars` leaves the other variables alone.
@@ -39,8 +41,15 @@ Project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
    - `GET /actuator/health` answers `UP`;
    - `GET /api/networks` lists no users' networks (only example copies, or nothing);
    - the start page loads and lists the networks this browser opened;
+   - the revision's settings match the table above (`describe` again, without printing the secret);
    - a network opened by its link (`/?network=<id>`) still opens, including one made before the deploy.
 6. **Record it** on the release's tracking issue: the revision name, the image tag and the results.
+
+## Operators of other public servers
+
+The same setting applies to any server others can reach. A server running rc1 lists every network: tell its
+operator to read the [security note](../project/security-web-network-list.md), upgrade and set
+`UNBBAYES_WEB_LIST_NETWORKS=gallery`.
 
 ## Roll back
 
