@@ -260,3 +260,16 @@ nav:
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
+      - Roadmap:
+          - project/roadmap/index.md
+          - Release sequence: project/roadmap/sequence.md
+          - Releases and their issues: project/roadmap/releases.md
+          - Web editor: project/roadmap/web.md
+          - MCP server: project/roadmap/mcp.md
+          - Python package: project/roadmap/python.md
+          - Core library and desktop: project/roadmap/core.md
+          - Assistant: project/roadmap/assistant.md
+          - Learning: project/roadmap/learning.md
+          - Plug-ins: project/roadmap/plugins.md
+          - Docs, community and infrastructure: project/roadmap/docs-infra.md
+          - Research and papers: project/roadmap/research.md
