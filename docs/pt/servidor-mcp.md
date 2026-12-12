@@ -14,7 +14,7 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 
 ## 1. Baixe
 
-As versões a partir da `mcp-1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
+As versões a partir da `mcp-v1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
 terão estes arquivos zip:
 
 > **Situação (09/12/2026):** os zips são montados pelo workflow *MCP packages*, mas ainda nenhum

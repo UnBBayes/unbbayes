@@ -4,9 +4,9 @@ For Rommel, to test on the morning of 2026-12-13. **Delete this file in the rele
 here tags, publishes or attaches anything: the tag, the GitHub release and the registry listings are
 yours.
 
-Built from `main` at c35b9578d plus this branch (the version, the changelog, the what's-new lines).
-Core inside the server: `unbbayes-4.46.66-SNAPSHOT.jar` (what `main`'s pom says today; the release commit
-sets the final numbers, see "Known issues").
+Built from `main` plus this branch (the version, the changelog, the what's-new lines). **Core inside the
+server: the released 4.48.85** (`unbbayes-4.48.85.jar` in `lib/`; `mcp/pom.xml` pins it). The tag will be
+**`mcp-v1.0.0`** (like `web-v…`).
 
 ## What is in 1.0.0
 
@@ -26,24 +26,22 @@ Full list, one row per issue: [`mcp/CHANGELOG.md`](CHANGELOG.md). In short:
 
 ## What is left for you
 
-1. **#739, the attach step.** Attach the five zips and the `.mcpb` to the `mcp-1.0.0` GitHub release
-   (build with `tools/release/mcp/package.sh`, or take the *MCP packages* workflow artifact of the
-   release commit) and publish `SHA256SUMS`. Then change the "Status" note in
-   `docs/developer/mcp-server.md` §1 (it still says no zip is attached) and the same sentence in
-   `docs/pt/servidor-mcp.md` if it has one.
-2. **#1313, registry listings.** Needs your accounts: write `server.json` with the real `.mcpb` URL and
-   `shasum -a 256`, validate it, submit it with `mcp-publisher` as the UnBBayes org (steps in
-   `docs/developer/mcp-server.md`, "MCP registry"), then Smithery, Glama and mcp.so.
-3. **#1314, the agent demo.** Needs your accounts too: record an agent answering a gallery-model question
-   with exact numbers through UnBBayes MCP. The scripted medical demo (#741) is the fallback.
-4. **Tag and release.** Tag name in the draft news post: `mcp-v1.0.0` (like `web-v…`); the issue text
-   says `mcp-1.0.0`. Pick one and make `news/2026-12-mcp-1-0.md` agree.
-5. **Merge the two PRs when you publish:** this one (docs and what's-new go live on merge) and the
-   home-site one (a draft post: set `date`, flip `draft: false`).
+Only this: **test (list below), then say "push".** On your "push" the MCP team runs the publish steps:
+
+1. tag `mcp-v1.0.0` on the release commit (this PR merged, `REVIEW-1.0.0.md` deleted) and create the
+   GitHub release `mcp-v1.0.0`;
+2. attach the five zips, the `.mcpb` and `SHA256SUMS` (#739), built on the Mac against core 4.48.85
+   (`tools/release/mcp/package.sh`; the CI zips are built against `main`'s core and are only the check);
+3. change the "Status" note in `docs/developer/mcp-server.md` §1 and its PT twin;
+4. merge this PR and the home-site PR (set the post's `date`, `draft: false`).
+
+Not part of 1.0, **after publishing** and moved to mcp-1.1.0 because they need your accounts: **#1313**
+(registry listings: `server.json` with the real `.mcpb` URL and `shasum -a 256`, `mcp-publisher`, then
+Smithery, Glama, mcp.so) and **#1314** (the agent demo).
 
 ## Try it: files
 
-All in `~/Developer/unbbayes/mcp-1.0.0-try-it/` (built locally on this Mac, Temurin 21.0.13.1):
+All in `~/Developer/unbbayes/mcp-1.0.0-try-it/` (built locally on this Mac against core 4.48.85, Temurin 21.0.13.1):
 
 | File | Size | Smoke test |
 |---|---|---|
@@ -55,7 +53,7 @@ All in `~/Developer/unbbayes/mcp-1.0.0-try-it/` (built locally on this Mac, Temu
 The smoke test (`tools/release/mcp/smoke-test.sh`) checks `initialize`, `tools/list` (35 tools),
 `open_network` and `query`. The macOS Intel, Linux and Windows zips are **not** built here: the *MCP
 packages* workflow on this PR builds them and starts each one on its own system.
-The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skipped.
+The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skipped (against core 4.48.85).
 
 ## Test list (about 20 minutes)
 
@@ -106,17 +104,15 @@ Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the
 
 ## Known issues
 
-- **Core version in the bundle.** The zips carry the core built from `main` (`4.46.66-SNAPSHOT`, as
-  its pom says), not a published core jar. Fine to test; the release commit should build against the
-  versions in `tools/release/versions.txt`, and the MCP packages workflow does that on the tag.
+- **Core in the bundle** is the released 4.48.85. CI builds the check zips against `main`'s core (4.49.0-SNAPSHOT) because 4.48.85 is not on Maven Central; the files to attach are built on the Mac (step 2 above).
 - **Only the macOS Apple silicon zip and the `.mcpb` were run on this Mac.** Intel, Linux and Windows
-  are covered by CI only (the macOS Intel runner is `continue-on-error`: hosted macOS runners were
+  are covered by the MCP packages workflow (green on the earlier head; the run for the final head is the one to cite) (the macOS Intel runner is `continue-on-error`: hosted macOS runners were
   often unavailable, see the workflow).
 - **Quarantine.** Files downloaded from GitHub are flagged by macOS; the zips are not signed or
   notarized. The guide gives the `xattr` command. The `.mcpb` goes through Claude Desktop's own check.
-- **Not in the registries yet** (#1313), and the docs' status note still says no zip is attached (step 1 above).
+- **Not in the registries yet** (#1313, after publishing), and the docs' status note still says no zip is attached (publish step 3).
 - **The `.mcpb` needs Java 17+** on the computer; only the per-system zips carry Java. Say so in the guide and the post.
-- **Harmless stderr warning** on every start: "plug-in folder not found at .../lib/plugins. No plug-in will be loaded." It does not touch the stdio stream; Claude Desktop's log shows it. Fix later (create `lib/plugins` in `package.sh`).
+- The stderr warning about `lib/plugins` is fixed: the zips now carry an empty `lib/plugins` folder (checked: none on `open_network`). The `.mcpb` packer drops empty folders, and it printed no warning either.
 - **`"network": null`** in a tool call is refused as an unknown network (#1202, open, fix in 1.1.0; its test is `@Ignore`d). Leave the argument out and retry.
 - **Out of scope for 1.0:** structure learning and the plug-ins (MEBN, OOBN...) stay in the desktop program.
 - The remote branch `test/741-medical-demo` is a stray from a wrong push; it can be deleted.

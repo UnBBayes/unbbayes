@@ -12,11 +12,11 @@ later.)
 
 ## 1. Get it
 
-**Download (no Maven).** Releases from `mcp-1.0.0` on have these zips on the
+**Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the
 [releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
 
 > **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
-> attached to a release yet (the first is planned with `mcp-1.0.0`). Until then, build from the
+> attached to a release yet (the first is planned with `mcp-v1.0.0`). Until then, build from the
 > source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
 
 | File | For | Needs Java? |

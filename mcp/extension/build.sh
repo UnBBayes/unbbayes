@@ -25,6 +25,8 @@ cp "$HERE/server/unbbayes-mcp" "$HERE/server/unbbayes-mcp.cmd" "$STAGE/server/"
 chmod 755 "$STAGE/server/unbbayes-mcp"
 cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"
 cp -R "$TARGET/lib" "$STAGE/server/lib"
+# the core warns on every start when lib/plugins is missing (see tools/release/mcp/package.sh)
+mkdir -p "$STAGE/server/lib/plugins"
 
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" validate "$STAGE/manifest.json"
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" pack "$STAGE" "$TARGET/unbbayes.mcpb"
