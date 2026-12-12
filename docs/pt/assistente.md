@@ -25,6 +25,11 @@ UnBBayes.
   vermelho.
 - **Prefere aprovar antes?** Marque **Perguntar antes de mudar a minha rede** em
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
+- **Lento com um modelo local?** Em **Configurar**, escolha **Desligado (mais rápido)** em
+  **Raciocínio do modelo**. Modelos que raciocinam antes de responder, como o qwen3 no Ollama,
+  respondem bem mais rápido (qwen3:8b: cerca de 1 s em vez de 14 s por resposta), mas erram mais
+  as perguntas difíceis, como d-separação. **Padrão do modelo** deixa a escolha com o modelo. Nem
+  todo serviço aceita todos os níveis.
 - **Ele cita a documentação** deste site.
 
 Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
