@@ -132,6 +132,39 @@ public class AssistantNewWindowTest {
 		assertEquals(0, created.getNetwork().getNodeCount());
 	}
 
+	/**
+	 * #1368: a change asks the window it ran in whether it is editable, not the current one. The
+	 * open window here is in run mode and the new one is not.
+	 */
+	@Test
+	public void aChangeIsEditableByItsOwnWindow() throws Exception {
+		final boolean[] runMode = { false };
+		assistant = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(open, registry) {
+					@Override
+					public boolean isEditable() {
+						return !runMode[0];
+					}
+				}, registry, null, Locale.ENGLISH, false);
+		allowNewWindow();
+		model.calls(null, "add_node", "{'name': 'Sun', 'states': ['yes', 'no']}").text("Added Sun.");
+		Assistant.Change sun = assistant.ask("Add Sun here.").getChanges().get(0);
+		model.calls(null, Assistant.NEW_WINDOW, "{}")
+				.calls(null, "add_node", "{'name': 'Moon', 'states': ['yes', 'no']}").text("Done.");
+		Assistant.Change moon = assistant.ask("Now open a new network with Moon.").getChanges().get(0);
+
+		assertTrue(assistant.isEditable(sun));
+		runMode[0] = true;
+		assertFalse("the old window is in run mode", assistant.isEditable(sun));
+		assertTrue("the new window is not", assistant.isEditable(moon));
+	}
+
+	/** A workspace that doesn't say otherwise allows changes (the default, #1368). */
+	@Test
+	public void workspacesAreEditableByDefault() {
+		assertTrue(new SessionWorkspace(open, registry).isEditable());
+	}
+
 	/** When no window opens, the model is told, and the tools stay on the open network. */
 	@Test
 	public void noWindowIsAnErrorAndNothingMoves() throws Exception {

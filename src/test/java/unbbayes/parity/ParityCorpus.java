@@ -62,6 +62,28 @@ public final class ParityCorpus {
 	/** The keys of an {@code ops} step: exactly a batch call's entry. */
 	static final Set<String> OP_KEYS = new HashSet<String>(Arrays.asList("action", "args"));
 
+	/**
+	 * Actions an {@code ops} step may not use: {@code ops} change the session only (README).
+	 * {@code save_network} writes a file; {@code open_network}, {@code new_network} and
+	 * {@code create_network} replace the network the case opened; {@code undo} and {@code redo}
+	 * step outside the batch (the batch call refuses them, and open and new, anyway); {@code batch} does not nest ({@code ops} is already one batch). Every other
+	 * action is in {@link #SESSION_ONLY}, so a new action must be classified before a case can use
+	 * it (checked by {@code ParityCorpusFormatTest}).
+	 */
+	static final Set<String> REFUSED_OPS = new HashSet<String>(
+			Arrays.asList("save_network", "open_network", "new_network", "create_network", "undo", "redo", "batch"));
+
+	/**
+	 * The registered actions known to change only the in-memory session, never a file: the ones
+	 * an {@code ops} step may use.
+	 */
+	static final Set<String> SESSION_ONLY = new HashSet<String>(Arrays.asList("add_edge", "add_node",
+			"check_network", "clear_evidence", "compile", "d_separated", "describe_network",
+			"evaluate", "evidence_impact", "expected_utilities", "get_cpt", "junction_tree", "move_node", "query",
+			"query_scenarios", "remove_edge", "remove_node", "rename_network", "rename_node", "set_cpt",
+			"set_cpt_from_counts", "set_cpt_noisy_or", "set_evidence", "set_explanation", "set_hierarchy",
+			"set_node_color", "set_states", "suggest_cpt"));
+
 	/** The keys every {@code expect} entry may have besides its results. */
 	static final Set<String> EXPECT_KEYS = new HashSet<String>(Arrays.asList("action", "args", "tolerance"));
 
@@ -157,6 +179,9 @@ public final class ParityCorpus {
 					require(OP_KEYS.contains(key), at + "unknown key \"" + key + "\"");
 				}
 				require(op.optString("action").length() > 0, at + "\"action\" is required");
+				require(!REFUSED_OPS.contains(op.getString("action")),
+						at + op.getString("action") + " is not allowed: ops change the session only");
+				require(SESSION_ONLY.contains(op.getString("action")), at + "unknown action " + op.getString("action"));
 				require(!op.has("args") || op.get("args") instanceof JSONObject, at + "\"args\" must be an object");
 			}
 		}

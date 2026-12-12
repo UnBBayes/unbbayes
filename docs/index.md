@@ -9,7 +9,7 @@ UnBBayes is free software under the [GNU LGPL v3](https://github.com/UnBBayes/un
 
 !!! tip "A new release is out"
     The first release since 2020, with a new editor and every plug-in rebuilt. Read
-    [the announcement](https://unbbayes.org/news/2026-12-new-editor/), [what's new](project/whats-new.md), or go straight to
+    [the announcement](https://unbbayes.org/news/2026-12-new-editor/), [what's new](project/whats-new/index.md), or go straight to
     [Install and run](get-started/install.md).
 
 !!! info "This site is being built"

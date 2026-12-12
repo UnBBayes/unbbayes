@@ -25,7 +25,7 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
 1. Download `unbbayes-<version>.zip` from the
    [latest release](https://github.com/UnBBayes/unbbayes/releases/latest).
    The same page has the plug-in ZIPs and `SHA256SUMS.txt`, to check the downloads
-   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new.md) lists
+   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new/index.md) lists
    the changes.
 2. Unzip it anywhere. You get a folder `unbbayes-<version>/` with:
 
@@ -98,8 +98,8 @@ Large networks may need more memory: raise `-Xmx`, for example `java -Xmx4g -jar
 The main window opens with the **File**, **Edit**, **View**, **Window**, **Plugins** and **Help** menus.
 **Help → User guide** opens this site. Continue with [Your first Bayesian network](first-network.md).
 
-![The main window with asia.net open](../assets/whats-new/after/light/02-edit.png#only-light)
-![The main window with asia.net open](../assets/whats-new/after/dark/02-edit.png#only-dark)
+![The main window with asia.net open](../assets/whats-new/4.38.64/after/light/02-edit.png#only-light)
+![The main window with asia.net open](../assets/whats-new/4.38.64/after/dark/02-edit.png#only-dark)
 
 ### Language
 

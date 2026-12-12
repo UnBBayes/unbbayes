@@ -532,8 +532,12 @@ public class Assistant {
 	}
 
 	private final ChatClient client;
-	/** Where the tools run now; {@link #NEW_WINDOW} moves it to a new window (#1274). */
-	private Workspace workspace;
+	/**
+	 * Where the tools run now; {@link #NEW_WINDOW} moves it to a new window (#1274). Volatile
+	 * (#1368): the turn's worker thread moves it, and the Swing thread reads it for the cards'
+	 * undo and redo and for clearing what was shown.
+	 */
+	private volatile Workspace workspace;
 	/** Opens a new window for {@link #NEW_WINDOW}; null when the host cannot (the tool is then not offered). */
 	private WindowOpener windowOpener;
 	/** The running lesson's context, appended to the instructions (#914); null when none. */
@@ -975,6 +979,15 @@ public class Assistant {
 	 */
 	public boolean redo(Change change) {
 		return where(change).redo(change.getStep());
+	}
+
+	/**
+	 * True if the workspace {@code change} ran in allows changes now (#1368). After
+	 * {@link #NEW_WINDOW} that is the old window, not the current one, so a refused undo or
+	 * redo on an old card is explained by the window it would change.
+	 */
+	public boolean isEditable(Change change) {
+		return where(change).isEditable();
 	}
 
 	/** The workspace a change ran in, which may not be the current one (#1274). */

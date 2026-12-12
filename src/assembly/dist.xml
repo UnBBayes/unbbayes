@@ -30,6 +30,17 @@
 				<include>**/*.*</include>
 			</includes>
 		</fileSet>
+		<!-- Pathfinder.net is opened by the incremental junction tree tutorials (EN and PT). It is the one tutorial
+		     network that is not in release-examples/ (a 1 MB file we keep in one place only), so it is added here,
+		     next to the other examples (#1404). TutorialNetworksInZipTest fails if a tutorial opens a network that
+		     neither this file nor release-examples/ puts in the zip. -->
+		<fileSet>
+			<directory>examples/bn/net</directory>
+			<outputDirectory>examples/bn/net</outputDirectory>
+			<includes>
+				<include>Pathfinder.net</include>
+			</includes>
+		</fileSet>
 		<fileSet>
 			<directory>target</directory>
 			<outputDirectory></outputDirectory>

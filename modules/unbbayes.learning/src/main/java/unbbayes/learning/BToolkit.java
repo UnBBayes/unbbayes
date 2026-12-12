@@ -88,6 +88,13 @@ public abstract class BToolkit extends ScoringToolkit{
                     if (!preferredOnTie(i, j, vector[0], vector[1])) {
                         continue;
                     }
+                    // A tie winner may be slightly below the best gain seen. Keep the largest as the
+                    // reference, so a chain of near-ties cannot drift it down and let a later cell
+                    // that only ties with the real maximum win outright (issue #1388).
+                    vector[0] = i;
+                    vector[1] = j;
+                    max = Math.max(max, value);
+                    continue;
                 } else if (value < max) {
                     continue;
                 }

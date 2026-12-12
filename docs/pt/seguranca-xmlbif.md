@@ -5,7 +5,7 @@
 **Resumo.** O UnBBayes 4.38.64 e todas as versões anteriores que leem arquivos XMLBIF (`.xml`) resolvem
 *entidades externas de XML* (XXE) neles. Um arquivo XMLBIF preparado de propósito pode fazer o programa ler um
 arquivo local ou uma URL e guardar o texto na rede, por exemplo no nome dela. A correção está no `main` desde
-[#752](https://github.com/UnBBayes/unbbayes/issues/752) (pull request #753) e sai na **versão estável 4.4x**.
+[#752](https://github.com/UnBBayes/unbbayes/issues/752) (pull request #753) e sai na **versão estável 4.48.85**.
 **Atualize para ela e, até lá, só abra arquivos XMLBIF de origem em que você confia.**
 
 ## Quem é afetado
@@ -13,7 +13,7 @@ arquivo local ou uma URL e guardar o texto na rede, por exemplo no nome dela. A 
 | | |
 |---|---|
 | Afetados | UnBBayes **4.38.64 e anteriores**: o aplicativo de desktop, o servidor MCP e a importação na web, porque todo caminho que abre um arquivo XMLBIF usa os mesmos leitores (`unbbayes.io.xmlbif.version4`, `version5` e `version6`). |
-| Corrigido em | A **versão estável 4.4x** (núcleo 4.46.83; o número é definido em [#1000](https://github.com/UnBBayes/unbbayes/issues/1000), e esta página é atualizada quando a versão for publicada). Qualquer build do `main` depois do pull request #753 também tem a correção. |
+| Corrigido em | A **versão estável 4.48.85** (núcleo 4.48.85; o número é definido em [#1000](https://github.com/UnBBayes/unbbayes/issues/1000), e esta página é atualizada se ele mudar antes da publicação). Qualquer build do `main` depois do pull request #753 também tem a correção. |
 | Não afetados | Arquivos de outros formatos (`.net`, `.dne`, `.uai` e assim por diante), e arquivos XMLBIF que você mesmo gravou ou recebeu de uma fonte em que confia. |
 
 ## O que pode acontecer
@@ -32,7 +32,7 @@ próprios arquivos não são um risco. O risco é um arquivo feito por outra pes
 
 ## O que fazer
 
-1. **Atualize** para a versão estável 4.4x, da
+1. **Atualize** para a versão estável 4.48.85, da
    [página de versões](https://github.com/UnBBayes/unbbayes/releases), e siga
    [Instalar e executar](instalar.md).
 2. **Até atualizar**, não abra arquivos XMLBIF de pessoas ou sites em que você não confia, no aplicativo de
