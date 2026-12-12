@@ -16,10 +16,7 @@ A security release candidate. The public server listed every network (#1332); a 
 its gallery on request. Operators of public servers: read the
 [security note](https://unbbayes.org/unbbayes/project/security-web-network-list/).
 
-**Core.** The jar and the image build the UnBBayes core from this repository's `main` at the tagged
-commit, not from a released core. `GET /api/info` shows it as `coreVersion` (a `-SNAPSHOT` number). Web 1.0.0
-final decides whether to pin a released core and a released MCP module (#1452).
-The MCP module is a `0.2.0-SNAPSHOT` build from the same tree.
+**Released core and MCP module.** This release is built on released versions only: core **4.48.85** and the MCP module **1.0.0**, each built from its release tag (pinned to its commit in `web/pins.env`), not from this repository's `main`. `GET /api/info` shows `coreVersion` 4.48.85. One swap: core 4.48.85's pom names a JPF snapshot (`net.sf.jpf:jpf:1.5-SNAPSHOT`), so this branch excludes it and uses the identical released copy (`org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`, the same file, see #1485). The build fails on any SNAPSHOT (versioning.md section 8).
 
 **Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter: no cookies, only a
 fixed page name, never a network's id, name or content. It is off unless a server sets
