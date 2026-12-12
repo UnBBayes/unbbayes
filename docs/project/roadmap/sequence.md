@@ -14,9 +14,9 @@
 
 Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch (about Apr 1) waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
 
-REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2, and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
+REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2 (the Python team starts earlier on python-groundwork: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
-Each project has its own team (Rommel, 2026-12-12): Web, MCP (with the Python package), Core, Assistant, Learning, Plug-ins, Infra and docs, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work, and those releases start when their teams are staffed.
+Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work, and those releases start when their teams are staffed.
 
 The PR-OWL work is one release, plugins-p12: golden tests for PR-OWL 1, then OWL API 5 with the Protégé 3 jars removed (#345), then SHACL shapes, a namespace and Turtle examples (#1328). It takes plugins-p3's place in the plug-in order. Java 21 comes after it (soft), because removing those jars also clears a JDK 25 blocker.
 
@@ -35,12 +35,14 @@ gantt
     web-1.2.0 accounts and login         :w12, 2027-01-05, 2027-02-07
     web-1.3.0 gallery and copy links     :w13, 2027-02-08, 2027-03-07
     web-1.4.0 agents (continues in June) :w14, 2027-05-16, 2027-05-31
-    section MCP and Python
+    section MCP
     mcp-1.0.0                            :m10, 2026-12-11, 2026-12-24
     mcp-1.1.0 evidence levels            :m11, 2026-12-28, 2027-01-25
+    mcp-1.3.0 do_query (continues in June) :m13, 2027-05-16, 2027-05-31
+    section Python
+    python-groundwork (corpus, packaging) :pg, 2027-01-05, 2027-01-31
     python-0.1.0 REST client             :p01, 2027-02-08, 2027-02-28
     python-0.2.0 wheels and notebooks    :p02, 2027-03-08, 2027-03-28
-    mcp-1.3.0 do_query (continues in June) :m13, 2027-05-16, 2027-05-31
     section Docs, community, infra
     community-2027.01                    :c1, 2026-12-11, 2027-01-15
     docs-gallery-1                       :g1, 2027-03-08, 2027-03-21
@@ -81,13 +83,16 @@ flowchart LR
         web_1_4_0["web-1.4.0"]
         web_2_0_0["web-2.0.0"]
     end
-    subgraph mcp["MCP server and Python"]
+    subgraph mcp["MCP server"]
         mcp_1_0_0["mcp-1.0.0"]
         mcp_1_1_0["mcp-1.1.0"]
         mcp_1_2_0["mcp-1.2.0"]
         mcp_1_3_0["mcp-1.3.0"]
+    end
+    subgraph python["Python package"]
         python_0_1_0["python-0.1.0"]
         python_0_2_0["python-0.2.0"]
+        python_groundwork["python-groundwork"]
     end
     subgraph core["Core and desktop"]
         core_causal_1["core-causal-1"]
@@ -129,9 +134,9 @@ flowchart LR
     mcp_1_0_0 --> research_r1
     mcp_1_0_0 --> research_r2
     mcp_1_1_0 --> web_1_4_0
-    python_0_1_0 --> research_r3
     python_0_2_0 --> launch_2027
     python_0_2_0 --> research_r2
+    python_groundwork --> research_r3
     web_1_0_0 --> docs_2026_12
     web_1_0_0 --> research_r2
     web_1_2_0 --> launch_2027
@@ -167,7 +172,7 @@ flowchart LR
 | `research-r2` | `python-0.2.0` | reviewers install with pip |
 | `research-r2` | `web-1.0.0` | JOSS cites released software |
 | `research-r3` | `core-io-uai` | round trips need the .uai format |
-| `research-r3` | `python-0.1.0` | uses the shared parity corpus |
+| `research-r3` | `python-groundwork` | uses the shared parity corpus |
 | `research-r4` | `core-causal-1` | needs interval answers from Provenance.range |
 | `research-r5` | `docs-teach-1` | the study uses the teaching kit for a semester |
 | `web-1.4.0` | `core-new-queries` | the Intervene toggle calls the do() action |
@@ -178,5 +183,5 @@ flowchart LR
 
 These releases have every hard dependency released, and they aren't active yet. Each one is promoted only when its project's team has room, in slot order.
 
-- **Next in line** (their soft orderings are also met): `assistant-beta1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `learning-1.14.14`, `plugins-p1`, `plugins-p11`, `research-n1`, `web-1.2.0`.
+- **Next in line** (their soft orderings are also met): `assistant-beta1`, `core-desktop-polish`, `core-io-uai`, `core-new-queries`, `infra-2026.12a`, `infra-2026.12b`, `infra-2027.01a`, `learning-1.14.14`, `plugins-p1`, `plugins-p11`, `python-groundwork`, `research-n1`, `web-1.2.0`.
 - **Ready but further back** in their project's order: `assistant-final`, `core-5.0`, `core-causal-1`, `core-dbn-1`, `core-java-21`, `docs-2027.Q1`, `infra-2027.01b`, `infra-2027.02a`, `learning-1.16.16`, `learning-1.19.16`, `learning-1.22`, `learning-1.25`, `learning-1.28`, `learning-1.31`, `learning-1.34`, `learning-2.0.0`, `plugins-p10`, `plugins-p12`, `plugins-p2`, `plugins-p3`, `plugins-p4`, `plugins-p5`, `plugins-p6`, `plugins-p7`, `plugins-p8`, `plugins-p9`, `sourceforge-exit`, `web-1.3.0`.

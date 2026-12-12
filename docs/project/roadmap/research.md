@@ -46,7 +46,7 @@
 
 - **Slot:** Later
 - **Goal:** Round-trip published BNs across tools and formats, with loss reported per hop
-- **Must ship first (hard):** `core-io-uai` (round trips need the .uai format); `python-0.1.0` (uses the shared parity corpus)
+- **Must ship first (hard):** `core-io-uai` (round trips need the .uai format); `python-groundwork` (uses the shared parity corpus)
 - **Comes after (soft):** `docs-gallery-1`
 - **Other prerequisites:** docs-gallery-1; core-io-uai; python-0.1.0 parity corpus
 - **Milestones:**
