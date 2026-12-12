@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.46.66
+UNBBAYES VERSION 4.48.85
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 

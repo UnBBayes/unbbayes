@@ -8,7 +8,7 @@
 	</properties>
 	<body>
 	
-		<release version="4.46.66" date="unreleased" description="The UnBBayes Assistant (alpha), and bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.48.85" date="unreleased" description="Features and bug fixes after 4.38.64. The UnBBayes Assistant is in the alpha pre-release 4.46.66-alpha1 and is hidden in this release. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add" issue="444">
 				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)
 			</action>
