@@ -204,6 +204,19 @@ adds a random extra field to every response.
 - It answers with `Deprecation` and `Sunset` headers (RFC 8594) and a `Link` to the migration note.
 - The changelog says so.
 
+**The one announced exception: the end of the legacy grace period** (the login ADR, #1350 §3).
+- When login goes live on the public instance (before v1 ships, §7), networks that already exist
+  become `legacy` and keep answering as today for **90 days** (confirmed by Rommel, 2026-12-12).
+- On the grace end date, reads and edits of unclaimed legacy networks change from 200 to
+  `404 unknown_network` for everyone except their owner-token holder. That's a status change for an
+  existing condition, which the rule above forbids.
+- It's allowed once, because the date is announced in advance:
+  - in the changelog and the `/privacy` notice when login goes live;
+  - in a banner on each legacy network;
+  - by `Deprecation` and `Sunset` headers on every response for a legacy network during the grace
+    period.
+- No other exception is allowed without `/api/v2`.
+
 **A breaking change means `/api/v2`**, served alongside v1 for the same 6 months.
 
 **CI enforces it:** an OpenAPI diff (`oasdiff`) runs between the checked-in document on the base
@@ -356,35 +369,31 @@ Colab notebooks and "`pip install unbbayes` and try it" working with no account.
 **anonymous callers may read and run the gallery; everything that stores or changes data needs a
 signed-in caller.** This section and the login ADR (#1350 §4) state the same policy.
 
-**Who can call what**
+**The policy, in one table** (the Web reviewer's proposal; Rommel can adjust the rows)
 
-| Caller (the login ADR's `Caller`) | How it is identified | What it may do over REST |
+| Caller | May do | Limits |
 |---|---|---|
-| **Anonymous** (no cookie, no token: scripts, curl, notebooks) | the client address | **read-only gallery:** `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, and read-only actions and `query` on a gallery model, with evidence passed in the request and **nothing saved**. Nothing else |
-| **Guest** (the web studio's server-set guest cookie) | the guest principal plus the address | what the studio needs for guest networks, within the login ADR's guest limits (3 networks, 50 nodes, 7 days). **Not a scripting path:** the cookie is `HttpOnly`, and no tokens are issued to guests |
-| **Signed-in user** (session cookie) | the user | everything their roles allow, with the signed-in limits |
-| **Personal token** (`Bearer ubb_pat_…`) | the user, narrowed by the token's scopes | as the user, within the scopes in §7; the same limits as the user, counted together |
+| **`auth.mode=off`** (self-hosted, jar, Docker) | **everything in v1, with no credentials, as today.** `Bearer` headers are ignored | #1263's limits only |
+| **Anonymous, `auth.mode=on`** (no cookie, no token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with evidence in the request and nothing saved), `/api/info`, `/api/v1/actions` | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
+| **Anonymous, `auth.mode=on`: not allowed** | creating or importing a network, MCP, and editing or deleting a guest or private network | **`401 login_required`** (no `WWW-Authenticate`), naming what a token unlocks. A guest or private network the caller can't read answers **`404 unknown_network`** instead, so ids aren't confirmed. **Legacy networks** follow the login ADR's `Authorizer` during the grace period: readable and editable by id, as today, until §4's announced end date |
+| **Guest** (the web studio's server-set cookie; browser only) | what the studio needs for the guest's own networks | the login ADR's guest limits (#1350 §4) |
+| **Token `read`**, or a signed-in session | the anonymous calls, plus the caller's own and shared networks, and `?scope=mine|shared` | a per-user read bucket |
+| **Token `write`**, or a signed-in session | create, import, actions, batch, rename, delete/restore of owned networks | per-user limits from #1350 §4: 200 networks, 500 nodes, 10⁷-cell compile cap, today's creation and edit rates |
 
-- A request without credentials to any other endpoint gets **`401 unauthenticated`** (with
-  `WWW-Authenticate: Bearer`), and its message says how to get a token.
-- **Per-principal limits** use the login ADR's `LimitsPolicy(Caller)`, the same seam REST, the
-  WebSocket and MCP share. Proposed starting values for the public instance (settings, tunable):
-
-| | Anonymous (per address) | Guest | User or token (per user) |
-|---|---|---|---|
-| Gallery reads and actions | **60 per minute**, served mostly from the §5 memo and caches | 60 per minute | 300 per minute |
-| `query` on a gallery model | **30 per minute**, the gallery model's own size only | 30 per minute | 120 per minute |
-| Create, import, edit | — (401) | the guest limits | today's limits (10 creates per minute, 20 edits per second, burst 50) |
-| Network size, compile cap | — | 50 nodes, 10⁶ cells | 500 nodes, 10⁷ cells |
-
-  Anonymous queries on a gallery model are cheap to bound: the models are fixed and small, and §5's
-  memo answers repeated queries without compiling.
+- **Anonymous REST can't create or edit.** A script has no cookie jar, so it can't hold a guest
+  principal. Guests, with their cookie, exist only in the browser.
+- **Per-address read limits are soft**, for the same reason as guest limits (NAT, rotation). Cache and
+  memo hits cost nothing, so the bucket mostly protects the executor from cache-busting `args`.
+- **REST v1 has no limits of its own.** It reads every value from the login ADR's
+  `LimitsPolicy(Caller)`, the seam REST, the WebSocket and MCP share.
+- A token's calls count against its user's limits, together with the user's browser sessions.
 
 **Errors, consistent with the login ADR**
-- **`401 unauthenticated`:** no credentials, or invalid ones, for an endpoint that needs them. It
-  carries `WWW-Authenticate: Bearer`.
+- **`401 unauthenticated`:** invalid, expired or revoked credentials. It carries
+  `WWW-Authenticate: Bearer`.
 - **`401 login_required`:** a guest has hit a limit that signing in lifts (count, size, import size,
-  sharing). No `WWW-Authenticate` header.
+  sharing), or an anonymous caller asked for something only a signed-in caller or token may do. No
+  `WWW-Authenticate` header.
 - **`403 forbidden_role`:** signed in, or using a token, but without the role on that network, or the
   token lacks the scope (`insufficient_scope` in the message).
 - **`404 unknown_network`:** the caller can't read the network, so ids aren't confirmed.
