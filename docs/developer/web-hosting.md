@@ -1,73 +1,112 @@
-# Hosting the public web copy
+# Hosting the public web copy on Google Cloud Run and Neon
 
-This page is the runbook for putting a **release** on <https://web.unbbayes.org> (Cloud Run, with the
-networks in Neon). **Only releases are deployed.** A fix that can't wait, for example a security fix,
-gets a new release (or release candidate) first, built by `web-release.yml` (see [web-release.md](web-release.md)),
-and that release is what is deployed.
+The public copy, <https://web.unbbayes.org>, runs as one container on **Google Cloud Run**, with its networks in
+a free **Neon** PostgreSQL database. At light traffic this costs nothing. There is no sign-in yet, so read
+[the safety limits](web-limits.md) first: they are what keeps a public server from being filled up or overloaded.
+Nothing in this repository holds a password; the database password lives in Google Secret Manager.
 
-The one-time setup of the Google Cloud project, Neon and the secret, and `deploy/cloudrun/deploy.sh`, arrive
-with pull request #1270, which merges this page with its own (one page: setup, then this deploy). Until then,
-the steps below are the per-release part.
+**Only releases are deployed.** A fix that can't wait, for example a security fix, gets a new release (or release
+candidate) first, built by `web-release.yml` (see [web-release.md](web-release.md)), and that release is what is
+deployed. `deploy/cloudrun/deploy.sh` enforces it: it refuses to run unless HEAD is exactly a `web-v*` tag whose
+GitHub release is published, and it has no override.
 
-Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't
-run them. Nothing below prints or changes the database password: it stays in Secret Manager as
-`unbbayes-db-password`.
+Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't run them.
 
-## What the running service has
+## What you need to do once (about 30 minutes)
 
-Project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
-`us-east4-docker.pkg.dev/unbbayes/unbbayes/unbbayes-web`. The running revision has these settings, and a
-release deploy keeps all of them (`gcloud run deploy` keeps what you don't change):
+1. **Neon.** Create an account at neon.tech, a project, and pick the region nearest to your Cloud Run region (the
+   script's default region, `us-east4`, is next to AWS `us-east-1`). Copy the connection details: host, database,
+   user and password. The JDBC URL is `jdbc:postgresql://HOST/DATABASE?sslmode=require` (Neon requires TLS).
+2. **Google Cloud project.** Create a project and link a billing account. Then create a **budget alert of $1**
+   (Billing → Budgets & alerts), so a surprise reaches you by email.
+3. **Enable the services** (replace `PROJECT`):
 
-| Setting | Value |
-|---|---|
-| `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` |
-| `UNBBAYES_WEB_ALLOW_REMOTE`, `UNBBAYES_WEB_TRUST_PROXY` | `true`, `true` |
-| `UNBBAYES_WEB_ALLOW_DELETE` | `false` |
-| `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` |
-| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` (**new in 1.0.0-rc2**, #1332: without it the list shows every network) |
-| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` (**new in 1.0.0 final**, #1398: counts visits on this copy only, never a network's id; see [Visit counting](../../web/README.md#visit-counting-off-by-default). Leave it out to turn counting off) |
-| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | unchanged from the current revision |
-| `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, version `latest` (unchanged) |
-| instances, timeout, affinity | max instances 1 (**required for correctness**: never raise it), timeout 3600 s, session affinity on (unchanged) |
+    ```bash
+    gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+        secretmanager.googleapis.com cloudbuild.googleapis.com --project PROJECT
+    gcloud artifacts repositories create unbbayes --repository-format=docker \
+        --location=us-east4 --project PROJECT
+    ```
+
+4. **Store the database password** in Secret Manager. Type it at the prompt so it never enters your shell
+   history or a file:
+
+    ```bash
+    read -rs DB_PASSWORD && printf %s "$DB_PASSWORD" | gcloud secrets create unbbayes-db-password \
+        --data-file=- --project PROJECT
+    ```
+
+    Then let Cloud Run read it:
+
+    ```bash
+    gcloud secrets add-iam-policy-binding unbbayes-db-password --project PROJECT \
+        --member="serviceAccount:$(gcloud projects describe PROJECT --format='value(projectNumber)')-compute@developer.gserviceaccount.com" \
+        --role=roles/secretmanager.secretAccessor
+    ```
+
+5. **Sign in the GitHub CLI** (`gh auth login`): the deploy script asks GitHub whether the tag's release is published.
+
+The public copy already exists (project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
+`us-east4-docker.pkg.dev/unbbayes/unbbayes/unbbayes-web`), so for a release you skip to the next section.
+
+## How it is configured
+
+`deploy/cloudrun/service.yaml` is the source of truth. A release deploy keeps all of it.
+
+| Setting | Value | Why |
+|---|---|---|
+| `--max-instances` (`maxScale`) | 1 | one server, so two instances never edit the same network apart (**required for correctness**: never raise it) |
+| `minScale` | 0 | scales to zero when idle, which keeps it in the free tier; the first visit after a pause takes a few seconds |
+| request timeout | 3600 s | WebSockets last up to 60 minutes; the editor reconnects |
+| memory / CPU | 1 GiB / 1 | the compile-cost cap (`compile-cells`) is sized for this |
+| session affinity | on | a returning client reaches the same instance |
+| `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` | networks in Neon; listen inside the container |
+| `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
+| `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
+| `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
+| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows only example copies nobody edited (#1332, from Web 1.0.0-rc2) |
+| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc2; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off |
+| `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
+| `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
+| `PORT` | set by Cloud Run | the server listens on it (default 8080) |
+| probes | `/actuator/health/readiness`, `/liveness` | startup and liveness checks |
+
+Flyway creates the tables on the first start. Networks live in Neon, so they survive scale-to-zero.
 
 ## Deploy a release
 
-Replace `web-v1.0.0-rc2` with the release's tag.
+Replace `web-v1.0.0-rc2` with the release's tag. The release must be published first (the tag is pushed, the
+workflow made the draft, Rommel published it).
 
-1. **Look first.** Check the running revision has every row above, in particular
-   `UNBBAYES_WEB_ALLOW_DELETE=false`, `UNBBAYES_WEB_ALLOW_REMOTE=true` and `UNBBAYES_WEB_TRUST_PROXY=true`.
-   Don't paste the output anywhere: it holds the database URL.
+1. **Look first.** Check the running revision has every setting of the table above, in particular
+   `UNBBAYES_WEB_ALLOW_DELETE=false`, `UNBBAYES_WEB_ALLOW_REMOTE=true`, `UNBBAYES_WEB_TRUST_PROXY=true`. Don't paste
+   the output anywhere: it holds the database URL.
 
     ```bash
     gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format export
     ```
 
-2. **Build the image from the tag with Cloud Build** (Docker isn't needed locally). The image in
-   `ghcr.io/unbbayes/unbbayes-web:<version>`, which the release workflow pushes, is for people running it
-   themselves; Cloud Run uses its own Artifact Registry, so it is built again from the same tag with the same
-   `web/Dockerfile`. From a clean checkout of the repository:
+2. **Deploy from the tag.** From a **clean checkout** of the repository (the script refuses if `git status` shows
+   modified or untracked files, because Cloud Build uploads the working tree), with the Neon URL and user (the same as the
+   running revision's; `describe` above shows them):
 
     ```bash
     git fetch --tags && git checkout web-v1.0.0-rc2
-    IMAGE=us-east4-docker.pkg.dev/unbbayes/unbbayes/unbbayes-web:$(git rev-parse --short HEAD)
-    printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' \
-      "$IMAGE" "$IMAGE" > /tmp/web-cloudbuild.yaml
-    gcloud builds submit --project unbbayes --region us-east4 --config /tmp/web-cloudbuild.yaml .
+    PROJECT=unbbayes DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' \
+    DATABASE_USER=USER deploy/cloudrun/deploy.sh
     ```
 
-3. **Deploy a new revision** that changes the image and the one variable this release adds. Nothing else is
-   named, so nothing else changes:
+    The script checks the tag and the release and prints `deploying release <tag>`; builds the image from
+    `web/Dockerfile` with Cloud Build (tagged with the short commit SHA, in Artifact Registry; the
+    `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves, and
+    Cloud Run can't pull it); applies `service.yaml`; and prints the URL. Nothing is deployed if a check fails.
 
-    ```bash
-    gcloud run deploy unbbayes-web --project unbbayes --region us-east4 --image "$IMAGE" \
-      --update-env-vars UNBBAYES_WEB_LIST_NETWORKS=gallery
-    ```
+    **First deploy with this script:** the tag check was tested only for its refusals (no tag, no release). Its
+    success path runs for the first time with the first release deployed this way, **web-v1.0.0-rc2**. Watch the
+    output, and if it fails before `gcloud builds submit`, nothing changed on the service.
 
-   If step 1 found a setting missing, add it to `--update-env-vars` (comma-separated), and say so on the
-   release issue.
-
-4. **Verify** against <https://web.unbbayes.org>:
+3. **Verify** against <https://web.unbbayes.org>:
 
     ```bash
     SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh https://web.unbbayes.org   # health, import Asia, a posterior
@@ -79,7 +118,7 @@ Replace `web-v1.0.0-rc2` with the release's tag.
     - a network opened by its link (`/?network=<id>`) still opens, including one made before the deploy;
     - the revision still has every row of the table above (run step 1 again).
 
-5. **Record it** on the release's tracking issue: the revision name, the image tag and the results.
+4. **Record it** on the release's tracking issue: the revision name, the image tag and the results.
 
 ## Roll back
 
@@ -90,8 +129,25 @@ Send traffic back to the previous revision (its name is in `gcloud run revisions
 gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --to-revisions <previous>=100
 ```
 
-Networks live in Neon, so a rollback loses nothing. An older revision lists every network again: roll back only
-if the new revision is broken.
+Networks live in Neon, so a rollback loses nothing. An older revision lists every network again: roll back only if
+the new revision is broken.
+
+## Cost
+
+- **Cloud Run:** a monthly free tier of requests, CPU and memory; at light traffic with scale to zero it stays
+  inside it. It starts costing money with sustained traffic, open WebSockets for hours, or raising `minScale`
+  above 0.
+- **Neon free plan:** 0.5 GB of storage; the storage cap (`unbbayes.web.limits.storage-bytes`, 1 GiB by default) is
+  larger than that, so `service.yaml` lowers it to 400 MB with `UNBBAYES_WEB_LIMITS_STORAGE_BYTES`. Beyond the plan,
+  Neon stops accepting writes or asks you to upgrade.
+- **Artifact Registry / Cloud Build:** small free allowances; delete old images now and then.
+
+Verify these numbers on Google's and Neon's pricing pages before relying on them: they change.
+
+## After the first deploy
+
+Measure the cold start (a request after 15 minutes idle) and check a network is still there after the service
+scaled to zero. Write both in issue #1266.
 
 ## Operators of other public servers
 
