@@ -37,7 +37,7 @@ Where a team would otherwise wait on another team, the order fills the gap with 
 
 Login comes first (Web 1.2): signed-in users get the full feature set, and guests can still work, with limits. Then the gallery and copy links (Web 1.3), the Python package, and the launch post. The launch (about Apr 7) waits until login, the gallery, an MCP registry listing, a working notebook and two weeks of analytics are all live.
 
-REST v1 ships inside Web 1.2, after sign-in: personal tokens (read, write, mcp) and per-user network lists need accounts. Without login, the API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.2 (the Python team starts earlier on python-groundwork: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
+REST v1 comes in two steps (option A, Rommel, 2026-12-12). Web 1.1 serves it with auth.mode=off: no keys, for a local or CI server. Web 1.2 adds sign-in, personal API keys (read, write, mcp) and per-user network lists, and without login the hosted API is read-only on the gallery. So the Python client (0.1.0) waits for Web 1.1 (the Python team did python-groundwork first: the parity corpus and packaging), and the notebooks (0.2.0), which run anonymously on gallery models, wait for Web 1.3.
 
 Each project has its own team (Rommel, 2026-12-12): Web, MCP, Python, Core, Assistant, Learning, Plug-ins, Docs & community, and Research. Assistant alpha 2, learning-1.14.14 and plugins-p1 still ship inside the Desktop next build, which the Core team cuts, but their own teams do the work. So Core's dates no longer carry assistant, learning or plug-in work.
 
@@ -62,7 +62,7 @@ gantt
     mcp-1.1.0 evidence levels            :m11, 2026-12-28, 2027-01-25
     section Python
     python-groundwork (corpus, packaging) :pg, 2026-12-12, 2026-12-14
-    python-0.1.0 REST client             :p01, 2027-02-15, 2027-03-07
+    python-0.1.0 REST client             :p01, 2027-01-12, 2027-02-07
     python-0.2.0 wheels and notebooks    :p02, 2027-03-15, 2027-04-04
     section Docs and community
     community-2027.01                    :c1, 2026-12-11, 2027-01-15
@@ -101,6 +101,7 @@ An arrow from A to B means B cannot become active until A is released. The arrow
 flowchart LR
     subgraph web["Web editor"]
         web_1_0_0["web-1.0.0"]
+        web_1_1_0["web-1.1.0"]
         web_1_2_0["web-1.2.0"]
         web_1_3_0["web-1.3.0"]
         web_1_4_0["web-1.4.0"]
@@ -162,8 +163,8 @@ flowchart LR
     python_groundwork --> research_r3
     web_1_0_0 --> docs_2026_12
     web_1_0_0 --> research_r2
+    web_1_1_0 --> python_0_1_0
     web_1_2_0 --> launch_2027
-    web_1_2_0 --> python_0_1_0
     web_1_2_0 --> web_2_0_0
     web_1_3_0 --> docs_gallery_1
     web_1_3_0 --> docs_teach_1
@@ -187,7 +188,7 @@ flowchart LR
 | `launch-2027` | `web-1.3.0` | launch gate: gallery and read cache live |
 | `mcp-1.2.0` | `learning-1.19.16` | the learning tools wrap load_data, learn_network and fit_cpts |
 | `mcp-1.3.0` | `core-new-queries` | do_query and MPE tools wrap the core query actions |
-| `python-0.1.0` | `web-1.2.0` | the client speaks REST v1 with personal tokens and per-user lists, which ship with login in web-1.2.0 |
+| `python-0.1.0` | `web-1.1.0` | the client speaks REST v1, which web-1.1.0 serves with auth.mode=off (no keys); keys and login stay in web-1.2.0 |
 | `python-0.2.0` | `mcp-1.0.0` | the wheels bundle the jlink runtime published with MCP 1.0.0 |
 | `python-0.2.0` | `web-1.3.0` | notebooks run anonymously on gallery models, read-only without login |
 | `research-r1` | `mcp-1.0.0` | the study cites a stable, released tool contract |
