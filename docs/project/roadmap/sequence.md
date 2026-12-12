@@ -11,6 +11,8 @@
 - **Each project has one team,** and only that team works on its releases.
 - **Hosted services deploy only from releases** (Rommel, 2026-12-12). Nothing goes to web.unbbayes.org or the hosted MCP server from a branch or an unreleased build. An urgent or security fix gets a new release of its own: a patch release, or a release candidate before 1.0 (web-v1.0.0-rc2, #1389). It goes inside the team's active release and doesn't change the order below.
 - **The docs site deploys only from published releases too** (Rommel, 2026-12-12: "Docs only on release"). unbbayes.org/unbbayes/ is built from a release tag, not from every push to main. The news site (unbbayes.org) is unchanged.
+- **Final releases depend only on published versions** (Rommel, 2026-12-12: "Yes, lets use that rule and lets push to Maven the releases"). A final release never builds against a SNAPSHOT. A release candidate may, if its notes say so. A build check (Maven Enforcer) enforces this. Design: the versioning ADR amendment by the Uber TL.
+- **Releases are published to Maven Central** (same decision). Each final release's artifacts go to Maven Central, so the next release can depend on them. Rommel sets up the namespace and signing keys; a workflow publishes on his release.
 
 ## Order per team
 
