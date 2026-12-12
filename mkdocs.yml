@@ -145,6 +145,7 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades: pt/novidades.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
+          - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
@@ -263,6 +264,7 @@ nav:
       - What's new: project/whats-new.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
+      - "Security note: web network list": project/security-web-network-list.md
       - Site analytics: project/site-analytics.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
