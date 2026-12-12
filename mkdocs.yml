@@ -265,3 +265,4 @@ nav:
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
+      - Mentored projects: project/mentored-projects.md
