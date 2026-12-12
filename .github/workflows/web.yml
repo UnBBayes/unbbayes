@@ -17,6 +17,8 @@ on:
       - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
+      - 'tools/release/web/test-install-pinned.sh'
+      - 'tools/release/web/install-pinned.sh'
   pull_request:
     paths:
       - 'web/**'
@@ -25,6 +27,8 @@ on:
       - 'mcp/**'
       - 'pom.xml'
       - '.github/workflows/web.yml'
+      - 'tools/release/web/test-install-pinned.sh'
+      - 'tools/release/web/install-pinned.sh'
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -48,13 +52,14 @@ jobs:
           java-version: '21'
           scope: server
 
-      # web/server depends on the core by its Maven coordinates (D12), so install it first
-      - name: Install the core
-        run: mvn -B -q -DskipTests install
+      # The core and the MCP module web/server names: built from this checkout while they are -SNAPSHOTs
+      # (main), from their release tags once a release branch pins released versions (versioning.md
+      # section 8; those releases are on GitHub, not on Maven Central).
+      - name: Check the install script's choice (checkout or tag)
+        run: tools/release/web/test-install-pinned.sh
 
-      # the server also depends on the MCP module's artifact (#851), which needs the core installed
-      - name: Install the MCP module
-        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+      - name: Install the core and the MCP module
+        run: tools/release/web/install-pinned.sh
 
       - name: Test the server
         run: mvn -B test -f web/server/pom.xml
@@ -121,12 +126,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/client/package-lock.json
 
-      - name: Install the core
-        run: mvn -B -q -DskipTests install
-
-      # the server also depends on the MCP module's artifact (#851), which needs the core installed
-      - name: Install the MCP module
-        run: mvn -B -q -DskipTests install -f mcp/pom.xml
+      # The core and the MCP module web/server names: built from this checkout while they are -SNAPSHOTs
+      # (main), from their release tags once a release branch pins released versions (versioning.md
+      # section 8; those releases are on GitHub, not on Maven Central).
+      - name: Install the core and the MCP module
+        run: tools/release/web/install-pinned.sh
 
       # -Pclient builds the editor into the jar, as people get it
       - name: Build the service with the editor
