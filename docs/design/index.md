@@ -7,6 +7,9 @@ any large piece of work, so contributors can challenge the design before code ex
 |---|---|---|---|
 | [Modernization strategy](strategy.md) | How the desktop app, action layer, MCP server, assistant and web platform fit together | Draft | #444, #525 |
 | [Web platform](web-platform.md) | A collaborative, AI-native web version of UnBBayes | In review | #525 |
+| [Versioning](versioning.md) | Semver per project, breaking-change triggers, deprecation, core 4.x to 5.0 (ADR) | In review | #1372 |
+| [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | In review | #1315 |
+| [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |

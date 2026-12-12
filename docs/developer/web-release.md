@@ -26,7 +26,8 @@ There is no login yet (design D10). Both ways of running it must listen on local
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.
 
-The public copy (<https://web.unbbayes.org>) is the exception: a separate Cloud Run deployment (#1266) that
+The public copy (<https://web.unbbayes.org>) is the exception, and only releases are deployed to it (see
+[web-hosting.md](web-hosting.md)): a separate Cloud Run deployment (#1266) that
 runs with `allow-remote`, deleting turned off and the per-client limits.
 
 ## Version numbers
@@ -47,6 +48,11 @@ runs with `allow-remote`, deleting turned off and the per-client limits.
 an issue number and a one-line summary that a user can understand. Rows are added by the PR that
 closes the issue. The release commit puts the version and date on the section headed "Unreleased".
 Changes that only touch tests, CI or docs are not listed.
+
+Each release or release candidate has its own section, headed by its version (`## 1.0.0-rc2`), and a
+later release never overwrites an earlier one. `web-release.yml` takes a release's notes from the section
+with its version, else from "Unreleased". A security fix also gets a security note under `docs/project/`,
+in English and Portuguese, like the XMLBIF one (#1194), and a test that keeps it honest.
 
 ## The workflow
 

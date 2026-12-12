@@ -26,16 +26,17 @@
 			<artifactId>unbbayes</artifactId>
 			<version>4.48.85-SNAPSHOT</version>
 		</dependency>
+		<!-- Derby 10.14.2.0: the last line that runs on Java 8, which the core still targets.
+		     It fixes CVE-2015-1832 and CVE-2018-1313 of 10.1. CVE-2022-46337 (LDAP authentication,
+		     which PRM.ru does not use) is fixed only in 10.16+, which need Java 17; move up with the
+		     core's Java 21 release (#322). -->
 		<dependency>
 			<groupId>org.apache.derby</groupId>
 			<artifactId>derby</artifactId>
-			<version>10.1.1.0</version>
+			<version>10.14.2.0</version>
 		</dependency>
-		<dependency>
-			<groupId>log4j</groupId>
-			<artifactId>log4j</artifactId>
-			<version>1.2.14</version>
-		</dependency>
+		<!-- No log4j dependency of its own: log4j 1.2.17 comes from the core, which declares it for
+		     every plug-in. Moving the core and the plug-ins off log4j 1.x is its own issue (#322). -->
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
@@ -64,10 +65,12 @@
  			<systemPath>${basedir}/lib/jgraphx/jgraphx.jar</systemPath> 
 		</dependency>
 		
+		<!-- MySQL Connector/J: the current release (Java 8 bytecode), instead of 5.1.21 of 2012
+		     and its known CVEs. It talks to MySQL 8.0 and later (#322). -->
 		<dependency>
-			<groupId>mysql</groupId>
-			<artifactId>mysql-connector-java</artifactId>
-			<version>5.1.21</version>
+			<groupId>com.mysql</groupId>
+			<artifactId>mysql-connector-j</artifactId>
+			<version>26.10.0</version>
 		</dependency>
 	</dependencies>
 	<build>

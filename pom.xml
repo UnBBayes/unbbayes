@@ -282,6 +282,11 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.2.5</version>
 				<configuration>
+					<systemPropertyVariables>
+						<!-- the shared parity corpus (#1321): language-neutral, read in place, not a test resource -->
+						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
+						<parity.root>${project.basedir}</parity.root>
+					</systemPropertyVariables>
 					<properties>
 						<property>
 							<!-- prints "[global-state-leak] ..." for global state a test class leaves behind -->

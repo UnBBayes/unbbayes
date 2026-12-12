@@ -31,6 +31,14 @@ cleared, the network can't be deleted any more. Only the operator can then delet
 A restore that comes after the purge has listed a network keeps it: the purge checks that the
 network is still deleted in the same step that removes it (#1286).
 
+**Listing.** With no sign-in a network is as private as its id, and the list (`GET /api/networks`, the
+start page's "Networks on this server", MCP's `resources/list`) shows ids. `unbbayes.web.list-networks`
+chooses what it shows: `all` (the default, for your own computer or a private network), `gallery`
+(only example copies nobody has edited yet) or `none`; a value it doesn't know lists none. A public
+instance sets `gallery`: every other network is still reachable by its id, so anyone with a link can
+open it, but no one can find it. The start page then lists the networks this browser opened, from
+its local storage (#1332).
+
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
 `unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the
 proxy appends the address it saw, while everything to its left is text the client sent and could

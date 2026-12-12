@@ -9,12 +9,12 @@
 # does not list). Plug-ins with nothing counted since the import keep that base.
 # Changes that only touch tests, the build or the docs are not counted.
 
-# core: 4.22.18 + features 23-38 + bugs 19-64
-unbbayes                                                  4.38.64
+# core: 4.22.18 + features 23-48 + bugs 19-85
+unbbayes                                                  4.48.85
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import
-unbbayes.learning                                         1.4.10  # 1.3.2 + 1 feature, 8 bugs
+unbbayes.learning                                         1.14.10 # 1.3.2 + 13 features, 8 bugs
 unbbayes.learning.incrementalLearning                     1.2.5   # 1.2.0 + 5 bugs
 unbbayes.datamining                                       1.2.8   # 1.1.3 + 1 feature, 5 bugs
 unbbayes.metaphor                                         1.2.2   # 1.1.0 + 1 feature, 2 bugs
@@ -31,11 +31,11 @@ unbbayes.prs.sbn.cli                                      0.1.3   # inherits it;
 unbbayes.prs.mln                                          1.0.6   # 1.0.0 + 6 bugs
 unbbayes.prs.msbn                                         1.1.4   # 1.1.2 + 2 bugs
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.4   # 0.0.1 + 1 feature, 3 bugs
-unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.2   # 2.0.0 + 2 bugs
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.3   # 2.0.0 + 3 bugs
 unbbayes.simulation.montecarlo.sampling                   1.1.2   # 1.1.1 + 1 bug
 unbbayes.prs.bn.incrementalJT                             1.0.4   # 1.0.3 + 1 bug
 unbbayes.simulation.sampling.GibbsSampling                1.3.3   # 1.1.0 + 2 features, 3 bugs
-unbbayes.prs.bn.inference.extension.NoisyMax              0.1.3   # 0.1.2 + 1 bug
+unbbayes.prs.bn.inference.extension.NoisyMax              0.1.4   # 0.1.2 + 2 bugs
 unbbayes.prs.mebn.ssbn.noisymax                           0.0.3   # 0.0.2 + 1 bug
 unbbayes.prs.oobn                                         1.3.5   # 1.3.3 + 2 bugs
 unbbayes.prs.medg                                         0.0.5   # 0.0.1 + 4 bugs

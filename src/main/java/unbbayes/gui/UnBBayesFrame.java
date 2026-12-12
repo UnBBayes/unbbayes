@@ -2314,6 +2314,27 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * Builds the File &gt; Open filter of a module.
+	 * <p>
+	 * A module whose I/O claims no file type (a wizard started from a menu, such as the Learning
+	 * plug-in's Virtual Evidence Learning, issue #565) gets no filter: an empty one would show as a
+	 * blank entry in the chooser's file-type list.
+	 *
+	 * @param mod : the module; may be null.
+	 * @return the filter for the module's loadable file types, or null when it has none.
+	 */
+	static SimpleFileFilter fileFilterFor(UnBBayesModule mod) {
+		if (mod == null) {
+			return null;
+		}
+		String[] extensions = mod.getSupportedFileExtensions(true);
+		if (extensions == null || extensions.length == 0) {
+			return null;
+		}
+		return new SimpleFileFilter(extensions, mod.getSupportedFilesDescription(true));
+	}
+
+	/**
 	 * Obtains all file extensions (with no dots) that a list of plugins can
 	 * handle.
 	 * 
@@ -2405,9 +2426,10 @@ public class UnBBayesFrame extends JFrame {
 					continue;
 				}
 
-				chooser.addChoosableFileFilter(new SimpleFileFilter(mod
-						.getSupportedFileExtensions(true), mod
-						.getSupportedFilesDescription(true)));
+				SimpleFileFilter filter = fileFilterFor(mod);
+				if (filter != null) {
+					chooser.addChoosableFileFilter(filter);
+				}
 
 				mod.dispose();
 			}

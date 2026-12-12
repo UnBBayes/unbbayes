@@ -8,6 +8,28 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
+Nothing yet.
+
+## 1.0.0-rc2 (unreleased until it is published)
+
+A security release candidate. The public server listed every network (#1332); a server now lists only
+its gallery on request. Operators of public servers: read the
+[security note](https://unbbayes.org/unbbayes/project/security-web-network-list/).
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1332 | **Security.** The public server listed every network, so anyone could find and open anyone's model. A server can now list only the gallery (example copies nobody edited) or nothing: set `unbbayes.web.list-networks` (`UNBBAYES_WEB_LIST_NETWORKS`) to `gallery` on a hosted server. Your own computer keeps the full list (`all`). The start page lists the networks your browser opened. A network still opens by its link. |
+
+## 1.0.0-rc1 (2026-12-11)
+
 ### Features
 
 | Issue | Summary |

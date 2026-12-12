@@ -1,0 +1,102 @@
+# How to cite UnBBayes (issue #1310). GitHub's "Cite this repository" button reads this file.
+# Citation rule (Rommel, 2026-12-12): cite the 2011 chapter for UnBBayes itself, and the 2010
+# chapter for MEBN and PR-OWL work. Some plug-ins have their own papers; see the plug-in's page.
+# Validated in CI by .github/workflows/citation.yml (cffconvert --validate).
+cff-version: 1.2.0
+message: >-
+  If you use UnBBayes, please cite the 2011 chapter below. For MEBN and PR-OWL work, also cite
+  the 2010 chapter listed under references. Some plug-ins have their own papers; see the
+  plug-in's page.
+type: software
+title: UnBBayes
+abstract: >-
+  A plug-in based open-source framework, written in Java, for modelling, learning and reasoning
+  with probabilistic networks: Bayesian networks, influence diagrams, MEBN/PR-OWL and more.
+# Software authors: the 2011 chapter's authors, in its order (confirmed by Rommel, 2026-12-12, #1310).
+authors:
+  - family-names: Matsumoto
+    given-names: Shou
+  - family-names: Carvalho
+    given-names: Rommel N.
+  - family-names: Ladeira
+    given-names: Marcelo
+  - family-names: Costa
+    given-names: Paulo C. G.
+  - family-names: Santos
+    given-names: Laecio L.
+  - family-names: Silva
+    given-names: Danilo
+  - family-names: Onishi
+    given-names: Michael
+  - family-names: Machado
+    given-names: Emerson
+repository-code: https://github.com/UnBBayes/unbbayes
+url: https://unbbayes.org
+license: LGPL-3.0-or-later
+keywords:
+  - Bayesian networks
+  - influence diagrams
+  - probabilistic reasoning
+  - MEBN
+  - PR-OWL
+  - Java
+preferred-citation:
+  # A chapter in an edited book. No DOI or ISBN was verified from a publisher record, so none is
+  # given. Ke Cai edited the book; he is not an author (Rommel, 2026-12-12).
+  type: book
+  title: "UnBBayes: a Java Framework for Probabilistic Models in AI"
+  # Same eight authors, same order, as the software authors above.
+  authors:
+    - family-names: Matsumoto
+      given-names: Shou
+    - family-names: Carvalho
+      given-names: Rommel N.
+    - family-names: Ladeira
+      given-names: Marcelo
+    - family-names: Costa
+      given-names: Paulo C. G.
+    - family-names: Santos
+      given-names: Laecio L.
+    - family-names: Silva
+      given-names: Danilo
+    - family-names: Onishi
+      given-names: Michael
+    - family-names: Machado
+      given-names: Emerson
+  collection-title: Java in Academia and Research
+  collection-type: book
+  editors:
+    - family-names: Cai
+      given-names: Ke
+  publisher:
+    name: iConcept Press
+  year: 2011
+references:
+  # For MEBN and PR-OWL work. DOI and ISBN checked in Crossref.
+  - type: book
+    title: "UnBBayes: Modeling Uncertainty for Plausible Reasoning in the Semantic Web"
+    authors:
+      - family-names: Carvalho
+        given-names: Rommel N.
+      - family-names: Laskey
+        given-names: Kathryn B.
+      - family-names: Costa
+        given-names: Paulo C. G.
+      - family-names: Ladeira
+        given-names: Marcelo
+      - family-names: Santos
+        given-names: Laecio L.
+      - family-names: Matsumoto
+        given-names: Shou
+    collection-title: Semantic Web
+    collection-type: book
+    editors:
+      - family-names: Wu
+        given-names: Gang
+    publisher:
+      name: InTech
+    year: 2010
+    start: 1
+    end: 28
+    doi: 10.5772/7315
+    isbn: 978-953-7619-54-1

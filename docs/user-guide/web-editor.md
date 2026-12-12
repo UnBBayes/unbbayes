@@ -7,7 +7,8 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 !!! tip "Try it online"
     A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
-    link can open and edit it, so don't put anything private there, and deleting is turned off.
+    link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
+    networks shows only the gallery, plus the networks your browser opened (#1332).
 
 ## Start it
 
@@ -183,7 +184,11 @@ Nodes that a result is about are ringed on the canvas.
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
   can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
-  10 new networks a minute.
+  10 new networks a minute. Its network list shows only example copies nobody edited
+  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc2), so no one can find your networks by listing,
+  but a link still opens its network. The start page also lists the networks your browser opened. If you run
+  a server that others can reach, set it too: see the
+  [security note](../project/security-web-network-list.md).
 - **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
   them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
   setting; the list, the defaults and what happens past each one are in
