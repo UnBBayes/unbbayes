@@ -1,0 +1,95 @@
+{
+	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
+	"description": "A Netica .dne network with multi-state nodes and two hard findings.",
+	"evidence": {
+		"IFF": "Mode4",
+		"Speed": "High"
+	},
+	"expected": {
+		"beliefs": {
+			"ATR": {
+				"Airliner": 0.24546297,
+				"FencerASM": 0.08115456,
+				"FlankerAAM": 0.074051805,
+				"Friendly": 0.21777748,
+				"MRR": 0.12846975,
+				"OtherAirTrack": 0.09714459,
+				"Private": 0.045769393,
+				"UAV": 0.11016953
+			},
+			"Airlane": {
+				"Conform": 0.44892806,
+				"Unconform": 0.55107194
+			},
+			"Altitude": {
+				"Cruise": 0.4320099,
+				"High": 0.20863262,
+				"Low": 0.11737107,
+				"Med": 0.24198644
+			},
+			"AttackProfile": {
+				"Aggresive": 0.29740512,
+				"Passive": 0.70259494
+			},
+			"ESM": {
+				"FriendESM": 0.4657823,
+				"ThreatESM": 0.14225255,
+				"UnknownESM": 0.39196518
+			},
+			"Heading": {
+				"Gtr90DegreeHVA": 0.6,
+				"Less45DegreeHVA": 0.19999999,
+				"Less90DegreeHVA": 0.2
+			},
+			"Hostility": {
+				"AssumedFriend": 0.31495562,
+				"Friendly": 0.19308229,
+				"Hostile": 0.14443576,
+				"Neutral": 0.05059259,
+				"Suspect": 0.24938685,
+				"Unknown": 0.047546946
+			},
+			"IDPlatform": {
+				"Airliner": 0.323884,
+				"FencerASM": 0.030957008,
+				"FlankerAAM": 0.075133264,
+				"Friendly": 0.2508001,
+				"MRR": 0.104816005,
+				"OtherAirTrack": 0.0750506,
+				"Private": 0.017405994,
+				"UAV": 0.12195307
+			},
+			"IFF": {
+				"Emergency": 0,
+				"Garbled": 0,
+				"Incorrect": 0,
+				"Mode3": 0,
+				"Mode4": 1,
+				"None": 0
+			},
+			"Intelligence": {
+				"AttackExpected": 0.9000001,
+				"AttackUnexpected": 0.10000001
+			},
+			"OnDataLink": {
+				"False": 0.6624147,
+				"True": 0.33758542
+			},
+			"Speed": {
+				"Cruise": 0,
+				"High": 1,
+				"Low": 0,
+				"Super": 0
+			},
+			"Threat": {
+				"High": 0.3590562,
+				"Low": 0.6409439
+			}
+		},
+		"probabilityOfEvidence": 0.07858078
+	},
+	"format": 1,
+	"id": "threat-assessment-dne",
+	"network": "examples/bn/dne/Threat_Assessment.dne",
+	"source": "engine"
+}

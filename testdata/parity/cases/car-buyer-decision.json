@@ -1,0 +1,49 @@
+{
+	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
+	"description": "Influence diagram (car buyer): a decision fixed by evidence and an observed test result; checks beliefs and expected utilities.",
+	"evidence": {
+		"C5": "one defect",
+		"D1": "steering"
+	},
+	"expected": {
+		"beliefs": {
+			"C5": {
+				"no defect": 0,
+				"no result": 0,
+				"one defect": 1,
+				"two defect": 0
+			},
+			"C6": {
+				"no defect": 0,
+				"no result": 1,
+				"one defect": 0
+			},
+			"C7": {
+				"lemon": 0.59999996,
+				"peach": 0.4
+			}
+		},
+		"expectedUtilities": {
+			"D1": {
+				"fuel/elect": 0,
+				"no test": 0,
+				"steering": 22.999998,
+				"transmission": 0
+			},
+			"D2": {
+				"differential": -999.99994,
+				"no test": 22.999998
+			},
+			"D3": {
+				"buy": -44.999992,
+				"buy guaranteed": 22.999998,
+				"do not buy": -9
+			}
+		},
+		"probabilityOfEvidence": 0.20000003
+	},
+	"format": 1,
+	"id": "car-buyer-decision",
+	"network": "examples/bn/net/car_buyer.net",
+	"source": "engine"
+}
