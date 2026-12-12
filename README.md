@@ -1,5 +1,7 @@
 # UnBBayes
 
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE.txt)
+
 UnBBayes is a plug-in based open source framework, written in Java, for
 modelling, learning and reasoning with probabilistic networks. It has a GUI
 and an API for inference, sampling, machine learning and evaluation. It
@@ -13,7 +15,7 @@ University (GMU), and has been in development since 2001.
 
 - Source, issues and releases: <https://github.com/UnBBayes/unbbayes> (official home since December 2026)
 - Former project page (read-only archive, mailing lists): <https://sourceforge.net/projects/unbbayes/>
-- Paper / citation: [`paper.md`](paper.md)
+- How to cite: [Cite UnBBayes](#cite-unbbayes) and [`CITATION.cff`](CITATION.cff); paper: [`paper.md`](paper.md)
 - Release notes: [`RELEASE.txt`](RELEASE.txt)
 - Older notes (Maven/Eclipse set-up, release steps, logging): [`README.txt`](README.txt)
 
@@ -85,6 +87,32 @@ working directory.
 > `config.cfg`, and fixes to the launchers. They are not on `main` yet; see
 > the review guide in issue [#97](https://github.com/UnBBayes/unbbayes/issues/97).
 
+## Cite UnBBayes
+
+If you use UnBBayes in your work, please cite:
+
+> Matsumoto, S., Carvalho, R. N., Ladeira, M., Costa, P. C. G., Santos, L. L., Silva, D., Onishi, M., & Machado, E. (2011). UnBBayes: A Java framework for probabilistic models in AI. In K. Cai (Ed.), *Java in academia and research*. iConcept Press.
+
+```bibtex
+@incollection{matsumoto2011unbbayes,
+  author    = {Matsumoto, Shou and Carvalho, Rommel N. and Ladeira, Marcelo and Costa, Paulo C. G. and
+               Santos, Laecio L. and Silva, Danilo and Onishi, Michael and Machado, Emerson},
+  title     = {{UnBBayes}: a {Java} Framework for Probabilistic Models in {AI}},
+  booktitle = {Java in Academia and Research},
+  editor    = {Cai, Ke},
+  publisher = {iConcept Press},
+  year      = {2011}
+}
+```
+
+For MEBN and PR-OWL work, also cite the 2010 chapter (DOI [10.5772/7315](https://doi.org/10.5772/7315)); its BibTeX is in
+[`CITATION.cff`](CITATION.cff) and on the [MEBN page](https://unbbayes.org/unbbayes/modelling/#mebn-and-pr-owl) of the docs.
+Some plug-ins have their own papers; see the plug-in's page. GitHub's **Cite this repository** button (from [`CITATION.cff`](CITATION.cff)) gives the same citation.
+
 ## License
 
-GNU Lesser General Public License, version 3. See [`LICENSE.txt`](LICENSE.txt).
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE.txt)
+
+UnBBayes is free software under the [GNU LGPL v3](LICENSE.txt): you can use it as a library in proprietary applications. If you distribute a modified UnBBayes, you must share those changes under the same licence.
+
+The full text is the GNU Lesser General Public License, version 3, in [`LICENSE.txt`](LICENSE.txt).

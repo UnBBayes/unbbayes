@@ -2,6 +2,8 @@
 
 Páginas em português para quem está começando com o UnBBayes. O restante da documentação está em inglês.
 
+O UnBBayes é software livre sob a [GNU LGPL v3](https://github.com/UnBBayes/unbbayes/blob/main/LICENSE.txt): você pode usá-lo como biblioteca em aplicações proprietárias. Se você distribuir um UnBBayes modificado, deve compartilhar essas modificações sob a mesma licença.
+
 1. [Instalar e executar](instalar.md): Java, o zip da versão publicada ou a compilação a partir do
    código-fonte, os lançadores e as opções de linha de comando.
 2. [Sua primeira rede bayesiana](primeira-rede.md): abrir o exemplo *Asia*, ler as tabelas de

@@ -28,6 +28,10 @@ one is for doing the work in UnBBayes.
   something is red, so a deleted node is hard to miss.
 - **Prefer to approve first?** Tick **Ask before changing my network** in **Settings**. The
   assistant then lists its changes, and nothing happens until you click **Apply**.
+- **Slow on a local model?** In **Settings**, set **Model thinking** to **Off (fastest)**. Models
+  that think before answering, such as qwen3 on Ollama, then answer much sooner (qwen3:8b: about
+  1 s instead of 14 s per answer), but they get harder questions, such as d-separation, wrong
+  more often. **Model's default** leaves it to the model. Not every service accepts every level.
 - **It cites the docs.** Answers about UnBBayes link to the pages of this site that it used.
 
 New to it? The tutorial [Build and learn with the assistant](../tutorials/assistant.md) walks

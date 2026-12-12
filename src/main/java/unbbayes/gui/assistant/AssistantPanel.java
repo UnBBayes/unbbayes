@@ -186,6 +186,15 @@ public class AssistantPanel extends JPanel {
 
 	// setup card
 	private final JComboBox<Provider> providerBox = new JComboBox<Provider>(Provider.values());
+	/**
+	 * The model's thinking (#698), saved as {@link AssistantSettings#getReasoningEffort()}: ""
+	 * for the model's own default, else the {@code reasoning_effort} sent with every request.
+	 * Off ("none") made qwen3:8b answer in 1 s instead of 14 s, but d-separation got worse (4/6
+	 * instead of 6/6), so the default stays the model's.
+	 */
+	private final JComboBox<String> thinkingBox = new JComboBox<String>(THINKING);
+	/** The thinking choices, in the box's order: the model's default first (#698). */
+	static final String[] THINKING = { "", "none", "low", "medium", "high" };
 	private final JTextField modelField = new JTextField(12);
 	private final JTextField urlField = new JTextField(12);
 	private final JPasswordField keyField = new JPasswordField(12);
@@ -313,6 +322,18 @@ public class AssistantPanel extends JPanel {
 		keyLink.addActionListener(e -> browse(((Provider) providerBox.getSelectedItem()).getKeyPage()));
 		form.add(keyLink, c);
 
+		thinkingBox.setRenderer(new DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
+					boolean selected, boolean focus) {
+				return super.getListCellRendererComponent(list, thinkingLabel((String) value), index, selected, focus);
+			}
+		});
+		thinkingBox.setToolTipText(text("thinkingNote"));
+		row(form, c, text("thinking"), thinkingBox);
+
 		c.gridx = 0;
 		c.gridwidth = 2;
 		c.gridy++;
@@ -380,8 +401,35 @@ public class AssistantPanel extends JPanel {
 			keyField.setText(settings.getApiKey() == null ? "" : settings.getApiKey());
 		}
 		askFirstBox.setSelected(settings.isAskFirst());
+		selectThinking(settings.getReasoningEffort());
 		setupMessage.setText(" ");
 		cards.show(this, SETUP);
+	}
+
+	/**
+	 * Selects a saved thinking setting (#698). A value typed into the settings file that the box
+	 * doesn't list (e.g. "minimal") is added, so saving the screen keeps it.
+	 *
+	 * @param effort the saved reasoning effort; null for the model's default
+	 */
+	private void selectThinking(String effort) {
+		String value = effort == null ? "" : effort;
+		boolean listed = false;
+		for (int i = 0; i < thinkingBox.getItemCount(); i++) {
+			listed |= value.equals(thinkingBox.getItemAt(i));
+		}
+		if (!listed) {
+			thinkingBox.addItem(value);
+		}
+		thinkingBox.setSelectedItem(value);
+	}
+
+	/** How a thinking choice reads in the box: "Model's default", "Off", ... or the raw value. */
+	String thinkingLabel(String value) {
+		if (value == null || value.isEmpty()) {
+			return text("thinking.default");
+		}
+		return text.containsKey("thinking." + value) ? text("thinking." + value) : value;
 	}
 
 	private void providerChanged() {
@@ -418,7 +466,7 @@ public class AssistantPanel extends JPanel {
 		String key = new String(keyField.getPassword()).trim();
 		next.setApiKey(key.isEmpty() ? null : key);
 		next.setAskFirst(askFirstBox.isSelected());
-		next.setReasoningEffort(settings.getReasoningEffort()); // not on this screen: keep it
+		next.setReasoningEffort((String) thinkingBox.getSelectedItem()); // "" is the model's default (#698)
 		if (!next.isComplete()) {
 			setupMessage.setText(text("incomplete"));
 			return;
@@ -1018,35 +1066,45 @@ public class AssistantPanel extends JPanel {
 		if (assistant != null) {
 			assistant.setListener(live());
 		}
-		new SwingWorker<Assistant.Turn, Void>() {
-			private ChatClient.ChatException error;
-
+		new SwingWorker<Void, Void>() {
 			@Override
-			protected Assistant.Turn doInBackground() {
-				try {
-					return work.call();
-				} catch (ChatClient.ChatException e) {
-					error = e;
-					return null;
-				}
-			}
-
-			@Override
-			protected void done() {
-				setBusy(false);
+			protected Void doInBackground() {
 				Assistant.Turn turn = null;
+				String error = null;
 				try {
-					turn = get();
-				} catch (Exception e) {
-					note(text("error", String.valueOf(e.getCause() == null ? e : e.getCause())));
+					turn = work.call();
+				} catch (ChatClient.ChatException e) {
+					error = e.getMessage();
+				} catch (RuntimeException | Error e) {
+					// as done() reported it: the panel must not stay busy
+					error = String.valueOf(e);
 				}
-				if (error != null) {
-					note(text("error", error.getMessage()));
-				} else if (turn != null) {
-					show(turn);
-				}
+				// #930: not in done(). SwingWorker delivers done() through Swing's shared,
+				// timer-driven queue, which can run it before the parts this turn already posted
+				// with invokeLater (a card could land after the answer). Posted from here, the end
+				// of the turn queues behind every part of it.
+				final Assistant.Turn ended = turn;
+				final String failed = error;
+				SwingUtilities.invokeLater(() -> finish(ended, failed));
+				return null;
 			}
 		}.execute();
+	}
+
+	/**
+	 * Ends a turn on the Swing thread, after every part the turn posted (#930): the panel is no
+	 * longer busy, then the answer or the error is shown.
+	 *
+	 * @param turn  the turn, or null if it failed
+	 * @param error why it failed, or null
+	 */
+	private void finish(Assistant.Turn turn, String error) {
+		setBusy(false);
+		if (error != null) {
+			note(text("error", error));
+		} else if (turn != null) {
+			show(turn);
+		}
 	}
 
 	/** While busy, the send button is the Stop button (issue #723). */
@@ -1919,5 +1977,9 @@ public class AssistantPanel extends JPanel {
 
 	JCheckBox askFirstBoxForTest() {
 		return askFirstBox;
+	}
+
+	JComboBox<String> thinkingBoxForTest() {
+		return thinkingBox;
 	}
 }

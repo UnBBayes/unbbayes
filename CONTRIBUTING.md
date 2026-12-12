@@ -1,5 +1,15 @@
 # Contributing to UnBBayes
 
+Thank you for helping. Everyone taking part in the project follows the
+[Code of Conduct](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1).
+
+**Where to start.** Issues labelled
+[`good first issue`](https://github.com/UnBBayes/unbbayes/labels/good%20first%20issue)
+are small, standalone and come with a done-when. Bigger pieces of work with a
+mentor are on the
+[mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
+start, so that two people don't do the same work.
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers
@@ -25,6 +35,19 @@ Some tests open Swing windows, so on a headless Linux machine run them under
 `xvfb-run`. On `main` at the time of writing, `xvfb-run -a mvn test` runs 115
 tests with 0 failures and 1 skipped, in about 15 seconds once dependencies
 are downloaded. To build a runnable zip, see "Build" in [README.md](README.md).
+
+Other parts of the repository have their own checks:
+
+```sh
+# one plug-in module (add xvfb-run -a on a headless Linux machine)
+mvn -q install -DskipTests && mvn -B test -f modules/pom.xml -pl <module> -am \
+  -Dsurefire.failIfNoSpecifiedTests=false
+# the documentation site: --strict fails on broken links
+pip install -r docs/requirements.txt && mkdocs build --strict
+```
+
+CI runs the same checks on every pull request; `build` and `headless` must
+pass before a PR can merge.
 
 ## Code style
 
@@ -67,6 +90,30 @@ The conventions used in this repository:
    commit.
 6. Code is contributed under the project's license, the GNU LGPL v3
    (`LICENSE.txt`).
+7. **Review.** Every PR is reviewed before it merges, and a PR that changes
+   what a page under `docs/` describes updates that page in the same PR (see
+   [Contributing to the docs](docs/project/contributing-docs.md)). The PR
+   template has the checklist.
+
+## Agent attribution
+
+Much of the work here is done by AI agents (Claude Code sessions), reviewed by
+other agents and by the maintainers; [AGENTS.md](AGENTS.md) and
+[the agent-team page](docs/developer/agent-team.md) describe how they work. So
+that a reader can always tell who or what wrote a change:
+
+- **Commits** written with an AI assistant end with a `Co-Authored-By:`
+  trailer naming the model, for example
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Pull requests** opened by an agent say which role wrote them in an
+  `Agent-Role:` line (`hunter`, `implementer`, `reviewer` or `uber-tl`), end
+  with a "Generated with Claude Code" line, and carry the session's label
+  (`claude-mac` or `claude-cloud`).
+- **Bugs** found by agents are labelled `bot-found`.
+
+Human contributors are welcome to use AI tools too. Add the same trailer to
+the commits, and say so in the PR. You stay responsible for the change: run
+the tests and read the diff before you ask for review.
 
 ## Names and versions
 

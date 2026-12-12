@@ -117,6 +117,32 @@ SVN.
 
 Every agent PR body has a line `Agent-Role: <role>`, so work can be counted per role.
 
+### Good first issues
+
+`good first issue` marks a small, standalone issue kept for new human contributors (growth
+plan, move 7; #1312). The aim is 3–5 open per team per release, and at least 15 open before
+the launch post. Each one has:
+
+- **Done when:** a checkable result, such as a test that passes or a page that shows the
+  fix;
+- **Where to look:** the files or classes involved, so a newcomer knows where to start;
+- **Mentor note:** the team that mentors it (it answers on the issue), and one hint on the
+  approach without the answer;
+- **Size:** a few hours to two days, touching one module, with no design decision left open.
+
+How it works:
+
+- **Who tags them:** each team's reviewer, a few per release, either by filing new issues with
+  the "Good first issue" form (`.github/ISSUE_TEMPLATE/good-first-issue.yml`) or by adding the
+  label and the three sections to an existing issue. Small `bot-found` bugs and missing
+  tests or translations are good candidates.
+- **Agents don't take them.** An implementer never claims a `good first issue`, even if it is
+  also `agent-ready`, and doesn't list it in a release's `issues`. A team that needs the fix
+  sooner removes the label first, with a comment saying why.
+- **When a newcomer asks for one,** the mentor team replies on the issue within its next
+  round and reviews the PR like any other, explaining requested changes more fully.
+- **Counting:** the org dashboard shows the number open, per team and in total.
+
 ### Claiming an issue
 
 A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 14 seconds
@@ -132,7 +158,8 @@ A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 
    once if you release the claim. While the PR is open the issue carries both `status:claimed`
    and `status:in-review`, so the implement job keeps skipping it.
 
-Never claim an issue that already has `status:claimed`. The Spring Boot REST server module
+Never claim an issue that already has `status:claimed`. Never claim a `good first issue` either: it is kept for
+new contributors (see [Good first issues](#good-first-issues)). The Spring Boot REST server module
 (`modules/unbbayes.server.springframework.boot`) stays off-limits, so its issues are not
 claimed either.
 
