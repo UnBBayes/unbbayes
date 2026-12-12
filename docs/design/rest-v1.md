@@ -159,7 +159,7 @@ logic of its own: it is routing, validation and the contract.
 | Status | Codes |
 |---|---|
 | 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
-| 401 | **added by the login ADR (§7):** `unauthenticated`, `login_required`, with `WWW-Authenticate: Bearer` |
+| 401 | **added by the login ADR (§7):** `unauthenticated` (with `WWW-Authenticate: Bearer`); `login_required` (a guest limit that signing in lifts; **no** `WWW-Authenticate`) |
 | 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
 | 404 | `unknown_network` |
 | 409 | `not_deleted`, `no_network` |
@@ -286,21 +286,69 @@ drift apart.
 
 ### 7. Authentication (with the web login ADR, PR #1350)
 
-These are additive under §4, with no v2. With `unbbayes.web.auth.mode=off` (self-hosted default)
-nothing here applies, and v1 behaves as described above.
+With `unbbayes.web.auth.mode=off` (the self-hosted default) nothing here applies, and v1 behaves as
+described above. The endpoints and their shapes are unchanged by login. What changes is who may call
+them.
 
-- **Credentials:** the session cookie (browser, with CSRF on state changes), or
-  `Authorization: Bearer ubb_pat_<token>`, a personal access token (scopes `read`, `write`, `mcp`;
-  expires within 1 year; stored hashed). Bearer requests are exempt from CSRF.
-- **`GET /api/v1/networks`:** a guest or anonymous caller gets the gallery only, as in §2. A signed-in
-  caller also gets their own networks and the ones shared with them, chosen with
-  `?scope=gallery|mine|shared` (default: all three).
-- **Access:** reads and edits follow the login ADR's `Authorizer`: owner, editor, viewer, share link,
-  and owner token for guest networks. A caller who can't read a network gets **404 `unknown_network`**,
-  so ids aren't confirmed.
-- **The Python client** reads `UNBBAYES_TOKEN`. Without it, it works as a guest (gallery and the guest
-  limits).
+**A one-time change on the public instance, not an additive one.**
+- Turning login on makes some calls that answer 200 for anyone with an id answer 404 for callers
+  without access. §4 forbids that for a released version.
+- So **`auth.mode=on` goes live on the public instance before the first web release that ships
+  `/api/v1`**. No v1 client then ever depended on the old behaviour. The login ADR's rollout orders it
+  (its item 7 before this record's v1 release).
+- Networks that exist at the switch become `legacy`. Their ids keep answering 200 for a grace period
+  (proposed 90 days; Rommel to confirm), and the end date is announced.
+- If v1 ships before login, turning login on later needs `/api/v2`, or a documented exception approved
+  by Rommel.
 
+**Credentials and precedence**
+- The browser uses the session cookie, with CSRF on state changes.
+- Scripts use `Authorization: Bearer ubb_pat_<id>_<secret>`, a personal access token:
+  - the `id` is a non-secret lookup key, and the secret is 256 bits, stored as SHA-256;
+  - a token expires within 1 year;
+  - tokens are created and revoked only with the session plus CSRF; a token can't create tokens.
+- **If a bearer token is present, it alone authenticates.** Cookies are ignored, CSRF doesn't apply,
+  and an invalid token gets 401 with no fallback to the cookie.
+
+**Scopes**
+
+| Scope | Allows |
+|---|---|
+| `read` | `GET` endpoints, read-only actions, `POST …/query`, export, `?scope=mine|shared` lists |
+| `write` | everything in `read`; create, import, `POST …/actions/*`, batch, rename, delete/restore of networks the user owns |
+| `mcp` | `/mcp` as the user; no REST |
+
+**`author`**
+- The server sets it, never the client: `user:<uuid>` for a signed-in caller, `rest` for an anonymous
+  REST caller, and `guest:…` or `link:…` on the WebSocket.
+- The prefixes `user:`, `guest:`, `link:`, `rest` and the name `admin` are **reserved**. With login on,
+  the WebSocket's `?author=` parameter is ignored. With login off, a client-supplied author using a
+  reserved prefix is rejected with `invalid_op`.
+
+**`GET /api/v1/networks`**
+- An anonymous caller or a guest gets the gallery list, as in §2, capped by
+  `unbbayes.web.list-networks` (#1342).
+- A signed-in caller can add `?scope=mine|shared`. Their default is `gallery,mine,shared`; `mine` and
+  `shared` aren't affected by `list-networks`.
+- The cursor is opaque and stable over the union.
+- **Caching:** the gallery-only response stays `public` with its own `ETag`. Any response with `mine`
+  or `shared` is `Cache-Control: private` with `Vary: Cookie, Authorization`, and its `ETag` is never
+  shared with the public list.
+
+**Gallery: one meaning.** A gallery model is the immutable, versioned document of §2. Until those ship
+(web-1.3.0), `list-networks=gallery` (#1342) lists unedited example copies as the stand-in. Login
+doesn't add a third meaning.
+
+**Errors and access**
+- Reads and edits follow the login ADR's `Authorizer`.
+- A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
+- A signed-in caller without the role gets `403 forbidden_role`.
+- `401 unauthenticated` carries `WWW-Authenticate: Bearer`. `401 login_required` doesn't: it's a limit,
+  not a challenge.
+- Rates stay `429 rate_limited` with `Retry-After`.
+
+**The Python client** reads `UNBBAYES_TOKEN`. Without it, it works as an anonymous caller: the gallery
+and the guest limits.
 
 ## Alternatives considered
 
