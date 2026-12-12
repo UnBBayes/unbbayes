@@ -4,6 +4,7 @@
 # database password is in Secret Manager as "unbbayes-db-password".
 #   PROJECT=my-project DATABASE_URL='jdbc:postgresql://HOST/neondb?sslmode=require' \
 #   DATABASE_USER=neondb_owner deploy/cloudrun/deploy.sh
+# HEAD must be a published release's web-v* tag (see the check below); needs the gh CLI, signed in.
 set -euo pipefail
 : "${PROJECT:?Google Cloud project id}"
 : "${DATABASE_URL:?JDBC URL of the Neon database (with ?sslmode=require)}"
@@ -11,6 +12,31 @@ set -euo pipefail
 # us-east4 (Virginia) sits next to Neon's AWS us-east-1, so each query stays in the region
 REGION="${REGION:-us-east4}"
 REPO="${REPO:-unbbayes}"
+
+# Only releases are deployed (Rommel's rule): HEAD must be exactly a web-v* tag whose GitHub release is
+# published (not a draft). --allow-untagged skips that for a TEST project; it is refused for "unbbayes",
+# the public copy.
+ALLOW_UNTAGGED=false
+if [ "${1:-}" = "--allow-untagged" ]; then ALLOW_UNTAGGED=true; fi
+RELEASE_TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+case "$RELEASE_TAG" in
+  web-v*)
+    draft="$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft 2>/dev/null || echo missing)"
+    if [ "$draft" != "false" ]; then
+      echo "refusing: $RELEASE_TAG has no published GitHub release (state: $draft). Publish it first." >&2
+      exit 1
+    fi ;;
+  *)
+    if [ "$ALLOW_UNTAGGED" != true ]; then
+      echo "refusing: HEAD is not a web-v* tag. Check out the release's tag (git checkout web-v1.0.0), or" >&2
+      echo "use --allow-untagged on a test project." >&2
+      exit 1
+    fi
+    if [ "$PROJECT" = "unbbayes" ]; then
+      echo "refusing: --allow-untagged is never allowed for the public project unbbayes." >&2
+      exit 1
+    fi ;;
+esac
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 
