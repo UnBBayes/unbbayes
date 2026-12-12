@@ -69,6 +69,20 @@ easier, there are files already changed on src/site/changes folder.
 10. Deploy the new website. Go to the projects root folder command line and run**:
 mvn site:deploy -Dmaven.test.skip=true
 
+-> AFTER THE RELEASE (merge back and open the next version)
+11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
+publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
+Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
+first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
+raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run
+python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
+descriptor still names an older jar of its module). The first feature of a plug-in
+raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
+plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
+PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+
 * For now we are skipping the tests because we have to fix some tests before doing that.
 ** To make sure you can deploy the website, please configure your machine to be able to connect 
 to the sourceforge server. Read http://docs.codehaus.org/display/MAVENUSER/MavenAndSourceforge 

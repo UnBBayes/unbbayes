@@ -39,7 +39,8 @@ Number	Request ID	Summary
 84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
 85	1289		Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list.
 86	1404		The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open; a test fails when a tutorial opens a network the zip lacks.
-87	1402		Help > About showed the same Build ID (20211106-01) for every build; it is now stamped at build time with the UTC build time and the git commit (unknown when the build did not pass one).
+87	1224		After setAsPermanentEvidence(..., true) deleted a node, the next propagate() started from the tables of before the evidence and gave wrong posteriors; the clique and separator tables are now refreshed in that case too.
+88	1402		Help > About showed the same Build ID (20211106-01) for every build; it is now stamped at build time with the UTC build time and the git commit (unknown when the build did not pass one).
 
 
 UNBBAYES VERSION 4.38.64

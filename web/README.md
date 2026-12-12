@@ -129,6 +129,22 @@ only protection until there are logins (design D10). In Docker, publish the port
 `compose.yaml` does: the image listens on `0.0.0.0` inside its container, so a bare
 `docker run -p 8080:8080` would reach `/mcp` over plain HTTP from wherever the port is published.
 
+### Visit counting (off by default)
+
+The hosted public copy, <https://web.unbbayes.org>, counts how many people open the editor, with
+[GoatCounter](https://www.goatcounter.com) (#1398). It is cookie-free and aggregate. Each page load sends
+one request to the counter with a fixed path (`/`), the title `UnBBayes` and an empty referrer, with no
+HTTP `Referer`. **A network's id, name and content are never sent**: the id is the only key to a network, so
+the editor never reads the address or the page title for the count (GoatCounter's own script isn't used,
+since its defaults send parts of the address). The counter sees the visitor's IP address and browser as
+any server would, and GoatCounter keeps no cookies and no profile.
+
+It is off unless a server sets `unbbayes.web.analytics.goatcounter` (environment variable
+`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) to a GoatCounter count address such as
+`https://unbbayes-web.goatcounter.com/count`. The jar, Docker and compose leave it empty, so a copy on your
+own computer sends nothing. To turn it off on a deployment, clear the variable and redeploy. `/api/info` shows
+`analytics` only while it is on.
+
 ### Storage
 
 By default the op log and snapshots live in memory, so no database is needed and a restart

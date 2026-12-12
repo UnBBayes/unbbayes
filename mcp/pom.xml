@@ -28,7 +28,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core stays at 1.8; only this module needs 17 (records). See open question 6 in #138. -->
 		<maven.compiler.release>17</maven.compiler.release>
-		<unbbayes.version>4.46.66-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.49.0-SNAPSHOT</unbbayes.version>
 	</properties>
 
 	<repositories>

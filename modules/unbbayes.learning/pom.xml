@@ -6,7 +6,7 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.14.10-SNAPSHOT</version>
+	<version>1.14.11-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	
 	<licenses>
@@ -252,14 +252,14 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.46.66-SNAPSHOT</version>
+			<version>4.49.0-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/learning.md (#414, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.46.66-SNAPSHOT</version>
+			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

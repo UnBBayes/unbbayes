@@ -3,8 +3,9 @@ title: "UnBBayes {{core}}: a security fix and safer saving"
 summary: "A fix for XMLBIF files that could read local files, atomic saving, and inference fixes. Please upgrade from 4.38.64 or older."
 date: 2026-12-12 # TO BE SET AT PUBLISH: the publishing day (must be the newest post)
 image: /news/2026-12-core-stable/02-edit.png
-imageAlt: "The asia.net network in the UnBBayes 4.48.85 editor" # Every post has a picture: image and imageAlt are required (the site build fails without them)
-draft: true # set to false when the release is published
+imageAlt: "The asia.net network in the UnBBayes 4.48.85 editor"
+# Every post has a picture: image and imageAlt are required (the site build fails without them)
+draft: false
 ---
 
 <!-- Draft (UnBBayes/unbbayes#1027). Publish with the release: set draft to false and the date to the publishing

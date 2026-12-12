@@ -183,6 +183,26 @@ class SetVersionsTest(unittest.TestCase):
         sv.apply(repo, sv.resolve(versions), check=True, out=out)
         self.assertNotIn("warning", out.getvalue())
 
+    def test_stale_library_path_of_a_deep_own_descriptor_is_reported(self):
+        # the plug-in sits one folder deeper than modules/<m>/plugins/<m>/ and its folder is not the module's name
+        (self.root / "modules/pomc/plugins/umpst").mkdir(parents=True)
+        (self.root / "modules/pomc/pom.xml").write_text(
+            "<project><artifactId>unbbayes.model.umpst</artifactId><version>1.1.7-SNAPSHOT</version></project>")
+        (self.root / "modules/pomc/plugins/umpst/plugin.xml").write_text(
+            '<plugin id="unbbayes.model.umpst" version="1.1.6">'
+            '<library id="a" path="unbbayes.model.umpst-1.1.6-SNAPSHOT.jar" type="code"/></plugin>')
+        self.assertEqual([(Path("modules/pomc/plugins/umpst/plugin.xml"), "unbbayes.model.umpst-1.1.6-SNAPSHOT.jar")],
+                         sv.stale_library_paths(self.root))
+        # a copy of another plug-in keeps its old jar name and is not reported
+        (self.root / "modules/pomc/plugins/other").mkdir()
+        (self.root / "modules/pomc/plugins/other/plugin.xml").write_text(
+            '<plugin id="x" version="1"><library id="a" path="unbbayes.learning-1.14.10-SNAPSHOT.jar"/></plugin>')
+        self.assertEqual(1, len(sv.stale_library_paths(self.root)))
+
+    def test_repository_descriptors_name_the_jars_their_modules_build(self):
+        repo = Path(__file__).resolve().parents[2]
+        self.assertEqual([], sv.stale_library_paths(repo))
+
 
 if __name__ == "__main__":
     unittest.main()
