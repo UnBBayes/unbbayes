@@ -19,8 +19,16 @@ pages must keep naming the release people can download, so a version bump alone 
 |---|---|---|
 | `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
 | `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
-| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
+| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new/<core>.md`, `docs/pt/novidades/<core>.md` | the site's what's-new page of this release: only what is new since the last published one |
+| `whats-new-index-en.md`, `whats-new-index-pt.md` | `docs/project/whats-new/index.md`, `docs/pt/novidades/index.md` | the "Latest" lead and the list of earlier releases, from `releases.tsv` |
 | `news-release.md` | `src/content/news/2026-12-core-stable.md` in the home-site repo, only with `--site` | the announcement post (English) |
+
+**One page per release, kept for good.** Each release has its own what's-new page and its own pictures in
+`docs/assets/whats-new/<core>/`. Rendering writes the page of the current core (a new file) and the two index
+pages, and never touches an earlier release's page or pictures: those stay as they were published. For a new
+release, add its line to `releases.tsv` (the index lists every line newest first), add its two pages to the
+`nav` of `mkdocs.yml`, and move `PUBLISHED` in `render.py` to the release just published. The URL of the
+index, `/project/whats-new/` (`/pt/novidades/`), never changes.
 
 **Edit the template, then render.** A rendered file starts with a comment that names its template.
 
@@ -88,12 +96,12 @@ Merge the PR when the release is published, so the site and the release go live 
 ## Screenshots
 
 Every picture in the post is made by `tools/docs-screenshots/NewsPostShots.java`, which runs on both the
-current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/`
+current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/<core>/`
 (the What's new and install pages use them) and are copied to the home site; the "before" ones are only on the
 home site. From the repository root, with `$SITE` set to your checkout of UnBBayes/unbbayes.github.io:
 
 ```sh
-N=examples/bn/net/asia.net; D=docs/assets/whats-new; S="$SITE/public/news/2026-12-new-editor"
+N=examples/bn/net/asia.net; D=docs/assets/whats-new/<core>; S="$SITE/public/news/2026-12-new-editor"
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after en
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after-pt pt
 rm -rf $S/after && cp -R $D/after $S/after

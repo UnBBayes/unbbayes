@@ -143,7 +143,10 @@ nav:
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
-          - Novidades: pt/novidades.md
+          - Novidades:
+              - pt/novidades/index.md
+              - "4.48.85": pt/novidades/4.48.85.md
+              - "4.38.64": pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
@@ -253,7 +256,10 @@ nav:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
       - project/index.md
-      - What's new: project/whats-new.md
+      - What's new:
+          - project/whats-new/index.md
+          - "4.48.85": project/whats-new/4.48.85.md
+          - "4.38.64": project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
       - Wiki home page: wiki/home.md

@@ -48,8 +48,8 @@ probabilities of evidence of 0 in influence diagrams.
   equivalence search, max-min hill climbing, bootstrap arc strength) and a parameter fitter with priors and EM.
 - The LPE and Noisy-MAX plug-ins show their names and texts in English and Portuguese.
 
-Every change is in [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/)
-([em português](https://unbbayes.org/unbbayes/pt/novidades/)). [Download UnBBayes {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
+Every change is in [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/{{core}}/)
+([em português](https://unbbayes.org/unbbayes/pt/novidades/{{core}}/)). [Download UnBBayes {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
 (needs Java 21) and report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 
 <aside class="card next" aria-labelledby="next-title">
@@ -61,8 +61,8 @@ Every change is in [What's new in {{core}}](https://unbbayes.org/unbbayes/projec
     <dd>One task each, start to finish; a test repeats the verified ones on every build.</dd>
     <dt><a href="https://unbbayes.org/unbbayes/user-guide/">User guide</a></dt>
     <dd>Every menu, panel and setting, and the <a href="https://unbbayes.org/unbbayes/user-guide/#known-limits">known limits</a> with what to do about each.</dd>
-    <dt><a href="https://unbbayes.org/unbbayes/project/whats-new/">What's new</a> · <a href="https://unbbayes.org/unbbayes/pt/novidades/">português</a></dt>
-    <dd>Every feature, fix and plug-in, first since {{published}}, then since {{previous}}.</dd>
+    <dt><a href="https://unbbayes.org/unbbayes/project/whats-new/{{core}}/">What's new</a> · <a href="https://unbbayes.org/unbbayes/pt/novidades/{{core}}/">português</a></dt>
+    <dd>Every change since {{published}}; each release has its own page.</dd>
     <dt><a href="https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}">Release page</a></dt>
     <dd>The download, its SHA-256 checksums, and the full release notes.</dd>
     <dt><a href="https://github.com/UnBBayes/unbbayes/issues">Issues</a></dt>

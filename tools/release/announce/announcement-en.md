@@ -39,8 +39,8 @@ Where to go next:
   https://unbbayes.org/unbbayes/tutorials/
 - User guide: every menu, panel and setting, and where to look when something surprises you.
   https://unbbayes.org/unbbayes/user-guide/
-- What's new: every feature, fix and plug-in, first since 4.38.64, then since 4.22.18.
-  https://unbbayes.org/unbbayes/project/whats-new/
+- What's new: every change since 4.38.64; each release has its own page.
+  https://unbbayes.org/unbbayes/project/whats-new/4.48.85/
 - Release page: the download, its SHA-256 checksums, and the full release notes.
   https://github.com/UnBBayes/unbbayes/releases/tag/v4.48.85
 - Issues: report a problem or an idea. https://github.com/UnBBayes/unbbayes/issues

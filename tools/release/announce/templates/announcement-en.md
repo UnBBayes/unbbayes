@@ -38,8 +38,8 @@ Where to go next:
   https://unbbayes.org/unbbayes/tutorials/
 - User guide: every menu, panel and setting, and where to look when something surprises you.
   https://unbbayes.org/unbbayes/user-guide/
-- What's new: every feature, fix and plug-in, first since {{published}}, then since {{previous}}.
-  https://unbbayes.org/unbbayes/project/whats-new/
+- What's new: every change since {{published}}; each release has its own page.
+  https://unbbayes.org/unbbayes/project/whats-new/{{core}}/
 - Release page: the download, its SHA-256 checksums, and the full release notes.
   https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 - Issues: report a problem or an idea. https://github.com/UnBBayes/unbbayes/issues

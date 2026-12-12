@@ -40,8 +40,8 @@ Para onde ir agora:
   (em inglês) aponta a versão em português de cada um. https://unbbayes.org/unbbayes/tutorials/
 - Guia do usuário (em inglês): cada menu, painel e configuração, e onde olhar quando algo surpreender.
   https://unbbayes.org/unbbayes/user-guide/
-- Novidades: cada recurso, correção e plug-in, primeiro desde a 4.38.64, depois desde a 4.22.18.
-  https://unbbayes.org/unbbayes/pt/novidades/
+- Novidades: cada mudança desde a 4.38.64; cada versão tem a sua página.
+  https://unbbayes.org/unbbayes/pt/novidades/4.48.85/
 - Página da versão: o download, os checksums SHA-256 e as notas completas da versão.
   https://github.com/UnBBayes/unbbayes/releases/tag/v4.48.85
 - Issues: relate um problema ou uma ideia, em português ou em inglês. https://github.com/UnBBayes/unbbayes/issues

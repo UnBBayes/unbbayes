@@ -1,7 +1,7 @@
 UnBBayes {{core}} follows {{published}} (6 December 2026, the first release from GitHub since 4.22.18 in 2020). **It fixes a security problem: XMLBIF files could make UnBBayes read a local file (XXE, #752). Please upgrade.** It also saves files atomically, fixes data-losing round trips and several inference errors, and updates three plug-ins. The new editor, Edit menu with undo and redo, cancellable inference and the rebuilt plug-ins came with {{published}}. Each supported plug-in has a tested tutorial.
 
-- **Read about it:** [UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/) (the announcement; the one for {{published}}, with before and after pictures, is [UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/)) and [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/).
-- **Em português:** [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/).
+- **Read about it:** [UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/) (the announcement; the one for {{published}}, with before and after pictures, is [UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/)) and [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/{{core}}/).
+- **Em português:** [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/{{core}}/).
 
 ## Install
 
