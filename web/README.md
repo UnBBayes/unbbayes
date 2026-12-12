@@ -163,25 +163,14 @@ docker compose up --build           # first build takes a few minutes; then http
 docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
 ```
 
-`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
-with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
-local use, not for hosting (#825).
-The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
-
-## Run everything with Docker
-
-To try the whole web version on one computer (the service, the editor and PostgreSQL), with
-only Docker installed:
-
-```sh
-cd web
-docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
-docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
-```
-
-`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
-with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
-local use, not for hosting (#825).
-The public copy at <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
+`compose.yaml` builds the image from `Dockerfile`, with the repository root as the build context
+because the build compiles the core and the `mcp` module first (`docker build -f web/Dockerfile .`
+does the same without compose). The image holds the service with the editor inside one jar. Compose
+runs it with the `postgres` profile next to a `postgres:17-alpine` container (password
+`POSTGRES_PASSWORD`, `unbbayes` unless you set it) and publishes the port on `127.0.0.1:8080` only.
+Inside the container the jar listens on every interface (`SERVER_ADDRESS=0.0.0.0`,
+`UNBBAYES_WEB_ALLOW_REMOTE=true`), so never publish the port on another address while there are no
+logins. This setup is for local use, not for hosting (#825). The public copy at
+<https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 `web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).
