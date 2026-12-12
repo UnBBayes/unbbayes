@@ -1,6 +1,6 @@
 # MEBN structure learning: a go or no-go for 2027
 
-**Status:** Draft — **Issue:** [#1217](https://github.com/UnBBayes/unbbayes/issues/1217) (research
+**Status:** Decided (2026-12-12) — **Issue:** [#1217](https://github.com/UnBBayes/unbbayes/issues/1217) (research
 track of [#1184](https://github.com/UnBBayes/unbbayes/issues/1184), learning strategy question 6) —
 **Updated:** 2026-12-12 —
 **Code:** the [learning module](../../../modules/unbbayes.learning/src/main/java/unbbayes/learning/)
@@ -11,6 +11,14 @@ track of [#1184](https://github.com/UnBBayes/unbbayes/issues/1184), learning str
 the [MEBN plug-in](../../../modules/unbbayes.prs.mebn/), [`unbbayesplugin.hmlp`](../../../modules/unbbayesplugin.hmlp/lib/README.md)
 
 ## Summary
+
+!!! success "Decision (Rommel, 2026-12-12)"
+    "mebn structure learning can go with limited track and we can expand later as we go"
+    ([#1217](https://github.com/UnBBayes/unbbayes/issues/1217#issuecomment-7659038691), recorded in the Uber TL
+    session). This is the note's verdict: a bounded research track (L1, parents inside a given MFrag,
+    with the synthetic MTheory generator, after the HMLP audit #157) and no product feature in 2027.
+    Each later stage (L2 context nodes and beyond) is decided when the previous one reports against
+    its bar in [Stages and bars](#stages-and-bars).
 
 **The question.** Should UnBBayes build structure learning for MEBN in 2027, and on which
 state-of-the-art methods? Rommel decides from this note.
