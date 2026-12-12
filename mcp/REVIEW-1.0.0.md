@@ -49,7 +49,7 @@ Smithery, Glama, mcp.so) and **#1314** (the agent demo).
 
 ## Try it: files
 
-All in `~/Developer/unbbayes/mcp-1.0.0-try-it/` (built locally on this Mac against core 4.48.85, Temurin 21.0.13.1):
+All in the `mcp-1.0.0-try-it/` folder (built locally on this Mac against core 4.48.85, Temurin 21.0.13.1):
 
 | File | Size | Smoke test |
 |---|---|---|
@@ -65,7 +65,7 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
 
 ## Test list (about 20 minutes)
 
-1. **Checksums.** `cd ~/Developer/unbbayes/mcp-1.0.0-try-it && shasum -a 256 -c SHA256SUMS`: three OK.
+1. **Checksums.** `cd mcp-1.0.0-try-it && shasum -a 256 -c SHA256SUMS`: three OK.
 2. **The zip with Java.** Unzip `unbbayes-mcp-1.0.0-macos-aarch64.zip` somewhere new. Run
    `xattr -dr com.apple.quarantine <folder>` once if macOS refuses (a file you copied, not one built
    here, may be flagged), then `<folder>/unbbayes-mcp --help`. Expect the usage text and no Java install needed.
@@ -98,17 +98,7 @@ demo in English and Portuguese, the what's-new pages, the news post in light and
 2-minute final re-check and this file). Behind it: docs on port 8771 (`mkdocs serve` of this PR), the news
 draft on 4391 (`astro dev` of site#17, `draft: true`) and the files on 8770.
 
-If the servers are down, restart them from the launch configurations `mcp-review-hub`, `mcp-docs-preview` and
-`mcp-news-preview` in `~/Developer/ai-prep/.claude/launch.json`, or by hand:
-
-```sh
-cd /tmp && python3 -m http.server 8770 --bind 127.0.0.1 --directory ~/Developer/unbbayes/mcp-1.0.0-try-it
-cd ~/Developer/unbbayes/git/wt-mcp-pkg && /private/tmp/claude-501/s/697134076046/scratchpad/venv/bin/mkdocs serve -a 127.0.0.1:8771 --no-livereload
-cd ~/Developer/unbbayes-site-mcp-news && npx astro dev --host 127.0.0.1 --port 4391
-```
-
-(The docs one needs the venv with `docs/requirements.txt`; if the scratchpad is gone, make your own with
-`python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt`.)
+If the servers are down, restart the preview servers from your local launch configuration.
 
 ## Known issues
 
