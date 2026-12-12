@@ -66,6 +66,16 @@ The Docs workflow ([`.github/workflows/docs.yml`](../../.github/workflows/docs.y
   not block anybody. When the weekly check fails, it opens an issue titled *Docs: broken external links*,
   or comments on it if it is already open. Fix the link, or, if a site only blocks automated clients, add
   it to [`.github/lychee.toml`](../../.github/lychee.toml) with a comment saying why.
+- **No new SourceForge links** ([#1123](https://github.com/UnBBayes/unbbayes/issues/1123)), on every push and
+  pull request with the build. Releases, issues and docs are on GitHub now, so
+  [`tools/docs/check_sourceforge_links.py`](../../tools/docs/check_sourceforge_links.py) fails, with
+  `file:line`, on any `sourceforge.net` or `sf.net` link in `docs/`, `README.md` or `mkdocs.yml` that its
+  `ALLOW` list does not cover. The list keeps history and attribution (the wiki pages' **Source:** lines,
+  `docs/project/sourceforge/`), older versions up to 4.22.18 and files with no GitHub copy yet
+  ([#190](https://github.com/UnBBayes/unbbayes/issues/190)). Link to
+  [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases) instead; if a link really must stay, add
+  an entry with its reason. An entry that no longer matches a link also fails, so remove it with the link.
+  Run it locally with `python3 tools/docs/check_sourceforge_links.py`.
 - **Executable examples** in the Java tests. Numbers a page quotes from UnBBayes are recomputed by a test
   that names the page, so a change in the numbers fails `mvn test` and says which page to update:
   [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java) checks every

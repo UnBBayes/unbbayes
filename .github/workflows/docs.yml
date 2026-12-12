@@ -23,6 +23,9 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
+      # The SourceForge link check (#1123) and the README it scans.
+      - 'tools/docs/**'
+      - 'README.md'
       # Release pages rendered from templates and versions.txt (#406).
       - 'tools/release/**'
       - '.github/workflows/docs.yml'
@@ -36,6 +39,9 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
+      # The SourceForge link check (#1123) and the README it scans.
+      - 'tools/docs/**'
+      - 'README.md'
       # Release pages rendered from templates and versions.txt (#406).
       - 'tools/release/**'
       - '.github/workflows/docs.yml'
@@ -87,6 +93,13 @@ jobs:
         run: |
           python3 -m unittest discover tools/release/announce
           python3 tools/release/announce/render.py --check
+
+      # Fails on a sourceforge.net / sf.net link outside the allow-list in the script (#1123):
+      # current downloads are on GitHub; SourceForge stays only for history and files with no copy yet.
+      - name: No new SourceForge links
+        run: |
+          python3 -m unittest discover tools/docs
+          python3 tools/docs/check_sourceforge_links.py
 
       - name: Build (strict)
         env:
