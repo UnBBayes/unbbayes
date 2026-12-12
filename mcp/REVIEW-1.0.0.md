@@ -100,6 +100,13 @@ draft on 4391 (`astro dev` of site#17, `draft: true`) and the files on 8770.
 
 If the servers are down, restart the preview servers from your local launch configuration.
 
+## Review status
+
+- **Release kit** (tutorial, user guide, install guide, demo, news post and pictures, EN and PT): reviewed and
+  approved by Rommel on 2026-12-12 ("lgtm").
+- **Final build:** he re-checks it (checksums, start with no log4j lines, 35 tools, the demo question) before
+  the tag. The tag waits for his OK.
+
 ## Dependencies of the release (no SNAPSHOT)
 
 On `release/mcp-1.0.0`: `mcp/pom.xml` is `1.0.0`, pins the released core `4.48.85`, excludes `net.sf.jpf:jpf` (the
