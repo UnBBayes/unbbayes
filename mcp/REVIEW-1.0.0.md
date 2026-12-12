@@ -69,13 +69,13 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
    have cancer, it finds 80% of cancers, 9.6% of healthy women also test positive. How likely is cancer?
    And with a second independent positive test?"* Expect about **7.8%** and **41.2%**, quoted from tool results.
 5. **An existing network.** Ask it to open `examples/bn/net/asia.net` (copy it into `--root` first),
-   enter "XRay = abnormal" and report the beliefs; compare with the desktop's bars on the same evidence.
+   enter `X = yes` (the X-ray node is `X`, states yes/no) and report the beliefs; compare with the desktop's bars on the same evidence.
 6. **An influence diagram.** Same with `oil-wildcatter.net`: ask for the expected utility of each
    decision, and the probability of the evidence. The answer must say P(evidence) assumes the undecided
    decisions are chosen uniformly at random (#936).
 7. **Claude Desktop extension.** Open `unbbayes-mcp-1.0.0.mcpb` (double-click or Settings, Extensions),
-   install, choose a folder for your networks, start a new chat and repeat step 4. This is the one a user
-   with no Java will use; note whether the install dialog shows the icon, name and version 1.0.0.
+   install, choose a folder for your networks, start a new chat and repeat step 4. The extension needs Java 17+ on the
+   computer (it carries none; the manifest says so); note whether the install dialog shows the icon, name and version 1.0.0.
 8. **Docs.** With the previews below running (or `mkdocs serve`): read the install guide, the PT page and
    the demo page; check that every command in the guide's section 1 matches what you did in steps 2 and 3.
 9. **News draft.** Read the post in both themes; check the claims against what you saw ("35 tools", "no
@@ -105,5 +105,7 @@ If the servers are down: `mkdocs serve` in this checkout; in the home-site check
 - **Quarantine.** Files downloaded from GitHub are flagged by macOS; the zips are not signed or
   notarized. The guide gives the `xattr` command. The `.mcpb` goes through Claude Desktop's own check.
 - **Not in the registries yet** (#1313), and the docs' status note still says no zip is attached (step 1 above).
+- **The `.mcpb` needs Java 17+** on the computer; only the per-system zips carry Java. Say so in the guide and the post.
+- **Harmless stderr warning** on every start: "plug-in folder not found at .../lib/plugins. No plug-in will be loaded." It does not touch the stdio stream; Claude Desktop's log shows it. Fix later (create `lib/plugins` in `package.sh`).
 - **Out of scope for 1.0:** structure learning and the plug-ins (MEBN, OOBN...) stay in the desktop program.
 - The remote branch `test/741-medical-demo` is a stray from a wrong push; it can be deleted.
