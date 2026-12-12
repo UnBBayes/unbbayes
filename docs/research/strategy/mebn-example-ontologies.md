@@ -98,7 +98,7 @@ bound random variables to one or two arguments where they can.
 | | **TED open data** | Editorial content CC BY 4.0; notice data terms *(unverified)* | About 55,000 notices a week *(2024 slides)* | SPARQL at `data.ted.europa.eu` *(path unverified)* | Real instances on ePO |
 | | [OCDS](https://github.com/open-contracting/standard) | Apache-2.0 (standard); data licence varies | 1.1.5 | JSON Schema; unofficial RDF | Same lifecycle as ePO |
 | | Compras.gov.br | **No licence found**; Decree 8.777/2016 requires an open one without naming it | REST API (80 paths) | REST | Brazilian procurement; needs a legal check |
-| Maritime | **[NOAA MarineCadastre AIS](https://github.com/ocm-marinecadastre/ais-vessel-traffic)** | CC0 | Monthly track files 2024–2025 | Downloads | **High**: real tracks, gaps, rendezvous |
+| Maritime | **[NOAA MarineCadastre AIS](https://github.com/ocm-marinecadastre/ais-vessel-traffic)** | CC0 (the README's "License" section; the GitHub API shows NOASSERTION because `LICENSE.md` carries the Department of Commerce software notice) | Monthly track files 2024–2025 | Downloads | **High**: real tracks, gaps, rendezvous |
 | | **[SAREF4MARI](https://saref.etsi.org/saref4mari/)** (ETSI) | ETSI software licence *(terms not read)* | v1.1.1 (2025-08-27), 66 classes | Turtle, RDF/XML | Vessel, AIS device, anomaly, port |
 | | [AISHIP](https://github.com/BurbachS/AISHIPOntology) | **CC BY-NC-SA 4.0** | 0 named individuals | OWL | Avoid (non-commercial) |
 | | UN/LOCODE | Unclear | Twice yearly | CSV | Ports, after a licence check |
@@ -140,20 +140,30 @@ instance of (P31). Field values are collapsed into five states for the example. 
 
 | MFrag | Resident nodes | Input nodes | Context nodes |
 |---|---|---|---|
-| `Field_MF` | `FieldOf(x)` ∈ {Math, Physics, CS, Biology, Other} | `FieldOf(a)` of the advisor; `InstitutionStrength(i)` | `Advisor(x) = a`; `Employer(x) = i` |
+| `AdvisorField_MF` | `AdvisorField(a)` ∈ {Math, Physics, CS, Biology, Other}; `Eminent(a)` ∈ {true, false} | — | `IsA(a, Person)` |
+| `Field_MF` | `FieldOf(x)` ∈ {Math, Physics, CS, Biology, Other} | `AdvisorField(a)`; `InstitutionStrength(i)` | `Advisor(x) = a`; `Employer(x) = i` |
 | `Institution_MF` | `InstitutionStrength(i)` ∈ {Math, Physics, CS, Biology, Other} (strongest field) | — | `IsA(i, Institution)` |
-| `Productivity_MF` | `HighlyCited(x)` ∈ {true, false} | `FieldOf(x)`; `HighlyCited(a)` of the advisor | `Advisor(x) = a` |
+| `Productivity_MF` | `HighlyCited(x)` ∈ {true, false} | `FieldOf(x)`; `Eminent(a)` of the advisor | `Advisor(x) = a` |
 
-`Advisor` and `Employer` are context nodes read from P184 and P108; `FieldOf` is bound to P101.
+`Advisor` and `Employer` are context nodes read from P184 and P108; `FieldOf` and `AdvisorField` are both
+bound to P101.
 
-LPD of `FieldOf(x)`, with parents `FieldOf(a)` for the advisor `a` and `InstitutionStrength(i)` (the
-parent is written `FieldOf(a)` to tell it from the node itself):
+**Why the advisor has its own random variables.** A student's field depending on the advisor's field
+is recursion on one random variable over `Person`. UnBBayes's SSBN builder recurses only through
+exactly one *orderable* ordinary variable, such as a time step:
+[`BuilderStructureImpl.createRecursiveParents`](../../../modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/ssbn/BuilderStructureImpl.java)
+throws `RV_NOT_RECURSIVE` otherwise, and `Person` is not ordered. Giving the advisor's field its own
+random variable keeps the example buildable today, at the cost of modelling one generation only: an
+advisor's own advisor is not followed. Recursion over a chain of people is listed under
+[Dependencies](#dependencies).
+
+LPD of `FieldOf(x)`, with parents `AdvisorField(a)` for the advisor `a` and `InstitutionStrength(i)`:
 
 ```text
-if any a have ( FieldOf(a) = Math ) [ Math = 0.70, Physics = 0.10, CS = 0.12, Biology = 0.02, Other = 0.06 ]
-else if any a have ( FieldOf(a) = Physics ) [ Math = 0.08, Physics = 0.72, CS = 0.10, Biology = 0.04, Other = 0.06 ]
-else if any a have ( FieldOf(a) = CS ) [ Math = 0.08, Physics = 0.04, CS = 0.80, Biology = 0.03, Other = 0.05 ]
-else if any a have ( FieldOf(a) = Biology ) [ Math = 0.02, Physics = 0.03, CS = 0.05, Biology = 0.85, Other = 0.05 ]
+if any a have ( AdvisorField = Math ) [ Math = 0.70, Physics = 0.10, CS = 0.12, Biology = 0.02, Other = 0.06 ]
+else if any a have ( AdvisorField = Physics ) [ Math = 0.08, Physics = 0.72, CS = 0.10, Biology = 0.04, Other = 0.06 ]
+else if any a have ( AdvisorField = CS ) [ Math = 0.08, Physics = 0.04, CS = 0.80, Biology = 0.03, Other = 0.05 ]
+else if any a have ( AdvisorField = Biology ) [ Math = 0.02, Physics = 0.03, CS = 0.05, Biology = 0.85, Other = 0.05 ]
 else [ Math = 0.15, Physics = 0.15, CS = 0.20, Biology = 0.20, Other = 0.30 ]
 ```
 
@@ -165,7 +175,7 @@ else [ Math = 0.15, Physics = 0.15, CS = 0.20, Biology = 0.20, Other = 0.30 ]
 | `InstitutionStrength` adds nothing in this script | Kept as a parent so learners (R6) can find it matters; a second version can add it |
 
 **Query it answers.** *What is the field of work of a scholar whose Wikidata item has none, given
-their advisor's field and their employer?* `FieldOf(Q_x)` given `Advisor(Q_x) = Q_a`, `FieldOf(Q_a) = CS`.
+their advisor's field and their employer?* `FieldOf(Q_x)` given `Advisor(Q_x) = Q_a`, `AdvisorField(Q_a) = CS`.
 
 **Soft evidence (for #1215).** A field-of-work claim with **deprecated** rank becomes weak evidence
 against that value, a **preferred** one strong evidence for it, and a claim with a "disputed by"
@@ -192,7 +202,9 @@ a few dozen tracks cut from one month of NOAA AIS, with MMSI numbers replaced by
 | `Declared_MF` | `DeclaredType(v)` ∈ {Fishing, Cargo, Tanker, Other} | — | — |
 
 `DeclaredType` binds to the AIS ship-type field; `AISGap` and `CloseApproach` are findings derived from
-SOSA observations (a gap is a missing report over a threshold). `CloseApproach(v, w, t)` has three
+SOSA observations (a gap is a missing report over a threshold). `Activity(v, t)` recurses over `TimeStep`, which
+must be declared an *ordered* entity: that is the one kind of recursion the SSBN builder supports
+(see example 1). `CloseApproach(v, w, t)` has three
 arguments and needs the n-ary check above.
 
 LPD of `AISGap(v, t)`, with parent `Activity(v, t)`:
@@ -272,17 +284,23 @@ legal-entity and control classes as the vocabulary *(after FIBO's ontology licen
 | MFrag | Resident nodes | Input nodes | Context nodes |
 |---|---|---|---|
 | `Opacity_MF` | `Opaque(j)` ∈ {true, false} | — | `IsA(j, Jurisdiction)` |
-| `Shell_MF` | `ShellLike(e)` ∈ {true, false} | `Opaque(j)`; `ShellLike(p)` of the direct parent | `Jurisdiction(e) = j`; `DirectParent(e) = p` |
+| `Holding_MF` | `HoldingShell(p)` ∈ {true, false} | `Opaque(k)` | `Jurisdiction(p) = k` |
+| `Shell_MF` | `ShellLike(e)` ∈ {true, false} | `Opaque(j)`; `HoldingShell(p)` of the direct parent | `Jurisdiction(e) = j`; `DirectParent(e) = p` |
 | `Exception_MF` | `ParentNotReported(e)` ∈ {true, false} | `ShellLike(e)` | — |
 
 `ParentNotReported` binds to Level 2 reporting exceptions; `DirectParent` is a context node from Level 2
-relationships, which makes `ShellLike` recursive up the chain.
+relationships.
 
-LPD of `ShellLike(e)`, with parents `Opaque(j)` and `ShellLike(p)` of the direct parent `p` (written
-`ShellLike(p)` to tell it from the node itself):
+**One level, not the whole chain.** The natural model makes `ShellLike` recursive up the ownership
+chain. As in example 1, the SSBN builder recurses only through one orderable ordinary variable, and
+`LegalEntity` is not ordered; ownership graphs can also contain cycles (cross-holdings). So the parent
+gets its own random variable, `HoldingShell(p)`, and the example follows one level of ownership. The
+full chain is listed under [Dependencies](#dependencies).
+
+LPD of `ShellLike(e)`, with parents `Opaque(j)` and `HoldingShell(p)` of the direct parent `p`:
 
 ```text
-if any p have ( ShellLike(p) = true ) [ true = 0.40, false = 0.60 ]
+if any p have ( HoldingShell = true ) [ true = 0.40, false = 0.60 ]
 else if any j have ( Opaque = true ) [ true = 0.15, false = 0.85 ]
 else [ true = 0.02, false = 0.98 ]
 ```
@@ -290,13 +308,14 @@ else [ true = 0.02, false = 0.98 ]
 | Number | Reason (illustrative) |
 |---|---|
 | P(shell-like \| shell-like parent) = 0.40 | Layered structures stack holding vehicles |
+| P(parent is a holding shell \| opaque jurisdiction) = 0.25, otherwise 0.03 *(in `Holding_MF`)* | Holding vehicles cluster in secrecy jurisdictions |
 | P(shell-like \| opaque jurisdiction) = 0.15 | Secrecy jurisdictions attract holding companies, most of them legitimate |
 | P(shell-like) otherwise = 0.02 | Most registered entities trade |
 | P(parent not reported \| shell-like) = 0.50, otherwise 0.10 | Non-consolidating or undisclosed parents are common for both, more so for shells |
 
 **Query it answers.** *How likely is entity E1 to be shell-like, given that it does not report its
-parent and its grandparent is registered in an opaque jurisdiction?* `ShellLike(E1)` given
-`ParentNotReported(E1) = true` and `Opaque(J1) = true` for the grandparent's jurisdiction.
+parent and its direct parent is registered in an opaque jurisdiction?* `ShellLike(E1)` given
+`ParentNotReported(E1) = true` and `Opaque(J2) = true` for the parent's jurisdiction.
 
 ### 5. Rare-disease phenotypes (MONDO or DOID, HPO)
 
@@ -365,10 +384,10 @@ For the PM's entity-import test cases, the short form:
 
 | Example | Ontology | Entity types | Random variables | One query |
 |---|---|---|---|---|
-| Scholars | Wikidata (P108, P69, P184, P101); LUBM | Person, Institution, Field | `FieldOf`, `InstitutionStrength`, `HighlyCited` | `FieldOf(x)` given the advisor's field |
+| Scholars | Wikidata (P108, P69, P184, P101); LUBM | Person, Institution, Field | `FieldOf`, `AdvisorField`, `Eminent`, `InstitutionStrength`, `HighlyCited` | `FieldOf(x)` given the advisor's field |
 | Maritime | NOAA AIS, SOSA/SSN, OWL-Time, SAREF4MARI | Vessel, Area, TimeStep | `Activity`, `AISGap`, `CloseApproach`, `DeclaredType` | `Activity(V1, T3)` given a gap and an approach |
 | Procurement | ePO, TED | Procedure, Organisation | `Collusion`, `SingleBidder`, `ShortTenderPeriod`, `RelatedToWinner` | `Collusion(P1)` given three red flags |
-| Ownership | GLEIF L1/L2, FIBO | LegalEntity, Jurisdiction | `Opaque`, `ShellLike`, `ParentNotReported` | `ShellLike(E1)` given an unreported parent |
+| Ownership | GLEIF L1/L2, FIBO | LegalEntity, Jurisdiction | `Opaque`, `HoldingShell`, `ShellLike`, `ParentNotReported` | `ShellLike(E1)` given an unreported parent |
 | Rare disease | MONDO/DOID, HPO | Patient, Disease, Phenotype | `Has`, `Shows` | `Has(X1, d)` given three phenotype findings |
 
 ## Dependencies
@@ -381,6 +400,7 @@ For the PM's entity-import test cases, the short form:
 | Findings from a live endpoint (Wikidata, TED) | No: extract a slice offline with a SPARQL `CONSTRUCT` and ship it | — | — | **Yes** |
 | Soft evidence from ranks or confidence | No | — | — | **Yes** |
 | Random variables with three arguments bound to OWL | *To be checked* | Format can state the binding | — | — |
+| Recursion along a chain of people or owners (examples 1 and 4) | **No**: the SSBN builder recurses only through one orderable ordinary variable (`createRecursiveParents`, `RV_NOT_RECURSIVE`); the examples use a separate random variable for the advisor or parent | — | — | — (an SSBN builder change; no issue yet) |
 
 So, *(recommendation)*: build **Scholars and Procurement first**, as offline slices on today's
 plug-in, because they need no live endpoint and the fewest three-argument variables; write them in the
