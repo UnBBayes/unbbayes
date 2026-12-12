@@ -8,3 +8,8 @@
   see <a href="{{ 'project/whats-new/' | url }}">What's new</a> and
   <a href="{{ 'get-started/install/' | url }}">Install and run</a>.
 {% endblock %}
+
+{#- PNG favicon for browsers without SVG favicons (issue #1272); the SVG one comes from theme.favicon. -#}
+{% block extrahead %}
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ 'assets/brand/favicon.png' | url }}">
+{% endblock %}

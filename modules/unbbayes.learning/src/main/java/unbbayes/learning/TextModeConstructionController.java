@@ -147,8 +147,9 @@ public class TextModeConstructionController {
 	 *                        repetitions of data (compressed data format).
 	 * @param data            : training data matrix. Rows (data.length) are data
 	 *                        entries, and columns (data[i].length) are
-	 *                        attributes/columns. Columns must match
-	 *                        variablesVector.
+	 *                        attributes/columns. Columns must match the
+	 *                        variablesVector entries that are not count columns
+	 *                        ({@link LearningNode#getRep()} false).
 	 * @param repetitions     : if data is compressed (i.e., variablesVector
 	 *                        contains attributes that represent repetition of data
 	 *                        rows), then this vector shall indicate how many times
@@ -170,8 +171,10 @@ public class TextModeConstructionController {
 	 *                        repetitions of data (compressed data format).
 	 * @param data            : training data matrix. Rows (data.length) are data
 	 *                        entries, and columns (data[i].length) are
-	 *                        attributes/columns. Columns must match
-	 *                        variablesVector.
+	 *                        attributes/columns. Columns must match the
+	 *                        variablesVector entries whose
+	 *                        {@link LearningNode#getRep()} is false, in order: a
+	 *                        count column has no column in data.
 	 * @param repetitions     : if data is compressed (i.e., variablesVector
 	 *                        contains attributes that represent repetition of data
 	 *                        rows), then this vector shall indicate how many times
@@ -179,6 +182,8 @@ public class TextModeConstructionController {
 	 *                        does not contain repetition attribute.
 	 * @param template        : template to be used for the Bayes net structure and
 	 *                        random variables.
+	 * @throws IllegalArgumentException if data is empty, or its width differs from
+	 *                                  the number of non-count columns.
 	 * @see #getVariablesVectorAsList()
 	 * @see #getRepeatingRows()
 	 * @see #getMatrix()
@@ -196,8 +201,18 @@ public class TextModeConstructionController {
 		if (data.length <= 0) {
 			throw new IllegalArgumentException("data.length == 0");
 		}
-		if (variablesVector.size() != data[0].length) {
-			throw new IllegalArgumentException("variablesVector.size() != data[0].length");
+		// The matrix holds one column per data attribute. A count column (compressed data,
+		// LearningNode#getRep()) is not a matrix column: its values go to the repetitions
+		// array instead, so it is left out of the expected width (issue #390).
+		int dataColumns = 0;
+		for (LearningNode node : variablesVector) {
+			if (!node.getRep()) {
+				dataColumns++;
+			}
+		}
+		if (dataColumns != data[0].length) {
+			throw new IllegalArgumentException("data[0].length is " + data[0].length + ", but variablesVector has "
+					+ dataColumns + " data columns (count columns excluded)");
 		}
 		
 		this.variablesVector = variablesVector;

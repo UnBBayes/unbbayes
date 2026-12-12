@@ -60,8 +60,8 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
 ## 4. Monte uma rede com ele
 
 1. Comece uma rede vazia com o primeiro botão da barra, ou feche as outras: sem rede aberta, o
-   assistente começa uma. Se já houver uma rede aberta, o assistente monta nela; ele não abre
-   uma segunda.
+   assistente começa uma. Se já houver uma rede aberta e você pedir uma nova, o assistente a
+   abre em outra janela e deixa a aberta como estava.
 2. Peça: *Monte uma rede sobre chuva, irrigador e grama molhada, e me ensine enquanto faz.*
 
 O assistente acrescenta os nós e depois as setas, explicando cada passo e como você faria à mão.
