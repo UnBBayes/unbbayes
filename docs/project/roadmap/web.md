@@ -32,10 +32,10 @@
 - **Comes after (soft):** `web-1.1.0`
 - **Other prerequisites:** login ADR #1346 (Rommel); REST v1 ADR #1315
 - **Milestones:**
-    - M1 ADRs: [#1346](https://github.com/UnBBayes/unbbayes/issues/1346), [#1315](https://github.com/UnBBayes/unbbayes/issues/1315 "ADR: versioned public REST API v1 for the web server (contract for Python, notebooks and agents)"), [#1246](https://github.com/UnBBayes/unbbayes/issues/1246 "Web 1.2 plan (draft): durable networks, staleness check, share by link")
-    - M2 Saved networks and sign-in: [#1338](https://github.com/UnBBayes/unbbayes/issues/1338 "Web 1.2: saved networks: append-only op log on PostgreSQL, replayed on start"), [#1347](https://github.com/UnBBayes/unbbayes/issues/1347)
-    - M3 Guests, ownership, REST v1: [#1348](https://github.com/UnBBayes/unbbayes/issues/1348), [#1349](https://github.com/UnBBayes/unbbayes/issues/1349)
-    - M4 Privacy notice and ship: [#1341](https://github.com/UnBBayes/unbbayes/issues/1341 "Web 1.2: data notice for networks stored on web.unbbayes.org")
+    - M1 ADRs: [#1346](https://github.com/UnBBayes/unbbayes/issues/1346 "ADR: web login (OIDC: Google, GitHub), guest limits and sharing"), [#1315](https://github.com/UnBBayes/unbbayes/issues/1315 "ADR: versioned public REST API v1 for the web server (contract for Python, notebooks and agents)"), [#1246](https://github.com/UnBBayes/unbbayes/issues/1246 "Web 1.2 plan (draft): durable networks, staleness check, share by link")
+    - M2 Saved networks and sign-in: [#1351](https://github.com/UnBBayes/unbbayes/issues/1351 "Web 1.2: security baseline: Spring Security, auth.mode=off by default, JDBC sessions, CSRF"), [#1338](https://github.com/UnBBayes/unbbayes/issues/1338 "Web 1.2: saved networks: append-only op log on PostgreSQL, replayed on start"), [#1347](https://github.com/UnBBayes/unbbayes/issues/1347 "Web 1.2: sign-in with Google and GitHub, with pluggable providers")
+    - M3 Guests, ownership, REST v1: [#1348](https://github.com/UnBBayes/unbbayes/issues/1348 "Web 1.2: guest mode with limits; the full feature set for signed-in users"), [#1349](https://github.com/UnBBayes/unbbayes/issues/1349 "Web 1.2: networks owned by accounts, a my networks list, and migration of existing networks"), [#1352](https://github.com/UnBBayes/unbbayes/issues/1352 "Web 1.2: personal access tokens (read, write, mcp) for REST v1")
+    - M4 Privacy notice and ship: [#1341](https://github.com/UnBBayes/unbbayes/issues/1341 "Web 1.2: privacy and data notice for accounts and stored networks"), [#1353](https://github.com/UnBBayes/unbbayes/issues/1353 "Web 1.2: Cloud Run auth config with Secret Manager references")
 
 ### `web-1.3.0`: web-v1.3.0: model gallery and copy links
 
