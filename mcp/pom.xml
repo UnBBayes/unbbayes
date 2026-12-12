@@ -13,7 +13,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes-mcp</artifactId>
-	<version>1.0.0</version>
+	<version>1.0.0-SNAPSHOT</version>
 	<name>UnBBayes MCP server (prototype)</name>
 	<description>Read-only MCP server (JSON-RPC 2.0 over stdio) exposing UnBBayes inference as tools.</description>
 
