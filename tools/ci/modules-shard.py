@@ -3,6 +3,7 @@
 
     tools/ci/modules-shard.py <shard>    prints the shard's modules, comma separated, for `mvn -pl`
     tools/ci/modules-shard.py --check    fails unless the shards together hold every module, once
+    tools/ci/modules-shard.py --shards   prints the shard names, one per line
 
 The `modules` job used to test all 37 modules in one reactor (30 min on main, 25 of them in four
 modules). Now four jobs each test their own group, so every module is still tested exactly once on every
@@ -59,7 +60,9 @@ def main(argv):
     if len(argv) != 2:
         raise SystemExit(__doc__)
     modules = all_modules()
-    if argv[1] == '--check':
+    if argv[1] == '--shards':
+        print('\n'.join(SHARDS))
+    elif argv[1] == '--check':
         print('%d modules in %d shards, each once' % (len(check(modules)), len(SHARDS)))
     else:
         print(','.join(shard_modules(argv[1], modules)))

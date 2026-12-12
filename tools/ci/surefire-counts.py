@@ -3,11 +3,13 @@
 
     tools/ci/surefire-counts.py count <dir>          TSV: module, tests, failures, errors, skipped
     tools/ci/surefire-counts.py merge <file>...      the sum of such TSVs, and a total row
+    tools/ci/surefire-counts.py verify <dir>         every shard's artifact folder is there and says success
 
 The sharded `modules` job writes one TSV per shard; the aggregator job merges them into the job summary,
 so the number of tests a run executed can be compared with the one-job run it replaced (1037 tests in 31
 modules on main, 2026-12-12). A module reported by two shards is a mistake and fails the merge.
 """
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -43,6 +45,28 @@ def merge(files):
     return merged
 
 
+def verify(root, shards):
+    """Problems with the shard artifacts under root: a shard missing, or one whose status is not success.
+
+    Each shard uploads `surefire-counts-<shard>/shard-status.txt` holding its job.status.
+    """
+    problems = []
+    for name in shards:
+        status = Path(root) / ('surefire-counts-%s' % name) / 'shard-status.txt'
+        if not status.is_file():
+            problems.append('shard %s did not report' % name)
+        elif status.read_text(encoding='utf-8').strip() != 'success':
+            problems.append('shard %s finished as %s' % (name, status.read_text(encoding='utf-8').strip()))
+        tsv_file = status.with_name('surefire-counts.tsv')
+        if tsv_file.is_file():
+            for module, row in merge([tsv_file]).items():
+                if row[1] or row[2]:
+                    problems.append('%s: %d failures, %d errors' % (module, row[1], row[2]))
+        elif status.is_file():
+            problems.append('shard %s has no test counts' % name)
+    return problems
+
+
 def tsv(totals, total_row=False):
     lines = ['module\ttests\tfailures\terrors\tskipped']
     for module in sorted(totals):
@@ -58,6 +82,13 @@ def main(argv):
         print(tsv(count(argv[2])))
     elif len(argv) >= 3 and argv[1] == 'merge':
         print(tsv(merge(argv[2:]), total_row=True))
+    elif len(argv) == 3 and argv[1] == 'verify':
+        shards = [line for line in subprocess.check_output(
+            [sys.executable, str(Path(__file__).with_name('modules-shard.py')), '--shards'], text=True).split() if line]
+        problems = verify(argv[2], shards)
+        for problem in problems:
+            print('::error::' + problem)
+        raise SystemExit(1 if problems else 0)
     else:
         raise SystemExit(__doc__)
 

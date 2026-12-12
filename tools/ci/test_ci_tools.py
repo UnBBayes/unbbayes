@@ -74,5 +74,54 @@ class CountsTest(unittest.TestCase):
                 counts.merge([a, c])
 
 
+class VerifyTest(unittest.TestCase):
+    def shard_dirs(self, root, statuses):
+        for name, status in statuses.items():
+            d = Path(root) / ('surefire-counts-%s' % name)
+            d.mkdir()
+            if status is not None:
+                (d / 'shard-status.txt').write_text(status + '\n')
+
+    def with_counts(self, root, rows):
+        for name in shard.SHARDS:
+            d = Path(root) / ('surefire-counts-%s' % name)
+            d.mkdir(exist_ok=True)
+            (d / 'shard-status.txt').write_text('success\n')
+            (d / 'surefire-counts.tsv').write_text(
+                'module\ttests\tfailures\terrors\tskipped\n' + rows.get(name, 'm-%s\t1\t0\t0\t0\n' % name))
+
+    def test_all_shards_reporting_success_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.with_counts(d, {})
+            self.assertEqual([], counts.verify(d, shard.SHARDS))
+
+    def test_three_of_four_shards_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.with_counts(d, {})
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest')
+            self.assertEqual(['shard rest did not report'], counts.verify(d, shard.SHARDS))
+
+    def test_failures_or_errors_in_the_counts_fail_even_when_the_status_says_success(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.with_counts(d, {'optimizer': 'OptimizerUtils\t5\t1\t2\t0\n'})
+            self.assertEqual(['OptimizerUtils: 1 failures, 2 errors'], counts.verify(d, shard.SHARDS))
+
+    def test_a_shard_with_no_count_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.with_counts(d, {})
+            (Path(d) / 'surefire-counts-rest' / 'surefire-counts.tsv').unlink()
+            self.assertEqual(['shard rest has no test counts'], counts.verify(d, shard.SHARDS))
+
+    def test_a_failed_a_cancelled_and_a_missing_shard_are_each_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.shard_dirs(d, {'protege': 'failure', 'optimizer': 'cancelled', 'markov-sbn': None})
+            problems = counts.verify(d, shard.SHARDS)
+            self.assertIn('shard protege finished as failure', problems)
+            self.assertIn('shard optimizer finished as cancelled', problems)
+            self.assertIn('shard markov-sbn did not report', problems)
+            self.assertIn('shard rest did not report', problems)
+
+
 if __name__ == '__main__':
     unittest.main()
