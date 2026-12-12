@@ -14,6 +14,8 @@ export interface ServiceInfo {
   deleteAllowed?: boolean;
   /** How many days a deleted network can be restored (#1283); absent from older servers. */
   deleteRetentionDays?: number;
+  /** Where to count a visit (#1398): set only by the hosted public copy; absent means count nothing. */
+  analytics?: string;
 }
 
 export async function fetchInfo(fetcher: typeof fetch = fetch): Promise<ServiceInfo> {

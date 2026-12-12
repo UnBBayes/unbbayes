@@ -1,0 +1,56 @@
+# The UnBBayes Python package (issue #1354): tooling only for now. The client modules, which mirror
+# the REST v1 surface, come once that design (#1329, sections 7-8) is accepted (#1320).
+[project]
+name = "unbbayes"
+version = "0.1.0.dev0"
+description = "Python client for UnBBayes, the Bayesian network and influence diagram toolkit"
+readme = "README.md"
+license = "LGPL-3.0-or-later"
+authors = [{ name = "The UnBBayes developers" }]
+# 3.10 reached end of life in October 2026; 3.11 is the oldest CPython still supported.
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://unbbayes.org"
+Source = "https://github.com/UnBBayes/unbbayes/tree/main/python"
+Issues = "https://github.com/UnBBayes/unbbayes/issues"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+# The sdist carries the package, its tests and its docs; the parity corpus stays in the repository
+# (tests find it through UNBBAYES_PARITY_DIR when run from an unpacked sdist).
+include = ["src/unbbayes", "tests", "README.md", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/unbbayes"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, simplify
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+# the tests' helper module, imported from tests/ through conftest.py
+known-first-party = ["unbbayes", "parity"]

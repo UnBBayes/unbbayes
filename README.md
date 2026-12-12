@@ -48,7 +48,7 @@ extra step is needed.
 
 ```sh
 mvn -DskipTests package                   # target/unbbayes-<version>.jar
-mvn -DskipTests package assembly:single   # target/unbbayes-<version>-dist.zip
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single   # target/unbbayes-<version>-dist.zip
 ```
 
 The jar's manifest sets `unbbayes.Main` as the main class and expects the

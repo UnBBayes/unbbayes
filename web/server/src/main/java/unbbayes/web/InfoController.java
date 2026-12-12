@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,10 +27,14 @@ public class InfoController {
 	private final BuildProperties build;
 	/** Whether deleting is allowed (#1261); null in tests that build the controller alone. */
 	private final NetworkService networks;
+	/** The visit counter's address (#1398); empty, the default, means the editor counts nothing. */
+	private final String analytics;
 
-	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks) {
+	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks,
+			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics) {
 		this.build = build.getIfAvailable();
 		this.networks = networks.getIfAvailable();
+		this.analytics = analytics == null ? "" : analytics.trim();
 	}
 
 	@GetMapping("/api/info")
@@ -48,6 +53,10 @@ public class InfoController {
 		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
 		// how long a deleted network can be restored (#1283)
 		info.put("deleteRetentionDays", networks == null ? 7 : networks.retentionDays());
+		// where the editor counts a visit, only on a deployment that set it (#1398); absent otherwise
+		if (!analytics.isEmpty()) {
+			info.put("analytics", analytics);
+		}
 		return info;
 	}
 }

@@ -87,6 +87,8 @@ import unbbayes.util.DocsLinks;
 public class AssistantPanel extends JPanel {
 
 	private static final long serialVersionUID = 1L;
+	/** Logs what the panel recovers from without telling the user, such as a failed new window (#1368). */
+	static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(AssistantPanel.class.getName());
 
 	/** The network the assistant works on: the editor's selected window, or a test session. */
 	public interface Target {
@@ -921,6 +923,8 @@ public class AssistantPanel extends JPanel {
 				Thread.currentThread().interrupt();
 				return null;
 			} catch (java.lang.reflect.InvocationTargetException e) {
+				// the tool answers not_opened; keep why for whoever reads the log (#1368)
+				LOG.log(java.util.logging.Level.WARNING, "Could not open a new network window", e.getCause());
 				return null;
 			}
 			return opened.get();
@@ -1039,7 +1043,8 @@ public class AssistantPanel extends JPanel {
 	 */
 	void undo(Assistant.Change change) {
 		if (!change.isUndone() && !assistant.undo(change)) {
-			status.setText(text(target != null && !target.isEditable() ? "compiledMode" : "undoBlocked"));
+			// the change's own window decides (#1368): it may not be the current target
+			status.setText(text(assistant.isEditable(change) ? "undoBlocked" : "compiledMode"));
 		} else {
 			status.setText(" ");
 		}
@@ -1049,7 +1054,8 @@ public class AssistantPanel extends JPanel {
 	/** Puts back an undone change, if nothing was done after the undo. */
 	void redo(Assistant.Change change) {
 		if (change.isUndone() && !assistant.redo(change)) {
-			status.setText(text(target != null && !target.isEditable() ? "compiledMode" : "redoBlocked"));
+			// the change's own window decides (#1368): it may not be the current target
+			status.setText(text(assistant.isEditable(change) ? "redoBlocked" : "compiledMode"));
 		} else {
 			status.setText(" ");
 		}

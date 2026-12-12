@@ -224,6 +224,36 @@ def mismatches(root):
     return found
 
 
+_LIBRARY_PATH = re.compile(r'\bpath="([^"]+)\.jar"')
+
+
+def stale_library_paths(root):
+    """Return ``(plugin.xml, jar path)`` for every descriptor that names an older jar of its own module.
+
+    A descriptor is the module's own when its library is ``<artifactId>-<version>.jar`` of the
+    nearest pom above it (a development copy of another plug-in names another artifact and is
+    left alone, pinned to the version it was written for). If that version is not the module's
+    version, the plug-in ZIP ships a jar the descriptor does not name and the plug-in cannot load
+    (#1448: umpst, prs.sbn and prowl2rl were missed when their descriptors sat deeper than
+    ``modules/<m>/plugins/<m>/``).
+    """
+    own = {}
+    for pom in _files(root, "pom.xml"):
+        artifact, version = _project(_read(pom))
+        if artifact and version:
+            own[artifact] = version
+    found = []
+    for xml in _files(root, "plugin.xml"):
+        artifact = _own_artifact(root, xml)
+        if artifact is None or artifact not in own or artifact == CORE:
+            continue
+        for match in _LIBRARY_PATH.finditer(_read(xml)):
+            base = match.group(1)
+            if base.startswith(artifact + "-") and base[len(artifact) + 1:] != own[artifact]:
+                found.append((xml.relative_to(root), base + ".jar"))
+    return found
+
+
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
     changed = []
@@ -306,7 +336,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
-    apply(args.root.resolve(), versions, check=args.check)
+    root = args.root.resolve()
+    apply(root, versions, check=args.check)
+    if not args.check:
+        stale = stale_library_paths(root)
+        for xml, jar in stale:
+            print(f"error: {xml} names {jar}, but its module is built as another version", file=sys.stderr)
+        if stale:
+            return 1
     return 0
 
 

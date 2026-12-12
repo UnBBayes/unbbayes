@@ -12,7 +12,7 @@ title: UnBBayes
 abstract: >-
   A plug-in based open-source framework, written in Java, for modelling, learning and reasoning
   with probabilistic networks: Bayesian networks, influence diagrams, MEBN/PR-OWL and more.
-# Software authors: the 2011 chapter's authors, in its order (to be confirmed by Rommel, #1310).
+# Software authors: the 2011 chapter's authors, in its order (confirmed by Rommel, 2026-12-12, #1310).
 authors:
   - family-names: Matsumoto
     given-names: Shou

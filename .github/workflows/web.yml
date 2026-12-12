@@ -161,3 +161,44 @@ jobs:
         with:
           scope: e2e
           complete: ${{ job.status == 'success' }}
+
+  # The image as Cloud Run runs it (#1266): the postgres profile configured only by environment
+  # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: unbbayes
+          POSTGRES_USER: unbbayes
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U unbbayes -d unbbayes" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+
+      - name: Run it with environment-variable configuration and smoke-test it
+        run: |
+          docker run -d --name web --network host \
+            -e PORT=9090 \
+            -e SPRING_PROFILES_ACTIVE=postgres \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/unbbayes \
+            -e SPRING_DATASOURCE_USERNAME=unbbayes \
+            -e SPRING_DATASOURCE_PASSWORD=ci-only-password \
+            -e UNBBAYES_WEB_ALLOW_REMOTE=true -e UNBBAYES_WEB_TRUST_PROXY=true \
+            unbbayes-web:ci
+          SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh http://127.0.0.1:9090 \
+            || { docker logs web; exit 1; }
+          curl -fsS http://127.0.0.1:9090/actuator/health/readiness | grep -q '"UP"'
+          curl -fsS http://127.0.0.1:9090/actuator/health/liveness | grep -q '"UP"'
+          docker rm -f web

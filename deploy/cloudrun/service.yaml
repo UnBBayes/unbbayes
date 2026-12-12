@@ -1,0 +1,68 @@
+# Cloud Run service for the web version (#1266). No secrets here: the database password comes from
+# Google Secret Manager. deploy/cloudrun/deploy.sh fills in the ${...} values and applies this file.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: unbbayes-web
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # maxScale 1 is REQUIRED FOR CORRECTNESS, not a cost setting: each network's edits are ordered
+        # by one in-memory executor in one server process. Two instances would each load the same
+        # network and append conflicting ops to its log. Never raise it without a shared lock first.
+        # minScale 0 scales to zero for the free tier.
+        autoscaling.knative.dev/maxScale: "1"
+        autoscaling.knative.dev/minScale: "0"
+        run.googleapis.com/sessionAffinity: "true"
+        # CPU only while a request (or an open WebSocket) is being served
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 3600        # WebSockets last up to 60 minutes; the editor reconnects
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              memory: 1Gi
+              cpu: "1"
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: postgres
+            - name: SERVER_ADDRESS
+              value: 0.0.0.0
+            - name: UNBBAYES_WEB_ALLOW_REMOTE      # #1263's guard: this deploy is meant to be public
+              value: "true"
+            - name: UNBBAYES_WEB_TRUST_PROXY       # per-client limits use X-Forwarded-For (#1263)
+              value: "true"
+            - name: UNBBAYES_WEB_ALLOW_DELETE        # no sign-in: nobody may delete others' networks (#1261)
+              value: "false"
+            - name: UNBBAYES_WEB_LIST_NETWORKS       # no sign-in: a network is as private as its id, so the list shows only the gallery (#1332)
+              value: gallery
+            - name: UNBBAYES_WEB_ANALYTICS_GOATCOUNTER   # visit counting on this copy only: no cookies, a fixed page name, never a network id (#1398)
+              value: https://unbbayes-web.goatcounter.com/count
+            - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
+              value: "400000000"
+            - name: SPRING_DATASOURCE_URL          # Neon: jdbc:postgresql://HOST/DB?sslmode=require
+              value: ${DATABASE_URL}
+            - name: SPRING_DATASOURCE_USERNAME
+              value: ${DATABASE_USER}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: unbbayes-db-password
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+            periodSeconds: 30

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -419,9 +420,36 @@ public class AssistantPanelTest {
 	 */
 	private final class TwoWindows implements AssistantPanel.Targets {
 		final NetworkSession second = new NetworkSession();
-		final AssistantPanel.Target first = sessionTarget().current();
-		AssistantPanel.Target selected = first;
+		final AssistantPanel.Target first;
+		AssistantPanel.Target selected;
 		int created;
+
+		/** The first window is the test's session, editable. */
+		TwoWindows() {
+			this(new SessionWorkspace(session, registry));
+		}
+
+		/** The first window is {@code firstWorkspace} on the test's session (#1368: one in run mode). */
+		TwoWindows(final Workspace firstWorkspace) {
+			first = new AssistantPanel.Target() {
+				public Object getKey() {
+					return session;
+				}
+
+				public String getName() {
+					return "Flu";
+				}
+
+				public Workspace getWorkspace() {
+					return firstWorkspace;
+				}
+
+				public boolean isEditable() {
+					return firstWorkspace.isEditable();
+				}
+			};
+			selected = first;
+		}
 
 		public AssistantPanel.Target current() {
 			return selected;
@@ -495,6 +523,106 @@ public class AssistantPanelTest {
 		assertFalse(panel.getConversationHtml().contains("Now working on"));
 		assertTrue("the first message is still in the conversation",
 				panel.getConversationHtml().contains("Open a new network and build one with me."));
+	}
+
+	/**
+	 * #1368: after the conversation moved to a new window, Undo on a card from the old window is
+	 * explained by the old window. Here the old window is in run mode (not editable, undo refused)
+	 * and the new one is editable: the status says to switch to edit mode, not that the network
+	 * changed. Before the fix the panel asked the current (new) window and said the latter.
+	 */
+	@Test
+	public void anOldCardsRefusedUndoIsExplainedByItsOwnWindow() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		session.getUndoManager().discardAllEdits();
+		final boolean[] runMode = { false };
+		Workspace firstWindow = new SessionWorkspace(session, registry) {
+			@Override
+			public boolean isEditable() {
+				return !runMode[0];
+			}
+
+			@Override
+			public boolean undo(javax.swing.undo.UndoableEdit step) {
+				return !runMode[0] && super.undo(step); // a window in run mode refuses edits
+			}
+		};
+		TwoWindows editor = new TwoWindows(firstWindow);
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(editor, settings, model, Locale.ENGLISH));
+		AssistantPanel panel = made[0];
+
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now a new one.", "new_network_window", "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Done.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add Fever, then start a new network with Rain."));
+		settle(panel);
+		assertEquals(1, editor.created);
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertNotNull(editor.second.getNetwork().getNode("Rain"));
+
+		runMode[0] = true; // the user compiles the old window
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertEquals("Switch to edit mode to apply changes.", panel.getStatusForTest());
+		assertNotNull("the refused undo left Fever", session.getNetwork().getNode("Fever"));
+
+		runMode[0] = false; // back in edit mode, the same card undoes in the old window
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNull(session.getNetwork().getNode("Fever"));
+		assertNotNull("the new window is untouched", editor.second.getNetwork().getNode("Rain"));
+	}
+
+	/**
+	 * #1368: when opening the new window throws on the Swing thread, the opener answers null (the
+	 * tool then reports not_opened) and logs the cause instead of dropping it.
+	 */
+	@Test
+	public void aFailedNewWindowIsLogged() throws Exception {
+		final IllegalStateException boom = new IllegalStateException("no window today");
+		AssistantPanel.Targets failing = new AssistantPanel.Targets() {
+			public AssistantPanel.Target current() {
+				return sessionTarget().current();
+			}
+
+			public boolean canCreate() {
+				return true;
+			}
+
+			public AssistantPanel.Target create() {
+				throw boom;
+			}
+		};
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(failing, settings, model, Locale.ENGLISH));
+		final java.util.List<java.util.logging.LogRecord> logged = new java.util.ArrayList<java.util.logging.LogRecord>();
+		java.util.logging.Handler handler = new java.util.logging.Handler() {
+			public void publish(java.util.logging.LogRecord record) {
+				logged.add(record);
+			}
+
+			public void flush() {
+			}
+
+			public void close() {
+			}
+		};
+		boolean parentHandlers = AssistantPanel.LOG.getUseParentHandlers();
+		AssistantPanel.LOG.setUseParentHandlers(false); // keep the expected warning out of the build log
+		AssistantPanel.LOG.addHandler(handler);
+		try {
+			// off the Swing thread, as a turn calls it
+			assertNull(made[0].windowOpener().open());
+		} finally {
+			AssistantPanel.LOG.removeHandler(handler);
+			AssistantPanel.LOG.setUseParentHandlers(parentHandlers);
+		}
+		assertEquals(1, logged.size());
+		assertEquals(java.util.logging.Level.WARNING, logged.get(0).getLevel());
+		assertSame(boom, logged.get(0).getThrown());
 	}
 
 	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */

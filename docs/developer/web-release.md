@@ -49,6 +49,11 @@ an issue number and a one-line summary that a user can understand. Rows are adde
 closes the issue. The release commit puts the version and date on the section headed "Unreleased".
 Changes that only touch tests, CI or docs are not listed.
 
+Each release or release candidate has its own section, headed by its version (`## 1.0.0-rc2`), and a
+later release never overwrites an earlier one. `web-release.yml` takes a release's notes from the section
+with its version, else from "Unreleased". A security fix also gets a security note under `docs/project/`,
+in English and Portuguese, like the XMLBIF one (#1194), and a test that keeps it honest.
+
 ## The workflow
 
 Before a release, every PR that changes `web/`, the core (`src/main/`), `examples/bn/` or `pom.xml`

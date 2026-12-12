@@ -26,7 +26,7 @@ As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que apar
    [versão mais recente](https://github.com/UnBBayes/unbbayes/releases/latest).
    A mesma página tem os ZIPs dos plug-ins e o `SHA256SUMS.txt`, para conferir os arquivos baixados
    (`shasum -a 256 -c SHA256SUMS.txt` no macOS e no Linux). As mudanças estão em
-   [Novidades](novidades.md).
+   [Novidades](novidades/index.md).
 2. Descompacte onde quiser. Você terá uma pasta `unbbayes-<versão>/` com:
 
     | Arquivo ou pasta | O que é |
@@ -50,12 +50,14 @@ Você precisa do [Git](https://git-scm.com/), do JDK 21 e do [Maven](https://mav
 ```sh
 git clone https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 ```
 
 Isso gera `target/unbbayes-<versão>-dist.zip`, com a mesma estrutura do zip publicado, exceto que o jar
 mantém a versão no nome (`unbbayes-<versão>.jar`). Descompacte-o e siga abaixo; os lançadores encontram
 qualquer um dos dois nomes.
+A parte `-Dgit.commit` coloca o commit curto do git no ID da compilação que Ajuda > Sobre mostra; sem ela, o ID
+termina em `unknown`.
 
 !!! note "Observação"
     O jar em `target/` sozinho não inicia: ele procura as bibliotecas numa pasta `lib/` ao seu lado, que
@@ -97,8 +99,8 @@ A janela principal abre com os menus **Arquivo**, **Editar**, **Exibir**, **Jane
 (em inglês: File, Edit, View, Window, Plugins, Help). **Ajuda → Guia do usuário** abre este site. Continue em
 [Sua primeira rede bayesiana](primeira-rede.md).
 
-![A janela principal com asia.net aberta](../assets/whats-new/after-pt/light/02-edit.png#only-light)
-![A janela principal com asia.net aberta](../assets/whats-new/after-pt/dark/02-edit.png#only-dark)
+![A janela principal com asia.net aberta](../assets/whats-new/4.38.64/after-pt/light/02-edit.png#only-light)
+![A janela principal com asia.net aberta](../assets/whats-new/4.38.64/after-pt/dark/02-edit.png#only-dark)
 
 ### Idioma
 

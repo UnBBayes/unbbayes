@@ -51,21 +51,31 @@ jobs:
           scope: mcp
 
       # Every file of a release carries the same published core: the one mcp/pom.xml pins in
-      # unbbayes.version (4.48.85), built here from its tag, because the core's releases are on GitHub
-      # and not on Maven Central. (mcp-tests.yml checks the server against main's core instead.)
-      - name: Build the released core
+      # unbbayes.version on release/mcp-1.0.0 and its tag (4.48.85), built here from its tag v<version>,
+      # because the core's releases are on GitHub and not on Maven Central. On main the pom names a
+      # -SNAPSHOT, and the core is built from the checkout itself.
+      - name: Build the core
         run: |
           set -o pipefail
+          # tail -n 1: after a retried download the shim has passed on the failed attempt's output too
           core=$(mvn -B -q -f mcp/pom.xml help:evaluate -Dexpression=unbbayes.version -DforceStdout | tail -n 1)
+          case "$core" in
+          *-SNAPSHOT)
+            mvn -B -q -DskipTests install
+            core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+            ;;
+          *)
+            git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
+            git worktree add "$RUNNER_TEMP/core" "v$core"
+            (cd "$RUNNER_TEMP/core" && mvn -B -q -DskipTests install)
+            ;;
+          esac
           echo "UNBBAYES_CORE=$core" >> "$GITHUB_ENV"
-          git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
-          git worktree add "$RUNNER_TEMP/core" "v$core"
-          (cd "$RUNNER_TEMP/core" && mvn -B -q -DskipTests install)
 
       - name: Build the server
         run: mvn -B -q -f mcp/pom.xml -DskipTests -Dunbbayes.version="$UNBBAYES_CORE" package
 
-      - name: Check the core inside is the released one
+      - name: Check the core inside is the one built
         run: |
           test -f "mcp/target/lib/unbbayes-$UNBBAYES_CORE.jar" || { echo "core $UNBBAYES_CORE is not in mcp/target/lib" >&2; ls mcp/target/lib | grep -i '^unbbayes' >&2; exit 1; }
 

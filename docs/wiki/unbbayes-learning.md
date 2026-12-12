@@ -32,7 +32,7 @@ The UnBBayes-Learning plug-in provides support for the following Bayesian networ
 3. Tree-Augmented Naive-Bayes (TAN) learning, combined with the structure/parameter learning algorithms shown above.
 4. Bayes net Augmented Naive-Bayes (BAN) learning, also combined with the structure/parameter learning algorithms shown above.
 
-The binary distribution is generally available at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Learning/>.  Please, find the newest version there (this page was written for version 1.2.2 of the Learning plug-in and version 4.22.18 of the UnBBayes core; the screenshots show that version).
+The binary distribution is `unbbayes.learning-<version>-dist.zip` in the [GitHub releases](https://github.com/UnBBayes/unbbayes/releases); older versions are at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Learning/>. Please, use the newest release (this page was written for version 1.2.2 of the Learning plug-in and version 4.22.18 of the UnBBayes core; the screenshots show that version).
 
 General instructions on how to install a plug-in of UnBBayes can be found in the [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials wiki page](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) (this one is for installing the MEBN plug-in, but the same instructions should hold for the Learning plug-in).
 

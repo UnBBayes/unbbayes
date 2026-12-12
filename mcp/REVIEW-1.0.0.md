@@ -5,7 +5,7 @@ here tags, publishes or attaches anything: the tag, the GitHub release and the r
 yours.
 
 Built from `main` plus this branch (the version, the changelog, the what's-new lines). **Core inside the
-server: the released 4.48.85** (`unbbayes-4.48.85.jar` in `lib/`; `mcp/pom.xml` pins it). The tag will be
+server: the released 4.48.85** (`unbbayes-4.48.85.jar` in `lib/`; pinned on the release branch, see "Known issues"). The tag will be
 **`mcp-v1.0.0`** (like `web-v…`).
 
 ## What is in 1.0.0
@@ -104,7 +104,7 @@ Then open the news post at <http://127.0.0.1:4391/news/2026-12-mcp-1-0/> and the
 
 ## Known issues
 
-- **Core in the bundle** is the released 4.48.85 in all six files: the MCP packages workflow builds that core from its tag `v4.48.85` (4.48.85 is not on Maven Central) and fails if a zip lacks `lib/unbbayes-4.48.85.jar`. The files to attach come from the `mcp-v1.0.0` tag's workflow run (five zips, the `.mcpb`, `SHA256SUMS`); the Mac-built files in the try-it folder are only for your local test.
+- **Core in the bundle** is the released 4.48.85 in all six files. The pin (`unbbayes.version` in `mcp/pom.xml`) is on `release/mcp-1.0.0` and its tag only (main stays on the SNAPSHOT, #1471). There the MCP packages workflow builds that core from its tag `v4.48.85` (it is not on Maven Central) and fails if a zip lacks `lib/unbbayes-4.48.85.jar`. The files to attach come from the `mcp-v1.0.0` tag's run (five zips, the `.mcpb`, `SHA256SUMS`); the Mac-built files in the try-it folder are only for your local test. On main the same workflow builds the check zips against main's core.
 - **Only the macOS Apple silicon zip and the `.mcpb` were run on this Mac.** Intel, Linux and Windows
   are covered by the MCP packages workflow (green on the earlier head; the run for the final head is the one to cite) (the macOS Intel runner is `continue-on-error`: hosted macOS runners were
   often unavailable, see the workflow).

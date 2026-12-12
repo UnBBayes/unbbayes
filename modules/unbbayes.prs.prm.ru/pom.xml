@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.prs.prm2</artifactId>
-	<version>0.2.4-SNAPSHOT</version>
+	<version>0.2.5-SNAPSHOT</version>
 	<name>Probabilistic Relational Model with Reference Uncertainty</name>
 	<description>des</description>
 	<url>http://unbbayes.sourceforge.net</url>
@@ -24,7 +24,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.46.66-SNAPSHOT</version>
+			<version>4.49.0-SNAPSHOT</version>
 		</dependency>
 		<!-- Derby 10.14.2.0: the last line that runs on Java 8, which the core still targets.
 		     It fixes CVE-2015-1832 and CVE-2018-1313 of 10.1. CVE-2022-46337 (LDAP authentication,
