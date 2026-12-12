@@ -256,6 +256,7 @@ nav:
       - What's new: project/whats-new.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
+      - Site analytics: project/site-analytics.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
