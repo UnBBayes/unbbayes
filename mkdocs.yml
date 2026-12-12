@@ -146,9 +146,3 @@ nav:
           - Bugs: project/sourceforge/bugs/index.md
           - Feature requests: project/sourceforge/feature-requests/index.md
           - Support requests: project/sourceforge/support-requests/index.md
-          - "Forum: Probabilistic Networks": project/sourceforge/forums/probabilistic-networks.md
-          - "Forum: Learning": project/sourceforge/forums/learning.md
-          - "Forum: Plugin Framework": project/sourceforge/forums/plugin-framework.md
-          - "Forum: Basic Features": project/sourceforge/forums/basic-features.md
-          - "Forum: Release": project/sourceforge/forums/release.md
-          - News: project/sourceforge/news.md

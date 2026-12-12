@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 UnBBayes contributors. Licensed under the GNU LGPL v3 (see LICENSE.txt).
-"""Archive the UnBBayes SourceForge tickets, forums and news, and move open tickets to GitHub.
+"""Archive the UnBBayes SourceForge tickets, and move open tickets to GitHub.
 
-Issues #188 (tickets) and #189 (forums and news), part of #187.
+Issue #188, part of #187. The forums and news stay on SourceForge (#189, closed as not planned;
+Rommel, 2026-12-12: "Yes, trim it"), so this tool no longer copies them.
 
 Usage (from the repository root; Python 3.8+, standard library only):
 
@@ -14,14 +15,13 @@ Usage (from the repository root; Python 3.8+, standard library only):
 What it does:
 
 * reads every ticket of the `bugs`, `feature-requests` and `support-requests` trackers (description,
-  comments, labels, status, milestone, dates, SourceForge usernames, attachment links), every
-  forum topic and post of `discussion`, and every `news` and `blog` post, through the Allura REST
+  comments, labels, status, milestone, dates, SourceForge usernames, attachment links) through the Allura REST
   API (https://sourceforge.net/rest/p/unbbayes/...). With --cache, the JSON answers are kept in
   DIR and --offline reads them from there instead of the network;
 * writes a read-only Markdown archive under docs/project/sourceforge/: an index, one page per
   tracker with a table of its tickets, one page per ticket (<tracker>/<number>.md: 345 small pages
-  are easier to link to and to read than three very long pages), one page per forum with all its
-  topics, and a news page. Attachments are linked to SourceForge, not downloaded;
+  are easier to link to and to read than three very long pages). Attachments are linked to
+  SourceForge, not downloaded;
 * with --issues-dry-run FILE, writes the title and body of the GitHub issue that each open ticket
   would become, and creates nothing;
 * with --create-issues, creates those issues with `gh api` (labels `from-sourceforge` and
@@ -151,7 +151,7 @@ def thread_posts(src, thread_path):
 # --------------------------------------------------------------------------- collection
 
 def collect(src):
-    data = {"trackers": {}, "forums": [], "news": [], "blog": []}
+    data = {"trackers": {}}
     for mount, _title, _label in TRACKERS:
         nums, page = [], 0
         while True:
@@ -174,42 +174,6 @@ def collect(src):
         print(f"{mount}: {len(tickets)} tickets", file=sys.stderr)
         data["trackers"][mount] = {"tickets": tickets, "milestones": milestones}
 
-    forums = src.get("discussion/")["forums"]
-    for f in forums:
-        topics, page = [], 0
-        while True:
-            d = src.get(f"discussion/{f['shortname']}/", limit=100, page=page)
-            batch = d["forum"].get("topics", [])
-            topics += batch
-            if len(topics) >= d["count"] or not batch:
-                break
-            page += 1
-        for t in topics:
-            t["posts"] = thread_posts(src, f"discussion/{f['shortname']}/thread/{t['_id']}/")
-        f["topics"] = topics
-        data["forums"].append(f)
-        print(f"forum {f['name']}: {len(topics)} topics", file=sys.stderr)
-
-    for tool in ("news", "blog"):
-        posts, page = [], 0
-        while True:
-            d = src.get(f"{tool}/", limit=100, page=page)
-            posts += d["posts"]
-            if len(posts) >= d["count"] or not d["posts"]:
-                break
-            page += 1
-        full = []
-        for p in posts:
-            rel = p["url"][len(API) + 1:]
-            post = src.get(rel)
-            embedded = post.pop("discussion_thread", None) or {}
-            turl = post.get("discussion_thread_url") or ""
-            post["posts"] = (thread_posts(src, turl[len(API) + 1:]) if turl.startswith(API + "/")
-                             else embedded.get("posts", []))
-            post["path"] = urllib.parse.urlparse(p["url"]).path.replace("/rest/p/", "/p/", 1)
-            full.append(post)
-        data[tool] = full
-        print(f"{tool}: {len(full)} posts", file=sys.stderr)
     return data
 
 
@@ -227,11 +191,6 @@ def when(ts, with_time=True):
     if not m:
         return esc(ts)
     return f"{m.group(1)} {m.group(2)} UTC" if with_time else m.group(1)
-
-
-def slug(s):
-    s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
-    return s or "forum"
 
 
 def esc(s):
@@ -587,67 +546,11 @@ def render_tracker_index(mount, title, tickets, issues):
     return "\n".join(lines) + "\n"
 
 
-def render_forum(f, nums):
-    page = f"forums/{slug(f['name'])}.md"
-    ctx = Ctx(page=page, ticket_nums=nums)
-    topics = sorted(f["topics"], key=lambda t: (t["posts"][0].get("timestamp") if t["posts"] else ""),
-                    reverse=True)
-    lines = [HEADER, "", f"# Forum: {esc(f['name'])}", "",
-             f"*Read-only copy of the [{esc(f['name'])}]({SF}/p/{PROJECT}/discussion/{f['shortname']}/) "
-             f"forum on SourceForge. Ask new questions on [GitHub](https://github.com/{REPO}/issues).* "
-             "[All forums](../index.md#forums).", ""]
-    if f.get("description"):
-        lines += [quote_block(render_text(f["description"], ctx)), ""]
-    lines += [f"{len(topics)} topics, newest first.", "",
-              "| Topic | Started by | Started | Posts | Last post |", "|---|---|---|---:|---|"]
-    for t in topics:
-        first, last = (t["posts"][0], t["posts"][-1]) if t["posts"] else ({}, {})
-        anchor = "topic-" + re.sub(r"[^A-Za-z0-9]", "", t["_id"])
-        lines.append(f"| [{esc(t.get('subject') or '(no subject)')}](#{anchor}) | {esc(first.get('author') or '')} | "
-                     f"{when(first.get('timestamp'), False)} | {len(t['posts'])} | {when(last.get('timestamp'), False)} |")
-    for t in topics:
-        anchor = "topic-" + re.sub(r"[^A-Za-z0-9]", "", t["_id"])
-        url = f"{SF}/p/{PROJECT}/discussion/{f['shortname']}/thread/{t['_id']}/"
-        lines += ["", f'<a id="{anchor}"></a>', "", f"## {esc(t.get('subject') or '(no subject)')}", "",
-                  f"*[Original thread]({url}) · {len(t['posts'])} posts*", ""]
-        for i, p in enumerate(t["posts"]):
-            if i:
-                lines += ["", "---", ""]
-            lines.append(render_post(p, ctx))
-    return page, "\n".join(lines) + "\n"
-
-
-def news_date(post):
-    m = re.search(r"/(\d{4})/(\d\d)/", post.get("path", ""))
-    return f"{m.group(1)}-{m.group(2)}" if m else ""
-
-
-def render_news(data, nums):
-    ctx = Ctx(page="news.md", ticket_nums=nums)
-    lines = [HEADER, "", "# SourceForge news", "",
-             f"*Read-only copy of the [news]({SF}/p/{PROJECT}/news/) and [blog]({SF}/p/{PROJECT}/blog/) "
-             "of the SourceForge project, newest first. Dates are the month of publication.* "
-             "[Back to the archive](index.md).", ""]
-    for tool, name in (("news", "News"), ("blog", "Blog")):
-        posts = sorted(data[tool], key=lambda p: (news_date(p), p.get("path", "")), reverse=True)
-        lines += [f"## {name} ({len(posts)} posts)", ""]
-        for p in posts:
-            lines += [f"### {esc(p.get('title') or '(no title)')}", "",
-                      f"*{esc(news_date(p)) or 'undated'} · by {esc(p.get('author') or 'unknown')} · "
-                      f"[original]({SF}{urllib.parse.quote(p['path'])})*", "",
-                      render_text(p.get("text"), ctx), ""]
-            if p.get("labels"):
-                lines += ["Labels: " + ", ".join(esc(l) for l in p["labels"]), ""]
-            for c in p.get("posts") or []:
-                lines += [quote_block(render_post(c, ctx)), ""]
-    return "\n".join(lines).rstrip("\n") + "\n"
-
-
 def render_index(data, issues, copied):
     lines = [HEADER, "", "# SourceForge archive", "",
              f"UnBBayes was hosted on [SourceForge]({SF}/p/{PROJECT}/) until 2026, when it moved to GitHub "
              f"(issue [\\#187](https://github.com/{REPO}/issues/187)). These pages are a read-only copy of its "
-             "trackers, forums and news, kept so that old links, answers and decisions are not lost. "
+             "trackers, kept so that old links, answers and decisions are not lost. "
              "Posts keep their original language and wording; people are named by their SourceForge "
              "user name. Attachments are linked on SourceForge, not copied.", "",
              f"Open tickets continue as GitHub issues labelled "
@@ -659,13 +562,8 @@ def render_index(data, issues, copied):
         ts = data["trackers"][mount]["tickets"]
         moved = sum(1 for t in ts if f"{mount}/{t['ticket_num']}" in issues)
         lines.append(f"| [{title}]({mount}/index.md) | {len(ts)} | {sum(map(is_open, ts))} | {moved} |")
-    lines += ["", "## Forums", "", "| Forum | Topics | Posts |", "|---|---:|---:|"]
-    for f in data["forums"]:
-        lines.append(f"| [{esc(f['name'])}](forums/{slug(f['name'])}.md) | {len(f['topics'])} | "
-                     f"{sum(len(t['posts']) for t in f['topics'])} |")
-    lines += ["", "## News", "",
-              f"[News and blog](news.md): {len(data['news'])} news posts and {len(data['blog'])} blog post"
-              f"{'s' if len(data['blog']) != 1 else ''}."]
+    lines += ["", f"The forums and news stay on SourceForge: see the [forums]({SF}/p/{PROJECT}/discussion/) "
+              f"and [news]({SF}/p/{PROJECT}/news/) there."]
     return "\n".join(lines) + "\n"
 
 
@@ -677,10 +575,6 @@ def write_archive(data, issues, dry_run=False):
         files[f"{mount}/index.md"] = render_tracker_index(mount, title, tickets, issues)
         for t in tickets:
             files[f"{mount}/{t['ticket_num']}.md"] = render_ticket_page(t, mount, title, nums, issues)
-    for f in data["forums"]:
-        page, text = render_forum(f, nums)
-        files[page] = text
-    files["news.md"] = render_news(data, nums)
 
     changed = [p for p, text in files.items()
                if not (OUT / p).exists() or (OUT / p).read_text(encoding="utf-8") != text]
@@ -704,16 +598,7 @@ def write_archive(data, issues, dry_run=False):
     for p in stale:
         print(f"  removing stale page {p}", file=sys.stderr)
         (OUT / p).unlink()
-    check_nav(data)
     return files
-
-
-def check_nav(data):
-    mk = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    for f in data["forums"]:
-        page = f"project/sourceforge/forums/{slug(f['name'])}.md"
-        if page not in mk:
-            print(f"WARNING: {page} is not in the mkdocs.yml nav", file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- GitHub issues

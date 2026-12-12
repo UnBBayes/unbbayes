@@ -2,7 +2,7 @@
 
 # SourceForge archive
 
-UnBBayes was hosted on [SourceForge](https://sourceforge.net/p/unbbayes/) until 2026, when it moved to GitHub (issue [\#187](https://github.com/UnBBayes/unbbayes/issues/187)). These pages are a read-only copy of its trackers, forums and news, kept so that old links, answers and decisions are not lost. Posts keep their original language and wording; people are named by their SourceForge user name. Attachments are linked on SourceForge, not copied.
+UnBBayes was hosted on [SourceForge](https://sourceforge.net/p/unbbayes/) until 2026, when it moved to GitHub (issue [\#187](https://github.com/UnBBayes/unbbayes/issues/187)). These pages are a read-only copy of its trackers, kept so that old links, answers and decisions are not lost. Posts keep their original language and wording; people are named by their SourceForge user name. Attachments are linked on SourceForge, not copied.
 
 Open tickets continue as GitHub issues labelled [`from-sourceforge`](https://github.com/UnBBayes/unbbayes/issues?q=label%3Afrom-sourceforge). Report bugs and ask questions on [GitHub](https://github.com/UnBBayes/unbbayes/issues).
 
@@ -16,16 +16,4 @@ Copied on 2026-12-04 by `tools/sourceforge-import/import_sf.py`.
 | [Feature requests](feature-requests/index.md) | 138 | 38 | 38 |
 | [Support requests](support-requests/index.md) | 8 | 2 | 2 |
 
-## Forums
-
-| Forum | Topics | Posts |
-|---|---:|---:|
-| [Probabilistic Networks](forums/probabilistic-networks.md) | 64 | 230 |
-| [Learning](forums/learning.md) | 17 | 52 |
-| [Plugin Framework](forums/plugin-framework.md) | 13 | 82 |
-| [Basic Features](forums/basic-features.md) | 7 | 29 |
-| [Release](forums/release.md) | 3 | 10 |
-
-## News
-
-[News and blog](news.md): 18 news posts and 1 blog post.
+The forums and news stay on SourceForge: see the [forums](https://sourceforge.net/p/unbbayes/discussion/) and [news](https://sourceforge.net/p/unbbayes/news/) there.
