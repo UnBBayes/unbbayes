@@ -35125,26 +35125,43 @@ public class MarkovEngineTest extends TestCase {
 		
 		
 		
-		// check time to get link complexity with and without cache
-		engine.getSingleExistingArcComplexityCache().clear(); // clear cache so that calls to complexity factor methods are clean from cache
-		
-		// get time to get data without cache
-		long timeBefore = System.currentTimeMillis();
+		// check that a second call reads the complexity factors from the cache (#882).
+		// This used to compare System.currentTimeMillis() timings of both calls, but both take
+		// about 0-1 ms, so a single clock tick decided the result and the test was flaky.
+		// Instead, overwrite every cached entry with a sentinel value that the engine can never
+		// compute for this net, and check that the second call reports the sentinel: it can do so
+		// only if it took its values from the cache instead of recompiling the junction tree.
+		engine.getSingleExistingArcComplexityCache().clear(); // clear cache so that the first call below fills it
+
+		// first call: computes the complexity factors and fills the cache
 		linkStrengthComplexityAll = engine.getLinkStrengthComplexityAll();
-		long timeWithoutCache = System.currentTimeMillis() - timeBefore;
-		
+
 		// check that cache is initialized
 		assertNotNull(engine.getSingleExistingArcComplexityCache());
 		assertFalse(engine.getSingleExistingArcComplexityCache().isEmpty());
 		assertEquals(engine.getProbabilisticNetwork().getEdges().size(), engine.getSingleExistingArcComplexityCache().size());
-		
-		// get time to get data with cache
-		timeBefore = System.currentTimeMillis();
-		linkStrengthComplexityAll = engine.getLinkStrengthComplexityAll();
-		long timeWithCache = System.currentTimeMillis() - timeBefore;
-		
-		Debug.println("Time without cache = " + timeWithoutCache + "; time with cache = " + timeWithCache);
-		assertTrue("Time without cache = " + timeWithoutCache + "; time with cache = " + timeWithCache, timeWithCache <= timeWithoutCache);
+
+		// replace each cached value (whatever metric names it holds) by the sentinel;
+		// no clique table in this small net comes anywhere near this size
+		final double cacheSentinel = 987654;
+		for (Map<String, Double> cachedFactors : engine.getSingleExistingArcComplexityCache().values()) {
+			for (Map.Entry<String, Double> factor : cachedFactors.entrySet()) {
+				assertTrue("Sentinel must differ from computed value " + factor, factor.getValue() < cacheSentinel);
+				factor.setValue(cacheSentinel);
+			}
+		}
+
+		// second call: must take every complexity factor from the cache
+		List<LinkStrengthComplexity> linkStrengthComplexityAllFromCache = engine.getLinkStrengthComplexityAll();
+		assertEquals(linkStrengthComplexityAll.size(), linkStrengthComplexityAllFromCache.size());
+		for (LinkStrengthComplexity fromCache : linkStrengthComplexityAllFromCache) {
+			assertEquals("Not read from cache: " + fromCache, cacheSentinel, fromCache.getComplexityFactor(), PROB_ERROR_MARGIN);
+		}
+		// the cache still holds one entry per arc (no desync reset happened)
+		assertEquals(engine.getProbabilisticNetwork().getEdges().size(), engine.getSingleExistingArcComplexityCache().size());
+
+		// drop the sentinels so the checks below start from real values again
+		engine.getSingleExistingArcComplexityCache().clear();
 		
 		// make sure cache is initialized
 		engine.getLinkStrengthComplexityAll();
