@@ -1,6 +1,6 @@
 # REST API v1: a public, versioned contract
 
-**Status:** In review (ADR) · **Issue:** #ISSUE · **Updated:** 2026-12-11
+**Status:** In review (ADR) · **Issue:** #1315 · **Updated:** 2026-12-11
 
 Decision 12 of the growth plan, approved by Rommel: the web server's REST API becomes a public
 contract with a version. It sits at the head of the longest chain in that plan:
