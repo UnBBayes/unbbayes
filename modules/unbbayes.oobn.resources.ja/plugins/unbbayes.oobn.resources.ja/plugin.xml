@@ -2,7 +2,7 @@
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This plugin adds japanese localization for OOBN Module. You may use this configuration as a sample
      to add more localization to UnBBayes. -->
-<plugin id="unbbayes.oobn.resources.ja" version="1.1.0">
+<plugin id="unbbayes.oobn.resources.ja" version="1.1.1">
     <requires>
         <import plugin-id="unbbayes.util.extension.core"/>
         <import plugin-id="unbbayes.prs.oobn"/>
@@ -10,7 +10,7 @@
     <runtime>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.oobn.resources.ja" path="unbbayes.oobn.resources.ja-1.1.0-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.oobn.resources.ja" path="unbbayes.oobn.resources.ja-1.1.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
