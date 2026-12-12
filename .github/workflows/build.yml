@@ -287,7 +287,7 @@ jobs:
           complete: ${{ job.status == 'success' }}
 
   # The Learning module's tests on macOS (issue #1079). Learned networks must be the same on every
-  # platform (Learning 1.14.14 exit criterion): #779 (B picked arcs by floating-point noise that
+  # platform (Learning 1.14.11 exit criterion): #779 (B picked arcs by floating-point noise that
   # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
   # on Linux. Headless: these tests need no display.
   learning-macos:
