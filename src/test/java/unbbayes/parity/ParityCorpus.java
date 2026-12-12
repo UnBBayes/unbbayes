@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.json.JSONArray;
@@ -20,43 +22,58 @@ import unbbayes.actions.CanonicalJson;
 import unbbayes.actions.NetworkSession;
 
 /**
- * The shared parity corpus (issue #1321): networks, evidence and expected beliefs in
- * {@code testdata/parity/}, which the Java engine (here), the REST API and the Python package
- * (#1355) all run and must agree on. The format is described in
- * {@code testdata/parity/README.md}; this class reads it, runs a case through the same actions
- * the REST API and the MCP server call ({@code open_network}, {@code set_evidence},
- * {@code query}, {@code expected_utilities}), and compares the result with the case's
- * {@code expected} block.
+ * The shared parity corpus (issue #1321, REST v1 ADR #1329 §6): networks, steps and expected
+ * results in {@code testdata/parity/}, which the Java engine (here), the REST API and the Python
+ * package (#1355) all run and must agree on. The format is described in
+ * {@code testdata/parity/README.md}.
  * <p>
- * Mathematically, with tolerance {@code t} from the case (default {@value #DEFAULT_TOLERANCE}),
+ * A case opens its network, runs its {@code ops} as one {@code batch} call (the body of REST v1's
+ * batch call and of MCP's {@code batch} tool), then runs each {@code expect} entry's action and
+ * compares the result with the entry's recorded numbers. Everything goes through the actions
+ * layer in process ({@link ActionRegistry#standard()}), the code under REST and MCP, so a
+ * REST-layer bug can't be recorded as truth.
+ * <p>
+ * Mathematically, with tolerance {@code t} from the entry (default {@value #DEFAULT_TOLERANCE}),
  * an actual number {@code a} matches the expected number {@code e} when
  * {@code |a - e| <= t * max(1, |e|)}: absolute for probabilities (which lie in [0, 1]) and
  * relative for large expected utilities.
  * <p>
  * Locations: the corpus folder is the system property {@code parity.dir} (the POM sets it to
  * {@code ${project.basedir}/testdata/parity}) or the environment variable
- * {@code UNBBAYES_PARITY_DIR}; case paths are relative to the repository root,
- * the property {@code parity.root} (the POM's {@code ${project.basedir}}). Both default to the
- * working directory, which is the repository root when Maven runs the core module.
+ * {@code UNBBAYES_PARITY_DIR}; case paths are relative to the repository root, the property
+ * {@code parity.root} (the POM's {@code ${project.basedir}}). Both default to the working
+ * directory, which is the repository root when Maven runs the core module.
  */
 public final class ParityCorpus {
 
 	/** The corpus format this runner reads; a case with another {@code format} is refused. */
 	public static final int FORMAT = 1;
 
-	/** The tolerance of a case that gives none. */
+	/** The tolerance of an {@code expect} entry that gives none. */
 	public static final double DEFAULT_TOLERANCE = 1e-9;
 
-	/** Where the {@code expected} numbers came from (README, "source"). */
+	/** Where the recorded numbers came from (README, "source"). */
 	public static final Set<String> SOURCES = new HashSet<String>(Arrays.asList("engine", "hand"));
 
 	/** The only top-level keys a case may have, so that a misspelt key is an error, not ignored. */
-	private static final Set<String> KEYS = new HashSet<String>(Arrays.asList("format", "id", "description",
-			"network", "evidence", "tolerance", "source", "checked", "expected"));
+	static final Set<String> KEYS = new HashSet<String>(Arrays.asList("format", "id", "description", "network",
+			"ops", "expect", "source", "checked"));
 
-	/** The only keys of the {@code expected} block. */
-	private static final Set<String> EXPECTED_KEYS = new HashSet<String>(
-			Arrays.asList("beliefs", "probabilityOfEvidence", "expectedUtilities"));
+	/** The keys of an {@code ops} step: exactly a batch call's entry. */
+	static final Set<String> OP_KEYS = new HashSet<String>(Arrays.asList("action", "args"));
+
+	/** The keys every {@code expect} entry may have besides its results. */
+	static final Set<String> EXPECT_KEYS = new HashSet<String>(Arrays.asList("action", "args", "tolerance"));
+
+	/**
+	 * The actions an {@code expect} entry may check in format 1, each with the result keys it
+	 * records; the first key is the one an entry must have.
+	 */
+	static final Map<String, List<String>> RESULTS = new LinkedHashMap<String, List<String>>();
+	static {
+		RESULTS.put("expected_utilities", Arrays.asList("expectedUtilities"));
+		RESULTS.put("query", Arrays.asList("beliefs", "probabilityOfEvidence"));
+	}
 
 	private ParityCorpus() {
 	}
@@ -97,11 +114,11 @@ public final class ParityCorpus {
 	}
 
 	/**
-	 * Reads and checks one case file.
+	 * Reads and checks one case file, recorded numbers included.
 	 *
-	 * @see #read(File, boolean)
 	 * @throws IllegalArgumentException naming the file and the problem when the case does not
 	 *                                  follow the format
+	 * @see #read(File, boolean)
 	 */
 	public static JSONObject read(File file) throws IOException {
 		return read(file, true);
@@ -110,12 +127,13 @@ public final class ParityCorpus {
 	/**
 	 * Reads and checks one case file.
 	 *
-	 * @param needExpected false only when regenerating: a new engine case may then start with
-	 *                     {@code "expected": {}} and the runner fills it in
+	 * @param needResults false only when regenerating: a new engine case may then list its
+	 *                    {@code expect} entries with only {@code action} and {@code args}, and the
+	 *                    runner records the numbers
 	 * @throws IllegalArgumentException naming the file and the problem when the case does not
 	 *                                  follow the format
 	 */
-	public static JSONObject read(File file, boolean needExpected) throws IOException {
+	public static JSONObject read(File file, boolean needResults) throws IOException {
 		JSONObject spec = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
 		String where = file.getName() + ": ";
 		for (String key : spec.keySet()) {
@@ -127,63 +145,127 @@ public final class ParityCorpus {
 		require(spec.optString("network").length() > 0, where + "\"network\" is required");
 		require(new File(root(), spec.getString("network")).isFile(),
 				where + "no network file " + spec.getString("network") + " under " + root());
-		require(!spec.has("evidence") || spec.get("evidence") instanceof JSONObject, where + "\"evidence\" must be an object");
-		require(tolerance(spec) > 0, where + "\"tolerance\" must be a positive number");
 		require(SOURCES.contains(spec.optString("source")), where + "\"source\" must be one of " + SOURCES);
-		JSONObject expected = spec.optJSONObject("expected");
-		require(expected != null, where + "\"expected\" is required");
-		for (String key : expected.keySet()) {
-			require(EXPECTED_KEYS.contains(key), where + "unknown key \"expected." + key + "\"");
+		if (spec.has("ops")) {
+			require(spec.get("ops") instanceof JSONArray, where + "\"ops\" must be an array of {action, args}");
+			JSONArray ops = spec.getJSONArray("ops");
+			for (int i = 0; i < ops.length(); i++) {
+				String at = where + "ops[" + i + "]: ";
+				require(ops.get(i) instanceof JSONObject, at + "a step is an object {action, args}");
+				JSONObject op = ops.getJSONObject(i);
+				for (String key : op.keySet()) {
+					require(OP_KEYS.contains(key), at + "unknown key \"" + key + "\"");
+				}
+				require(op.optString("action").length() > 0, at + "\"action\" is required");
+				require(!op.has("args") || op.get("args") instanceof JSONObject, at + "\"args\" must be an object");
+			}
 		}
-		JSONObject beliefs = expected.optJSONObject("beliefs");
-		require(!needExpected || beliefs != null && beliefs.length() > 0, where + "\"expected.beliefs\" needs at least one node");
+		require(spec.has("expect"), where + "\"expect\" is required");
+		Object expect = spec.get("expect");
+		require(expect instanceof JSONObject || expect instanceof JSONArray && ((JSONArray) expect).length() > 0,
+				where + "\"expect\" must be an entry or a non-empty array of entries");
+		if (expect instanceof JSONArray) {
+			for (int i = 0; i < ((JSONArray) expect).length(); i++) {
+				require(((JSONArray) expect).get(i) instanceof JSONObject, where + "expect[" + i + "] must be an object");
+			}
+		}
+		List<JSONObject> entries = expects(spec);
+		for (int i = 0; i < entries.size(); i++) {
+			JSONObject entry = entries.get(i);
+			String at = where + "expect" + (expect instanceof JSONArray ? "[" + i + "]" : "") + ": ";
+			List<String> results = RESULTS.get(entry.optString("action"));
+			require(results != null, at + "\"action\" must be one of " + RESULTS.keySet());
+			for (String key : entry.keySet()) {
+				require(EXPECT_KEYS.contains(key) || results.contains(key),
+						at + "unknown key \"" + key + "\" for " + entry.getString("action"));
+			}
+			require(!entry.has("args") || entry.get("args") instanceof JSONObject, at + "\"args\" must be an object");
+			require(tolerance(entry) > 0, at + "\"tolerance\" must be a positive number");
+			JSONObject main = entry.optJSONObject(results.get(0));
+			require(!needResults || main != null && main.length() > 0,
+					at + "\"" + results.get(0) + "\" needs at least one entry");
+		}
 		return spec;
 	}
 
-	/** The case's tolerance, or {@link #DEFAULT_TOLERANCE}. */
-	public static double tolerance(JSONObject spec) {
-		return spec.optDouble("tolerance", DEFAULT_TOLERANCE);
+	/** The {@code expect} entries of a case: the one object, or each element of the array. */
+	public static List<JSONObject> expects(JSONObject spec) {
+		Object expect = spec.get("expect");
+		List<JSONObject> ret = new ArrayList<JSONObject>();
+		if (expect instanceof JSONArray) {
+			JSONArray array = (JSONArray) expect;
+			for (int i = 0; i < array.length(); i++) {
+				ret.add(array.getJSONObject(i));
+			}
+		} else {
+			ret.add((JSONObject) expect);
+		}
+		return ret;
+	}
+
+	/** An entry's tolerance, or {@link #DEFAULT_TOLERANCE}. */
+	public static double tolerance(JSONObject entry) {
+		return entry.optDouble("tolerance", DEFAULT_TOLERANCE);
+	}
+
+	/** An entry's recorded numbers: the entry without {@code action}, {@code args} and {@code tolerance}. */
+	public static JSONObject recorded(JSONObject entry) {
+		JSONObject ret = new JSONObject();
+		for (String key : entry.keySet()) {
+			if (!EXPECT_KEYS.contains(key)) {
+				ret.put(key, entry.get(key));
+			}
+		}
+		return ret;
 	}
 
 	/**
-	 * Runs a case on the engine through the actions layer and returns what it computed, in the
-	 * shape of the {@code expected} block: {@code beliefs} for every chance node,
-	 * {@code probabilityOfEvidence}, and {@code expectedUtilities} when the network has decisions.
+	 * Runs a case on the engine through the actions layer: opens the network, runs {@code ops} as
+	 * one {@code batch}, then each {@code expect} entry's action.
+	 *
+	 * @return one result per {@code expect} entry, in order, in the entry's shape: for
+	 *         {@code query} the {@code beliefs} of every target ({@code {node: {state: p}}}) and
+	 *         {@code probabilityOfEvidence}; for {@code expected_utilities} the
+	 *         {@code expectedUtilities} ({@code {decision: {option: eu}}})
 	 */
-	public static JSONObject run(JSONObject spec) {
+	public static List<JSONObject> run(JSONObject spec) {
 		ActionRegistry registry = ActionRegistry.standard();
 		NetworkSession session = new NetworkSession();
 		String path = new File(root(), spec.getString("network")).getPath();
 		data(registry.run(session, "open_network", new JSONObject().put("path", path)));
-		JSONObject evidence = spec.optJSONObject("evidence");
-		if (evidence != null && evidence.length() > 0) {
-			data(registry.run(session, "set_evidence", new JSONObject().put("evidence", evidence)));
+		JSONArray ops = spec.optJSONArray("ops");
+		if (ops != null && ops.length() > 0) {
+			data(registry.run(session, "batch", new JSONObject().put("actions", ops)));
 		}
-		JSONObject query = data(registry.run(session, "query", new JSONObject()));
+		List<JSONObject> ret = new ArrayList<JSONObject>();
+		for (JSONObject entry : expects(spec)) {
+			String action = entry.getString("action");
+			JSONObject data = data(registry.run(session, action, entry.optJSONObject("args")));
+			ret.add("query".equals(action) ? fromQuery(data) : fromExpectedUtilities(data));
+		}
+		return ret;
+	}
+
+	private static JSONObject fromQuery(JSONObject data) {
 		JSONObject beliefs = new JSONObject();
-		JSONArray posteriors = query.getJSONArray("posteriors");
+		JSONArray posteriors = data.getJSONArray("posteriors");
 		for (int i = 0; i < posteriors.length(); i++) {
 			JSONObject posterior = posteriors.getJSONObject(i);
 			beliefs.put(posterior.getString("node"),
 					byName(posterior.getJSONArray("states"), posterior.getJSONArray("probabilities")));
 		}
-		JSONObject actual = new JSONObject().put("beliefs", beliefs)
-				.put("probabilityOfEvidence", query.getDouble("probabilityOfEvidence"));
-		// only influence diagrams have expected utilities; the action fails on a plain network
-		ActionResult eu = registry.run(session, "expected_utilities", new JSONObject());
-		if (eu.isOk()) {
-			JSONObject utilities = new JSONObject();
-			JSONArray decisions = eu.getData().getJSONArray("decisions");
-			for (int i = 0; i < decisions.length(); i++) {
-				JSONObject decision = decisions.getJSONObject(i);
-				utilities.put(decision.getString("node"),
-						byName(decision.getJSONArray("options"), decision.getJSONArray("expectedUtilities")));
-			}
-			if (utilities.length() > 0) {
-				actual.put("expectedUtilities", utilities);
-			}
+		return new JSONObject().put("beliefs", beliefs).put("probabilityOfEvidence", data.getDouble("probabilityOfEvidence"));
+	}
+
+	private static JSONObject fromExpectedUtilities(JSONObject data) {
+		JSONObject utilities = new JSONObject();
+		JSONArray decisions = data.getJSONArray("decisions");
+		for (int i = 0; i < decisions.length(); i++) {
+			JSONObject decision = decisions.getJSONObject(i);
+			utilities.put(decision.getString("node"),
+					byName(decision.getJSONArray("options"), decision.getJSONArray("expectedUtilities")));
 		}
-		return actual;
+		return new JSONObject().put("expectedUtilities", utilities);
 	}
 
 	/**
@@ -234,12 +316,24 @@ public final class ParityCorpus {
 	}
 
 	/**
-	 * The case with its {@code expected} block replaced by {@code actual}, as a file's text: used
-	 * by {@code -Dparity.regenerate=true} for {@code "source": "engine"} cases.
+	 * The case with each {@code expect} entry's numbers replaced by the matching result, as a
+	 * file's text: used by {@code -Dparity.regenerate=true} for {@code "source": "engine"} cases.
+	 * {@code action}, {@code args}, {@code tolerance} and the single-entry or array form are kept.
 	 */
-	public static String withExpected(JSONObject spec, JSONObject actual) {
+	public static String withResults(JSONObject spec, List<JSONObject> results) {
 		JSONObject copy = new JSONObject(spec.toString());
-		copy.put("expected", actual);
+		List<JSONObject> entries = expects(copy);
+		for (int i = 0; i < entries.size(); i++) {
+			JSONObject entry = entries.get(i);
+			for (String key : new ArrayList<String>(entry.keySet())) {
+				if (!EXPECT_KEYS.contains(key)) {
+					entry.remove(key);
+				}
+			}
+			for (String key : results.get(i).keySet()) {
+				entry.put(key, results.get(i).get(key));
+			}
+		}
 		return pretty(copy, "") + "\n";
 	}
 
@@ -272,7 +366,7 @@ public final class ParityCorpus {
 		return CanonicalJson.of(value);
 	}
 
-	/** {state: value} from parallel arrays of state names and values. */
+	/** {name: value} from parallel arrays of names and values. */
 	private static JSONObject byName(JSONArray names, JSONArray values) {
 		JSONObject ret = new JSONObject();
 		for (int i = 0; i < names.length(); i++) {

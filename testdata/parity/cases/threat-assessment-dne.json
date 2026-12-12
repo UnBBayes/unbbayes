@@ -1,11 +1,8 @@
 {
 	"checked": "Expected values made by the engine (-Dparity.regenerate=true); ParityCorpusTest.testDesktopAgrees checks them against the desktop's propagation on every run.",
 	"description": "A Netica .dne network with multi-state nodes and two hard findings.",
-	"evidence": {
-		"IFF": "Mode4",
-		"Speed": "High"
-	},
-	"expected": {
+	"expect": {
+		"action": "query",
 		"beliefs": {
 			"ATR": {
 				"Airliner": 0.24546297,
@@ -91,5 +88,16 @@
 	"format": 1,
 	"id": "threat-assessment-dne",
 	"network": "examples/bn/dne/Threat_Assessment.dne",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"IFF": "Mode4",
+					"Speed": "High"
+				}
+			}
+		}
+	],
 	"source": "engine"
 }
