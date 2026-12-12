@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is the plugin descriptor for UnBBayes' MLN module. -->
-<plugin id="unbbayes.prs.mln" version="1.0.0">
+<plugin id="unbbayes.prs.mln" version="1.0.6">
     <requires>
         <import plugin-id="unbbayes.util.extension.core"/>
     </requires>
@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.6-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.6.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="tuffy" path="lib/tuffy-0.3.jar" type="code">

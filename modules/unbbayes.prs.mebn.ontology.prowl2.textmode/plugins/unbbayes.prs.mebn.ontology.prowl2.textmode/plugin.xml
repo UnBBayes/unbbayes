@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This adds support for PR-OWL 2.  -->
-<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.0">
+<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.3">
     <requires>
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15" />
     </requires>
@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="animal-sniffer-annotations-1.14.jar" path="lib/animal-sniffer-annotations-1.14.jar" type="code">

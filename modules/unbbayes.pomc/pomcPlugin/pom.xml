@@ -6,7 +6,7 @@
 	<name>Uncertainty Modeling Process for Semantic Technologies</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.1.6-SNAPSHOT</version>
+	<version>1.1.6</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -221,7 +221,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.48.85-rc1</version>
 			</dependency>
 			
 				<!-- JavaHelp for the UMP-ST help window. The core dropped JavaHelp in #449,
@@ -235,7 +235,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.46.66-SNAPSHOT</version>
+			<version>4.48.85-rc1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

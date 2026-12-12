@@ -6,7 +6,7 @@
 	<name>Markov Logic Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.6-SNAPSHOT</version>
+	<version>1.0.6</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -191,13 +191,13 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.48.85-rc1</version>
 			</dependency>
 			<!-- TutorialPage, to check the numbers of docs/tutorials/mln.md (#503, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.48.85-rc1</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
