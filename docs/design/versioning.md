@@ -91,13 +91,14 @@ contract (§1):
 - **Today:** every component, core and each plug-in, is numbered `major.features.bugs`, where
   features and bugs are running counts since the component's first release (README.txt, "CREATING A
   RELEASE"; the header of `tools/release/versions.txt`, #475). `RELEASE.txt`'s FEATURE LIST and BUG
-  LIST carry the counts. #1000 counts the fixes since 4.38.64 into the stable release now shipping,
-  4.48.85 (from the RC 4.48.85-rc1). The numbers say how much changed, not whether it's compatible,
+  LIST carry the counts. The release now being cut (#1027) is 4.48.85 by those
+  counts: `RELEASE.txt` on `main` runs to feature 48 and bug 85. `versions.txt` (4.47.83), the
+  `RELEASE.txt` header and the pom are updated to it by #1027's release work. The numbers say how much changed, not whether it's compatible,
   so a plug-in range (§6) can't be written against them.
 - **Recommendation: plain semver for core from the release after 4.48.85, and for every plug-in once
   Shou agrees (§7).**
-  - **4.48.85 is shipping now and keeps its number.** No tag for it is on GitHub yet; the release
-    checklist confirms the number against the tag.
+  - **4.48.85, the release now being cut, keeps its number.** If entries land before #1027 cuts it,
+    it takes their count, and the next numbers below shift to match.
   - After it:
     - a release with any feature is **4.49.0**, then 4.50.0, …;
     - a fixes-only release is **4.48.86**, …;
