@@ -7,7 +7,9 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 
 !!! tip "Try it online"
     A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
-    link can open and edit it, so don't put anything private there, and deleting is turned off.
+    link can open and edit it, so don't put anything private there, and deleting is turned off. This copy counts visits
+    with GoatCounter, which sets no cookies: it sends only a fixed page name, never a network's link, name or content.
+    Copies you run yourself send nothing.
 
 ## Start it
 

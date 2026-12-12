@@ -16,6 +16,7 @@ The public copy has no sign-in, so a network is as private as its id.
 |---|---|---|
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | The list shows only example copies nobody edited, not users' networks (#1332). The default, `all`, is for your own computer. |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | Nobody may delete others' networks (#1261). |
+| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | Counts visits, and only on this copy (#1398); see [Visit counting](../../web/README.md#visit-counting-off-by-default). Leave it out to turn counting off. |
 | `UNBBAYES_WEB_ALLOW_REMOTE`, `UNBBAYES_WEB_TRUST_PROXY` | `true` | Listens beyond localhost, and per-client limits use the proxy's `X-Forwarded-For` (#1263). |
 
 The rest (database URL, the `unbbayes-db-password` secret reference, `max-instances 1`, timeout and
