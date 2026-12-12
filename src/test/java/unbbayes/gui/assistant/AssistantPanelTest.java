@@ -300,6 +300,53 @@ public class AssistantPanelTest {
 		assertEquals("none", after.getReasoningEffort());
 	}
 
+	/**
+	 * The setup screen's thinking control (#698): it shows the saved setting, "Off" saves
+	 * reasoning_effort none, and the model's default saves nothing.
+	 */
+	@Test
+	public void setupChoosesTheModelsThinking() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(settings);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("the model's default when nothing is saved", "", panel.thinkingBoxForTest().getSelectedItem());
+			assertEquals("Model's default", panel.thinkingLabel(""));
+			assertEquals("Off (fastest)", panel.thinkingLabel("none"));
+			panel.thinkingBoxForTest().setSelectedItem("none");
+			panel.saveSetupForTest();
+		});
+		assertEquals("none", AssistantSettings.load(settings).getReasoningEffort());
+
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("none", panel.thinkingBoxForTest().getSelectedItem());
+			panel.thinkingBoxForTest().setSelectedItem("");
+			panel.saveSetupForTest();
+		});
+		assertNull("back to the model's default", AssistantSettings.load(settings).getReasoningEffort());
+	}
+
+	/** A level the box doesn't list, written in the settings file, is shown and kept (#698). */
+	@Test
+	public void setupKeepsAThinkingLevelItDoesNotList() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setReasoningEffort("minimal");
+		saved.save(settings);
+		model.ollamaModels = Arrays.asList("qwen3:8b");
+		AssistantPanel panel = panel(settings);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			assertEquals("minimal", panel.thinkingBoxForTest().getSelectedItem());
+			assertEquals("minimal", panel.thinkingLabel("minimal"));
+			panel.saveSetupForTest();
+		});
+		assertEquals("minimal", AssistantSettings.load(settings).getReasoningEffort());
+	}
+
 	/** Example questions on the welcome screen send themselves. */
 	@Test
 	public void exampleQuestionsSend() throws Exception {
@@ -366,6 +413,90 @@ public class AssistantPanelTest {
 		assertEquals(null, panel.getLessonForTest());
 	}
 
+	/**
+	 * An editor with one network open whose {@link AssistantPanel.Targets#create()} opens a
+	 * second window and selects it, as File &gt; New does (#1274).
+	 */
+	private final class TwoWindows implements AssistantPanel.Targets {
+		final NetworkSession second = new NetworkSession();
+		final AssistantPanel.Target first = sessionTarget().current();
+		AssistantPanel.Target selected = first;
+		int created;
+
+		public AssistantPanel.Target current() {
+			return selected;
+		}
+
+		public boolean canCreate() {
+			return true;
+		}
+
+		public AssistantPanel.Target create() {
+			ActionResult r = registry.run(second, "new_network", new JSONObject().put("name", "Untitled"));
+			assertTrue(r.toString(), r.isOk());
+			second.getUndoManager().discardAllEdits();
+			final SessionWorkspace workspace = new SessionWorkspace(second, registry);
+			created++;
+			selected = new AssistantPanel.Target() {
+				public Object getKey() {
+					return second;
+				}
+
+				public String getName() {
+					return "Untitled";
+				}
+
+				public Workspace getWorkspace() {
+					return workspace;
+				}
+
+				public boolean isEditable() {
+					return true;
+				}
+			};
+			return selected;
+		}
+	}
+
+	/**
+	 * "Open a new network" (#1274): the model opens a window, builds there, and the open network
+	 * is unchanged; the next message stays in the same conversation, in the new window.
+	 */
+	@Test
+	public void aNewNetworkOpensAWindowAndLeavesTheOpenOneAlone() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		run("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		session.getUndoManager().discardAllEdits();
+		TwoWindows editor = new TwoWindows();
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(editor, settings, model, Locale.ENGLISH));
+		AssistantPanel panel = made[0];
+
+		model.calls("A new network first.", "new_network_window", "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Open a new network and build one with me."));
+		settle(panel);
+
+		assertEquals(1, editor.created);
+		assertNotNull(editor.second.getNetwork().getNode("Rain"));
+		assertNull("the open network is unchanged", session.getNetwork().getNode("Rain"));
+		assertEquals(1, session.getNetwork().getNodeCount());
+		assertFalse(session.getUndoManager().canUndo());
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Opened a new network, Untitled, in its own window."));
+
+		// the next message: same conversation, no "Now working on", edits in the new window
+		model.calls(null, "add_node", "{'name': 'Grass', 'states': ['wet', 'dry']}").text("Grass too.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add Grass."));
+		settle(panel);
+		assertNotNull(editor.second.getNetwork().getNode("Grass"));
+		assertFalse(panel.getConversationHtml().contains("Now working on"));
+		assertTrue("the first message is still in the conversation",
+				panel.getConversationHtml().contains("Open a new network and build one with me."));
+	}
+
 	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */
 	private final class EmptyEditor implements AssistantPanel.Targets {
 		boolean created;
@@ -378,6 +509,10 @@ public class AssistantPanelTest {
 
 		public AssistantPanel.Target current() {
 			return created ? sessionTarget().current() : null;
+		}
+
+		public boolean canCreate() {
+			return canCreate;
 		}
 
 		public AssistantPanel.Target create() {
@@ -546,6 +681,54 @@ public class AssistantPanelTest {
 		SwingUtilities.invokeAndWait(() -> panel[0].sendForTest("Show me."));
 		settle(panel[0]);
 		String html = panel[0].getConversationHtml();
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("The answer.");
+		assertTrue(html, card >= 0 && answer > card);
+	}
+
+	/**
+	 * #930: the answer comes after the cards its turn posted, even when another SwingWorker's
+	 * completion is pending. A SwingWorker's {@code done()} is delivered through Swing's shared,
+	 * timer-driven submit queue, not straight through {@code invokeLater}. If another worker's
+	 * batch is already waiting on the Swing thread, {@code done()} joins it and runs before the
+	 * "Shown in your window" card posted earlier. CI hit this (run 48021245041). Here it is made
+	 * certain: the Swing thread is held while another worker finishes and the turn runs.
+	 */
+	@Test
+	public void answerComesAfterTheCardsWhenAnotherWorkerIsPending() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("First the finding.", "show_in_window", "{'evidence': {'Flu': 'yes'}}").text("The answer.")
+				.holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me."));
+		assertTrue("the model was asked", model.reached.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+		// hold the Swing thread, then let another worker finish: its done() batch waits behind the hold
+		final java.util.concurrent.CountDownLatch edtFree = new java.util.concurrent.CountDownLatch(1);
+		SwingUtilities.invokeLater(() -> {
+			try {
+				edtFree.await(10, java.util.concurrent.TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		new javax.swing.SwingWorker<Void, Void>() {
+			@Override
+			protected Void doInBackground() {
+				return null;
+			}
+		}.execute();
+		Thread.sleep(300); // the other worker's batch timer fires and queues behind the hold
+
+		// the turn runs while the Swing thread is held: the card is posted, then the turn ends
+		model.release.countDown();
+		for (int i = 0; i < 500 && model.bodies.size() < 2; i++) {
+			Thread.sleep(10);
+		}
+		Thread.sleep(300); // the turn's end is handed to the Swing thread
+		edtFree.countDown();
+		settle(panel);
+
+		String html = panel.getConversationHtml();
 		int card = html.indexOf("Shown in your window");
 		int answer = html.indexOf("The answer.");
 		assertTrue(html, card >= 0 && answer > card);

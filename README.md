@@ -1,5 +1,7 @@
 # UnBBayes
 
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE.txt)
+
 UnBBayes is a plug-in based open source framework, written in Java, for
 modelling, learning and reasoning with probabilistic networks. It has a GUI
 and an API for inference, sampling, machine learning and evaluation. It
@@ -87,4 +89,8 @@ working directory.
 
 ## License
 
-GNU Lesser General Public License, version 3. See [`LICENSE.txt`](LICENSE.txt).
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE.txt)
+
+UnBBayes is free software under the [GNU LGPL v3](LICENSE.txt): you can use it as a library in proprietary applications. If you distribute a modified UnBBayes, you must share those changes under the same licence.
+
+The full text is the GNU Lesser General Public License, version 3, in [`LICENSE.txt`](LICENSE.txt).

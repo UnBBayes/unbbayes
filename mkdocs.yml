@@ -20,6 +20,9 @@ exclude_docs: |
 theme:
   name: material
   language: en
+  # the UnBBayes brand mark (issue #1272), the same SVG as unbbayes-site's favicon
+  logo: assets/brand/logo-mark.svg
+  favicon: assets/brand/favicon.svg
   custom_dir: tools/mkdocs/overrides
   features:
     - navigation.tabs
@@ -235,6 +238,7 @@ nav:
       - Template: design/template.md
       - Web platform: design/web-platform.md
       - Versioning: design/versioning.md
+      - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
       - research/index.md

@@ -58,6 +58,14 @@ public class ActionNamesInTextTest {
 	 */
 	private static final Set<String> ASSISTANT_ARGUMENTS = new HashSet<String>(Arrays.asList("clear_all"));
 
+	/**
+	 * The assistant's own tools, which are not in the registry but are real names for the model:
+	 * {@code show_in_window}, {@code search_docs} and the desktop's {@code new_network_window} (#1274).
+	 */
+	private static final Set<String> ASSISTANT_TOOLS = new HashSet<String>(Arrays.asList(
+			unbbayes.assistant.Workspace.SHOW, unbbayes.assistant.Assistant.SEARCH_DOCS,
+			unbbayes.assistant.Assistant.NEW_WINDOW));
+
 	private final ActionRegistry registry = ActionRegistry.standard();
 
 	/** The tool descriptions, and the descriptions of every argument, name only real actions. */
@@ -139,7 +147,7 @@ public class ActionNamesInTextTest {
 	 */
 	private Set<String> unknownActionNames(String text) {
 		Set<String> verbs = new HashSet<String>();
-		Set<String> names = new HashSet<String>();
+		Set<String> names = new HashSet<String>(ASSISTANT_TOOLS);
 		Set<String> arguments = new HashSet<String>(ASSISTANT_ARGUMENTS);
 		arguments.addAll(errorCodes());
 		JSONArray tools = registry.toolDefinitions();
