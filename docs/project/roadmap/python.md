@@ -20,7 +20,7 @@
 - **What it gives users:** The Python team starts now, while REST v1 waits for login; the corpus also serves R3 (reuse fidelity)
 - **Milestones:**
     - M1 Parity corpus: [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared JSON parity corpus (CanonicalJson) run by both JUnit and pytest")
-    - M2 Packaging groundwork: not filed yet: python/ package skeleton: pyproject, ruff, pytest, CI matrix (Linux, macOS, Windows), sdist build; no PyPI upload (Rommel owns the PyPI project)
+    - M2 Packaging groundwork: [#1354](https://github.com/UnBBayes/unbbayes/issues/1354 "Python: package skeleton (pyproject, ruff, pytest, CI matrix, sdist), no PyPI upload")
 
 ### `python-0.1.0`: python 0.1.0: thin REST client
 

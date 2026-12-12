@@ -29,7 +29,7 @@ Each release belongs to exactly one project. Each GitHub issue shows its release
 
 | Release | Slot | Issues |
 |---|---|---|
-| `python-groundwork` | Next | [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared JSON parity corpus (CanonicalJson) run by both JUnit and pytest") |
+| `python-groundwork` | Next | [#1321](https://github.com/UnBBayes/unbbayes/issues/1321 "Shared JSON parity corpus (CanonicalJson) run by both JUnit and pytest"), [#1354](https://github.com/UnBBayes/unbbayes/issues/1354 "Python: package skeleton (pyproject, ruff, pytest, CI matrix, sdist), no PyPI upload") |
 | `python-0.1.0` | Next | [#1320](https://github.com/UnBBayes/unbbayes/issues/1320 "Python package: python/unbbayes thin client over REST v1, mirroring the MCP tool names") |
 | `python-0.2.0` | Next | [#1322](https://github.com/UnBBayes/unbbayes/issues/1322 "Platform wheels with a jlink runtime and the server jar, published to PyPI"), [#1323](https://github.com/UnBBayes/unbbayes/issues/1323 "Three domain notebooks with Open in Colab badges, executed in CI") |
 
