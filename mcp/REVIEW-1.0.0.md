@@ -26,14 +26,22 @@ Full list, one row per issue: [`mcp/CHANGELOG.md`](CHANGELOG.md). In short:
 
 ## What is left for you
 
-Only this: **test (list below), then say "push".** On your "push" the MCP team runs the publish steps:
+Only this: **test (list below), then say "push".** The order, as the TL set it (#1471):
 
-1. tag `mcp-v1.0.0` on the release commit (this PR merged, `REVIEW-1.0.0.md` deleted) and create the
-   GitHub release `mcp-v1.0.0`;
+1. This PR merges first (main stays on `1.0.0-SNAPSHOT` and core `4.49.0-SNAPSHOT`).
+2. `release/mcp-1.0.0` is cut from main after that, so it contains this PR's docs. A release commit
+   removes `REVIEW-1.0.0.md`, sets `mcp/pom.xml`, `McpServer.SERVER_VERSION` and web's `unbbayes.mcp.version`
+   to `1.0.0` where needed, and pins `unbbayes.version` to the released core `4.48.85` (on the branch only).
+3. MCP 1.0 is the next release published from main; the docs deploy from the `mcp-v1.0.0` tag.
+
+On your "push" the MCP team runs the publish steps:
+
+1. tag `mcp-v1.0.0` on the release branch head and create the GitHub release;
 2. attach the five zips, the `.mcpb` and `SHA256SUMS` (#739) from the `mcp-v1.0.0` tag's *MCP packages* run
    (all built against core 4.48.85; the Mac-built files are only for your local test);
 3. change the "Status" note in `docs/developer/mcp-server.md` §1 and its PT twin;
-4. merge this PR and the home-site PR (set the post's `date`, `draft: false`).
+4. merge the home-site PR (set the post's `date`, `draft: false`), then merge the release branch's
+   version commits back to main without the core pin.
 
 Not part of 1.0, **after publishing** and moved to mcp-1.1.0 because they need your accounts: **#1313**
 (registry listings: `server.json` with the real `.mcpb` URL and `shasum -a 256`, `mcp-publisher`, then
