@@ -41,8 +41,9 @@ in turn (the user's numbers, then "Yes, go ahead."), until the table is filled i
 comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
 copy. The tools column shows where each reply came in (`reply 1:`).
 
-There are 39 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
-3 builds, 3 fixes, 3 explanations and 3 elicitations. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
+There are 41 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds, 3 fixes, 3 explanations, 3 elicitations and 2 scope tasks. A scope task (#1274) asks for a new
+network while one is open; it passes only if the open network is unchanged. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
 own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
 "state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
 ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
@@ -80,13 +81,59 @@ without a model.
 
 ## Results
 
+### Alpha 2: all 41 tasks on the release commit (2026-12-12)
+
+The alpha 2 evaluation (#1053), on main at **`228a590ac`** (2026-12-12): every alpha 2 change is in,
+the last being #1368 (PR #1428). Three runs per model (`-Dunbbayes.eval.runs=3`), locally on an
+Apple-silicon Mac (Ollama), from 12:11 to 12:59 UTC. Other sessions may have shared the Ollama server, so the times are a rough guide.
+
+| Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
+|---|---|---|
+| Probabilities | 8 / 8 | 8 / 8 |
+| D-separation | 5-6 / 6 | 4-6 / 6 |
+| Docs | 6 / 6 | 6 / 6 |
+| Edits | 4 / 4 | 4 / 4 |
+| Show | 2-3 / 3 | 2-3 / 3 |
+| Build | 0-1 / 3 | 1 / 3 |
+| Fix | 3 / 3 | 2-3 / 3 |
+| Explain | 2-3 / 3 | 2-3 / 3 |
+| Elicit | 2-3 / 3 | 2 / 3 |
+| Scope (new, #1274) | 1-2 / 2 | 2 / 2 |
+| **All, per run (min-max)** | **36-37 / 41** | **34-37 / 41** |
+| Median time per task (run 1) | 6 s | 10 s |
+
+Compared with the 2026-12-07 run below:
+
+- **Same or better, except builds.**
+  - Edits and fixes are now 4 / 4 and 3 / 3 in every qwen3.5:9b run (3-4 and 2-3 before).
+  - Every probability and docs task passed in every run, as before.
+- **Builds are graded more strictly than on 2026-12-07.** Since #919 (2026-12-08), a build must first
+  suggest its tables and wait for the user's "yes". Most build failures here are "filled tables before
+  the user agreed": the model sets the tables at once instead of asking. The 2026-12-07 numbers didn't
+  check this, so the drop is the stricter grader, not a new fault. Section "Suggested tables when
+  building" has the per-feature numbers.
+- **Scope works.** A new network goes to a new window and the open one is unchanged in 5 of qwen3.5:9b's
+  6 scope runs and all 6 of nemotron's.
+
+New failure patterns:
+
+- **An invented `source` argument.** qwen3.5:9b passed `source` to `suggest_cpt` four times, and
+  nemotron once. `set_cpt` takes a `source` (provenance), `suggest_cpt` doesn't, and the call fails.
+  The model recovers by calling it again without one, at the cost of a model call.
+- **Ollama refuses a malformed tool call.** Two qwen3.5:9b tasks (hands-build-3, hands-elicit-3) ended
+  with Ollama's own `error 500 (XML syntax error ... element <function> closed by </parameter>)`: the
+  model wrote a broken tool call and the server rejected it, so the task ended
+  with that error.
+- **nemotron still leaves out the leak on hands-elicit-2** (0.988 instead of 0.987; no run passed), as
+  on 2026-12-07.
+
 ### All 39 tasks on main (2026-12-07)
 
 The first run of every task on one build: main after the assistant stack (#823) and the stricter fix
 and explain graders (#834). Three runs per model, locally on an Apple-silicon Mac (Ollama), with
 `-Dunbbayes.eval.runs=3`. Other evaluations shared the Ollama server part of the time, so the times
-are only a rough guide. The sections after this one are older, per-feature runs; where they differ,
-these numbers replace them. Their fix and explain scores came from the looser graders.
+are only a rough guide. The alpha 2 run above replaces these numbers; the sections after this one
+are older, per-feature runs. Their fix and explain scores came from the looser graders.
 
 | Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
 |---|---|---|
