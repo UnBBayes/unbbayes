@@ -203,9 +203,9 @@ agreement covers:
 - **§4 and §6:** the numbering change covers his plug-ins' own versions, and every plug-in descriptor
   needs the new range form at the first semver release.
 - **File formats** (trigger 4): `.ubf` and PR-OWL are his.
-- **REST v1 and the Spring Boot server:** the web server's REST v1 (#1329) and his SVN Spring Boot
-  server are separate. Whether they should converge is still worth a word with him before v1 is
-  frozen; it isn't a gate.
+- **REST v1 and the Spring Boot server:** settled (2026-12-12, via Rommel). Shou knows the project
+  moves forward with the new web server and its REST v1 (#1329), not his SVN Spring Boot server. He
+  doesn't plan to resume that server soon; when he does, he may contribute to the new one.
 
 ## Decisions for Rommel
 
