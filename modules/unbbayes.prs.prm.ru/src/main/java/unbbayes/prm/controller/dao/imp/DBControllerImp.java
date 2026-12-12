@@ -15,7 +15,7 @@ import org.apache.ddlutils.model.Table;
 import org.apache.derby.jdbc.EmbeddedDataSource;
 import org.apache.log4j.Logger;
 
-import com.mysql.jdbc.jdbc2.optional.MysqlDataSource;
+import com.mysql.cj.jdbc.MysqlDataSource;
 
 import unbbayes.prm.controller.dao.IDBController;
 import unbbayes.prm.model.Attribute;
@@ -82,6 +82,10 @@ public class DBControllerImp implements IDBController {
 			// ds2.setPassword(pass);
 			// ds2.setDatabaseName(dbname);
 			ds2.setURL(URL);
+			// Connector/J 8+ lists the tables of every database when DdlUtils
+			// reads the metadata with a null catalog; 5.1 listed only the
+			// database of the URL. Keep 5.1's behaviour (#322).
+			ds2.setNullCatalogMeansCurrent(true);
 			platform = PlatformFactory.createNewPlatformInstance(ds2);
 		} else {
 			throw new Exception("Database is not supported");
