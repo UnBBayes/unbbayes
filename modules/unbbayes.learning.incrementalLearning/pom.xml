@@ -240,14 +240,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.48.85-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-learning.md (#415, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.46.66-SNAPSHOT</version>
+				<version>4.48.85-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>

@@ -50,7 +50,6 @@ version modules/unbbayes.metaphor.afin/plugins/unbbayes.metaphor.afin/plugin.xml
 version modules/unbbayes.metaphor/plugins/unbbayes.metaphor/plugin.xml
 version modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml
 version modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml
-version modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugin.xml
 version modules/unbbayes.prs.mebn.ontology.prowl2.textmode/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode/plugin.xml
 version modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugin.xml
 version modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml
