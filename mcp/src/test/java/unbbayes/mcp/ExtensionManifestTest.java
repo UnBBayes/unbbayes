@@ -69,10 +69,19 @@ public class ExtensionManifestTest {
 		JSONObject config = server.getJSONObject("mcp_config");
 		assertEquals("${__dirname}/" + server.getString("entry_point"), config.getString("command"));
 		JSONArray args = config.getJSONArray("args");
-		assertEquals("--root", args.getString(0));
-		assertEquals("${user_config.networks_folder}", args.getString(1));
-		// every argument the manifest passes is one the server accepts
-		ServerConfig.parse(new String[] {args.getString(0), "."});
+		assertEquals("--create-roots", args.getString(0));
+		assertEquals("--root", args.getString(1));
+		assertEquals("${user_config.networks_folder}", args.getString(2));
+		// every argument the manifest passes is one the server accepts, and a folder that does not
+		// exist yet (the default one on a first start) is made, not an error
+		java.io.File fresh = new File(System.getProperty("java.io.tmpdir"), "unbbayes-first-start-" + System.nanoTime());
+		try {
+			ServerConfig config2 = ServerConfig.parse(new String[] {args.getString(0), args.getString(1), fresh.getPath()});
+			assertTrue(fresh.isDirectory());
+			assertEquals(1, config2.getRoots().size());
+		} finally {
+			fresh.delete();
+		}
 	}
 
 	/** The folder setting is a required directory; read-only is an optional boolean the launcher reads. */
@@ -83,6 +92,8 @@ public class ExtensionManifestTest {
 		JSONObject folder = config.getJSONObject("networks_folder");
 		assertEquals("directory", folder.getString("type"));
 		assertTrue(folder.getBoolean("required"));
+		// the default is a folder of its own, not all of Documents: the install dialog applies it unasked
+		assertEquals("${HOME}/Documents/UnBBayes", folder.getString("default"));
 		JSONObject readOnly = config.getJSONObject("read_only");
 		assertEquals("boolean", readOnly.getString("type"));
 		assertEquals(false, readOnly.getBoolean("default"));

@@ -83,6 +83,7 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | Option | Default | Meaning |
 |---|---|---|
 | `--root DIR` | (required) | a folder the tools may open and save networks in; repeat for several. Paths outside, and symbolic links that leave it, are refused. |
+| `--create-roots` | off | make a `--root` folder that does not exist yet (the extension passes it, so its default folder `~/Documents/UnBBayes` exists on a first start) |
 | `--read-only` | off | offer only the tools that change no network and write no file (as the first prototype) |
 | `--max-file-mb N` | 20 | largest file `open_network` reads |
 | `--max-nodes N` | 5000 | most nodes in a network |

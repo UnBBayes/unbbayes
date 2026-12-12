@@ -80,7 +80,9 @@ The server's own tests (`mvn -f mcp/pom.xml test`): 85 run, 0 failures, 2 skippe
    decision, and the probability of the evidence. The answer must say P(evidence) assumes the undecided
    decisions are chosen uniformly at random (#936).
 7. **Claude Desktop extension.** Open `unbbayes-mcp-1.0.0.mcpb` (double-click or Settings, Extensions),
-   install, choose a folder for your networks, start a new chat and repeat step 4. The extension needs Java 17+ on the
+   install (no folder question: the default is `~/Documents/UnBBayes`, made on the first start; check it exists and that the
+   assistant cannot open a file in `~/Documents` outside it), start a new chat and repeat step 4. Change the folder under Settings → Extensions →
+   UnBBayes → "Networks folder"; the Read-only switch is there too. The extension needs Java 17+ on the
    computer (it carries none; the manifest says so); note whether the install dialog shows the icon, name and version 1.0.0.
 8. **Docs.** With the previews below running (or `mkdocs serve`): read the install guide, the PT page and
    the demo page; check that every command in the guide's section 1 matches what you did in steps 2 and 3.

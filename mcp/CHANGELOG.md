@@ -19,7 +19,7 @@ numbers UnBBayes computes. It runs on your computer and sends nothing anywhere.
 | 724 | Two ways to run it: over stdio (`unbbayes-mcp --root DIR`) or as a Streamable HTTP server (`--http`) with a bearer token, for ChatGPT and claude.ai. |
 | 726 | Speaks the protocol revision 2026-07-28 (stateless) as well as the earlier ones, on stdio and HTTP. |
 | 739 | Install without Maven: five zips, one that needs Java 17 or later and one per system (macOS Apple silicon, macOS Intel, Linux, Windows) with its own Java inside. |
-| 679, 1021 | A Claude Desktop extension, `unbbayes-mcp-1.0.0.mcpb`: install it by opening the file. |
+| 679, 1021 | A Claude Desktop extension, `unbbayes-mcp-1.0.0.mcpb`: install it by opening the file. Its networks folder defaults to `~/Documents/UnBBayes` (made on the first start with the new `--create-roots` option), not all of Documents; change it under Settings → Extensions → UnBBayes. |
 | 734, 735, 1262 | Create, check and rename networks through the tools; tables filled from counts say where their numbers came from. |
 | 741 | A worked demo, medical base rates end to end, with sources and safety text (EN and PT pages). |
 | 890 | Other servers can reuse the MCP server: it takes a `ToolBackend` and `handleLine` is public (the web editor's `/mcp` uses it). |

@@ -90,9 +90,10 @@ extension/build.sh       # needs Node.js; writes target/unbbayes.mcpb
 open target/unbbayes.mcpb   # macOS; on Windows or Linux, double-click the file
 ```
 
-Claude Desktop shows an install dialog. Pick your networks folder there (the default is
-`Documents`), and turn on **Read-only** if the model should never edit or save a network. You
-change both later under Settings → Extensions → UnBBayes. The extension uses the Claude plan you
+Claude Desktop shows an install dialog. The extension uses the folder `~/Documents/UnBBayes` by
+default (the server makes it on the first start if it is not there), so the assistant sees only
+that folder, not all of Documents. Change it under Settings → Extensions → UnBBayes → **Networks
+folder**. The **Read-only** switch next to it keeps the model from editing or saving a network. The extension uses the Claude plan you
 are signed in with: no API key.
 
 It still needs Java 17 or later on your computer (it does not ship one). Its launcher looks in

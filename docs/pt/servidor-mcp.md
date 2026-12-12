@@ -79,7 +79,10 @@ No Windows, `"command"` é o arquivo `.cmd`, com as barras invertidas dobradas n
 (`"C:\\Program Files\\unbbayes-mcp\\unbbayes-mcp.cmd"`). Depois, reinicie o Claude Desktop.
 
 O Claude Desktop também instala o servidor como extensão (arquivo `.mcpb`), com um clique; veja a
-[página em inglês](../developer/mcp-server.md).
+[página em inglês](../developer/mcp-server.md). A extensão usa por padrão a pasta
+`~/Documents/UnBBayes` (o servidor a cria na primeira vez), e não toda a pasta Documentos. Para
+mudar, vá em Configurações → Extensões → UnBBayes → **Networks folder**. Ao lado há a chave
+**Read-only**.
 
 Acrescente `--read-only` aos argumentos se o modelo só puder abrir e consultar redes, nunca
 editá-las ou salvá-las.
