@@ -234,6 +234,7 @@ nav:
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+      - REST API v1: design/rest-v1.md
       - Web editor look and gaps: design/web-editor-ux.md
   - Research Corner:
       - research/index.md
