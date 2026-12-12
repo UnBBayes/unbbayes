@@ -7,9 +7,6 @@
 # copies of the core plug-in are exempt: they are pinned stand-ins, see #475).
 duplicate modules/unbbayes.datamining/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml
 duplicate modules/unbbayes.datamining/plugins/unbbayes.io.NetIO/plugin.xml
-jar modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml
-jar modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml
-jar modules/unbbayes.prs.sbn/plugin/plugins/unbbayes.prs.sbn/plugin.xml
 stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml
 stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.io.NetIO/plugin.xml
 stale modules/edu.gmu.scicast.mebn.questionGenerator/plugins/unbbayes.prs.mebn/plugin.xml
@@ -61,7 +58,4 @@ stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.io.Net
 stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml
 stale modules/unbbayesplugin.hmlp/plugins/unbbayes.prs.mebn/plugin.xml
 version modules/unbbayes.io.xmlbif.version7/plugins/unbbayes.io.XMLBIFIO/plugin.xml
-version modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml
-version modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml
-version modules/unbbayes.prs.sbn/plugin/plugins/unbbayes.prs.sbn/plugin.xml
 version plugins/unbbayes.core/plugin.xml
