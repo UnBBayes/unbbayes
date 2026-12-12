@@ -121,11 +121,12 @@ janela, e suas evidências continuam como estavam.
 
 ## Limites conhecidos
 
-- O assistente trabalha na rede que está aberta e não abre uma segunda rede enquanto houver uma
-  aberta. Para montar uma rede nova, abra uma antes com **Arquivo > Novo... > BN** (*File >
-  New... > BN*) (ou o link **Nova rede** do painel). Se você pedir para "começar do zero", ele
-  pode editar a rede aberta; cada mudança pode ser desfeita no seu cartão
-  ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+- Se você pedir uma rede nova com outra aberta ("abra uma rede nova", "vamos começar de novo com
+  outra rede"), o assistente abre uma rede vazia em outra janela e monta nela; a rede que estava
+  aberta fica como estava, com o seu histórico de desfazer. A versão 4.46.66-alpha1 não fazia
+  isso: podia editar a rede aberta. Na alpha 1, abra uma antes com **Arquivo > Novo... > BN**
+  (*File > New... > BN*) (ou o link **Nova rede** do painel). Cada mudança pode ser desfeita no
+  seu cartão ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
 
 Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
 Mais detalhes na [página em inglês](../user-guide/assistant.md).

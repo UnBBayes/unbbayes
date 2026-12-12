@@ -366,6 +366,90 @@ public class AssistantPanelTest {
 		assertEquals(null, panel.getLessonForTest());
 	}
 
+	/**
+	 * An editor with one network open whose {@link AssistantPanel.Targets#create()} opens a
+	 * second window and selects it, as File &gt; New does (#1274).
+	 */
+	private final class TwoWindows implements AssistantPanel.Targets {
+		final NetworkSession second = new NetworkSession();
+		final AssistantPanel.Target first = sessionTarget().current();
+		AssistantPanel.Target selected = first;
+		int created;
+
+		public AssistantPanel.Target current() {
+			return selected;
+		}
+
+		public boolean canCreate() {
+			return true;
+		}
+
+		public AssistantPanel.Target create() {
+			ActionResult r = registry.run(second, "new_network", new JSONObject().put("name", "Untitled"));
+			assertTrue(r.toString(), r.isOk());
+			second.getUndoManager().discardAllEdits();
+			final SessionWorkspace workspace = new SessionWorkspace(second, registry);
+			created++;
+			selected = new AssistantPanel.Target() {
+				public Object getKey() {
+					return second;
+				}
+
+				public String getName() {
+					return "Untitled";
+				}
+
+				public Workspace getWorkspace() {
+					return workspace;
+				}
+
+				public boolean isEditable() {
+					return true;
+				}
+			};
+			return selected;
+		}
+	}
+
+	/**
+	 * "Open a new network" (#1274): the model opens a window, builds there, and the open network
+	 * is unchanged; the next message stays in the same conversation, in the new window.
+	 */
+	@Test
+	public void aNewNetworkOpensAWindowAndLeavesTheOpenOneAlone() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		run("add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		session.getUndoManager().discardAllEdits();
+		TwoWindows editor = new TwoWindows();
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(editor, settings, model, Locale.ENGLISH));
+		AssistantPanel panel = made[0];
+
+		model.calls("A new network first.", "new_network_window", "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Open a new network and build one with me."));
+		settle(panel);
+
+		assertEquals(1, editor.created);
+		assertNotNull(editor.second.getNetwork().getNode("Rain"));
+		assertNull("the open network is unchanged", session.getNetwork().getNode("Rain"));
+		assertEquals(1, session.getNetwork().getNodeCount());
+		assertFalse(session.getUndoManager().canUndo());
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Opened a new network, Untitled, in its own window."));
+
+		// the next message: same conversation, no "Now working on", edits in the new window
+		model.calls(null, "add_node", "{'name': 'Grass', 'states': ['wet', 'dry']}").text("Grass too.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add Grass."));
+		settle(panel);
+		assertNotNull(editor.second.getNetwork().getNode("Grass"));
+		assertFalse(panel.getConversationHtml().contains("Now working on"));
+		assertTrue("the first message is still in the conversation",
+				panel.getConversationHtml().contains("Open a new network and build one with me."));
+	}
+
 	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */
 	private final class EmptyEditor implements AssistantPanel.Targets {
 		boolean created;
@@ -378,6 +462,10 @@ public class AssistantPanelTest {
 
 		public AssistantPanel.Target current() {
 			return created ? sessionTarget().current() : null;
+		}
+
+		public boolean canCreate() {
+			return canCreate;
 		}
 
 		public AssistantPanel.Target create() {

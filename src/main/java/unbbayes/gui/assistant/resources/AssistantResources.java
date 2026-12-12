@@ -64,6 +64,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "assistant", "Assistant" },
 			{ "welcome", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities, one step at a time. Every number comes from UnBBayes. Each change has an Undo link, and Edit > Undo works too." },
 			{ "noNetwork", "Open or select a Bayesian network or influence diagram first." },
+			{ "openedNew", "Opened a new network, {0}, in its own window. Your other network is unchanged." },
 			{ "switched", "Now working on {0}." },
 			{ "startedNew", "No network was open, so I started a new one, {0}. I will build it there." },
 			{ "newNetwork", "New network" },
