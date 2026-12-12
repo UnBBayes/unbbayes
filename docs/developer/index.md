@@ -17,8 +17,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
   other MCP clients ([em português](../pt/servidor-mcp.md)); its [design](mcp-server-design.md).
 - [Releasing the web editor](web-release.md): version numbers, changelog, artifacts and the release
   checklist for `web/`.
-- [Hosting the public web copy](web-hosting.md): the settings a hosted server needs, and how a
-  release is deployed and checked.
+- [Hosting the public web copy](web-hosting.md): the settings the running service keeps, and how a
+  release is built, deployed, checked and rolled back.
 - [Assistant lessons](assistant-lessons.md): how lessons are written and checked, and how to add one.
 - [Assistant evaluation](assistant-evaluation.md): graded tasks that measure how well a model answers
   through the UnBBayes Assistant, and the latest results.

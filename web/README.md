@@ -58,6 +58,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | Call | What it does |
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
+    | `GET /api/networks?limit=N` | the networks, latest change first. `unbbayes.web.list-networks` chooses what it shows: `all` (default), `gallery` (only example copies nobody edited) or `none`; a hosted server sets `gallery` (#1332) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
     | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) it reopens, with 200, the newest copy of that example nobody has edited that holds the same file (#1260) |

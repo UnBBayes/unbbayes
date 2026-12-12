@@ -143,8 +143,12 @@ nav:
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
-          - Novidades: pt/novidades.md
+          - Novidades:
+              - pt/novidades/index.md
+              - pt/novidades/4.48.85.md
+              - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
+          - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
@@ -238,6 +242,7 @@ nav:
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
+      - Versioning: design/versioning.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
@@ -252,14 +257,20 @@ nav:
           - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
+      - Evaluation notes:
+          - "Language models recall Asia": research/evaluation/llm-memorization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
       - project/index.md
       - Cite UnBBayes: project/cite.md
-      - What's new: project/whats-new.md
+      - What's new:
+          - project/whats-new/index.md
+          - project/whats-new/4.48.85.md
+          - project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
+      - "Security note: web network list": project/security-web-network-list.md
       - Site analytics: project/site-analytics.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md

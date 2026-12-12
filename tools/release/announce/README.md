@@ -19,8 +19,16 @@ pages must keep naming the release people can download, so a version bump alone 
 |---|---|---|
 | `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
 | `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
-| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
-| `news-home.md` | `src/content/news/2026-12-new-editor.md` in the home-site repo, only with `--site` | the announcement post (English) |
+| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new/<core>.md`, `docs/pt/novidades/<core>.md` | the site's what's-new page of this release: only what is new since the last published one |
+| `whats-new-index-en.md`, `whats-new-index-pt.md` | `docs/project/whats-new/index.md`, `docs/pt/novidades/index.md` | the "Latest" lead and the list of earlier releases, from `releases.tsv` |
+| `news-release.md` | `src/content/news/2026-12-core-stable.md` in the home-site repo, only with `--site` | the announcement post (English) |
+
+**One page per release, kept for good.** Each release has its own what's-new page and its own pictures in
+`docs/assets/whats-new/<core>/`. Rendering writes the page of the current core (a new file) and the two index
+pages, and never touches an earlier release's page or pictures: those stay as they were published. For a new
+release, add its line to `releases.tsv` (the index lists every line newest first), add its two pages to the
+`nav` of `mkdocs.yml`, and move `PUBLISHED` in `render.py` to the release just published. The URL of the
+index, `/project/whats-new/` (`/pt/novidades/`), never changes.
 
 **Edit the template, then render.** A rendered file starts with a comment that names its template.
 
@@ -42,6 +50,11 @@ Pages outside this list (install, first network, home page, banner, nav) carry n
 they link to the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). Page and image file
 names carry no version either, so links stay the same.
 
+**Published vs. new.** 4.38.64 was published on 2026-12-06 and its home-site post (`2026-12-new-editor.md`) is
+live, so it is no longer rendered from here. `PUBLISHED` in `render.py` names it, `{{published}}` and the
+`{{since_*}}` counts put "new since 4.38.64" first in the notes and What's new, and `news-release.md` is the post
+for the next release. When a release is published, set `PUBLISHED` to it and write the next post.
+
 Merge the PR when the release is published, so the site and the release go live together.
 
 ## Before publishing
@@ -55,7 +68,9 @@ Merge the PR when the release is published, so the site and the release go live 
       `docs/tutorials/index.md` says so before publishing; if not, change that sentence.
 - [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
 - [x] **Dates.** "December 2026" stays (Rommel, 2026-12-05). The home-site post's front-matter `date`
-      is 2026-12-11: set it to the publishing day.
+      is 2026-12-12: set it to the publishing day, and keep it the newest post (the site sorts by date, then by file name).
+      Every post has a picture: image and imageAlt are required (the site build fails without them).
+      Copy `docs/assets/whats-new/4.48.85/after/light/02-edit.png` to `public/news/2026-12-core-stable/02-edit.png` in the home-site repo.
 - [x] **"What's next"** in the news post (learning and language-model work, #444) stays (Rommel, 2026-12-05).
 - [ ] **Assistant left out.** Rommel (2026-12-05): the UnBBayes Assistant is not in this release; it comes
       when it works well enough. The pages don't mention it. Since #682, **Help → UnBBayes Assistant...** shows only
@@ -64,7 +79,7 @@ Merge the PR when the release is published, so the site and the release go live 
       today's show the item.
 - [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
       has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
-      and the date in `templates/news-home.md`, render again, and merge that PR with this release.
+      and the date in `templates/news-release.md`, render again, and merge that PR with this release.
 - [ ] **"Where to go next" and known limits.** Every announcement (`announcement-en.md`, `announcement-pt.md`)
       ends with a "Where to go next" list, one line per link saying what it is good for (tutorials, user
       guide, what's new, release page, issues), and a line linking the user guide's
@@ -83,12 +98,12 @@ Merge the PR when the release is published, so the site and the release go live 
 ## Screenshots
 
 Every picture in the post is made by `tools/docs-screenshots/NewsPostShots.java`, which runs on both the
-current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/`
+current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/<core>/`
 (the What's new and install pages use them) and are copied to the home site; the "before" ones are only on the
 home site. From the repository root, with `$SITE` set to your checkout of UnBBayes/unbbayes.github.io:
 
 ```sh
-N=examples/bn/net/asia.net; D=docs/assets/whats-new; S="$SITE/public/news/2026-12-new-editor"
+N=examples/bn/net/asia.net; D=docs/assets/whats-new/<core>; S="$SITE/public/news/2026-12-new-editor"
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after en
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after-pt pt
 rm -rf $S/after && cp -R $D/after $S/after

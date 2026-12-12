@@ -61,6 +61,22 @@ public class BToolkitTieBreakTest {
 		assertArrayEquals(new int[] { 1, 0 }, toolkit(forward).maxMatrix());
 	}
 
+	/**
+	 * A chain of near-ties must not drift the reference down (issue #1388): the forward arc that wins
+	 * the tie is slightly below the best gain, and a later backward arc that only ties with the best
+	 * gain must not then win outright.
+	 */
+	@Test
+	public void nearTieChainKeepsTheLargestGainAsReference() {
+		double best = 100.0;
+		double tol = BToolkit.TIE_TOLERANCE * best;
+		double[][] gains = { { NEG, best, 0, 0 }, // 0 <- 1: backward, the largest gain
+				{ best - 0.9 * tol, NEG, 0, 0 }, // 1 <- 0: forward, ties with it and wins the tie
+				{ 0, 0, NEG, best + 0.5 * tol }, // 2 <- 3: backward, ties with the largest gain only
+				{ 0, 0, 0, NEG } };
+		assertArrayEquals(new int[] { 1, 0 }, toolkit(gains).maxMatrix());
+	}
+
 	@Test
 	public void noPositiveGainStillReturnsACell() {
 		// B stops when the best gain is not positive, so any cell will do, as long as it is a cell
