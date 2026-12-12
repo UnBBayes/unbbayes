@@ -1,10 +1,12 @@
-# The build context is the repository root; send only what web/Dockerfile copies.
+# The build context is the repository root; send only what web/Dockerfile copies. Every COPY in the
+# Dockerfile needs its path listed here, or the build fails with "not found" (mcp was missing, #1389).
 *
 !pom.xml
 !lib
 !src
 !web
 !examples/bn
+!mcp
 web/client/node_modules
 web/client/dist
 web/server/target
