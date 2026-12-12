@@ -256,6 +256,7 @@ nav:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
   - Project:
       - project/index.md
+      - Cite UnBBayes: project/cite.md
       - What's new: project/whats-new.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
       - "Security note: XMLBIF and XXE": project/security-xmlbif-xxe.md
