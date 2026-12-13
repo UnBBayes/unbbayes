@@ -93,7 +93,6 @@ public class McpBackend implements ToolBackend {
 		return registry.get(name) != null;
 	}
 
-	/** The action layer's tools minus the refused ones, with a {@code network} argument where it applies. */
 	/**
 	 * The web server's own instructions (#1254, #1495): it has no files and no save; networks live on the server and
 	 * every call names its network by id.
@@ -115,6 +114,7 @@ public class McpBackend implements ToolBackend {
 		return INSTRUCTIONS;
 	}
 
+	/** The action layer's tools minus the refused ones, with a {@code network} argument where it applies. */
 	@Override
 	public JSONArray definitions() {
 		JSONArray ret = new JSONArray();
