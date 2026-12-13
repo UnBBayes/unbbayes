@@ -358,7 +358,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-counts-${{ matrix.shard }}
+          # per attempt: a shard re-run alone (gh run rerun --failed) cannot upload a second artifact of
+          # the same name, and the summary must read the newest attempt's counts (#1604)
+          name: surefire-counts-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: |
             surefire-counts.tsv
             shard-status.txt
@@ -488,8 +490,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: surefire-counts-markov-sbn
+          pattern: surefire-counts-markov-sbn-a*
           path: hosted
+
+      - name: Take the newest attempt
+        run: python3 tools/ci/surefire-counts.py latest hosted
 
       - uses: actions/download-artifact@v8
         with:
@@ -500,7 +505,7 @@ jobs:
       - name: Compare the Mac pilot with the hosted markov-sbn shard
         run: |
           status=0
-          python3 tools/ci/surefire-counts.py compare hosted/surefire-counts.tsv pilot/surefire-counts.tsv > compare.txt || status=$?
+          python3 tools/ci/surefire-counts.py compare hosted/surefire-counts-markov-sbn/surefire-counts.tsv pilot/surefire-counts.tsv > compare.txt || status=$?
           {
             echo '### Mac pilot (markov-sbn): counts against the hosted run'
             echo '```'
@@ -533,6 +538,11 @@ jobs:
           pattern: surefire-counts-*
           path: counts
           merge-multiple: false
+
+      # a re-run of only the failed shards uploads their counts again under the new attempt's name; each
+      # shard counts once, from its newest attempt (#1604)
+      - name: Keep each shard's newest attempt
+        run: python3 tools/ci/surefire-counts.py latest counts
 
       - name: Sum the tests the shards ran
         run: |
