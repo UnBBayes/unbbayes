@@ -190,3 +190,4 @@ logins. This setup is for local use, not for hosting (#825). The public copy at
 <https://web.unbbayes.org> is a separate deployment on Cloud Run, with its own settings (#1266).
 
 `web/` is licensed under LGPL-3.0, like the rest of the repository: see [LICENSE.txt](../LICENSE.txt).
+<!-- proof #1566 -->
