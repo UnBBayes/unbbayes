@@ -4,7 +4,7 @@ This page lists the first twenty models for the UnBBayes gallery (issue #1316, r
 
 - where the model comes from and how to cite it;
 - what we know about its licence, and the evidence;
-- whether we **ship** a copy or only **link** to the source.
+- whether we **ship** a copy or only **link** to the source. **No model is shipped yet:** every entry is `ship: false` until Rommel answers the licence question (TL ruling, 2026-12-13).
 
 **The rule from the issue:** a model without a clear licence to redistribute is linked, not shipped.
 
@@ -23,7 +23,7 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 - Every page has the same footer: "The contents of this page are licensed under the Creative Commons Attribution-Share Alike License", linking to CC BY-SA 3.0.
 - The pages say nothing about the downloadable network files. Those files encode models from the cited papers.
 - **Our reading:** the licence of the *files* is not clearly stated, so under the issue's rule they are **linked**.
-- To ship them, we would need either the maintainer's written word that CC BY-SA 3.0 covers the files, or a decision that the footer is enough. If we do ship them under CC BY-SA, the converted `.net` files and their provenance must carry the attribution and stay under CC BY-SA. This is open question 1 below.
+- Whether we may ship them is **Rommel's question** (open question 1 below). If CC BY-SA 3.0 is taken to cover the files, it binds both of its terms: **attribution** (each file's citation and its bnlearn source go with it) and **share-alike** (the converted `.net` files and their provenance stay under CC BY-SA 3.0).
 
 **bnRep** (Manuele Leonelli)
 
@@ -41,9 +41,9 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 
 We checked this on 2026-12-13 with UnBBayes MCP 1.0.0, using `open_network`, then `query` with no evidence. The files were the bnlearn `.net.gz` downloads; their SHA-256 values are in `tools/gallery/catalogue.py`.
 
-- **13 of the 15 bnlearn networks** below open and give exact marginals.
+- **14 of the 16 bnlearn networks** we checked open and give exact marginals. (The 16 are the 15 on this list plus Win95pts, which was dropped for lack of a citation.)
 - **Pathfinder doesn't open.** The core's NET reader rejects numbers written in scientific notation (`0.000e+00`, line 462). This is a core bug, for core-robust-edges.
-- **Barley opens, but `query` refuses it.** Its junction tree has 25,948,259 clique-table entries, and the MCP server's limit is 20,000,000. The hosted gallery would need either a higher limit for this model or a "too large to run here" badge.
+- **Barley opens, but `query` refuses it.** Its junction tree has 25,948,259 clique-table entries, and the MCP server's limit is 20,000,000. The limit stays (TL ruling, 2026-12-13), so Barley is listed as **desktop only: too large for the web query limit**.
 
 ## The list
 
@@ -51,7 +51,7 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 **Ship / link** means:
 
-- **ship** means we ship our existing copy, which is in the repository already;
+- **ship** would mean the gallery redistributes a copy. No entry is marked ship until Rommel answers open question 1;
 - **link** means a link to the source; nothing is redistributed;
 - **link → import** means linked now, and imported by `tools/gallery/import_bnlearn.py` (#1317) once open question 1 is settled.
 
@@ -59,8 +59,8 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 1 | `asia` | Asia (chest clinic) | Medicine (teaching) | 8 / 8, 18 parameters | bnlearn `asia`. S. L. Lauritzen, D. J. Spiegelhalter, "Local computations with probabilities on graphical structures and their application to expert systems", *JRSS B* 50(2), 1988. doi:[10.1111/j.2517-6161.1988.tb01721.x](https://doi.org/10.1111/j.2517-6161.1988.tb01721.x) | bnlearn files: not stated | **ship** `examples/bn/net/asia.net` (already shipped); link → import for the bnlearn copy |
-| 2 | `alarm` | ALARM | Medicine (patient monitoring) | 37 / 46, 509 parameters | bnlearn `alarm`. I. A. Beinlich, H. J. Suermondt, R. M. Chavez, G. F. Cooper, "The ALARM monitoring system…", AIME 1989, Springer. doi:[10.1007/978-3-642-93437-7_28](https://doi.org/10.1007/978-3-642-93437-7_28) | bnlearn files: not stated | **ship** `examples/bn/net/alarm.net` (already shipped); link → import |
+| 1 | `asia` | Asia (chest clinic) | Medicine (teaching) | 8 / 8, 18 parameters | bnlearn `asia`. S. L. Lauritzen, D. J. Spiegelhalter, "Local computations with probabilities on graphical structures and their application to expert systems", *JRSS B* 50(2), 1988. doi:[10.1111/j.2517-6161.1988.tb01721.x](https://doi.org/10.1111/j.2517-6161.1988.tb01721.x) | bnlearn files: not stated | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/asia.net`) |
+| 2 | `alarm` | ALARM | Medicine (patient monitoring) | 37 / 46, 509 parameters | bnlearn `alarm`. I. A. Beinlich, H. J. Suermondt, R. M. Chavez, G. F. Cooper, "The ALARM monitoring system…", AIME 1989, Springer. doi:[10.1007/978-3-642-93437-7_28](https://doi.org/10.1007/978-3-642-93437-7_28) | bnlearn files: not stated | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/alarm.net`) |
 | 3 | `sachs` | Sachs protein signalling | Biology | 11 / 17, 178 parameters | bnlearn `sachs`. K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan, "Causal protein-signaling networks derived from multiparameter single-cell data", *Science* 308, 2005. doi:[10.1126/science.1105809](https://doi.org/10.1126/science.1105809) | bnlearn files: not stated | link → import |
 | 4 | `child` | CHILD | Medicine (neonatal diagnosis) | 20 / 25, 230 parameters | bnlearn `child`. D. J. Spiegelhalter, R. G. Cowell, "Learning in probabilistic expert systems", *Bayesian Statistics 4*, Clarendon Press, 1992 (no DOI) | bnlearn files: not stated | link → import |
 
@@ -73,13 +73,13 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 5 | `darwiche-burglary` | Burglary, earthquake and alarm | Teaching | small | A. Darwiche, *Modeling and Reasoning with Bayesian Networks*, Cambridge University Press, 2009. doi:[10.1017/CBO9780511811357](https://doi.org/10.1017/CBO9780511811357). *Chapter and figure to confirm against the book.* | Book: © Cambridge University Press (publisher's terms) | link only |
-| 6 | `darwiche-pregnancy` | Pregnancy tests | Teaching (medical modelling) | small | Darwiche 2009, same DOI. *Chapter and figure to confirm against the book.* | Book: © Cambridge University Press | link only |
+| 5 | `darwiche-burglary` | Burglary, earthquake and alarm | Teaching | small | A. Darwiche, *Modeling and Reasoning with Bayesian Networks*, Cambridge University Press, 2009. doi:[10.1017/CBO9780511811357](https://doi.org/10.1017/CBO9780511811357). **Chapter and figure: unverified** (not yet checked against the book). | Book: © Cambridge University Press (publisher's terms) | link only |
+| 6 | `darwiche-pregnancy` | Pregnancy tests | Teaching (medical modelling) | small | Darwiche 2009, same DOI. **Chapter and figure: unverified** (not yet checked against the book). | Book: © Cambridge University Press | link only |
 | 7 | `kn-cancer` | Cancer | Teaching | 5 / 4, 10 parameters | K. B. Korb, A. E. Nicholson, *Bayesian Artificial Intelligence*, 2nd ed., CRC Press, 2010, §2.2.2. doi:[10.1201/b10391](https://doi.org/10.1201/b10391). Also bnlearn `cancer` | Book: © CRC Press; bnlearn file: not stated | link only |
 | 8 | `kn-earthquake` | Earthquake | Teaching | 5 / 4, 10 parameters | Korb & Nicholson 2010, §2.5.1, same DOI. Also bnlearn `earthquake` | Book: © CRC Press; bnlearn file: not stated | link only |
 
-5. **Burglary, earthquake and alarm.** It's the textbook explaining-away story: hearing about an earthquake on the radio lowers the belief in a burglary once the alarm has gone off. We link it next to Asia as a second, non-medical first example. *I picked it from memory of the book; check the exact chapter and figure before publishing.*
-6. **Pregnancy tests.** Three imperfect tests (urine, blood and scan) of one hidden state. It shows how test sensitivity and specificity become CPTs, and how independent tests combine. *Same caveat: confirm the chapter.*
+5. **Burglary, earthquake and alarm.** It's the textbook explaining-away story: hearing about an earthquake on the radio lowers the belief in a burglary once the alarm has gone off. We link it next to Asia as a second, non-medical first example. **Unverified:** the pick comes from memory of the book, and stays marked until someone checks it against the book.
+6. **Pregnancy tests.** Three imperfect tests (urine, blood and scan) of one hidden state. It shows how test sensitivity and specificity become CPTs, and how independent tests combine. **Unverified**, like entry 5.
 7. **Cancer.** Pollution and smoking cause cancer, and cancer causes an X-ray result and dyspnoea. It's the book's running example for predictive, diagnostic and intercausal reasoning.
 8. **Earthquake.** Korb & Nicholson's version of the burglary story, with two neighbours who call. Linked with its section number, so a reader can follow the book's worked queries.
 
@@ -120,27 +120,31 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 | 15 | `survey` | Survey (transport use) | Social science (teaching) | 6 / 6, 21 parameters | bnlearn `survey`. M. Scutari, J.-B. Denis, *Bayesian Networks with Examples in R*, 2nd ed., Chapman & Hall, 2021. doi:[10.1201/9780429347436](https://doi.org/10.1201/9780429347436) | Book example: link only (textbook rule) | link only |
 | 16 | `insurance` | Insurance | Car-insurance risk | 27 / 52, 1,008 parameters | bnlearn `insurance`. J. Binder, D. Koller, S. Russell, K. Kanazawa, "Adaptive probabilistic networks with hidden variables", *Machine Learning* 29, 1997. doi:[10.1023/A:1007421730016](https://doi.org/10.1023/A:1007421730016) | bnlearn files: not stated | link → import |
 | 17 | `water` | Water (wastewater treatment) | Engineering (process control) | 32 / 66, 10,083 parameters | bnlearn `water`. F. V. Jensen, U. Kjærulff, K. G. Olesen, J. Pedersen, technical report (in Danish), Judex Datasystemer, Aalborg, 1989 (no DOI) | bnlearn files: not stated | link → import |
-| 18 | `win95pts` | Windows 95 printer troubleshooting | IT troubleshooting | 76 / 112, 574 parameters | bnlearn `win95pts` (the page gives no citation) | bnlearn files: not stated; **no citation**, so the provenance is weak | link only until we find a citation |
-| 19 | `barley` | Barley | Agriculture | 48 / 84, 114,005 parameters | bnlearn `barley`: a preliminary model from the Danish project on malting barley grown without pesticides (K. Kristensen, I. A. Rasmussen and others; no year or venue on the page) | bnlearn files: not stated | link only: **too large for the hosted query limit** |
+| 18 | `andes` | ANDES (physics tutoring) | Education (student modelling) | 223 / 338, 1,157 parameters | bnlearn `andes`. C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel, "On-line student modeling for coached problem solving using Bayesian networks", *User Modeling (UM97)*, Springer, 1997. doi:[10.1007/978-3-7091-2670-7_24](https://doi.org/10.1007/978-3-7091-2670-7_24) | bnlearn files: not stated | link → import |
+| 19 | `barley` | Barley | Agriculture | 48 / 84, 114,005 parameters | bnlearn `barley`: a preliminary model from the Danish project on malting barley grown without pesticides (K. Kristensen, I. A. Rasmussen and others; no year or venue on the page) | bnlearn files: not stated | link only; **desktop only: too large for the web query limit** |
 | 20 | `bnrep-estuary` | Estuary ecological health | Environment | 30 nodes | bnRep `estuary`. J. R. Zeldis, D. R. Plew, "Predicting and scoring estuary ecological health using a Bayesian belief network", *Frontiers in Marine Science* 9, 2022, 898992. doi:[10.3389/fmars.2022.898992](https://doi.org/10.3389/fmars.2022.898992) | **Paper: CC BY 4.0** (Crossref licence record). bnRep: MIT; network: not stated | link now; a **ship** candidate, because the paper is CC BY |
 
 15. **Survey.** A six-node model of how age, sex, education, job and residence relate to the choice of transport. It's the first worked example in the bnlearn book, so it suits readers who come to UnBBayes from R.
 16. **Insurance.** It estimates the expected claim costs of a car-insurance policyholder, and it has hidden variables. It's a standard benchmark with many parents per node.
 17. **Water.** It models the biological processes in a wastewater treatment plant over time slices. It's a time-sliced network with large tables, and a good engineering contrast to the medical models.
-18. **Windows 95 printer troubleshooting.** It's a decision-support model for printing problems, from Microsoft's troubleshooters, and a classic of diagnostic troubleshooting. The bnlearn page has no citation, so the entry stays linked and flagged until we find the original source.
-19. **Barley.** It supports decisions on growing malting barley without pesticides. It's the largest model on the list, and it shows when exact inference gets expensive. That gives the gallery an honest "this one is big" example.
+18. **ANDES.** It's the student model of the Andes physics tutor: it tracks which physics rules a student knows from the steps they take while solving problems. At 223 nodes it's the largest model the web gallery can run, and it shows Bayesian networks outside medicine and engineering. It replaces Win95pts, which we dropped because neither bnlearn nor any source we found gives a primary citation for that network (TL ruling, 2026-12-13).
+19. **Barley.** It supports decisions on growing malting barley without pesticides. It has the largest junction tree on the list, and it shows when exact inference gets expensive. It runs in UnBBayes Desktop but is over the web query limit, so the gallery lists it as desktop only.
 20. **Estuary ecological health.** It scores an estuary's ecological health from nutrient loads, flushing and other stressors. The source paper is open access under CC BY 4.0, which makes it the best candidate for the first shipped bnRep import (follow-up).
 
 ## Totals
 
-- **Ship now:** 2. Asia and ALARM, from UnBBayes's existing examples.
-- **Link → import after open question 1:** 7. Sachs, CHILD, HEPAR II, Mildew, Hailfinder, Insurance and Water; the bnlearn copies of Asia and ALARM are imported the same way, for the round-trip tests.
-- **Link only:** 11, the rest. Two of them are blocked by a core limit or bug (Pathfinder, Barley); textbook rules keep five of them links (both Darwiche examples, both Korb & Nicholson examples, and Survey).
+- **Shipped:** none. Every entry is `ship: false` until Rommel answers open question 1.
+- **Link → import after open question 1:** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
+- **Link only:** 10. That's the textbook examples (both Darwiche, both Korb & Nicholson, and Survey), the bnRep models (the two engineering-risk ones and Estuary), Pathfinder (blocked by the core bug #1684) and Barley (desktop only).
 
-## Open questions (for the TL and PM, at activation)
+## Open questions
 
-1. **bnlearn files.** Does the CC BY-SA 3.0 footer cover the downloadable network files? Ask the maintainer, or decide that the footer is enough. Until then, the bnlearn models are linked, and the importer writes to a local folder that is not committed.
-2. **Pathfinder.** The core's NET reader rejects scientific notation (`0.000e+00`). This is a small fix for core-robust-edges: file it as an S task.
-3. **Barley.** It's over the MCP and web query limit (about 26M clique entries against 20M). Choose between a gallery badge and a per-model limit.
-4. **Darwiche picks.** Confirm the chapter and figure for entries 5 and 6 against the book.
-5. **Win95pts.** Find a citation, or drop it for another model.
+1. **bnlearn files (Rommel).** Does the CC BY-SA 3.0 footer cover the downloadable network files? Rommel asks the maintainer, or decides that the footer is enough. If it does, shipping binds attribution and share-alike. Until then every model is `ship: false`, and the importer writes to a local folder that is not committed.
+2. **Pathfinder.** The core's NET reader rejects scientific notation (`0.000e+00`). This is filed as #1684, in core-robust-edges. Once it's fixed, Pathfinder moves to "link → import".
+3. **Darwiche picks.** Entries 5 and 6 stay marked unverified until someone checks them against the book. The TL is asking Rommel whether he has it.
+
+Settled by the TL on 2026-12-13:
+
+- **The reference.** The tests use reference marginals computed with pgmpy, and each fixture records pgmpy's version and the BIF file's SHA-256. Asia and Cancer are checked against a hand calculation as well.
+- **Barley.** It's desktop only; the 20M limit stays.
+- **Win95pts.** It's dropped for lack of a primary citation and replaced by ANDES.

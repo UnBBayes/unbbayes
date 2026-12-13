@@ -28,8 +28,11 @@ BNLEARN_LICENCE = {
     "checked": "2026-12-13",
 }
 
-#: The release-wide decision: nothing from bnlearn is redistributed until the licence of the
-#: files is settled (docs/gallery/list.md, open question 1).
+#: The release-wide decision: nothing from bnlearn is redistributed until Rommel answers the
+#: licence question (TL ruling, 2026-12-13; docs/gallery/list.md, open question 1). If the
+#: CC BY-SA 3.0 footer is taken to cover the files, shipping binds both its terms: attribution
+#: (the citation and the bnlearn source in every entry) and share-alike (the converted files
+#: stay under CC BY-SA 3.0).
 BNLEARN_SHIP = False
 
 MODELS = {
@@ -106,6 +109,15 @@ MODELS = {
         "doi": "10.1016/0169-2070(95)00664-8",
         "nodes": 56,
         "arcs": 66,
+    },
+    "andes": {
+        "title": "ANDES (physics tutoring student model)",
+        "sha256": "4533d3a9a7a699bf7993b17e43c186f08b8071cba5287164134953fbdff227e6",
+        "citation": "C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel. On-line student modeling "
+        "for coached problem solving using Bayesian networks. User Modeling (UM97), Springer, 1997.",
+        "doi": "10.1007/978-3-7091-2670-7_24",
+        "nodes": 223,
+        "arcs": 338,
     },
     "hepar2": {
         "title": "HEPAR II",

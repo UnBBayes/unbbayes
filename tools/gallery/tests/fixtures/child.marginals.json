@@ -1,5 +1,6 @@
 {
  "model": "child",
+ "pgmpy_version": "1.1.2",
  "queries": [
   {
    "evidence": {},
@@ -29,11 +30,11 @@
      "Transp.": 0.27927856869000006
     },
     "ChestXray": {
-     "Asy/Patch": 0.12791376422238496,
-     "Grd_Glass": 0.09134012605313,
+     "Asy/Patch": 0.12791376422238498,
+     "Grd_Glass": 0.09134012605312998,
      "Normal": 0.21708983802641996,
-     "Oligaemic": 0.34590593363124,
-     "Plethoric": 0.21775033806682498
+     "Oligaemic": 0.34590593363124006,
+     "Plethoric": 0.21775033806682495
     },
     "Disease": {
      "Fallot": 0.291326533,
@@ -49,8 +50,8 @@
      "Rt_to_Lt": 0.10902652796000001
     },
     "Grunting": {
-     "no": 0.77640132081445,
-     "yes": 0.22359867918555004
+     "no": 0.7764013208144499,
+     "yes": 0.22359867918554996
     },
     "GruntingReport": {
      "no": 0.743480924570115,
@@ -79,14 +80,14 @@
      "<5": 0.3714316465155469
     },
     "LungFlow": {
-     "High": 0.318785713,
+     "High": 0.3187857130000001,
      "Low": 0.48309693985,
      "Normal": 0.19811734715
     },
     "LungParench": {
-     "Abnormal": 0.19379387808,
+     "Abnormal": 0.19379387808000004,
      "Congested": 0.09056632755,
-     "Normal": 0.7156397943699999
+     "Normal": 0.71563979437
     },
     "RUQO2": {
      "12+": 0.15498136570437,
@@ -102,7 +103,7 @@
      "Grd_Glass": 0.0832103742486062,
      "Normal": 0.2475778088129837,
      "Oligaemic": 0.29849022175342405,
-     "Plethoric": 0.2160691684352215
+     "Plethoric": 0.21606916843522145
     }
    }
   },
@@ -206,7 +207,7 @@
    }
   }
  ],
- "reference": "pgmpy 1.1.2, exact variable elimination on the bnlearn BIF file",
+ "reference": "reference marginals computed with pgmpy 1.1.2 (exact variable elimination) on the bnlearn BIF file",
  "source": {
   "sha256": "2bc3236dcbdbf9c9f1bbdeb060aa93c0bdee389d23a549b7248b9d89ed8a980c",
   "url": "https://www.bnlearn.com/bnrepository/child/child.bif.gz"

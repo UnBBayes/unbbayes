@@ -6,8 +6,8 @@ This tool converts bnlearn networks into gallery files with provenance. The mode
 |---|---|
 | `catalogue.py` | the importable bnlearn models: download URL, pinned SHA-256, citation, DOI, size, licence evidence |
 | `import_bnlearn.py` | the importer: download, check, convert through the UnBBayes MCP server, write `gallery.yaml` |
-| `make_reference_marginals.py` | writes the reference marginals the tests check against (pgmpy on bnlearn's BIF copies; run with `uv run`) |
-| `tests/` | unit tests (no network, no Java) and end-to-end tests (opt-in) |
+| `make_reference_marginals.py` | writes the reference marginals computed with pgmpy (on bnlearn's BIF copies; each fixture records the pgmpy version and the BIF file's SHA-256), which the tests check against; run it with `uv run` |
+| `tests/` | unit tests and hand calculations (no network, no Java), and end-to-end tests (opt-in) |
 
 ## Use
 
@@ -50,6 +50,6 @@ The end-to-end tests download Asia, ALARM and CHILD and check three things:
 
 - **Provenance:** every table has its provenance.
 - **Round trip:** import → save `.net` → reopen gives the same structure, tables and provenance, and the tables equal those of the bnlearn file opened directly.
-- **Beliefs:** the marginals, with and without evidence, match the pgmpy reference within 1e-5.
+- **Beliefs:** the marginals, with and without evidence, match the reference marginals computed with pgmpy within 1e-5. Cancer is checked too, opened straight from its pinned download; it's never imported.
 
-bnlearn's pages publish no marginals, so the reference is pgmpy running exact inference on the BIF copy of each network. That makes it an independent parser and an independent algorithm. `make_reference_marginals.py` explains this further.
+bnlearn's pages publish no marginals, so the reference is pgmpy running exact inference on the BIF copy of each network. That makes it an independent parser and an independent algorithm. `make_reference_marginals.py` explains this further. `tests/test_hand_calculation.py` checks the Asia and Cancer fixtures against sums worked out by hand and against brute-force enumeration of the joint distribution. Their tables are typed in from the papers, so the chain is: hand = pgmpy = UnBBayes.

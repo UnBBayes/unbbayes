@@ -15,10 +15,13 @@ only when ``UNBBAYES_GALLERY_E2E=1`` is set and a server jar is found (``$UNBBAY
 * round trip: import, then export ``.net``, then import again keeps the same nodes, states,
   parents and tables. The tables are also compared with the bnlearn file opened directly, so the
   import changed no number;
-* beliefs: UnBBayes's marginals, with and without evidence, match the reference fixtures within
-  1e-5. The fixtures are pgmpy's exact answers on bnlearn's BIF copy of the same network; see
-  make_reference_marginals.py for why bnlearn's own pages can't serve as the reference. The
-  tolerance is 1e-5 because UnBBayes keeps probabilities as 32-bit floats.
+* beliefs: UnBBayes's marginals, with and without evidence, match the reference marginals
+  computed with pgmpy (the version and the BIF file's SHA-256 are in each fixture) within 1e-5.
+  bnlearn publishes no marginals; make_reference_marginals.py explains the choice, and
+  test_hand_calculation.py checks the Asia and Cancer fixtures by hand. Cancer is checked here
+  too, opened straight from its pinned bnlearn download: it is a textbook example and is never
+  imported or shipped. The tolerance is 1e-5 because UnBBayes keeps probabilities as 32-bit
+  floats.
 """
 
 import gzip
@@ -36,6 +39,9 @@ import catalogue  # noqa: E402
 import import_bnlearn as tool  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
+#: bnlearn's cancer.net.gz (Korb & Nicholson's example), pinned on 2026-12-13. Used only to check
+#: UnBBayes's beliefs against the hand-checked fixture; never imported.
+CANCER_NET_SHA256 = "10c6f8831318e11ac132d81c63f14e94a16e593fd7c96cc147f472dae9bc4846"
 TABLE_TOLERANCE = 1e-9
 BELIEF_TOLERANCE = 1e-5
 
@@ -221,20 +227,30 @@ class ImportEndToEnd(unittest.TestCase):
                     f.write(raw)
                 self.assertSameTables(self.snapshot(model_id + ".orig.net"), self.snapshot(model_id + ".net"))
 
+    def assertBeliefsMatch(self, model_id, path):
+        """Opens ``path`` and compares every fixture query of ``model_id`` with UnBBayes's answer."""
+        with open(os.path.join(FIXTURES, model_id + ".marginals.json")) as f:
+            fixture = json.load(f)
+        self.mcp.call("open_network", {"path": path})
+        for q in fixture["queries"]:
+            got = self.mcp.call("query", {"evidence": q["evidence"]})
+            posteriors = {p["node"]: dict(zip(p["states"], p["probabilities"])) for p in got["posteriors"]}
+            for node, expected in q["marginals"].items():
+                for state, p in expected.items():
+                    with self.subTest(model=model_id, evidence=q["evidence"], node=node, state=state):
+                        self.assertAlmostEqual(posteriors[node][state], p, delta=BELIEF_TOLERANCE)
+
     def test_beliefs_match_the_reference(self):
         for model_id in self.MODELS:
-            with open(os.path.join(FIXTURES, model_id + ".marginals.json")) as f:
-                fixture = json.load(f)
-            self.mcp.call("open_network", {"path": model_id + ".net"})
-            for q in fixture["queries"]:
-                got = self.mcp.call("query", {"evidence": q["evidence"]})
-                posteriors = {
-                    p["node"]: dict(zip(p["states"], p["probabilities"])) for p in got["posteriors"]
-                }
-                for node, expected in q["marginals"].items():
-                    for state, p in expected.items():
-                        with self.subTest(model=model_id, evidence=q["evidence"], node=node, state=state):
-                            self.assertAlmostEqual(posteriors[node][state], p, delta=BELIEF_TOLERANCE)
+            self.assertBeliefsMatch(model_id, model_id + ".net")
+
+    def test_cancer_beliefs_match_the_hand_checked_reference(self):
+        url = catalogue.BNLEARN_BASE + "cancer/cancer.net.gz"
+        data = tool.fetch(url)
+        tool.verify(data, CANCER_NET_SHA256, url)
+        with open(os.path.join(self.out, "cancer.net"), "wb") as f:
+            f.write(tool.gunzip(data, url))
+        self.assertBeliefsMatch("cancer", "cancer.net")
 
     def test_manifest_entry_records_source_hash_and_licence(self):
         entry = self.entries["asia"]

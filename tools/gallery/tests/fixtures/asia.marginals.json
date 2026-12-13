@@ -1,5 +1,6 @@
 {
  "model": "asia",
+ "pgmpy_version": "1.1.2",
  "queries": [
   {
    "evidence": {},
@@ -106,7 +107,7 @@
    }
   }
  ],
- "reference": "pgmpy 1.1.2, exact variable elimination on the bnlearn BIF file",
+ "reference": "reference marginals computed with pgmpy 1.1.2 (exact variable elimination) on the bnlearn BIF file",
  "source": {
   "sha256": "7d5e7b8549834824c1b05f367eb7860fa3fca3adaf3649f0c7be6035af197197",
   "url": "https://www.bnlearn.com/bnrepository/asia/asia.bif.gz"
