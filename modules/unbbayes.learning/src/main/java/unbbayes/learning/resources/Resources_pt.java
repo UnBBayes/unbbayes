@@ -32,7 +32,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"dataSetLoadError","Não foi possível ler o conjunto de dados {0}:\n{1}"},
 		{"dataSetLoadErrorTitle","Aprendizagem: erro no conjunto de dados"},
 		{"k2OrderWarningTitle","O K2 precisa de uma ordem das variáveis"},
-		{"k2OrderWarning","O K2 vai usar a ordem das colunas do arquivo, que você não alterou.\nNo benchmark, o K2 com uma ordem aleatória das variáveis aprendeu uma rede pior que uma rede sem arcos\nem quatro de cinco redes. Usar o algoritmo recomendado (GES com BIC) ou definir a ordem\ncom Up e Down antes?"},
+		{"k2OrderWarning","O K2 vai usar a ordem das colunas do arquivo, que você não alterou.\nNo benchmark, o K2 com uma ordem aleatória das variáveis aprendeu uma rede pior que uma rede sem arcos\nem quatro de cinco redes. Usar o algoritmo recomendado (GES com BIC) ou definir a ordem\ncom Subir e Descer antes?"},
 		{"k2UseRecommended","Usar GES com BIC"},
 		{"k2KeepK2","Rodar o K2 assim mesmo"},
 		{"k2SetOrder","Definir a ordem"},
