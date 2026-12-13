@@ -312,7 +312,7 @@ jobs:
   # label first, then push; `labeled` is not an event type here; a fork cannot add labels either) and never for a fork: a push to this repository, or a pull request whose head repository
   # is this one. No services (they need Linux, and this shard uses none), no xvfb (headless, set by the
   # runner), no R (the Mac user cannot install it: the counts show whether a test needs it), and the system python3
-  # of the Command Line Tools for the tool scripts (actions/setup-python wants to create /Users/runner).
+  # of the Command Line Tools for the tool scripts (actions/setup-python wants to create the hosted images' tool folder).
   modules-shard-mac-pilot:
     name: modules shard (optimizer) on Mac
     if: >-
