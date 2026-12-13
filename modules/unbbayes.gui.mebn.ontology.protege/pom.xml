@@ -134,6 +134,10 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<properties>
+		<!-- The released core this PR-OWL 2 release is pinned to (versioning.md section 8, #1504), from Maven
+		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
+		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -185,7 +189,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0</version>
+				<version>${unbbayes.core.release}</version>
 				<scope>provided</scope>
 			</dependency>
 			

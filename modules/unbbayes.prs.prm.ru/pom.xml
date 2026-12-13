@@ -20,11 +20,17 @@
 		<system>SourceForge Tracker</system>
 		<url>http://sourceforge.net/tracker/?group_id=47519</url>
 	</issueManagement>
+	<properties>
+		<!-- The released core this PRM (RU) release is pinned to (versioning.md section 8, #1504), from Maven
+		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
+		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+	</properties>
 	<dependencies>
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0</version>
+			<version>${unbbayes.core.release}</version>
 		</dependency>
 		<!-- Derby 10.14.2.0: the last line that runs on Java 8, which the core still targets.
 		     It fixes CVE-2015-1832 and CVE-2018-1313 of 10.1. CVE-2022-46337 (LDAP authentication,
