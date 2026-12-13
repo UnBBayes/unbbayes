@@ -464,3 +464,4 @@ public class ProtegeApplication implements BundleActivator {
         
     }
 }
+// throwaway proof for #1562: delete
