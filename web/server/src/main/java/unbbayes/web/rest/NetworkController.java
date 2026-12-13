@@ -17,7 +17,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -83,10 +85,34 @@ public class NetworkController {
 	private final NetworkService networks;
 	private final long timeoutSeconds;
 
+	/**
+	 * A short tag of the engine version (core and web server), in the network document's ETag: the model
+	 * at a version never changes, but its JSON may across server releases, so a strong ETag must not
+	 * outlive an upgrade (review of #1644).
+	 */
+	private final String engineTag;
+
 	public NetworkController(NetworkService networks,
-			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
+			ObjectProvider<BuildProperties> build) {
 		this.networks = networks;
 		this.timeoutSeconds = timeoutSeconds;
+		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
+	}
+
+	/** The first 8 hex digits of the engine version's SHA-256. */
+	static String engineTag(String engine) {
+		try {
+			byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(engine.getBytes(StandardCharsets.UTF_8));
+			return java.util.HexFormat.of().formatHex(hash, 0, 4);
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The network document's ETag: {@code "<version>.<engine tag>"}; If-Match on an edit reads the version. */
+	String networkTag(long version) {
+		return "\"" + version + "." + engineTag + "\"";
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -221,13 +247,13 @@ public class NetworkController {
 		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
 		// log's head, without opening the network.
 		if (version == null && ifNoneMatch != null && networks.exists(id) && !networks.isDeleted(id)) {
-			String current = "\"" + networks.version(id) + "\"";
+			String current = networkTag(networks.version(id));
 			if (ActionsController.matches(ifNoneMatch, current)) {
 				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
 			}
 		}
 		NetworkView view = run(id, version, "describe_network", new JSONObject(), true);
-		return ResponseEntity.ok().eTag("\"" + view.version() + "\"").cacheControl(cache).body(view);
+		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
 
 	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

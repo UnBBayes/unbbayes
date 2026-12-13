@@ -254,7 +254,10 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
 - **Model documents:**
   - `GET /gallery/{id}@{version}` is immutable: `Cache-Control: public, max-age=31536000, immutable`.
     The model itself never changes; a new version gets a new URL.
-  - `GET /networks/{id}`: `private, no-cache`, plus an `ETag` equal to the network version.
+  - `GET /networks/{id}`: `private, no-cache`, plus an `ETag` of the network version and a short tag of
+    the engine version, `"<version>.<8 hex>"`: the model at a version never changes, but its JSON may
+    across a server upgrade, so a strong ETag must not outlive one. `If-Match` on an edit accepts it
+    and reads only the version.
     `If-None-Match` answers 304, read from the op log's head without opening the network.
 - **Results** (any read-only action, and `/query`) are never `immutable`, because the answer depends
   on the engine as well as on the model.

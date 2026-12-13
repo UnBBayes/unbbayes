@@ -85,8 +85,9 @@ issue #525). Phase 1, the service, is tracked in #715.
     retry**: without one, a retry after a lost answer or a 504 may apply the edit twice. A replay answers
     the first edit's version, so re-read before chaining `If-Match`. Until login (Web 1.2.0) every REST
     caller is author `rest`; with login, keys are scoped to the signed-in user.
-    **Reads** (#1466): `GET /api/v1/networks/{id}` sends `ETag: "<version>"`, and `If-None-Match` answers 304
-    from the op log without opening the network. A read-only action also has a cacheable GET form,
+    **Reads** (#1466): `GET /api/v1/networks/{id}` sends `ETag: "<version>.<engine tag>"` (8 hex digits
+    of the engine version's hash, so an upgrade never answers 304 with stale JSON; `If-Match` accepts it and
+    reads the version), and `If-None-Match` answers 304 from the op log without opening the network. A read-only action also has a cacheable GET form,
     `GET /api/v1/networks/{id}/actions/{action}?args=<JSON>[&version=N]`:
     - its arguments are RFC 8785 canonical JSON (anything else answers 308 to the canonical URL; numbers
       beyond ±2^53 are 400 `non_canonical_args`);
