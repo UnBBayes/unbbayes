@@ -49,7 +49,8 @@ public class LearningDataSetIO implements BaseIO {
 	 * @see unbbayes.io.BaseIO#getSupportedFileExtensions(boolean)
 	 */
 	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-		String[] ret = {SUPPORTED_EXTENSION};
+		// CSV with a header row too (#1084): the readers convert it (CsvDataSet)
+		String[] ret = {SUPPORTED_EXTENSION, CsvDataSet.EXTENSION};
 		return ret;
 	}
 

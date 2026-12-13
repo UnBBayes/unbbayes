@@ -46,6 +46,10 @@ No_Visit    Absent     Smoker         Absent         False          Normal      
 ...
 ```
 
+O plug-in também lê **CSV com linha de cabeçalho** (`.csv`, ou qualquer arquivo cuja primeira linha tenha
+vírgulas), como uma planilha o salva. Uma célula vazia é um valor ausente, e espaços dentro de um valor viram
+`_`, então o estado `No visit` é lido como `No_visit`.
+
 | Coluna | Variável da *Asia* | Estados |
 |---|---|---|
 | Asia | A, visitou a Ásia | `No_Visit`, `Visit` |
