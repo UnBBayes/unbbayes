@@ -67,7 +67,11 @@ runs:
     - name: Use the Central mirror for CI
       if: inputs.central-mirror == 'true'
       shell: bash
-      run: echo "MAVEN_ARGS=-s ${GITHUB_WORKSPACE//\\//}/tools/ci/settings.xml" >> "$GITHUB_ENV"
+      # The two -D switch on Maven 3.9's groupId remote-repository filter (#1707): the repo1 fallback in
+      # settings.xml may serve org.unbbayes only (tools/ci/repo-filters/groupId-central-unbbayes.txt).
+      run: |
+        ws="${GITHUB_WORKSPACE//\\//}"
+        echo "MAVEN_ARGS=-s $ws/tools/ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=$ws/tools/ci/repo-filters" >> "$GITHUB_ENV"
 
     # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
     # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.
