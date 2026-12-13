@@ -396,9 +396,9 @@ jobs:
           java-version: '21'
           scope: modules
           central-mirror: 'true'
-          cache-platform: Linux-X64
 
       - name: Install the core
+        id: install
         run: mvn -B -DskipTests install
 
       - name: Pick the shard's modules
@@ -414,6 +414,16 @@ jobs:
       - name: Count the tests this shard ran
         if: always()
         run: python3 tools/ci/surefire-counts.py count modules > surefire-counts.tsv
+
+      # The Mac's own entry (key macOS-ARM64: no hosted job reads it). It saves on this pull request too, so
+      # the next run shows whether the Mac hits its own cache (the Linux entry can never match on macOS).
+      - name: Save the Mac's Maven cache
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: modules
+          complete: ${{ steps.install.outcome == 'success' }}
+          any-ref: 'true'
 
       - name: Keep the counts
         if: always()
