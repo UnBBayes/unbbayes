@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONObject;
-import org.junit.Ignore;
 import org.junit.Test;
 
 /**
@@ -28,14 +27,44 @@ public class McpToolsHuntTest {
 		assertEquals("[n1, n3]", t.openIds().toString());
 	}
 
-	/** Expected: {"network": null} means "not given": the last network used. Actual: unknown network "null". */
-	@Ignore("#1202")
+	/** {"network": null} means "not given": the last network used (#1202). */
 	@Test
 	public void nullNetworkArgumentMeansLastUsed() {
 		McpTools t = Fixtures.tools(ServerConfig.of(Fixtures.root()));
 		open(t);
 		JSONObject r = t.call("describe_network", new JSONObject("{\"network\":null}"));
 		assertTrue(r.toString(), r.getBoolean("ok"));
+		assertEquals("n1", r.getString("network"));
+	}
+
+	/** With two networks open, null means the last one used, not the first, and a named one still wins. */
+	@Test
+	public void nullMeansTheLastUsedAndANamedNetworkStillWins() {
+		McpTools t = Fixtures.tools(ServerConfig.of(Fixtures.root()));
+		open(t); // n1
+		open(t); // n2, now the last used
+		assertEquals("n2", t.call("describe_network", new JSONObject("{\"network\":null}")).getString("network"));
+		assertEquals("n1", t.call("describe_network", new JSONObject("{\"network\":\"n1\"}")).getString("network"));
+		// the named one is now the last used; null follows it
+		assertEquals("n1", t.call("describe_network", new JSONObject("{\"network\":null}")).getString("network"));
+	}
+
+	/** With no network open, null gives the "no network is open" error, not an unknown network called "null". */
+	@Test
+	public void nullWithNoNetworkOpenSaysNoNetworkIsOpen() {
+		McpTools t = Fixtures.tools(ServerConfig.of(Fixtures.root()));
+		JSONObject r = t.call("describe_network", new JSONObject("{\"network\":null}"));
+		assertTrue(!r.getBoolean("ok"));
+		assertEquals("no_network", r.getJSONObject("error").getString("code"));
+	}
+
+	/** An id that does not exist is still refused as unknown, so null is the only special value. */
+	@Test
+	public void anUnknownIdIsStillRefused() {
+		McpTools t = Fixtures.tools(ServerConfig.of(Fixtures.root()));
+		open(t);
+		JSONObject r = t.call("describe_network", new JSONObject("{\"network\":\"n9\"}"));
+		assertEquals("unknown_network", r.getJSONObject("error").getString("code"));
 	}
 
 	/** Expected: a failed open (bad path) does not consume an id nor change the current network. */
