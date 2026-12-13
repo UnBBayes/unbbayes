@@ -139,7 +139,7 @@ public class TableRenderer extends JComponent {
 		});
 		buttonMinimize.setPreferredSize(new Dimension(18, 18));
 		buttonMinimize.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-		buttonMinimize.setToolTipText("Collapse/Expand");
+		buttonMinimize.setToolTipText(unbbayes.prm.view.resources.Texts.get("collapseExpand"));
 		buttonMinimize.setOpaque(false);
 		// A panel for minimizing button.
 		JPanel panelMinimize = new JPanel();

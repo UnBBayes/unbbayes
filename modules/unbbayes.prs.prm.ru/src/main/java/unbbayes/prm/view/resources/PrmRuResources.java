@@ -17,6 +17,7 @@ public class PrmRuResources extends ListResourceBundle {
 		// New data source dialog
 		{ "newDataSourceTitle", "New data source" },
 		{ "database", "Database" },
+		{ "schemaXml", "DB schema definition XML" },
 		{ "source", "Source:" },
 		{ "url", "URL:" },
 		{ "ok", "OK" },
@@ -25,6 +26,8 @@ public class PrmRuResources extends ListResourceBundle {
 		{ "parentPathTitle", "Select a parent path" },
 		{ "aggregateFunction", "Aggregate function:" },
 		{ "parentPath", "Parent path:" },
+		{ "parentPathTip", "Parent path (direction is parent to child)" },
+		{ "collapseExpand", "Collapse/Expand" },
 		// Schema editor
 		{ "windowTitle", "PRM Plugin" },
 		{ "dependencyStructure", "Dependency structure" },

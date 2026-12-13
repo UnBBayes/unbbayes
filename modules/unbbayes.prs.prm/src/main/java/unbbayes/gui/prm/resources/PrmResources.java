@@ -111,5 +111,7 @@ public class PrmResources extends ListResourceBundle {
 		{ "selfParent", "An attribute cannot be a parent of itself." },
 		{ "cycle", "Cycle" },
 		{ "dependencyOf", "Dependency of " },
+		{ "invalidNumber", "Invalid number format" },
+		{ "numberFormatError", "Number format error" },
 	};
 }

@@ -13,6 +13,7 @@ public class PrmRuResources_pt extends ListResourceBundle {
 	static final Object[][] CONTENTS = {
 		{ "newDataSourceTitle", "Nova fonte de dados" },
 		{ "database", "Banco de dados" },
+		{ "schemaXml", "XML com o esquema do banco" },
 		{ "source", "Fonte:" },
 		{ "url", "URL:" },
 		{ "ok", "OK" },
@@ -20,6 +21,8 @@ public class PrmRuResources_pt extends ListResourceBundle {
 		{ "parentPathTitle", "Escolha um caminho até o pai" },
 		{ "aggregateFunction", "Função de agregação:" },
 		{ "parentPath", "Caminho até o pai:" },
+		{ "parentPathTip", "Caminho até o pai (no sentido do pai para o filho)" },
+		{ "collapseExpand", "Recolher/expandir" },
 		{ "windowTitle", "Plug-in PRM" },
 		{ "dependencyStructure", "Estrutura de dependência" },
 		{ "arrow", "Seta" },

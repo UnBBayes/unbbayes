@@ -76,7 +76,7 @@ public class ParentPathDialog extends JDialog {
 		}
 		{
 			JLabel lblSelectAPath = new JLabel(unbbayes.prm.view.resources.Texts.get("parentPath"));
-			lblSelectAPath.setToolTipText("Parent path (direction is parent to child)");
+			lblSelectAPath.setToolTipText(unbbayes.prm.view.resources.Texts.get("parentPathTip"));
 			GridBagConstraints gbc_lblSelectAPath = new GridBagConstraints();
 			gbc_lblSelectAPath.anchor = GridBagConstraints.WEST;
 			gbc_lblSelectAPath.insets = new Insets(0, 0, 0, 5);

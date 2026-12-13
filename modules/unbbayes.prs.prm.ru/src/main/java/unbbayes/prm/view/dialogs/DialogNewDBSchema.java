@@ -39,7 +39,7 @@ public class DialogNewDBSchema extends JDialog {
 	 */
 	public DialogNewDBSchema() {
 		setTitle(unbbayes.prm.view.resources.Texts.get("newDataSourceTitle"));
-		setBounds(100, 100, 450, 200);
+		setBounds(100, 100, 540, 200); // wide enough for the Portuguese texts (#560)
 		getContentPane().setLayout(new BorderLayout());
 		contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
 		getContentPane().add(contentPanel, BorderLayout.CENTER);
@@ -47,18 +47,18 @@ public class DialogNewDBSchema extends JDialog {
 
 		JRadioButton rdbtnDatabase = new JRadioButton(unbbayes.prm.view.resources.Texts.get("database"));
 		rdbtnDatabase.setSelected(true);
-		rdbtnDatabase.setBounds(76, 32, 99, 23);
+		rdbtnDatabase.setBounds(76, 32, 150, 23);
 		contentPanel.add(rdbtnDatabase);
 
 		JRadioButton rdbtnDbSchemaDefinition = new JRadioButton(
-				"DB schema definition XML");
+				unbbayes.prm.view.resources.Texts.get("schemaXml"));
 		rdbtnDbSchemaDefinition.setEnabled(false);
-		rdbtnDbSchemaDefinition.setBounds(179, 32, 216, 23);
+		rdbtnDbSchemaDefinition.setBounds(230, 32, 280, 23);
 		contentPanel.add(rdbtnDbSchemaDefinition);
 
 		txtUrl = new JTextField();
 		txtUrl.setText(DEFAULT_DB_URL);
-		txtUrl.setBounds(83, 75, 312, 19);
+		txtUrl.setBounds(83, 75, 427, 19);
 		contentPanel.add(txtUrl);
 		txtUrl.setColumns(10);
 

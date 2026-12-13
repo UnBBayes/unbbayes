@@ -108,5 +108,7 @@ public class PrmResources_pt extends ListResourceBundle {
 		{ "selfParent", "Um atributo não pode ser pai de si mesmo." },
 		{ "cycle", "Ciclo" },
 		{ "dependencyOf", "Dependência de " },
+		{ "invalidNumber", "Formato de número inválido" },
+		{ "numberFormatError", "Erro no formato do número" },
 	};
 }
