@@ -254,13 +254,16 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 - Use a folder with only the networks you want to share as `--root`: whoever has the URL and the
   token can open every network in it.
 - Add `--read-only` unless the model must build or save networks.
+- Use the generated token or `openssl rand -hex 24`, never a word or a password you use elsewhere:
+  a wrong token is refused and logged, but never locks anyone out, so a guessable one can be tried
+  without limit.
 - Stop the server (Ctrl-C) when you are done.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
 | `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
-| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters, 8 different ones, printable ASCII, no spaces; `openssl rand -hex 24` makes a good one |
 | `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
 | `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
 

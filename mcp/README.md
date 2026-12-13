@@ -100,7 +100,7 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--timeout-seconds N` | 30 | time limit of each tool call |
 | `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
 | `--host HOST` | `127.0.0.1` | address `--http` listens on |
-| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters) |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters, 8+ different ones, printable ASCII, no spaces) |
 | `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host`, and never behind a tunnel |
 | `--allow-origin ORIGIN` | | a browser `Origin` to accept besides loopback ones (repeatable) |
 | `--debug` | off | turns on the core's debug output (on stderr) |
@@ -156,7 +156,11 @@ small Python client on 2026-12-04).
   SSE stream: the server sends no requests or notifications); notifications get `202`;
   `GET`/`DELETE` get `405`. No sessions. Refusals: wrong path `404`, bad `Origin` `403` (checked
   first), missing token `401`, not JSON `415`, unsupported `MCP-Protocol-Version` `400`, body over
-  4 MiB `413`. Tool calls run one at a time, as on stdio. Design and decisions to revisit:
+  4 MiB `413`. Tool calls run one at a time, as on stdio. A failed token is not throttled or locked
+  out, on purpose: behind a tunnel every client looks the same, so a lock-out would let anyone
+  shut the owner out; the defence is a long random token (the generated one has 256 bits).
+  `HttpSecurityTest` (#1014) holds the checks: token near-misses, what a failure answers and logs,
+  look-alike origins, no CORS headers. Design and decisions to revisit:
   [`docs/developer/mcp-server-design.md`](../docs/developer/mcp-server-design.md).
 
 ## Licence
