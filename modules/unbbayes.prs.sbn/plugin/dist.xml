@@ -27,7 +27,7 @@
 			</includes>
 		</fileSet>
 		<fileSet>
-			<directory>./</directory>
+			<directory>../</directory>
 			<outputDirectory>${artifactId}-${version}/</outputDirectory>
 			<includes>
 				<include>RELEASE.txt</include>

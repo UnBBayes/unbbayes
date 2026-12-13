@@ -856,7 +856,7 @@
                 }
               }
             },
-            "description": "The action's result; ETag is the network's version after it"
+            "description": "The action's result; ETag is the network's version after it, as \"<version>.<engine tag>\""
           },
           "400": {
             "content": {
