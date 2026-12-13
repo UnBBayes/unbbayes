@@ -13,7 +13,7 @@ on the "Unreleased" heading.
 |---|---|
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
 
-## 1.0.0 (unreleased: the release candidate is being reviewed)
+## 1.0.0 (2026-12-12)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,
 ChatGPT, IDEs, agents) can open, build, query and save Bayesian networks with UnBBayes, and quote the

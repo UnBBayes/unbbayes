@@ -191,5 +191,45 @@ class DryRunTest(unittest.TestCase):
         self.assertIn('SCOPED', proc.stdout)
 
 
+
+class PerJobNeedsTest(unittest.TestCase):
+    """#1562: each heavy job runs only for the changes it builds."""
+
+    def test_a_module_only_change_skips_launchers_and_the_macos_learning_job(self):
+        result = pick(['modules/unbbayes.gui.mebn.ontology.protege/src/main/java/X.java'])
+        self.assertFalse(result['full'])
+        self.assertEqual(['build', 'headless', 'modules', 'newer-java', 'plugins'], ran(result))
+
+    def test_newer_java_builds_every_module_so_any_module_change_runs_it(self):
+        self.assertTrue(pick(['modules/unbbayes.prs.mebn/src/main/java/X.java'])['jobs']['newer-java'])
+
+    def test_the_learning_modules_run_the_macos_learning_job(self):
+        result = pick(['modules/unbbayes.learning/src/main/java/X.java'])
+        self.assertTrue(result['jobs']['learning-macos'])
+        self.assertFalse(result['jobs']['launchers'])
+
+    def test_what_the_learning_module_needs_runs_the_macos_learning_job(self):
+        # a change below the learning module's dependencies reaches it through the POM graph
+        needed = [p for p in PROJECTS.values() if p.artifact in PROJECTS['modules/unbbayes.learning'].needs
+                  and p.folder.startswith('modules/')]
+        for project in needed:
+            self.assertTrue(pick([project.folder + '/src/main/java/X.java'])['jobs']['learning-macos'], project.folder)
+
+    def test_a_module_that_the_learning_module_does_not_need_leaves_the_macos_job_out(self):
+        self.assertFalse(pick(['modules/OptimizerUtils/src/main/java/X.java'])['jobs']['learning-macos'])
+
+    def test_a_docs_page_change_still_runs_launchers(self):
+        self.assertTrue(pick(['docs/get-started/first-network.md'])['jobs']['launchers'])
+
+    def test_the_module_list_names_the_affected_modules_for_the_shards(self):
+        result = pick(['modules/unbbayes.gui.mebn.ontology.protege/src/main/java/X.java'])
+        self.assertIn('modules/unbbayes.gui.mebn.ontology.protege', result['modules'])
+        self.assertLess(len(result['modules']), 10)
+
+    def test_full_runs_still_run_every_job_and_list_every_module(self):
+        result = pick(['src/main/java/unbbayes/X.java'])
+        self.assertEqual(sorted(sj.ALL_JOBS), ran(result))
+        self.assertGreater(len(result['modules']), 30)
+
 if __name__ == '__main__':
     unittest.main()
