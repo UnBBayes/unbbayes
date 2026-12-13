@@ -163,8 +163,6 @@ o sexo e a idade de um indivíduo a partir de traços do crânio. Essa rede aind
 
 - [#539](https://github.com/UnBBayes/unbbayes/issues/539): a janela da Medical Metaphor está em português em
   qualquer língua, sua linha de status em inglês em qualquer língua, e os botões da barra não têm dicas.
-- [#540](https://github.com/UnBBayes/unbbayes/issues/540): no tema escuro, o texto da descrição e do laudo fica
-  cinza-claro sobre amarelo-claro, difícil de ler.
 - [#541](https://github.com/UnBBayes/unbbayes/issues/541): em `Cardio7Final4.net` três diagnósticos chamam seu
   estado *sim* de *Estado 0*; `HumanIdentification_eng.net` não mostra caixas na metáfora AFIN.
 
