@@ -13,7 +13,7 @@ on the "Unreleased" heading.
 |---|---|
 | 1494 | New tool `bayes_update`: the "base rate, test, result" question in one call. Give the prior and each test's sensitivity, false-positive rate and result; it returns the posterior after each result, computed by UnBBayes exact inference on a small network it builds, and leaves that network open. Missing numbers are an error, never a default. 36 tools. |
 
-## 1.0.0 (unreleased: the release candidate is being reviewed)
+## 1.0.0 (2026-12-12)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,
 ChatGPT, IDEs, agents) can open, build, query and save Bayesian networks with UnBBayes, and quote the

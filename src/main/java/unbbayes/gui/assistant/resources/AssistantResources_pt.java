@@ -138,5 +138,16 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "writing", "Escrevendo..." },
 			{ "did.set_cpt_noisy_or", "Tabela de {0} preenchida com noisy-OR" },
 			{ "did.move_node", "Nó {0} movido" },
+			// cartões das ferramentas de edição oferecidas desde o #862 (issue #1570)
+			{ "did.rename_network", "Rede renomeada para {0}" },
+			{ "did.set_explanation", "{0} virou nó de explicação" },
+			{ "did.unset_explanation", "{0} virou nó comum" },
+			{ "did.set_hierarchy", "Nós organizados em pastas" },
+			{ "did.clear_hierarchy", "Pastas dos nós removidas" },
+			{ "did.set_node_color", "Cor do nó {0} mudada para {1}" },
+			{ "did.default_node_color", "Nó {0} voltou à cor padrão" },
+			{ "did.set_cpt_from_counts", "Tabela de {0} preenchida a partir de contagens" },
+			{ "did.other", "{0} executado" },
+			{ "did.other_on", "{0} executado em {1}" },
 	};
 }

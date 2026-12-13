@@ -16,12 +16,10 @@ reference page.
 
 ## 1. Get it
 
-**Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the
+**Download (no Maven).** Release `mcp-v1.0.0` and later have these zips on the
 [releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
 
-> **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
-> attached to a release yet (the first is planned with `mcp-v1.0.0`). Until then, build from the
-> source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
+> **Status (2026-12-12):** `mcp-v1.0.0` is published with these files, checked against `SHA256SUMS`.
 
 | File | For | Needs Java? |
 |---|---|---|
@@ -348,7 +346,7 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`, built by
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 
