@@ -74,6 +74,9 @@ public class CiDraftGatingTest {
 			if (name.equals("select")) {
 				continue; // always runs, even on a draft: it only reads the diff
 			}
+			if (name.equals("nightly-report")) {
+				continue; // only for the schedule event (#1613), so it never runs for a pull request
+			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
 				assertFalse("build must run on a draft too (it compiles)", head.contains("\n    if:"));
