@@ -49,7 +49,7 @@ public class Resources extends ListResourceBundle {
 		{"chooseVariablesLabel","Check the variables to include in the belief network"},
 		{"chooseClassVariableLabel","Choose the class variable"},
 		{"chooseClassVariableError","Choose the variable to predict."},
-		{"compactFileQuestion","Is this a compacted file (its last column counts repeated rows)?"},
+		{"compactFileQuestion","Is this a compacted file (one column counts how many times each row occurs)?"},
 		{"compactChooseLabel","Select the column that has the frequencies"},
 		{"nameLabel","Name"},
 		{"maxParentsLabel","Maximum parents:"},

@@ -49,7 +49,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"chooseVariablesLabel","Marque as variáveis a incluir na rede bayesiana"},
 		{"chooseClassVariableLabel","Escolha a variável de classe"},
 		{"chooseClassVariableError","Escolha a variável a ser predita."},
-		{"compactFileQuestion","Este é um arquivo compactado (a última coluna conta as linhas repetidas)?"},
+		{"compactFileQuestion","Este é um arquivo compactado (uma coluna conta quantas vezes cada linha ocorre)?"},
 		{"compactChooseLabel","Selecione a coluna com as frequências"},
 		{"nameLabel","Nome"},
 		{"maxParentsLabel","Máximo de pais:"},
