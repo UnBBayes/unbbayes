@@ -1,7 +1,7 @@
 # O servidor MCP do UnBBayes: guia do usuário
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
-suas **35 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
+suas **36 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
 influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
@@ -77,11 +77,22 @@ uma proposta antes.
 | `query` | probabilidades posteriores exatas dos nós perguntados, dada a evidência |
 | `query_scenarios` | uma consulta por cenário, cada um sozinho, como os cenários CSV do desktop |
 | `evidence_impact` | explica por que uma probabilidade mudou: quanto cada achado contribui |
+| `bayes_update` | a pergunta inteira "taxa base, teste, resultado" numa chamada: qual é a probabilidade agora? |
 
 Exemplo: *"O que sabemos sobre tuberculose, câncer de pulmão e bronquite se o raio X for positivo?"* `query`
 `{"evidence": {"X": "yes"}, "targets": ["T", "L", "B"]}`: "P(T | X = yes) = yes 0.092411, no 0.907589; P(L | X = yes)
 = yes 0.488711, no 0.511289; P(B | X = yes) = yes 0.506326, no 0.493674." Os dados trazem também
 `probabilityOfEvidence` (0,110290).
+
+Exemplo: *"Meu exame deu positivo. 1% das mulheres rastreadas têm câncer, o exame acha 80% dos cânceres, e 9,6% das
+saudáveis também dão positivo. Qual a chance de câncer? E com um segundo exame positivo?"* `bayes_update`
+`{"prior": 0.01, "hypothesis": "Cancer", "results": [{"name": "Mammogram", "sensitivity": 0.8,
+"false_positive_rate": 0.096, "result": "positive"}, {"name": "Second", "sensitivity": 0.8,
+"false_positive_rate": 0.096, "result": "positive"}]}`: "P(Cancer) starts at 1%; after Mammogram positive: 7.764%;
+after Second positive: 41.23%. So P(Cancer | results) = 41.23%, computed by UnBBayes exact inference (junction
+tree)." (resumido, em inglês). Todo número é obrigatório (pergunte, não chute), e os testes contam como
+independentes dado a hipótese: a resposta diz isso. A ferramenta deixa a rede pequena aberta (o id vem em
+`network`), e você pode continuar com `query`, `evidence_impact` ou `save_network`.
 
 Exemplo: *"Compare quem visitou a Ásia com um fumante."* `query_scenarios`
 `{"targets": ["T"], "scenarios": [{"A": "yes"}, {"S": "yes"}]}` roda os dois: P(T = yes) é 0,05 e 0,0104.
