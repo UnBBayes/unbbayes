@@ -33,11 +33,11 @@ Five layers make that safe enough:
    own anchor under `com.apple/`, loaded at boot by a launch daemon, so `/etc/pf.conf` is never
    edited and a macOS update that rewrites it does not drop the rule. The shards that move use no
    network services (the MySQL one stays on GitHub); the pilot's equal counts confirm it.
-5. **Every job checks the fences first.** A job-started hook (`ACTIONS_RUNNER_HOOK_JOB_STARTED`)
+4. **Every job checks the fences first.** A job-started hook (`ACTIONS_RUNNER_HOOK_JOB_STARTED`)
    fails the job unless listing the maintainer's home folder is refused and a TCP connection to
    `127.0.0.1` is refused. If an update, a settings change or a mistake removes either fence, jobs
    stop instead of running unprotected.
-4. **Our workflows route only our own builds there**: `push` to this repository, or
+5. **Our workflows route only our own builds there**: `push` to this repository, or
    `pull_request` whose head repository is this one
    (`github.event.pull_request.head.repo.full_name == github.repository`). Forks stay on
    GitHub-hosted runners.
