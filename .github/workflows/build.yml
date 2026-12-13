@@ -1,11 +1,34 @@
-# Builds and tests UnBBayes on every push and pull request (issue #129).
+# Builds and tests UnBBayes (issue #129; "full CI only on ready PRs" is #1508, decided by the TL).
+#
+# Pull requests build on the `pull_request` event, whoever opened them, and only the commits of main, of
+# release/* and of the release tags build on `push`. A branch without a pull request gets no build here
+# (agents open draft PRs early). A DRAFT pull request gets the cheap part: the core compiles and packages,
+# and the fast checks of checks.yml run. The tests and every other job wait for "Ready for review", which
+# starts the full run, and every later push to a ready PR runs it again. Converting a PR back to draft
+# cancels its running full build (same concurrency group) and runs the cheap part.
+#
+# The `build` and `headless` check names stay, for branch protection: a job skipped on a draft counts as
+# passed, and GitHub does not merge a draft. Jobs that may later run on a self-hosted runner must also
+# require `github.event.pull_request.head.repo.full_name == github.repository` (a fork's code must never
+# reach that machine); today every job uses GitHub-hosted runners, so no fork guard is needed.
 name: Build
 
 on:
-  # All branches, so stacked PRs (whose base is another feature branch) get
-  # checked too.
   push:
+    branches:
+      - main
+      - 'release/**'
+    tags:
+      - 'v*'
+      - 'mcp-v*'
+      - 'web-v*'
+      - 'learning-v*'
+      - 'plugins-v*'
+      - 'assistant-v*'
   pull_request:
+    # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
+    # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -21,12 +44,8 @@ concurrency:
 
 jobs:
   build:
-    # A PR from a branch of this repository is already built by its push
-    # event (whose check shows up on the PR), so only PRs from forks need
-    # the pull_request run. This avoids building the same commit twice.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
+    # guarded); on a ready PR, main, a release branch or a tag it also runs the tests.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -50,8 +69,9 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
-      # Some tests touch Swing/AWT, so run them under a virtual display.
+      # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         run: xvfb-run -a mvn -B test
 
       - name: Upload test reports
@@ -73,9 +93,10 @@ jobs:
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -113,9 +134,10 @@ jobs:
   # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
   newer-java:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
@@ -174,9 +196,10 @@ jobs:
     name: modules shard (${{ matrix.shard }})
     # no continue-on-error here: it would make needs.modules-shard.result read `success` over a failed
     # shard. Report-only is the aggregator's job below, which keeps it.
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
@@ -285,9 +308,10 @@ jobs:
   # with tests on main, 2026-12-12), and fails when a shard failed.
   modules:
     needs: modules-shard
+    # not on a draft pull request (see the header)
     if: >-
-      always() && (github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository)
+      always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false)
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -330,9 +354,10 @@ jobs:
   # tutorial's command line (Linux too, same unbbayes.sh). Its output must be the one printed on the tutorial page
   # (issue #424, launchers #80, #304).
   launchers:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
@@ -397,9 +422,10 @@ jobs:
   # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
   # on Linux. Headless: these tests need no display.
   learning-macos:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     runs-on: macos-latest
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
     # without running it; so it reports but does not block, like launchers (macos-latest).
@@ -441,9 +467,10 @@ jobs:
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
   plugins:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
