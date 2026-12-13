@@ -153,7 +153,10 @@ unbbayes-mcp 1.0.0: serving on stdio; allowed folders [~/Documents/UnBBayes]
   machine, so the first creation of that folder was not exercised here.
 - **Known, harmless:** the server logs one `[WARNING] ... plug-in folder not found at .../server/lib/plugins`.
   The build makes that empty folder, but the zip format drops empty folders. Fix for 1.0.1: ship a placeholder file in it.
-- Still for Rommel: the demo question in a chat (step 3 of the re-check page), since no agent drives his Claude Desktop.
+- **Rommel's demo check (passed, 2026-12-12):** he asked the mammogram question in a new Claude Desktop chat. Claude
+  answered through a "Used UnBBayes" tool row (no sandbox, no jar run): prior 1.0%, 7.8% after one positive test,
+  41.2% after two, and said the network was open in UnBBayes as "Mammogram" but not saved yet. This is his re-check
+  result; the go to publish ("push") is separate and still to come.
 - The zip and the jlink bundle: the smoke test and the re-check page's step 2 (35 tools, version 1.0.0, 0 log4j lines).
 
 ## Dependencies of the release (no SNAPSHOT)
