@@ -35,6 +35,9 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
   `rename_node` and `move_node` also return an `inverse`: an action and arguments that take it back):
   `{"ok": true, "action", "summary", "data", "undoable", "network"}`, or
   `{"ok": false, "action", "error": {"code", "message", "hint"}, "network"}` with `isError: true`.
+  Every tool lists the shape of its result as an `outputSchema` in `tools/list` (the envelope above, with the
+  tool's own `data`), so a client can see it before the call (#1011). A failed call has the same envelope, so
+  only `ok` is required; `data` holds what a success returns.
 - **Annotations**: `readOnlyHint` is true for the tools that change nothing (`describe_network`,
   `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`, `check_network`).
 - **Resources**: `network://{id}` is `describe_network` of an open network.
