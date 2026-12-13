@@ -186,6 +186,16 @@ class CountsTest(unittest.TestCase):
                 counts.merge([a, c])
 
 
+    def test_compare_reports_any_difference_between_two_runs(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b, c = (Path(d) / n for n in ('a.tsv', 'b.tsv', 'c.tsv'))
+            head = 'module\ttests\tfailures\terrors\tskipped\n'
+            a.write_text(head + 'm1\t3\t0\t0\t1\nm2\t5\t0\t0\t0\n')
+            b.write_text(head + 'm2\t5\t0\t0\t0\nm1\t3\t0\t0\t1\n')
+            c.write_text(head + 'm1\t3\t0\t1\t1\n')
+            self.assertEqual([], counts.compare(a, b))
+            self.assertEqual(2, len(counts.compare(a, c)))
+
     def test_a_module_split_across_shards_is_counted_as_one(self):
         with tempfile.TemporaryDirectory() as d:
             self.report(d, 'm1', 'A', 19)

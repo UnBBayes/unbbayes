@@ -82,7 +82,44 @@ public class CiDraftGatingTest {
 				guarded++;
 			}
 		}
-		assertEquals("headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins", 7, guarded);
+		assertEquals("headless, newer-java, modules-shard, modules-shard-mac-pilot, modules-mac-compare, modules, launchers, learning-macos, plugins", 9, guarded);
+	}
+
+	/**
+	 * Only the Mac pilot may run on the self-hosted runner (#1533), and only behind the MAC_RUNNER variable and
+	 * for this repository's own code: a fork's pull request must never reach that machine.
+	 */
+	@Test
+	public void onlyTheMacPilotUsesTheSelfHostedRunnerAndNeverForAFork() throws Exception {
+		int selfHosted = 0;
+		for (String[] job : jobs(build())) {
+			String text = job[1].replaceAll("\\s+", " ");
+			if (!text.contains("self-hosted")) {
+				continue;
+			}
+			selfHosted++;
+			assertEquals("modules-shard-mac-pilot", job[0]);
+			assertTrue("behind the switch or the pilot label", text.contains(
+					"(vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot'))"));
+			assertTrue("same repository only", text.contains(
+					"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
+		}
+		assertEquals(1, selfHosted);
+	}
+
+	/** A Mac that is asleep leaves the pilot queued; no check may wait for it except the report-only compare job. */
+	@Test
+	public void noJobWaitsForTheMacPilotExceptTheCompareJob() throws Exception {
+		int waiting = 0;
+		for (String[] job : jobs(build())) {
+			Matcher m = Pattern.compile("(?m)^    needs:\\s*(.*)$").matcher(job[1]);
+			if (m.find() && m.group(1).contains("modules-shard-mac-pilot")) {
+				waiting++;
+				assertEquals("modules-mac-compare", job[0]);
+				assertTrue("report-only", job[1].contains("continue-on-error: true"));
+			}
+		}
+		assertEquals(1, waiting);
 	}
 
 	/** Marking a draft ready, and converting to draft, are event types of their own: not in the default list. */

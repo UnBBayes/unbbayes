@@ -5,6 +5,7 @@
     tools/ci/surefire-counts.py merge <file>...      the sum of such TSVs, and a total row
     tools/ci/surefire-counts.py verify <dir> [shard,...]   every named shard's (default: every shard's) folder is
                                                        there and says success
+    tools/ci/surefire-counts.py compare <a> <b>      exit 1 unless two TSVs hold the same counts per module (Mac pilot, #1533)
 
 The sharded `modules` job writes one TSV per shard; the aggregator job merges them into the job summary,
 so the number of tests a run executed can be compared with the one-job run it replaced (1037 tests in 31
@@ -54,6 +55,20 @@ def merge(files):
     return merged
 
 
+def compare(a_file, b_file):
+    """Differences between two count TSVs: a module in only one, or any of its four numbers unequal."""
+    a, b = merge([a_file]), merge([b_file])
+    problems = []
+    for module in sorted(set(a) | set(b)):
+        if module not in a:
+            problems.append('%s only in %s' % (module, b_file))
+        elif module not in b:
+            problems.append('%s only in %s' % (module, a_file))
+        elif a[module] != b[module]:
+            problems.append('%s: tests/failures/errors/skipped %s vs %s' % (module, a[module], b[module]))
+    return problems
+
+
 def verify(root, shards):
     """Problems with the shard artifacts under root: a shard missing, or one whose status is not success.
 
@@ -94,6 +109,12 @@ def main(argv):
         print(tsv(count(argv[2], argv[4])))
     elif len(argv) >= 3 and argv[1] == 'merge':
         print(tsv(merge(argv[2:]), total_row=True))
+    elif len(argv) == 4 and argv[1] == 'compare':
+        problems = compare(argv[2], argv[3])
+        for problem in problems:
+            print('DIFFERENT: ' + problem)
+        print('equal' if not problems else '%d module(s) differ' % len(problems))
+        raise SystemExit(1 if problems else 0)
     elif len(argv) in (3, 4) and argv[1] == 'verify':
         # the shards the run was told to start (select): a shard that was skipped has nothing to report
         shards = [name for name in (argv[3].split(',') if len(argv) == 4 else []) if name]
