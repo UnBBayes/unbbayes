@@ -120,6 +120,42 @@ e24490c505350ec085bc0653faf0fd3afe77f4d8433d7997f86ed650e6f1d228  unbbayes-mcp-1
 `mcp/extension/check-mcpb.py` passes on this `.mcpb` (35 tools with the defaults and with no saved settings).
 The clean-install step of the kit reads "from no saved extension settings".
 
+## First-use evidence (Claude Desktop, macOS, 2026-12-12)
+
+The rebuilt `.mcpb` (SHA-256 `e24490c5...1d228`, as in the table above) installed through Claude Desktop's own dialog
+after the old UnBBayes extension was removed. Its saved settings file was then just `{"isEnabled": true}`: no saved
+settings, and the extension was enabled.
+
+`main.log` (the lines that matter, 16:49:13 local):
+
+```text
+Installing unsigned extension from .../unbbayes-mcp-1.0.0.mcpb
+can_install check completed: canInstall: true
+Enabling extension local.mcpb.unbbayes-contributors.unbbayes after installation
+Successfully installed extension local.mcpb.unbbayes-contributors.unbbayes v1.0.0
+Launching MCP Server: UnBBayes
+```
+
+There is no "has missing required configuration, not enabling automatically" (the 1.0.0 candidate before this fix logged it).
+`mcp-server-UnBBayes.log`:
+
+```text
+[UnBBayes] [info] Server started and connected successfully
+[UnBBayes] [info] Message from client: method="initialize" id=0
+unbbayes-mcp 1.0.0: serving on stdio; allowed folders [~/Documents/UnBBayes]
+[UnBBayes] [info] Message from server: id=0 result
+[UnBBayes] [info] Message from client: method="tools/list" id=1
+[UnBBayes] [info] Message from server: id=1 result
+```
+
+- The server started on its own and answered `tools/list`; the allowed folder is the default `~/Documents/UnBBayes`.
+- **macOS Documents privacy prompt:** none appeared in the logs, but `~/Documents/UnBBayes` already existed on this
+  machine, so the first creation of that folder was not exercised here.
+- **Known, harmless:** the server logs one `[WARNING] ... plug-in folder not found at .../server/lib/plugins`.
+  The build makes that empty folder, but the zip format drops empty folders. Fix for 1.0.1: ship a placeholder file in it.
+- Still for Rommel: the demo question in a chat (step 3 of the re-check page), since no agent drives his Claude Desktop.
+- The zip and the jlink bundle: the smoke test and the re-check page's step 2 (35 tools, version 1.0.0, 0 log4j lines).
+
 ## Dependencies of the release (no SNAPSHOT)
 
 On `release/mcp-1.0.0`: `mcp/pom.xml` is `1.0.0`, pins the released core `4.48.85`, excludes `net.sf.jpf:jpf` (the
