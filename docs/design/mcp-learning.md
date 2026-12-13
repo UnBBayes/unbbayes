@@ -1,6 +1,6 @@
 # How learning reaches the MCP tools
 
-**Status:** In review (for the TL) · **Issue:** #1007 (input to mcp-1.2.0: learning tools) ·
+**Status:** Approved by the TL (2026-12-13) · **Issue:** #1007 (input to mcp-1.2.0: learning tools) ·
 **Updated:** 2026-12-13
 
 ## Problem
@@ -56,14 +56,21 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
 - **D1. Dependency runs MCP → core ← Learning, joined by `ServiceLoader`.** Neither jar names the
   other at compile time, so the MCP jar's dependency tree stays the core's.
 - **D2. `load_data`, `learn_network` and `fit_cpts` register only when a learner is found.** Without
-  it the tools list is the 1.1 list, and `describe` tells the client why. No half-working tool.
+  it `tools/list` is the 1.1 list, and the server's start-up instructions (the text a client reads
+  at `initialize`) say that learning is not installed and how to add the Learning jar. `tools/list`
+  itself only lacks the tools; it carries no reason. No half-working tool.
 - **D3. Learning runs in a separate worker with its own limit** (`--learn-timeout-seconds`, default
   120), apart from the 30 s limit of the other calls. On a timeout the data set and the half-built
   result are dropped, but the server is **not** locked as it is for an inference thread: the learner
   runs on a daemon thread, and the call fails with `timeout` plus a hint (fewer rows or variables, a
   variable order for K2). A cancel flag in `HillClimbing` and `K2` is a core change filed
-  separately; until it exists, at most one learning call runs at a time, so an abandoned one can
-  waste CPU but not memory without bound.
+  separately. Until it exists, **at most one learning call runs at a time, and a new one is refused
+  (`busy`) while an abandoned learner is still running**, so there is never more than one abandoned
+  data set. **Memory bound:** the data set an abandoned thread keeps is limited by D4 before the
+  learner starts: `--max-rows` (default 100,000) times `--max-variables` (default 200) cells of 4
+  bytes, so at most 80 MB, plus the learner's own counts, which `--max-clique-entries` and the
+  size of the CPTs bound (the same limits as inference). It is freed when the thread ends; a learner
+  that never ends keeps that one data set until the process stops, and the server says so on stderr.
 - **D4. Data comes from the allowed folders only,** by the same path check as `open_network`
   (`path_not_allowed`), with `--max-data-mb` (default 20), `--max-rows` and `--max-variables`
   limits. Error text never quotes a row or a file's content.
@@ -80,19 +87,25 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
 
 ## Failure modes and tests
 
-- No learner on the classpath: the tools are absent and `tools/list` says so (test).
+- No learner on the classpath: the tools are absent from `tools/list` and the start-up instructions say why (test).
 - A path outside the allowed folders, a file over the size limit, a symlink out of the folder: all
   refused with `path_not_allowed` or `too_large` (tests).
-- A learner that runs past the limit: the call fails with `timeout`, the next call works (test with a
-  stub learner that sleeps).
+- A learner that runs past the limit: the call fails with `timeout`; another learning call is
+  refused with `busy` until the abandoned one ends, other tools keep working (test with a stub
+  learner that sleeps).
+- A data set over `--max-rows` or `--max-variables`: refused before the learner starts (test).
 - A malformed or ragged data file: a plain error naming the line number, not the line (test).
 
-## Open questions for the TL
+## Decisions of the TL (2026-12-13, on the PR)
 
-1. D2/D6: is "learning is an optional jar" acceptable for the 1.2.0 goal ("from every package"), or
-   should the release wait for option C?
-2. D3: two limits (30 s and 120 s), or one flag for all calls?
-3. May the cancel flag in `HillClimbing` and `K2` go in as a core change before 1.2.0?
+1. **Option B is accepted for 1.2.0; the release does not wait for C.** "From every package" means
+   every package we ship: the desktop extension, the npm/npx launcher and the container image
+   bundle the Learning jar, so learning tools appear there out of the box. Only Maven-library users
+   add the jar themselves, and the README says so. C (the learners in the core) stays a 2.x idea.
+2. **Two limits:** 30 s for inference and `--learn-timeout-seconds` (default 120) for learning.
+3. **The cancel flag in `HillClimbing` and `K2` is a core change before 1.2.0,** filed for the core's
+   active release, with a test that a cancelled search returns within one iteration and frees its
+   data. Once it lands, the "one learning call at a time" rule goes or becomes a configurable limit.
 
 ## Follow-ups (not in this issue)
 
