@@ -172,9 +172,8 @@ class NetworkFilesHuntTest {
 		assertDamagedRefused(format);
 	}
 
-	/** The .dne case of the test above: fails on main, see #1200. */
+	/** The .dne case of the test above (#1200: an empty or damaged .dne used to load as an empty network). */
 	@Test
-	@org.junit.jupiter.api.Disabled("#1200")
 	void damagedDneUploadsAreRefusedCleanly() throws Exception {
 		assertDamagedRefused("dne");
 	}
