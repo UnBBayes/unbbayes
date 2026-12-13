@@ -26,6 +26,9 @@ on:
   # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
   # Tests pin this list: tools/ci/test_workflow_paths.py.
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
       - '**'
       - '!docs/**'
@@ -45,6 +48,8 @@ concurrency:
 
 jobs:
   server:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -114,6 +119,8 @@ jobs:
 
   e2e:
     # The editor in a real browser against the service's jar (#959).
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -176,6 +183,8 @@ jobs:
   # The image as Cloud Run runs it (#1266): the postgres profile configured only by environment
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
