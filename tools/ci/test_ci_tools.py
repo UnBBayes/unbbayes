@@ -125,9 +125,22 @@ class AffectedShardsTest(unittest.TestCase):
         for listed in (None, '', '  ', '[]', 'not json', '{"a": 1}', '[1, 2]'):
             self.assertEqual(shard.SHARDS, self.needed(listed), repr(listed))
 
-    def test_a_list_naming_no_known_module_runs_every_shard(self):
-        # fail safe (#1562 review): an empty answer would be an empty matrix, so every shard runs
-        self.assertEqual(shard.SHARDS, self.needed('["modules/does-not-exist"]'))
+    def test_a_list_naming_no_known_module_runs_every_shard_with_every_module(self):
+        # fail safe (#1562 review): no empty matrix, and no shard left with `mvn -pl ''`
+        listed = '["modules/does-not-exist"]'
+        self.assertEqual(shard.SHARDS, self.needed(listed))
+        keep = set(shard.affected_modules(self.MODULES, listed))
+        self.assertEqual(set(self.MODULES), keep)
+        for name in shard.SHARDS:
+            self.assertEqual(shard.shard_modules(name, self.MODULES),
+                             [m for m in shard.shard_modules(name, self.MODULES) if m in keep], name)
+
+    def test_only_on_such_a_list_prints_the_shards_modules_not_nothing(self):
+        import subprocess, sys
+        out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), 'markov-sbn', '--only',
+                                       '["modules/does-not-exist"]'], text=True).strip()
+        self.assertEqual(','.join(shard.shard_modules('markov-sbn', shard.all_modules())), out)
+        self.assertNotEqual('', out)
 
     def test_a_shard_tests_only_its_affected_modules(self):
         keep = set(shard.affected_modules(self.MODULES, '["modules/MarkovEngine"]'))
