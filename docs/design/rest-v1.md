@@ -61,7 +61,9 @@ logic of its own: it is routing, validation and the contract.
 ### 1. Versioned paths
 
 - **Base:** `/api/v1/`. The major version is in the path and nowhere else.
-- **`/api/info`** (unversioned) adds `"api": {"versions": ["v1"]}`. That is additive.
+- **`/api/info`** (unversioned) adds `"api": {"versions": ["v1"]}`. That is additive. It is also a stable operational
+  endpoint (#1392): `version`, `commit` (short git sha, `unknown` without git) and `coreVersion`, with no sign-in,
+  no database access and no per-client limit, so a deploy check can poll it.
 - **The unversioned `/api/networks/...` stays as it is for the 1.x web client** until that client
   moves to v1. Then it is deprecated under §4. It is *not* promised to equal v1 where v1 differs
   (the list endpoint, §2).
@@ -402,7 +404,7 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
 | Caller | May do | Limits |
 |---|---|---|
 | **`auth.mode=off`** (self-hosted, jar, Docker) | **everything in v1, with no credentials, as today.** `Bearer` headers are ignored | #1263's limits only |
-| **Anonymous, `auth.mode=on`** (no cookie, no token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with evidence in the request and nothing saved), `/api/info`, `/api/v1/actions` | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
+| **Anonymous, `auth.mode=on`** (no cookie, no token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with evidence in the request and nothing saved), `/api/v1/actions` (`/api/info` is exempt from every limit, §1) | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
 | **Anonymous, `auth.mode=on`: not allowed** | creating or importing a network, MCP, and editing or deleting a guest or private network | **`401 login_required`** (no `WWW-Authenticate`), naming what a token unlocks. A guest or private network the caller can't read answers **`404 unknown_network`** instead, so ids aren't confirmed. **Legacy networks** follow the login ADR's `Authorizer` during the grace period: readable and editable by id, as today, until §4's announced end date |
 | **Guest** (the web studio's server-set cookie; browser only) | what the studio needs for the guest's own networks | the login ADR's guest limits (#1350 §4) |
 | **Token `read`**, or a signed-in session | the anonymous calls, plus the caller's own and shared networks, and `?scope=mine|shared` | a per-user read bucket |

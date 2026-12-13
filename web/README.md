@@ -63,6 +63,11 @@ issue #525). Phase 1, the service, is tracked in #715.
     regenerate it with `mvn test -Dtest=OpenApiV1DocumentTest -Dunbbayes.openapi.update=true` and commit
     it. The Web workflow's `openapi` job runs `oasdiff` on a PR and fails a breaking change. `/api/info`
     lists the versions served (`api.versions`) and only the actions this server runs.
+    `GET /api/info` is also the stable, unversioned operational endpoint (#1392): `version`, `commit` (the
+    short git sha the build came from, `unknown` for a build without git) and `coreVersion`. It needs no
+    sign-in, reads no database, and no per-client limit applies to it, so a monitor can poll it. The jar
+    takes the commit from `-Dunbbayes.commit=$(git rev-parse --short HEAD)`; the image from
+    `--build-arg COMMIT=$(git rev-parse --short HEAD)` (compose: `COMMIT=$(git rev-parse --short HEAD) docker compose up --build`).
     v1 errors (ADR #1315 §3, #1464) add two optional fields to `{code, message, hint}`: `action`, the
     action that failed, and `details`, specific to the code. A 429 or 503 sends `Retry-After` and the
     same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;

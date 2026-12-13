@@ -82,7 +82,7 @@ jobs:
       # the server's tests (the PostgreSQL ones use Docker, which the runner has) and the client's
       # Vitest run, then the jar with the editor inside
       - name: Build and test the jar
-        run: mvn -B -Pclient verify -f web/server/pom.xml
+        run: mvn -B -Pclient -Dunbbayes.commit="$(git rev-parse --short HEAD)" verify -f web/server/pom.xml
 
       - name: Browser tests
         if: hashFiles('web/client/playwright.config.ts') != ''
@@ -105,7 +105,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          docker compose up -d --build
+          COMMIT="$(git rev-parse --short HEAD)" docker compose up -d --build
           ../tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker compose logs; exit 1; }
           docker compose down -v
           docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:$VERSION"
