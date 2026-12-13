@@ -100,7 +100,7 @@ P(T = yes | A = yes) em `asia.net`:
 python3 mcp/eval/ollama-e2e/run_ollama.py --server /caminho/para/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
 ```
 
-O que vimos (Ollama num Mac, uma execução de cada, temperatura 0): `qwen3:8b` e `gpt-oss:20b` abrem a
+O que vimos (Ollama num Mac, temperatura 0; `qwen3:8b` duas vezes, os outros uma): `qwen3:8b` e `gpt-oss:20b` abrem a
 rede, fazem a consulta e citam 0,05. O `llama3.2` (3B) abriu a rede, mas pulou a consulta e respondeu
 0,5, que está errado: modelos pequenos costumam pular as ferramentas; para números que importam use um
 modelo maior, ou procure a chamada `query` no registro de ferramentas do aplicativo.

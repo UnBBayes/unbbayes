@@ -151,7 +151,7 @@ the answer quotes the 5% that UnBBayes computes for P(T = yes | A = yes) in `asi
 python3 mcp/eval/ollama-e2e/run_ollama.py --server /path/to/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
 ```
 
-What we saw (Ollama on a Mac, one run each, temperature 0): `qwen3:8b` and `gpt-oss:20b` open the
+What we saw (Ollama on a Mac, temperature 0; `qwen3:8b` twice, the others once): `qwen3:8b` and `gpt-oss:20b` open the
 network, run the query and quote 0.05. `llama3.2` (3B) opened the network but skipped the query and
 answered 0.5, which is wrong: small models often skip tools, so for numbers that matter use a larger
 one, or look for the `query` call in the client's tool log.
