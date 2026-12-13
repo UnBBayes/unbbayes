@@ -210,6 +210,10 @@
 	</organization>
 	
 	<properties>
+		<!-- The released core this Learning release is pinned to (versioning.md section 8, #1503), from Maven
+		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
+		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version. -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
@@ -252,7 +256,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0</version>
+			<version>${unbbayes.core.release}</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/learning.md (#414, #443) -->
