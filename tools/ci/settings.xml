@@ -38,8 +38,24 @@
         </pluginRepository>
       </pluginRepositories>
     </profile>
+    <profile>
+      <id>ci-unbbayes-fallback</id>
+      <!-- #1707: the mirror can lag behind Central for a new release. When it answers 404 for one of our own
+           artifacts, Maven asks repo1 itself. The id is not `central`, so the mirror does not capture it, and
+           the groupId filter (tools/ci/repo-filters, switched on by the maven-setup action) lets it serve
+           org.unbbayes only: repo1 does not become a general mirror. -->
+      <repositories>
+        <repository>
+          <id>central-unbbayes</id>
+          <url>https://repo1.maven.org/maven2</url>
+          <releases><checksumPolicy>fail</checksumPolicy></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+    </profile>
   </profiles>
   <activeProfiles>
     <activeProfile>ci-checksums</activeProfile>
+    <activeProfile>ci-unbbayes-fallback</activeProfile>
   </activeProfiles>
 </settings>
