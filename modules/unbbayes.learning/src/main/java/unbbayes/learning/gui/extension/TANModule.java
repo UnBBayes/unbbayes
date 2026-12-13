@@ -89,7 +89,7 @@ public class TANModule extends UnBBayesModule implements UnBBayesModuleBuilder {
 			FileHistoryController fileHistoryController = FileHistoryController.getInstance();
 
 			// choose the data file
-			String[] nets = new String[] { "txt" };
+			String[] nets = new String[] { "txt", "csv" }; // CSV with a header row too (#1084)
 			JFileChooser chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
 			chooser.setMultiSelectionEnabled(false);
 			chooser.addChoosableFileFilter(new SimpleFileFilter(nets,
