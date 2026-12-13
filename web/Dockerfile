@@ -14,6 +14,13 @@ ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
 # that pins released versions, versioning.md section 8), and that installs the core the MCP module pins.
 # It needs python3 (to read the poms) and git (to fetch a tag), which this image lacks or has: python3 is added.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+# A Maven repository to start from (#1606). Empty in git and for every build you run yourself or the release
+# (web-release.yml), which resolve from Maven Central as before. The CI job `image` (web.yml) puts the
+# repository of its restored Actions cache in web/m2-seed first, so the build asks Central only for what
+# is not cached. The core and the MCP module are installed again below, so their copies are dropped.
+COPY web/m2-seed /seed
+RUN mkdir -p /m2 && cp -a /seed/. /m2/ && rm -rf /seed /m2/br/unb/cic /m2/.keep && find /m2 -type f | wc -l > /seed.count \
+    && echo "Maven repository seeded with $(cat /seed.count) files"
 COPY pom.xml ./
 COPY lib lib
 COPY src src
@@ -31,6 +38,8 @@ COPY web web
 RUN cd web/server \
     && mvn -B -q -DskipTests -Pclient package \
     && cp target/unbbayes-web-server-*.jar /unbbayes-web.jar
+# how many files the build added to the seeded repository (the installed core and MCP module are about 40)
+RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system --create-home unbbayes

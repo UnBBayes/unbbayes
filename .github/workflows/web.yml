@@ -195,8 +195,29 @@ jobs:
         with:
           persist-credentials: false
 
+      # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
+      # module and web/server dependencies), so the build does not download them from Central again (#1606).
+      # Restore only: this job saves nothing. web-release.yml does not do this and resolves from Central.
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: e2e
+
+      - name: Put the cached Maven repository in the build context
+        run: |
+          mkdir -p web/m2-seed
+          if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
+
       - name: Build the image
-        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+
+      # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
+      # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
+      - name: What the build added to the Maven repository
+        run: grep -E 'Maven repository seeded|Maven files added' image-build.log
 
       - name: Run it with environment-variable configuration and smoke-test it
         run: |
