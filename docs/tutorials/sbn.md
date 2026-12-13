@@ -54,25 +54,19 @@ counts.
 ## 1. Open the network
 
 1. Choose **File > Open...** and open `intruder.net`.
-2. With the Learning plug-in installed, UnBBayes first asks which module opens the file
-   ([#565](https://github.com/UnBBayes/unbbayes/issues/565)). Keep **Probabilistic Network** and click **OK**.
-
-![The question "More than one module/plugin can handle this element", with Probabilistic Network chosen](../assets/tutorials/sbn/light/01-module.png#only-light)
-![The question "More than one module/plugin can handle this element", with Probabilistic Network chosen](../assets/tutorials/sbn/dark/01-module.png#only-dark)
-
-3. Then it asks which reader to use. Choose **NET (Dirichlet dist.)**, the reader that keeps the counts,
+2. UnBBayes asks which reader to use. Choose **NET (Dirichlet dist.)**, the reader that keeps the counts,
    and click **OK**. (**NET** would read the counts as plain probabilities.)
 
-![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/light/02-reader.png#only-light)
-![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/dark/02-reader.png#only-dark)
+![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/light/01-reader.png#only-light)
+![The I/O extension conflict question, with NET (Dirichlet dist.) chosen](../assets/tutorials/sbn/dark/01-reader.png#only-dark)
 
 ## 2. Read the opinions
 
 Click a node, then the **Opinion Table** tab above the drawing. The tab opens too short to show the table:
 drag the bar under it down ([#563](https://github.com/UnBBayes/unbbayes/issues/563)).
 
-![Alarm selected, its Opinion Table tab: off, on and uncertainty for each state of Intruder](../assets/tutorials/sbn/light/03-opinion.png#only-light)
-![Alarm selected, its Opinion Table tab: off, on and uncertainty for each state of Intruder](../assets/tutorials/sbn/dark/03-opinion.png#only-dark)
+![Alarm selected, its Opinion Table tab: off, on and uncertainty for each state of Intruder](../assets/tutorials/sbn/light/02-opinion.png#only-light)
+![Alarm selected, its Opinion Table tab: off, on and uncertainty for each state of Intruder](../assets/tutorials/sbn/dark/02-opinion.png#only-dark)
 
 An opinion divides each count by the total count plus 2 (the number of states), and the uncertainty is what
 is left. For Intruder, 7 and 3 nights give 7/12 and 3/12:
@@ -101,13 +95,13 @@ and the **Absolute frequency** tab has the counts themselves.
    **Monte-Carlo SBN** and click **Confirm**. This algorithm draws many probability tables at random from the
    counts and runs the network with each.
 
-![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/light/04-algorithm.png#only-light)
-![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/dark/04-algorithm.png#only-dark)
+![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/light/03-algorithm.png#only-light)
+![The Global Option dialog with Monte-Carlo SBN chosen among the available algorithms](../assets/tutorials/sbn/dark/03-algorithm.png#only-dark)
 
 2. Click **Compile**. Every node now has a third state, **uncertainty**.
 
-![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/light/05-compiled.png#only-light)
-![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/dark/05-compiled.png#only-dark)
+![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/light/04-compiled.png#only-light)
+![The compiled network: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn/dark/04-compiled.png#only-dark)
 
 Right after Compile the nodes show the plain probabilities and 0 % uncertainty
 ([#562](https://github.com/UnBBayes/unbbayes/issues/562)); the opinions appear once you propagate.
@@ -116,12 +110,13 @@ Right after Compile the nodes show the plain probabilities and 0 % uncertainty
 
 In the evidence tree, under **Alarm**, double-click **on**, then click **Propagate evidence**.
 
-![After Alarm = on and Propagate evidence: Intruder has a large uncertainty](../assets/tutorials/sbn/light/06-alarm.png#only-light)
-![After Alarm = on and Propagate evidence: Intruder has a large uncertainty](../assets/tutorials/sbn/dark/06-alarm.png#only-dark)
+![After Alarm = on and Propagate evidence: Intruder has a large uncertainty](../assets/tutorials/sbn/light/05-alarm.png#only-light)
+![After Alarm = on and Propagate evidence: Intruder has a large uncertainty](../assets/tutorials/sbn/dark/05-alarm.png#only-dark)
 
-The algorithm samples at random and can't be given a seed, so each time you propagate the numbers change by a
-few points ([#561](https://github.com/UnBBayes/unbbayes/issues/561)); your screen will not match the picture
-exactly. The last column is the average over many runs:
+The algorithm samples at random, and the window has no setting for its seed yet
+([#296](https://github.com/UnBBayes/unbbayes/issues/296)), so each time you propagate the numbers change by a
+few points; your screen will not match the picture exactly. From code you can fix the seed and get the same
+numbers every time ([the API page](sbn-api.md#repeatable-results)). The last column is the average over many runs:
 
 | Node | State | After Compile | Given Alarm = on (average) |
 |---|---|---|---|
@@ -144,14 +139,13 @@ To go back and change the network, click **Return to edit mode** (the pencil).
 
 ## Known issues
 
-- [#561](https://github.com/UnBBayes/unbbayes/issues/561): Monte-Carlo SBN results change from run to run;
-  there is no seed and the number of samples can't be set.
+- [#296](https://github.com/UnBBayes/unbbayes/issues/296): the window can't set Monte-Carlo SBN's seed or its
+  number of samples, so its results change from run to run. The API can (`setSeed`, `setMaxIterations`, since
+  SBN 0.2.0, [#561](https://github.com/UnBBayes/unbbayes/issues/561)).
 - [#562](https://github.com/UnBBayes/unbbayes/issues/562): right after Compile, every node shows 0 %
   uncertainty until evidence is propagated.
 - [#563](https://github.com/UnBBayes/unbbayes/issues/563): the **Opinion Table** tab opens too short to show
   the table; drag the bar below it.
-- [#565](https://github.com/UnBBayes/unbbayes/issues/565): with the Learning plug-in, every **File > Open** of a
-  `.net` file asks which module to use.
 - The plug-in's names (**Opinion Table**, **Monte-Carlo SBN**, **Update original table**) are in English in
   every language, and the Global Option dialog has no settings for the algorithm
   ([#296](https://github.com/UnBBayes/unbbayes/issues/296)).
