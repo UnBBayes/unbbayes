@@ -8,11 +8,13 @@ import javax.swing.JComboBox;
  *
  * <p><b>D2, the default.</b> GES with BIC is the best single learner of the plug-in on the benchmark
  * ({@code docs/developer/learning-benchmark.md}, finding 1): at 10,000 cases it is within 1 of the true-order upper
- * bound on four of the five networks and beats both pgmpy baselines on every one. The old default, K2 with MDL and
- * the file's column order, scored worse than no arcs at all on four of the five.
+ * bound on four of the five networks and beats both pgmpy baselines on every one. K2 with MDL on an unchosen
+ * (random) variable order scored worse than no arcs at all on four of the five; the old default ran K2 with MDL on
+ * the file's column order, which nobody chose either.
  *
- * <p><b>D4, the warning.</b> K2 is only as good as the variable order it is given. Run on the file's column order,
- * which the user never changed, it is the old default's failure, so the dialog says so before the run and offers
+ * <p><b>D4, the warning.</b> K2 is only as good as the variable order it is given. On an order the user never
+ * chose, such as the file's column order, it risks the benchmark's random-order result, so the dialog says so
+ * before the run and offers
  * the recommended learner in one click. It does not block K2: with a known order K2 is the right tool.
  *
  * <p>Plain logic with no window, so tests can check it headless; {@link OrdenationWindow} and
