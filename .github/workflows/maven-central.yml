@@ -67,12 +67,15 @@ jobs:
           server-username: CENTRAL_TOKEN_USER
           server-password: CENTRAL_TOKEN_PASSWORD
 
-      # The tag must match pom.xml, and the version must be a final one.
+      # The tag must match pom.xml, and the version must be a final one. Read from the XML, not with
+      # Maven's help plugin: it has to be downloaded first, and on a runner with an empty cache it
+      # hung 8 minutes with no output (run 49090159420, #1639). check-tag.sh checked the same before.
       - name: Version
+        timeout-minutes: 2
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          pom=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          pom=$(tools/release/central/pom-version.sh pom.xml)
           if [ "v$pom" != "$TAG" ]; then
             echo "::error::tag $TAG but pom.xml is $pom"
             exit 1
@@ -86,4 +89,11 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        run: mvn -B -P release -DskipTests deploy
+        # Downloads come from Central itself (no mirror: the signed bundle is built from what Central serves).
+        # Maven's resolver is told to fail a stuck connection in a minute, not in half an hour, and the shim
+        # of tools/ci/mvn runs the build again, up to 3 times, only when a download failed (#1242), so a
+        # throttled Central shows up as a visible error or a retry, not as a silent hang (#1639).
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          mvn -B -P release -DskipTests deploy
