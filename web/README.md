@@ -55,6 +55,21 @@ issue #525). Phase 1, the service, is tracked in #715.
     Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
     (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
 
+    **REST API v1** (ADR #1315, `docs/design/rest-v1.md`, #1463): the same calls under `/api/v1/networks`,
+    the public, versioned contract that scripts and the Python client use; the editor keeps the
+    unversioned `/api/networks` below. A v1 call's `Location` is a v1 URL. v1 keeps the guards below
+    (`list-networks`, `allow-delete`, the per-client limits). Its OpenAPI document is served at
+    `/api/v1/openapi.json` and checked in at `web/server/api/openapi-v1.json`; after an intended API change,
+    regenerate it with `mvn test -Dtest=OpenApiV1DocumentTest -Dunbbayes.openapi.update=true` and commit
+    it. The Web workflow's `openapi` job runs `oasdiff` on a PR and fails a breaking change. `/api/info`
+    lists the versions served (`api.versions`) and only the actions this server runs.
+    v1 errors (ADR #1315 §3, #1464) add two optional fields to `{code, message, hint}`: `action`, the
+    action that failed, and `details`, specific to the code. A 429 or 503 sends `Retry-After` and the
+    same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
+    `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
+    `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
+    instance sets it until Web 1.2.0 brings login.
+
     | Call | What it does |
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
