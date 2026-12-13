@@ -9,6 +9,8 @@ import json
 import subprocess
 import sys
 import tempfile
+import contextlib
+import io
 import unittest
 from pathlib import Path
 
@@ -190,6 +192,93 @@ class DryRunTest(unittest.TestCase):
                               input='docs/a.md\n', capture_output=True, text=True)
         self.assertIn('SCOPED', proc.stdout)
 
+
+
+class PerJobNeedsTest(unittest.TestCase):
+    """#1562: each heavy job runs only for the changes it builds."""
+
+    def test_a_module_only_change_skips_launchers_and_the_macos_learning_job(self):
+        result = pick(['modules/unbbayes.gui.mebn.ontology.protege/src/main/java/X.java'])
+        self.assertFalse(result['full'])
+        self.assertEqual(['build', 'headless', 'modules', 'newer-java', 'plugins'], ran(result))
+
+    def test_newer_java_builds_every_module_so_any_module_change_runs_it(self):
+        self.assertTrue(pick(['modules/unbbayes.prs.mebn/src/main/java/X.java'])['jobs']['newer-java'])
+
+    def test_the_learning_modules_run_the_macos_learning_job(self):
+        result = pick(['modules/unbbayes.learning/src/main/java/X.java'])
+        self.assertTrue(result['jobs']['learning-macos'])
+        self.assertFalse(result['jobs']['launchers'])
+
+    def test_what_the_learning_module_needs_runs_the_macos_learning_job(self):
+        # a change below the learning module's dependencies reaches it through the POM graph
+        needed = [p for p in PROJECTS.values() if p.artifact in PROJECTS['modules/unbbayes.learning'].needs
+                  and p.folder.startswith('modules/')]
+        for project in needed:
+            self.assertTrue(pick([project.folder + '/src/main/java/X.java'])['jobs']['learning-macos'], project.folder)
+
+    def test_a_module_that_the_learning_module_does_not_need_leaves_the_macos_job_out(self):
+        self.assertFalse(pick(['modules/OptimizerUtils/src/main/java/X.java'])['jobs']['learning-macos'])
+
+    def test_a_docs_page_change_still_runs_launchers(self):
+        self.assertTrue(pick(['docs/get-started/first-network.md'])['jobs']['launchers'])
+
+    def test_the_module_list_names_the_affected_modules_for_the_shards(self):
+        result = pick(['modules/unbbayes.gui.mebn.ontology.protege/src/main/java/X.java'])
+        self.assertIn('modules/unbbayes.gui.mebn.ontology.protege', result['modules'])
+        self.assertLess(len(result['modules']), 10)
+
+    def test_full_runs_still_run_every_job_and_list_every_module(self):
+        result = pick(['src/main/java/unbbayes/X.java'])
+        self.assertEqual(sorted(sj.ALL_JOBS), ran(result))
+        self.assertGreater(len(result['modules']), 30)
+
+
+class PushRangeTest(unittest.TestCase):
+    """#1613: a push to main is classified like a diff when it brings its range; everything else runs all."""
+
+    MAIN = ('push', 'refs/heads/main')
+
+    def ranged(self, files, ref='refs/heads/main', event='push'):
+        return sj.select(ROOT, PROJECTS, files, event, ref, ranged=True)
+
+    def test_a_module_only_push_to_main_skips_the_compat_jobs_it_does_not_need(self):
+        result = self.ranged(['modules/unbbayes.prs.mebn/src/main/java/X.java'])
+        self.assertFalse(result['full'])
+        self.assertFalse(result['jobs']['launchers'])
+        self.assertFalse(result['jobs']['learning-macos'])
+
+    def test_a_docs_only_push_to_main_runs_no_compat_job_but_the_launchers(self):
+        result = self.ranged(['docs/get-started/first-network.md'])
+        self.assertEqual(['build', 'headless', 'launchers', 'plugins'], ran(result))
+
+    def test_a_learning_change_runs_learning_macos(self):
+        result = self.ranged(['modules/unbbayes.learning/src/main/java/X.java'])
+        self.assertTrue(result['jobs']['learning-macos'])
+
+    def test_core_source_and_build_files_run_everything(self):
+        for path in ('src/main/java/unbbayes/X.java', 'pom.xml', '.github/workflows/build.yml', 'tools/ci/select_jobs.py'):
+            self.assertTrue(self.ranged([path])['full'], path)
+
+    def test_no_range_runs_everything(self):
+        # without ranged (no --before), main always runs everything, as before
+        self.assertTrue(sj.select(ROOT, PROJECTS, ['docs/index.md'], 'push', 'refs/heads/main')['full'])
+        self.assertTrue(self.ranged([])['full'])
+
+    def test_release_branches_tags_and_other_events_ignore_the_range(self):
+        for ref in ('refs/heads/release/4.49.0', 'refs/tags/v4.49.0'):
+            self.assertTrue(self.ranged(['docs/index.md'], ref=ref)['full'], ref)
+        self.assertTrue(self.ranged(['docs/index.md'], event='schedule')['full'])
+
+    def test_an_unreadable_range_runs_everything(self):
+        self.assertIsNone(sj.pushed_files(ROOT, '0' * 40, 'HEAD'))
+        self.assertIsNone(sj.pushed_files(ROOT, '', 'HEAD'))
+        self.assertIsNone(sj.pushed_files(ROOT, 'deadbeef' * 5, 'HEAD'))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = sj.main(['--root', str(ROOT), '--event', 'push', '--ref', 'refs/heads/main',
+                            '--before', 'deadbeef' * 5, '--format', 'json'])
+        self.assertEqual(0, code)
+        self.assertTrue(json.loads(out.getvalue())['full'])
 
 if __name__ == '__main__':
     unittest.main()

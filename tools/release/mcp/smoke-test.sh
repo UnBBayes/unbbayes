@@ -53,12 +53,21 @@ if [ "${2:-}" = "--no-system-java" ]; then
 else
 	run() { "$@"; }
 fi
+# Run from an empty folder, as an MCP client does: the core looks for lib/plugins relative to where it was
+# started when it is not told, so from a source checkout the check below could never fail (#1541).
+cd "$WORK"
 if [ "${launcher%.cmd}" != "$launcher" ]; then
 	run cmd //c "$(cygpath -w "$launcher")" --root "$root" < "$WORK/in" > "$WORK/out" 2> "$WORK/err" || fail "launcher exited with $?"
 else
 	run "$launcher" --root "$root" < "$WORK/in" > "$WORK/out" 2> "$WORK/err" || fail "launcher exited with $?"
 fi
 tr -d '\r' < "$WORK/out" > "$WORK/out.lf" && mv "$WORK/out.lf" "$WORK/out"
+
+# the core warns on every start when lib/plugins is missing; a package must carry the folder (#1541)
+! grep -q 'plug-in folder not found' "$WORK/err" || fail "the core did not find lib/plugins: the package lost the folder"
+# and nothing else warns: the note in lib/plugins must not make the core complain about a stray file. The only
+# stderr lines allowed besides the server's own are log4j's two setup warnings (no appender configured).
+! grep -v '^log4j:WARN' "$WORK/err" | grep -q '\[WARNING\]' || fail "the core printed a warning on start"
 
 # one answer per request (stdout is only the protocol)
 [ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 4 ] || fail "expected 4 JSON-RPC answers"
