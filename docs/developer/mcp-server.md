@@ -140,6 +140,22 @@ With a build from the source:
 Add `--read-only` to the arguments if the model should only open and query networks, never edit or
 save one.
 
+**Ollama (models on your own computer).** Ollama itself is not an MCP client: pick one that is (for
+example the open-source `ollmcp` or Open WebUI, see their documentation for the setting that adds a
+server) and give it the same command as above; we have not tested those clients, only the script below. The model must support tool calling. We check the
+download with a small script, `mcp/eval/ollama-e2e/run_ollama.py` in the source: it starts the unzipped
+server, offers its tools to an Ollama model, runs the tool calls the model asks for and checks that
+the answer quotes the 5% that UnBBayes computes for P(T = yes | A = yes) in `asia.net`:
+
+```bash
+python3 mcp/eval/ollama-e2e/run_ollama.py --server /path/to/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
+```
+
+What we saw (Ollama on a Mac, one run each, temperature 0): `qwen3:8b` and `gpt-oss:20b` open the
+network, run the query and quote 0.05. `llama3.2` (3B) opened the network but skipped the query and
+answered 0.5, which is wrong: small models often skip tools, so for numbers that matter use a larger
+one, or look for the `query` call in the client's tool log.
+
 ## 4. Ask
 
 Claude decides when to call a tool, and it may answer a probability question from its own
