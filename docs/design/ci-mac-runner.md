@@ -77,6 +77,12 @@ Setting `MAC_RUNNER` to anything else sends every job back to GitHub.
 - **Headless only (the GUI rule).** The runner's `.env` sets
   `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true -Dapple.awt.UIElement=true`. The `unbbayes-ci`
   user has no window session, so nothing can appear on the maintainer's screen or take focus.
+  No `-javaagent` (the window-placement agent the maintainer's own sessions use lives in their home
+  folder, which this user cannot read, and it is not needed without a window session).
+- **Nothing from the maintainer's home folder.** Java, Maven, the `tools/ci/mvn` shim and every
+  other tool come from the checkout, the runner's tool cache, `~unbbayes-ci` or `/Users/Shared`.
+  Never a path under the maintainer's home (SDKMAN, `mvnlock`, agent tools): with the deny ACL
+  (§1.2) such a path fails, which the pilot's first job would show.
 - **Clean workspace, no state between jobs.** `actions/checkout` with `clean: true`, and a
   job-completed hook (`ACTIONS_RUNNER_HOOK_JOB_COMPLETED`) that empties `_work/` except the tool
   cache **and deletes `~unbbayes-ci/.m2/repository`**. A Maven repository kept between jobs would
