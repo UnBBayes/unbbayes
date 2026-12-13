@@ -152,10 +152,6 @@ site. In short:
   wrong: the Laplace correction is added once per value instead of once per attribute, so P(class) and
   P(attribute | class) don't add up to 1 (P(play = yes) is 0.625 and P(play = no) 0.333 on this data). Its
   classifications are skewed accordingly.
-- [#517](https://github.com/UnBBayes/unbbayes/issues/517): UnBMiner's texts are half translated: the
-  preprocessor is called *Instances InitializePreprocessors*, some tools are always in English (C4.5,
-  Bayesian Learning, the neural networks, the *Id3 Decision Tree* window title, the *root* of the tree) and
-  *Discretizar* is always in Portuguese.
 - [#519](https://github.com/UnBBayes/unbbayes/issues/519): the **Attribute Type Chooser** is too narrow: it
   cuts its labels and types (*nomi...*) and hides the last column; scroll it.
 - [#523](https://github.com/UnBBayes/unbbayes/issues/523): the **Help** buttons open the algorithms reference,

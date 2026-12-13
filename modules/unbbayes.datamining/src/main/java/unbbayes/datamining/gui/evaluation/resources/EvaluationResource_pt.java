@@ -9,6 +9,13 @@ public class EvaluationResource_pt extends ListResourceBundle {
 	}
 
 	static final Object[][] contents = {
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"operationCancelled","Operação cancelada"},
+		{"modelBayesianNetwork","Modelo - Rede Bayesiana"},
+		{"modelDecisionTree","Modelo - Árvore de decisão"},
+		{"modelCnm","Modelo - Modelo Neural Combinatório"},
+		{"modelNeuralNetwork","Modelo - Rede Neural Backpropagation"},
+
 		// EvaluationMain
 		{"title","Avaliação"},
 		{"selectProgram","Selecione Programa"},

@@ -9,6 +9,9 @@ public class NeuralNetworkResource extends ListResourceBundle{
   }
 
   static final Object[][] contents = {
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","Neural Network"},
+
     // NeuralNetworkMain e NeuralNetworkController
     {"openFile2","Open file"},
     {"txtFiles","Txt Files"},
