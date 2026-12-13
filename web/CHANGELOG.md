@@ -8,7 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-Nothing yet.
+- Undo of deleting an arc, setting a table, changing states or deleting a node now uses the exact inverse the server returns, so the network comes back as it was (#1395).
 
 ## 1.0.0-rc2 (unreleased until it is published)
 

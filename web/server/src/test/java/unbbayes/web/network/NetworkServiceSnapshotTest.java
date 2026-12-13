@@ -255,4 +255,18 @@ class NetworkServiceSnapshotTest {
 				.get(60, java.util.concurrent.TimeUnit.SECONDS).result().getJSONObject("data");
 		assertEquals("[\"A\"]", data.getJSONArray("defaultTables").toString());
 	}
+
+	/** Two default tables come back in network order after a snapshot reload, not in any other (#1225 review). */
+	@Test
+	void twoDefaultTablesKeepTheirOrderAfterASnapshotReload() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), 1);
+		String id = service.create();
+		edit(service, id, "new_network", "{\"name\":\"Two\"}");
+		edit(service, id, "add_node", "{\"name\":\"Zed\",\"states\":[\"a\",\"b\"]}");
+		edit(service, id, "add_node", "{\"name\":\"Alpha\",\"states\":[\"a\",\"b\"]}");
+		service.close(id);
+		JSONObject data = service.submit(id, new Op(null, null, 0, "describe_network", new JSONObject()))
+				.get(60, TimeUnit.SECONDS).result().getJSONObject("data");
+		assertEquals("[\"Zed\",\"Alpha\"]", data.getJSONArray("defaultTables").toString());
+	}
 }
