@@ -291,7 +291,9 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
     Tomcat's own bare 400 never comes before the 414.
   - Numbers beyond ±2^53 include every number whose magnitude reaches 2^53, such as `1e21`, since
     doubles that large are all integers and not all integers are doubles.
-  - The memo holds the last `unbbayes.web.rest.memo-entries` results (1000), keyed by the ETag. Warming it
+  - The memo holds at most `unbbayes.web.rest.memo-entries` results (1000) and `memo-bytes` of them
+    (16 MiB, measured as JSON), keyed by the ETag. It never keeps a result over a sixteenth of that
+    (1 MiB), so one large answer cannot take it over. Least recently used goes first. Warming it
     for gallery models waits for the gallery endpoint (#1467). So do the gallery's `Cache-Control` and
     `GET /gallery/{id}@{version}`.
   - The read bucket covers the GET and POST forms of read-only actions that reach the executor. `/query`

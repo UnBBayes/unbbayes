@@ -88,7 +88,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     - URLs over 8 KiB are 414 `uri_too_long` (use POST);
     - the `ETag` hashes the network, its version, the engine version, the action and the arguments, and
       `If-None-Match` answers 304;
-    - a server-side memo (`unbbayes.web.rest.memo-entries`, 1000) answers repeated queries;
+    - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
+      and `memo-bytes` (16 MiB), and none over 1 MiB;
     - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
       per client, and a 304 or a memo hit is free;
     - arguments end up in access logs, so send private evidence with POST.

@@ -115,11 +115,12 @@ public class ActionsController {
 			ObjectProvider<BuildProperties> build,
 			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
 			@Value("${unbbayes.web.limits.read-burst:50}") int readBurst,
-			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries) {
+			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
+			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes) {
 		this.networks = networks;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engine = engineVersion(build.getIfAvailable());
-		this.memo = new ResultMemo(Math.max(1, memoEntries));
+		this.memo = new ResultMemo(memoEntries, memoBytes);
 		if (readsPerSecond < 1 || readBurst < 1) {
 			throw new IllegalArgumentException("unbbayes.web.limits.reads-per-second and read-burst must be at least 1");
 		}
