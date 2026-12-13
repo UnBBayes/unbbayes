@@ -5,6 +5,14 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## 1.1.0 (unreleased)
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1494 | New tool `bayes_update`: the "base rate, test, result" question in one call. Give the prior and each test's sensitivity, false-positive rate and result; it returns the posterior after each result, computed by UnBBayes exact inference on a small network it builds, and leaves that network open. Missing numbers are an error, never a default. 36 tools. |
+
 ## 1.0.0 (unreleased: the release candidate is being reviewed)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,

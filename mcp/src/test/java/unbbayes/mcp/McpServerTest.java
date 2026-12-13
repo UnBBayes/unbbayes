@@ -63,7 +63,7 @@ public class McpServerTest {
 	public void testToolsList() {
 		JSONArray tools = ((JSONObject) server.handleLine(request(1, "tools/list", null).toString()))
 				.getJSONObject("result").getJSONArray("tools");
-		ActionRegistry registry = ActionRegistry.standard();
+		ActionRegistry registry = McpTools.standardRegistry();
 		List<String> names = new ArrayList<String>();
 		List<String> readOnlyNames = new ArrayList<String>();
 		for (int i = 0; i < tools.length(); i++) {
@@ -72,7 +72,7 @@ public class McpServerTest {
 			names.add(name);
 			JSONObject schema = tool.getJSONObject("inputSchema");
 			assertEquals("object", schema.getString("type"));
-			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network");
+			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network") || name.equals("bayes_update");
 			assertEquals(name, !starter, schema.getJSONObject("properties").has("network"));
 			// the hint comes from the action's own flag, not a hard-coded list that every new
 			// read-only action would break (#1017)
