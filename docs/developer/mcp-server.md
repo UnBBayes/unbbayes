@@ -147,6 +147,11 @@ knowledge without using UnBBayes. To make it use UnBBayes, ask for it ("use UnBB
 line to your Claude preferences or to a project's instructions: *For probability questions, use the
 UnBBayes tools.*
 
+Clients that list MCP prompts offer three ready-made starts: *build_network* (describe a situation,
+get a network, asked for the numbers it lacks), *explain_belief* (why a node has the probability it
+has) and *compare_decisions* (choices ranked by expected utility). They only phrase the request; every
+number still comes from the tools.
+
 Some things to try:
 
 - "1% of people have the disease. The test detects it 90% of the time and gives a false positive 5%

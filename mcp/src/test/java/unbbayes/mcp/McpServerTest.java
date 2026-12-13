@@ -387,7 +387,7 @@ public class McpServerTest {
 	@Test
 	public void testProtocolErrors() {
 		assertEquals(McpServer.PARSE_ERROR, ((JSONObject) server.handleLine("{not json")).getJSONObject("error").getInt("code"));
-		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "prompts/list", null).toString()))
+		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "completion/complete", null).toString()))
 				.getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_PARAMS, call(2, "no_such_tool", new JSONObject()).getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_REQUEST, ((JSONObject) server.handleLine("{\"id\":4,\"method\":\"ping\"}"))

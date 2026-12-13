@@ -140,7 +140,8 @@ small Python client on 2026-12-04).
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
 - Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-  `resources/templates/list`, `resources/read`; notifications are accepted and ignored. Requests
+  `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get` (three guided
+  workflows, issue #1012: `build_network`, `explain_belief`, `compare_decisions`); notifications are accepted and ignored. Requests
   are handled one at a time.
 - **Streamable HTTP** (`--http`, issue #724, `HttpTransport`): one endpoint, `POST /mcp`, served
   by the JDK's `com.sun.net.httpserver`. Each request gets one `application/json` response (no

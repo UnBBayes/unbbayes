@@ -11,6 +11,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
+| 1012 | Three prompts (`prompts/list`, `prompts/get`): *build_network* (a situation in your words becomes a network, asking for the numbers it lacks), *explain_belief* (why a node has its probability, one finding at a time) and *compare_decisions* (the choices ranked by expected utility, with and without the evidence). Clients that show prompts (for example Claude Desktop's "+" menu) offer them as ready-made starts. |
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
 
 ## 1.0.0 (2026-12-12)
