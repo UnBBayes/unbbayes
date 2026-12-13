@@ -11,6 +11,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
+| 1597 | A Java agent in `JAVA_TOOL_OPTIONS` (an APM or corporate tool) no longer makes the launcher say "no Java 17 or later found": the bundled runtime now carries `java.instrument`, and if Java still does not start with the options in your environment the launcher shows the JVM's own message and names `JAVA_TOOL_OPTIONS`. |
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
 
 ## 1.0.0 (2026-12-12)
