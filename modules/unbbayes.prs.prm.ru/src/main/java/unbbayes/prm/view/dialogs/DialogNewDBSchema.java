@@ -38,14 +38,14 @@ public class DialogNewDBSchema extends JDialog {
 	 * Create the dialog.
 	 */
 	public DialogNewDBSchema() {
-		setTitle("New data source");
+		setTitle(unbbayes.prm.view.resources.Texts.get("newDataSourceTitle"));
 		setBounds(100, 100, 450, 200);
 		getContentPane().setLayout(new BorderLayout());
 		contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
 		getContentPane().add(contentPanel, BorderLayout.CENTER);
 		contentPanel.setLayout(null);
 
-		JRadioButton rdbtnDatabase = new JRadioButton("Database");
+		JRadioButton rdbtnDatabase = new JRadioButton(unbbayes.prm.view.resources.Texts.get("database"));
 		rdbtnDatabase.setSelected(true);
 		rdbtnDatabase.setBounds(76, 32, 99, 23);
 		contentPanel.add(rdbtnDatabase);
@@ -62,11 +62,11 @@ public class DialogNewDBSchema extends JDialog {
 		contentPanel.add(txtUrl);
 		txtUrl.setColumns(10);
 
-		JLabel lblSource = new JLabel("Source:");
+		JLabel lblSource = new JLabel(unbbayes.prm.view.resources.Texts.get("source"));
 		lblSource.setBounds(12, 36, 70, 15);
 		contentPanel.add(lblSource);
 
-		JLabel lblUrl = new JLabel("URL:");
+		JLabel lblUrl = new JLabel(unbbayes.prm.view.resources.Texts.get("url"));
 		lblUrl.setBounds(33, 77, 32, 15);
 		contentPanel.add(lblUrl);
 		{
@@ -74,7 +74,7 @@ public class DialogNewDBSchema extends JDialog {
 			buttonPane.setLayout(new FlowLayout(FlowLayout.RIGHT));
 			getContentPane().add(buttonPane, BorderLayout.SOUTH);
 			{
-				JButton okButton = new JButton("OK");
+				JButton okButton = new JButton(unbbayes.prm.view.resources.Texts.get("ok"));
 				okButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
 						url = txtUrl.getText();
@@ -87,7 +87,7 @@ public class DialogNewDBSchema extends JDialog {
 				getRootPane().setDefaultButton(okButton);
 			}
 			{
-				JButton cancelButton = new JButton("Cancel");
+				JButton cancelButton = new JButton(unbbayes.prm.view.resources.Texts.get("cancel"));
 				cancelButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
 						close();

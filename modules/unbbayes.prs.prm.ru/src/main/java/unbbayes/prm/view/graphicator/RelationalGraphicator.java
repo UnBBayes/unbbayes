@@ -58,7 +58,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 			}
 		}, new RelSchemaConsult(dbSchema), tableListener);
 
-		initGraphEditor("PRM Plugin", schemaGraphComponent);
+		initGraphEditor(unbbayes.prm.view.resources.Texts.get("windowTitle"), schemaGraphComponent);
 
 		//
 
@@ -72,7 +72,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 	}
 
 	public void showPalette() {
-		EditorPalette shapesPalette = insertPalette("Dependency structure");
+		EditorPalette shapesPalette = insertPalette(unbbayes.prm.view.resources.Texts.get("dependencyStructure"));
 
 		mxCell tableTemplate = new mxCell("New Table", new mxGeometry(0, 0,
 				200, 280), null);
@@ -81,7 +81,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 		tableTemplate.setVertex(true);
 
 		shapesPalette.addEdgeTemplate(
-				"Arrow",
+				unbbayes.prm.view.resources.Texts.get("arrow"),
 				new ImageIcon(RelationalGraphicator.class
 						.getResource(TableRenderer.IMAGE_PATH + "arrow.png")),
 				"arrow", 120, 120, "");

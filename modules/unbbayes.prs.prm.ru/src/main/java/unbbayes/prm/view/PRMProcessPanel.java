@@ -123,14 +123,14 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 
 		btnLoadPM = new JButton("");
 		btnLoadPM.setEnabled(false);
-		btnLoadPM.setToolTipText("Load Probabilistic Model");
+		btnLoadPM.setToolTipText(unbbayes.prm.view.resources.Texts.get("loadModelTip"));
 		// The Windows look-and-feel icons are not readable as resources since Java 9 (#154)
 		btnLoadPM.setIcon(UIManager.getIcon("FileChooser.upFolderIcon"));
 		btnLoadPM.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent arg0) {
 				String wd = System.getProperty("user.dir");
 				JFileChooser fc = new JFileChooser(wd);
-				int rc = fc.showDialog(null, "Select Data File");
+				int rc = fc.showDialog(null, unbbayes.prm.view.resources.Texts.get("selectDataFile"));
 
 				// File selected.
 				if (rc == JFileChooser.APPROVE_OPTION) {
@@ -159,7 +159,7 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 			}
 
 		});
-		btnSavePM.setToolTipText("Save probabilistic model");
+		btnSavePM.setToolTipText(unbbayes.prm.view.resources.Texts.get("saveModelTip"));
 		btnSavePM.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
 		toolBar.add(btnSavePM);
 		rg = new RelationalGraphicator(relSchema, this);
@@ -265,8 +265,8 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 			// If there is no possible path, then the relationship is not valid.
 			if (possiblePaths.size() == 0) {
 				JOptionPane.showInternalMessageDialog(this,
-						"There is no possible path between attributes",
-						"No path", JOptionPane.WARNING_MESSAGE);
+						unbbayes.prm.view.resources.Texts.get("noPathMessage"),
+						unbbayes.prm.view.resources.Texts.get("noPathTitle"), JOptionPane.WARNING_MESSAGE);
 
 				// Clear the selected attributes and exit.
 				parentPM = null;
@@ -337,7 +337,7 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 			showCPDTableDialog(attribute);
 		} catch (Exception e) {
 			log.warn(e);
-			JOptionPane.showMessageDialog(null, e.getMessage(), "Error",
+			JOptionPane.showMessageDialog(null, e.getMessage(), unbbayes.prm.view.resources.Texts.get("error"),
 					JOptionPane.WARNING_MESSAGE);
 
 		}
@@ -397,7 +397,7 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 			prmController.setCPD(attribute,
 					potentialTables.toArray(new PotentialTable[0]));
 		} catch (Exception e) {
-			JOptionPane.showMessageDialog(this, "Error: " + e.getMessage());
+			JOptionPane.showMessageDialog(this, unbbayes.prm.view.resources.Texts.get("errorPrefix") + e.getMessage());
 			log.error(e);
 			e.printStackTrace();
 		}
@@ -455,7 +455,7 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 					compiler.getInferenceAlgorithm());
 
 		} catch (Exception e) {
-			JOptionPane.showMessageDialog(null, "Error: " + e.getMessage());
+			JOptionPane.showMessageDialog(null, unbbayes.prm.view.resources.Texts.get("errorPrefix") + e.getMessage());
 			log.error(e);
 			e.printStackTrace();
 		}

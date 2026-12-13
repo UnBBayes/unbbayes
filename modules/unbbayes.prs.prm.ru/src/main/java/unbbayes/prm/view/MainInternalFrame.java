@@ -67,7 +67,7 @@ public class MainInternalFrame extends UnBBayesModule {
 			try {
 				sl.init(urlDB);
 			} catch (Exception e) {
-				JOptionPane.showMessageDialog(this, "Error connecting to DB: "
+				JOptionPane.showMessageDialog(this, unbbayes.prm.view.resources.Texts.get("dbConnectionError")
 						+ e.getMessage());
 			}
 
