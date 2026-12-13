@@ -58,6 +58,11 @@ final class BayesUpdate extends AbstractAction {
 
 	/** Names a network node may have (the core's rule: letters, digits and _, starting with a letter). */
 	private static final String NAME_PATTERN = "[A-Za-z][A-Za-z0-9_]{0,63}";
+	/**
+	 * Most test results one call takes. Each result is a node and one more query, so the work grows with the
+	 * square of the list; a real question has a handful of tests (#1494 review).
+	 */
+	static final int MAX_RESULTS = 20;
 	/** Said in every result, so a client can show where the number came from. */
 	static final String SOURCE = "UnBBayes exact inference (junction tree)";
 	/** Said in every result: what the number assumes. */
@@ -140,6 +145,11 @@ final class BayesUpdate extends AbstractAction {
 		JSONArray entries = args.optArray("results");
 		if (entries == null || entries.length() == 0) {
 			throw missing("results", "at least one test result, each with sensitivity, false_positive_rate and result");
+		}
+		if (entries.length() > MAX_RESULTS) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"results has " + entries.length() + " entries; at most " + MAX_RESULTS + " are taken in one call",
+					"A question with that many tests is better built with create_network, or split into several calls.");
 		}
 		List<TestResult> tests = parse(entries, hypothesis);
 
@@ -273,7 +283,7 @@ final class BayesUpdate extends AbstractAction {
 			checkName(where + ".name", name);
 			if (!used.add(name)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
-						where + ".name \"" + name + "\" is already used by the hypothesis or an earlier test",
+						where + ".name \"" + name + "\" is already used by the hypothesis, an earlier test or a default name (Test1, Test2, ...)",
 						"Give each test its own name, or leave the names out.");
 			}
 			ret.add(new TestResult(name, sensitivity, falsePositiveRate, POSITIVE.equals(text)));

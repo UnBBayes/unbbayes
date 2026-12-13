@@ -179,6 +179,24 @@ public class BayesUpdateTest {
 		assertTrue(tools.openIds().toString(), tools.openIds().isEmpty());
 	}
 
+	/** One call takes at most 20 results: the work grows with the square of the list. */
+	@Test
+	public void tooManyResultsAreRefused() {
+		JSONObject[] many = new JSONObject[BayesUpdate.MAX_RESULTS + 1];
+		for (int i = 0; i < many.length; i++) {
+			many[i] = result("positive", 0.8, 0.096);
+		}
+		assertRefused(call(0.01, many), "at most 20");
+		JSONObject[] enough = new JSONObject[BayesUpdate.MAX_RESULTS];
+		for (int i = 0; i < enough.length; i++) {
+			enough[i] = result("positive", 0.8, 0.096);
+		}
+		assertTrue(call(0.01, enough).getBoolean("ok"));
+		// a default name collides with an explicit one
+		assertRefused(call(0.01, result("positive", 0.8, 0.096), result("positive", 0.8, 0.096).put("name", "Test1")),
+				"default name");
+	}
+
 	/** Evidence that cannot happen (a test that never fires, yet fired) is refused, not answered with NaN. */
 	@Test
 	public void impossibleResultIsRefused() {
