@@ -13,20 +13,26 @@ WORKDIR /src
 ARG CORE_REF=v4.48.85
 ARG CORE_SHA=2951ec437ea15c1b223bae35e20101f519474582
 ARG MCP_REF=mcp-v1.0.0
-ARG MCP_SHA=TBD-after-mcp-v1.0.0-is-published
+ARG MCP_SHA=4bc0099977c975921e4219ed0f08762b38806bd9
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
 
-ADD --checksum=${CORE_SHA} https://github.com/UnBBayes/unbbayes.git#${CORE_REF} /pinned/core
-RUN mvn -B -q -DskipTests install -f /pinned/core/pom.xml
-
-# the server depends on the MCP module's artifact (#851); installed after the core, before web/
-ADD --checksum=${MCP_SHA} https://github.com/UnBBayes/unbbayes.git#${MCP_REF} /pinned/mcp
-RUN mvn -B -q -DskipTests install -f /pinned/mcp/mcp/pom.xml
-
-# web/server's pom points at ../../lib/repository (the jpf jar under its release coordinates)
+# The core and the MCP module come from tools/release/web/install-pinned.sh, the one place that decides
+# whether each is built from this checkout (main: -SNAPSHOTs) or from its release tag (a release branch
+# that pins released versions, versioning.md section 8), and that installs the core the MCP module pins.
+# It needs python3 (to read the poms) and git (to fetch a tag), which this image lacks or has: python3 is added.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY pom.xml ./
 COPY lib lib
+COPY src src
+COPY mcp mcp
+COPY web/server/pom.xml web/server/pom.xml
+# web/Dockerfile and web/pins.env (release branches only; the [v] keeps the COPY valid when it is absent)
+COPY web/Dockerfile web/pins.en[v] web/
+COPY tools/release/web tools/release/web
+RUN tools/release/web/install-pinned.sh
+
 # the home page's examples (#904) are bundled from examples/bn
 COPY examples/bn examples/bn
 COPY web web

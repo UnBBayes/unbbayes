@@ -79,8 +79,32 @@ public class JpfCoordinatesTest {
 		walk(new File("."), found);
 		assertTrue("found the POMs and descriptors: " + found.size(), found.size() > 30);
 		for (File file : found) {
-			assertFalse(file + " still names net.sf.jpf", read(file).contains("net.sf.jpf"));
+			assertFalse(file + " still asks for net.sf.jpf", asksForOldJpf(read(file)));
 		}
+	}
+
+	/**
+	 * True when the POM or descriptor text asks for {@code net.sf.jpf}, that is, names it anywhere except inside an
+	 * {@code <exclusion>...</exclusion>} or an XML comment. A module that depends on a released core whose own POM still
+	 * carries the old snapshot (web/server on core 4.48.85) must exclude it, and the exclusion names the old coordinates.
+	 */
+	static boolean asksForOldJpf(String pom) {
+		String text = pom.replaceAll("(?s)<!--.*?-->", "").replaceAll("(?s)<exclusion>.*?</exclusion>", "");
+		return text.contains("net.sf.jpf");
+	}
+
+	/** An exclusion of the old coordinates and a comment about them are allowed; a dependency or anything else is not. */
+	@Test
+	public void theOldCoordinatesAreAllowedOnlyInsideAnExclusion() {
+		String exclusion = "<dependency><groupId>br.unb.cic</groupId><artifactId>unbbayes</artifactId><exclusions>"
+				+ "<exclusion>\n<groupId>net.sf.jpf</groupId>\n<artifactId>jpf</artifactId>\n</exclusion></exclusions></dependency>";
+		assertFalse("an exclusion is allowed", asksForOldJpf(exclusion));
+		assertFalse("a comment is allowed", asksForOldJpf("<!-- core 4.48.85 depends on net.sf.jpf:jpf:1.5-SNAPSHOT -->"));
+		assertTrue("a dependency on net.sf.jpf fails", asksForOldJpf(
+				"<dependency><groupId>net.sf.jpf</groupId><artifactId>jpf</artifactId><version>1.5-SNAPSHOT</version></dependency>"));
+		assertTrue("a dependency next to an exclusion still fails",
+				asksForOldJpf(exclusion + "<dependency><groupId>net.sf.jpf</groupId></dependency>"));
+		assertTrue("a descriptor include fails", asksForOldJpf("<include>net.sf.jpf:jpf</include>"));
 	}
 
 	/**
