@@ -37,20 +37,22 @@ Directional, fixed now. "Accuracy" is the primary measure in §6.
 | Id | Hypothesis | Test (§7) |
 |---|---|---|
 | H1 | On T1, `mcp` accuracy is **non-inferior** to `pgmpy-code` (margin 3 points) and **higher** than `no-tools`, for every model | primary |
-| H2 | `no-tools` accuracy **falls** with treewidth; the `mcp` slope is **not different from 0** | slope × arm |
+| H2 | `no-tools` accuracy **falls** with treewidth; `mcp` accuracy is **equivalent** across treewidth (margin 5 points) | slope × arm; equivalence (TOST) |
 | H3 | `mcp` uses **fewer output tokens and less wall time** than `pgmpy-code` and `problog`, and **more input tokens** (tool schemas). Total cost is reported, with no hypothesis | paired, per question |
 | H4 | On T2 (natural language), **most `mcp` errors are mapping errors** (wrong node, state or evidence), not numeric ones | error taxonomy |
 | H5 | On T3, exact recall is **higher on originals than on renamed twins**, and the original-vs-twin gap is **smaller for plausible twins than for random twins** | paired, bootstrap |
-| H6 | In T4, identity residuals **stay near 0 with the engine** and **grow with turn number** without it | residual × turn |
-| H7 | On T5, the call rate on should-use prompts is **higher** with the MCP 1.1 descriptions than with 1.0, and the false-call rate on should-not-use prompts **stays at or below 10%** | paired, per prompt |
+| H6 | In T4, identity residuals **stay below 0.01 with the engine** and **grow with turn number** without it | residual bound; residual × turn |
+| H7 | On T5, the call rate on should-use prompts is **higher** with the MCP 1.1 descriptions than with 1.0, and the false-call rate on should-not-use prompts is **at or below 10%** (point estimate) | paired, per prompt |
 
 **What would change the conclusions.**
 - If `pgmpy-code` matches `mcp` on accuracy at lower cost, the paper says so. The finding becomes
   "give the model any exact engine", not "use MCP".
 - If a frontier model's `no-tools` accuracy stays at or above 95% up to treewidth 15, H2 fails for
   that model, and the paper reports a ceiling.
-- If `problog` matches `mcp`, the claim is about exact engines in general, as in QUITE and BLInD,
-  not about this protocol.
+- If `problog` matches `mcp`, the claim is about exact engines in general, as in
+  [QUITE](https://aclanthology.org/2024.emnlp-main.153/) and
+  [BLInD](https://arxiv.org/abs/2402.09614), not about this protocol. Both are summarized in the
+  [prior-work notes](../../docs/design/mcp-server-prior-work.md).
 
 ## 3. Arms
 
@@ -172,7 +174,10 @@ this file merges. It counts for #1496 and as pilot data here, not as an R1 resul
   - USD cost at list price on the run date;
   - wall time.
 - **T3:** mean absolute error over the 8 queries; **exact recall**, meaning all 8 are within
-  0.0005; SHD, and arc precision and recall.
+  0.0005; SHD, and arc precision and recall. The 0.0005 bound is half a unit in the third
+  decimal: an answer computed from the published tables and given to three decimals passes it.
+  It is 20 times tighter than the primary 0.01, so that passing it points to recalled tables
+  rather than to good estimates.
 - **T4:** the identity residuals, and the slope of residual against turn.
 - **T5:** the call rate on should-use prompts; the false-call rate on should-not-use prompts;
   whether the final answer quotes the engine's number; correctness where an answer exists.
@@ -196,15 +201,24 @@ this file merges. It counts for #1496 and as pilot data here, not as an R1 resul
   - `mcp` against `no-tools`: superiority.
   - Holm correction across the contrasts within each model.
 - **H2:** add log treewidth and its interaction with arm; test each arm's slope.
+  - `no-tools`: the slope is negative (one-sided, α = 0.05).
+  - `mcp`: equivalence by two one-sided tests (TOST). The difference in `mcp` accuracy between
+    the hard cells (w ≥ 10) and the easy cells (w ≤ 4), as predicted by the model, must have its
+    90% CI inside ±5 points. A slope that is only non-significant doesn't count as support.
 - **H3:** paired Wilcoxon tests per question on output tokens and wall time, `mcp` against each
   code arm; Holm.
 - **H4:** the share of `mcp` errors on T2 that are `mapping`, with a 95% Wilson CI. H4 holds if
   the interval is above 0.5.
 - **H5:** paired exact-recall rates, original against renamed twin, per model; the plausible-twin
   gap against the random-twin gap, with a bootstrap CI.
-- **H6:** a mixed model, residual ~ turn × arm + (1 | conversation).
-- **H7:** McNemar's test per client on should-use prompts, 1.0 against 1.1; the false-call rate
-  on 1.1 with a 95% Wilson CI.
+- **H6:** a mixed model, |residual| ~ turn × arm + (1 | conversation).
+  - With the engine: the one-sided 95% upper bound of the mean absolute residual is below
+    **0.01** (the primary tolerance) at every turn.
+  - Without the engine: the turn slope is positive (one-sided, α = 0.05).
+- **H7:** McNemar's test per client on should-use prompts, 1.0 against 1.1. The 10% bound
+  applies to the **point estimate** of the false-call rate on 1.1, matching #1496's target. With
+  about 10 should-not-use prompts, the 95% Wilson CI is too wide to test against 10%, so it is
+  reported and not tested.
 - **Exclusions:** only harness failures (API outage, or a timeout over 10 minutes), re-run once.
   Model failures (unparsed, refused, wrong format) are scored as wrong, never excluded.
 - **Sample size.** T1 has 210 queries. For one arm and one model, a 95% CI on an accuracy near
@@ -243,7 +257,7 @@ Each entry: date, what changed, why, and whether any run had happened.
 
 | Date | Change | Reason | Runs before it? |
 |---|---|---|---|
-| | | | |
+| 2026-12-12 | Review of #1550, before the merge: H2 gets an equivalence margin of 5 points and a TOST; H6 gets a residual bound of 0.01; H7's 10% is the point estimate; the T3 bound is explained | Reviewer's request | No |
 
 ## 11. Open for Rommel
 
