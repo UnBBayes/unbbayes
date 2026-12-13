@@ -584,17 +584,24 @@ public final class TableActions {
 			return ret;
 		}
 
-		/** Refuses negative values and rows not summing to 1, or normalises them. */
+		/**
+		 * Refuses negative values and rows not summing to 1, or normalises them. A value within
+		 * {@link CptLayout#NEGATIVE_TOLERANCE} below zero is float noise (the web table panel sends exact
+		 * values such as -1.1920929E-7, #844): it is stored as 0, as compile does, not refused.
+		 */
 		private static void checkAndNormalize(CptLayout layout, double[][] values, boolean normalize)
 				throws ActionException {
 			for (int r = 0; r < values.length; r++) {
 				double sum = 0;
-				for (double value : values[r]) {
-					if (value < 0) {
+				for (int s = 0; s < values[r].length; s++) {
+					if (values[r][s] < -CptLayout.NEGATIVE_TOLERANCE) {
 						throw new ActionException(ActionException.INVALID_TABLE,
 								"a probability in " + layout.describeRow(r) + " is negative");
 					}
-					sum += value;
+					if (values[r][s] < 0) {
+						values[r][s] = 0;
+					}
+					sum += values[r][s];
 				}
 				if (normalize) {
 					if (!(sum > 0)) {
