@@ -40,7 +40,7 @@
 - **Comes after (soft):** `research-n2`
 - **Other prerequisites:** mcp-1.0.0; mcp-1.1.0 (evidence levels)
 - **Milestones:**
-    - M1: [#744](https://github.com/UnBBayes/unbbayes/issues/744 "Research note / paper: LLMs reasoning and learning with Bayesian networks (knowledge, data, hybrid, tools)"), [#1307](https://github.com/UnBBayes/unbbayes/issues/1307 "MCP evaluation: compare tool-assisted BN answers against the public BNqMark benchmark"), [#1319](https://github.com/UnBBayes/unbbayes/issues/1319 "R1 pre-registration: hypotheses, arms and metrics for When should an LLM call a BN engine?")
+    - M1: [#744](https://github.com/UnBBayes/unbbayes/issues/744 "Research note / paper: LLMs reasoning and learning with Bayesian networks (knowledge, data, hybrid, tools)"), [#1307](https://github.com/UnBBayes/unbbayes/issues/1307 "MCP evaluation: compare tool-assisted BN answers against the public BNqMark benchmark"), [#1319](https://github.com/UnBBayes/unbbayes/issues/1319 "R1 pre-registration: hypotheses, arms and metrics for When should an LLM call a BN engine?") (closed)
 
 ### `research-r2`: R2: JOSS software paper
 
