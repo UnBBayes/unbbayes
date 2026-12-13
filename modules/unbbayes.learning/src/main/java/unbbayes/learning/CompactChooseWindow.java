@@ -2,7 +2,6 @@
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -45,21 +44,22 @@ public class CompactChooseWindow extends JDialog{
      * @see Container
      */
     CompactChooseWindow(ArrayList<Node> variablesVector){
-        super(new Frame(), "UnbBayes - Learning Module", true);
+        super(LearningWindows.owner(), LearningWindows.title(), true);
         Container container = getContentPane();
         this.variablesVector = variablesVector;
         container.add(getCenterPanel(),BorderLayout.CENTER);
-        container.add(new JLabel("Select the field that contain the frequencies"),BorderLayout.NORTH);
+        container.add(new JLabel(LearningWindows.text("compactChooseLabel")),BorderLayout.NORTH);
         chooseController = new CompactChooseInterationController(this);
         setResizable(false);
         pack();
+        setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
         setVisible(true);        
     }
 
     private JPanel getCenterPanel(){
         centerPanel     = new JPanel(new GridLayout(1,3,5,5));
-        ok              = new JButton("OK");
-        cancel          = new JButton("Cancelar");
+        ok              = new JButton(LearningWindows.text("ok"));
+        cancel          = new JButton(LearningWindows.text("cancel"));
         variablesCombo  = new JComboBox();
         variablesCombo.setMaximumRowCount(5);
         LearningNode aux;

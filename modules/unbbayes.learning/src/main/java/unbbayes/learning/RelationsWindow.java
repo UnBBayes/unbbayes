@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -62,7 +61,7 @@ public class RelationsWindow extends JDialog{
      * @see JScrollPane
      */
     public  RelationsWindow(ArrayList<Node> variables){
-       super(new Frame(), "UnBBayes - Learning Module", true);
+       super(LearningWindows.owner(), LearningWindows.title(), true);
        Container container = getContentPane();
        this.variables = variables;       
        container.add(getRelationBox());
@@ -70,6 +69,7 @@ public class RelationsWindow extends JDialog{
        relationController = new RelationInterationController(this,variables);
        pack();
        setResizable(false);
+       setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
        setVisible(true);
     }
     
@@ -97,7 +97,7 @@ public class RelationsWindow extends JDialog{
         JScrollPane parentsBoxJP           = new JScrollPane(parentsList);
         parentsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         parentsList.setSelectedIndex(0);
-        parentsPanel.add(new JLabel("Parents"),BorderLayout.NORTH);
+        parentsPanel.add(new JLabel(LearningWindows.text("parentsLabel")),BorderLayout.NORTH);
         parentsPanel.add(parentsBoxJP, BorderLayout.CENTER);
         return parentsPanel;
     }
@@ -109,16 +109,16 @@ public class RelationsWindow extends JDialog{
         JScrollPane childBoxJP               = new JScrollPane(childList);
         childList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         childList.setSelectedIndex(0);
-        childPanel.add(new JLabel("Children"),BorderLayout.NORTH);
+        childPanel.add(new JLabel(LearningWindows.text("childrenLabel")),BorderLayout.NORTH);
         childPanel.add(childBoxJP, BorderLayout.CENTER);
         return childPanel;
     }
 
     private JPanel getButtons(){
        buttonPanel           = new JPanel(new GridLayout(8,1,10,10));
-       addButton             = new JButton("Add");
-       removeButton          = new JButton("Remove");
-       continueButton        = new JButton("Continue");
+       addButton             = new JButton(LearningWindows.text("add"));
+       removeButton          = new JButton(LearningWindows.text("remove"));
+       continueButton        = new JButton(LearningWindows.text("continue"));
        buttonPanel.add(new JLabel(""));
        buttonPanel.add(new JLabel(""));
        buttonPanel.add(addButton);
@@ -138,7 +138,7 @@ public class RelationsWindow extends JDialog{
         relationList          = new JList(relationListModel);
         relationList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane relationBoxJP = new JScrollPane(relationList);
-        relationPanel.add(new JLabel("Relations"), BorderLayout.NORTH);
+        relationPanel.add(new JLabel(LearningWindows.text("relations")), BorderLayout.NORTH);
         relationPanel.add(relationBoxJP, BorderLayout.CENTER);
         return relationPanel;
     }
