@@ -40,6 +40,10 @@ No_Visit    Absent     Smoker         Absent         False          Normal      
 ...
 ```
 
+The plug-in also reads **CSV with a header row** (`.csv`, or any file whose first line has commas), as a
+spreadsheet saves it. An empty cell is a missing value, and spaces inside a value become `_`, so the state
+`No visit` is read as `No_visit`.
+
 | Column | Variable of *Asia* | States |
 |---|---|---|
 | Asia | A, visit to Asia | `No_Visit`, `Visit` |
