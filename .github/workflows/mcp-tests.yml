@@ -44,18 +44,31 @@ jobs:
           java-version: '21'
           scope: mcp
 
-      # The server depends on the core as an installed artifact, at the version given by
-      # -Dunbbayes.version (as in mcp/README.md and mcp-packages.yml).
+      # The server depends on the core as an installed artifact, at the version in mcp/pom.xml
+      # (unbbayes.version). On main that is a -SNAPSHOT, built from this checkout. A release branch pins a
+      # released core, which is on GitHub (tag v<version>), not on Maven Central: build it from its tag, as
+      # mcp-packages.yml does.
       - name: Install the core
-        run: mvn -B -DskipTests install
+        run: |
+          set -o pipefail
+          # tail -n 1: after a retried download the wrapper has passed on the failed attempt's output too
+          core=$(mvn -B -q -f mcp/pom.xml help:evaluate -Dexpression=unbbayes.version -DforceStdout | tail -n 1)
+          case "$core" in
+          *-SNAPSHOT)
+            mvn -B -DskipTests install
+            core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+            ;;
+          *)
+            git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
+            git worktree add "$RUNNER_TEMP/core" "v$core"
+            (cd "$RUNNER_TEMP/core" && mvn -B -DskipTests install)
+            ;;
+          esac
+          echo "UNBBAYES_CORE=$core" >> "$GITHUB_ENV"
 
       # Unit tests (surefire) and the end-to-end tests that start the jar (failsafe).
       - name: Test the MCP server
-        run: |
-          set -o pipefail   # so a failing mvn is not hidden by the tail below
-          # tail -n 1: after a retried download the wrapper has passed on the failed attempt's output too
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
-          mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
+        run: mvn -B -f mcp/pom.xml -Dunbbayes.version="$UNBBAYES_CORE" verify
 
       - name: Upload test reports
         if: failure()

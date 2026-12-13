@@ -41,7 +41,7 @@ and, in the per-system zips, `runtime/`, the Java the server runs on. Check that
 ```
 
 On macOS, if the system refuses to run it because it was downloaded from the internet, run
-`xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
+`chmod -R u+w ~/Applications/unbbayes-mcp && xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
 
 **Or build it from the source.** You need Java 17 or later (21 recommended) and Maven, and a clone
 of the repository:
