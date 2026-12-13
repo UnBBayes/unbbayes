@@ -632,10 +632,39 @@ public final class TableActions {
 		SuggestCpt() {
 			super("suggest_cpt",
 					"Checks a table you want to suggest to the user and returns it, without changing the "
-							+ "network. Same arguments as set_cpt (the whole table). Use it to offer numbers "
+							+ "network. Give 'node' and the whole table as either 'probabilities' or 'rows' "
+							+ "(each with 'given' and 'probabilities'), as in set_cpt, and optionally 'normalize'. "
+							+ "It takes nothing else: 'source', 'reference', 'range' and 'partial' belong to "
+							+ "set_cpt only, because a suggestion is not written. Use it to offer numbers "
 							+ "before asking the user to accept or change them; then write the agreed numbers "
 							+ "with set_cpt.",
 					cptSchema(false), true);
+		}
+
+		/**
+		 * The set_cpt-only arguments, which models pass to suggest_cpt because the two tools
+		 * look alike (#1457). They are refused, never ignored: a provenance the user never sees
+		 * would be misleading.
+		 */
+		static final List<String> SET_CPT_ONLY = Arrays.asList("source", "reference", "range",
+				"partial");
+
+		/**
+		 * Explains a set_cpt-only argument and points to set_cpt (#1457), so a model recovers on
+		 * its next call; any other unknown name gets the usual error.
+		 */
+		@Override
+		protected void checkArgumentNames(Args args) throws ActionException {
+			for (String key : SET_CPT_ONLY) {
+				if (args.json().has(key)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"suggest_cpt has no argument '" + key + "': a suggestion is not written, so it has no "
+									+ ("partial".equals(key) ? "partial form" : "provenance"),
+							"Call suggest_cpt again without '" + key + "'; give '" + key
+									+ "' to set_cpt when you write the numbers the user agreed to.");
+				}
+			}
+			super.checkArgumentNames(args);
 		}
 
 		@Override

@@ -385,4 +385,48 @@ public class TableActionsTest extends ActionTestSupport {
 		assertTrue(actions.get("set_cpt").getInputSchema().getJSONObject("properties").has("partial"));
 		assertTrue(actions.get("suggest_cpt").isReadOnly());
 	}
+
+	/**
+	 * suggest_cpt's description names only arguments its schema takes (#1457): it used to say
+	 * "same arguments as set_cpt", so models passed set_cpt's 'source' and the call failed.
+	 * Every set_cpt argument suggest_cpt refuses must be named in the description as set_cpt-only.
+	 */
+	@Test
+	public void suggestDescriptionNamesOnlyItsOwnArguments() {
+		String description = actions.get("suggest_cpt").getDescription();
+		assertFalse(description, description.contains("Same arguments as set_cpt"));
+		JSONObject own = actions.get("suggest_cpt").getInputSchema().getJSONObject("properties");
+		JSONObject setCpt = actions.get("set_cpt").getInputSchema().getJSONObject("properties");
+		for (String key : own.keySet()) {
+			assertTrue("description names '" + key + "'", description.contains("'" + key + "'"));
+		}
+		for (String key : setCpt.keySet()) {
+			if (!own.has(key)) {
+				assertTrue("description says '" + key + "' is set_cpt's", description.contains("'" + key + "'")
+						&& description.contains("set_cpt only"));
+			}
+		}
+	}
+
+	/**
+	 * A set_cpt-only argument gets an error that says why and points to set_cpt (#1457); an
+	 * argument neither tool knows still gets the usual "has no argument" error.
+	 */
+	@Test
+	public void suggestExplainsSetCptOnlyArguments() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		for (String key : new String[] { "source", "reference", "range", "partial" }) {
+			ActionResult result = actions.run(session, "suggest_cpt",
+					json("{'node': 'Rain', 'probabilities': [0.3, 0.7], '" + key + "': 'llm'}"));
+			assertFalse(key, result.isOk());
+			String text = result.toJSON().toString();
+			assertTrue(text, text.contains(ActionException.INVALID_ARGUMENTS));
+			assertTrue(text, text.contains("give '" + key + "' to set_cpt"));
+		}
+		ActionResult other = actions.run(session, "suggest_cpt", json("{'node': 'Rain', 'probabilities': [0.3, 0.7], 'colour': 1}"));
+		assertFalse(other.isOk());
+		assertTrue(other.toJSON().toString(), other.toJSON().toString().contains("has no argument 'colour'"));
+		assertFalse(other.toJSON().toString().contains("set_cpt"));
+	}
 }
