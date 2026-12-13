@@ -32,7 +32,9 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
+import unbbayes.assistant.ChatClient;
 import unbbayes.assistant.Provider;
 import unbbayes.assistant.SessionWorkspace;
 import unbbayes.assistant.Workspace;
@@ -79,10 +81,6 @@ public class AssistantPanelTest {
 
 					public Workspace getWorkspace() {
 						return workspace;
-					}
-
-					public boolean isEditable() {
-						return true;
 					}
 				};
 			}
@@ -443,10 +441,6 @@ public class AssistantPanelTest {
 				public Workspace getWorkspace() {
 					return firstWorkspace;
 				}
-
-				public boolean isEditable() {
-					return firstWorkspace.isEditable();
-				}
 			};
 			selected = first;
 		}
@@ -476,10 +470,6 @@ public class AssistantPanelTest {
 
 				public Workspace getWorkspace() {
 					return workspace;
-				}
-
-				public boolean isEditable() {
-					return true;
 				}
 			};
 			return selected;
@@ -1095,5 +1085,64 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("Stopped."));
 		assertFalse(html, html.contains("explain everything"));
 		assertFalse(html, html.contains("class='draft'"));
+	}
+	/** A panel in {@code locale}, for the card texts (#1570). */
+	private AssistantPanel panel(Locale locale) throws Exception {
+		final AssistantPanel[] ret = new AssistantPanel[1];
+		final File settings = folder.newFolder();
+		SwingUtilities.invokeAndWait(() -> ret[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+		return ret[0];
+	}
+
+	/** The card text of {@code tool} called with {@code args} (single quotes for double). */
+	private static String card(AssistantPanel panel, String tool, String args) {
+		return panel.describe(new ChatClient.ToolCall("1", tool, new JSONObject(args.replace('\'', '"'))), null);
+	}
+
+	/**
+	 * Every edit tool the model is offered has a card in plain words of its own, in English and
+	 * Portuguese: not the fallback and not the raw arguments. Since #862 a new action reaches the
+	 * model without a change here, so this fails until it gets its text (#1570).
+	 */
+	@Test
+	public void everyOfferedEditToolHasACardInPlainWords() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			AssistantPanel panel = panel(locale);
+			for (String tool : Assistant.EDIT_TOOLS) {
+				String text = card(panel, tool, "{'name': 'L', 'node': 'L', 'from': 'S', 'to': 'L'}");
+				// the fallback names the tool, and raw arguments have braces: neither may show
+				assertFalse(locale + " " + tool + ": " + text, text.contains("{") || text.contains(tool));
+			}
+		}
+	}
+
+	/** The new tools' cards say what changed, with the arguments that matter (#1570). */
+	@Test
+	public void theNewToolsCardsSayWhatChanged() throws Exception {
+		AssistantPanel panel = panel(Locale.ENGLISH);
+		assertEquals("Coloured node L #FF0000", card(panel, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
+		assertEquals("Gave node L its default colour", card(panel, "set_node_color", "{'name': 'L'}"));
+		assertEquals("Renamed the network to Chest clinic", card(panel, "rename_network", "{'name': 'Chest clinic'}"));
+		assertEquals("Made E an explanation node", card(panel, "set_explanation", "{'name': 'E', 'explanation': true}"));
+		assertEquals("Made E a plain node", card(panel, "set_explanation", "{'name': 'E', 'explanation': false}"));
+		assertEquals("Arranged the nodes in folders",
+				card(panel, "set_hierarchy", "{'hierarchy': [{'folder': 'Causes', 'items': ['S', 'A']}]}"));
+		assertEquals("Removed the node folders", card(panel, "set_hierarchy", "{'hierarchy': []}"));
+		assertEquals("Filled in the table of L from counts", card(panel, "set_cpt_from_counts", "{'node': 'L', 'counts': []}"));
+		AssistantPanel pt = panel(new Locale("pt", "BR"));
+		assertEquals("Cor do nó L mudada para #FF0000", card(pt, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
+		assertEquals("Tabela de L preenchida a partir de contagens", card(pt, "set_cpt_from_counts", "{'node': 'L'}"));
+	}
+
+	/**
+	 * A tool with no text of its own, such as an action added later, still reads in plain words:
+	 * its name and node, never the raw arguments (#1570).
+	 */
+	@Test
+	public void aToolWithNoTextOfItsOwnNeverShowsItsRawArguments() throws Exception {
+		AssistantPanel panel = panel(Locale.ENGLISH);
+		assertEquals("Ran future_tool on L", card(panel, "future_tool", "{'node': 'L', 'x': 1}"));
+		assertEquals("Ran future_tool", card(panel, "future_tool", "{'x': 1}"));
+		assertEquals("future_tool executado em L", card(panel(new Locale("pt", "BR")), "future_tool", "{'name': 'L'}"));
 	}
 }

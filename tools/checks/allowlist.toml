@@ -57,5 +57,4 @@ files = [
 [release_kit]
 # REVIEW files written before the release-kit rule (Rommel, 2026-12-12).
 files = [
-  "mcp/REVIEW-1.0.0.md",   # MCP 1.0.0 review package (#1432), written before the rule
 ]

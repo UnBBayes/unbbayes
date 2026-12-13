@@ -16,12 +16,10 @@ reference page.
 
 ## 1. Get it
 
-**Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the
+**Download (no Maven).** Release `mcp-v1.0.0` and later have these zips on the
 [releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
 
-> **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
-> attached to a release yet (the first is planned with `mcp-v1.0.0`). Until then, build from the
-> source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
+> **Status (2026-12-12):** `mcp-v1.0.0` is published with these files, checked against `SHA256SUMS`.
 
 | File | For | Needs Java? |
 |---|---|---|
@@ -280,7 +278,8 @@ which on research and which on a guess:
 - `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
   and `check_network` count the rows per source for each node.
 - `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
-  back. The `.net` file itself is unchanged.
+  back. The `.net` file itself is unchanged. The side file also remembers which tables you have not set
+  yet, so a saved network that still has default tables does not come back as "every table is set".
 
 Try: "Build a network for click-through rate by device. Here are the counts by device and click:
 mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me
@@ -291,7 +290,7 @@ The [action layer page](action-layer.md) has the details.
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
-`network` argument (the id that `new_network`, `create_network` and `open_network` return; without
+`network` argument (the id that `new_network`, `create_network`, `open_network` and `bayes_update` return; without
 it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
@@ -348,7 +347,7 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`, built by
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 

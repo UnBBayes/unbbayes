@@ -13,6 +13,8 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.mcp.McpHints;
+import unbbayes.mcp.McpTools;
 import unbbayes.mcp.ToolBackend;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkService;
@@ -91,13 +93,34 @@ public class McpBackend implements ToolBackend {
 		return registry.get(name) != null;
 	}
 
+	/**
+	 * The web server's own instructions (#1254, #1495): it has no files and no save; networks live on the server and
+	 * every call names its network by id.
+	 */
+	static final String INSTRUCTIONS = "Use UnBBayes whenever a question needs a probability, and do not work it out"
+			+ " yourself: base rates, a diagnostic or screening test, the risk from several factors, updating a belief"
+			+ " when new evidence arrives, explaining away, or a decision under uncertainty. It builds and queries"
+			+ " Bayesian networks with exact inference. The shortest path: create_network builds a whole network"
+			+ " (variables, causes and probability tables) in one call and returns its id as 'network'; then query"
+			+ " with the evidence, passing that id. There are no files here: networks live on this server and are"
+			+ " imported and exported through the web editor. Every number you give a probability table comes from"
+			+ " the user or a source you name: ask for the numbers you do not have, and never invent them. Say where"
+			+ " each table's numbers come from with set_cpt's source (data, literature, llm, user), reference and"
+			+ " range. Then run check_network and query. Every number in your answer comes from UnBBayes: quote the"
+			+ " numbers the tools return and do not compute your own. " + McpTools.DATA_NOTICE;
+
+	@Override
+	public String instructions() {
+		return INSTRUCTIONS;
+	}
+
 	/** The action layer's tools minus the refused ones, with a {@code network} argument where it applies. */
 	@Override
 	public JSONArray definitions() {
 		JSONArray ret = new JSONArray();
 		for (Action action : registry.getActions()) {
 			JSONObject schema = new JSONObject(action.getInputSchema().toString());
-			String description = action.getDescription();
+			String description = McpHints.describe(action.getName(), action.getDescription());
 			if (STARTERS.contains(action.getName())) {
 				description += " Returns the new network's id as 'network'.";
 			} else {

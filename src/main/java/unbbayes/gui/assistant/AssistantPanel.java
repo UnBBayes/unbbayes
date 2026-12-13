@@ -101,8 +101,6 @@ public class AssistantPanel extends JPanel {
 		/** Where the tools run. */
 		Workspace getWorkspace();
 
-		/** True if applied changes are allowed now (edit mode). */
-		boolean isEditable();
 	}
 
 	/** Supplies the current target, or null if no supported network is selected. */
@@ -973,7 +971,7 @@ public class AssistantPanel extends JPanel {
 		if (busy || assistant == null || assistant.getPending() == null) {
 			return;
 		}
-		if (apply && !target.isEditable()) {
+		if (apply && !target.getWorkspace().isEditable()) {
 			status.setText(text("compiledMode"));
 			return;
 		}
@@ -1242,7 +1240,7 @@ public class AssistantPanel extends JPanel {
 				list.append("&bull; ").append(escape(describe(call, null))).append("<br>");
 			}
 			proposalList.setText(list.append("</html>").toString());
-			applyButton.setToolTipText(target.isEditable() ? null : text("compiledMode"));
+			applyButton.setToolTipText(target.getWorkspace().isEditable() ? null : text("compiledMode"));
 			proposalPanel.setVisible(true);
 			input.setEnabled(false);
 			sendButton.setEnabled(false);
@@ -1474,9 +1472,37 @@ public class AssistantPanel extends JPanel {
 			return text("did.set_cpt_noisy_or", node);
 		case "move_node":
 			return text("did.move_node", name);
-		default:
-			return call.getName() + " " + args;
+		// the edit tools the model has had since #862 (issue #1570)
+		case "rename_network":
+			return text("did.rename_network", args.optString("name", name));
+		case "set_explanation":
+			return text(args.optBoolean("explanation", true) ? "did.set_explanation" : "did.unset_explanation", name);
+		case "set_hierarchy": {
+			// an empty list removes every folder; anything else replaces them
+			JSONArray items = args.optJSONArray("hierarchy");
+			return text(items == null || items.length() == 0 ? "did.clear_hierarchy" : "did.set_hierarchy");
 		}
+		case "set_node_color": {
+			// no colour puts the node back to the theme's default
+			String color = args.optString("color", "");
+			return color.isEmpty() ? text("did.default_node_color", name) : text("did.set_node_color", name, color);
+		}
+		case "set_cpt_from_counts":
+			return text("did.set_cpt_from_counts", node);
+		default:
+			return fallback(call.getName(), node);
+		}
+	}
+
+	/**
+	 * Plain words for an edit tool with no text of its own, such as an action added to the
+	 * registry later (#862 offers every one): "Ran tool on node", never the raw arguments
+	 * (#1570).
+	 * @param tool the tool's name
+	 * @param node the node or name it was given, or "" if none
+	 */
+	String fallback(String tool, String node) {
+		return node.isEmpty() ? text("did.other", tool) : text("did.other_on", tool, node);
 	}
 
 	private static String join(JSONArray values) {

@@ -41,8 +41,11 @@ intervalo, senão o UnBBayes recusa a tabela.
 exemplo, `asia.net.provenance.json`). O arquivo `.net` não muda, então outros programas e versões
 antigas do UnBBayes o leem como antes. `open_network` lê o arquivo de procedência quando ele existe
 e avisa (com o código `provenance`) as partes que não batem mais com a rede. Salvar uma rede sem
-nenhuma procedência apaga o arquivo de procedência antigo, que descreveria números velhos. O
-editor gráfico ainda não lê nem grava esse arquivo.
+nenhuma procedência, e sem tabelas ainda no valor padrão, apaga o arquivo de procedência antigo, que
+descreveria números velhos. O arquivo de procedência também lista as tabelas que ninguém definiu ainda
+(`defaultTables`), porque o formato `.net` não consegue: ao abrir, esses nós continuam sendo apontados como
+padrão, enquanto os números forem os uniformes do momento em que a rede foi salva (#1522). O editor gráfico
+ainda não lê nem grava esse arquivo.
 
 O arquivo de procedência guarda também os números de cada tabela. Se outro programa (o editor, o
 Hugin, um editor de texto) mudou uma linha depois de salvar, `open_network` tira a fonte dessa
