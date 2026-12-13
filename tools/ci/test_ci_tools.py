@@ -44,6 +44,36 @@ class ShardTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             shard.shard_modules('nope', shard.all_modules())
 
+    def test_the_protege_editor_is_split_by_test_class(self):
+        self.assertEqual('ProtegeGuiQueryPathTest', shard.test_filter('protege-query'))
+        self.assertEqual('!ProtegeGuiQueryPathTest', shard.test_filter('protege'))
+        self.assertEqual('', shard.test_filter('rest'))
+        module = 'unbbayes.gui.mebn.ontology.protege'
+        self.assertEqual([module], shard.shard_modules('protege-query', shard.all_modules()))
+        self.assertNotIn(module, shard.shard_modules('rest', shard.all_modules()))
+
+    def test_a_split_shard_naming_a_missing_test_class_is_refused(self):
+        saved = shard.SPLIT
+        try:
+            shard.SPLIT = {'unbbayes.gui.mebn.ontology.protege': {'protege-query': ['RenamedAwayTest'], 'protege': None}}
+            with self.assertRaises(SystemExit):
+                shard.check(shard.all_modules())
+        finally:
+            shard.SPLIT = saved
+
+    def test_a_split_needs_exactly_one_catch_all_shard(self):
+        saved = shard.SPLIT
+        try:
+            shard.SPLIT = {'unbbayes.gui.mebn.ontology.protege': {'protege-query': None, 'protege': None}}
+            with self.assertRaises(SystemExit):
+                shard.check(shard.all_modules())
+        finally:
+            shard.SPLIT = saved
+
+    def test_the_build_matrix_lists_every_shard(self):
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertIn('shard: [%s]' % ', '.join(shard.SHARDS), yml)
+
 
 class CountsTest(unittest.TestCase):
     def report(self, root, module, name, tests, failures=0, errors=0, skipped=0):
@@ -70,6 +100,21 @@ class CountsTest(unittest.TestCase):
             merged = counts.merge([a, b])
             self.assertEqual({'m1': [3, 0, 0, 1], 'm2': [5, 0, 0, 0]}, merged)
             self.assertTrue(counts.tsv(merged, total_row=True).endswith('TOTAL (2 modules)\t8\t0\t0\t1'))
+            with self.assertRaises(SystemExit):
+                counts.merge([a, c])
+
+
+    def test_a_module_split_across_shards_is_counted_as_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.report(d, 'm1', 'A', 19)
+            got = counts.count(d, 'protege')
+            self.assertEqual([[19, 0, 0, 0]], list(got.values()))
+            self.assertTrue(next(iter(got)).endswith('/m1#protege'))
+            a, b, c = (Path(d) / n for n in ('a.tsv', 'b.tsv', 'c.tsv'))
+            a.write_text('module\ttests\tfailures\terrors\tskipped\nm1#protege\t19\t0\t0\t0\nm2\t5\t0\t0\t0\n')
+            b.write_text('module\ttests\tfailures\terrors\tskipped\nm1#protege-query\t2\t0\t0\t0\n')
+            c.write_text('module\ttests\tfailures\terrors\tskipped\nm1\t21\t0\t0\t0\n')
+            self.assertTrue(counts.tsv(counts.merge([a, b]), total_row=True).endswith('TOTAL (2 modules)\t26\t0\t0\t0'))
             with self.assertRaises(SystemExit):
                 counts.merge([a, c])
 
