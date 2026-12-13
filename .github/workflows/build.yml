@@ -331,6 +331,18 @@ jobs:
           persist-credentials: false
           clean: true
 
+      # The hosted images carry Maven; this runner does not. Pinned, from Maven Central, checked against the
+      # SHA-512 published there (the same value is on archive.apache.org).
+      - name: Install Maven 3.9.9
+        run: |
+          set -e
+          d="$RUNNER_TEMP/maven"
+          mkdir -p "$d"
+          curl -fsSL -o "$d/maven.tar.gz" https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz
+          echo "a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b  $d/maven.tar.gz" | shasum -a 512 -c -
+          tar xzf "$d/maven.tar.gz" -C "$d"
+          echo "$d/apache-maven-3.9.9/bin" >> "$GITHUB_PATH"
+
       - uses: ./.github/actions/maven-setup
         with:
           java-version: '21'

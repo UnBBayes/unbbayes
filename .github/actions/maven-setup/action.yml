@@ -22,8 +22,10 @@ inputs:
   cache-platform:
     description: >-
       The `<os>-<arch>` part of the cache key. Default: the runner's own. The Mac pilot (#1533) passes
-      Linux-X64 to restore the same Maven repository the hosted jobs use (plain jars, not platform specific);
-      it never saves (the Mac jobs have no maven-cache-save step), so the shared cache stays written by main only.
+      Linux-X64 to ask for the same Maven repository the hosted jobs use, and it never saves (it has no
+      maven-cache-save step), so main alone writes the cache. Known limit: actions/cache puts the paths,
+      relative to the workspace, into the cache version, and the Mac's workspace is a different distance
+      from ~/.m2 than a hosted one, so the entry is not found there; the Mac downloads through the CI mirror.
     default: ''
 
 runs:
