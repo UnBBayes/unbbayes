@@ -63,6 +63,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     regenerate it with `mvn test -Dtest=OpenApiV1DocumentTest -Dunbbayes.openapi.update=true` and commit
     it. The Web workflow's `openapi` job runs `oasdiff` on a PR and fails a breaking change. `/api/info`
     lists the versions served (`api.versions`) and only the actions this server runs.
+    v1 errors (ADR #1315 §3, #1464) add two optional fields to `{code, message, hint}`: `action`, the
+    action that failed, and `details`, specific to the code. A 429 or 503 sends `Retry-After` and the
+    same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
+    `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
     instance sets it until Web 1.2.0 brings login.
 

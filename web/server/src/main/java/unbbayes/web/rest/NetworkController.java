@@ -298,7 +298,13 @@ public class NetworkController {
 			}
 			result = await(call(() -> networks.readAt(id, version, action, args)));
 		}
-		return view(id, result);
+		try {
+			return view(id, result);
+		} catch (ApiException e) {
+			// the action ran and failed: name it in the error (#1464); a busy queue or an unknown network is
+			// not the action's failure
+			throw ErrorCodes.isAboutTheNetwork(e.getError().code()) ? e : e.action(action);
+		}
 	}
 
 	/** The answer for an op result, or the error it carries. */
