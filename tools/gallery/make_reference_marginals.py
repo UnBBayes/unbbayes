@@ -1,0 +1,104 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pgmpy==1.1.2"]
+# ///
+# Copyright (C) 2026 UnBBayes contributors. Licensed under the GNU LGPL v3 (see LICENSE.txt).
+"""Write the reference marginals that the gallery import tests check UnBBayes against (issue #1317).
+
+Usage, from the repository root (uv reads the pinned dependency above):
+
+    uv run tools/gallery/make_reference_marginals.py
+
+**Why pgmpy, and why BIF.** The issue asks for "bnlearn's published marginals", but the bnlearn
+repository publishes none: its pages give sizes, citations and downloads only (checked on
+2026-12-13). The next best reference is an independent implementation, run on bnlearn's *other*
+format of the same network. pgmpy reads the BIF file and runs exact variable elimination.
+UnBBayes reads the Hugin ``.net`` file and runs a junction tree. When the two agree, both the
+parsing and the inference check out. This needs no R, which isn't installed on the Mac.
+
+The BIF downloads are pinned by SHA-256, like the ``.net`` ones in catalogue.py. The output
+records pgmpy's version, the source URL and its hash. The fixtures are small JSON files, so the
+tests themselves need neither pgmpy nor the network for this part.
+"""
+
+import gzip
+import hashlib
+import json
+import os
+import tempfile
+import urllib.request
+
+import pgmpy
+from pgmpy.inference import VariableElimination
+from pgmpy.readwrite import BIFReader
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURES = os.path.join(HERE, "tests", "fixtures")
+BASE = "https://www.bnlearn.com/bnrepository/"
+
+#: The BIF files used as the reference, pinned (checked on 2026-12-13).
+BIF = {
+    "asia": "7d5e7b8549834824c1b05f367eb7860fa3fca3adaf3649f0c7be6035af197197",
+    "alarm": "f5860caa7137b5817e0c4f169cce0f1451ce6c246b96f5ce4fb4a8167993be29",
+    "child": "2bc3236dcbdbf9c9f1bbdeb060aa93c0bdee389d23a549b7248b9d89ed8a980c",
+}
+
+#: Queries with evidence, besides the marginals with none, so explaining away is covered too.
+EVIDENCE = {
+    "asia": [{"xray": "yes"}, {"xray": "yes", "smoke": "no"}],
+    "alarm": [{"HRBP": "HIGH", "BP": "LOW"}],
+    "child": [{"LowerBodyO2": "<5", "CO2Report": ">=7.5"}],
+}
+
+
+def download(model_id, expected):
+    """Downloads a BIF file into a fresh folder, checks its hash, returns the unpacked text."""
+    url = "%s%s/%s.bif.gz" % (BASE, model_id, model_id)
+    with urllib.request.urlopen(url, timeout=60) as r:
+        data = r.read(8 * 1024 * 1024)
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != expected:
+        raise SystemExit("%s changed: %s, pinned %s" % (url, actual, expected))
+    return url, actual, gzip.decompress(data).decode("utf-8")
+
+
+def marginals(model, evidence):
+    """Every non-evidence node's distribution, as {node: {state: probability}}."""
+    infer = VariableElimination(model)
+    out = {}
+    for node in sorted(model.nodes()):
+        if node in evidence:
+            continue
+        factor = infer.query([node], evidence=evidence or None, show_progress=False)
+        states = factor.state_names[node]
+        out[node] = {s: float(p) for s, p in zip(states, factor.values)}
+    return out
+
+
+def main():
+    os.makedirs(FIXTURES, exist_ok=True)
+    for model_id, expected in BIF.items():
+        url, sha, text = download(model_id, expected)
+        with tempfile.TemporaryDirectory(prefix="gallery-bif-") as fresh:
+            path = os.path.join(fresh, model_id + ".bif")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            model = BIFReader(path).get_model()
+        queries = [{"evidence": {}, "marginals": marginals(model, {})}]
+        for ev in EVIDENCE.get(model_id, []):
+            queries.append({"evidence": ev, "marginals": marginals(model, ev)})
+        doc = {
+            "model": model_id,
+            "reference": "pgmpy %s, exact variable elimination on the bnlearn BIF file" % pgmpy.__version__,
+            "source": {"url": url, "sha256": sha},
+            "queries": queries,
+        }
+        out = os.path.join(FIXTURES, model_id + ".marginals.json")
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(doc, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print("wrote", os.path.relpath(out))
+
+
+if __name__ == "__main__":
+    main()

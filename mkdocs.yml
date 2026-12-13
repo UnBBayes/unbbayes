@@ -245,6 +245,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md
       - Strategy: design/strategy.md

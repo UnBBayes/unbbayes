@@ -1,0 +1,55 @@
+# Gallery importer (issue #1317)
+
+This tool converts bnlearn networks into gallery files with provenance. The models are listed and their licences discussed in [docs/gallery/list.md](../../docs/gallery/list.md) (#1316).
+
+| File | What it is |
+|---|---|
+| `catalogue.py` | the importable bnlearn models: download URL, pinned SHA-256, citation, DOI, size, licence evidence |
+| `import_bnlearn.py` | the importer: download, check, convert through the UnBBayes MCP server, write `gallery.yaml` |
+| `make_reference_marginals.py` | writes the reference marginals the tests check against (pgmpy on bnlearn's BIF copies; run with `uv run`) |
+| `tests/` | unit tests (no network, no Java) and end-to-end tests (opt-in) |
+
+## Use
+
+The importer is standard-library Python 3.8+ and needs Java 21. It talks to the UnBBayes MCP server jar, which it finds in `$UNBBAYES_MCP_JAR` or `mcp/target/unbbayes-mcp.jar`.
+
+```bash
+python3 -I tools/gallery/import_bnlearn.py asia alarm child   # or --all
+```
+
+For each model it writes into `tools/gallery/out/` (not committed):
+
+- `<id>.net`;
+- `<id>.net.provenance.json`, where every table has `source: literature` and the model's DOI or citation;
+- `gallery.yaml`, which records:
+  - the title and the file's hash;
+  - the source URL and the download hash;
+  - the date retrieved;
+  - the citation;
+  - the licence evidence;
+  - `ship: false`.
+
+Nothing from bnlearn is shipped until the licence of its files is settled. That's open question 1 in the list.
+
+The importer refuses:
+
+- any URL that isn't https on www.bnlearn.com;
+- downloads over 4 MB, or over 64 MB once unpacked;
+- any file whose hash differs from the one pinned in the catalogue.
+
+Files are parsed by the core. Nothing in them is executed.
+
+## Tests
+
+```bash
+python3 -I -m unittest discover -s tools/gallery/tests                          # unit tests
+UNBBAYES_GALLERY_E2E=1 python3 -I -m unittest discover -s tools/gallery/tests   # plus end-to-end
+```
+
+The end-to-end tests download Asia, ALARM and CHILD and check three things:
+
+- **Provenance:** every table has its provenance.
+- **Round trip:** import → save `.net` → reopen gives the same structure, tables and provenance, and the tables equal those of the bnlearn file opened directly.
+- **Beliefs:** the marginals, with and without evidence, match the pgmpy reference within 1e-5.
+
+bnlearn's pages publish no marginals, so the reference is pgmpy running exact inference on the BIF copy of each network. That makes it an independent parser and an independent algorithm. `make_reference_marginals.py` explains this further.
