@@ -5,7 +5,22 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## 1.0.0 (unreleased: the release candidate is being reviewed)
+## Unreleased (1.1.0)
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
+| 1494 | New tool `bayes_update`: the "base rate, test, result" question in one call. Give the prior and each test's sensitivity, false-positive rate and result; it returns the posterior after each result, computed by UnBBayes exact inference on a small network it builds, and leaves that network open. Missing numbers are an error, never a default. 36 tools. |
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 1541 | The `.mcpb` and the zips keep an (otherwise empty) `lib/plugins` folder, with a note in it, so the core no longer prints "plug-in folder not found" on start. The package smoke test fails if it does. |
+
+## 1.0.0 (2026-12-12)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,
 ChatGPT, IDEs, agents) can open, build, query and save Bayesian networks with UnBBayes, and quote the

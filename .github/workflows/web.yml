@@ -1,5 +1,5 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# Runs only when web/, the core it is built against, or this file changes.
+# On a PR it runs unless the change cannot affect it (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -8,27 +8,35 @@ name: Web
 # workflow_dispatch lets a reviewer start it by hand on any branch.
 on:
   workflow_dispatch:
+  # Pushes to main and release/* use the same list as a PR (a merge that changes only docs needs no run;
+  # "release/**-commit" branches are PR branches, so they are left out); tags are never filtered (#1566).
   push:
-    branches: [main]
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
+  # Tests pin this list: tools/ci/test_workflow_paths.py.
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -40,6 +48,8 @@ concurrency:
 
 jobs:
   server:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -109,6 +119,8 @@ jobs:
 
   e2e:
     # The editor in a real browser against the service's jar (#959).
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -171,6 +183,8 @@ jobs:
   # The image as Cloud Run runs it (#1266): the postgres profile configured only by environment
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -190,8 +204,41 @@ jobs:
         with:
           persist-credentials: false
 
+      # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
+      # module and web/server dependencies), so the build does not download them from Central again (#1606).
+      # Restore only, with the e2e job's key: this job saves nothing (a save here could take the exact key
+      # before e2e's, with less in it), so it does not use the maven-setup action, which every job must pair
+      # with a maven-cache-save (CiCacheWiringTest). web-release.yml does not do this and resolves from Central.
+      - name: Restore the e2e job's Maven repository cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-e2e-${{ runner.os }}-${{ runner.arch }}-
+
+      # A cache saved while Central was throttling can hold failure markers (see the maven-setup action)
+      - name: Drop Maven failure markers from the restored cache
+        run: |
+          if [ -d "$HOME/.m2/repository" ]; then
+            find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -delete
+          fi
+
+      - name: Put the cached Maven repository in the build context
+        run: |
+          mkdir -p web/m2-seed
+          if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
+
       - name: Build the image
-        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+
+      # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
+      # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
+      - name: What the build added to the Maven repository
+        run: grep -E 'Maven repository seeded|Maven files added' image-build.log
 
       - name: Run it with environment-variable configuration and smoke-test it
         run: |

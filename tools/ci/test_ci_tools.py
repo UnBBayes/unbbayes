@@ -1,5 +1,7 @@
 """Tests of modules-shard.py and surefire-counts.py (#1508). Run: python3 tools/ci/test_ci_tools.py"""
 import importlib.util
+import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +46,121 @@ class ShardTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             shard.shard_modules('nope', shard.all_modules())
 
+    def test_the_protege_editor_is_split_by_test_class(self):
+        self.assertEqual('ProtegeGuiQueryPathTest', shard.test_filter('protege-query'))
+        self.assertEqual('!ProtegeGuiQueryPathTest', shard.test_filter('protege'))
+        self.assertEqual('', shard.test_filter('rest'))
+        module = 'unbbayes.gui.mebn.ontology.protege'
+        self.assertEqual([module], shard.shard_modules('protege-query', shard.all_modules()))
+        self.assertNotIn(module, shard.shard_modules('rest', shard.all_modules()))
+
+    def test_a_split_shard_naming_a_missing_test_class_is_refused(self):
+        saved = shard.SPLIT
+        try:
+            shard.SPLIT = {'unbbayes.gui.mebn.ontology.protege': {'protege-query': ['RenamedAwayTest'], 'protege': None}}
+            with self.assertRaises(SystemExit):
+                shard.check(shard.all_modules())
+        finally:
+            shard.SPLIT = saved
+
+    def test_a_split_needs_exactly_one_catch_all_shard(self):
+        saved = shard.SPLIT
+        try:
+            shard.SPLIT = {'unbbayes.gui.mebn.ontology.protege': {'protege-query': None, 'protege': None}}
+            with self.assertRaises(SystemExit):
+                shard.check(shard.all_modules())
+        finally:
+            shard.SPLIT = saved
+
+    def test_the_two_sbn_modules_have_their_own_shards(self):
+        """#1575: MarkovEngine and unbbayes.prs.sbn/cli ran one after the other in one shard (the critical path)."""
+        modules = shard.all_modules()
+        self.assertEqual(['MarkovEngine'], shard.shard_modules('markov-sbn', modules))
+        self.assertEqual(['unbbayes.prs.sbn/cli'], shard.shard_modules('sbn-cli', modules))
+        self.assertNotIn('unbbayes.prs.sbn/cli', shard.shard_modules('rest', modules))
+        self.assertNotIn('MarkovEngine', shard.shard_modules('rest', modules))
+        self.assertEqual('', shard.test_filter('markov-sbn') + shard.test_filter('sbn-cli'))
+        # still a partition: every module in exactly one shard
+        self.assertEqual(len(modules), len(shard.check(modules)))
+
+    def test_the_build_matrix_comes_from_select_and_no_shard_is_listed_in_the_workflow(self):
+        # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        fallback = "'%s'" % json.dumps(shard.SHARDS)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards || %s) }}' % fallback, yml)
+        self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
+        self.assertIn('modules-shard.py --shards-json', yml)
+        self.assertIn('modules-shard.py --needed', yml)
+        self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
+        # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
+        # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
+        self.assertEqual(2, yml.count(fallback), 'the matrix and the Mac pilot carry the same fallback')
+        self.assertEqual(2, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
+
+    def test_the_shard_list_as_json_is_every_shard(self):
+        import json, subprocess, sys
+        out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)
+        self.assertEqual(shard.SHARDS, json.loads(out))
+
+
+class AffectedShardsTest(unittest.TestCase):
+    """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
+    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'a', 'b']
+
+    def needed(self, listed):
+        return shard.needed_shards(self.MODULES, listed)
+
+    def holder(self, module):
+        return [name for name in shard.SHARDS if module in shard.shard_modules(name, self.MODULES)]
+
+    def test_a_change_needs_exactly_the_shards_that_hold_the_module(self):
+        for module in self.MODULES:
+            self.assertEqual(self.holder(module), self.needed('["modules/%s"]' % module), module)
+
+    def test_a_protege_only_change_needs_the_two_protege_shards(self):
+        self.assertEqual(['protege', 'protege-query'], self.needed('["modules/unbbayes.gui.mebn.ontology.protege"]'))
+
+    def test_a_change_in_rest_only_needs_rest(self):
+        self.assertEqual(['rest'], self.needed('["modules/a"]'))
+
+    def test_every_shard_that_holds_an_affected_module_runs(self):
+        self.assertEqual(['optimizer', 'rest'], self.needed('["modules/OptimizerUtils","modules/b"]'))
+
+    def test_a_missing_empty_or_broken_list_runs_every_shard(self):
+        for listed in (None, '', '  ', '[]', 'not json', '{"a": 1}', '[1, 2]'):
+            self.assertEqual(shard.SHARDS, self.needed(listed), repr(listed))
+
+    def test_a_list_naming_no_known_module_runs_every_shard_with_every_module(self):
+        # fail safe (#1562 review): no empty matrix, and no shard left with `mvn -pl ''`
+        listed = '["modules/does-not-exist"]'
+        self.assertEqual(shard.SHARDS, self.needed(listed))
+        keep = set(shard.affected_modules(self.MODULES, listed))
+        self.assertEqual(set(self.MODULES), keep)
+        for name in shard.SHARDS:
+            self.assertEqual(shard.shard_modules(name, self.MODULES),
+                             [m for m in shard.shard_modules(name, self.MODULES) if m in keep], name)
+
+    def test_only_on_such_a_list_prints_the_shards_modules_not_nothing(self):
+        import subprocess, sys
+        out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), 'markov-sbn', '--only',
+                                       '["modules/does-not-exist"]'], text=True).strip()
+        self.assertEqual(','.join(shard.shard_modules('markov-sbn', shard.all_modules())), out)
+        self.assertNotEqual('', out)
+
+    def test_a_shard_tests_only_its_affected_modules(self):
+        keep = set(shard.affected_modules(self.MODULES, '["modules/MarkovEngine"]'))
+        self.assertEqual(['MarkovEngine'], [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
+
+    def test_no_list_means_all_of_the_shards_modules(self):
+        keep = set(shard.affected_modules(self.MODULES, ''))
+        self.assertEqual(shard.shard_modules('markov-sbn', self.MODULES),
+                         [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
+
+    def test_a_core_change_list_needs_every_shard(self):
+        import json
+        every = ['modules/' + m for m in shard.all_modules()]
+        self.assertEqual(shard.SHARDS, shard.needed_shards(shard.all_modules(), json.dumps(every)))
+
 
 class CountsTest(unittest.TestCase):
     def report(self, root, module, name, tests, failures=0, errors=0, skipped=0):
@@ -74,6 +191,31 @@ class CountsTest(unittest.TestCase):
                 counts.merge([a, c])
 
 
+    def test_compare_reports_any_difference_between_two_runs(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b, c = (Path(d) / n for n in ('a.tsv', 'b.tsv', 'c.tsv'))
+            head = 'module\ttests\tfailures\terrors\tskipped\n'
+            a.write_text(head + 'm1\t3\t0\t0\t1\nm2\t5\t0\t0\t0\n')
+            b.write_text(head + 'm2\t5\t0\t0\t0\nm1\t3\t0\t0\t1\n')
+            c.write_text(head + 'm1\t3\t0\t1\t1\n')
+            self.assertEqual([], counts.compare(a, b))
+            self.assertEqual(2, len(counts.compare(a, c)))
+
+    def test_a_module_split_across_shards_is_counted_as_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.report(d, 'm1', 'A', 19)
+            got = counts.count(d, 'protege')
+            self.assertEqual([[19, 0, 0, 0]], list(got.values()))
+            self.assertTrue(next(iter(got)).endswith('/m1#protege'))
+            a, b, c = (Path(d) / n for n in ('a.tsv', 'b.tsv', 'c.tsv'))
+            a.write_text('module\ttests\tfailures\terrors\tskipped\nm1#protege\t19\t0\t0\t0\nm2\t5\t0\t0\t0\n')
+            b.write_text('module\ttests\tfailures\terrors\tskipped\nm1#protege-query\t2\t0\t0\t0\n')
+            c.write_text('module\ttests\tfailures\terrors\tskipped\nm1\t21\t0\t0\t0\n')
+            self.assertTrue(counts.tsv(counts.merge([a, b]), total_row=True).endswith('TOTAL (2 modules)\t26\t0\t0\t0'))
+            with self.assertRaises(SystemExit):
+                counts.merge([a, c])
+
+
 class VerifyTest(unittest.TestCase):
     def shard_dirs(self, root, statuses):
         for name, status in statuses.items():
@@ -89,6 +231,18 @@ class VerifyTest(unittest.TestCase):
             (d / 'shard-status.txt').write_text('success\n')
             (d / 'surefire-counts.tsv').write_text(
                 'module\ttests\tfailures\terrors\tskipped\n' + rows.get(name, 'm-%s\t1\t0\t0\t0\n' % name))
+
+    def test_only_the_named_shards_are_expected(self):
+        # a run that started two shards has no report from the others, and that is not a problem
+        with tempfile.TemporaryDirectory() as root:
+            for name in ('protege', 'protege-query'):
+                d = Path(root) / ('surefire-counts-%s' % name)
+                d.mkdir()
+                (d / 'shard-status.txt').write_text('success\n')
+                (d / 'surefire-counts.tsv').write_text('module\ttests\tfailures\terrors\tskipped\nm-%s\t1\t0\t0\t0\n' % name)
+            self.assertEqual([], counts.verify(root, ['protege', 'protege-query']))
+            # ...but a named shard that did not report is still a problem
+            self.assertEqual(['shard rest did not report'], counts.verify(root, ['protege', 'rest']))
 
     def test_all_shards_reporting_success_pass(self):
         with tempfile.TemporaryDirectory() as d:
@@ -121,6 +275,76 @@ class VerifyTest(unittest.TestCase):
             self.assertIn('shard optimizer finished as cancelled', problems)
             self.assertIn('shard markov-sbn did not report', problems)
             self.assertIn('shard rest did not report', problems)
+
+
+class LatestAttemptTest(unittest.TestCase):
+    """#1604: a shard re-run alone leaves two attempts' artifacts; the summary reads the newest."""
+
+    def attempt(self, root, name, number, status, tests=1):
+        d = Path(root) / ('surefire-counts-%s-a%d' % (name, number))
+        d.mkdir()
+        (d / 'shard-status.txt').write_text(status + '\n')
+        (d / 'surefire-counts.tsv').write_text('module\ttests\tfailures\terrors\tskipped\nm-%s\t%d\t0\t0\t0\n' % (name, tests))
+
+    def passing_run(self, root):
+        for name in shard.SHARDS:
+            self.attempt(root, name, 1, 'success')
+
+    def test_a_failed_first_attempt_and_a_passing_second_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'failure')
+            self.attempt(d, 'rest', 2, 'success', tests=7)
+            self.assertEqual(2, counts.latest(d)['rest'])
+            self.assertEqual([], counts.verify(d, shard.SHARDS))
+            # the failed attempt's counts are not summed with the second's
+            merged = counts.merge(sorted(str(p) for p in Path(d).glob('*/surefire-counts.tsv')))
+            self.assertEqual([7, 0, 0, 0], merged['m-rest'])
+
+    def test_only_a_failed_attempt_still_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'failure')
+            counts.latest(d)
+            self.assertEqual(['shard rest finished as failure'], counts.verify(d, shard.SHARDS))
+
+    def test_a_second_attempt_that_fails_again_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'success')
+            self.attempt(d, 'rest', 2, 'failure')
+            counts.latest(d)
+            self.assertEqual(['shard rest finished as failure'], counts.verify(d, shard.SHARDS))
+
+    def test_a_shard_with_no_artifact_in_any_attempt_still_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            counts.latest(d)
+            self.assertEqual(['shard rest did not report'], counts.verify(d, shard.SHARDS))
+
+    def test_protege_and_protege_query_are_told_apart(self):
+        # the shard names share a prefix: the attempt is the suffix after the last -a<N>
+        with tempfile.TemporaryDirectory() as d:
+            self.attempt(d, 'protege', 1, 'success')
+            self.attempt(d, 'protege-query', 1, 'failure')
+            self.attempt(d, 'protege-query', 2, 'success')
+            self.assertEqual({'protege': 1, 'protege-query': 2}, counts.latest(d))
+            self.assertEqual([], counts.verify(d, ['protege', 'protege-query']))
+
+    def test_ten_attempts_sort_as_numbers(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.attempt(d, 'rest', 9, 'failure')
+            self.attempt(d, 'rest', 10, 'success')
+            self.assertEqual({'rest': 10}, counts.latest(d))
+            self.assertEqual([], counts.verify(d, ['rest']))
 
 
 if __name__ == '__main__':

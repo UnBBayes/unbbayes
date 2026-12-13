@@ -9,14 +9,29 @@ WORKDIR /src
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
 
+# The core and the MCP module come from tools/release/web/install-pinned.sh, the one place that decides
+# whether each is built from this checkout (main: -SNAPSHOTs) or from its release tag (a release branch
+# that pins released versions, versioning.md section 8), and that installs the core the MCP module pins.
+# It needs python3 (to read the poms) and git (to fetch a tag), which this image lacks or has: python3 is added.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+# A Maven repository to start from (#1606). Empty in git and for every build you run yourself or the release
+# (web-release.yml), which resolve from Maven Central as before. The CI job `image` (web.yml) puts the
+# repository of its restored Actions cache in web/m2-seed first, so the build asks Central only for what
+# is not cached. The core, the MCP module and the plug-ins are installed again below (and the jpf jar comes
+# from lib/repository), so everything of ours is dropped from the seed: org/unbbayes since the groupId
+# change (#1483), br/unb/cic for older caches.
+COPY web/m2-seed /seed
+RUN mkdir -p /m2 && cp -a /seed/. /m2/ && rm -rf /seed /m2/org/unbbayes /m2/br/unb/cic /m2/.keep && find /m2 -type f | wc -l > /seed.count \
+    && echo "Maven repository seeded with $(cat /seed.count) files; org/unbbayes files left in it: $(find /m2/org/unbbayes -type f 2>/dev/null | wc -l)"
 COPY pom.xml ./
 COPY lib lib
 COPY src src
-RUN mvn -B -q -DskipTests install
-
-# the server depends on the MCP module's artifact (#851); installed after the core, before web/
 COPY mcp mcp
-RUN mvn -B -q -DskipTests install -f mcp/pom.xml
+COPY web/server/pom.xml web/server/pom.xml
+# web/Dockerfile and web/pins.env (release branches only; the [v] keeps the COPY valid when it is absent)
+COPY web/Dockerfile web/pins.en[v] web/
+COPY tools/release/web tools/release/web
+RUN tools/release/web/install-pinned.sh
 
 # the home page's examples (#904) are bundled from examples/bn
 COPY examples/bn examples/bn
@@ -25,6 +40,8 @@ COPY web web
 RUN cd web/server \
     && mvn -B -q -DskipTests -Pclient package \
     && cp target/unbbayes-web-server-*.jar /unbbayes-web.jar
+# how many files the build added to the seeded repository (the installed core and MCP module are about 40)
+RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system --create-home unbbayes

@@ -20,10 +20,15 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
 `remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
 `query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
 `set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`,
-`rename_network`.
+`rename_network`, `bayes_update`.
 
+- **A question-shaped tool.** `bayes_update` (#1494) takes a base rate and, for each test result, its
+  sensitivity and false-positive rate, and answers "how likely is it now?" in one call. It builds a small
+  network (the hypothesis, each test a child of it) and queries it, so the number is the junction tree's,
+  and it leaves that network open with the findings entered. It returns the posterior after each result.
+  Every number is required: a missing one is an error, never a default.
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
-  #734) and `open_network` return the network's id as
+  #734), `open_network` and `bayes_update` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
   the tool works on the network used last.
 - **Results** are the action layer's wire form, in `structuredContent` and as text (`add_node`, `add_edge`,

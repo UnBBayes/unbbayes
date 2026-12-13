@@ -3,10 +3,10 @@
 # before. Phase 3b wires the answer into the jobs.
 name: CI job selection (dry run)
 
+# pull_request only (#1589): a push to a PR branch ran it a second time, and a branch without a PR needs no
+# job selection.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
 
 permissions:
   contents: read
@@ -17,10 +17,6 @@ concurrency:
 
 jobs:
   select:
-    # a same-repo PR is already covered by its push event
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
