@@ -183,8 +183,10 @@ the same file with four kinds of knowledge (issue [#737](https://github.com/UnBB
   have (`forbid`, or `forbidEither` for both directions) and an order of the variables, either total
   (`setOrder`) or in tiers (`addTier`): no arc may go from a later tier to an earlier one. Hill climbing
   applies all of them; K2 applies the arcs and takes its variable order from the tiers. Give them to
-  `TextModeLearningToolkit.setStructureConstraints`, or to `new HillClimbing(..., constraints)` and
-  `new K2(..., constraints)` directly. Other algorithms reject them.
+  `TextModeLearningToolkit.setStructureConstraints`, or to `new LocalSearchToolkit(false, ..., constraints)`
+  (hill climbing) and `new K2(..., constraints)` directly. The old `HillClimbing` class is deprecated since
+  1.15.0 and goes in 2.0.0 ([#889](https://github.com/UnBBayes/unbbayes/issues/889)): it learns the same
+  networks. Other algorithms reject them.
 - **A prior from a network's tables.** `ParameterFitter` learns the tables of a fixed structure. With
   `setPrior(network, weight)` each table column is a Dirichlet prior made of that network's numbers, worth
   `weight` cases: the fitted probability is `(count + weight × prior) / (cases + weight)`. With few cases the
@@ -373,7 +375,7 @@ int[][] parents = tabu.getParents();   // parents[i]: the parents of column i
 In `TextModeLearningToolkit` the same searches are the algorithm `Tabu`, and `HillClimbing` with options in
 the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
 `{ "Scoring", "HillClimbing", "BDEU:10", "restarts=10, perturb=3, seed=1" }`. Without options, `HillClimbing`
-runs as before. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
+gives the same networks as before, with each node's parents in the same order. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
 hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
 
 ## PC-stable without the toolkit

@@ -13,11 +13,13 @@ on:
     tags: ['**']
     paths:
       - 'pom.xml'
+      - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
   pull_request:
     paths:
       - 'pom.xml'
+      - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
   workflow_dispatch:
@@ -53,6 +55,16 @@ jobs:
       - name: Version reader
         run: tools/release/central/test-pom-version.sh
 
+      # the JPF bundle (#1657): every file Central needs, valid signatures, the same bytes as lib/repository
+      - name: JPF bundle with a throwaway key
+        run: tools/release/central/test-jpf-bundle.sh
+
+      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central
+      - name: Dependency check refuses an unpublished dependency
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/test-check-deps-on-central.sh
+
       - name: Build and sign a bundle with a throwaway key, upload nothing
         run: tools/release/central/dry-run.sh
 
@@ -62,6 +74,20 @@ jobs:
         with:
           name: central-bundle-dry-run
           path: target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # the MCP server (#1477): the same checks on mcp/pom.xml, built against the released core from
+      # Central; it edits mcp/pom.xml in place, which is fine on this checkout
+      - name: Build and sign the MCP bundle with a throwaway key, upload nothing
+        run: tools/release/central/dry-run-mcp.sh
+
+      - name: Keep the MCP bundle for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-mcp-dry-run
+          path: mcp/target/central-publishing/central-bundle.zip
           if-no-files-found: ignore
           retention-days: 7
 

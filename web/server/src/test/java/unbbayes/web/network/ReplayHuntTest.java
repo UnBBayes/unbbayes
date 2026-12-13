@@ -173,11 +173,10 @@ class ReplayHuntTest {
 	 * Expected: a node whose table was never set is still reported as a default table
 	 * ({@code defaultTables} lists it, {@code allTablesSet} is false, the web inspector shows its
 	 * "default table" note) after the network is reloaded from a snapshot, as it is live.
-	 * Actual (hunt 2026-12-09): the snapshot does not keep the marker, so after a reload
-	 * {@code defaultTables} is empty and {@code allTablesSet} is true.
+	 * Found by the hunt of 2026-12-09 and fixed in #1225: the snapshot did not keep the marker, so
+	 * after a reload {@code defaultTables} was empty and {@code allTablesSet} true.
 	 */
 	@Test
-	@org.junit.jupiter.api.Disabled("#1225")
 	void defaultTableMarkerSurvivesASnapshotReload() throws Exception {
 		service = new NetworkService(new InMemoryOpLog(), new InMemorySnapshotStore(), new CoreSetup(), 64, 1);
 		String id = service.create();

@@ -62,7 +62,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          pom=$(mvn -B -q -f web/server/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)
+          pom=$(tools/release/central/pom-version.sh web/server/pom.xml)
           if [ "$REF_TYPE" = tag ]; then
             tag="${REF_NAME#web-v}"
             if [ "$tag" != "$pom" ]; then

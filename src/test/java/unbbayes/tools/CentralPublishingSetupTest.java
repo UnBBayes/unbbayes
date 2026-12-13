@@ -194,6 +194,29 @@ public class CentralPublishingSetupTest {
 	}
 
 	/**
+	 * #1639: no workflow reads a version with Maven's help plugin, which has to download itself first and hung
+	 * for 8 minutes on a cold runner. The three that did besides the publish workflow (mcp-packages, mcp-tests,
+	 * web-release) read their poms with pom-version.sh. None of them gained a retry: the version read starts
+	 * no Maven and uploads nothing.
+	 */
+	@Test
+	public void noWorkflowReadsAVersionWithTheHelpPlugin() throws Exception {
+		File dir = new File(root(), ".github/workflows");
+		int checked = 0;
+		for (File f : dir.listFiles()) {
+			if (f.getName().endsWith(".yml")) {
+				assertFalse(f.getName() + " must not use help:evaluate", read(".github/workflows/" + f.getName()).contains("help:evaluate"));
+				checked++;
+			}
+		}
+		assertTrue(checked > 5);
+		for (String name : new String[] { "mcp-packages", "mcp-tests", "web-release" }) {
+			assertTrue(name, read(".github/workflows/" + name + ".yml").contains("tools/release/central/pom-version.sh"));
+		}
+		assertTrue(read(".github/workflows/mcp-packages.yml").contains("pom-version.sh mcp/pom.xml unbbayes.version"));
+	}
+
+	/**
 	 * The tag check must refuse a snapshot or mismatched pom and any commit but the tip of release/&lt;version&gt;
 	 * (#1634: the first v4.49.0 pointed at main). The behaviour is exercised by test-check-tag.sh in the dry run;
 	 * this guards the rules so a later edit cannot drop them silently.
@@ -206,6 +229,57 @@ public class CentralPublishingSetupTest {
 		assertTrue("must require the tip of the release branch", check.contains("refs/remotes/origin/release/$version"));
 		String tests = read("tools/release/central/test-check-tag.sh");
 		assertTrue("the v4.49.0 miss must stay a test case", tests.contains("the v4.49.0 miss"));
+	}
+
+	/**
+	 * The JPF publish workflow (#1657) follows the core one: by hand only, in the guarded environment, with the same
+	 * four secrets, and its upload is a single attempt (no retry flag) so a slow answer cannot become two deployments.
+	 */
+	@Test
+	public void jpfWorkflowIsManualGuardedAndUploadsOnce() throws Exception {
+		String yml = read(".github/workflows/maven-central-jpf.yml");
+		String on = yml.substring(yml.indexOf("\non:"), yml.indexOf("\npermissions:"));
+		assertTrue("must be dispatched by hand", on.contains("workflow_dispatch:"));
+		assertFalse("no tag-push trigger", on.contains("push:") || on.contains("tags:"));
+		assertTrue("must run in the guarded environment", yml.contains("environment: maven-central"));
+		Set<String> secrets = new HashSet<String>();
+		Matcher m = Pattern.compile("secrets\\.([A-Z_]+)").matcher(yml);
+		while (m.find()) {
+			secrets.add(m.group(1));
+		}
+		Set<String> allowed = new HashSet<String>();
+		allowed.add("CENTRAL_TOKEN_USER");
+		allowed.add("CENTRAL_TOKEN_PASSWORD");
+		allowed.add("MAVEN_GPG_PRIVATE_KEY");
+		allowed.add("MAVEN_GPG_PASSPHRASE");
+		assertEquals(allowed, secrets);
+		String upload = yml.substring(yml.indexOf("curl --fail-with-body"));
+		assertFalse("the upload must not be retried", upload.contains("--retry"));
+		assertTrue("the Portal must wait for the maintainer to publish", upload.contains("publishingType=USER_MANAGED"));
+		assertTrue("the bundle comes from the checked-in script", yml.contains("tools/release/central/jpf-bundle.sh"));
+		int token = yml.indexOf("token=$(printf");
+		assertTrue("the derived Authorization token must be masked in the log", token > 0);
+		int mask = yml.indexOf("::add-mask::$token");
+		assertTrue("::add-mask:: must follow the token", mask > token);
+		assertTrue("and come before the token is used", mask < yml.indexOf("Authorization: Bearer $token"));
+	}
+
+	/**
+	 * The core publish checks, before it uploads, that every dependency resolves from Central (#1657: core 4.49.0 named
+	 * a JPF that only lib/repository had), and the dry run keeps the check's own tests and the JPF bundle test.
+	 */
+	@Test
+	public void corePublishChecksDependenciesBeforeUploading() throws Exception {
+		String yml = read(".github/workflows/maven-central.yml");
+		int check = yml.indexOf("check-deps-on-central.sh");
+		assertTrue("the publish must check that its dependencies are on Central", check > 0);
+		assertTrue("the check must come before the upload", check < yml.indexOf("mvn -B -P release -DskipTests deploy"));
+		String dry = read(".github/workflows/maven-central-dry-run.yml");
+		assertTrue(dry.contains("tools/release/central/test-check-deps-on-central.sh"));
+		assertTrue(dry.contains("tools/release/central/test-jpf-bundle.sh"));
+		String script = read("tools/release/central/check-deps-on-central.sh");
+		assertTrue("Central must be the only repository", script.contains("<mirrorOf>*</mirrorOf>"));
+		assertTrue("an empty local repository", script.contains("-Dmaven.repo.local"));
 	}
 
 	/** The dry run has no secret, no environment, and never uploads. */

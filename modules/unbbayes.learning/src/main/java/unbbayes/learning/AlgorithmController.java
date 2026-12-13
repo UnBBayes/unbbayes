@@ -137,17 +137,14 @@ public class AlgorithmController{
 	}
 
 	/**
-	 * Hill climbing: the old {@link HillClimbing} class, unless the parameter holds search options
-	 * such as {@code "restarts=10, perturb=3"}, which the search of {@link LocalSearchToolkit} runs
-	 * (#829). Without options the results stay as they were.
+	 * Hill climbing, always by the search of {@link LocalSearchToolkit} ({@code HillClimbingSearch}), with or
+	 * without search options such as {@code "restarts=10, perturb=3"} (#829). It learns the same networks as the
+	 * old {@link HillClimbing} class, which ran when there were no options, on every score (HillClimbingParityTest,
+	 * #889); that class is deprecated.
 	 */
 	private static void runHillClimbing(List<Node> variables, int[][] matrix, int[] vector, long caseNumber,
 			String[] pamp, boolean compacted, StructureConstraints constraints) {
-		if (LocalSearchToolkit.hasOptions(pamp[3])) {
-			new LocalSearchToolkit(false, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
-		} else {
-			new HillClimbing(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
-		}
+		new LocalSearchToolkit(false, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
 	}
 
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,

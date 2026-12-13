@@ -171,11 +171,25 @@ final class Dialogs {
 	 * @param text the button's text, e.g. {@code Ok}
 	 */
 	static void click(Container dialog, String text) {
-		AbstractButton button = button(dialog, text);
-		if (button == null) {
-			throw new IllegalStateException("no button " + text + " in " + dialog);
+		click(dialog, new String[] { text });
+	}
+
+	/**
+	 * Clicks the first button that has one of the texts, for buttons whose text changes with the language
+	 * (the Learning windows read theirs from EN/PT bundles, #492).
+	 *
+	 * @param dialog the dialog
+	 * @param texts  the button's text in each language, e.g. {@code "No", "N\u00e3o"}
+	 */
+	static void click(Container dialog, String... texts) {
+		for (String text : texts) {
+			AbstractButton button = button(dialog, text);
+			if (button != null) {
+				clickLater(button);
+				return;
+			}
 		}
-		clickLater(button);
+		throw new IllegalStateException("no button " + java.util.Arrays.toString(texts) + " in " + dialog);
 	}
 
 	/**
