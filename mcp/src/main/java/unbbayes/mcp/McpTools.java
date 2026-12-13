@@ -144,7 +144,8 @@ public class McpTools implements ToolBackend {
 
 	/**
 	 * The tool definitions for {@code tools/list}: the action's name, description and schema, a
-	 * {@code network} argument where it applies, and MCP's {@code readOnlyHint} annotation.
+	 * {@code network} argument where it applies, MCP's {@code readOnlyHint} annotation and the
+	 * {@code outputSchema} of the result (#1011).
 	 */
 	@Override
 	public JSONArray definitions() {
@@ -163,8 +164,13 @@ public class McpTools implements ToolBackend {
 			}
 			JSONObject annotations = new JSONObject().put("readOnlyHint", action.isReadOnly())
 					.put("openWorldHint", false);
-			ret.put(new JSONObject().put("name", action.getName()).put("title", title(action.getName()))
-					.put("description", description).put("inputSchema", schema).put("annotations", annotations));
+			JSONObject definition = new JSONObject().put("name", action.getName()).put("title", title(action.getName()))
+					.put("description", description).put("inputSchema", schema).put("annotations", annotations);
+			JSONObject output = McpOutputSchemas.of(action.getName());
+			if (output != null) {
+				definition.put("outputSchema", output); // the shape of structuredContent (#1011)
+			}
+			ret.put(definition);
 		}
 		return ret;
 	}
