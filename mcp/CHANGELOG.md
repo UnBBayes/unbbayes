@@ -11,6 +11,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
+| 1012 | Three prompts (`prompts/list`, `prompts/get`): *build_network* (a situation in your words becomes a network, asking for the numbers it lacks), *explain_belief* (why a node has its probability, one finding at a time) and *compare_decisions* (the choices ranked by expected utility, with and without the evidence). Clients that show prompts (for example Claude Desktop's "+" menu) offer them as ready-made starts. |
 | 1597 | A Java agent in `JAVA_TOOL_OPTIONS` (an APM or corporate tool) no longer makes the launcher say "no Java 17 or later found": the bundled runtime now carries `java.instrument`, and if Java still does not start with the options in your environment the launcher shows the JVM's own message and names `JAVA_TOOL_OPTIONS`. |
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
 | 1011 | Every tool declares an `outputSchema` in `tools/list`: the shape of the result in `structuredContent` (the `ok` / `summary` / `data` / `error` envelope, with each tool's own `data`), so clients and models see what a call returns before making it. A test runs every tool and checks its real result, success and failure, against its schema. |
