@@ -47,6 +47,12 @@ public class CsvDataSetTest {
 	}
 
 	@Test
+	public void quotesInsideAValueBecomeUnderscores() throws IOException {
+		// StreamTokenizer would read from one quote to the next as a single value (review of #1660)
+		assertEquals("A B\nAlzheimer_s say_hi_\n", table("A,B\nAlzheimer's,\"say \"\"hi\"\"\"\n"));
+	}
+
+	@Test
 	public void emptyFieldsAreMissingValues() throws IOException {
 		assertEquals("A B C\n? x ?\n", table("A,B,C\n,x,\n"));
 	}

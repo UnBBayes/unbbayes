@@ -105,6 +105,43 @@ public class CsvHeaderDataSetTest {
 		assertEquals(4, controller.getCaseNumber());
 	}
 
+	/** Excel's "CSV UTF-8" starts with a byte order mark; it must not end up in the first variable's name. */
+	@Test
+	public void aByteOrderMarkIsDropped() throws IOException {
+		byte[] bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
+		for (String name : new String[] { "excel.csv", "excel.txt" }) {
+			File f = tmp.newFile(name);
+			byte[] body = (name.endsWith(".csv") ? CSV : TXT).getBytes(StandardCharsets.UTF_8);
+			byte[] all = new byte[bom.length + body.length];
+			System.arraycopy(bom, 0, all, 0, bom.length);
+			System.arraycopy(body, 0, all, bom.length, body.length);
+			Files.write(f.toPath(), all);
+			TextModeConstructionController controller = new TextModeConstructionController(f, null);
+			assertEquals(name, "Asia", controller.getVariablesList().get(0).getName());
+			assertEquals(name, 4, controller.getCaseNumber());
+		}
+	}
+
+	/**
+	 * Quotes inside values reach the readers' StreamTokenizer, whose default quote characters would read
+	 * from one quote to the next as a single value; they are read as '_' and every other value stays in place.
+	 */
+	@Test
+	public void quotesInsideValuesKeepTheColumnsInPlace() throws IOException {
+		String csv = "Diagnosis,Note,Age\n" //
+				+ "Alzheimer's,\"say \"\"hi\"\"\",old\n" //
+				+ "none,plain,young\n" //
+				+ "Alzheimer's,plain,old\n";
+		TextModeConstructionController controller = new TextModeConstructionController(file("quotes.csv", csv), null);
+		List<LearningNode> variables = controller.getVariablesList();
+		assertArrayEquals(new String[] { "Diagnosis", "Note", "Age" }, names(variables));
+		assertArrayEquals(new String[] { "Alzheimer_s", "none" }, states(variables.get(0)));
+		assertArrayEquals(new String[] { "say_hi_", "plain" }, states(variables.get(1)));
+		assertArrayEquals(new String[] { "old", "young" }, states(variables.get(2)));
+		assertEquals(3, controller.getCaseNumber());
+		assertArrayEquals(new int[] { 0, 1, 0 }, controller.getMatrix()[2]);
+	}
+
 	/** End to end: a network is learned from a CSV file, with one node per column. */
 	@Test
 	public void k2LearnsFromCsv() throws IOException {

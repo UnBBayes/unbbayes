@@ -23,8 +23,9 @@ import java.util.Locale;
  * <ul>
  * <li>fields follow RFC 4180: separated by commas, optionally in double quotes, with {@code ""} for a quote
  *     inside a quoted field; a quoted field may hold commas and line breaks;</li>
- * <li>surrounding spaces are trimmed, and a run of whitespace or commas inside a (quoted) value becomes one
- *     {@code _}, because the table is whitespace-separated ({@code "No visit"} becomes the state
+ * <li>a leading UTF-8 byte order mark (Excel's "CSV UTF-8") is dropped;</li>
+ * <li>surrounding spaces are trimmed, and a run of whitespace, commas or quotes ({@code "}, {@code '}) inside a
+ *     (quoted) value becomes one {@code _}, because the table is whitespace-separated ({@code "No visit"} becomes the state
  *     {@code No_visit}); with no comma left, the table is never read as CSV a second time;</li>
  * <li>an empty field is a missing value and becomes the missing-value token ({@code ?});</li>
  * <li>blank lines are skipped.</li>
@@ -67,11 +68,19 @@ public final class CsvDataSet {
 	 * @throws IOException if a quoted CSV field is not closed
 	 */
 	public static InputStream open(byte[] bytes, boolean forceCsv, String missingToken) throws IOException {
-		String text = new String(bytes, StandardCharsets.UTF_8);
+		// Excel's "CSV UTF-8" starts with a byte order mark; left in, it becomes part of the first variable's
+		// name (review of #1660). It is dropped for a whitespace table too, which can carry one the same way.
+		int start = hasUtf8Bom(bytes) ? 3 : 0;
+		String text = new String(bytes, start, bytes.length - start, StandardCharsets.UTF_8);
 		if (!forceCsv && !looksLikeCsv(text)) {
-			return new ByteArrayInputStream(bytes);
+			return new ByteArrayInputStream(bytes, start, bytes.length - start);
 		}
 		return new ByteArrayInputStream(toTable(new StringReader(text), missingToken).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** @return whether the data starts with the UTF-8 byte order mark (EF BB BF) */
+	private static boolean hasUtf8Bom(byte[] bytes) {
+		return bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF;
 	}
 
 	/**
@@ -117,13 +126,16 @@ public final class CsvDataSet {
 		return out.toString();
 	}
 
-	/** One field as a token of the table: trimmed, inner whitespace and commas as '_', empty as the missing token. */
+	/** One field as a token of the table: trimmed, inner whitespace, commas and quotes as '_', empty as the missing token. */
 	private static String value(String field, String missingToken) {
 		String trimmed = field.trim();
 		if (trimmed.isEmpty()) {
 			return missingToken;
 		}
-		return trimmed.replaceAll("[\\s,]+", "_");
+		// StreamTokenizer keeps its default quote characters (" and '), so a quote left in a value would start a
+		// quoted string that runs on to the next quote, swallowing the values between (review of #1660); a
+		// quote becomes '_' with the whitespace and the commas: Alzheimer's is read as Alzheimer_s.
+		return trimmed.replaceAll("[\\s,\"']+", "_");
 	}
 
 	/**
