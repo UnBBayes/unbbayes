@@ -88,6 +88,19 @@ public class CiMirrorTest {
 		return new String(Files.readAllBytes(new File(root(), path).toPath()), StandardCharsets.UTF_8);
 	}
 
+	/** Every job's summary shows `mvn -v`, so the Maven 3.9+ the mirror settings need is visible in each run (#1704). */
+	@Test
+	public void theActionShowsTheMavenVersionInTheRunSummary() throws Exception {
+		String setup = read(".github/actions/maven-setup/action.yml");
+		int show = setup.indexOf("- name: Show the Maven version");
+		assertTrue(show > 0);
+		String step = setup.substring(show, setup.indexOf("- name: Retry failed Maven downloads"));
+		assertTrue(step.contains("mvn -v"));
+		assertTrue(step.contains("GITHUB_STEP_SUMMARY"));
+		// before the shim step, so the real mvn answers, and for every job (no condition)
+		assertFalse(step.contains("if:"));
+	}
+
 	/** The action uses the mirror only when a job asks for it (central-mirror: 'true'); the default is off. */
 	@Test
 	public void theMirrorIsOptInInTheAction() throws Exception {

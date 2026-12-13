@@ -73,6 +73,18 @@ runs:
         ws="${GITHUB_WORKSPACE//\\//}"
         echo "MAVEN_ARGS=-s $ws/tools/ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=$ws/tools/ci/repo-filters" >> "$GITHUB_ENV"
 
+    # The Maven and Java versions of the run, in its summary: the groupId filter of the mirror settings and
+    # other CI options need Maven 3.9+ (#1708), and a runner image that changes must be visible (#1704).
+    - name: Show the Maven version
+      shell: bash
+      run: |
+        {
+          echo '### Maven'
+          echo '```'
+          mvn -v
+          echo '```'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
     # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
     # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.
     - name: Retry failed Maven downloads

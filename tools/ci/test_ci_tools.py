@@ -264,6 +264,16 @@ class VerifyTest(unittest.TestCase):
             self.assertEqual(len(shard.SHARDS), len(merged))
             self.assertEqual([], counts.verify(root, shard.SHARDS))
 
+    def test_a_missing_counts_folder_is_treated_like_an_empty_one(self):
+        # no shard uploaded anything, so download-artifact made no counts/ at all (#1704 follow-up): adopt-single
+        # does not crash, and the summary says so in words
+        with tempfile.TemporaryDirectory() as parent:
+            missing = str(Path(parent) / 'counts')
+            counts.adopt_single(missing, ['rest'])
+            with self.assertRaises(SystemExit) as caught:
+                counts.collect(missing)
+            self.assertIn('no shard uploaded its counts', str(caught.exception))
+
     def test_no_counts_at_all_is_a_clear_error(self):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(SystemExit) as caught:

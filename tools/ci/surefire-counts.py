@@ -86,7 +86,9 @@ def collect(root):
 
 def adopt_single(root, shards):
     """With one shard selected, download-artifact leaves its files loose in root (#1703): move them into the
-    `surefire-counts-<shard>` folder the other commands expect. Does nothing when root has no loose files."""
+    `surefire-counts-<shard>` folder the other commands expect. Does nothing when root has no loose files or does not exist."""
+    if not Path(root).is_dir():
+        return  # nothing was downloaded: `merge-dir` reports that clearly (#1704)
     loose = [e for e in Path(root).iterdir() if e.is_file()]
     if not loose:
         return
