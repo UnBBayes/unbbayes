@@ -245,6 +245,31 @@ class ReleaseNotesTest(unittest.TestCase):
         # old notes say "VERSION 1.1"; its next patch is 1.1.1
         self.assertEqual([], self.mismatches("1.1", "1.1.1"))
 
+    def notes_mismatches(self, notes, version_in_versions_file):
+        """Like ``mismatches``, with the whole RELEASE.txt text given."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.module(root, "0.0.0")
+            (root / "modules" / "unbbayes.prs.sbn" / "RELEASE.txt").write_text(notes)
+            return sv.release_notes_mismatches(root, {"unbbayes.prs.sbn": version_in_versions_file})
+
+    def test_version_in_prose_above_the_first_section_does_not_count(self):
+        # an intro line names an old version before the first real header (0.2.0)
+        notes = ("Notes since VERSION 0.1.1 of the SBN plug-in.\r\n\r\n"
+                 "UNBBAYES PLUGIN - SBN VERSION 0.2.0\r\n----------------------------\r\n"
+                 "FEATURE LIST\r\n1\t561\t\tA seed; see VERSION 9.9 of the design notes.\r\n")
+        self.assertEqual([], self.notes_mismatches(notes, "0.2.0"))
+        # the unanchored pattern would have read 0.1.1 and reported 0.2.0 as unexplained
+        self.assertEqual(1, len(self.notes_mismatches(notes, "0.9.0")))
+
+    def test_header_without_underline_does_not_count(self):
+        # a "VERSION" line with no dashes under it is prose; with no header the module is skipped
+        self.assertEqual([], self.notes_mismatches("UNBBAYES PLUGIN - SBN VERSION 0.1.3\nFEATURE LIST\n", "0.9.0"))
+
+    def test_number_that_does_not_end_the_header_is_not_a_version(self):
+        # "XMLBIF VERSION 0.7 I/O" names the file format, not the plug-in's version
+        self.assertEqual([], self.notes_mismatches("UNBBAYES PLUGIN - XMLBIF VERSION 0.7 I/O\n------\n", "1.0.1"))
+
     def test_exempt_and_unlisted_components_are_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
