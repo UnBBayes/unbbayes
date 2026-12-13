@@ -113,10 +113,14 @@ The 2.0.0 API later replaces the runner's body, not the dialog.
 - **D1. One dialog with steps, not five windows.** The windows today open one after another with no owner,
   no *Back* and no shared state. One dialog fixes owner, size, *Back* and bundles in one place, and the
   2.0.0 wizard can reuse the panels.
-- **D2. The default learner is GES with BIC.** It has the best CPDAG SHD at 10,000 cases on all five
-  networks (Asia 0.7, Sachs 0.0, Child 0.0, Insurance 29.3, Alarm 5.0). pgmpy's best on each is 2.7, 1.0,
-  10.0, 39.3 and 8.3. It also runs in under 1 s on Alarm. This is finding 1 of `docs/developer/learning-benchmark.md`. #1083 makes the change and pins it with a test.
-  If a later benchmark picks another learner, only the default constant and that test change.
+- **D2. The default learner is GES with BIC.** It is the best single learner in the plug-in (finding 1
+  of `docs/developer/learning-benchmark.md`). At 10,000 cases it is the only learner within 1 of the
+  true-order upper bound on four of the five networks (Asia 0.7, Sachs 0.0, Child 0.0, Alarm 5.0), and it
+  beats both pgmpy baselines on every network. Insurance is hard for every learner: there the
+  bootstrap-averaged tabu search does better (25.3 against GES's 29.3, finding 2), but it runs 50
+  searches and belongs to 1.22's review work. GES runs in under 1 s on Alarm. #1083 makes the change and
+  pins it with a test. If a later benchmark picks another learner, only the default constant and that
+  test change.
 - **D3. Show the orientation GES could not decide.** GES learns an equivalence class: some arcs have no
   direction the data can tell. The review step draws those as undirected lines and keeps
   `GES_DAG`'s direction for the CPTs, with a note saying the data can't orient them. The user can reverse
@@ -131,7 +135,7 @@ The 2.0.0 API later replaces the runner's body, not the dialog.
 
 | Option for the default (D2) | For | Against |
 |---|---|---|
-| **GES + BIC** | Best CPDAG SHD on 5 of 5 networks at 10,000 cases; under 1 s on Alarm | Returns an equivalence class: needs D3 |
+| **GES + BIC** | Best single learner: within 1 of the upper bound on 4 of 5 networks at 10,000 cases, ahead of pgmpy on all 5; under 1 s on Alarm | Returns an equivalence class: needs D3 |
 | Tabu + BIC | A DAG, no undirected arcs; close on Sachs and Child | Worse on Insurance (38.0) and Alarm (25.3) |
 | Tabu + BIC with bootstrap 50 | Best on Insurance (25.3) | 50 runs: about 50× slower (3.6 s on Sachs); bootstrap is 1.22's review work |
 | K2 + MDL (today) | No change | Worse than no arcs on 4 of 5 networks |
