@@ -132,9 +132,7 @@ public class AssistantScreenshots {
 					return new SessionWorkspace(session, registry);
 				}
 
-				public boolean isEditable() {
-					return true;
-				}
+				
 			}, settings, model, locale);
 			frame[0] = new JFrame();
 			frame[0].setContentPane(panel[0]);

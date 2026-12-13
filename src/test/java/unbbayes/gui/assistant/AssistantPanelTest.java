@@ -80,12 +80,7 @@ public class AssistantPanelTest {
 					public Workspace getWorkspace() {
 						return workspace;
 					}
-
-					public boolean isEditable() {
-						return true;
-					}
 				};
-			}
 		};
 	}
 
@@ -476,10 +471,6 @@ public class AssistantPanelTest {
 
 				public Workspace getWorkspace() {
 					return workspace;
-				}
-
-				public boolean isEditable() {
-					return true;
 				}
 			};
 			return selected;
