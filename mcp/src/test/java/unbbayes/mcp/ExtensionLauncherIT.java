@@ -1,6 +1,7 @@
 package unbbayes.mcp;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
@@ -89,6 +90,35 @@ public class ExtensionLauncherIT {
 				+ new File(dir, "unbbayes-mcp.jar").getCanonicalFile().getPath() + " --root /tmp/nets",
 				run.out.trim().replace(dir.getPath(), dir.getCanonicalPath()));
 		assertEquals("", run.err);
+	}
+
+	/**
+	 * A Java agent in JAVA_TOOL_OPTIONS that stops the JVM from starting (#1597): the launcher says so by name, with the
+	 * JVM's own message, and does not claim there is no Java 17. Without the variable the same Java runs.
+	 */
+	@Test
+	public void aJavaAgentThatBreaksTheJvmIsNamed() throws Exception {
+		File java = new File(dir, "java-agent");
+		String script = "#!/bin/sh\n"
+				+ "if [ \"$1\" = -version ]; then\n"
+				+ "  if [ -n \"$JAVA_TOOL_OPTIONS\" ]; then echo 'Error opening zip file or JAR manifest missing : /x/agent.jar' >&2;"
+				+ " echo 'Error occurred during initialization of VM' >&2; exit 1; fi\n"
+				+ "  echo 'openjdk version \"21.0.5\" 2024-01-01' >&2; exit 0\n"
+				+ "fi\n"
+				+ "echo \"ARGS $*\"\n";
+		Files.write(java.toPath(), script.getBytes(StandardCharsets.UTF_8));
+		assertTrue(java.setExecutable(true));
+
+		Run broken = run(Map.of("UNBBAYES_JAVA", java.getPath(), "JAVA_TOOL_OPTIONS", "-javaagent:/x/agent.jar"), "--root", "/tmp");
+		assertEquals(broken.err, 1, broken.exit);
+		assertEquals("", broken.out);
+		assertTrue(broken.err, broken.err.contains("JAVA_TOOL_OPTIONS"));
+		assertTrue(broken.err, broken.err.contains("Error opening zip file or JAR manifest missing"));
+		assertFalse(broken.err, broken.err.contains("is not Java 17"));
+		assertFalse(broken.err, broken.err.contains("no Java 17"));
+
+		Run fine = run(Map.of("UNBBAYES_JAVA", java.getPath()), "--root", "/tmp");
+		assertEquals(fine.err, 0, fine.exit);
 	}
 
 	/** An explicit Java older than 17 is refused with a message saying what to install, and nothing on stdout. */
