@@ -112,6 +112,14 @@ public class NetworkController {
 
 	/** The network document's ETag: {@code "<version>.<engine tag>"}; If-Match on an edit reads the version. */
 	String networkTag(long version) {
+		return networkTag(version, engineTag);
+	}
+
+	/**
+	 * {@code "<version>.<engine tag>"}: the one ETag form for the network, sent by reads and by edits alike,
+	 * so a client can echo any of them as If-Match (#1466 follow-up).
+	 */
+	static String networkTag(long version, String engineTag) {
 		return "\"" + version + "." + engineTag + "\"";
 	}
 
