@@ -194,6 +194,29 @@ public class CentralPublishingSetupTest {
 	}
 
 	/**
+	 * #1639: no workflow reads a version with Maven's help plugin, which has to download itself first and hung
+	 * for 8 minutes on a cold runner. The three that did besides the publish workflow (mcp-packages, mcp-tests,
+	 * web-release) read their poms with pom-version.sh. None of them gained a retry: the version read starts
+	 * no Maven and uploads nothing.
+	 */
+	@Test
+	public void noWorkflowReadsAVersionWithTheHelpPlugin() throws Exception {
+		File dir = new File(root(), ".github/workflows");
+		int checked = 0;
+		for (File f : dir.listFiles()) {
+			if (f.getName().endsWith(".yml")) {
+				assertFalse(f.getName() + " must not use help:evaluate", read(".github/workflows/" + f.getName()).contains("help:evaluate"));
+				checked++;
+			}
+		}
+		assertTrue(checked > 5);
+		for (String name : new String[] { "mcp-packages", "mcp-tests", "web-release" }) {
+			assertTrue(name, read(".github/workflows/" + name + ".yml").contains("tools/release/central/pom-version.sh"));
+		}
+		assertTrue(read(".github/workflows/mcp-packages.yml").contains("pom-version.sh mcp/pom.xml unbbayes.version"));
+	}
+
+	/**
 	 * The tag check must refuse a snapshot or mismatched pom and any commit but the tip of release/&lt;version&gt;
 	 * (#1634: the first v4.49.0 pointed at main). The behaviour is exercised by test-check-tag.sh in the dry run;
 	 * this guards the rules so a later edit cannot drop them silently.
