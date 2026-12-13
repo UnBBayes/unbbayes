@@ -83,8 +83,8 @@ queries (T1). For T2 it is given the gold mapping, so it shows what is lost in m
 - **Closed models:** two vendors, each at two sizes, a small and a frontier model.
   - Anthropic: Claude Haiku and Claude Sonnet.
   - OpenAI: a small and a frontier model.
-  - If Rommel names a different second vendor, the change goes in the deviations log **before the
-    first run**.
+  - Rommel chose OpenAI as the second vendor on 2026-12-12. The exact model ids are pinned in
+    the run log.
 - **Open-weight models**, run locally through Ollama at temperature 0 with a fixed seed:
   - `qwen3:8b` and `gpt-oss:20b`, as in the pilot;
   - one model of 70B or more, if the run machine fits it. If not, it's dropped and the deviations
@@ -272,6 +272,6 @@ Each entry: date, what changed, why, and whether any run had happened.
 
 These don't change the design. Each answer goes in the deviations log before the first run.
 
-- The second closed vendor (OpenAI by default) and the API budget per full run.
+- The API budget per full run. (The second vendor is decided: OpenAI, §4.)
 - Whether to mirror this file on OSF.
 - The author list.
