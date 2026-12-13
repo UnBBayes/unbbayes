@@ -1,0 +1,7 @@
+Picked up JAVA_TOOL_OPTIONS: -javaagent:~/Developer/unbbayes/dev-display/window-placement.jar -Dapple.awt.UIElement=true
+log4j:WARN No appenders could be found for logger (org.java.plugin.ObjectFactory).
+log4j:WARN Please initialize the log4j system properly.
+log4j:WARN See http://logging.apache.org/log4j/1.2/faq.html#noconfig for more info.
+T=0.092410885,0.9075892
+L=0.48871142,0.51128864
+B=0.5063262,0.49367386

@@ -1,0 +1,360 @@
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.080 s -- in unbbayes.learning.DigitLeadingStatesTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in unbbayes.learning.LearningAlgorithmsGoldenTest
+[WARNING] Tests run: 9, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 2.230 s -- in unbbayes.learning.TextModeLearningToolkitTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in unbbayes.learning.bench.DiscreteBayesNetTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.bench.BootstrapCalibrationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.616 s -- in unbbayes.learning.bench.LearningBenchmarkTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.bench.StructureMetricsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.312 s -- in unbbayes.learning.ParameterLearningEmTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.LearningToolkitEMTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.479 s -- in unbbayes.learning.LocalSearchTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearningTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.159 s -- in unbbayes.learning.bootstrap.BootstrapArcStrengthTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in unbbayes.learning.TanWithoutBSearchTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.BToolkitTieBreakTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.ParameterLearningParentsChangeTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.learning.ScoresTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.807 s -- in unbbayes.learning.search.GreedyEquivalenceSearchTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.162 s -- in unbbayes.learning.ParameterFitterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.LearningToolkitMissingDataTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in unbbayes.learning.MaxMinHillClimbingTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.170 s -- in unbbayes.learning.HillClimbingBDeuTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.180 s -- in unbbayes.learning.gui.extension.virtualevidence.LikelihoodParameterLearningModuleTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.TextModeConstructionControllerCompressedTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.931 s -- in unbbayes.learning.StructureConstraintsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.learning.ConstructionControllerLoadErrorTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.604 s -- in unbbayes.learning.constraint.PCStableTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in unbbayes.learning.constraint.PCStableAcyclicTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.constraint.ContingencyTestTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in unbbayes.learning.CLTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in unbbayes.docs.LearningPageTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.314 s -- in unbbayes.metaphor.MetaphorTreePropagateTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in unbbayes.metaphor.MetaphorI18nTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in unbbayes.docs.MetaphorPageTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.324 s -- in unbbayes.metaphor.afin.AFINMetaphorSharedImplementationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in unbbayes.metaphor.afin.AFINMetaphorTreePropagateTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in unbbayes.docs.AfinMetaphorPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in unbbayes.prs.bn.IncrementalJunctionTreeAlgorithmRunTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.010 s -- in unbbayes.prs.bn.LoopyJunctionTreeTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in unbbayes.prs.bn.IncrementalJunctionTreeEditTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.125 s -- in unbbayes.docs.IncrementalJunctionTreePageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in unbbayes.util.extension.bn.inference.NoisyMaxDescriptorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.util.extension.bn.inference.NoisyMaxTextsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in unbbayes.util.extension.bn.inference.WeightedAverageICICPTConverterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in unbbayes.util.extension.bn.inference.SimpleICICPTConverterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.749 s -- in unbbayes.util.extension.bn.inference.ICIFactorizationJunctionTreeAlgorithmTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in unbbayes.util.extension.bn.inference.NoisyORPlusMinusCPTConverterTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in unbbayes.docs.NoisyMaxPageTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.271 s -- in unbbayes.gui.table.extension.DecimalCommaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s -- in unbbayes.prs.msbn.TestTopologicalTransformation
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in unbbayes.prs.msbn.TestCompiled
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in unbbayes.prs.msbn.MSBNExampleTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.053 s -- in unbbayes.io.msbn.impl.StrayFileMSBNIOTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.io.msbn.impl.SectionOrderMSBNIOTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in unbbayes.docs.MSBNPageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.468 s -- in unbbayes.prs.mebn.context.NodeFormulaTreeTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.462 s -- in unbbayes.prs.mebn.kb.powerloom.PowerLoomKBInsertFindingsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in unbbayes.prs.mebn.kb.powerloom.PowerLoomKBQueryFailureTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in unbbayes.prs.mebn.kb.powerloom.PowerLoomKBTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.plugins.PluginDescriptorIdsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.entity.ObjectEntityConteinerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.entity.EntityOrderTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.334 s -- in unbbayes.prs.mebn.OrganizeNodesTest
+[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.prs.mebn.DomainMFragTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.MultiEntityNodeTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.DistExamplesTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.965 s -- in unbbayes.prs.mebn.ssbn.SSBNNodeTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.127 s -- in unbbayes.prs.mebn.ssbn.BuilderStructureImplTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in unbbayes.prs.mebn.ssbn.util.SSBNDescriptionFillerImplTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in unbbayes.prs.mebn.ssbn.pruner.impl.BarrenNodePrunerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in unbbayes.prs.mebn.ssbn.pruner.impl.DSeparationPrunerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.094 s -- in unbbayes.prs.mebn.ssbn.SimpleContextNodeUncertaintyTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.138 s -- in unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructureTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in unbbayes.prs.mebn.ssbn.MEBNQueryServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.ssbn.EntityTreeTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.087 s -- in unbbayes.prs.mebn.ssbn.SSBNNodeListTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.prs.mebn.ssbn.ContextFailureWarningTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGeneratorNoInitializationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.670 s -- in unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGeneratorTest
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.prs.mebn.MFragTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.429 s -- in unbbayes.prs.mebn.compiler.CompilerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.112 s -- in unbbayes.prs.mebn.compiler.MEBNTableParserTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.mebn.MultiEntityBayesianNetworkTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.339 s -- in unbbayes.TextModeRunnerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in unbbayes.io.mebn.OWL2RDFRegressionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.087 s -- in unbbayes.io.mebn.SaveLoadEntityExplanationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.125 s -- in unbbayes.io.mebn.LoaderPrOwlIOTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.529 s -- in unbbayes.docs.MebnPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.120 s -- in unbbayes.controller.mebn.MEBNControllerQueryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in unbbayes.controller.mebn.MEBNControllerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in unbbayes.prs.prm.cpt.AggregateFunctionModeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.prs.prm.cpt.AggregateFunctionMinTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in unbbayes.prs.prm.cpt.PRMCPTTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prs.prm.cpt.AggregateFunctionMaxTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in unbbayes.prs.prm.DependencyChainSolverTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in unbbayes.io.prm.BloodTypeExampleTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.064 s -- in unbbayes.docs.PrmPageTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.089 s -- in unbbayes.prm.util.DynamicTableHelperTest
+[ERROR] Tests run: 4, Failures: 0, Errors: 4, Skipped: 0, Time elapsed: 0.055 s <<< FAILURE! -- in unbbayes.prm.util.PathFinderTest
+[ERROR] unbbayes.prm.util.PathFinderTest.testInversePath -- Time elapsed: 0.049 s <<< ERROR!
+Error while reading the database metadata: Communications link failure
+Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.util.PathFinderTest.testDirectPath -- Time elapsed: 0.002 s <<< ERROR!
+Error while reading the database metadata: Communications link failure
+Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.util.PathFinderTest.testDoubleReferenceToSameTable -- Time elapsed: 0.001 s <<< ERROR!
+Error while reading the database metadata: Communications link failure
+Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.util.PathFinderTest.testIndirectPath -- Time elapsed: 0.001 s <<< ERROR!
+Error while reading the database metadata: Communications link failure
+Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.315 s -- in unbbayes.prm.controller.dao.imp.DBControllerImpUrlTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.634 s -- in unbbayes.prm.controller.dao.imp.DBControllerImpSqlParametersTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in unbbayes.prm.controller.dao.imp.DBControllerImpOldDerbyExampleTest
+[ERROR] Tests run: 9, Failures: 9, Errors: 0, Skipped: 0, Time elapsed: 0.012 s <<< FAILURE! -- in unbbayes.prm.controller.prm.PrmCompilerTest
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testSimpleFKtoFKChildRelationship -- Time elapsed: 0.002 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testParentRoute -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testRouteMultiParents -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testChildRoute -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testInverseChildRoute -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testIntrinsicRel -- Time elapsed: 0 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testHasTerroristCrew -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testSimpleFKtoFKParentRelationship -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testRelatedPerson -- Time elapsed: 0.001 s <<< FAILURE!
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Suppressed: org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.prm.view.dialogs.DialogNewDBSchemaDefaultUrlTest
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+	org.apache.ddlutils.DatabaseOperationException: Error while reading the database metadata: Communications link failure
+[ERROR]   PathFinderTest.setUp:38 » DatabaseOperation Error while reading the database metadata: Communications link failure
+[ERROR]   PathFinderTest.setUp:38 » DatabaseOperation Error while reading the database metadata: Communications link failure
+[ERROR]   PathFinderTest.setUp:38 » DatabaseOperation Error while reading the database metadata: Communications link failure
+[ERROR]   PathFinderTest.setUp:38 » DatabaseOperation Error while reading the database metadata: Communications link failure
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in unbbayes.prs.mln.PostgresDriverTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in unbbayes.prs.mln.DatabaseConfigurationTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.001 s -- in unbbayes.prs.mln.ScramLoginTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in unbbayes.prs.mln.TuffyDriverTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0 s -- in unbbayes.prs.mln.JanelaInferTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.prs.mln.TuffyCompatibilityTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.prs.mln.DatabaseErrorsTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0 s -- in unbbayes.prs.mln.SmokeInferenceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.139 s -- in unbbayes.prs.mln.MlnPluginIconTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.304 s -- in unbbayes.docs.MlnPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.00 s -- in unbbayes.simulation.montecarlo.sampling.EmpiricalDistributionFunctionSamplerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in unbbayes.simulation.montecarlo.sampling.IterativeSecondOrderJunctionTreeSamplerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.simulation.montecarlo.controller.MCMainControllerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in unbbayes.simulation.montecarlo.yaml.BNAdapterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.155 s -- in unbbayes.server.springframework.boot.UnBBayesRestApplicationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in unbbayes.io.umpst.FileLoadObjectFilterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in unbbayes.io.umpst.FileLoadXmlSecurityTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in unbbayes.io.umpst.UmpIOTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in unbbayes.docs.UmpstPageTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.gui.umpst.UmpstPackagingTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.350 s -- in unbbayes.gui.umpst.UmpstModuleFileMenuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in unbbayes.gui.umpst.MainPropertiesEditionPaneTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in unbbayes.learning.incrementalLearning.util.ILToolkitTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in unbbayes.learning.incrementalLearning.io.ILIOSerializationFilterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.327 s -- in unbbayes.learning.incrementalLearning.io.ILIOSaveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in unbbayes.learning.incrementalLearning.controller.ILControllerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in unbbayes.learning.incrementalLearning.gui.extension.IncrementalLearningModuleNameTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.107 s -- in unbbayes.docs.IncrementalLearningPageTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.228 s -- in unbbayes.datamining.utils.ModelObjectInputTest
+[WARNING] Tests run: 11, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 12.38 s -- in unbbayes.datamining.discretize.DiscretizationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.datamining.gui.UnBMinerTextsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.datamining.evaluation.EvaluationOutputTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in unbbayes.datamining.classifiers.NaiveBayesLaplaceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in unbbayes.docs.DataMiningPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.23 s - in unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithmTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s - in unbbayes.prs.sbn.MarginalOpinionEstimatorImplTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s - in unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysisTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s - in unbbayes.prs.sbn.OpinionTableBuilderTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s - in unbbayes.docs.SbnPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.174 s - in unbbayes.prs.sbn.RunnableSBNParameterLearningTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 136.36 s - in unbbayes.prs.sbn.MainTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s - in unbbayes.learning.preprocessor.NodeNamePreprocessorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.876 s - in unbbayes.web.sbn.springframework.boot.SBNRestControllerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in unbbayes.prs.oobn.compiler.OOBNToSingleAgentMSBNCompilerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in unbbayes.prs.oobn.compiler.OOBNCompileOrderTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in unbbayes.docs.OOBNPageTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.gui.oobn.resources.OOBNEnglishTextsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.146 s -- in unbbayes.util.extension.bn.inference.ChainOfResponsibilityInferenceDelegatorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in unbbayes.simulation.likelihoodweighting.inference.LikelihoodWeightingInferenceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.786 s -- in unbbayes.simulation.likelihoodweighting.inference.SecondOrderLikelihoodWeightingInferenceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in unbbayes.simulation.sampling.GibbsSamplingListenerTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.230 s -- in unbbayes.simulation.sampling.GibbsSamplingChainsTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.456 s -- in unbbayes.simulation.sampling.GibbsSamplingMarginalsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.177 s -- in unbbayes.simulation.sampling.GibbsSamplingDefaultsTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.391 s -- in unbbayes.docs.ApproximateInferencePageTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.228 s -- in unbbayes.gui.option.GibbsSamplingOptionPanelTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.098 s -- in unbbayes.prs.bn.inference.extension.BruteForceAssetAwareInferenceAlgorithmTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.001 s -- in unbbayes.prs.bn.inference.extension.CPTBruteForceAssetAwareInferenceAlgorithmTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.prs.bn.inference.extension.ConditionalExpectedScoreTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.713 s -- in unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeThicknessRegressionTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.161 s -- in unbbayes.prs.bn.inference.extension.edge.ApproximateEdgeStrengthTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.101 s -- in unbbayes.prs.bn.inference.extension.edge.BayesFactorEdgeStrengthTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.119 s -- in unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithmTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.prs.bn.inference.extension.LPETranslationTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithmTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithmQuietTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in unbbayes.docs.MostProbableExplanationPageTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.062 s -- in edu.gmu.ace.scicast.CliqueTableChangeTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.084 s -- in edu.gmu.ace.scicast.autotrader.CSVHypothesysReaderTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in edu.gmu.ace.scicast.autotrader.CSVHipothesysLikelihoodRatioTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.542 s -- in edu.gmu.ace.scicast.MarkovEngineMinorPerformanceTest
+[INFO] Tests run: 96, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 131.4 s -- in edu.gmu.ace.scicast.MarkovEngineTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in edu.gmu.ace.scicast.io.DAGGRECSVToBNConverterTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in edu.gmu.ace.scicast.MarkovEngineCSVTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in io.FileToCommandLineArgumentWrapperTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in io.JSONCliqueStructureLoaderTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in io.MultiRowTabSeparatedDataToMultiCSVConverterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.809 s -- in utils.SimulatedUserStatisticsCalculatorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in utils.DirichletUserSimulatorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.093 s -- in utils.MultiColumnToMultiFileProbCSVConverterTest
+[ERROR] Tests run: 3, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.093 s <<< FAILURE! -- in utils.UserActivitySimulatorTest
+[ERROR] utils.UserActivitySimulatorTest.testExtended -- Time elapsed: 0.005 s <<< ERROR!
+java.io.IOException: Cannot run program "Rscript": Exec failed, error: 2 (No such file or directory) 
+[ERROR] utils.UserActivitySimulatorTest.testGenerateTransformedData -- Time elapsed: 0.003 s <<< ERROR!
+java.io.IOException: Cannot run program "Rscript": Exec failed, error: 2 (No such file or directory) 
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 478.6 s -- in utils.JavaSimulatorWrapperTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in utils.ObjFunctionPrinterTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.638 s -- in utils.ProcessRunnerTest
+[ERROR]   UserActivitySimulatorTest.testExtended:122 » IO Cannot run program "Rscript": Exec failed, error: 2 (No such file or directory) 
+[ERROR]   UserActivitySimulatorTest.testGenerateTransformedData:46 » IO Cannot run program "Rscript": Exec failed, error: 2 (No such file or directory) 
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.103 s -- in unbbayes.prs.mebn.ssbn.extension.noisyMax.NoisyMaxSSBNAlgorithmTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.922 s -- in unbbayes.docs.MebnNoisyMaxPageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in unbbayes.prs.mebn.ssbn.extension.ssmsbn.laskeyalgorithm.LaskeySSMSBNGeneratorNoInitializationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.400 s -- in unbbayes.prs.mebn.kb.prowl2.ManualFindingsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s -- in unbbayes.prs.mebn.kb.prowl2.LPDScriptPolymorphismRegressionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.494 s -- in unbbayes.prs.mebn.kb.prowl2.PowerLoomKBWithPROWL2Test
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.187 s -- in unbbayes.prs.mebn.prowl2.GuiQueryPathTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in unbbayes.io.mebn.prowl2.PROWL2TextModeRunnerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in unbbayes.io.mebn.prowl2.SimpleContextNodeUncertaintyTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in unbbayes.io.mebn.prowl2.owlapi.ForwardCompatibilityTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.292 s -- in unbbayes.io.mebn.prowl2.owlapi.StructuralReasonerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.157 s -- in unbbayes.io.mebn.prowl2.owlapi.SaveBNInPROWLSSBNTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.128 s -- in unbbayes.io.mebn.prowl2.owlapi.SaveLoadAliasTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.158 s -- in unbbayes.io.mebn.prowl2.owlapi.NaiveBayesHypothesisManagementTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in unbbayes.io.mebn.prowl2.owlapi.SavePROWL2SSBNOfflineTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.301 s -- in unbbayes.io.mebn.prowl2.owlapi.LoadSaveMultipleOntologyTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in unbbayes.io.mebn.prowl2.owlapi.ContextConstantSaveLoadTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in unbbayes.io.mebn.prowl2.ssbn.owlapi.RandomEvidenceCSVGeneratorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.io.mebn.prowl2.ssbn.owlapi.SimpleTurtleIndividualGeneratorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in unbbayes.io.mebn.prowl2.ssbn.owlapi.OntologyIndividualGeneratorPipelineTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in unbbayes.io.mebn.prowl2.SaveLoadEntityExplanationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.070 s -- in unbbayes.io.mebn.prowl2.UbfIO2SimpleTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in unbbayes.io.mebn.prowl2.SSBNDescriptionFillerImplTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.io.IdAwareCSVMultiEvidenceIOTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in unbbayes.docs.Prowl2PageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in TestOWLAPIProfileChecker
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.15 s -- in unbbayes.prs.mebn.simulation.sampling.GibbsSamplingSSBNExamplesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.615 s -- in unbbayes.prs.mebn.simulation.sampling.GibbsSamplingSSBNGeneratorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.276 s -- in unbbayes.docs.MebnGibbsPageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 50.60 s -- in unbbayes.PROWL2TextModeRunnerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 145.8 s -- in unbbayes.prs.mebn.kb.extension.ontology.protege.ProtegeGuiQueryPathTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.81 s -- in unbbayes.prs.mebn.kb.PowerLoomKBWithPROWL2Test
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.070 s -- in unbbayes.io.mebn.UbfIO2Test
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.844 s -- in unbbayes.io.mebn.TestOWLAPICompatiblePROWL2IO
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.44 s -- in unbbayes.io.mebn.SaveSeparateABoxTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.973 s -- in unbbayes.io.mebn.owlapi.DefaultNonPROWL2ClassExtractorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.385 s -- in unbbayes.io.mebn.owlapi.SaveLoadAliasTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 43.40 s -- in unbbayes.docs.Prowl2ProtegePageTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in unbbayes.build.ShippedExamplesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in unbbayes.build.MvnLibHasOnlyInstalledJarsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in unbbayes.prs.medg.ssid.SSIDGeneratorNameTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.426 s -- in unbbayes.prs.medg.ssid.SSIDGeneratorWindowTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.634 s -- in unbbayes.io.medg.PROWLDecisionIOTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.636 s -- in unbbayes.io.medg.PROWL2DecisionIOTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.589 s -- in unbbayes.io.medg.SaveLoadEntityExplanationTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.275 s -- in unbbayes.docs.MedgPageTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.229 s -- in unbbayes.gui.medg.ssid.SSIDOptionPanelTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.466 s -- in unbbayes.prs.mebn.kb.extension.triplestore.TriplestoreShortNamesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.prs.mebn.kb.extension.triplestore.TriplestoreIRIHelpersTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in unbbayes.triplestore.PluginLibrariesTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.195 s -- in unbbayes.triplestore.TriplestoreControllerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in unbbayes.io.mebn.prowl2rl.LocalDefinitionsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.559 s -- in unbbayes.docs.Prowl2RlPageTest
+[INFO] Reactor Summary:
+[INFO] UnBBayes Learning 1.14.11-SNAPSHOT ................. SUCCESS [ 12.964 s]
+[INFO] Medical Metaphor 1.2.3-SNAPSHOT .................... SUCCESS [  0.772 s]
+[INFO] Afin Metaphor 1.2.2-SNAPSHOT ....................... SUCCESS [  1.142 s]
+[INFO] Incrementally/dynamically compile junction tree structures 1.0.5-SNAPSHOT SUCCESS [  6.370 s]
+[INFO] Noisy-Max feature 0.1.5-SNAPSHOT ................... SUCCESS [  1.584 s]
+[INFO] Multiple Sectioned Bayesian Network 1.1.5-SNAPSHOT . SUCCESS [  0.299 s]
+[INFO] Multi-Entity Bayesian Network 1.20.20-SNAPSHOT ..... SUCCESS [ 13.276 s]
+[INFO] Probabilistic Relational Model 0.1.2-SNAPSHOT ...... SUCCESS [  0.239 s]
+[INFO] Markov Logic Network 1.0.7-SNAPSHOT ................ SUCCESS [  0.823 s]
+[INFO] Montecarlo Logic Sampling 1.1.3-SNAPSHOT ........... SUCCESS [ 11.285 s]
+[INFO] Stub 1.0.0 ......................................... SUCCESS [  0.007 s]
+[INFO] Stub 1.0.0 ......................................... SUCCESS [  0.010 s]
+[INFO] UnBBayes Server with Spring Boot 0.0.1-SNAPSHOT .... SUCCESS [  1.596 s]
+[INFO] Uncertainty Modeling Process for Semantic Technologies 1.1.7-SNAPSHOT SUCCESS [  0.964 s]
+[INFO] UnBBayes Incremental Learning 1.2.6-SNAPSHOT ....... SUCCESS [  0.969 s]
+[INFO] UnBMiner 1.2.9-SNAPSHOT ............................ SUCCESS [ 13.798 s]
+[INFO] UnBBayes-SBN Parent project 0.2.0-SNAPSHOT ......... SUCCESS [  0.000 s]
+[INFO] UnBBayes-SBN plug-in 0.2.0-SNAPSHOT ................ SUCCESS [  1.112 s]
+[INFO] UnBBayes-SBN CLI 0.2.0-SNAPSHOT .................... SUCCESS [02:17 min]
+[INFO] UnBBayes-SBN server 0.2.0-SNAPSHOT ................. SUCCESS [  1.490 s]
+[INFO] Object Oriented Bayesian Network 1.3.6-SNAPSHOT .... SUCCESS [  0.407 s]
+[INFO] Object Oriented Bayesian Network Japanese Localization 1.1.1-SNAPSHOT SUCCESS [  0.044 s]
+[INFO] Likelihood Weighting 1.2.1-SNAPSHOT ................ SUCCESS [  1.197 s]
+[INFO] Gibbs 1.3.4-SNAPSHOT ............................... SUCCESS [  5.147 s]
+[INFO] Least and Most Probable Explanation Algorithms 2.0.4-SNAPSHOT SUCCESS [  3.193 s]
+[INFO] Markov Engine for Combo Trades in Combinatorial Prediction Market 1.6.14 SUCCESS [02:13 min]
+[INFO] SSBN generator which delegates SSBN to noisy max plug-in 0.0.4-SNAPSHOT SUCCESS [  1.647 s]
+[INFO] MEBN to MSBN converter 1.0.0 ....................... SUCCESS [  0.297 s]
+[INFO] Non-GUI PR-OWL 2 Ontology Reasoner 1.0.4-SNAPSHOT .. SUCCESS [  3.584 s]
+[INFO] Grounded MEBN reasoner with Gibbs sampling 0.1.5-SNAPSHOT SUCCESS [ 24.660 s]
+[INFO] Protege 4.1 jars for the Protege based ontology editor 1.2.7-SNAPSHOT SUCCESS [  0.060 s]
+[INFO] Protégé Based Ontology Editor 1.2.13-SNAPSHOT ...... SUCCESS [04:59 min]
+[INFO] Multi-Entity Decision Graph 0.0.6-SNAPSHOT ......... SUCCESS [ 12.751 s]
+[INFO] PR-OWL 2 RL 1.0.9-SNAPSHOT ......................... SUCCESS [ 19.161 s]
+[INFO] UnBBayes modules (aggregator) 4.49.0-SNAPSHOT ...... SUCCESS [  0.000 s]
+[ERROR] Probabilistic Relational Model with Reference Uncertainty 0.2.5-SNAPSHOT FAILURE [  1.542 s]
+[ERROR] Set of utility programs for optimization problems 1.3.0 FAILURE [08:02 min]
+[ERROR] BUILD FAILURE

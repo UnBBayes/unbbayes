@@ -1,0 +1,3 @@
+Picked up JAVA_TOOL_OPTIONS: -javaagent:~/Developer/unbbayes/dev-display/window-placement.jar -Dapple.awt.UIElement=true
+Note: <repo>/tools/docs-screenshots/MebnTutorial.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
