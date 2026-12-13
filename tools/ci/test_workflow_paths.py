@@ -136,11 +136,23 @@ class PathFilterTest(unittest.TestCase):
         self.check(["docs/a.md", "web/client/src/App.tsx"], True, False, False)
         self.check(["docs/a.md", "python/src/x.py", "web/README.md"], True, False, True)
 
-    def test_main_release_and_tags_always_run(self):
+    def test_push_uses_the_same_list_as_a_pr_and_tags_are_unfiltered(self):
         for name in (WEB, MCP, PY):
             text = on_section_lines(name)
-            self.assertIn("  push:\n    branches: [main, 'release/**']\n    tags: ['**']\n", text, name)
-            self.assertEqual([], section_items(text, "push", "paths", 6), name + " push must have no path filter")
+            self.assertIn("    branches: [main, 'release/**', '!release/**-commit']\n    tags: ['**']\n", text, name)
+            self.assertEqual(section_items(text, "pull_request", "paths", 6),
+                             section_items(text, "push", "paths", 6), name)
+
+    def test_a_push_to_main_with_only_docs_skips_and_a_core_push_runs_web(self):
+        for name, docs_runs in ((WEB, False), (MCP, False), (PY, False)):
+            patterns = section_items(on_section_lines(name), "push", "paths", 6)
+            self.assertEqual(docs_runs, any(matches(patterns, f) for f in ["docs/a.md"]), name)
+        web = section_items(on_section_lines(WEB), "push", "paths", 6)
+        self.assertTrue(any(matches(web, f) for f in ["src/main/java/unbbayes/A.java"]))
+
+    def test_release_pr_branches_are_not_push_branches(self):
+        for name in (WEB, MCP, PY):
+            self.assertIn("'!release/**-commit'", on_section_lines(name), name)
 
     def test_every_filter_starts_with_everything(self):
         for name in (WEB, MCP, PY):

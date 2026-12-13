@@ -4,10 +4,22 @@
 name: Python
 
 on:
-  # main, release/* and tags always run everything (#1566).
+  # Pushes to main and release/* use the same list as a PR (a merge that changes only docs needs no run;
+  # "release/**-commit" branches are PR branches, so they are left out); tags are never filtered (#1566).
   push:
-    branches: [main, 'release/**']
+    branches: [main, 'release/**', '!release/**-commit']
     tags: ['**']
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - 'src/test/java/unbbayes/parity/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
   # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
   # The package reads testdata/parity/, the networks its cases name (examples/) and the Java runner's
