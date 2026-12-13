@@ -162,8 +162,8 @@ A network too big to compile within the limits is refused with a message that sa
 - **`path_not_allowed`.** The file is outside the networks folder. Move it in, or add another `--root`.
 - **The extension's folder is empty.** That is normal on a first start: the folder `~/Documents/UnBBayes` is
   made then. Copy your networks into it, or ask the assistant to build and save one.
-- **`"network": null` is refused as an unknown network** (#1202). Leave the argument out to mean the last
-  network used. Fixed in 1.1.
+- **`"network": null` is refused as an unknown network** (#1202). Fixed in 1.1: `null` now means the last
+  network used, like leaving the argument out. In 1.0, leave the argument out.
 - **`timeout` or `busy`.** The network is too big for the time limit, or an earlier call is still running in the
   background. Retry later, raise `--timeout-seconds`, or restart the server.
 - **`401` or `403` over HTTP.** The token is missing or wrong (`Authorization: Bearer <token>`), or the request

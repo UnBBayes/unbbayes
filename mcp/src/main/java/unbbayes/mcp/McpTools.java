@@ -181,7 +181,10 @@ public class McpTools implements ToolBackend {
 		if (STARTERS.contains(name)) {
 			return start(name, args);
 		}
-		String id = args.has(NETWORK_ARG) ? String.valueOf(args.remove(NETWORK_ARG)) : current;
+		// "network": null means "not given", like leaving it out: LLM tool callers often send null for an optional
+		// argument they do not use (#1202). The key is removed either way, so it never reaches the action.
+		Object given = args.remove(NETWORK_ARG);
+		String id = given == null || JSONObject.NULL.equals(given) ? current : String.valueOf(given);
 		NetworkSession session = id == null ? null : sessions.get(id);
 		if (session == null) {
 			return failure(name, id, new ActionException(id == null ? ActionException.NO_NETWORK : UNKNOWN_NETWORK,

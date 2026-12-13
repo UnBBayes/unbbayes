@@ -13,6 +13,12 @@ on the "Unreleased" heading.
 |---|---|
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
 
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 1202 | `"network": null` in a tool call now means "not given": the network used last, as when the argument is left out. It was refused as an unknown network called "null". Callers that send `null` for optional arguments, language models above all, no longer fail. |
+
 ## 1.0.0 (2026-12-12)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,

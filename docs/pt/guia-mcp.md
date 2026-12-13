@@ -162,8 +162,8 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
 - **`path_not_allowed`.** O arquivo está fora da pasta de redes. Mova-o para dentro ou acrescente outro `--root`.
 - **A pasta da extensão está vazia.** É normal na primeira vez: a pasta `~/Documents/UnBBayes` é criada nesse
   momento. Copie suas redes para ela, ou peça ao assistente que monte e salve uma.
-- **`"network": null` é recusado como rede desconhecida** (#1202). Deixe o argumento de fora para significar a
-  última rede usada. Corrigido na 1.1.
+- **`"network": null` é recusado como rede desconhecida** (#1202). Corrigido na 1.1: `null` agora significa a
+  última rede usada, como deixar o argumento de fora. Na 1.0, deixe o argumento de fora.
 - **`timeout` ou `busy`.** A rede é grande demais para o limite de tempo, ou uma chamada anterior ainda roda em
   segundo plano. Tente depois, aumente `--timeout-seconds` ou reinicie o servidor.
 - **`401` ou `403` por HTTP.** O token falta ou está errado (`Authorization: Bearer <token>`), ou o pedido veio de
