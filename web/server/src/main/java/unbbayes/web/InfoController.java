@@ -16,13 +16,18 @@ import unbbayes.actions.ActionRegistry;
 import unbbayes.web.network.NetworkService;
 
 /**
- * {@code GET /api/info}: this service's version and the core's it was built with (#973), and the
- * actions it offers, from the core's action layer.
+ * {@code GET /api/info}: this service's version and the core's it was built with (#973), the actions it
+ * offers, from the core's action layer, and the REST API versions it serves (#1463).
  */
 @RestController
 public class InfoController {
 
-	private final ActionRegistry actions = ActionRegistry.standard();
+	/**
+	 * The actions this server runs: the registry without the ones it refuses (file and undo actions,
+	 * {@link NetworkService#REFUSED}), so nothing here advertises an action the server answers with
+	 * not_allowed (#1463, ADR #1315 §2).
+	 */
+	private final ActionRegistry actions = ActionRegistry.standardWithout(NetworkService.REFUSED);
 	/** From META-INF/build-info.properties; missing when run from an IDE without a Maven build. */
 	private final BuildProperties build;
 	/** Whether deleting is allowed (#1261); null in tests that build the controller alone. */
@@ -30,8 +35,13 @@ public class InfoController {
 	/** The visit counter's address (#1398); empty, the default, means the editor counts nothing. */
 	private final String analytics;
 
+	/** Whether /api/v1 is served (#1463); off on the public instance until Web 1.2.0. */
+	private final boolean v1;
+
 	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks,
-			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics) {
+			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics,
+			@Value("${unbbayes.web.api.v1.enabled:true}") boolean v1) {
+		this.v1 = v1;
 		this.build = build.getIfAvailable();
 		this.networks = networks.getIfAvailable();
 		this.analytics = analytics == null ? "" : analytics.trim();
@@ -48,6 +58,8 @@ public class InfoController {
 		info.put("version", build == null ? null : build.getVersion());
 		info.put("coreVersion", build == null ? null : build.get("core.version"));
 		info.put("actions", names);
+		// the REST API versions served here (ADR #1315 §1): ["v1"], or none where v1 is off
+		info.put("api", Map.of("versions", v1 ? List.of("v1") : List.of()));
 		info.put("staticBuffersOff", CoreSetup.buffersOff());
 		// the start page shows Delete only when the server allows it (#1261)
 		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
