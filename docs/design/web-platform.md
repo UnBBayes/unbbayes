@@ -9,10 +9,11 @@ To use UnBBayes today, someone has to install Java and a desktop app. To share a
 they send a file. Nobody can edit a network together with someone else, and LLM agents
 can reach UnBBayes only through a local MCP server (#487).
 
-The existing Spring Boot module (`modules/unbbayes.server.springframework.boot`) is a
-skeleton: its endpoints log their arguments and return a failure message, and it was last
-changed in September 2025. This design starts fresh. The old module is Shou's to keep or
-retire.
+The old Spring Boot module (`unbbayes.server.springframework.boot`) was a
+skeleton: its endpoints logged their arguments and returned a failure message, and it was last
+changed in September 2025. This design started fresh. Rommel retired the old module (#1561): it is
+deprecated in Core 4.49.0 and removed in 4.50.0 (#1564); the replacement is the web server's REST API v1
+(`/api/networks`, including `/query` and `/export`, #1329). The old code stays in the git history.
 
 ## Goals and non-goals
 

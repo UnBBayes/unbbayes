@@ -40,6 +40,9 @@ public class Resources_pt extends GuiResources_pt {
         {"newMSBN","Nova MSBN"},
         {"newMSBNMn","M"},
 		{"MSBNModuleName" , "Redes Bayesianas Múltiplas-Seccionadas"},
+		// MSBNController: the question before moving to another section, and the compile error title (#514)
+		{"shiftAttentionQuestion", "Mudar a atenção para esta seção?"},
+		{"compilationErrorTitle", "Erro de compilação"},
 
 	};
 	

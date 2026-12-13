@@ -100,18 +100,35 @@ public class CentralPublishingSetupTest {
 		assertEquals("${release.allowSnapshots}", text(profile, "skip"));
 	}
 
-	/** The tutorial helpers jar stays out of the Central bundle: the release profile turns its execution off. */
+	/**
+	 * A dry run installs (deploy runs install first), so it must not write to the ~/.m2 that every session on a
+	 * machine shares: it uses a throwaway local repository unless one is passed in (CI passes its cache), and it
+	 * puts pom.xml back when it ends.
+	 */
 	@Test
-	public void releaseProfileDoesNotAttachTheTestsJar() throws Exception {
+	public void dryRunUsesAThrowawayLocalRepositoryAndRestoresThePom() throws Exception {
+		String dry = read("tools/release/central/dry-run.sh");
+		assertTrue(dry.contains("repo=\"${1:-$work/m2}\""));
+		assertTrue(dry.contains("-Dmaven.repo.local=$repo"));
+		assertTrue("pom.xml is put back", dry.contains("cp pom.xml \"$work/pom.xml.orig\"") && dry.contains("cp \"$work/pom.xml.orig\" \"$root/pom.xml\""));
+		assertTrue("CI keeps its cache by naming it", read(".github/workflows/maven-central-dry-run.yml")
+				.contains("tools/release/central/dry-run.sh \"$HOME/.m2/repository\""));
+	}
+
+	/** The tutorial helpers jar goes in the Central bundle (#1642): the release profile no longer turns its execution off. */
+	@Test
+	public void releaseProfileKeepsTheTutorialHelpersJarForCentral() throws Exception {
+		// modules pinned to a released core get TutorialPage from Central, so the release build attaches it
 		Element profile = releaseProfile();
-		assertTrue(profile.getTextContent().contains("tutorial-test-helpers"));
-		NodeList executions = profile.getElementsByTagName("execution");
-		boolean off = false;
-		for (int i = 0; i < executions.getLength(); i++) {
-			Element e = (Element) executions.item(i);
-			off |= "tutorial-test-helpers".equals(text(e, "id")) && "none".equals(text(e, "phase"));
-		}
-		assertTrue("tutorial-test-helpers must have phase none in the release profile", off);
+		assertFalse("the release profile must not switch tutorial-test-helpers off", profile.getTextContent().contains("tutorial-test-helpers"));
+		String main = read("pom.xml");
+		assertTrue("the build still creates it, with only TutorialPage", main.contains("tutorial-test-helpers")
+				&& main.contains("unbbayes/docs/TutorialPage.class"));
+		String dry = read("tools/release/central/dry-run.sh");
+		assertFalse("the dry run no longer refuses the tests jar", dry.contains("which is not for Central"));
+		assertTrue("the dry run requires it, signed and checksummed", dry.contains("tests_jar=\"unbbayes-$version-tests.jar\"")
+				&& dry.contains("gpg --batch --verify \"$dir/$tests_jar.asc\""));
+		assertTrue("and that it holds only TutorialPage", dry.contains("TutorialPage"));
 	}
 
 	/** The upload waits in the Portal for a human to publish, and signing needs no keyring. */

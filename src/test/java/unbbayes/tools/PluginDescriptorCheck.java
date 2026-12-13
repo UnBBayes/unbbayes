@@ -162,8 +162,7 @@ public class PluginDescriptorCheck {
 		Arrays.sort(children);
 		for (File child : children) {
 			String name = child.getName();
-			if (!child.isDirectory() || name.equals("target") || name.equals("src") || name.equals(".git")
-					|| name.equals("unbbayes.server.springframework.boot")) {
+			if (!child.isDirectory() || name.equals("target") || name.equals("src") || name.equals(".git")) {
 				continue;
 			}
 			if (name.equals("plugins")) {

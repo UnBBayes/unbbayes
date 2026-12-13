@@ -1,7 +1,6 @@
 package unbbayes.metaphor;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 
@@ -91,9 +90,10 @@ public class MetaphorResult extends JPanel {
 		jPanel4.setLayout(borderLayout3);
 		jLabel1.setText(getLikelyListTitle());
 		jLabel2.setText(getUnlikelyListTitle());
-		jTextArea3.setBackground(new Color(255, 255, 210));
+		// The two report areas keep the theme's own text-area colours. A fixed light-yellow background
+		// kept the dark theme's light text and became unreadable there (#540); the theme's colours also
+		// follow a theme switch while the window is open, which a fixed colour would not.
 		jTextArea3.setEditable(false);
-		jTextArea4.setBackground(new Color(255, 255, 210));
 		jTextArea4.setEditable(false);
 		jList1.setModel(listModel1);
 		jList1.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

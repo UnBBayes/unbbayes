@@ -105,7 +105,11 @@ class ActionsRestTest {
 		HttpResponse<String> first = post(action(id, "add_node"), RAIN, "Idempotency-Key", key);
 		assertEquals(200, first.statusCode(), first.body());
 		long version = new JSONObject(first.body()).getLong("version");
-		assertEquals("\"" + version + "\"", first.headers().firstValue("ETag").orElse(null));
+		// the network's ETag form, the same as GET /networks/{id} sends (#1466 follow-up)
+		String etag = first.headers().firstValue("ETag").orElse("");
+		assertTrue(etag.matches("\"" + version + "\\.[0-9a-f]{8}\""), etag);
+		assertEquals(etag, send(request("/api/v1/networks/" + id).GET().build()).headers().firstValue("ETag").orElse(null),
+				"an edit and a read of the same version send the same ETag");
 
 		HttpResponse<String> retry = post(action(id, "add_node"), RAIN, "Idempotency-Key", key);
 		assertEquals(200, retry.statusCode(), retry.body());
@@ -211,7 +215,11 @@ class ActionsRestTest {
 
 		assertEquals(200, post(action(id, "add_node"), "{\"name\":\"Sprinkler\",\"states\":[\"on\",\"off\"]}",
 				"If-Match", "*").statusCode());
-		assertEquals(400, post(action(id, "add_node"), RAIN, "If-Match", "twelve").statusCode());
+		HttpResponse<String> bad = post(action(id, "add_node"), RAIN, "If-Match", "twelve");
+		assertEquals(400, bad.statusCode());
+		// the message names both forms (#1466 follow-up)
+		String message = new JSONObject(bad.body()).getString("message");
+		assertTrue(message.contains("\"<version>\"") && message.contains("\"<version>.<engine tag>\""), message);
 	}
 
 	@Test

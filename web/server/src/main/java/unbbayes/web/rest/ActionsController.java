@@ -109,6 +109,8 @@ public class ActionsController {
 
 	/** The engine version in every result's ETag, so an engine fix invalidates every cached result. */
 	private final String engine;
+	/** The short engine tag in the network's ETag, the same one GET /networks/{id} sends. */
+	private final String engineTag;
 	/** Results already computed (#1466). */
 	private final ResultMemo memo;
 	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
@@ -124,6 +126,7 @@ public class ActionsController {
 		this.networks = networks;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engine = engineVersion(build.getIfAvailable());
+		this.engineTag = NetworkController.engineTag(engine);
 		this.memo = new ResultMemo(memoEntries, memoBytes);
 		if (readsPerSecond < 1 || readBurst < 1) {
 			throw new IllegalArgumentException("unbbayes.web.limits.reads-per-second and read-burst must be at least 1");
@@ -293,7 +296,7 @@ public class ActionsController {
 	@Operation(summary = "Run an action", description = "Runs one action of the action layer on the network; the body "
 			+ "is its arguments (GET /api/v1/actions lists them). Read-only actions may run on an earlier version "
 			+ "with ?version=N; edits apply to the current version and answer its new version in ETag.")
-	@ApiResponse(responseCode = "200", description = "The action's result; ETag is the network's version after it")
+	@ApiResponse(responseCode = "200", description = "The action's result; ETag is the network's version after it, as \"<version>.<engine tag>\"")
 	@ApiResponse(responseCode = "404", description = "No such network (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "412", description = "If-Match names a version the network has moved past (code stale_version)",
@@ -339,7 +342,8 @@ public class ActionsController {
 		} catch (ApiException e) {
 			throw ErrorCodes.isAboutTheNetwork(e.getError().code()) ? e : e.action(action);
 		}
-		return ResponseEntity.ok().eTag("\"" + view.version() + "\"").body(view);
+		// the network's ETag form, as GET /networks/{id} sends it: echo it as If-Match on the next edit
+		return ResponseEntity.ok().eTag(NetworkController.networkTag(view.version(), engineTag)).body(view);
 	}
 
 	/** The body as arguments: empty means none. */
@@ -414,8 +418,9 @@ public class ActionsController {
 		}
 		Matcher tag = VERSION_TAG.matcher(ifMatch.trim());
 		if (!tag.matches()) {
-			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "If-Match must be \"<version>\" or *",
-					"Send the ETag a read or an edit answered, e.g. If-Match: \"12\".");
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS,
+					"If-Match must be \"<version>\", \"<version>.<engine tag>\" (optionally W/) or *",
+					"Send the ETag a read or an edit answered, e.g. If-Match: \"12.3fa9c1d2\", or just the version, \"12\".");
 		}
 		return Long.parseLong(tag.group(1));
 	}

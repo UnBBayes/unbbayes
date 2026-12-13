@@ -78,7 +78,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
     clientOpId, so a retry returns the first result; `If-Match: "N"` refuses an edit with 412
     `stale_version` once the network has moved past version N, and the answer's `ETag` is the new
-    version. `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
+    version in the same `"<version>.<engine tag>"` form a read sends (`If-Match` takes either form). `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
     request body is at most `unbbayes.web.limits.body-bytes` (1 MiB). A batch is all or nothing: if a
     call fails, nothing changes and the answer is that call's error. A key names one call: reusing it
     for another action or other arguments is 422 `idempotency_key_reused`. **Send a key if you will

@@ -80,7 +80,6 @@ module artifacts from the local repository; the other artifacts were already the
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
 | unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current; the plug-in template: `mvn package` builds its ZIP (#329) |
 | unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld`; older copy of the template, see its README.txt (#329) |
-| unbbayes.server.springframework.boot | yes | yes | 3 / 3 / 0 / 0 | `testIndex` expects a literal `<html>`; two tests are "Not implemented yet" |
 | unbbayes.pomc/pomcPlugin | no | yes | no tests | `UMPSTProject` implements `Graph.getLabel`/`setLabel`; `Resources_pt.java` converted to UTF-8 (#155) |
 | unbbayes.learning.incrementalLearning | no | yes | 1 / 0 / 0 / 0 | |
 | unbbayes.datamining | no | yes | 11 / 1 / 0 / 0 | plot and miglayout jars from `lib/repository`; BOM removed from one source; `DiscretizationTest...Batch3aSampleNA` fails; tests write files into the module folder |
