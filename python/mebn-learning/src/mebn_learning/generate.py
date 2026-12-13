@@ -4,6 +4,7 @@ The configurations of the evaluation plan (G-main, G-large, G-shift, G-out) arri
 module is the pilot generator behind a seeded entry point: one seed gives one schema, one planted theory
 and one data set, identically on every machine that has the same numpy.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,8 +26,9 @@ class Generated:
     values: dict[str, np.ndarray]
 
 
-def generate(seed: int, n_types: int = 3, extra_fks: int = 1, root_entities: int = 100,
-             p_gate: float = 0.0, fanout: int = 3) -> Generated:
+def generate(
+    seed: int, n_types: int = 3, extra_fks: int = 1, root_entities: int = 100, p_gate: float = 0.0, fanout: int = 3
+) -> Generated:
     """Generate a schema, a planted theory and a data set from ``seed``.
 
     Entity type ``T{i}`` has ``root_entities * fanout**i`` entities, so deeper types have more entities
@@ -40,7 +42,7 @@ def generate(seed: int, n_types: int = 3, extra_fks: int = 1, root_entities: int
     rng = np.random.default_rng(seed)
     schema = random_schema(rng, n_types=n_types, extra_fks=extra_fks)
     theory = random_theory(rng, schema, p_gate=p_gate)
-    sizes = {t: root_entities * fanout ** i for i, t in enumerate(schema.types)}
+    sizes = {t: root_entities * fanout**i for i, t in enumerate(schema.types)}
     skel = random_skeleton(rng, schema, sizes)
     values = sample(rng, theory, skel)
     return Generated(schema, theory, skel, values)

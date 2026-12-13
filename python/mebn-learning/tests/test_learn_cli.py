@@ -1,4 +1,5 @@
 """Learning, the report and the command line, on the bundled example and on small generated data."""
+
 import json
 from pathlib import Path
 
@@ -15,15 +16,21 @@ EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "example"
 def _planted_slots(folder):
     schema, *_ = read_dataset(folder)
     truth = read_truth(folder, schema)
-    return {(c, f.slot.attr, tuple((s.fk, s.fwd) for s in f.slot.path))
-            for c, fam in truth.families.items() for f in fam.features}
+    return {
+        (c, f.slot.attr, tuple((s.fk, s.fwd) for s in f.slot.path))
+        for c, fam in truth.families.items()
+        for f in fam.features
+    }
 
 
 def test_learn_recovers_the_planted_arcs_of_the_example():
     schema, order, skel, values = read_dataset(EXAMPLE)
     theory = learn_theory(schema, order, skel, values)
-    prob = {(c, a["attr"], tuple((s["fk"], s["fwd"]) for s in a["path"])): a["probability"]
-            for c, fam in theory["families"].items() for a in fam["arcs"]}
+    prob = {
+        (c, a["attr"], tuple((s["fk"], s["fwd"]) for s in a["path"])): a["probability"]
+        for c, fam in theory["families"].items()
+        for a in fam["arcs"]
+    }
     planted = _planted_slots(EXAMPLE)
     assert planted
     found = [p for p in planted if prob.get(p, 0.0) > 0.5]

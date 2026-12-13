@@ -17,6 +17,7 @@ The language is a finite fragment of MEBN (see problem-formulation.md, section 2
 
 Research code: written for clarity and for checking the derivations, not for speed or reuse.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -267,8 +268,13 @@ def config_index(cols: list[np.ndarray], cards: list[int], n: int) -> tuple[np.n
 # --------------------------------------------------------------------------------------
 
 
-def random_schema(rng: np.random.Generator, n_types: int = 3, extra_fks: int = 1,
-                  attrs_per_type: tuple[int, int] = (2, 3), with_subs: bool = True) -> Schema:
+def random_schema(
+    rng: np.random.Generator,
+    n_types: int = 3,
+    extra_fks: int = 1,
+    attrs_per_type: tuple[int, int] = (2, 3),
+    with_subs: bool = True,
+) -> Schema:
     types = [f"T{i}" for i in range(n_types)]
     fks = []
     for i in range(1, n_types):  # a spanning tree: later types point at earlier ones
@@ -305,8 +311,14 @@ def _table(rng: np.random.Generator, q: int, r: int, min_tv: float, tries: int =
     return best
 
 
-def random_theory(rng: np.random.Generator, schema: Schema, max_len: int = 2, max_parents: int = 2,
-                  p_gate: float = 0.0, min_tv: float = 0.15) -> Theory:
+def random_theory(
+    rng: np.random.Generator,
+    schema: Schema,
+    max_len: int = 2,
+    max_parents: int = 2,
+    p_gate: float = 0.0,
+    min_tv: float = 0.15,
+) -> Theory:
     order = [a.name for a in schema.attrs]
     rng.shuffle(order)
     families = {}
@@ -364,8 +376,9 @@ def sample(rng: np.random.Generator, theory: Theory, skel: Skeleton) -> dict[str
 # --------------------------------------------------------------------------------------
 
 
-def log_ml(y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int], alpha: float = 1.0,
-           mask: np.ndarray | None = None) -> float:
+def log_ml(
+    y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int], alpha: float = 1.0, mask: np.ndarray | None = None
+) -> float:
     """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``.
 
     ``mask`` marks the groundings whose gating context holds; the others share one default row.
@@ -415,8 +428,16 @@ class FamilyScores:
     gate_list: list[Gate | None]
 
 
-def score_family(schema: Schema, g: Grounder, values: dict[str, np.ndarray], child: str, slots: list[Slot],
-                 max_parents: int = 2, alpha: float = 1.0, gates: list[Gate | None] | None = None) -> FamilyScores:
+def score_family(
+    schema: Schema,
+    g: Grounder,
+    values: dict[str, np.ndarray],
+    child: str,
+    slots: list[Slot],
+    max_parents: int = 2,
+    alpha: float = 1.0,
+    gates: list[Gate | None] | None = None,
+) -> FamilyScores:
     a = schema.attr(child)
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
@@ -444,8 +465,17 @@ def score_family(schema: Schema, g: Grounder, values: dict[str, np.ndarray], chi
                     m = np.zeros(len(slots), dtype=bool)
                     m[list(combo)] = True
                     member.append(m)
-    return FamilyScores(child, slots, sets, set_gates, np.array(logml), np.array(member).reshape(len(sets), len(slots)),
-                        np.array([len(f) for f in feats]), np.array(gate_id), gate_list)
+    return FamilyScores(
+        child,
+        slots,
+        sets,
+        set_gates,
+        np.array(logml),
+        np.array(member).reshape(len(sets), len(slots)),
+        np.array([len(f) for f in feats]),
+        np.array(gate_id),
+        gate_list,
+    )
 
 
 def log_prior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0) -> np.ndarray:
@@ -483,8 +513,14 @@ def slot_logits(pi: np.ndarray, base: float, lam_pos: float, lam_neg: float) -> 
     return base + lam_pos * np.maximum(ell, 0.0) + lam_neg * np.minimum(ell, 0.0)
 
 
-def learn_trust(families: list[FamilyScores], pis: list[np.ndarray], bases: list[float],
-                grid: np.ndarray | None = None, rate: float = 0.5, symmetric: bool = False):
+def learn_trust(
+    families: list[FamilyScores],
+    pis: list[np.ndarray],
+    bases: list[float],
+    grid: np.ndarray | None = None,
+    rate: float = 0.5,
+    symmetric: bool = False,
+):
     """Type-II maximum a posteriori estimate of the trust (lam_pos, lam_neg).
 
     Maximises the sum over child templates of the log evidence, plus an exponential hyperprior

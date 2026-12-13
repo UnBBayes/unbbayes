@@ -1,4 +1,5 @@
 """The pilot's sanity checks of the core against brute force (ported from the pilot's checks.py)."""
+
 import math
 
 import numpy as np
@@ -25,7 +26,7 @@ def test_log_ml_equals_numerical_integral():
     """Binary child, no parents, BDeu alpha=1 means a Beta(0.5, 0.5) prior: integrate it numerically."""
     y = np.array([0, 1, 1, 1, 0, 1, 1])
     n1, n0 = int(y.sum()), int((1 - y).sum())
-    f = lambda t: t**n1 * (1 - t)**n0 * t**-0.5 * (1 - t)**-0.5 / math.pi
+    f = lambda t: t**n1 * (1 - t) ** n0 * t**-0.5 * (1 - t) ** -0.5 / math.pi
     expected = math.log(integrate.quad(f, 0, 1)[0])
     assert log_ml(y, 2, [], []) == pytest.approx(expected, abs=1e-6)
 
@@ -37,8 +38,13 @@ def test_log_ml_with_one_parent_is_the_sum_of_row_scores():
 
     def row(yy, a):
         k1, k0 = int(yy.sum()), int((1 - yy).sum())
-        return (math.lgamma(2 * a) - math.lgamma(2 * a + k1 + k0) + math.lgamma(a + k1) + math.lgamma(a + k0)
-                - 2 * math.lgamma(a))
+        return (
+            math.lgamma(2 * a)
+            - math.lgamma(2 * a + k1 + k0)
+            + math.lgamma(a + k1)
+            + math.lgamma(a + k0)
+            - 2 * math.lgamma(a)
+        )
 
     assert log_ml(y, 2, [x], [2]) == pytest.approx(row(y[x == 0], 0.25) + row(y[x == 1], 0.25), abs=1e-9)
 

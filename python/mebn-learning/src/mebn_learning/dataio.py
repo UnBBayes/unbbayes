@@ -11,6 +11,7 @@ Layout of a folder::
 
 The loaders for real data bases (keys, foreign keys, SQLite) extend this format in issue #1715.
 """
+
 from __future__ import annotations
 
 import csv
@@ -94,8 +95,14 @@ def theory_from_dict(schema: Schema, d: dict) -> Theory:
     return Theory(schema, list(d["order"]), fams)
 
 
-def write_dataset(folder: str | Path, schema: Schema, order: list[str], skel: Skeleton,
-                  values: dict[str, np.ndarray], theory: Theory | None = None) -> None:
+def write_dataset(
+    folder: str | Path,
+    schema: Schema,
+    order: list[str],
+    skel: Skeleton,
+    values: dict[str, np.ndarray],
+    theory: Theory | None = None,
+) -> None:
     """Write a data set (and the planted theory, if given) to ``folder`` (created if missing)."""
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -108,8 +115,12 @@ def write_dataset(folder: str | Path, schema: Schema, order: list[str], skel: Sk
             w = csv.writer(fh)
             w.writerow(["id"] + [f.name for f in fks] + [a.name for a in attrs] + list(subs))
             for i in range(skel.n[t]):
-                w.writerow([i] + [int(skel.fk[f.name][i]) for f in fks] + [int(values[a.name][i]) for a in attrs]
-                           + [int(skel.sub[s][i]) for s in subs])
+                w.writerow(
+                    [i]
+                    + [int(skel.fk[f.name][i]) for f in fks]
+                    + [int(values[a.name][i]) for a in attrs]
+                    + [int(skel.sub[s][i]) for s in subs]
+                )
     if theory is not None:
         (out / "truth.json").write_text(json.dumps(theory_to_dict(theory), indent=2) + "\n")
 

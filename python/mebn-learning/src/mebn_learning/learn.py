@@ -7,6 +7,7 @@ uniform inclusion prior (1 / number of candidate slots per slot). The *probabili
 posterior inclusion probability of its slot; the arcs of the reported theory are the slots of the most
 probable parent set (MAP). Every arc carries its ``source``: ``data`` here (no elicited prior yet).
 """
+
 from __future__ import annotations
 
 import math
@@ -29,8 +30,15 @@ from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
 FORMAT = "mebn-learning-theory/1"
 
 
-def learn_theory(schema: Schema, order: list[str], skel: Skeleton, values: dict[str, np.ndarray],
-                 max_len: int = 2, max_parents: int = 2, search_gates: bool = True) -> dict:
+def learn_theory(
+    schema: Schema,
+    order: list[str],
+    skel: Skeleton,
+    values: dict[str, np.ndarray],
+    max_len: int = 2,
+    max_parents: int = 2,
+    search_gates: bool = True,
+) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
     The result lists, per template, every candidate arc with its posterior probability and source, the
@@ -61,17 +69,35 @@ def learn_theory(schema: Schema, order: list[str], skel: Skeleton, values: dict[
         table = fitted_table(values[child], attr.r, list(cols), list(cards), mask=mask)
         # Posterior probability that some gating context applies (weight of all gated sets).
         gate_p = float(w[np.array([x is not None for x in fs.gates])].sum())
-        arcs = [{"path": [{"fk": s.fk, "fwd": s.fwd} for s in sl.path], "attr": sl.attr,
-                 "description": f"{sl.attr} via {describe_path(schema, attr.etype, sl.path)}",
-                 "probability": float(pip[j]), "source": "data"} for j, sl in enumerate(cand)]
+        arcs = [
+            {
+                "path": [{"fk": s.fk, "fwd": s.fwd} for s in sl.path],
+                "attr": sl.attr,
+                "description": f"{sl.attr} via {describe_path(schema, attr.etype, sl.path)}",
+                "probability": float(pip[j]),
+                "source": "data",
+            }
+            for j, sl in enumerate(cand)
+        ]
         arcs.sort(key=lambda a: -a["probability"])
-        families[child] = _family_json(schema, child, arcs, feats, gate, gate_p, table, evidence, "data",
-                                       float(w[best]))
+        families[child] = _family_json(
+            schema, child, arcs, feats, gate, gate_p, table, evidence, "data", float(w[best])
+        )
     return {"format": FORMAT, "schema": schema_to_dict(schema, order), "families": families}
 
 
-def _family_json(schema: Schema, child: str, arcs: list[dict], feats, gate, gate_p, table: np.ndarray,
-                 evidence: float, source: str, map_weight: float) -> dict:
+def _family_json(
+    schema: Schema,
+    child: str,
+    arcs: list[dict],
+    feats,
+    gate,
+    gate_p,
+    table: np.ndarray,
+    evidence: float,
+    source: str,
+    map_weight: float,
+) -> dict:
     """Assemble the JSON of one family."""
     return {
         "entity_type": schema.attr(child).etype,

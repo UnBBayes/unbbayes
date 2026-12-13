@@ -1,4 +1,5 @@
 """Command line: ``mebn-learning generate``, ``learn`` and ``report``."""
+
 from __future__ import annotations
 
 import argparse
@@ -44,13 +45,21 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         if args.command == "generate":
-            generate_to_folder(args.folder, args.seed, n_types=args.types, extra_fks=args.extra_relations,
-                               root_entities=args.root_entities, p_gate=args.p_gate, fanout=args.fanout)
+            generate_to_folder(
+                args.folder,
+                args.seed,
+                n_types=args.types,
+                extra_fks=args.extra_relations,
+                root_entities=args.root_entities,
+                p_gate=args.p_gate,
+                fanout=args.fanout,
+            )
             print(f"wrote data and truth.json to {args.folder}")
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
-            theory = learn_theory(schema, order, skel, values, max_parents=args.max_parents,
-                                  search_gates=not args.no_gates)
+            theory = learn_theory(
+                schema, order, skel, values, max_parents=args.max_parents, search_gates=not args.no_gates
+            )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)
             (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")

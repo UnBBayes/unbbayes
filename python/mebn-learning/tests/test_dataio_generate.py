@@ -1,4 +1,5 @@
 """The data folder format and the seeded generator."""
+
 import json
 
 import numpy as np
