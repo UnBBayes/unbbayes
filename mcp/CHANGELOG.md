@@ -11,6 +11,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
+| 1680 | `set_evidence`'s description now names the Jeffrey-rule finding, `{"soft": [0.7, 0.3]}` (the probability a node should end up with, given the other findings), so a model sees it in `tools/list`; it had worked since the core's #967 but no client could discover it. A parity case, `asia-jeffrey`, checks it against the desktop's propagation. |
 | 1273 | The Claude Desktop extension uses the new UnBBayes brand mark as its icon (the pie with the Plano Piloto wings), taken from the repository's own brand files instead of the desktop app's old logo; the extension check fails a bundle whose icon is missing or not a 512 px PNG. |
 | 1013 | A local-model check of the release zip: `mcp/eval/ollama-e2e/run_ollama.py` starts the unzipped server, lets an Ollama model use its tools and checks that the answer quotes the number UnBBayes computes; the install guide (EN and PT) says how to use Ollama and what to expect from small models. |
 | 1012 | Three prompts (`prompts/list`, `prompts/get`): *build_network* (a situation in your words becomes a network, asking for the numbers it lacks), *explain_belief* (why a node has its probability, one finding at a time) and *compare_decisions* (the choices ranked by expected utility, with and without the evidence). Clients that show prompts (for example Claude Desktop's "+" menu) offer them as ready-made starts. |

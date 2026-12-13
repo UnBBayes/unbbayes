@@ -120,9 +120,9 @@ when `ops` holds only `set_evidence` steps with findings the desktop path enters
 - **Python:** pytest through the client, with python-0.1.0 (#1320).
 
 The seed set covers Asia (the ADR-001 anchor, X-ray and dyspnoea, merged evidence), ALARM, Cardio and the car-buyer
-influence diagram, with hard findings, ruled-out states (`not`) and likelihood (soft) findings.
-**Known gap:** the action layer has no Jeffrey-rule finding (a target marginal), so no case covers it
-yet (#1680).
+influence diagram, with hard findings, ruled-out states (`not`), likelihood (virtual) findings and, in `asia-jeffrey`, a
+Jeffrey-rule finding (`{"soft": [0.7, 0.3]}`, a target marginal; #1680). The Java runner checks that case
+against the desktop with its "use soft evidence instead of likelihood evidence" option.
 
 ## Finding the corpus
 

@@ -1,0 +1,61 @@
+{
+	"description": "Asia with Jeffrey-rule (soft) evidence: Smoker is observed to be 'yes' and the X-ray's probability is set to 70% abnormal by {\"soft\": [...]}, the desktop's \"use soft evidence instead of likelihood evidence\" option.",
+	"expect": {
+		"action": "query",
+		"beliefs": {
+			"A": {
+				"no": 0.9885878,
+				"yes": 0.011412175
+			},
+			"B": {
+				"no": 0.4,
+				"yes": 0.6
+			},
+			"D": {
+				"no": 0.33141214,
+				"yes": 0.6685878
+			},
+			"E": {
+				"no": 0.5047071,
+				"yes": 0.49529287
+			},
+			"L": {
+				"no": 0.5470987,
+				"yes": 0.4529013
+			},
+			"S": {
+				"no": 0,
+				"yes": 1
+			},
+			"T": {
+				"no": 0.95289826,
+				"yes": 0.047101736
+			},
+			"X": {
+				"no": 0.29999995,
+				"yes": 0.7
+			}
+		},
+		"probabilityOfEvidence": 0.50000006
+	},
+	"format": 1,
+	"id": "asia-jeffrey",
+	"network": "examples/bn/net/asia.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"S": "yes",
+					"X": {
+						"soft": [
+							0.7,
+							0.3
+						]
+					}
+				}
+			}
+		}
+	],
+	"source": "engine"
+}
