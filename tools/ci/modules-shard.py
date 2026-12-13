@@ -100,9 +100,12 @@ def affected_modules(modules, module_list):
 
 
 def needed_shards(modules, module_list):
-    """The shards that hold at least one affected module, in SHARDS order."""
+    """The shards that hold at least one affected module, in SHARDS order; every shard if none does."""
     affected = set(affected_modules(modules, module_list))
-    return [name for name in SHARDS if affected.intersection(shard_modules(name, modules))]
+    needed = [name for name in SHARDS if affected.intersection(shard_modules(name, modules))]
+    # fail safe: an empty answer (a list that names no module of modules/pom.xml, for example after a rename)
+    # would give the workflow an empty matrix; every shard runs instead
+    return needed or list(SHARDS)
 
 
 def all_modules(pom=None):

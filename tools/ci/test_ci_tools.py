@@ -125,9 +125,9 @@ class AffectedShardsTest(unittest.TestCase):
         for listed in (None, '', '  ', '[]', 'not json', '{"a": 1}', '[1, 2]'):
             self.assertEqual(shard.SHARDS, self.needed(listed), repr(listed))
 
-    def test_a_list_naming_no_known_module_runs_no_shard(self):
-        # select never prints this for a code change (it sets modules=false and the job is skipped)
-        self.assertEqual([], self.needed('["modules/does-not-exist"]'))
+    def test_a_list_naming_no_known_module_runs_every_shard(self):
+        # fail safe (#1562 review): an empty answer would be an empty matrix, so every shard runs
+        self.assertEqual(shard.SHARDS, self.needed('["modules/does-not-exist"]'))
 
     def test_a_shard_tests_only_its_affected_modules(self):
         keep = set(shard.affected_modules(self.MODULES, '["modules/MarkovEngine"]'))
