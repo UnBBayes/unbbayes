@@ -19,11 +19,6 @@ on the "Unreleased" heading.
 | Issue | Summary |
 |---|---|
 | 1541 | The `.mcpb` and the zips keep an (otherwise empty) `lib/plugins` folder, with a note in it, so the core no longer prints "plug-in folder not found" on start. The package smoke test fails if it does. |
-
-### Bugs fixed
-
-| Issue | Summary |
-|---|---|
 | 1202 | `"network": null` in a tool call now means "not given": the network used last, as when the argument is left out. It was refused as an unknown network called "null". Callers that send `null` for optional arguments, language models above all, no longer fail. |
 
 ## 1.0.0 (2026-12-12)
