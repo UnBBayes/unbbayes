@@ -83,17 +83,32 @@ jobs:
 
       # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
       # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
-      - name: Build, sign and upload the bundle
+      #
+      # Two steps, so that the upload happens at most once per run (#1639):
+      #  1. resolve and package (`verify`: compile, jars, signatures), through the retry shim of tools/ci/mvn
+      #     (#1242), which runs the build again, up to 3 times, when a download failed. Nothing leaves the
+      #     runner, so a retry cannot duplicate anything. Downloads come from Central itself (no mirror: the
+      #     signed bundle is built from what Central serves), and the resolver is told to fail a stuck
+      #     connection in a minute, not in half an hour.
+      #  2. `deploy`, which uploads the bundle: MVN_SHIM_RETRIES=0, so the shim never runs it twice, and no
+      #     resolver timeout, because a slow answer from Central after it accepted the bundle must not turn
+      #     into a "timeout" and a second upload. If this step fails, a person checks the Central Portal
+      #     before any re-dispatch (docs/design/maven-central.md).
+      - name: Resolve and package the bundle (retried on a failed download, nothing uploaded)
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          mvn -B -P release -DskipTests verify
+
+      - name: Upload the bundle (one attempt, never retried)
         env:
           CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        # Downloads come from Central itself (no mirror: the signed bundle is built from what Central serves).
-        # Maven's resolver is told to fail a stuck connection in a minute, not in half an hour, and the shim
-        # of tools/ci/mvn runs the build again, up to 3 times, only when a download failed (#1242), so a
-        # throttled Central shows up as a visible error or a retry, not as a silent hang (#1639).
         run: |
           export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
-          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
-          mvn -B -P release -DskipTests deploy
+          MVN_SHIM_RETRIES=0 mvn -B -P release -DskipTests deploy

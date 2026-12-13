@@ -80,6 +80,21 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
 dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
 
+### When the run fails (#1639)
+
+The publish workflow has two Maven steps, so that the bundle is uploaded at most once per run:
+
+1. **Resolve and package** (`mvn -P release -DskipTests verify`) runs through the CI retry shim
+   (`tools/ci/mvn`), which runs it again, up to 3 times, when a *download* failed, with resolver timeouts of
+   15 s to connect and 60 s per request. Nothing leaves the runner. If this step fails, nothing was uploaded:
+   dispatch the workflow again.
+2. **Upload** (`MVN_SHIM_RETRIES=0 mvn -P release -DskipTests deploy`) is one attempt, with no resolver
+   timeout. A slow answer from Central after it accepted the bundle must not look like a failure that is retried.
+
+If step 2 fails, **a person checks the Central Portal (Deployments) before any re-dispatch**: a deployment for
+this version may exist even though the run reports an error (for example when the answer was lost). Publish it,
+or drop it, as the Portal shows, and only then run the workflow again.
+
 ### Verifying signatures
 
 Every artifact on Central is signed with the UnBBayes release key:
