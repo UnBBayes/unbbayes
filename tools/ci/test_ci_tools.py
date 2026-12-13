@@ -70,6 +70,14 @@ class ShardTest(unittest.TestCase):
         finally:
             shard.SPLIT = saved
 
+    def test_markov_and_sbn_have_a_shard_each_and_the_old_name_gives_both(self):
+        modules = shard.all_modules()
+        self.assertEqual(['MarkovEngine'], shard.shard_modules('markov', modules))
+        self.assertEqual(['unbbayes.prs.sbn/cli'], shard.shard_modules('sbn', modules))
+        self.assertEqual(['MarkovEngine', 'unbbayes.prs.sbn/cli'], shard.shard_modules('markov-sbn', modules))
+        self.assertNotIn('markov-sbn', shard.SHARDS)
+        self.assertEqual('', shard.test_filter('markov-sbn'))
+
     def test_the_build_matrix_lists_every_shard(self):
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         self.assertIn('shard: [%s]' % ', '.join(shard.SHARDS), yml)
@@ -160,11 +168,11 @@ class VerifyTest(unittest.TestCase):
 
     def test_a_failed_a_cancelled_and_a_missing_shard_are_each_reported(self):
         with tempfile.TemporaryDirectory() as d:
-            self.shard_dirs(d, {'protege': 'failure', 'optimizer': 'cancelled', 'markov-sbn': None})
+            self.shard_dirs(d, {'protege': 'failure', 'optimizer': 'cancelled', 'markov': None})
             problems = counts.verify(d, shard.SHARDS)
             self.assertIn('shard protege finished as failure', problems)
             self.assertIn('shard optimizer finished as cancelled', problems)
-            self.assertIn('shard markov-sbn did not report', problems)
+            self.assertIn('shard markov did not report', problems)
             self.assertIn('shard rest did not report', problems)
 
 

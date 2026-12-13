@@ -19,6 +19,10 @@ named classes with `-Dtest=A,B`, the other runs the rest of the module with `-Dt
 run every test class of the module once. The Protégé editor took 9.4 to 11.5 min on main (2026-12-13), 275 s
 of it in ProtegeGuiQueryPathTest, which runs the VehicleIdentification query four times in four JVMs; the
 19 other tests take about as long again.
+
+MarkovEngine and the SBN CLI shared the `markov-sbn` shard until it became the slowest (7.3 to 13.6 min,
+2026-12-13; the two modules take about as long as each other), so each now has its own shard (#1569).
+`markov-sbn` stays a name this script accepts (ALIASES), giving both modules, for the Mac pilot (#1540).
 """
 import re
 import sys
@@ -29,9 +33,15 @@ SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
     'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
     'optimizer': ['OptimizerUtils'],
-    'markov-sbn': ['MarkovEngine', 'unbbayes.prs.sbn/cli'],
+    'markov': ['MarkovEngine'],
+    'sbn': ['unbbayes.prs.sbn/cli'],
 }
 SHARDS = list(SLOW) + ['rest']
+
+# names that are not shards of the matrix but still give modules: alias -> the shards it stands for
+ALIASES = {
+    'markov-sbn': ['markov', 'sbn'],
+}
 
 # modules tested by more than one shard, split by test class: module -> {shard: classes}. Exactly one shard
 # of a module lists None: it runs every test class the other shards of that module do not.
@@ -77,7 +87,9 @@ def all_modules(pom=None):
 
 
 def shard_modules(shard, modules):
-    """The modules of one shard: its slow ones, or (for `rest`) all the others."""
+    """The modules of one shard: its slow ones, or (for `rest`) all the others; an alias gives its shards'."""
+    if shard in ALIASES:
+        return [m for s in ALIASES[shard] for m in shard_modules(s, modules)]
     if shard == 'rest':
         slow = {m for group in SLOW.values() for m in group}
         return [m for m in modules if m not in slow]
@@ -103,7 +115,7 @@ def check(modules, root=None):
 
 def main(argv):
     if len(argv) == 3 and argv[1] == '--test':
-        if argv[2] not in SHARDS:
+        if argv[2] not in SHARDS and argv[2] not in ALIASES:
             raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
         print(test_filter(argv[2]))
         return
