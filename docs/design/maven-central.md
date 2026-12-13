@@ -48,8 +48,9 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    modules pin that core in step 2: push the tag, then `gh workflow run maven-central.yml --ref
    v4.49.0`. There is no tag-push trigger (a release candidate or a mistaken tag must not start an
    upload) and no trigger on the GitHub release (at step 3 the version is already on Central). The job
-   refuses a tag that isn't `v<major>.<minor>.<patch>`, and a tagged commit that is on neither main
-   nor a `release/*` branch (#1510, `tools/release/central/check-tag.sh`). So nothing reaches Central without his approval of that run, the same rule as
+   refuses a tag that isn't `v<major>.<minor>.<patch>`, a tagged commit whose `pom.xml` is a
+   `-SNAPSHOT` or names another version than the tag, and a tagged commit that is not the tip of
+   `release/<version>` (#1510, #1634, `tools/release/central/check-tag.sh`; the first `v4.49.0` pointed at main). So nothing reaches Central without his approval of that run, the same rule as
    deploys. The plugin uploads one bundle; publishing can be manual in the Portal at first
    (`autoPublish=false`), then automatic once the first releases look right. Central releases can't
    be deleted or replaced, so the first uploads are checked by hand.

@@ -159,6 +159,21 @@ public class CentralPublishingSetupTest {
 		assertTrue(read(".github/workflows/maven-central-dry-run.yml").contains("tools/release/central/test-check-tag.sh"));
 	}
 
+	/**
+	 * The tag check must refuse a snapshot or mismatched pom and any commit but the tip of release/&lt;version&gt;
+	 * (#1634: the first v4.49.0 pointed at main). The behaviour is exercised by test-check-tag.sh in the dry run;
+	 * this guards the rules so a later edit cannot drop them silently.
+	 */
+	@Test
+	public void tagCheckRequiresAFinalPomAndTheReleaseTip() throws Exception {
+		String check = read("tools/release/central/check-tag.sh");
+		assertTrue("must refuse a snapshot pom", check.contains("-SNAPSHOT"));
+		assertTrue("must compare the pom with the tag", check.contains("pom.xml at $sha is $pom"));
+		assertTrue("must require the tip of the release branch", check.contains("refs/remotes/origin/release/$version"));
+		String tests = read("tools/release/central/test-check-tag.sh");
+		assertTrue("the v4.49.0 miss must stay a test case", tests.contains("the v4.49.0 miss"));
+	}
+
 	/** The dry run has no secret, no environment, and never uploads. */
 	@Test
 	public void dryRunHasNoSecretsNoEnvironmentAndNeverUploads() throws Exception {
