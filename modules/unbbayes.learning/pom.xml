@@ -259,7 +259,8 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0</version>
+			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
+			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -369,6 +370,13 @@
 										<requireReleaseDeps>
 											<message>A final Learning release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
 											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- One exception (#1642, the Uber TL's ruling on #1503): the core's tests jar is not on Maven
+											     Central, so the page tests take TutorialPage from the reactor's core, at test scope only.
+											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. The version is
+											     the test-jar dependency's above and must move with it. -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+											</excludes>
 										</requireReleaseDeps>
 									</rules>
 									<fail>true</fail>
