@@ -9,7 +9,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 
 /**
- * Runs one of the Learning plug-in's structure learners (K2, B, hill climbing, tabu, MMHC, CBL-A, CBL-B) through
+ * Runs one of the Learning plug-in's structure learners (K2, B, hill climbing, tabu, GES, MMHC, PC-stable,
+ * CBL-A, CBL-B) through
  * {@link AlgorithmController}, the way the learning window and {@code TextModeLearningToolkit} do,
  * and returns the parents it chose (issue #828). Only the structure search is run: no parameter
  * learning, no network object.
@@ -97,6 +98,16 @@ public class UnBBayesLearner implements StructureLearner {
 	/** MMHC (#832) with BIC, as bnlearn's {@code mmhc} with its defaults. */
 	public static UnBBayesLearner mmhcBic() {
 		return new UnBBayesLearner("UnBBayes MMHC (BIC)", new String[] { "Scoring", "MMHC", "BIC", "" }, false);
+	}
+
+	/**
+	 * PC-stable (#378) with a G-squared test at alpha 0.01, the same significance level as the pgmpy
+	 * PC-stable baseline (issue #1080). The equivalence class is returned with undirected edges as
+	 * pairs of opposite arcs, as for {@link #gesBdeu()}.
+	 */
+	public static UnBBayesLearner pcStable() {
+		return new UnBBayesLearner("UnBBayes PC-stable (G2 0.01)",
+				new String[] { "IC", AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE, "", "0.01" }, false);
 	}
 
 	/** CBL-A (Cheng, Bell and Liu, given an order) with mutual-information threshold 0.01. */

@@ -15,6 +15,9 @@ done
 curl -fsS "$base/actuator/health" | grep -q '"UP"' || { echo "not healthy at $base" >&2; exit 1; }
 echo "healthy"
 
+# SMOKE_ALLOW_REMOTE=1: the service is meant to listen beyond this computer (behind a host's proxy,
+# unbbayes.web.allow-remote=true, #1266), or $base is a public URL: the listen check does not apply
+check_listening() {
 # no login yet (design D10): nothing may listen on another interface
 # (read from /proc/net/tcp*, so it needs no ss or netstat; inside a container, check from the host)
 listening="$(python3 - "$port" <<'PY'
@@ -41,6 +44,12 @@ echo "listening on: ${listening:-nothing}"
 if echo "$listening" | grep -vqxE '127\.0\.0\.1|v6:0000000000000000FFFF00000100007F'; then
   echo "port $port is open beyond 127.0.0.1" >&2
   exit 1
+fi
+}
+if [ "${SMOKE_ALLOW_REMOTE:-}" = "1" ]; then
+  echo "listen check skipped (SMOKE_ALLOW_REMOTE=1)"
+else
+  check_listening
 fi
 
 curl -fsS "$base/api/info" | python3 -c 'import json,sys; i=json.load(sys.stdin); print("version", i["version"], "core", i["coreVersion"])'

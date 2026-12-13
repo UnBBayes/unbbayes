@@ -18,7 +18,10 @@ in programs that edit and recompile large networks.
 
 - Java 21 and a JDK (`javac`).
 - The UnBBayes download from the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), unzipped:
-  `unbbayes.jar`, the `lib/` folder and `examples/bn/net/Pathfinder.net`.
+  `unbbayes.jar` and the `lib/` folder. The zip does not include the example network: download
+  [`Pathfinder.net`](https://raw.githubusercontent.com/UnBBayes/unbbayes/v4.48.85/examples/bn/net/Pathfinder.net) from GitHub
+  (or its [page](https://github.com/UnBBayes/unbbayes/blob/v4.48.85/examples/bn/net/Pathfinder.net)) and save it in your UnBBayes folder, as `examples/bn/net/Pathfinder.net` below,
+  or change the path.
 - The plug-in, version 1.0.4 or later, unzipped into the `plugins/` folder
   ([Install the plug-in](incremental-junction-tree.md#install-the-plug-in)). Its jar is
   `plugins/unbbayes.prs.bn.incrementalJT-<version>/*.jar`. (Version 1.0.3 reuses the junction tree after the

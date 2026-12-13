@@ -49,6 +49,11 @@ an issue number and a one-line summary that a user can understand. Rows are adde
 closes the issue. The release commit puts the version and date on the section headed "Unreleased".
 Changes that only touch tests, CI or docs are not listed.
 
+Each release or release candidate has its own section, headed by its version (`## 1.0.0-rc2`), and a
+later release never overwrites an earlier one. `web-release.yml` takes a release's notes from the section
+with its version, else from "Unreleased". A security fix also gets a security note under `docs/project/`,
+in English and Portuguese, like the XMLBIF one (#1194), and a test that keeps it honest.
+
 ## The workflow
 
 Before a release, every PR that changes `web/`, the core (`src/main/`), `examples/bn/` or `pom.xml`
@@ -89,10 +94,16 @@ Release candidate (needs Rommel's go):
   draft pre-release.
 - [ ] Rommel publishes the draft. He tries it on his Mac with the compose zip and with the jar:
   open, import, edit, evidence, an influence diagram, export.
+- [ ] The release's docs, what's-new and tutorial pages are on the branch the release will be tagged
+  from. No other release is cut from that branch before this one publishes; otherwise those pages
+  say "Coming in X". The news post PR is approved but not merged (Rommel, 2026-12-12: any
+  reference to a new release ships with it).
 - [ ] Fixes go in as normal PRs, then rc<n+1>.
 
 Final (needs Rommel's go):
 - [ ] Same steps with `<version>`. Then a PR moves `main` to the next `-SNAPSHOT` and opens an
   empty "Unreleased" section.
+- [ ] The tag contains the release's docs pages and none for another unpublished release. After
+  Rommel publishes, merge the news post PR.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.

@@ -20,6 +20,20 @@ public final class McpMain {
 
 	private McpMain() {}
 
+	/**
+	 * The core's plug-in framework logs through log4j 1.x, which prints "No appenders could be
+	 * found" on stderr at every start when nothing configures it. If the user gave no log4j
+	 * configuration, log errors (only) to stderr; stdout stays the protocol stream.
+	 */
+	static void quietLog4j() {
+		org.apache.log4j.Logger root = org.apache.log4j.Logger.getRootLogger();
+		if (!root.getAllAppenders().hasMoreElements()) {
+			root.addAppender(new org.apache.log4j.ConsoleAppender(
+					new org.apache.log4j.SimpleLayout(), org.apache.log4j.ConsoleAppender.SYSTEM_ERR));
+			root.setLevel(org.apache.log4j.Level.ERROR);
+		}
+	}
+
 	public static void main(String[] args) {
 		OutputStream protocolOut = redirectStdout();
 		System.setProperty("java.awt.headless", "true");
@@ -40,6 +54,7 @@ public final class McpMain {
 			// safe now: System.out already points at stderr
 			unbbayes.util.Debug.setDebug(true);
 		}
+		quietLog4j();
 		McpServer server;
 		try {
 			server = new McpServer(new McpTools(config), config);

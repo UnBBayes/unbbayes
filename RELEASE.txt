@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.46.66
+UNBBAYES VERSION 4.48.85
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
@@ -38,6 +38,11 @@ Number	Request ID	Summary
 83	922		Conditional soft evidence on nodes with no common clique ended in a NullPointerException; it now gives a clear error.
 84	1035		Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact.
 85	1289		Resizing or moving a node while its edges were being added or removed could fail with a ConcurrentModificationException; a shape now tells its edges from a stable copy of the list.
+86	1404		The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open; a test fails when a tutorial opens a network the zip lacks.
+87	1224		After setAsPermanentEvidence(..., true) deleted a node, the next propagate() started from the tables of before the evidence and gave wrong posteriors; the clique and separator tables are now refreshed in that case too.
+88	1402		Help > About showed the same Build ID (20211106-01) for every build; it is now stamped at build time with the UTC build time and the git commit (unknown when the build did not pass one).
+89	1474		The Maven groupId is now org.unbbayes in every POM (it was br.unb.cic, and edu.gmu.* in some plug-ins), with the project description, url, licence, developers and scm Maven Central requires; change the groupId in a project that depends on UnBBayes.
+90	1475		The Java Plug-in Framework jar is now org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1 (the same jar, renamed) instead of the net.sf.jpf 1.5-SNAPSHOT, so the core depends only on published versions. Its sources jar (the JPF 1.5.0 sources with UnBBayes' StandardPluginClassLoader patch of 2021-04-16, and the LGPL text) is published with it.
 
 
 UNBBAYES VERSION 4.38.64

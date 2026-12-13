@@ -35,7 +35,7 @@ This is one way of reusing UnBBayes' binary (jar) files in third-party applicati
 If you'd like to reuse UnBBayes' binary/code by developing plug-ins for UnBBayes instead, then please check ["My first plug-in" wiki page](my-first-plug-in.md).
 
 
-*Note*: The published binaries are the [UnBBayes core files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/) (latest release 4.22.18), the [UnBBayes-MEBN plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/) (1.18.14) and the [PR-OWL 2 plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/) (1.2.7), all on SourceForge. Links to code in this page point to the source in this repository: the core on `main`, and the plug-ins under `modules/`, which [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) imports (until it is merged, those paths are given as text, not links).
+*Note*: Current binaries (the core `unbbayes-<version>.zip` and one `<plug-in>-<version>-dist.zip` per plug-in, PR-OWL 2 included) are published on [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases). The older releases this page was written for are the [UnBBayes core files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/) (last release there 4.22.18), the [UnBBayes-MEBN plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/) (1.18.14) and the [PR-OWL 2 plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/) (1.2.7), all on SourceForge. Links to code in this page point to the source in this repository: the core on `main`, and the plug-ins under `modules/`, which [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) imports (until it is merged, those paths are given as text, not links).
 
 Please, also note that:
 
@@ -64,15 +64,16 @@ Please, also note that:
 
 The first step is to prepare all the necessary jar files.
 
-The rule of thumb is to download the ZIP distribution files (i.e., the [ZIP files available for download in sourceforge](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/)) for the UnBBayes core and all the plug-ins for the features you want to access in your application.
+The rule of thumb is to download the ZIP distribution files (i.e., the [ZIP files of a release on GitHub](https://github.com/UnBBayes/unbbayes/releases)) for the UnBBayes core and all the plug-ins for the features you want to access in your application.
 
 The distribution files will typically contain multiple jar files spread over multiple directories. Please remember that (in general) **ALL** those JAR files must be placed in your classpath for accessing UnBBayes and its plug-ins as API/library.
 
 The distributions (ZIP files) can be found under the following link:
-[https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/)
+[https://github.com/UnBBayes/unbbayes/releases](https://github.com/UnBBayes/unbbayes/releases)
+(releases up to core 4.22.18 are in the [SourceForge files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/)).
 
 If you only need the UnBBayes core (just for handling classic discrete Bayesian Networks and influence diagrams), then a shortcut is to
-simply go to the UnBBayes' project page in sourceforge ([http://sourceforge.net/projects/unbbayes/](http://sourceforge.net/projects/unbbayes/)) and press the “Download" button. This should let your browser download the UnBBayes core. 
+simply download `unbbayes-<version>.zip` from the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). This is the UnBBayes core. 
 
 
 If you also need to include the functionalities offered by the plug-ins, then you'll also need to download the respective plug-ins as well as all associated plug-ins it depends to (i.e., the plug-in dependency tree).
@@ -81,9 +82,9 @@ If you also need to include the functionalities offered by the plug-ins, then yo
 For instance, if you'd like to use the plug-in for supporting [Probabilistic Web Ontology language version 2](http://pr-owl.org/) (which depends on UnBBayes-MEBN plug-in), then you'll also need to download the following plug-ins:
 
 
-* The PR-OWL 2 plug-in itself, available at: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/1.2.X/unofficial_versions/> 
+* The PR-OWL 2 plug-in itself: `unbbayes.gui.mebn.ontology.protege-<version>-dist.zip` in the same [release](https://github.com/UnBBayes/unbbayes/releases) (older unofficial versions: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/1.2.X/unofficial_versions/>)
 
-* The UnBBayes-MEBN plug-in (the dependency), available at: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/>
+* The UnBBayes-MEBN plug-in (the dependency): `unbbayes.prs.mebn-<version>-dist.zip` in the same [release](https://github.com/UnBBayes/unbbayes/releases) (older versions: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/>)
 
 ### Building JAR files from the newest source code
 
@@ -94,6 +95,20 @@ The general procedure would be to:
 1. Clone the repository with [Git](https://git-scm.com/): `git clone https://github.com/UnBBayes/unbbayes.git`. The core is at the root of the repository; the plug-ins are under `modules/` (after [PR #144](https://github.com/UnBBayes/unbbayes/pull/144)).
 
 2. Build the project with [Apache Maven](https://maven.apache.org/) (UnBBayes and its plug-ins are Maven projects). For the core, `mvn -DskipTests package assembly:single` writes `target/unbbayes-<version>-dist.zip`, with the same layout as the released zip (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)). `mvn -DskipTests install` also puts the core in your local Maven repository, which the plug-ins need to build.
+
+    **Maven coordinates (from 4.49.0).** The groupId is `org.unbbayes` (it was `br.unb.cic` up to 4.48.85); the
+    artifact ids are unchanged. For the core, after `mvn -DskipTests install`:
+
+    ```xml
+    <dependency>
+      <groupId>org.unbbayes</groupId>
+      <artifactId>unbbayes</artifactId>
+      <version>4.49.0-SNAPSHOT</version>
+    </dependency>
+    ```
+
+    A project that still names `br.unb.cic` only needs that one line changed. Plug-ins keep their artifact ids
+    (for example `org.unbbayes:unbbayes.prs.mebn`). Publication to Maven Central is planned for the 4.49.0 release.
 
 3. Include all generated JAR files, and the libraries in the zip's `lib/` folder, into your project's classpath. For the core alone, from the unzipped folder (on Windows, use `;` instead of `:`):
 

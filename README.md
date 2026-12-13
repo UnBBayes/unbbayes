@@ -1,6 +1,7 @@
 # UnBBayes
 
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE.txt)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25120517.svg)](https://doi.org/10.5281/zenodo.25120517)
 
 UnBBayes is a plug-in based open source framework, written in Java, for
 modelling, learning and reasoning with probabilistic networks. It has a GUI
@@ -48,7 +49,7 @@ extra step is needed.
 
 ```sh
 mvn -DskipTests package                   # target/unbbayes-<version>.jar
-mvn -DskipTests package assembly:single   # target/unbbayes-<version>-dist.zip
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single   # target/unbbayes-<version>-dist.zip
 ```
 
 The jar's manifest sets `unbbayes.Main` as the main class and expects the

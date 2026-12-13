@@ -259,6 +259,21 @@ public class TextModeConstructionController {
 	}
 
 	/**
+	 * Reads the value of a count column (compressed data): how many times the current row repeats.
+	 * The value is a word since issue #891; a number token is still accepted.
+	 *
+	 * @param cols : tokenizer positioned on the count value.
+	 * @return the count; a value such as {@code 3.0} is read as 3.
+	 * @throws NumberFormatException if the value is not a number.
+	 */
+	protected static int parseCount(StreamTokenizer cols) {
+		if (cols.ttype == StreamTokenizer.TT_NUMBER) {
+			return (int) cols.nval;
+		}
+		return (int) Double.parseDouble(cols.sval);
+	}
+
+	/**
 	 * Sets the constraints of the StreamTokenizer. These constraint separates the
 	 * tokens
 	 * 
@@ -266,6 +281,13 @@ public class TextModeConstructionController {
 	 *            - A streamTokenizer object
 	 */
 	public void setColsConstraints(StreamTokenizer cols) {
+		// StreamTokenizer parses numbers by default: '0'-'9', '.' and '-' carry a numeric flag that
+		// wordChars() does not clear, so "5to12" was read as the number 5 and the word "to12" and
+		// rows got extra columns (issue #891). Clear those flags first so that every value, numeric
+		// or not, is read as one whole word (a number such as 1 is then the state "1", not "1.0").
+		cols.ordinaryChars('0', '9');
+		cols.ordinaryChar('.');
+		cols.ordinaryChar('-');
 		cols.wordChars('A', 'Z');
 		cols.wordChars('a', '}');
 		cols.wordChars('_', '_');
@@ -413,11 +435,8 @@ public class TextModeConstructionController {
 			while (cols.ttype != StreamTokenizer.TT_EOL && position < variablesVector.size() && caseNumber <= matrix.length) {
 				node = (LearningNode) variablesVector.get(position);
 				if (node.getRep()) { // <-- if getRep() == true, compressed data
-					try {
-						repeatingRows[(int) caseNumber] = (int) cols.nval;
-					} catch (Throwable e) {
-						repeatingRows[(int) caseNumber] = Integer.parseInt(cols.sval);
-					}
+					// the tokenizer reads every value as a word (issue #891), so the count is in sval
+					repeatingRows[(int) caseNumber] = parseCount(cols);
 				} else if (node.getParticipa()) {
 					if (cols.sval != null) {
 						stateName = cols.sval;

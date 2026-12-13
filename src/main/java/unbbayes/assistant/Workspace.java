@@ -67,6 +67,16 @@ public interface Workspace {
 	boolean redo(UndoableEdit step);
 
 	/**
+	 * True if applied changes are allowed in this workspace now (edit mode). A change card asks
+	 * the workspace its change ran in, which may not be the conversation's current one after
+	 * {@code new_network_window} (#1368), so the card can say why an undo was refused. This
+	 * default allows them; a host with a run mode that blocks edits answers false while it is in it.
+	 */
+	default boolean isEditable() {
+		return true;
+	}
+
+	/**
 	 * What the user sees in the window now, for a lesson's checkpoints (#914): whether the
 	 * network is compiled, and the evidence entered, as {@code {"compiled": bool, "evidence":
 	 * {"Node": "state" or a finding object}}}. This default reads them from describe_network;

@@ -1,7 +1,7 @@
 # REST API v1: a public, versioned contract
 
-**Status:** In review (ADR) · **Issue:** #1315 · **Updated:** 2026-12-11 (revision 2, after the Web
-reviewer's technical pass)
+**Status:** In review (ADR) · **Issue:** #1315 · **Updated:** 2026-12-12 (revision 3: two-step rollout, §7 and
+Rollout; revision 2 was the Web reviewer's technical pass)
 
 Decision 12 of the growth plan, approved by Rommel: the web server's REST API becomes a public
 contract with a version. It sits at the head of the longest chain in that plan:
@@ -313,6 +313,15 @@ them.
   (proposed 90 days; Rommel to confirm), and the end date is announced.
 - If v1 ships before login, turning login on later needs `/api/v2`, or a documented exception approved
   by Rommel.
+- **Two-step rollout (option A for the Python client; amended 2026-12-12).** Web 1.1.0 ships `/api/v1`
+  for **self-hosted and CI servers only**, where `auth.mode=off` stays the default and login never
+  changes what v1 answers. The public instance keeps `/api/v1` **off** (the setting
+  `unbbayes.web.api.v1.enabled=false` in `deploy/cloudrun/service.yaml`, checked by a test of the
+  rendered file) until Web 1.2.0 turns `auth.mode=on` there. So no v1 client ever depends on the
+  public instance's behaviour before login, the rule above holds, and no exception is needed. The
+  Python client 0.1.0 only needs a local or CI server. On any server that serves v1 without login,
+  v1 keeps the guards the 1.0 API has there: `list-networks` (#1332, #1342), `allow-delete` (#1261)
+  and the per-client limits (#1263).
 
 **Credentials and precedence**
 - The browser uses the session cookie, with CSRF on state changes.
@@ -457,6 +466,10 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
 
 ## Rollout (issues to file after the reset; sizes as in the growth plan)
 
+**Where it ships (revision 3).** Items 1–5 ship in **Web 1.1.0** (#1463–#1467), served on self-hosted
+and CI servers; the public instance keeps v1 off (§7). Web 1.2.0 adds login, personal tokens and
+`auth.mode=on`, and turns v1 on for the public instance in the same release.
+
 1. **`gate:tl`.** Size **M**. This covers:
    - `/api/v1` routing;
    - `/api/info` with versions and the filtered action list;
@@ -471,7 +484,8 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
    - the namespaced `Idempotency-Key`;
    - `If-Match` → 412;
    - `?version=` for read-only actions;
-   - `GET /networks` as the gallery list (after Rommel confirms).
+   - `GET /networks` follows the server's `list-networks` setting (#1342) in 1.1.0; whether the public
+     instance's default is the gallery only is decision 15, needed by 1.2.0.
 4. **The read path**, size **S–M**, riding the gallery work:
    - `ETag`s with the engine version;
    - 304s;

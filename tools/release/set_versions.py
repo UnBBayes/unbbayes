@@ -23,6 +23,7 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt            # write
     tools/release/set_versions.py tools/release/versions.txt --suffix -SNAPSHOT
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
+    tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -224,6 +225,94 @@ def mismatches(root):
     return found
 
 
+_LIBRARY_PATH = re.compile(r'\bpath="([^"]+)\.jar"')
+
+
+def stale_library_paths(root):
+    """Return ``(plugin.xml, jar path)`` for every descriptor that names an older jar of its own module.
+
+    A descriptor is the module's own when its library is ``<artifactId>-<version>.jar`` of the
+    nearest pom above it (a development copy of another plug-in names another artifact and is
+    left alone, pinned to the version it was written for). If that version is not the module's
+    version, the plug-in ZIP ships a jar the descriptor does not name and the plug-in cannot load
+    (#1448: umpst, prs.sbn and prowl2rl were missed when their descriptors sat deeper than
+    ``modules/<m>/plugins/<m>/``).
+    """
+    own = {}
+    for pom in _files(root, "pom.xml"):
+        artifact, version = _project(_read(pom))
+        if artifact and version:
+            own[artifact] = version
+    found = []
+    for xml in _files(root, "plugin.xml"):
+        artifact = _own_artifact(root, xml)
+        if artifact is None or artifact not in own or artifact == CORE:
+            continue
+        for match in _LIBRARY_PATH.finditer(_read(xml)):
+            base = match.group(1)
+            if base.startswith(artifact + "-") and base[len(artifact) + 1:] != own[artifact]:
+                found.append((xml.relative_to(root), base + ".jar"))
+    return found
+
+
+# The first section header of a RELEASE.txt: the newest section, released or next. A header is a
+# line that ends in "VERSION x.y.z", underlined by a line of dashes:
+#     UNBBAYES PLUGIN - SBN VERSION 0.2.0
+#     ----------------------------
+# Anchoring on both keeps "VERSION n" in prose (an intro line, a summary) from counting, and
+# skips headers where the number is not the plug-in's ("XMLBIF VERSION 0.7 I/O" names the format).
+_NOTES_HEADER = re.compile(r"^[^\r\n]*\bVERSION[ \t]+(\d+(?:\.\d+)*)[ \t]*\r?\n-{3,}", re.MULTILINE)
+
+# Components whose RELEASE.txt cannot agree with versions.txt, and why. The core is left out
+# because its RELEASE.txt section is written by the release work (#1027), after versions.txt
+# already names the next version (README.txt, "CREATING A RELEASE", step 12).
+NOTES_EXEMPT = {
+    "unbbayes": "the core's notes are written when its release is cut",
+    "unbbayes.modules": "the aggregator has no notes",
+    # released as 1.2.0, the base its pom had at the SVN import; its RELEASE.txt stops at 1.1.0
+    "unbbayes.simulation.likelihoodweighting.inference": "base 1.2.0 from the pom at the SVN import (#475)",
+}
+
+
+def _next_patch(version):
+    """Return ``version`` with its patch raised by one (``0.1.3`` -> ``0.1.4``; ``1.1`` -> ``1.1.1``)."""
+    parts = [int(p) for p in version.split(".")]
+    parts += [0] * (3 - len(parts))
+    parts[2] += 1
+    return ".".join(str(p) for p in parts)
+
+
+def release_notes_mismatches(root, versions):
+    """Return ``(artifactId, versions.txt version, RELEASE.txt version, folder)`` for every plug-in
+    module whose RELEASE.txt disagrees with the versions file (#1403).
+
+    After a release, versions.txt names each plug-in at its released number with the patch
+    raised by one: the placeholder for a fixes-only release (README.txt, "CREATING A RELEASE",
+    step 12). Any other next number (a new minor for a feature, a major) must be explained by a
+    RELEASE.txt section for it, the newest one in the file. So a module agrees when versions.txt
+    names either the version of its newest RELEASE.txt section, or that version with the patch
+    raised by one. #1403 is the case this catches: a feature (#561) merged, the version was not
+    raised for it, and nothing said so.
+
+    Modules without a RELEASE.txt, or whose RELEASE.txt has no numbered header, are skipped,
+    as are the components in ``NOTES_EXEMPT``. ``versions`` is the map of ``read_versions``
+    (no suffix).
+    """
+    found = []
+    for pom in _files(root, "pom.xml"):
+        artifact, _ = _project(_read(pom))
+        notes = pom.parent / "RELEASE.txt"
+        if artifact not in versions or artifact in NOTES_EXEMPT or not notes.is_file():
+            continue
+        header = _NOTES_HEADER.search(_read(notes))
+        if not header:
+            continue
+        newest, wanted = header.group(1), versions[artifact]
+        if wanted not in (newest, _next_patch(newest)):
+            found.append((artifact, wanted, newest, pom.parent.relative_to(root).as_posix()))
+    return found
+
+
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
     changed = []
@@ -303,10 +392,28 @@ def main(argv=None):
     parser.add_argument("--core-suffix", default=None,
                         help="appended to the core's version instead of --suffix, e.g. -rc1")
     parser.add_argument("--check", action="store_true", help="list the files, change nothing")
+    parser.add_argument("--check-notes", action="store_true",
+                        help="only check that each plug-in's RELEASE.txt agrees with the versions file (#1403)")
     args = parser.parse_args(argv)
 
+    root = args.root.resolve()
+    if args.check_notes:
+        # report every disagreement, then fail if there was any
+        mismatches_found = release_notes_mismatches(root, read_versions(args.versions))
+        for artifact, wanted, newest, folder in mismatches_found:
+            print(f"error: {folder}/RELEASE.txt: newest section is {newest}, but {args.versions} names "
+                  f"{artifact} {wanted}; add a {wanted} section, or set {newest} or {_next_patch(newest)}",
+                  file=sys.stderr)
+        return 1 if mismatches_found else 0
+
     versions = resolve(read_versions(args.versions), args.suffix, args.core_suffix)
-    apply(args.root.resolve(), versions, check=args.check)
+    apply(root, versions, check=args.check)
+    if not args.check:
+        stale = stale_library_paths(root)
+        for xml, jar in stale:
+            print(f"error: {xml} names {jar}, but its module is built as another version", file=sys.stderr)
+        if stale:
+            return 1
     return 0
 
 

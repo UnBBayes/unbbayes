@@ -20,6 +20,7 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
   SVN import already had, so it runs on old builds too.

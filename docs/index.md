@@ -9,7 +9,7 @@ UnBBayes is free software under the [GNU LGPL v3](https://github.com/UnBBayes/un
 
 !!! tip "A new release is out"
     The first release since 2020, with a new editor and every plug-in rebuilt. Read
-    [the announcement](https://unbbayes.org/news/2026-12-new-editor/), [what's new](project/whats-new.md), or go straight to
+    [the announcement](https://unbbayes.org/news/2026-12-new-editor/), [what's new](project/whats-new/index.md), or go straight to
     [Install and run](get-started/install.md).
 
 !!! info "This site is being built"
@@ -35,6 +35,8 @@ UnBBayes is free software under the [GNU LGPL v3](https://github.com/UnBBayes/un
 If you use UnBBayes in your work, please cite:
 
 > Matsumoto, S., Carvalho, R. N., Ladeira, M., Costa, P. C. G., Santos, L. L., Silva, D., Onishi, M., & Machado, E. (2011). UnBBayes: A Java framework for probabilistic models in AI. In K. Cai (Ed.), *Java in academia and research*. iConcept Press.
+
+To cite the software itself, every release is archived on Zenodo: [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25120517.svg)](https://doi.org/10.5281/zenodo.25120517)
 
 BibTeX, the MEBN and PR-OWL chapter, and the plug-ins: [Cite UnBBayes](project/cite.md). Some plug-ins have their own papers; see the plug-in's page.
 

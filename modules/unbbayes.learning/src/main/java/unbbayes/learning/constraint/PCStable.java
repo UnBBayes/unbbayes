@@ -26,11 +26,14 @@ import unbbayes.prs.exception.InvalidParentException;
  * <li><b>V-structures.</b> For each unshielded triple x - z - y (x and y not adjacent), orient
  * x -&gt; z &lt;- y when z is not in the separating set of x and y. All triples are decided
  * first and applied together; an edge that two v-structures would point both ways is left
- * undirected and listed in {@link #getConflicts()}.</li>
+ * undirected and listed in {@link #getConflicts()}. So is an arc that would close a directed
+ * cycle with the arcs already placed, which errors in the tests can cause (#1444).</li>
  * <li><b>Meek's rules</b> R1 to R3 (Meek 1995), applied until nothing changes, orient the edges
- * every DAG of the class shares. Without background knowledge R4 is never needed.</li>
+ * every DAG of the class shares. Without background knowledge R4 is never needed. A rule never
+ * orients an edge that would close a directed cycle.</li>
  * </ol>
- * The result is a {@link Pdag} holding the CPDAG; {@link Pdag#toDag()} extends it to a DAG.
+ * The result is a {@link Pdag} holding the CPDAG, whose arcs never form a directed cycle;
+ * {@link Pdag#toDag()} extends it to a DAG.
  * <p>
  * <b>Order independence.</b> Beyond the stable skeleton, the separating set recorded for a pair
  * depends on which set is tested first. Here neighbours and candidate sets are always visited in
@@ -232,13 +235,28 @@ public class PCStable {
 				if (head[x][y] && head[y][x]) {
 					found.add(names.get(x) + " -- " + names.get(y));
 				} else if (head[x][y]) {
-					graph.addDirected(x, y);
+					orientUnlessCycle(graph, x, y, found);
 				} else if (head[y][x]) {
-					graph.addDirected(y, x);
+					orientUnlessCycle(graph, y, x, found);
 				}
 			}
 		}
 		return Collections.unmodifiableList(found);
+	}
+
+	/**
+	 * Orients the edge as {@code from -> to} unless the arcs already placed lead from {@code to}
+	 * back to {@code from}. With perfect tests the v-structures never form a cycle; with errors in
+	 * the separating sets they can (#1444: 10 of 45 benchmark runs). The skipped edge stays
+	 * undirected and is listed among the conflicts. Arcs are placed in the order of the variable
+	 * names, so which one is skipped does not depend on the column order.
+	 */
+	private void orientUnlessCycle(Pdag graph, int from, int to, List<String> found) {
+		if (graph.hasDirectedPath(to, from)) {
+			found.add(names.get(from) + " -> " + names.get(to) + " (would close a directed cycle)");
+		} else {
+			graph.addDirected(from, to);
+		}
 	}
 
 	// ------------------------------------------------------------------ phase 3
@@ -259,7 +277,11 @@ public class PCStable {
 			changed = false;
 			for (int a : byName) {
 				for (int b : byName) {
-					if (a != b && graph.isUndirected(a, b) && shouldOrient(graph, a, b)) {
+					// Never orient a -> b when b already reaches a: on a PDAG learned from noisy
+					// tests, R1 or R3 can otherwise close a directed cycle (#1444). The edge then
+					// stays undirected. On a consistent PDAG this check never fires.
+					if (a != b && graph.isUndirected(a, b) && shouldOrient(graph, a, b)
+							&& !graph.hasDirectedPath(b, a)) {
 						graph.addDirected(a, b);
 						changed = true;
 					}
@@ -328,8 +350,10 @@ public class PCStable {
 	}
 
 	/**
-	 * The edges two v-structures wanted to point both ways. They are left undirected by the
-	 * v-structure phase; Meek's rules, which run afterwards, may still orient some of them.
+	 * The edges two v-structures wanted to point both ways ({@code "A -- B"}), and the v-structure
+	 * arcs that would have closed a directed cycle ({@code "A -> B (would close a directed cycle)"},
+	 * #1444). Both are left undirected by the v-structure phase; Meek's rules, which run afterwards,
+	 * may still orient some of them, never into a cycle.
 	 *
 	 * @return the conflicting edges of the last run
 	 */

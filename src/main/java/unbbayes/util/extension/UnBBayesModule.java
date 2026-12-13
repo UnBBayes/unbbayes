@@ -80,7 +80,7 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 	 * (non-Javadoc)
 	 * 
 	 * @see unbbayes.gui.IPersistenceAwareWindow#getSupportedFilesDescription(boolean)
-	 * @deprecated use {@link BaseIO##getSupportedFilesDescription(boolean)}
+	 * @deprecated use {@link BaseIO#getSupportedFilesDescription(boolean)}
 	 *             from {@link IPersistenceAwareWindow#getIO()} instead.
 	 */
 	public String getSupportedFilesDescription(boolean isLoadOnly) {

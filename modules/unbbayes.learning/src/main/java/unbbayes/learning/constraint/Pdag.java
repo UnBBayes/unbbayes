@@ -104,6 +104,51 @@ public class Pdag {
 		return result;
 	}
 
+	/**
+	 * Whether a path of directed arcs leads from {@code from} to {@code to}; undirected edges are
+	 * not followed. {@link PCStable} asks this before adding an arc {@code to -> from}, which would
+	 * close a directed cycle if the answer is true (#1444).
+	 *
+	 * @param from the start variable
+	 * @param to the end variable
+	 * @return true if {@code from == to} or some chain {@code from -> ... -> to} exists
+	 */
+	public boolean hasDirectedPath(int from, int to) {
+		boolean[] seen = new boolean[size()];
+		List<Integer> stack = new ArrayList<Integer>();
+		stack.add(from);
+		seen[from] = true;
+		while (!stack.isEmpty()) {
+			int v = stack.remove(stack.size() - 1);
+			if (v == to) {
+				return true;
+			}
+			for (int w = 0; w < size(); w++) {
+				if (!seen[w] && isDirected(v, w)) {
+					seen[w] = true;
+					stack.add(w);
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @return true if the directed arcs alone form a cycle (undirected edges are ignored). A
+	 *         partially directed graph is a PDAG only when this is false.
+	 */
+	public boolean hasDirectedCycle() {
+		for (int i = 0; i < size(); i++) {
+			for (int j = 0; j < size(); j++) {
+				// an arc i -> j closes a cycle exactly when j already reaches i
+				if (isDirected(i, j) && hasDirectedPath(j, i)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	// ------------------------------------------------------------------ queries by name
 
 	/** @return true if the two named variables are joined by any edge */

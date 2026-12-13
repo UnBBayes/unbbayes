@@ -2,7 +2,7 @@
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is the plugin descriptor for UnBBayes-MEBN extension to add protege functions and OWL2/PR-OWL2 features. -->
 <!-- This version uses Protege4.1 as a library, but because protege4.1 does not work in non OSGI environments, several adaptations had to be made... -->
-<plugin id="unbbayes.gui.mebn.prowl2rl" version="1.0.0">
+<plugin id="unbbayes.gui.mebn.prowl2rl" version="1.0.9">
     
     <requires>
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.14.13"/>
@@ -17,7 +17,7 @@
         <library type="resources" path="./" id="prowl2rl-definitions">
         	<export prefix="*"/>
         </library>
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.9-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">

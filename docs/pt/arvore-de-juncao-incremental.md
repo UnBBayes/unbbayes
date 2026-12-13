@@ -40,8 +40,10 @@ da janela de uma rede (passo 2).
 
 ## 1. Abra uma rede grande
 
-Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `examples/bn/net/Pathfinder.net` da sua pasta do
-UnBBayes ([`examples/bn/net/Pathfinder.net`](../../examples/bn/net/Pathfinder.net) no código-fonte). O
+O zip da versão não inclui o exemplo. Baixe o `Pathfinder.net` do GitHub
+([arquivo bruto](https://raw.githubusercontent.com/UnBBayes/unbbayes/v4.48.85/examples/bn/net/Pathfinder.net), ou a
+[página do arquivo](https://github.com/UnBBayes/unbbayes/blob/v4.48.85/examples/bn/net/Pathfinder.net) e o botão de download), escolha **Arquivo > Abrir...** (*File > Open...*) e abra-o de
+onde você o salvou. O
 *Pathfinder* é um sistema especialista para doenças dos linfonodos: o nó `Fault` é o diagnóstico, com mais de 70
 doenças possíveis, e a maioria dos outros 134 nós são coisas que um patologista vê ao microscópio.
 

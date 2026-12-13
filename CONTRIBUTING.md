@@ -95,6 +95,38 @@ The conventions used in this repository:
    [Contributing to the docs](docs/project/contributing-docs.md)). The PR
    template has the checklist.
 
+### Fast PR checks
+
+Every pull request runs three quick jobs (about 30 seconds each) in
+[`.github/workflows/checks.yml`](.github/workflows/checks.yml), before the
+long build. Run them locally the same way. They need Python 3.11 or later and
+nothing else:
+
+```bash
+python3 tools/checks/private_paths.py --base origin/main
+python3 tools/checks/doc_links.py --base origin/main
+python3 tools/checks/release_kit.py --base origin/main
+python3 -m unittest discover tools/checks    # the checks' own tests
+```
+
+`--base` checks only what your branch changes; `--all` checks every file, as
+the runs on `main` do. Each failure prints `file:line: problem`, and on GitHub
+it also shows next to the line in "Files changed".
+
+| Job | Fails when | How to fix it |
+|---|---|---|
+| `private-paths` | A line you add holds a private local path: someone's home folder (`/Users/<name>/`, `C:\Users\<name>\`), a macOS temporary folder (`/private/tmp`, `/var/folders/…`) or a private workspace name. It also fails on a secret: GitHub, AWS, Anthropic, OpenAI, Slack or Google keys, or a private-key block. | Use a relative path or a placeholder user: `/Users/you/…` is allowed. For a secret, **revoke it first**, then remove it. Deleting the line doesn't undo the leak, because it stays in the history. The log names the kind of secret, never its value. |
+| `doc-links` | A relative link or `#anchor` in a Markdown file you changed outside `docs/` doesn't resolve. Anchors follow GitHub's rule: the heading in lower case, punctuation dropped, spaces turned into `-`. Also fails when your PR touches the docs site and `mkdocs build --strict` fails. | Fix the path or the heading text. For the docs site, run `mkdocs build --strict` locally (see [Build and test](#build-and-test)). |
+| `release-kit` | A `REVIEW*.md` file you changed has no **Release kit** section, leaves out a kit item, or says "not applicable" without a reason. The items are what's-new and changelog, tutorial, user guide or reference docs, news post, screenshots and worked examples, try-it build, test list and review hub. | Add one line per item saying where it is, or "Not applicable:" followed by why. |
+
+**Exceptions are listed in one place:
+[`tools/checks/allowlist.toml`](tools/checks/allowlist.toml).** Each entry
+gives its reason: placeholder user names, exact snippets, and legacy data files
+whose saved paths are part of the model. Keep entries narrow, and get them
+reviewed like code. Secrets have no exceptions. On `main`, each check also
+fails when an allow-list entry no longer matches any file, so the list
+shrinks as files go.
+
 ## Agent attribution
 
 Much of the work here is done by AI agents (Claude Code sessions), reviewed by

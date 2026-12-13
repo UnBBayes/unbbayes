@@ -16,7 +16,7 @@
 		<relativePath/>
 	</parent>
 
-	<groupId>br.unb.cic</groupId>
+	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes-web-server</artifactId>
 	<!-- the web's own version (docs/developer/web-release.md); web/client/package.json follows it -->
 	<version>1.0.0-rc2</version>
@@ -27,9 +27,9 @@
 		<java.version>21</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core this service is built against; keep it at the root pom's version -->
-		<unbbayes.version>4.46.66-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.49.0-SNAPSHOT</unbbayes.version>
 		<!-- the MCP module's artifact (D12, #851): McpServer carries the protocol, this service the tools. Install it after the core: mvn -DskipTests install -f mcp/pom.xml -->
-		<unbbayes.mcp.version>0.2.0-SNAPSHOT</unbbayes.mcp.version>
+		<unbbayes.mcp.version>1.0.0-SNAPSHOT</unbbayes.mcp.version>
 		<springdoc.version>3.2.1</springdoc.version>
 	</properties>
 
@@ -44,12 +44,12 @@
 
 	<dependencies>
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>${unbbayes.version}</version>
 		</dependency>
 		<dependency>
-			<groupId>br.unb.cic</groupId>
+			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes-mcp</artifactId>
 			<version>${unbbayes.mcp.version}</version>
 		</dependency>
@@ -220,4 +220,24 @@
 			</build>
 		</profile>
 	</profiles>
+	<url>https://unbbayes.github.io/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 </project>

@@ -62,7 +62,7 @@ public class PermanentEvidenceHuntTest {
 	@Test public void permanentHardEvidenceKeepNode() throws Exception { permanent(false, 700); }
 
 	/** Same, with the evidence node deleted from the network. Expected: as above. Actual: propagate() after the call gives wrong marginals (#1224). */
-	@org.junit.Ignore("#1224")
+	
 	@Test public void permanentHardEvidenceDeleteNode() throws Exception { permanent(true, 800); }
 
 	/** 10-12 node nets, up to 5 parents, 3-4 states: priors and hard evidence vs enumeration. */
@@ -152,7 +152,7 @@ public class PermanentEvidenceHuntTest {
 	 * Shrunk: A -> B, P(A=t)=0.3, P(B=t|A=t)=0.9, P(B=t|A=f)=0.2. Permanent evidence A=t with
 	 * node deletion, then propagate(). Expected P(B=t)=0.9. Actual 0.6585 (#1224).
 	 */
-	@org.junit.Ignore("#1224")
+	
 	@Test public void deleteNodeThenPropagateIsIdempotent() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("t");
 		ProbabilisticNode a = node(net, "A"), b = node(net, "B");

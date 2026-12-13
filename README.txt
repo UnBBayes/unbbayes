@@ -7,7 +7,7 @@ BUILDING
 UnBBayes is a Maven project. You need a JDK (8 or later; the build is tested
 with Java 21) and Maven 3. From the project's root folder:
 
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 
 This creates the distribution zip in target/. The jar in target/ does not start
 on its own, because it needs the lib/ folder that only the zip contains.
@@ -44,9 +44,13 @@ CREATING A RELEASE
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
 3. Change the unbbayes.properties file to the correct version
+3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
+the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
+maven-enforcer's requireReleaseDeps and fails on any snapshot: mvn -Prelease ... A release candidate
+may use snapshots if its notes say which.
 4. Create dist file. Go to the projects root folder command line and run*:
 
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).
@@ -68,6 +72,40 @@ change the css file to make the left menu box big enough to fit the powered by i
 easier, there are files already changed on src/site/changes folder.
 10. Deploy the new website. Go to the projects root folder command line and run**:
 mvn site:deploy -Dmaven.test.skip=true
+
+-> AFTER THE RELEASE (merge back and open the next version)
+11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
+publishing, merge that branch into main with a plain "git merge" (not cherry-picks), so the tag's history is on main.
+Take main's side of the poms and application.properties, and of the plug-in descriptors that belong to other plug-ins.
+12. Open the next version on main: in tools/release/versions.txt set the core to the next version (4.49.0 for the
+first release with a feature, the next patch, 4.48.86, for fixes only) and every plug-in to its released number with the PATCH
+raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the release 1.14.10), then run
+python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
+descriptor still names an older jar of its module). The first feature of a plug-in
+raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
+plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
+PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+
+-> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
+13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
+profile refuses a SNAPSHOT in the project's own version or in a dependency (build plug-ins are not checked; docs/design/versioning.md
+section 8). A release candidate that depends on a snapshot passes only with -Drelease.allowSnapshots=true, and its
+release notes must say which snapshot. The Maven Central dry-run workflow (tools/release/central/dry-run.sh) builds and
+signs the whole bundle with a throwaway key on every change to pom.xml, and never uploads.
+13b. Before tagging, confirm in GitHub (Settings > Environments) that the environment maven-central exists and that Rommel
+is its required reviewer: GitHub creates a missing environment on first use, with no protection rules, and the publish job
+would then run without his approval.
+14. Step 1 of the cut (docs/design/versioning.md section 8): push the tag, then run the workflow "Maven Central" ON THE TAG:
+git push origin v<version>
+gh workflow run maven-central.yml --ref v<version>
+The tag must be final (v<major>.<minor>.<patch>) and its commit on main or on a release/* branch. The run waits in the GitHub
+environment maven-central (tags v* and mcp-v* only). Rommel approves that run (he is the required reviewer), the workflow
+uploads one bundle to the Central Portal, and Rommel checks the deployment there and presses Publish (autoPublish is off).
+It does not run when the GitHub release is published: by step 3 the version is on Central already. A release on Central
+cannot be deleted or replaced. Agents never hold the GPG key or the Portal token: they are secrets of that environment only
+(CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASSWORD, MAVEN_GPG_PRIVATE_KEY, MAVEN_GPG_PASSPHRASE). The first run also needs Rommel's
+account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
 ** To make sure you can deploy the website, please configure your machine to be able to connect 

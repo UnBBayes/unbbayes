@@ -30,7 +30,7 @@
 
 This document describes how to create [Multi-Entity Bayesian Network (MEBN)](https://www.pr-owl.org/mebn/) models that relate variables over adjacent time steps (or “stages”), in a way that is similar to how [Dynamic Bayesian Networks](https://en.wikipedia.org/wiki/Dynamic_Bayesian_network) represent repetition of nodes over time (a.k.a., temporal recursion).  
 
-The [UnBBayes-MEBN plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/) adds the MEBN functionalities to [UnBBayes](https://github.com/UnBBayes/unbbayes). Its source code is imported under `modules/unbbayes.prs.mebn` by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144). Additional information about how to download and install the UnBBayes-MEBN plug-in can be found in the Wiki page: [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md).
+The [UnBBayes-MEBN plug-in](https://github.com/UnBBayes/unbbayes/releases) (`unbbayes.prs.mebn-<version>-dist.zip`; older versions on [SourceForge](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/)) adds the MEBN functionalities to [UnBBayes](https://github.com/UnBBayes/unbbayes). Its source code is imported under `modules/unbbayes.prs.mebn` by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144). Additional information about how to download and install the UnBBayes-MEBN plug-in can be found in the Wiki page: [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md).
 
 ## Employing the arguments of resident nodes
 

@@ -2,7 +2,7 @@
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is the plugin descriptor for UnBBayes' PRM with reference uncertainty module. -->
 <!-- Its id must differ from unbbayes.prs.prm (the PRM module), so that both can be installed together (#176). -->
-<plugin id="unbbayes.prs.prm.ru" version="0.1.1">
+<plugin id="unbbayes.prs.prm.ru" version="0.2.5">
     <requires>
         <import plugin-id="unbbayes.util.extension.core"/>
     </requires>
@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.4-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.5-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <!-- Libraries in lib/ (dist.xml copies them; keep both lists in step, #432) -->
