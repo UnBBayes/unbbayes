@@ -39,3 +39,4 @@ screenshots once the new editor look is merged:
 - **Influence diagrams**: decision and utility nodes, expected utilities (the oil wildcatter example).
 - **Evaluation dialog**: exact and Monte Carlo evaluation, PCC, conditions, what the error means.
 - **Load warnings** shown after opening a file.
+<!-- proof #1566 -->
