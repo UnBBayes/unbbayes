@@ -96,7 +96,8 @@ public class CiDraftGatingTest {
 			}
 			selfHosted++;
 			assertEquals("modules-shard-mac-pilot", job[0]);
-			assertTrue("behind the switch", text.contains("vars.MAC_RUNNER == 'on'"));
+			assertTrue("behind the switch or the pilot label", text.contains(
+					"(vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot'))"));
 			assertTrue("same repository only", text.contains(
 					"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
 		}

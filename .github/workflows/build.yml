@@ -308,13 +308,14 @@ jobs:
   # #1533). The `optimizer` shard runs once more on the Mac, report-only, and the report-only job
   # `modules-mac-compare` compares its surefire counts with the hosted run's: the shard moves there only if they are equal on
   # three runs. Runs only when the repository variable MAC_RUNNER is `on` (anything else sends everything to
-  # GitHub at once) and never for a fork: a push to this repository, or a pull request whose head repository
+  # GitHub at once) or the pull request has the label `ci:mac-pilot` (the way in before the variable is set:
+  # label first, then push; `labeled` is not an event type here; a fork cannot add labels either) and never for a fork: a push to this repository, or a pull request whose head repository
   # is this one. No services (they need Linux, and this shard uses none), no xvfb (headless, set by the
   # runner), no R (the Mac user cannot install it: the counts show whether a test needs it).
   modules-shard-mac-pilot:
     name: modules shard (optimizer) on Mac
     if: >-
-      vars.MAC_RUNNER == 'on' &&
+      (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
@@ -372,7 +373,8 @@ jobs:
     name: modules Mac pilot counts
     needs: [modules-shard, modules-shard-mac-pilot]
     if: >-
-      always() && vars.MAC_RUNNER == 'on' &&
+      always() &&
+      (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) &&
