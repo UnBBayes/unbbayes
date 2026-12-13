@@ -283,6 +283,19 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
   - Changing `args` to bust the cache only spends the caller's own read bucket.
 - **Hook, not policy:** whether a CDN sits in front is the hosting decision. v1 guarantees the headers
   that make one safe.
+- **As built (#1466):**
+  - **The engine version in a result's ETag** is the core's version, which `/api/info` shows, together
+    with the web server's own version, because the action layer ships in both. Either changing
+    invalidates every result. A build without Maven metadata uses `dev`.
+  - **The 8 KiB cap is the URL:** path plus query. `server.max-http-request-header-size` is 16 KB, so
+    Tomcat's own bare 400 never comes before the 414.
+  - Numbers beyond ±2^53 include every number whose magnitude reaches 2^53, such as `1e21`, since
+    doubles that large are all integers and not all integers are doubles.
+  - The memo holds the last `unbbayes.web.rest.memo-entries` results (1000), keyed by the ETag. Warming it
+    for gallery models waits for the gallery endpoint (#1467). So do the gallery's `Cache-Control` and
+    `GET /gallery/{id}@{version}`.
+  - The read bucket covers the GET and POST forms of read-only actions that reach the executor. `/query`
+    and `GET /networks/{id}` keep 1.0's behaviour.
 
 ### 6. Shared parity corpus (decision 19)
 

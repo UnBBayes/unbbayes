@@ -19,6 +19,7 @@ import java.util.function.Supplier;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ContentDisposition;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -210,10 +212,22 @@ public class NetworkController {
 	@ApiResponse(responseCode = "200", description = "The network at the version in the answer")
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	public NetworkView read(@PathVariable String id,
+	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named the current version's ETag")
+	public ResponseEntity<NetworkView> read(@PathVariable String id,
 			@Parameter(description = "An earlier version to read; the current one when omitted")
-			@RequestParam(required = false) Long version) {
-		return run(id, version, "describe_network", new JSONObject(), true);
+			@RequestParam(required = false) Long version,
+			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
+		CacheControl cache = CacheControl.noCache().cachePrivate();
+		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
+		// log's head, without opening the network.
+		if (version == null && ifNoneMatch != null && networks.exists(id) && !networks.isDeleted(id)) {
+			String current = "\"" + networks.version(id) + "\"";
+			if (ActionsController.matches(ifNoneMatch, current)) {
+				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
+			}
+		}
+		NetworkView view = run(id, version, "describe_network", new JSONObject(), true);
+		return ResponseEntity.ok().eTag("\"" + view.version() + "\"").cacheControl(cache).body(view);
 	}
 
 	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
