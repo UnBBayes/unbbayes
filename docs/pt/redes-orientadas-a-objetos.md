@@ -140,11 +140,11 @@ para ver as duas.
 
 Seus sensores contam duas naves inimigas na zona. É uma evidência para a seção Zone8.
 
-1. Na árvore de seções, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Shift Attention?* (mudar a atenção
-   para esta seção?), em inglês ([#514](https://github.com/UnBBayes/unbbayes/issues/514)): clique em **Sim**.
+1. Na árvore de seções, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Mudar a atenção para esta
+   seção?*: clique em **Sim**.
 
-    ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/light/05-shift.png#only-light)
-    ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/dark/05-shift.png#only-dark)
+    ![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/light/05-shift.png#only-light)
+    ![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/dark/05-shift.png#only-dark)
 
 2. Na árvore de evidências, em **Zone8_ZoneEShips**, clique duas vezes em **C2** e depois em **Propagar as
    evidências** (*Propagate evidence*). Agora a zona é provavelmente um sistema planetário.
@@ -177,8 +177,6 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 
 ## Problemas conhecidos
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* aparece em inglês em qualquer
-  idioma.
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): textos errados na interface em inglês (*left click*,
   *editting*).
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): faltam quatro textos na tradução para o japonês.
