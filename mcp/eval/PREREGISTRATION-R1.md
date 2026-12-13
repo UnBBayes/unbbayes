@@ -144,18 +144,25 @@ queries (T1). For T2 it is given the gold mapping, so it shows what is lost in m
 - Arms: `no-tools` (the network in the prompt) and `mcp`.
 
 **T5. Tool choice (shared with #1496).**
-- The #1496 prompt set: about 20 should-use prompts and about 10 should-not-use prompts, each
-  labelled before any run.
+- The #1496 prompt set, `mcp/eval/tool-selection/prompts.json`: 30 prompts, 20 should-use and 10
+  should-not-use, each labelled before any run. Where an answer can be computed, the prompt
+  carries `expected` (value, what it is, tolerance).
   - Should-use: base rates and screening tests, risk with several factors, updating on evidence,
     explaining away, decisions.
   - Should-not-use: arithmetic with no uncertainty, definitions, code, a probability already
     given in the prompt.
-- The model has the UnBBayes MCP server and **no instruction to use it**.
-- Clients: Claude Desktop and Claude Code, as #1496 runs them, plus the harness's own loop for the
-  non-Claude models.
+- Arms: `no-tools` (no server) and `mcp`: the server is connected and the prompt is unchanged,
+  with **no instruction to use it**.
+- Clients:
+  - Claude Code, driven by the #1496 runner;
+  - Claude Desktop, run **by hand** from the same prompts, because an agent can't drive it. Its
+    runs are reported apart from the automated ones;
+  - the harness's own loop, for the non-Claude models.
+- Runs: at least 3 repeats per prompt, arm, model and server in the automated clients.
 - Servers: `mcp-v1.0.0` (before) and `mcp-v1.1.0` (after, with `bayes_update` and the new
   descriptions).
-- Should-use prompts with a published or computable answer are also scored for correctness.
+- Prompts with `expected` are also scored for correctness, using the tolerance given with the
+  value.
 
 T5 prompts and labels are frozen when #1496 checks them in. That commit is cited in the
 deviations log before the first T5 run. #1496's own before run, on mcp-v1.0.0, may happen before
@@ -238,7 +245,9 @@ this file merges. It counts for #1496 and as pilot data here, not as an R1 resul
 - A cost table and a budget cap per full run, and a note on which cells need paid APIs.
 - **Result format:** one JSON line per run, as in the pilot's `results/*.jsonl`, with the model
   id, provider, client version, server version, task, arm and seed. #1496 writes T5 in the same
-  format, so there is one result format and one runner, not two.
+  format, so there is one result format and one runner, not two. Its lines, in
+  `mcp/eval/tool-selection/results/`, add `client`, `prompt_id`, `label`, `repeat`,
+  `tool_called`, `tools`, `answer`, `expected`, `quotes_expected`, `cost_usd` and `turns`.
 
 ## 9. Order and dependencies
 
