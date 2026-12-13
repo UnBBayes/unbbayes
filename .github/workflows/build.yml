@@ -311,7 +311,8 @@ jobs:
   # GitHub at once) or the pull request has the label `ci:mac-pilot` (the way in before the variable is set:
   # label first, then push; `labeled` is not an event type here; a fork cannot add labels either) and never for a fork: a push to this repository, or a pull request whose head repository
   # is this one. No services (they need Linux, and this shard uses none), no xvfb (headless, set by the
-  # runner), no R (the Mac user cannot install it: the counts show whether a test needs it).
+  # runner), no R (the Mac user cannot install it: the counts show whether a test needs it), and the system python3
+  # of the Command Line Tools for the tool scripts (actions/setup-python wants to create /Users/runner).
   modules-shard-mac-pilot:
     name: modules shard (optimizer) on Mac
     if: >-
@@ -329,10 +330,6 @@ jobs:
         with:
           persist-credentials: false
           clean: true
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
 
       - uses: ./.github/actions/maven-setup
         with:
