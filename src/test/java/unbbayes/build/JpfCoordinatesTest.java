@@ -76,6 +76,10 @@ public class JpfCoordinatesTest {
 					StandardCharsets.UTF_8);
 			assertTrue(notice.contains("StandardPluginClassLoader"));
 			assertTrue(notice.contains("3795f316b28cf622738ccb3a197d36e2e49a96d057cb0b07c0798af22df77508"));
+			// the patched class is the one UnBBayes compiles, not upstream's file
+			String patched = new String(zip.getInputStream(zip.getEntry("org/java/plugin/standard/StandardPluginClassLoader.java"))
+					.readAllBytes(), StandardCharsets.UTF_8);
+			assertEquals(read(new File("src/main/java/org/java/plugin/standard/StandardPluginClassLoader.java")), patched);
 		}
 	}
 
