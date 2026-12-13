@@ -1,18 +1,52 @@
 // Building and editing a network in the browser (#959): nodes, arcs, a table, undo and redo,
 // copy and paste, and export.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { Beliefs, openFile, sentOps, waitForEditor } from './helpers';
 
-/** Drags from one node's bottom handle to another's top handle, as a person adds an arc. */
+/**
+ * The centre of an element once it has stopped moving: its box is read until two reads, a frame apart, agree.
+ * Right after a node is placed the layout is still settling (the inspector opens and narrows the canvas, React
+ * Flow measures the handles), and a drag aimed at the first box landed on nothing (#1293).
+ */
+async function settledCentre(page: Page, locator: Locator) {
+  await expect(locator).toBeVisible();
+  let last = '';
+  let box = (await locator.boundingBox())!;
+  for (let i = 0; i < 50; i++) {
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    box = (await locator.boundingBox())!;
+    const now = `${box.x},${box.y},${box.width},${box.height}`;
+    if (now === last && box.width > 0) {
+      break;
+    }
+    last = now;
+  }
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Drags from one node's source handle to another's target handle. The handles are measured when the drag starts,
+ * and the drag is tried again (at most 3 times) if the canvas shows no arc yet, which cannot make a second one:
+ * React Flow ignores a connection that already exists.
+ */
 async function connect(page: Page, from: string, to: string) {
   const source = page.getByTestId(`node-${from}`).locator('.react-flow__handle.source');
   const target = page.getByTestId(`node-${to}`).locator('.react-flow__handle.target');
-  const a = (await source.boundingBox())!;
-  const b = (await target.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
-  await page.mouse.up();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const a = await settledCentre(page, source);
+    const b = await settledCentre(page, target);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + (b.x - a.x) / 4, a.y + (b.y - a.y) / 4, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.up();
+    try {
+      await expect(page.locator('.react-flow__edge')).toHaveCount(1, { timeout: 5000 });
+      return;
+    } catch {
+      // no arc: the drag started before the handles were ready; measure again and retry
+    }
+  }
 }
 
 test('build a two-node network, fill a table, undo and redo', async ({ page }) => {
