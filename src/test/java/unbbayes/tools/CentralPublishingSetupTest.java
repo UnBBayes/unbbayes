@@ -234,6 +234,11 @@ public class CentralPublishingSetupTest {
 		assertFalse("the upload must not be retried", upload.contains("--retry"));
 		assertTrue("the Portal must wait for the maintainer to publish", upload.contains("publishingType=USER_MANAGED"));
 		assertTrue("the bundle comes from the checked-in script", yml.contains("tools/release/central/jpf-bundle.sh"));
+		int token = yml.indexOf("token=$(printf");
+		assertTrue("the derived Authorization token must be masked in the log", token > 0);
+		int mask = yml.indexOf("::add-mask::$token");
+		assertTrue("::add-mask:: must follow the token", mask > token);
+		assertTrue("and come before the token is used", mask < yml.indexOf("Authorization: Bearer $token"));
 	}
 
 	/**

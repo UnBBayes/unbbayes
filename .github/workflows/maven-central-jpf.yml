@@ -90,6 +90,8 @@ jobs:
         run: |
           bundle=$(cat "$RUNNER_TEMP/bundle-path")
           token=$(printf '%s:%s' "$CENTRAL_TOKEN_USER" "$CENTRAL_TOKEN_PASSWORD" | base64 | tr -d '\n')
+          # the base64 form of the two secrets is a new value GitHub does not know to hide: mask it
+          echo "::add-mask::$token"
           # no --retry: a second attempt could create a second deployment of the same version
           curl --fail-with-body --silent --show-error --max-time 600 \
             -H "Authorization: Bearer $token" \
