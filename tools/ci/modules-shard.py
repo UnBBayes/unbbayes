@@ -33,12 +33,15 @@ import re
 import sys
 from pathlib import Path
 
-# the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min)
+# the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min).
+# markov-sbn and sbn-cli used to be one shard of two modules run one after the other, about 3.5 to 4.5 min each
+# (MarkovEngineTest 220 s; unbbayes.prs.sbn.MainTest about the same); each now has its own (#1575).
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
     'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
     'optimizer': ['OptimizerUtils'],
-    'markov-sbn': ['MarkovEngine', 'unbbayes.prs.sbn/cli'],
+    'markov-sbn': ['MarkovEngine'],
+    'sbn-cli': ['unbbayes.prs.sbn/cli'],
 }
 SHARDS = list(SLOW) + ['rest']
 
