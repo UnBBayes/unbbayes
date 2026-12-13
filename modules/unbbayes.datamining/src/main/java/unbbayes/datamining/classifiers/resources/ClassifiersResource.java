@@ -23,7 +23,10 @@ public class ClassifiersResource extends ListResourceBundle implements Serializa
 
 	/** The resources */
 	static final Object[][] contents =
-	{	// Naive Bayes
+	{
+		// Top node of the ID3 and C4.5 trees (#517)
+		{"treeRoot","Root"},
+	// Naive Bayes
 		{"nullPrediction","Null distribution predicted"},
 		{"exception1","Class is numeric!"},
 		{"attribute","attribute"},

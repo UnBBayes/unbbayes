@@ -392,7 +392,7 @@ public class DecisionTreeMain extends JInternalFrame
               jTabbedPane.setEnabledAt(0,false);
               learnButton.setEnabled(false);
               jMenuFileBuild.setEnabled(false);
-              this.setTitle("ID3 Decision Tree - Model "+selectedFile.getName());
+              this.setTitle(resource.getString("modelWindowTitle")+selectedFile.getName());
               statusBar.setText(resource.getString("modelOpenedSuccessfully"));
               inductionFrame.setInstances(id3);
               jTabbedPane.setSelectedIndex(1);

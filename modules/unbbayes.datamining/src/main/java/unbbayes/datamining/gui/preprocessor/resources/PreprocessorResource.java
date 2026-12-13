@@ -8,6 +8,25 @@ public class PreprocessorResource extends ListResourceBundle {
 		return contents;
 	}
 	static final Object[][] contents = {
+		// Discretize window, which used to be in Portuguese in every language (#517)
+		{"discretizeWindowTitle","Discretize"},
+		{"chooseFile","Choose file"},
+		{"discretizeButton","Discretize"},
+		{"saveNewFile","Save new file..."},
+		{"discretizationType","Discretization type"},
+		{"dependentVariable","Dependent variable"},
+		{"discretizationTypeTip","Choose the type of discretization to apply"},
+		{"considerWeight","Consider weight"},
+		{"overallWeight","Overall weight"},
+		{"acceptLossUpTo","Accept loss up to"},
+		{"discretizeIdle","Stopped"},
+		{"discretizeDone","Done"},
+		{"multipleDiscretization","Multiple"},
+
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","Instances Preprocessor"},
+		{"operationCancelled","Operation cancelled"},
+
 	// PreprocessorMain
 		{"selectProgram","Select Program"},
 		{"help","Help"},
@@ -29,7 +48,7 @@ public class PreprocessorResource extends ListResourceBundle {
 	{"fileOpened","File opened successfully"},
 	{"fileTestTrainingCreated","Test and training set created successfully"},
 	{"sampleCreated","Sample created successfully"},
-	{"preprocessorTitle","InitializePreprocessors - "},
+	{"preprocessorTitle","Instances Preprocessor - "},
 	{"errorDB","Error in data base: "},
 	{"fileNotFound","File not found: "},
 	{"errorOpen","Error opening file: "},
