@@ -35,6 +35,16 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    as **`org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`** (LGPL; same bytes, a sources jar from its
    source, and a POM naming the original project), and switch core to it in 4.49.0. That also
    clears `versioning.md` §8's blocker.
+   **Published late (#1657).** Core 4.49.0 reached Central naming this JPF before it was uploaded, so core did not
+   resolve for anyone. No new core release is needed: `maven-central-jpf.yml` uploads the jar, sources and POM
+   from `lib/repository` unchanged, plus a javadoc jar holding a README (a third-party republish has no API pages),
+   signed, as one bundle built by `tools/release/central/jpf-bundle.sh`. It runs by hand on a tag
+   `thirdparty-jpf-v1.5.0-unbbayes.1` (never on a push), in the `maven-central` environment, with one upload attempt
+   and no retry; the Portal then waits for the maintainer's Publish. **Why a new tag prefix:** a `v*` tag is a core
+   release tag (Build, docs and `check-tag.sh` treat it as one), and `v4.49.0` is fixed and cannot carry the workflow.
+   The maintainer must add `thirdparty-*` to the environment's tag policy and to the "release tags" ruleset once.
+   **Guard against a repeat:** before any core upload, `check-deps-on-central.sh` resolves the pom's compile and
+   runtime dependencies with Central as the only repository and an empty local repository, and fails naming what is missing.
 5. **What each upload contains** (Central's rules): the jar, a `-sources.jar`, a `-javadoc.jar`
    (doclint off, so old Javadoc doesn't fail the build), `.asc` GPG signatures and checksums for
    each file, and a POM with name, description, url, licence, developers and scm. The root POM's

@@ -239,4 +239,34 @@ class NetworkServiceSnapshotTest {
 		assertEquals(List.of(2L), log.readsAfter);
 		assertEquals(3, at3.version());
 	}
+
+	/** A snapshot of the old format cannot say which tables are defaults, so it is skipped: the log is replayed (#1225). */
+	@Test
+	void aSnapshotOfTheOldFormatIsSkippedAndTheLogIsReplayed() throws Exception {
+		InMemorySnapshotStore snapshots = new InMemorySnapshotStore();
+		NetworkService service = service(new InMemoryOpLog(), snapshots, 1);
+		String id = service.create();
+		edit(service, id, "new_network", "{\"name\":\"Old\"}");
+		edit(service, id, "add_node", "{\"name\":\"A\",\"states\":[\"a\",\"b\"]}");
+		Snapshot latest = snapshots.latest(id).orElseThrow();
+		snapshots.save(new Snapshot(id, latest.version(), "net+evidence/1", latest.content(), Instant.now()));
+		service.close(id);
+		JSONObject data = service.submit(id, new Op(null, null, 0, "describe_network", new JSONObject()))
+				.get(60, java.util.concurrent.TimeUnit.SECONDS).result().getJSONObject("data");
+		assertEquals("[\"A\"]", data.getJSONArray("defaultTables").toString());
+	}
+
+	/** Two default tables come back in network order after a snapshot reload, not in any other (#1225 review). */
+	@Test
+	void twoDefaultTablesKeepTheirOrderAfterASnapshotReload() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), 1);
+		String id = service.create();
+		edit(service, id, "new_network", "{\"name\":\"Two\"}");
+		edit(service, id, "add_node", "{\"name\":\"Zed\",\"states\":[\"a\",\"b\"]}");
+		edit(service, id, "add_node", "{\"name\":\"Alpha\",\"states\":[\"a\",\"b\"]}");
+		service.close(id);
+		JSONObject data = service.submit(id, new Op(null, null, 0, "describe_network", new JSONObject()))
+				.get(60, TimeUnit.SECONDS).result().getJSONObject("data");
+		assertEquals("[\"Zed\",\"Alpha\"]", data.getJSONArray("defaultTables").toString());
+	}
 }

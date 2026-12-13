@@ -213,6 +213,37 @@ describe('NetworkStore undo and redo', () => {
     expect(store.history).toMatchObject({ undo: 1, redo: 0 });
   });
 
+  it('undoes with the inverse the server sent, for the four actions that return one (#1395)', () => {
+    const { store, socket, sent } = setup();
+    void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [0.5, 0.5] }] });
+    const serverInverse = { action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.25, 0.75] }] } };
+    socket().answer('accepted', socket().ops()[0], 5, { result: { ok: true, action: 'set_cpt', inverse: serverInverse } });
+    act(() => expect(store.undo()).toBeNull());
+    expect(sent()[1]).toEqual(serverInverse);
+    // redo sends the original edit again, and that answer's inverse is the next undo's
+    socket().answer('accepted', socket().ops()[1], 6);
+    act(() => expect(store.redo()).toBeNull());
+    expect(sent()[2].action).toBe('set_cpt');
+    const second = { action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.1, 0.9] }] } };
+    socket().answer('accepted', socket().ops()[2], 7, { result: { ok: true, action: 'set_cpt', inverse: second } });
+    act(() => expect(store.undo()).toBeNull());
+    expect(sent()[3]).toEqual(second);
+  });
+
+  it('keeps its own inverse when the server sent none, or for an action that does not return one', () => {
+    const { store, socket, sent } = setup();
+    void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [0.5, 0.5] }] });
+    socket().answer('accepted', socket().ops()[0], 5, { result: { ok: true, action: 'set_cpt' } });
+    act(() => expect(store.undo()).toBeNull());
+    expect(sent()[1]).toEqual({ action: 'set_cpt', args: { node: 'Rain', rows: [{ given: {}, probabilities: [0.2, 0.8] }] } });
+    socket().answer('accepted', socket().ops()[1], 6);
+
+    void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });
+    socket().answer('accepted', socket().ops()[2], 7, { result: { ok: true, action: 'move_node', inverse: { action: 'add_edge', args: {} } } });
+    act(() => expect(store.undo()).toBeNull());
+    expect(sent()[3].action).toBe('move_node');
+  });
+
   it('undoes in reverse order and a new edit clears redo', () => {
     const { store, socket, sent } = setup();
     void store.edit('move_node', { name: 'Rain', x: 5, y: 6 });

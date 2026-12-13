@@ -1,6 +1,12 @@
 package unbbayes.web.rest;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +21,11 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -33,9 +44,11 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
@@ -79,8 +92,11 @@ public class ActionsController {
 	private static final Pattern UUID_FORM = Pattern
 			.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
-	/** {@code If-Match: "N"}, optionally weak. */
-	private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})\"$");
+	/**
+	 * {@code If-Match: "N"}, or the network document's {@code "N.<engine tag>"} (#1466), optionally weak:
+	 * only the version counts.
+	 */
+	private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})(?:\\.[0-9a-f]{1,64})?\"$");
 
 	/** The actions this server runs: the same filtered registry as the network service and /api/info. */
 	private final ActionRegistry actions = ActionRegistry.standardWithout(NetworkService.REFUSED);
@@ -88,10 +104,167 @@ public class ActionsController {
 	private final NetworkService networks;
 	private final long timeoutSeconds;
 
+	/** The longest URL a GET read accepts (ADR #1315 section 5); longer is 414 and the client uses POST. */
+	static final int MAX_URL = 8 * 1024;
+
+	/** The engine version in every result's ETag, so an engine fix invalidates every cached result. */
+	private final String engine;
+	/** Results already computed (#1466). */
+	private final ResultMemo memo;
+	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
+	private final RateLimiter reads;
+
 	public ActionsController(NetworkService networks,
-			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
+			ObjectProvider<BuildProperties> build,
+			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
+			@Value("${unbbayes.web.limits.read-burst:50}") int readBurst,
+			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
+			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes) {
 		this.networks = networks;
 		this.timeoutSeconds = timeoutSeconds;
+		this.engine = engineVersion(build.getIfAvailable());
+		this.memo = new ResultMemo(memoEntries, memoBytes);
+		if (readsPerSecond < 1 || readBurst < 1) {
+			throw new IllegalArgumentException("unbbayes.web.limits.reads-per-second and read-burst must be at least 1");
+		}
+		this.reads = new RateLimiter(readsPerSecond, readBurst);
+	}
+
+	/**
+	 * The engine version results depend on: the core's version, as /api/info shows it, with this server's
+	 * own version, since the action layer that runs the engine ships in both. "dev" when run without a
+	 * Maven build (#1466).
+	 */
+	static String engineVersion(BuildProperties build) {
+		if (build == null) {
+			return "dev";
+		}
+		return "core " + build.get("core.version") + "; web " + build.getVersion();
+	}
+
+	@GetMapping(path = "/networks/{id}/actions/{action}", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Run a read-only action (cacheable)", description = "The GET form of a read-only action: "
+			+ "?args is its arguments as JSON. Arguments not in RFC 8785 canonical form answer 308 to the canonical URL, "
+			+ "so each query has one URL. The answer's ETag covers the network's version, the engine's version and "
+			+ "the arguments; If-None-Match answers 304. URLs over 8 KiB answer 414: use POST. Arguments end up in "
+			+ "access logs, so send private evidence with POST.")
+	@ApiResponse(responseCode = "200", description = "The result; ETag identifies it, Cache-Control is private, no-cache")
+	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named this result's ETag")
+	@ApiResponse(responseCode = "308", description = "Redirect to the same query with canonical arguments")
+	@ApiResponse(responseCode = "414", description = "The URL is over 8 KiB (code uri_too_long)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = "Too many reads from this address (code rate_limited); see Retry-After",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public ResponseEntity<NetworkView> read(@PathVariable String id, @PathVariable String action,
+			@Parameter(description = "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}") @RequestParam(required = false) String args,
+			@Parameter(description = "Run on this earlier version") @RequestParam(required = false) Long version,
+			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
+		String query = http.getQueryString();
+		if (http.getRequestURI().length() + (query == null ? 0 : 1 + query.length()) > MAX_URL) {
+			throw ApiException.of(ErrorCodes.URI_TOO_LONG, "the URL is longer than " + MAX_URL + " bytes",
+					"Send the same call with POST and the arguments in the body.").action(action);
+		}
+		Action found = NOT_ON_A_NETWORK.contains(action) ? null : actions.get(action);
+		if (found == null) {
+			throw refusedOrUnknown(action);
+		}
+		if (!found.isReadOnly()) {
+			throw ApiException.of(NetworkService.NOT_ALLOWED, action + " edits the network, so it has no GET form",
+					"Send it with POST.").action(action);
+		}
+		String text = args == null ? "{}" : args;
+		String canonical;
+		try {
+			canonical = CanonicalJson.canonical(text);
+		} catch (CanonicalJson.NonCanonicalException e) {
+			throw ApiException.of(ErrorCodes.NON_CANONICAL_ARGS, e.getMessage(),
+					"Send numbers within ±2^53 and well-formed strings, or use POST.").action(action);
+		} catch (IllegalArgumentException e) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "args is " + e.getMessage(),
+					"Send ?args= with a JSON object, URL-encoded.").action(action);
+		}
+		if (!canonical.startsWith("{")) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "args must be a JSON object", null).action(action);
+		}
+		if (!canonical.equals(args)) {
+			// one URL per query: a CDN, the memo and the ETag all see the canonical text
+			// built from the matched path variables, each encoded as one segment, never from the request's own
+			// text: the Location always starts with exactly one "/" and stays on this origin (review of #1644)
+			String location = ApiV1.PREFIX + "/networks/" + UriUtils.encodePathSegment(id, StandardCharsets.UTF_8)
+					+ "/actions/" + UriUtils.encodePathSegment(action, StandardCharsets.UTF_8) + "?args="
+					+ URLEncoder.encode(canonical, StandardCharsets.UTF_8).replace("+", "%20")
+					+ (version == null ? "" : "&version=" + version);
+			if (location.length() > MAX_URL) {
+				throw ApiException.of(ErrorCodes.URI_TOO_LONG, "the canonical URL would be longer than " + MAX_URL + " bytes",
+						"Send the same call with POST and the arguments in the body.").action(action);
+			}
+			return ResponseEntity.status(HttpStatus.PERMANENT_REDIRECT).location(URI.create(location)).build();
+		}
+		if (version != null && version < 0) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null).action(action);
+		}
+		if (networks.isDeleted(id)) {
+			throw ApiException.of(NetworkService.DELETED_NETWORK, "network " + id + " was deleted",
+					"Restore it with POST /api/v1/networks/" + id + "/restore.");
+		}
+		if (!networks.exists(id)) {
+			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id.");
+		}
+		long at = version != null ? version : networks.version(id);
+		String etag = resultTag(id, at, action, canonical);
+		CacheControl cache = CacheControl.noCache().cachePrivate();
+		if (matches(ifNoneMatch, etag)) {
+			return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).cacheControl(cache).build();
+		}
+		NetworkView remembered = memo.get(etag);
+		if (remembered == null) {
+			long wait = reads.tryAcquire(networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
+			if (wait > 0) {
+				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from this address",
+						"Try again in " + ((wait + 999) / 1000) + " s.").retryAfter((wait + 999) / 1000);
+			}
+			JSONObject parsed = new JSONObject(canonical);
+			OpResult result = version != null ? await(networks.readAt(id, version, action, parsed))
+					: await(networks.submit(id, new Op(AUTHOR, null, 0, action, parsed)));
+			try {
+				remembered = NetworkController.view(id, result);
+			} catch (ApiException e) {
+				throw ErrorCodes.isAboutTheNetwork(e.getError().code()) ? e : e.action(action);
+			}
+			// the version the result was computed at, which an edit may have moved since the check above
+			etag = resultTag(id, remembered.version(), action, canonical);
+			memo.put(etag, remembered);
+		}
+		return ResponseEntity.ok().eTag(etag).cacheControl(cache).body(remembered);
+	}
+
+	/** A result's ETag: a hash of what the result depends on (ADR #1315 section 5). */
+	String resultTag(String id, long version, String action, String canonicalArgs) {
+		try {
+			MessageDigest sha = MessageDigest.getInstance("SHA-256");
+			for (String part : new String[] { id, Long.toString(version), engine, action, canonicalArgs }) {
+				sha.update(part.getBytes(StandardCharsets.UTF_8));
+				sha.update((byte) 0);
+			}
+			return "\"r" + version + "-" + HexFormat.of().formatHex(sha.digest(), 0, 16) + "\"";
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Whether If-None-Match names this ETag (or is *). */
+	static boolean matches(String ifNoneMatch, String etag) {
+		if (ifNoneMatch == null) {
+			return false;
+		}
+		for (String tag : ifNoneMatch.split(",")) {
+			String t = tag.trim();
+			if (t.equals("*") || t.equals(etag) || t.equals("W/" + etag)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@GetMapping(path = "/actions", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -29,7 +29,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * <p>
  * Format {@value #FORMAT}: a JSON object with the network in the .net format (the desktop
  * app's own, written by {@link NetIO}; table values are floats, which .net writes exactly) and
- * the session's evidence in {@code set_evidence}'s form. A session without a network is
+ * the session's evidence in {@code set_evidence}'s form, and {@code defaultTables}, the names of the
+ * nodes whose tables are still defaults (#1225). A session without a network is
  * {@code {"net": null}}. Loading goes through the action layer's {@code open_network} and
  * {@code set_evidence}, the same path as opening a file in the desktop app.
  * <p>
@@ -37,13 +38,14 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * round trip with {@link #fingerprint} and returns null when it does not hold: the network is
  * then only ever loaded from its op log, which is always exact.
  * <p>
- * Not kept: which tables are still defaults (the action layer's warning about them), and the
- * session's undo history, which the service does not use (undo is refused as an op).
+ * Format 1 (without {@code defaultTables}) is not read: a snapshot of another format is skipped, and the
+ * network loads from its op log, which is exact. Not kept: the session's undo history, which the service
+ * does not use (undo is refused as an op).
  */
 public final class NetworkSnapshots {
 
 	/** The {@link Snapshot#format()} this class writes and reads. */
-	public static final String FORMAT = "net+evidence/1";
+	public static final String FORMAT = "net+evidence/2";
 
 	private final ActionRegistry actions;
 
@@ -82,6 +84,7 @@ public final class NetworkSnapshots {
 			evidence.put(entry.getKey(), entry.getValue().toJSON());
 		}
 		content.put("evidence", evidence);
+		content.put("defaultTables", new org.json.JSONArray(session.nodesWithDefaultTables()));
 		String encoded = content.toString();
 		NetworkSession check;
 		try {
@@ -120,6 +123,14 @@ public final class NetworkSnapshots {
 			if (evidence != null && evidence.length() > 0) {
 				run(session, "set_evidence", new JSONObject().put("evidence", evidence));
 			}
+			// the tables nobody has set yet: open_network treats every table as set (#1225)
+			org.json.JSONArray defaults = json.optJSONArray("defaultTables");
+			for (int i = 0; defaults != null && i < defaults.length(); i++) {
+				Node node = session.getNetwork().getNode(defaults.getString(i));
+				if (node != null) {
+					session.markDefaultTable(node);
+				}
+			}
 			return session;
 		} catch (IOException e) {
 			throw new SnapshotException("cannot write the snapshot's temporary file: " + e.getMessage());
@@ -141,7 +152,8 @@ public final class NetworkSnapshots {
 	/**
 	 * What a snapshot must keep, as text: the network's name, and for each node in order its
 	 * kind, name, description, position, states, parents and table (float bits), then the
-	 * evidence. Two sessions with the same fingerprint answer every op the same way.
+	 * nodes whose tables are still defaults, then the evidence. Two sessions with the same fingerprint
+	 * answer every op the same way.
 	 */
 	public static String fingerprint(NetworkSession session) {
 		ProbabilisticNetwork network = session.getNetwork();
@@ -168,6 +180,7 @@ public final class NetworkSnapshots {
 			}
 			ret.append('\n');
 		}
+		ret.append("defaultTables ").append(session.nodesWithDefaultTables()).append('\n');
 		for (Map.Entry<String, Finding> entry : session.getEvidence().entrySet()) {
 			ret.append("evidence ").append(entry.getKey()).append('=').append(entry.getValue().toJSON()).append('\n');
 		}
