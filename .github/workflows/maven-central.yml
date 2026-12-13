@@ -19,9 +19,7 @@
 # (autoPublish is off in the release profile). Agents never hold the key or the tokens.
 #
 # The dry run (maven-central-dry-run.yml) builds the same bundle with a throwaway key, no upload.
-# The MCP module's release profile and dry run are in (#1477). Its publish trigger on mcp-v* tags is not:
-# it waits for the JPF jar to be on Central (core 4.49.0's POM needs org.unbbayes.thirdparty:jpf, which
-# Central does not have yet), and for the release go.
+# The MCP module is published by maven-central-mcp.yml, on mcp-v* tags (#1673); this one refuses them.
 name: Maven Central
 
 on:

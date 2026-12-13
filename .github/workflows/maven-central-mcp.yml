@@ -1,0 +1,119 @@
+# Publishes the MCP server module (org.unbbayes:unbbayes-mcp) to Maven Central (#1673, #1477,
+# docs/design/maven-central.md). Same rules as maven-central.yml (core), for its own tag and branch:
+#
+#   git push origin mcp-v1.1.0
+#   gh workflow run maven-central-mcp.yml --ref mcp-v1.1.0
+#
+# The job refuses anything but a final tag mcp-v<major>.<minor>.<patch>, an mcp/pom.xml whose version
+# is not that tag's, and a tagged commit that is not the tip of release/mcp-<version>
+# (tools/release/central/check-tag.sh). No tag-push trigger and no release trigger: a mistaken or
+# candidate tag must not start an upload. The release profile of mcp/pom.xml also refuses a SNAPSHOT
+# core, so the core it names must already be on Central (check-deps-on-central.sh below checks that
+# everything resolves, the JPF dependency included, #1657).
+#
+# It waits in the GitHub environment `maven-central` (Rommel is the required reviewer; it accepts only
+# the tags v* and mcp-v*) and reads only that environment's four secrets. The upload stays in the
+# Central Portal until Rommel presses Publish there (autoPublish is off). Agents never hold the key or
+# the tokens, and nothing here has been run for real: the dry run (maven-central-dry-run.yml,
+# dry-run-mcp.sh) builds the same bundle with a throwaway key.
+name: Maven Central (MCP)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-mcp-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: maven-central
+    steps:
+      # the dispatch ref is the tag, so the checkout is the tagged commit
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # a final MCP tag, on the tip of release/mcp-<version>
+      - name: Tag is final and on main or a release branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::dispatched on $REF_TYPE $REF_NAME; run it on the tag: gh workflow run maven-central-mcp.yml --ref mcp-v<version>"
+            exit 1
+          fi
+          case "$REF_NAME" in mcp-v*) ;; *) echo "::error::$REF_NAME is not an MCP tag (mcp-v<version>); core is published by maven-central.yml"; exit 1 ;; esac
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+          tools/release/central/check-tag.sh "$REF_NAME" "$GITHUB_SHA"
+
+      # setup-java writes a settings.xml whose server `central` reads the two token variables
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ''
+          server-id: central
+          server-username: CENTRAL_TOKEN_USER
+          server-password: CENTRAL_TOKEN_PASSWORD
+
+      # The tag must match pom.xml, and the version must be a final one. Read from the XML, not with
+      # Maven's help plugin: it has to be downloaded first, and on a runner with an empty cache it
+      # hung 8 minutes with no output (run 49090159420, #1639). check-tag.sh checked the same before.
+      - name: Version
+        timeout-minutes: 2
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          pom=$(tools/release/central/pom-version.sh mcp/pom.xml)
+          if [ "mcp-v$pom" != "$TAG" ]; then
+            echo "::error::tag $TAG but mcp/pom.xml is $pom"
+            exit 1
+          fi
+
+      # Everything the published POM names must resolve from Central alone (the core it depends on, and what
+      # that needs): core 4.49.0 went out naming a JPF that only lib/repository had (#1657). Nothing is uploaded here, so the
+      # retry shim may run this again on a failed download.
+      - name: Dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/check-deps-on-central.sh mcp/pom.xml
+
+      # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
+      # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
+      #
+      # Two steps, so that the upload happens at most once per run (#1639):
+      #  1. resolve and package (`verify`: compile, jars, signatures), through the retry shim of tools/ci/mvn
+      #     (#1242), which runs the build again, up to 3 times, when a download failed. Nothing leaves the
+      #     runner, so a retry cannot duplicate anything. Downloads come from Central itself (no mirror: the
+      #     signed bundle is built from what Central serves), and the resolver is told to fail a stuck
+      #     connection in a minute, not in half an hour.
+      #  2. `deploy`, which uploads the bundle: MVN_SHIM_RETRIES=0, so the shim never runs it twice, and no
+      #     resolver timeout, because a slow answer from Central after it accepted the bundle must not turn
+      #     into a "timeout" and a second upload. If this step fails, a person checks the Central Portal
+      #     before any re-dispatch (docs/design/maven-central.md).
+      - name: Resolve and package the bundle (retried on a failed download, nothing uploaded)
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          mvn -B -f mcp/pom.xml -P release -DskipTests verify
+
+      - name: Upload the bundle (one attempt, never retried)
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          MVN_SHIM_RETRIES=0 mvn -B -f mcp/pom.xml -P release -DskipTests deploy
