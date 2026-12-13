@@ -40,6 +40,9 @@ public class Resources extends GuiResources {
         {"newMSBN", "New MSBN"},
         {"newMSBNMn","M"},
 		{"MSBNModuleName" , "Multiple Sectioned Bayesian Network"},
+		// MSBNController: the question before moving to another section, and the compile error title (#514)
+		{"shiftAttentionQuestion", "Shift Attention?"},
+		{"compilationErrorTitle", "Compilation error"},
 
 	};
 	

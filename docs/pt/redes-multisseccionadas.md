@@ -95,11 +95,11 @@ compartilham.
 
 ## 3. Mude a atenção para a zona
 
-Na árvore, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Shift Attention?* (mudar a atenção para esta
-seção?), em inglês ([#514](https://github.com/UnBBayes/unbbayes/issues/514)): clique em **Sim**.
+Na árvore, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Mudar a atenção para esta seção?*: clique em
+**Sim**.
 
-![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/light/03-shift.png#only-light)
-![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/dark/03-shift.png#only-dark)
+![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/light/03-shift.png#only-light)
+![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/dark/03-shift.png#only-dark)
 
 ## 4. Duas naves inimigas
 
@@ -152,8 +152,6 @@ os mesmos números que uma rede grande com todos os nós daria.
 
 ## Problemas conhecidos
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* aparece em inglês em qualquer
-  idioma.
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): a ordem das seções depende do sistema operacional.
 
 ## Próximos passos
