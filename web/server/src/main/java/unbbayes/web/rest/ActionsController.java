@@ -92,8 +92,11 @@ public class ActionsController {
 	private static final Pattern UUID_FORM = Pattern
 			.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
-	/** {@code If-Match: "N"}, optionally weak. */
-	private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})\"$");
+	/**
+	 * {@code If-Match: "N"}, or the network document's {@code "N.<engine tag>"} (#1466), optionally weak:
+	 * only the version counts.
+	 */
+	private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})(?:\\.[0-9a-f]{1,64})?\"$");
 
 	/** The actions this server runs: the same filtered registry as the network service and /api/info. */
 	private final ActionRegistry actions = ActionRegistry.standardWithout(NetworkService.REFUSED);

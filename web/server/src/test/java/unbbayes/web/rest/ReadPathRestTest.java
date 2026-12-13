@@ -60,7 +60,14 @@ class ReadPathRestTest {
 		String id = network();
 		HttpResponse<String> first = get("/api/v1/networks/" + id);
 		String etag = first.headers().firstValue("ETag").orElseThrow();
-		assertEquals("\"" + new JSONObject(first.body()).getLong("version") + "\"", etag);
+		// "<version>.<engine tag>": a server upgrade never answers 304 with stale bytes (review of #1644)
+		assertTrue(etag.matches("\"" + new JSONObject(first.body()).getLong("version") + "\\.[0-9a-f]{8}\""), etag);
+		// and the same tag works as If-Match on an edit
+		assertEquals(200, http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/networks/" + id + "/actions/rename_network"))
+				.header("Content-Type", "application/json").header("If-Match", etag)
+				.POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Renamed\"}")).build(), HttpResponse.BodyHandlers.ofString())
+				.statusCode());
+		etag = get("/api/v1/networks/" + id).headers().firstValue("ETag").orElseThrow();
 		assertTrue(first.headers().firstValue("Cache-Control").orElse("").contains("no-cache"));
 		assertEquals(304, get("/api/v1/networks/" + id, "If-None-Match", etag).statusCode());
 
