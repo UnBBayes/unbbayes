@@ -10,7 +10,8 @@
 # The `build` and `headless` check names stay, for branch protection: a job skipped on a draft counts as
 # passed, and GitHub does not merge a draft. Jobs that may later run on a self-hosted runner must also
 # require `github.event.pull_request.head.repo.full_name == github.repository` (a fork's code must never
-# reach that machine); today every job uses GitHub-hosted runners, so no fork guard is needed.
+# reach that machine). The only such job is the Mac pilot of #1533 (modules-shard-mac-pilot), behind the
+# MAC_RUNNER variable; every other job uses GitHub-hosted runners.
 name: Build
 
 on:
@@ -303,11 +304,72 @@ jobs:
           # tests are report-only here: what matters is that the downloads (install) finished
           complete: ${{ steps.install.outcome == 'success' }}
 
+  # Pilot of a maintainer's Mac as a runner of our own (#1508 option A, design docs/design/ci-mac-runner.md,
+  # #1533). The `optimizer` shard runs once more on the Mac, report-only, and the `modules` job below
+  # compares its surefire counts with the hosted run's: the shard moves there only if they are equal on
+  # three runs. Runs only when the repository variable MAC_RUNNER is `on` (anything else sends everything to
+  # GitHub at once) and never for a fork: a push to this repository, or a pull request whose head repository
+  # is this one. No services (they need Linux, and this shard uses none), no xvfb (headless, set by the
+  # runner), no R (the Mac user cannot install it: the counts show whether a test needs it).
+  modules-shard-mac-pilot:
+    name: modules shard (optimizer) on Mac
+    if: >-
+      vars.MAC_RUNNER == 'on' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS, unbbayes-mac]
+    continue-on-error: true
+    timeout-minutes: 60
+    env:
+      UNBBAYES_DEBUG_OFF: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          clean: true
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: modules
+          central-mirror: 'true'
+          cache-platform: Linux-X64
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Pick the shard's modules
+        id: pick
+        run: echo "modules=$(python3 tools/ci/modules-shard.py optimizer)" >> "$GITHUB_OUTPUT"
+
+      - name: Install what the shard's modules need
+        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
+
+      - name: Test the shard's modules
+        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' test
+
+      - name: Count the tests this shard ran
+        if: always()
+        run: python3 tools/ci/surefire-counts.py count modules > surefire-counts.tsv
+
+      - name: Keep the counts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pilot-counts-optimizer
+          path: surefire-counts.tsv
+          retention-days: 14
+
   # The shards together are the old `modules` job: same check name, same report-only status. It sums the
   # tests they ran, so a run can be compared with the one-job run it replaced (1037 tests in 31 modules
   # with tests on main, 2026-12-12), and fails when a shard failed.
   modules:
-    needs: modules-shard
+    needs: [modules-shard, modules-shard-mac-pilot]
     # not on a draft pull request (see the header)
     if: >-
       always() && (github.event_name != 'pull_request' ||
@@ -325,6 +387,26 @@ jobs:
           pattern: surefire-counts-*
           path: counts
           merge-multiple: false
+
+      # the Mac pilot's counts, when it ran (MAC_RUNNER is `on`): equal to the hosted optimizer shard's, or this fails
+      - name: Fetch the Mac pilot's counts
+        if: needs.modules-shard-mac-pilot.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: pilot-counts-optimizer
+          path: pilot
+
+      - name: Compare the Mac pilot with the hosted optimizer shard
+        if: needs.modules-shard-mac-pilot.result != 'skipped'
+        run: |
+          {
+            echo '### Mac pilot (optimizer): counts against the hosted run'
+            echo '```'
+            python3 tools/ci/surefire-counts.py compare counts/surefire-counts-optimizer/surefire-counts.tsv pilot/surefire-counts.tsv || status=$?
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
 
       - name: Sum the tests the shards ran
         run: |

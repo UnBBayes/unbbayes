@@ -19,6 +19,13 @@ inputs:
       web-release) leave it off and download from Central itself, so they never rely on a mirror's checksums.
     default: 'false'
 
+  cache-platform:
+    description: >-
+      The `<os>-<arch>` part of the cache key. Default: the runner's own. The Mac pilot (#1533) passes
+      Linux-X64 to restore the same Maven repository the hosted jobs use (plain jars, not platform specific);
+      it never saves (the Mac jobs have no maven-cache-save step), so the shared cache stays written by main only.
+    default: ''
+
 runs:
   using: composite
   steps:
@@ -39,9 +46,9 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ~/.m2/repository
-        key: m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        key: m2-${{ inputs.scope }}-${{ inputs.cache-platform || format('{0}-{1}', runner.os, runner.arch) }}-${{ hashFiles('**/pom.xml') }}
         restore-keys: |
-          m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+          m2-${{ inputs.scope }}-${{ inputs.cache-platform || format('{0}-{1}', runner.os, runner.arch) }}-
 
     # A run that saved the cache while Central was throttling can leave failure markers in it
     # (`*.lastUpdated`, `*.part`). Maven reads a marker as "this download failed recently" and

@@ -79,7 +79,28 @@ public class CiDraftGatingTest {
 				guarded++;
 			}
 		}
-		assertEquals("headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins", 7, guarded);
+		assertEquals("headless, newer-java, modules-shard, modules-shard-mac-pilot, modules, launchers, learning-macos, plugins", 8, guarded);
+	}
+
+	/**
+	 * Only the Mac pilot may run on the self-hosted runner (#1533), and only behind the MAC_RUNNER variable and
+	 * for this repository's own code: a fork's pull request must never reach that machine.
+	 */
+	@Test
+	public void onlyTheMacPilotUsesTheSelfHostedRunnerAndNeverForAFork() throws Exception {
+		int selfHosted = 0;
+		for (String[] job : jobs(build())) {
+			String text = job[1].replaceAll("\\s+", " ");
+			if (!text.contains("self-hosted")) {
+				continue;
+			}
+			selfHosted++;
+			assertEquals("modules-shard-mac-pilot", job[0]);
+			assertTrue("behind the switch", text.contains("vars.MAC_RUNNER == 'on'"));
+			assertTrue("same repository only", text.contains(
+					"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
+		}
+		assertEquals(1, selfHosted);
 	}
 
 	/** Marking a draft ready, and converting to draft, are event types of their own: not in the default list. */
