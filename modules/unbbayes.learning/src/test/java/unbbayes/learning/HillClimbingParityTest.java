@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
+import java.util.TreeMap;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -16,7 +16,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * The old {@link HillClimbing} and the search of {@link LocalSearchToolkit} (hill climbing, no options) learn the
- * same networks (#889), so {@link AlgorithmController} runs every hill-climbing search through
+ * same networks, with each node's parents in the same order (#889): a node's parent order is the variable order of
+ * its probability table, so the comparison is of ordered parent lists, not sets. So {@link AlgorithmController} runs every hill-climbing search through
  * {@code HillClimbingSearch} and the old class is deprecated.
  *
  * <p>Asia at 500 and 5,000 rows and Alarm at 1,000, on every score of the dialog; with required and forbidden arcs;
@@ -50,8 +51,8 @@ public class HillClimbingParityTest {
 				new HillClimbing(old, rows, null, rows.length, metric, null, false);
 				List<Node> search = KnownNetworks.learningVariables(net);
 				new LocalSearchToolkit(false, search, rows, null, rows.length, metric, "", false, null);
-				Map<String, TreeSet<String>> a = KnownNetworks.structure(old);
-				Map<String, TreeSet<String>> b = KnownNetworks.structure(search);
+				Map<String, List<String>> a = ordered(old);
+				Map<String, List<String>> b = ordered(search);
 				if (!a.equals(b)) {
 					differ.add(c[0] + " " + metric + ": old " + a + " new " + b);
 				}
@@ -73,8 +74,8 @@ public class HillClimbingParityTest {
 		new HillClimbing(old, rows, null, rows.length, "BIC", null, false, constraints);
 		List<Node> search = KnownNetworks.learningVariables(net);
 		new LocalSearchToolkit(false, search, rows, null, rows.length, "BIC", "", false, constraints);
-		assertEquals(KnownNetworks.structure(old), KnownNetworks.structure(search));
-		assertTrue(KnownNetworks.structure(search).get("T").contains("A"));
+		assertEquals(ordered(old), ordered(search));
+		assertTrue(ordered(search).get("T").contains("A"));
 	}
 
 	/** Both start from the parents the variables already have. */
@@ -92,7 +93,7 @@ public class HillClimbingParityTest {
 		}
 		new HillClimbing(old, rows, null, rows.length, "MDL", null, false);
 		new LocalSearchToolkit(false, search, rows, null, rows.length, "MDL", "", false, null);
-		assertEquals(KnownNetworks.structure(old), KnownNetworks.structure(search));
+		assertEquals(ordered(old), ordered(search));
 	}
 
 	/** The dialog passes the parameter box as typed, often a number: the controller's search gives the old result. */
@@ -106,8 +107,21 @@ public class HillClimbingParityTest {
 			List<Node> viaController = KnownNetworks.learningVariables(net);
 			new AlgorithmController(viaController, rows, null, rows.length,
 					new String[] { "Scoring", "HillClimbing", "MDL", parameter }, false);
-			assertEquals(String.valueOf(parameter), KnownNetworks.structure(old), KnownNetworks.structure(viaController));
+			assertEquals(String.valueOf(parameter), ordered(old), ordered(viaController));
 		}
+	}
+
+	/** @return each variable's parents, in their order: the variable order of its probability table. */
+	private static Map<String, List<String>> ordered(List<Node> variables) {
+		Map<String, List<String>> parents = new TreeMap<String, List<String>>();
+		for (Node node : variables) {
+			List<String> names = new ArrayList<String>();
+			for (Node parent : node.getParents()) {
+				names.add(parent.getName());
+			}
+			parents.put(node.getName(), names);
+		}
+		return parents;
 	}
 
 	private static Node find(List<Node> variables, String name) {
