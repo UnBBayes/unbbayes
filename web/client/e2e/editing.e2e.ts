@@ -27,7 +27,7 @@ async function settledCentre(page: Page, locator: Locator) {
 /**
  * Drags from one node's source handle to another's target handle. The handles are measured when the drag starts,
  * and the drag is tried again (at most 3 times) if the canvas shows no arc yet, which cannot make a second one:
- * React Flow ignores a connection that already exists.
+ * React Flow ignores a connection that already exists. Every retry is reported (annotation `drag-retry` and a console warning).
  */
 async function connect(page: Page, from: string, to: string) {
   const source = page.getByTestId(`node-${from}`).locator('.react-flow__handle.source');
@@ -44,7 +44,12 @@ async function connect(page: Page, from: string, to: string) {
       await expect(page.locator('.react-flow__edge')).toHaveCount(1, { timeout: 5000 });
       return;
     } catch {
-      // no arc: the drag started before the handles were ready; measure again and retry
+      // No arc: the drag started before the handles were ready; measure again and retry. Each retry is
+      // reported (an annotation in the report and a warning in the log), so that a real regression in drawing
+      // arcs shows up as retries on every run instead of passing silently (#1293).
+      const note = `${from} -> ${to}: no arc after drag ${attempt + 1} of 3`;
+      test.info().annotations.push({ type: 'drag-retry', description: note });
+      console.warn(`drag-retry: ${note}`);
     }
   }
 }
