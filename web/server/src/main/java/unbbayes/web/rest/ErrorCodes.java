@@ -21,6 +21,8 @@ public final class ErrorCodes {
 	public static final String TIMEOUT = "timeout";
 	/** An {@code If-Match} version that is no longer the network's (REST v1, #1464). */
 	public static final String STALE_VERSION = NetworkService.STALE_VERSION;
+	/** An Idempotency-Key reused for a different call (#1465). */
+	public static final String IDEMPOTENCY_KEY_REUSED = NetworkService.IDEMPOTENCY_KEY_REUSED;
 	/** A GET whose URL (its {@code args}) is longer than the server reads; use the POST form (#1464). */
 	public static final String URI_TOO_LONG = "uri_too_long";
 	/** A batch with more calls than the server runs at once (#1464). */
@@ -49,7 +51,7 @@ public final class ErrorCodes {
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
 			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
-			TIMEOUT, STALE_VERSION, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
+			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
 
 	private ErrorCodes() {
 	}
@@ -100,6 +102,7 @@ public final class ErrorCodes {
 			return HttpStatus.CONTENT_TOO_LARGE;
 		case ActionException.NO_NETWORK:
 			return HttpStatus.CONFLICT;
+		case IDEMPOTENCY_KEY_REUSED:
 		case ActionException.IMPOSSIBLE_EVIDENCE:
 		case ActionException.COMPILE_FAILED:
 			return HttpStatus.UNPROCESSABLE_CONTENT;

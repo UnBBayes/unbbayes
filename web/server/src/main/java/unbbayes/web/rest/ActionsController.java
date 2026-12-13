@@ -197,9 +197,23 @@ public class ActionsController {
 				"GET /api/v1/actions lists them.").action(action);
 	}
 
-	/** Refuses a batch of more than {@value #BATCH_LIMIT} calls before it reaches the network. */
+	/**
+	 * Refuses, before it reaches the network, a batch of more than {@value #BATCH_LIMIT} calls or one that
+	 * holds a batch. The action layer refuses nesting too; refusing it here means 200 batches of 200 never
+	 * take an executor slot (review of #1638).
+	 */
 	static void checkBatch(JSONObject args) {
 		Object calls = args.opt("actions");
+		if (calls instanceof JSONArray array) {
+			for (int i = 0; i < array.length(); i++) {
+				JSONObject call = array.optJSONObject(i);
+				if (call != null && "batch".equals(call.optString("action", null))) {
+					throw ApiException.of(ActionException.INVALID_ARGUMENTS, "a batch cannot run inside another batch "
+							+ "(actions[" + i + "])", "Put the inner calls in the outer batch; at most " + BATCH_LIMIT
+							+ " in all.").action("batch");
+				}
+			}
+		}
 		if (calls instanceof JSONArray array && array.length() > BATCH_LIMIT) {
 			throw ApiException.of(ErrorCodes.BATCH_TOO_LONG, "the batch has " + array.length() + " calls; at most "
 					+ BATCH_LIMIT + " run at once", "Split it into batches of " + BATCH_LIMIT + " or fewer.").action("batch")

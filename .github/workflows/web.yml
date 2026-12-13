@@ -143,10 +143,14 @@ jobs:
             exit 0
           fi
           cp "$DOC" "$RUNNER_TEMP/oas/head.json"
+          # A new error code is additive in v1: the document lists every code as the enum of
+          # ApiError.code, and clients treat an unknown code as unknown (ADR #1315 section 3). oasdiff
+          # counts a value added to a response enum as breaking, so that one rule is a warning (#1465).
+          echo 'response-property-enum-value-added warn' > "$RUNNER_TEMP/oas/levels.txt"
           # oasdiff pinned by digest (the image publishes no version tags we track)
           docker run --rm -v "$RUNNER_TEMP/oas:/s" -w /s \
             tufin/oasdiff@sha256:d4a2f32767f4e8599ebc09355e35a51dc792cd512ed9c71e1b6a99322ba3e211 \
-            breaking base.json head.json --fail-on ERR --format githubactions
+            breaking base.json head.json --fail-on ERR --severity-levels levels.txt --format githubactions
 
   e2e:
     # The editor in a real browser against the service's jar (#959).

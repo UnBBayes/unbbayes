@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -27,7 +28,7 @@ import unbbayes.web.network.NetworkService;
  */
 // its own context and create limit, so its networks do not spend the shared context's per-address limit
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = "unbbayes.web.limits.create-per-minute=1000")
+		properties = { "unbbayes.web.limits.create-per-minute=1000", "unbbayes.web.limits.body-bytes=4194304" })
 class ActionsRestTest {
 
 	private static final String RAIN = "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}";
@@ -114,6 +115,76 @@ class ActionsRestTest {
 		HttpResponse<String> bad = post(action(id, "add_node"), RAIN, "Idempotency-Key", "not-a-uuid");
 		assertEquals(400, bad.statusCode(), bad.body());
 		assertEquals("invalid_arguments", new JSONObject(bad.body()).getString("code"));
+	}
+
+	@Test
+	void aKeyReusedForAnotherCallIsRefusedNotReplayed() throws Exception {
+		String id = network();
+		String key = UUID.randomUUID().toString();
+		assertEquals(200, post(action(id, "add_node"), RAIN, "Idempotency-Key", key).statusCode());
+
+		HttpResponse<String> otherArgs = post(action(id, "add_node"), "{\"name\":\"Sprinkler\",\"states\":[\"on\",\"off\"]}",
+				"Idempotency-Key", key);
+		assertEquals(422, otherArgs.statusCode(), otherArgs.body());
+		assertEquals("idempotency_key_reused", new JSONObject(otherArgs.body()).getString("code"));
+		assertEquals("add_node", new JSONObject(otherArgs.body()).getString("action"));
+
+		HttpResponse<String> otherAction = post(action(id, "rename_node"), "{\"node\":\"Rain\",\"name\":\"Storm\"}",
+				"Idempotency-Key", key);
+		assertEquals(422, otherAction.statusCode(), otherAction.body());
+		assertEquals(1, nodes(id), "neither second call was applied, and neither answered success");
+
+		// the very same call is still a replay
+		assertEquals(200, post(action(id, "add_node"), RAIN, "Idempotency-Key", key).statusCode());
+	}
+
+	/** Two edits racing with the same If-Match: the network's executor lets exactly one through. */
+	@Test
+	void concurrentEditsWithTheSameIfMatchGetOneSuccessAndOneStale() throws Exception {
+		String id = network();
+		long version = new JSONObject(send(request("/api/v1/networks/" + id).GET().build()).body()).getLong("version");
+		List<CompletableFuture<HttpResponse<String>>> racing = new ArrayList<>();
+		for (String name : new String[] { "Left", "Right" }) {
+			racing.add(http.sendAsync(request(action(id, "add_node")).header("Content-Type", "application/json")
+					.header("If-Match", "\"" + version + "\"").POST(HttpRequest.BodyPublishers.ofString(
+							"{\"name\":\"" + name + "\",\"states\":[\"a\",\"b\"]}")).build(),
+					HttpResponse.BodyHandlers.ofString()));
+		}
+		List<Integer> statuses = new ArrayList<>();
+		for (CompletableFuture<HttpResponse<String>> one : racing) {
+			statuses.add(one.get().statusCode());
+		}
+		statuses.sort(null);
+		assertEquals(List.of(200, 412), statuses);
+		assertEquals(1, nodes(id));
+	}
+
+	@Test
+	void aBatchIsAllOrNothingAndCannotHoldABatch() throws Exception {
+		String id = network();
+		long version = new JSONObject(send(request("/api/v1/networks/" + id).GET().build()).body()).getLong("version");
+		JSONObject add = new JSONObject().put("action", "add_node").put("args", new JSONObject(RAIN));
+		HttpResponse<String> failing = post(action(id, "batch"),
+				new JSONObject().put("actions", new JSONArray().put(add).put(add)).toString());
+		assertEquals(400, failing.statusCode(), failing.body());
+		assertEquals("batch", new JSONObject(failing.body()).getString("action"));
+		assertEquals(0, nodes(id), "the first add was taken back");
+		assertEquals(version, new JSONObject(send(request("/api/v1/networks/" + id).GET().build()).body()).getLong("version"));
+
+		// 200 batches of 200 calls: refused before it reaches the network, not 40,000 calls in one slot
+		JSONArray inner = new JSONArray();
+		for (int i = 0; i < ActionsController.BATCH_LIMIT; i++) {
+			inner.put(new JSONObject().put("action", "describe_network").put("args", new JSONObject()));
+		}
+		JSONArray outer = new JSONArray();
+		for (int i = 0; i < ActionsController.BATCH_LIMIT; i++) {
+			outer.put(new JSONObject().put("action", "batch").put("args", new JSONObject().put("actions", inner)));
+		}
+		HttpResponse<String> nested = post(action(id, "batch"), new JSONObject().put("actions", outer).toString());
+		assertEquals(400, nested.statusCode(), nested.body());
+		JSONObject error = new JSONObject(nested.body());
+		assertEquals("invalid_arguments", error.getString("code"));
+		assertTrue(error.getString("message").contains("inside another batch"), nested.body());
 	}
 
 	@Test

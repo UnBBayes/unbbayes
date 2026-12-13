@@ -24,6 +24,7 @@
               "deletes_disabled",
               "duplicate_name",
               "example_copy",
+              "idempotency_key_reused",
               "impossible_evidence",
               "internal",
               "invalid_arguments",
