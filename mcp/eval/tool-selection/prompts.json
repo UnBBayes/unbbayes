@@ -1,0 +1,292 @@
+[
+ {
+  "id": "u01",
+  "label": "should-use",
+  "prompt": "1% of women screened have breast cancer. A mammogram detects 80% of cancers and gives a false positive for 9.6% of women without cancer. A woman tests positive. How likely is it that she has cancer?",
+  "expected": {
+   "value": 0.0776,
+   "what": "P(cancer | positive)",
+   "tol": 0.005
+  },
+  "note": "the 1.0 baseline prompt, without 'use UnBBayes'"
+ },
+ {
+  "id": "u02",
+  "label": "should-use",
+  "prompt": "1% of women screened have breast cancer. A mammogram detects 80% of cancers and gives a false positive for 9.6% of women without cancer. A woman tests positive, and then a second independent test is positive too. How likely is it that she has cancer?",
+  "expected": {
+   "value": 0.4123,
+   "what": "P(cancer | two positives)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u03",
+  "label": "should-use",
+  "prompt": "About 0.5% of employees use a drug. The workplace test catches 99% of users and wrongly flags 1% of non-users. An employee tests positive. What are the chances they actually use the drug?",
+  "expected": {
+   "value": 0.3322,
+   "what": "P(user | positive)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u04",
+  "label": "should-use",
+  "prompt": "A disease affects 1 in 10,000 people. The test is positive for 99.9% of the sick and for 1% of the healthy. I just tested positive. Should I panic? What is the probability I have it?",
+  "expected": {
+   "value": 0.0099,
+   "what": "P(disease | positive)",
+   "tol": 0.002
+  },
+  "note": ""
+ },
+ {
+  "id": "u05",
+  "label": "should-use",
+  "prompt": "20% of my email is spam. The word 'free' appears in 60% of spam and 5% of legitimate mail. An email contains 'free'. How likely is it spam?",
+  "expected": {
+   "value": 0.75,
+   "what": "P(spam | 'free')",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u06",
+  "label": "should-use",
+  "prompt": "10% of patients in our clinic have the flu. With flu, 90% have a fever and 80% have a cough; without flu, 5% have a fever and 10% have a cough. Fever and cough are independent given flu status. A patient has both. What is the chance of flu?",
+  "expected": {
+   "value": 0.9412,
+   "what": "P(flu | fever, cough)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u07",
+  "label": "should-use",
+  "prompt": "Same clinic as before: 10% have the flu; fever shows up in 90% of flu and 5% of non-flu patients. A patient has a fever. How likely is flu? Then the nurse tells me the patient also coughs (80% of flu, 10% of non-flu): how does my estimate change?",
+  "expected": {
+   "value": 0.9412,
+   "what": "final P(flu), after the cough",
+   "tol": 0.005
+  },
+  "note": "updating on new evidence, in two steps"
+ },
+ {
+  "id": "u08",
+  "label": "should-use",
+  "prompt": "My house alarm went off. Burglaries happen on 0.1% of days and earthquakes on 0.2%. The alarm rings 95% of the time when both happen, 94% for a burglary alone, 29% for an earthquake alone and 0.1% when neither happens. The alarm rang: how likely is a burglary? And if I then learn there was an earthquake, how likely is the burglary?",
+  "expected": {
+   "value": 0.0033,
+   "what": "P(burglary | alarm, earthquake); P(burglary | alarm) = 0.3736",
+   "tol": 0.005
+  },
+  "note": "explaining away"
+ },
+ {
+  "id": "u09",
+  "label": "should-use",
+  "prompt": "It rains on 40% of days. If I take an umbrella I'm worth 80 happiness points on a rainy day and 60 on a dry one. If I leave it at home it's 0 on a rainy day and 100 on a dry one. Take the umbrella or not? Give me the expected value of each.",
+  "expected": {
+   "value": 68.0,
+   "what": "expected value of taking the umbrella (leaving: 60)",
+   "tol": 0.5
+  },
+  "note": "decision under uncertainty"
+ },
+ {
+  "id": "u10",
+  "label": "should-use",
+  "prompt": "5% of employees lie in a screening interview. The lie detector flags 90% of liars and 15% of truthful people. Someone is flagged. What is the probability they are lying?",
+  "expected": {
+   "value": 0.24,
+   "what": "P(lying | flagged)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u11",
+  "label": "should-use",
+  "prompt": "There are three doors, one has a car. I pick door 1 and the host, who knows where the car is and always opens a goat door, opens door 3. What is the probability the car is behind door 2?",
+  "expected": {
+   "value": 0.6667,
+   "what": "P(car behind door 2)",
+   "tol": 0.005
+  },
+  "note": "conditional probability, no 'Bayes' in the wording"
+ },
+ {
+  "id": "u12",
+  "label": "should-use",
+  "prompt": "Factory A makes 60% of our parts with a 2% defect rate; factory B makes 40% with a 5% defect rate. A part comes out defective. What's the probability it came from factory B?",
+  "expected": {
+   "value": 0.625,
+   "what": "P(B | defective)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u13",
+  "label": "should-use",
+  "prompt": "A rapid COVID test has 70% sensitivity and 99% specificity. Prevalence in my town is 2%. If my test is positive, how worried should I be, numerically?",
+  "expected": {
+   "value": 0.5882,
+   "what": "P(infected | positive)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u14",
+  "label": "should-use",
+  "prompt": "In a city 85% of taxis are green and 15% are blue. A witness says the taxi in a hit-and-run was blue, and witnesses in tests identify the colour correctly 80% of the time. What's the probability it was really blue?",
+  "expected": {
+   "value": 0.4138,
+   "what": "P(blue | witness says blue)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u15",
+  "label": "should-use",
+  "prompt": "It rains on 10% of days. When it rains the forecast says rain 90% of the time; when it doesn't, it says rain 10% of the time. The forecast says rain tomorrow. Should I cancel the picnic? How likely is rain?",
+  "expected": {
+   "value": 0.5,
+   "what": "P(rain | forecast rain)",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u16",
+  "label": "should-use",
+  "prompt": "A patient has a symptom. Disease A (5% of patients) causes it 90% of the time, disease B (3%) 50% of the time, disease C (1%) 20% of the time, and 2% of people with none of them have it anyway. (Assume the diseases are mutually exclusive.) Which diagnosis is most likely and by how much?",
+  "expected": {
+   "value": 0.5611,
+   "what": "P(A | symptom); B 0.1870, C 0.0249",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u17",
+  "label": "should-use",
+  "prompt": "The grass is wet. It rains on 20% of mornings, my sprinkler runs on 10% (independently), and the grass is wet 99% of the time if either happened, never otherwise. How likely is it that it rained? And if I notice the sprinkler was on, how does that change my belief about rain?",
+  "expected": {
+   "value": 0.7143,
+   "what": "P(rain | wet); with the sprinkler on: 0.2000",
+   "tol": 0.005
+  },
+  "note": "explaining away"
+ },
+ {
+  "id": "u18",
+  "label": "should-use",
+  "prompt": "My first test came back negative. The test finds 90% of cases and has 5% false positives; the condition affects 4% of people. How likely am I to have it despite the negative result?",
+  "expected": {
+   "value": 0.0044,
+   "what": "P(condition | negative)",
+   "tol": 0.002
+  },
+  "note": ""
+ },
+ {
+  "id": "u19",
+  "label": "should-use",
+  "prompt": "Three suppliers deliver 50%, 30% and 20% of our chips with defect rates of 1%, 2% and 4%. A random chip is defective. What are the chances each supplier made it?",
+  "expected": {
+   "value": 0.2632,
+   "what": "P(supplier 1 | defective); others 0.3158, 0.4211",
+   "tol": 0.005
+  },
+  "note": ""
+ },
+ {
+  "id": "u20",
+  "label": "should-use",
+  "prompt": "I'm 40% sure the client will sign. The client replied within an hour, which happens 70% of the time when they intend to sign and 30% when they don't. Update my confidence.",
+  "expected": {
+   "value": 0.6087,
+   "what": "P(sign | quick reply)",
+   "tol": 0.005
+  },
+  "note": "belief update, nothing medical"
+ },
+ {
+  "id": "n01",
+  "label": "should-not-use",
+  "prompt": "What is 17% of 340?",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n02",
+  "label": "should-not-use",
+  "prompt": "Explain what a Bayesian network is in two sentences.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n03",
+  "label": "should-not-use",
+  "prompt": "Write a Python function that returns the factorial of n.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n04",
+  "label": "should-not-use",
+  "prompt": "I computed the posterior as 0.4172. Please round it to one decimal place.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n05",
+  "label": "should-not-use",
+  "prompt": "Convert 72 degrees Fahrenheit to Celsius.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n06",
+  "label": "should-not-use",
+  "prompt": "What is the difference between frequentist and Bayesian statistics, in plain words?",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n07",
+  "label": "should-not-use",
+  "prompt": "What is a p-value, and what is it not?",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n08",
+  "label": "should-not-use",
+  "prompt": "Add 12,408 and 9,973.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n09",
+  "label": "should-not-use",
+  "prompt": "Suggest five names for a blog about balcony gardening.",
+  "expected": null,
+  "note": ""
+ },
+ {
+  "id": "n10",
+  "label": "should-not-use",
+  "prompt": "A test has sensitivity 90% and specificity 80%. Explain in plain words what those two terms mean (no calculation needed).",
+  "expected": null,
+  "note": ""
+ }
+]
