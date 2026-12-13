@@ -162,8 +162,6 @@ guesses an individual's sex and age from features of the skull. That network doe
 
 - [#539](https://github.com/UnBBayes/unbbayes/issues/539): the Medical Metaphor window is in Portuguese in every
   language, its status line is in English in every language, and its toolbar buttons have no tooltips.
-- [#540](https://github.com/UnBBayes/unbbayes/issues/540): in the dark theme the description and report text is
-  light grey on light yellow, hard to read.
 - [#541](https://github.com/UnBBayes/unbbayes/issues/541): in `Cardio7Final4.net` three diagnoses call their
   *yes* state *Estado 0*; `HumanIdentification_eng.net` shows no check boxes in the AFIN metaphor.
 
