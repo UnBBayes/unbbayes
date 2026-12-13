@@ -39,11 +39,13 @@ permissions:
   contents: read
 
 # One run per branch / PR; a newer push cancels the superseded run.
-# Runs on main and release/* are never cancelled or replaced: each has its own group (the run id), because a
-# group allows one running and one pending run, and a newer push replaces the pending one (#1508: 4 of 8 main
-# builds were lost that way), so every commit there keeps a result.
+# main shares one group, "Build-main", that is never cancelled (#1614): a group holds one running and one
+# pending run, and a newer push replaces the pending one. So a burst of merges holds at most two Builds, and
+# the newest run tests the cumulative change. Every commit reaching main has passed its PR's checks; a red
+# main run is bisected over the replaced commits (PLAYBOOK, CI-pressure rule 3).
+# release/* runs each keep their own group (the run id): every release commit needs its own evidence.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
