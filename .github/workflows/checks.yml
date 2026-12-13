@@ -21,6 +21,9 @@ name: Checks
 
 on:
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: on a draft the docs-site build waits, and
+    # marking the PR ready runs it (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
   workflow_dispatch:
@@ -59,11 +62,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           # no private local paths or secrets in the lines a PR adds; then the checks' own tests and the
-          # path filters of Web, MCP tests and Python (#1566). All three run, and any failure fails the step.
+          # path filters of Web, MCP tests and Python (#1566) and the draft gating (#1625). All run, and any
+          # failure fails the step.
           status=0
           python3 tools/checks/private_paths.py $CHECK_MODE || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 tools/ci/test_workflow_paths.py || status=1
+          python3 tools/ci/test_draft_gating.py || status=1
           exit "$status"
 
       - name: doc-links
@@ -71,10 +76,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/checks/doc_links.py $CHECK_MODE
       # The docs site itself: only when the PR touches it (docs.yml builds it on main). These are part of
-      # doc-links; they run when the Markdown step failed too.
+      # doc-links; they run when the Markdown step failed too. Not on a draft: the site build, the only slow
+      # part of this job, waits for "ready for review" (#1625).
       - name: doc-links - does the PR touch the docs site?
         id: docs
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
         run: python3 tools/checks/doc_links.py --base HEAD^1 --docs-changed >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         if: ${{ !cancelled() && steps.docs.outputs.docs_changed == 'true' }}
