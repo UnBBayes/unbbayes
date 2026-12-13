@@ -507,7 +507,7 @@
       },
       "get": {
         "description": "Describes the network (nodes, states, parents, evidence, default tables) as describe_network does, at the current version or at an earlier one.",
-        "operationId": "read",
+        "operationId": "read_1",
         "parameters": [
           {
             "in": "path",
@@ -526,6 +526,14 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -538,6 +546,16 @@
               }
             },
             "description": "The network at the version in the answer"
+          },
+          "304": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Not modified: If-None-Match named the current version's ETag"
           },
           "400": {
             "content": {
@@ -646,6 +664,131 @@
       }
     },
     "/api/v1/networks/{id}/actions/{action}": {
+      "get": {
+        "description": "The GET form of a read-only action: ?args is its arguments as JSON. Arguments not in RFC 8785 canonical form answer 308 to the canonical URL, so each query has one URL. The answer's ETag covers the network's version, the engine's version and the arguments; If-None-Match answers 304. URLs over 8 KiB answer 414: use POST. Arguments end up in access logs, so send private evidence with POST.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}",
+            "in": "query",
+            "name": "args",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Run on this earlier version",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The result; ETag identifies it, Cache-Control is private, no-cache"
+          },
+          "304": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Not modified: If-None-Match named this result's ETag"
+          },
+          "308": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Redirect to the same query with canonical arguments"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, an unknown or refused action, a bad Idempotency-Key"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The URL is over 8 KiB (code uri_too_long)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this address (code rate_limited); see Retry-After"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); see Retry-After"
+          }
+        },
+        "summary": "Run a read-only action (cacheable)",
+        "tags": [
+          "Actions"
+        ]
+      },
       "post": {
         "description": "Runs one action of the action layer on the network; the body is its arguments (GET /api/v1/actions lists them). Read-only actions may run on an earlier version with ?version=N; edits apply to the current version and answer its new version in ETag.",
         "operationId": "run",

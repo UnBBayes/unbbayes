@@ -1,0 +1,53 @@
+{
+	"description": "Cardio7Final4 with likelihood (soft) evidence on two nodes, from DesktopParityTest's networks (#1467).",
+	"expect": {
+		"action": "query",
+		"args": {
+			"targets": [
+				"DSAV",
+				"Frase_137",
+				"Frase_83"
+			]
+		},
+		"beliefs": {
+			"DSAV": {
+				"Não     ": 0.9996302,
+				"Sim     ": 0.0003697862
+			},
+			"Frase_137": {
+				"Não     ": 0.99990004,
+				"Sim     ": 0.0001
+			},
+			"Frase_83": {
+				"Não     ": 0.99994576,
+				"Sim     ": 0.000054288877
+			}
+		},
+		"probabilityOfEvidence": 0.070051104
+	},
+	"format": 1,
+	"id": "cardio-likelihood",
+	"network": "examples/bn/net/Cardio7Final4.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"CIA": {
+						"likelihood": [
+							0.3,
+							0.7
+						]
+					},
+					"Frase_18": {
+						"likelihood": [
+							0.9,
+							0.1
+						]
+					}
+				}
+			}
+		}
+	],
+	"source": "engine"
+}

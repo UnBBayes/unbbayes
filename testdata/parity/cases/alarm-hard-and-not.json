@@ -1,0 +1,50 @@
+{
+	"description": "ALARM (37 nodes) with a hard finding on Press and a ruled-out state on HRBP, from DesktopParityTest's networks (#1467).",
+	"expect": {
+		"action": "query",
+		"args": {
+			"targets": [
+				"ExpCO2",
+				"MinVol",
+				"PAP"
+			]
+		},
+		"beliefs": {
+			"ExpCO2": {
+				"High": 0.47798568,
+				"Low": 0.2287671,
+				"Normal": 0.12411781,
+				"Zero": 0.16912954
+			},
+			"MinVol": {
+				"High": 0.26185971,
+				"Low": 0.21459761,
+				"Normal": 0.35428122,
+				"Zero": 0.16926154
+			},
+			"PAP": {
+				"High": 0.057612374,
+				"Low": 0.049594015,
+				"Normal": 0.8927937
+			}
+		},
+		"probabilityOfEvidence": 0.086604
+	},
+	"format": 1,
+	"id": "alarm-hard-and-not",
+	"network": "examples/bn/net/alarm.net",
+	"ops": [
+		{
+			"action": "set_evidence",
+			"args": {
+				"evidence": {
+					"HRBP": {
+						"not": "Low"
+					},
+					"Press": "High"
+				}
+			}
+		}
+	],
+	"source": "engine"
+}
