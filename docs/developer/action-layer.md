@@ -152,8 +152,10 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 
-**Names.** Network and node names use letters, digits and `_`, starting with a letter (at most
-64 characters), so every file format can save them; readable text goes in the description. State
+**Names.** Node names use letters, digits and `_`, starting with a letter (at most 64
+characters), so every file format can save them; readable text goes in the description. A network's
+name (`new_network`, `create_network`, `rename_network`) is any text of 1 to 100 characters, trimmed,
+without control characters: "Sem título" is fine, and the `.net` and XMLBIF writers escape it (#1296). State
 names are any text up to 64 characters without double quotes.
 
 **Tables.** A table has one row per combination of the parents' states. `get_cpt` lists the
