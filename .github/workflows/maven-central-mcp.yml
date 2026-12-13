@@ -52,7 +52,7 @@ jobs:
           fi
           case "$REF_NAME" in mcp-v*) ;; *) echo "::error::$REF_NAME is not an MCP tag (mcp-v<version>); core is published by maven-central.yml"; exit 1 ;; esac
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-          tools/release/central/check-tag.sh "$REF_NAME" "$GITHUB_SHA"
+          tools/release/central/check-tag.sh mcp "$REF_NAME" "$GITHUB_SHA"
 
       # setup-java writes a settings.xml whose server `central` reads the two token variables
       - uses: actions/setup-java@v6

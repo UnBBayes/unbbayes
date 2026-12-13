@@ -299,6 +299,15 @@ public class CentralPublishingSetupTest {
 		}
 		assertEquals(new HashSet<String>(java.util.Arrays.asList("CENTRAL_TOKEN_USER", "CENTRAL_TOKEN_PASSWORD",
 				"MAVEN_GPG_PRIVATE_KEY", "MAVEN_GPG_PASSPHRASE")), secrets);
+		assertTrue("the MCP workflow passes its own kind", yml.contains("check-tag.sh mcp \"$REF_NAME\""));
+		assertFalse("and never the core kind", yml.contains("check-tag.sh core"));
+		String core = read(".github/workflows/maven-central.yml");
+		assertTrue("the core workflow passes its own kind", core.contains("check-tag.sh core \"$REF_NAME\""));
+		assertFalse("and never the MCP kind", core.contains("check-tag.sh mcp"));
+		String script = read("tools/release/central/check-tag.sh");
+		assertTrue("the kind is a required first argument", script.contains("kind=${1:?"));
+		assertTrue("core accepts only v tags and mcp only mcp-v tags",
+				script.contains("\"$kind\" = core ] && [[ \"$tag\" =~ ^v") && script.contains("\"$kind\" = mcp ] && [[ \"$tag\" =~ ^mcp-v"));
 		int tag = yml.indexOf("check-tag.sh");
 		int deps = yml.indexOf("check-deps-on-central.sh mcp/pom.xml");
 		int upload = yml.indexOf("MVN_SHIM_RETRIES=0 mvn -B -f mcp/pom.xml -P release -DskipTests deploy");

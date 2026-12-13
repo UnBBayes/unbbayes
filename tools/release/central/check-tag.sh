@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Checks that a Maven Central publication runs on a good tag (#1510, #1634, #1673).
 #
-#   tools/release/central/check-tag.sh <tag name> <commit sha>
+#   tools/release/central/check-tag.sh <core|mcp> <tag name> <commit sha>
+#
+# The kind says which workflow is asking, so each one accepts only its own tags: "core" takes
+# v<x.y.z> and refuses mcp-v<x.y.z>, "mcp" takes mcp-v<x.y.z> and refuses v<x.y.z> (#1673).
 #
 # Core tags are v<major>.<minor>.<patch>, checked against pom.xml and release/<version>. MCP tags are
 # mcp-v<major>.<minor>.<patch>, checked against mcp/pom.xml and release/mcp-<version> (the MCP module's own
@@ -20,19 +23,24 @@
 # Exit 0 when all three hold; otherwise exit 1 with a `::error::` line that names the reason.
 set -euo pipefail
 
-tag=${1:?usage: check-tag.sh <tag name> <commit sha>}
-sha=${2:?usage: check-tag.sh <tag name> <commit sha>}
+kind=${1:?usage: check-tag.sh <core|mcp> <tag name> <commit sha>}
+tag=${2:?usage: check-tag.sh <core|mcp> <tag name> <commit sha>}
+sha=${3:?usage: check-tag.sh <core|mcp> <tag name> <commit sha>}
+if [ "$kind" != core ] && [ "$kind" != mcp ]; then
+  echo "::error::kind is '$kind'; it must be core or mcp"
+  exit 1
+fi
 
-if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [ "$kind" = core ] && [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   version=${tag#v}
   pomfile=pom.xml
   branch=release/$version
-elif [[ "$tag" =~ ^mcp-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+elif [ "$kind" = mcp ] && [[ "$tag" =~ ^mcp-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   version=${tag#mcp-v}
   pomfile=mcp/pom.xml
   branch=release/mcp-$version
 else
-  echo "::error::$tag is not a final tag (v<major>.<minor>.<patch> for core, mcp-v<major>.<minor>.<patch> for MCP); release candidates are not published to Central"
+  echo "::error::$tag is not a final $kind tag ($([ "$kind" = core ] && echo 'v<major>.<minor>.<patch>' || echo 'mcp-v<major>.<minor>.<patch>')); release candidates and the other module's tags are not published by this workflow"
   exit 1
 fi
 

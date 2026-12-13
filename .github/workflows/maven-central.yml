@@ -55,7 +55,7 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-          tools/release/central/check-tag.sh "$REF_NAME" "$GITHUB_SHA"
+          tools/release/central/check-tag.sh core "$REF_NAME" "$GITHUB_SHA"
 
       # setup-java writes a settings.xml whose server `central` reads the two token variables
       - uses: actions/setup-java@v6

@@ -66,9 +66,10 @@ git update-ref refs/remotes/origin/release/4.49.0 "$rel"
 git update-ref refs/remotes/origin/release/4.50.0 "$snaptip"
 
 fails=0
-expect() { # expected exit code, tag, sha, label
-  local want=$1 tag=$2 sha=$3 label=$4 got=0
-  "$here/check-tag.sh" "$tag" "$sha" >/dev/null 2>&1 || got=$?
+expect() { # expected exit code, tag, sha, label; the kind follows the tag, as each workflow's own does
+  local want=$1 tag=$2 sha=$3 label=$4 got=0 kind=core
+  case "$tag" in mcp-*) kind=mcp ;; esac
+  "$here/check-tag.sh" "$kind" "$tag" "$sha" >/dev/null 2>&1 || got=$?
   if [ "$got" -eq "$want" ]; then echo "ok   $label"; else echo "FAIL $label (exit $got, wanted $want)"; fails=1; fi
 }
 expect 0 v4.49.0 "$rel"   "final tag on the tip of release/4.49.0, pom 4.49.0"
@@ -89,4 +90,25 @@ expect 1 mcp-v1.1.0 "$rel"     "MCP tag on a core release commit (no mcp/pom.xml
 expect 1 v1.1.0 "$mcptip"      "core tag on the MCP release tip (the core pom says 4.49.0-SNAPSHOT)"
 expect 1 mcp-v1.1.0-rc1 "$mcptip" "MCP release candidate tag"
 expect 1 mcp-1.1.0 "$mcptip"   "MCP tag without the v"
+# the kind is explicit: each workflow takes only its own tags, whatever the commit looks like
+expect_kind() { # expected exit code, kind, tag, sha, label
+  local want=$1 kind=$2 tag=$3 sha=$4 label=$5 got=0
+  "$here/check-tag.sh" "$kind" "$tag" "$sha" >/dev/null 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then echo "ok   $label"; else echo "FAIL $label (exit $got, wanted $want)"; fails=1; fi
+}
+expect_kind 0 core v4.49.0 "$rel"          "core workflow, core tag"
+expect_kind 0 mcp mcp-v1.1.0 "$mcptip"    "mcp workflow, mcp tag"
+expect_kind 1 core mcp-v1.1.0 "$mcptip"   "core workflow refuses an mcp tag even on a good mcp release tip"
+expect_kind 1 mcp v4.49.0 "$rel"          "mcp workflow refuses a core tag even on a good core release commit"
+expect_kind 1 other v4.49.0 "$rel"        "an unknown kind is refused"
+expect_kind 1 "" v4.49.0 "$rel"           "an empty kind is refused"
+# a tagged commit that satisfies both rules still goes only to the workflow of its own kind
+git checkout -q -b release/9.9.9 "$mcptip"; pom 9.9.9; git commit -q -am "core pom on a branch with mcp/pom.xml"
+both=$(git rev-parse HEAD); git checkout -q main
+git update-ref refs/remotes/origin/release/9.9.9 "$both"
+git checkout -q -b release/mcp-9.9.9 "$both"; mcp_pom 9.9.9; git commit -q -am "mcp pom 9.9.9"
+bothmcp=$(git rev-parse HEAD); git checkout -q main
+git update-ref refs/remotes/origin/release/mcp-9.9.9 "$bothmcp"
+expect_kind 1 core mcp-v9.9.9 "$bothmcp"  "core workflow refuses mcp-v9.9.9 though core's pom also says 9.9.9"
+expect_kind 1 mcp v9.9.9 "$both"          "mcp workflow refuses v9.9.9 though mcp/pom.xml also says 9.9.9"
 exit $fails
