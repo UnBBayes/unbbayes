@@ -25,10 +25,32 @@ class StepThreeNoteTest(unittest.TestCase):
             self.assertIn("#1329", block)
             self.assertIn("{{core}}", block, "the version comes from the template, not typed in")
 
-    def test_the_note_changes_no_template_so_no_published_page_claims_it(self):
+    def published_core(self):
+        """The core version in released-versions.txt, as a tuple of numbers."""
+        for line in (Path(__file__).parent / "released-versions.txt").read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == "unbbayes":
+                return tuple(int(n) for n in parts[1].split("."))
+        self.fail("released-versions.txt has no unbbayes line")
+
+    def test_templates_carry_the_note_from_4_49_0_on_and_not_before(self):
+        """Before 4.49.0 is the published release, the templates render the published pages, which must not claim the
+        deprecation; from 4.49.0 on they must carry the three blocks (the step-3 kit pastes them in)."""
         templates = Path(__file__).parent / "templates"
+        pages = ["whats-new-en.md", "whats-new-pt.md", "release-notes.md"]
+        carries = self.published_core() >= (4, 49, 0)
+        for name in pages:
+            text = (templates / name).read_text(encoding="utf-8")
+            if carries:
+                self.assertIn("modules/unbbayes.server.springframework.boot", text, name)
+                self.assertIn("4.50.0", text, name)
+                self.assertIn("#1564", text, name)
+                self.assertIn("#1329", text, name)
+            else:
+                self.assertNotIn("springframework", text, name)
         for template in templates.glob("*.md"):
-            self.assertNotIn("springframework", template.read_text(encoding="utf-8"), template.name)
+            if template.name not in pages and not carries:
+                self.assertNotIn("springframework", template.read_text(encoding="utf-8"), template.name)
 
 
 if __name__ == "__main__":

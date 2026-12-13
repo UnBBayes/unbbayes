@@ -10,6 +10,9 @@ to them now would appear in the published 4.48.85 pages and release notes, which
 the new templates, at the places named. Nothing here goes in the core jar, its POM or the step-1 tag (#1559).
 
 `StepThreeNoteTest` (next to this file) checks that each block names the same facts, so the three stay in step.
+The same test also guards the templates by the published version: while `released-versions.txt` names a core before 4.49.0 no
+template may mention the server; from 4.49.0 on each of the three templates must carry its block, so the test fails if the
+kit forgets to paste them.
 
 ## What's new, English (`templates/whats-new-en.md`): a `### Deprecated` section before `### For developers`
 
