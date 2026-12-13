@@ -6,17 +6,27 @@
 name: MCP tests
 
 on:
-  # Every push to main, so main always has a result for the server.
+  # main, release/* and tags always run everything (#1566), so main always has a result for the server.
   push:
-    branches: [main]
-  # PRs whose changes can break the server: the server itself, the core's action layer that its
-  # tools call, and this workflow. Unlike build.yml, PRs from this repository are checked here
-  # too, because the push trigger above only covers main.
+    branches: [main, 'release/**']
+    tags: ['**']
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # The server depends on the core (src/, lib/, pom.xml, .github/ ...) and reads examples/bn/ and
+  # docs/design/mcp-server.md (DocsToolListTest), which is listed again after docs/**.
+  # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
+  # tools/ci/test_workflow_paths.py.
   pull_request:
     paths:
-      - 'mcp/**'
-      - 'src/main/java/unbbayes/actions/**'
-      - '.github/workflows/mcp-tests.yml'
+      - '**'
+      - '!docs/**'
+      - 'docs/design/mcp-server.md'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!web/**'
+      - '!modules/**'
+      - '!plugins/**'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.

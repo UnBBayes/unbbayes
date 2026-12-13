@@ -1,5 +1,5 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# Runs only when web/, the core it is built against, or this file changes.
+# On a PR it runs unless the change cannot affect it (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -8,27 +8,23 @@ name: Web
 # workflow_dispatch lets a reviewer start it by hand on any branch.
 on:
   workflow_dispatch:
+  # main, release/* and tags always run everything (#1566): no path filter on push.
   push:
-    branches: [main]
-    paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+    branches: [main, 'release/**']
+    tags: ['**']
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
+  # Tests pin this list: tools/ci/test_workflow_paths.py.
   pull_request:
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
 
 # Read-only token: this workflow never writes to the repository.
 permissions:

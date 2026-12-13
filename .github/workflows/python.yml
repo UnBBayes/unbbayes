@@ -4,16 +4,27 @@
 name: Python
 
 on:
+  # main, release/* and tags always run everything (#1566).
   push:
-    branches: [main]
-  # The package, the shared parity corpus its tests read (#1321), and this workflow. Like
-  # mcp-tests.yml, PRs from this repository are checked here, because the push trigger only
-  # covers main.
+    branches: [main, 'release/**']
+    tags: ['**']
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # The package reads testdata/parity/, the networks its cases name (examples/) and the Java runner's
+  # action lists (src/test/java/unbbayes/parity/ParityCorpus.java, test_lists_match_the_java_runner),
+  # so those stay in. It never touches the rest of the core. Tests pin this list: tools/ci/test_workflow_paths.py.
   pull_request:
     paths:
-      - 'python/**'
-      - 'testdata/parity/**'
-      - '.github/workflows/python.yml'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - 'src/test/java/unbbayes/parity/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.

@@ -52,6 +52,8 @@ jobs:
         run: python3 tools/checks/private_paths.py $CHECK_MODE
       - name: Unit tests for the checks
         run: python3 -m unittest discover tools/checks
+      - name: Path filters of Web, MCP tests and Python (#1566)
+        run: python3 tools/ci/test_workflow_paths.py
 
   doc-links:
     name: doc-links
