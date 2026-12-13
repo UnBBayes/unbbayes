@@ -178,9 +178,9 @@ class PythonMatrixTest(unittest.TestCase):
         self.assertEqual((True, False), self.which(["python/pyproject.toml", "python/uv.lock"]))
 
     def test_the_python_workflows_run_the_full_matrix(self):
-        for f in (".github/workflows/python.yml", ".github/workflows/python-quick.yml"):
-            with self.subTest(f):
-                self.assertTrue(runs(PY_FULL, [f]))
+        self.assertEqual((True, False), self.which([".github/workflows/python.yml"]))
+        # a change to the quick workflow runs it as well, so its own job is tested
+        self.assertEqual((True, True), self.which([".github/workflows/python-quick.yml"]))
 
     def test_what_only_feeds_the_package_runs_one_version(self):
         for f in ("testdata/parity/cases/a.json", "examples/bn/net/asia.net",
@@ -213,6 +213,7 @@ class PythonMatrixTest(unittest.TestCase):
         quick = on_section_lines(PY_QUICK)
         self.assertEqual(1, len(re.findall(r"^  [a-z][a-z-]*:\s*$", quick.split("\njobs:\n", 1)[1], re.M)))
         self.assertIn("uv run --python 3.13 --managed-python pytest", quick)
+        self.assertIn("name: quick (ubuntu-latest, 3.13)", quick)  # not the matrix's name for its 3.13 cell
         self.assertIn("uv run --python \"${{ matrix.python }}\" --managed-python pytest", on_section_lines(PY_FULL))
         full_uv = re.search(r"UV_VERSION: '([^']+)'", on_section_lines(PY_FULL)).group(1)
         self.assertEqual(full_uv, re.search(r"UV_VERSION: '([^']+)'", quick).group(1))
