@@ -109,6 +109,33 @@ class ReadPathRestTest {
 		assertEquals(404, get("/api/v1/networks/no-such-network/actions/describe_network" + args("{}")).statusCode());
 	}
 
+	/**
+	 * The 308's Location comes from the matched path variables, never the request's own text (review of
+	 * #1644): odd spellings of the path never give a protocol-relative or off-origin Location.
+	 */
+	@Test
+	void theRedirectNeverLeavesThisOrigin() throws Exception {
+		String id = network();
+		String canonical = "/api/v1/networks/" + id + "/actions/describe_network" + args("{\"a\":1}");
+		String odd = args("{ \"a\" : 1 }");
+		String[] paths = { "//api/v1/networks/" + id + "/actions/describe_network" + odd,
+				"//evil.example/api/v1/networks/" + id + "/actions/describe_network" + odd,
+				"/api/v1;x=1/networks/" + id + "/actions/describe_network" + odd,
+				"/api/v1/networks/" + id + ";x=1/actions/describe_network" + odd,
+				"/api//v1/networks/" + id + "/actions/describe_network" + odd,
+				"/api/v1/networks/" + id + "/actions%2Fdescribe_network" + odd,
+				"/api/v1/networks/" + id + "/actions/describe_network" + odd };
+		for (String path : paths) {
+			HttpResponse<String> response = get(path);
+			// a path the API does not route may get the editor's page (200) or an error; only a redirect matters
+			if (response.statusCode() == 308) {
+				assertEquals(canonical, response.headers().firstValue("Location").orElse(null), path);
+			}
+			response.headers().firstValue("Location").ifPresent(location -> assertTrue(
+					location.startsWith("/") && !location.startsWith("//") && !location.contains("evil"), path + " -> " + location));
+		}
+	}
+
 	@Test
 	void aUrlOver8KiBIs414NotTomcats400() throws Exception {
 		String id = network();

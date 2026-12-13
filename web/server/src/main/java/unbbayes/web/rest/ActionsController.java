@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -185,8 +186,16 @@ public class ActionsController {
 		}
 		if (!canonical.equals(args)) {
 			// one URL per query: a CDN, the memo and the ETag all see the canonical text
-			String location = http.getRequestURI() + "?args=" + URLEncoder.encode(canonical, StandardCharsets.UTF_8)
-					.replace("+", "%20") + (version == null ? "" : "&version=" + version);
+			// built from the matched path variables, each encoded as one segment, never from the request's own
+			// text: the Location always starts with exactly one "/" and stays on this origin (review of #1644)
+			String location = ApiV1.PREFIX + "/networks/" + UriUtils.encodePathSegment(id, StandardCharsets.UTF_8)
+					+ "/actions/" + UriUtils.encodePathSegment(action, StandardCharsets.UTF_8) + "?args="
+					+ URLEncoder.encode(canonical, StandardCharsets.UTF_8).replace("+", "%20")
+					+ (version == null ? "" : "&version=" + version);
+			if (location.length() > MAX_URL) {
+				throw ApiException.of(ErrorCodes.URI_TOO_LONG, "the canonical URL would be longer than " + MAX_URL + " bytes",
+						"Send the same call with POST and the arguments in the body.").action(action);
+			}
 			return ResponseEntity.status(HttpStatus.PERMANENT_REDIRECT).location(URI.create(location)).build();
 		}
 		if (version != null && version < 0) {
