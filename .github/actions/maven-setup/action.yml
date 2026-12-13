@@ -12,6 +12,12 @@ inputs:
       Name of the job family, so jobs that resolve different dependencies (core, modules, web, ...)
       keep separate caches instead of one job's cache hiding the others' downloads
     required: true
+  central-mirror:
+    description: >-
+      'true' to download from Google's mirror of Maven Central (tools/ci/settings.xml, #1508). Only the
+      jobs that run tests set it. Jobs that build what we publish (mcp-packages, maven-central*,
+      web-release) leave it off and download from Central itself, so they never rely on a mirror's checksums.
+    default: 'false'
 
 runs:
   using: composite
@@ -37,10 +43,31 @@ runs:
         restore-keys: |
           m2-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
 
+    # A run that saved the cache while Central was throttling can leave failure markers in it
+    # (`*.lastUpdated`, `*.part`). Maven reads a marker as "this download failed recently" and
+    # fails every run that restores the entry, even on an exact hit and through all the shim's
+    # retries (PR #1374: maven-jar-plugin 3.1.1 could not read its dependencies' descriptors).
+    # Dropping the markers only makes Maven try those downloads again; real artifacts are kept.
+    - name: Drop Maven failure markers from the restored cache
+      shell: bash
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          n=$(find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -print -delete | wc -l)
+          echo "Removed $n Maven failure marker file(s) from the restored cache"
+        fi
+
     # Tells maven-cache-save whether the exact key was found (nothing new to save then).
     - name: Remember whether the cache was an exact hit
       shell: bash
       run: echo "M2_CACHE_HIT=${{ steps.m2.outputs.cache-hit }}" >> "$GITHUB_ENV"
+
+    # Download from Google's mirror of Maven Central, with checksums enforced (tools/ci/settings.xml, #1508):
+    # Central answers 429 to the shared runners and four parallel shards retry into it. MAVEN_ARGS (Maven 3.9+)
+    # adds `-s` to every later `mvn`, in steps and scripts. CI only: local builds do not read it.
+    - name: Use the Central mirror for CI
+      if: inputs.central-mirror == 'true'
+      shell: bash
+      run: echo "MAVEN_ARGS=-s ${GITHUB_WORKSPACE//\\//}/tools/ci/settings.xml" >> "$GITHUB_ENV"
 
     # Every later `mvn` of the job, including those in scripts, runs through the retry shim.
     # Not on Windows: its steps run in PowerShell, which uses mvn.cmd and would skip the shim.

@@ -1,5 +1,15 @@
 # Contributing to UnBBayes
 
+Thank you for helping. Everyone taking part in the project follows the
+[Code of Conduct](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1).
+
+**Where to start.** Issues labelled
+[`good first issue`](https://github.com/UnBBayes/unbbayes/labels/good%20first%20issue)
+are small, standalone and come with a done-when. Bigger pieces of work with a
+mentor are on the
+[mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
+start, so that two people don't do the same work.
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers
@@ -25,6 +35,19 @@ Some tests open Swing windows, so on a headless Linux machine run them under
 `xvfb-run`. On `main` at the time of writing, `xvfb-run -a mvn test` runs 115
 tests with 0 failures and 1 skipped, in about 15 seconds once dependencies
 are downloaded. To build a runnable zip, see "Build" in [README.md](README.md).
+
+Other parts of the repository have their own checks:
+
+```sh
+# one plug-in module (add xvfb-run -a on a headless Linux machine)
+mvn -q install -DskipTests && mvn -B test -f modules/pom.xml -pl <module> -am \
+  -Dsurefire.failIfNoSpecifiedTests=false
+# the documentation site: --strict fails on broken links
+pip install -r docs/requirements.txt && mkdocs build --strict
+```
+
+CI runs the same checks on every pull request; `build` and `headless` must
+pass before a PR can merge.
 
 ## Code style
 
@@ -67,6 +90,62 @@ The conventions used in this repository:
    commit.
 6. Code is contributed under the project's license, the GNU LGPL v3
    (`LICENSE.txt`).
+7. **Review.** Every PR is reviewed before it merges, and a PR that changes
+   what a page under `docs/` describes updates that page in the same PR (see
+   [Contributing to the docs](docs/project/contributing-docs.md)). The PR
+   template has the checklist.
+
+### Fast PR checks
+
+Every pull request runs three quick jobs (about 30 seconds each) in
+[`.github/workflows/checks.yml`](.github/workflows/checks.yml), before the
+long build. Run them locally the same way. They need Python 3.11 or later and
+nothing else:
+
+```bash
+python3 tools/checks/private_paths.py --base origin/main
+python3 tools/checks/doc_links.py --base origin/main
+python3 tools/checks/release_kit.py --base origin/main
+python3 -m unittest discover tools/checks    # the checks' own tests
+```
+
+`--base` checks only what your branch changes; `--all` checks every file, as
+the runs on `main` do. Each failure prints `file:line: problem`, and on GitHub
+it also shows next to the line in "Files changed".
+
+| Job | Fails when | How to fix it |
+|---|---|---|
+| `private-paths` | A line you add holds a private local path: someone's home folder (`/Users/<name>/`, `C:\Users\<name>\`), a macOS temporary folder (`/private/tmp`, `/var/folders/…`) or a private workspace name. It also fails on a secret: GitHub, AWS, Anthropic, OpenAI, Slack or Google keys, or a private-key block. | Use a relative path or a placeholder user: `/Users/you/…` is allowed. For a secret, **revoke it first**, then remove it. Deleting the line doesn't undo the leak, because it stays in the history. The log names the kind of secret, never its value. |
+| `doc-links` | A relative link or `#anchor` in a Markdown file you changed outside `docs/` doesn't resolve. Anchors follow GitHub's rule: the heading in lower case, punctuation dropped, spaces turned into `-`. Also fails when your PR touches the docs site and `mkdocs build --strict` fails. | Fix the path or the heading text. For the docs site, run `mkdocs build --strict` locally (see [Build and test](#build-and-test)). |
+| `release-kit` | A `REVIEW*.md` file you changed has no **Release kit** section, leaves out a kit item, or says "not applicable" without a reason. The items are what's-new and changelog, tutorial, user guide or reference docs, news post, screenshots and worked examples, try-it build, test list and review hub. | Add one line per item saying where it is, or "Not applicable:" followed by why. |
+
+**Exceptions are listed in one place:
+[`tools/checks/allowlist.toml`](tools/checks/allowlist.toml).** Each entry
+gives its reason: placeholder user names, exact snippets, and legacy data files
+whose saved paths are part of the model. Keep entries narrow, and get them
+reviewed like code. Secrets have no exceptions. On `main`, each check also
+fails when an allow-list entry no longer matches any file, so the list
+shrinks as files go.
+
+## Agent attribution
+
+Much of the work here is done by AI agents (Claude Code sessions), reviewed by
+other agents and by the maintainers; [AGENTS.md](AGENTS.md) and
+[the agent-team page](docs/developer/agent-team.md) describe how they work. So
+that a reader can always tell who or what wrote a change:
+
+- **Commits** written with an AI assistant end with a `Co-Authored-By:`
+  trailer naming the model, for example
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Pull requests** opened by an agent say which role wrote them in an
+  `Agent-Role:` line (`hunter`, `implementer`, `reviewer` or `uber-tl`), end
+  with a "Generated with Claude Code" line, and carry the session's label
+  (`claude-mac` or `claude-cloud`).
+- **Bugs** found by agents are labelled `bot-found`.
+
+Human contributors are welcome to use AI tools too. Add the same trailer to
+the commits, and say so in the PR. You stay responsible for the change: run
+the tests and read the diff before you ask for review.
 
 ## Names and versions
 

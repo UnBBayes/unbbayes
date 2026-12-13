@@ -52,3 +52,9 @@ runtime/                         only in the zips that carry their own Java
 LICENSE.txt                      UnBBayes is under the GNU LGPL v3; runtime/legal has Java's notices
 
 Documentation: https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/mcp-server.md
+
+RELEASED DEPENDENCIES ONLY (docs/design/versioning.md section 8)
+A final release (no -rc, -alpha or -beta in the tag) builds only against released versions: the core,
+the MCP module and every other dependency, with no -SNAPSHOT anywhere. Set them on the release branch in
+a release commit; main keeps its development versions. The release workflow runs with -Prelease and
+fails on a snapshot. A release candidate may use snapshots; its notes must say which.

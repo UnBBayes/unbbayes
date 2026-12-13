@@ -586,14 +586,58 @@ public class NetworkService {
 
 	/**
 	 * The networks, the most recently changed first, at most {@code limit}. Read from the log
-	 * alone, so no network is opened. Every network is listed while there is no login (D10).
+	 * alone, so no network is opened. What it lists depends on {@link ListMode}.
 	 */
 	public List<Listed> list(int limit) {
 		List<Listed> listed = new ArrayList<>();
-		for (OpLog.Entry e : oplog.list(limit)) {
+		if (listMode == ListMode.NONE) {
+			return listed;
+		}
+		// gallery: only the example copies nobody has edited. Scan more than the limit, since most
+		// networks are filtered out; an edited network is unlisted from its first edit on
+		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
+		for (OpLog.Entry e : oplog.list(scan)) {
+			if (listMode == ListMode.GALLERY && !(e.version() == 1 && isUneditedExampleCopy(e.networkId()))) {
+				continue;
+			}
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
+			if (listed.size() >= limit) {
+				break;
+			}
 		}
 		return listed;
+	}
+
+	/**
+	 * Which networks {@link #list} shows ({@code unbbayes.web.list-networks}, #1332). With no login a
+	 * network is as private as its id, so a public instance must not hand every id out.
+	 */
+	public enum ListMode {
+		/** Every network: for your own computer or a private network (the default). */
+		ALL,
+		/** Only the example copies nobody has edited yet; any other network is reachable by its id only. */
+		GALLERY,
+		/** No network: all are reachable by id only. */
+		NONE
+	}
+
+	private volatile ListMode listMode = ListMode.ALL;
+
+	/** Sets what the network list shows ({@code unbbayes.web.list-networks}: all, gallery or none; default all). */
+	@Value("${unbbayes.web.list-networks:all}")
+	public void setListNetworks(String mode) {
+		try {
+			this.listMode = ListMode.valueOf(mode.trim().toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			// a typo must not publish every network: fail closed, to the narrowest list
+			log.warn("unbbayes.web.list-networks={} is not all, gallery or none; listing none", mode);
+			this.listMode = ListMode.NONE;
+		}
+	}
+
+	/** What the network list shows now. */
+	public ListMode listMode() {
+		return listMode;
 	}
 
 	/** The name an op gave a network (its first op, or a rename_network); null if it has none. */

@@ -56,7 +56,12 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 
 		this.setName("Likelihood parameter learning");
 
+		// This module is a wizard started from the Tools menu: it asks for the network and the
+		// data itself (see #runWizard(File)). It must not claim any file type, or File > Open
+		// asks every Learning user to choose between it and the Bayesian network editor for each
+		// .net file (issue #565). So its I/O delegates to nothing.
 		this.io = new OwnerAwareFileExtensionIODelegator(this);
+		((OwnerAwareFileExtensionIODelegator) this.io).getDelegators().clear();
 
 		this.setVisible(false); // this module should not be visible
 	}
@@ -88,6 +93,11 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		return this;
 	}
 
+	/**
+	 * @return an I/O that supports no file, so that File &gt; Open never routes a file to this
+	 *         module (issue #565). The wizard loads networks with
+	 *         {@link VirtualEvidenceParameterLearning#getNetworkIO()} instead.
+	 */
 	@Override
 	public BaseIO getIO() {
 		return this.io;

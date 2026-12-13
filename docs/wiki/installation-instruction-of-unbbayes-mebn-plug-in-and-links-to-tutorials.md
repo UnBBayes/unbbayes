@@ -32,7 +32,9 @@
 # Installation Instruction of UnBBayes-MEBN plug-in
 
 This document will help you build and install UnBBayes (core) and the UnBBayes-MEBN plug-in (a plug-in for
-Multi-Entity Bayesian Network). The current code is built from source; the binaries published on SourceForge are older
+Multi-Entity Bayesian Network). Current binaries are on [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases): the core is `unbbayes-<version>.zip`
+and the plug-in is `unbbayes.prs.mebn-<version>-dist.zip`; with them, skip to [step 3](#3-install-unbbayes-mebn-plug-in).
+Steps 1 and 2 build both from source. The binaries published on SourceForge are older
 (see [Older releases](#older-releases-binaries-on-sourceforge)).
 
 You need [Git](https://git-scm.com/), a JDK and [Maven](https://maven.apache.org/) 3. These steps were run with Java 21.
@@ -85,9 +87,10 @@ The plug-in's `plugin.xml` requires the core plug-in `unbbayes.util.extension.co
 
 **Optionally**, you may also want to install the *PR-OWL 2 plug-in*, which adds support for the version 2 of [Probabilistic Web Ontology Language](http://pr-owl.org/). This plug-in depends on the UnBBayes-MEBN plug-in, so you'll need to install both UnBBayes-MEBN and PR-OWL 2 plug-in to use them.
 
-Its source is `modules/unbbayes.gui.mebn.ontology.protege` (1.2.7-SNAPSHOT), but it does not build yet
-([#156](https://github.com/UnBBayes/unbbayes/issues/156)). Until it does, the only binaries are the unofficial versions
-on SourceForge, built for an older UnBBayes-MEBN:
+Its source is `modules/unbbayes.gui.mebn.ontology.protege`, which builds since
+[#156](https://github.com/UnBBayes/unbbayes/issues/156) was closed; its zip,
+`unbbayes.gui.mebn.ontology.protege-<version>-dist.zip`, is in the [GitHub releases](https://github.com/UnBBayes/unbbayes/releases).
+Older unofficial versions, built for an older UnBBayes-MEBN, are on SourceForge:
 <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/1.2.X/unofficial_versions/>.
 They are installed like the MEBN plug-in (extract the zip into `plugins`). The old instructions said the `plugins` folder
 then also contains `unbbayes.gui.mebn.ontology.protege-1.2.7` and `unbbayes.io.mebn.UbfIO2`.

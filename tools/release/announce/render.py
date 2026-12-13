@@ -27,6 +27,14 @@ Placeholders:
     (CONTRIBUTING.md, "Names and versions"), so these come from the two version numbers.
 ``{{previous}}``
     the previous release, ``PREVIOUS``.
+``{{published}}``
+    the last release already published on GitHub, ``PUBLISHED`` (4.38.64, 2026-12-06). The notes of a later
+    core name what is new since it, so ``{{since_features}}``, ``{{since_feature_first}}``,
+    ``{{since_feature_last}}``, ``{{since_bugs}}``, ``{{since_bug_first}}`` and ``{{since_bug_last}}`` count
+    from it, like the ones above count from ``PREVIOUS``.
+``{{latest_summary}}``, ``{{previous_releases}}``
+    in the what's-new index pages only: the newest release's one-line summary and the list of the earlier
+    ones, from ``releases.tsv``.
 ``{{plugin_table}}``
     the table of plug-in ZIPs, from ``plugins.tsv``.
 
@@ -46,6 +54,9 @@ import set_versions  # noqa: E402  (tools/release/set_versions.py: read_versions
 #: The release the counts start from: the last one on SourceForge.
 PREVIOUS = "4.22.18"
 
+#: The last release published on GitHub (2026-12-06): the notes of the next one say what changed since it.
+PUBLISHED = "4.38.64"
+
 #: The versions of the last published release (#781). Used by default; ``--versions`` overrides it, and
 #: ``tools/release/versions.txt`` is the fallback when this file does not exist (as in the tests).
 RELEASED_VERSIONS = "released-versions.txt"
@@ -55,14 +66,22 @@ OUTPUTS = {
     "release-notes.md": "tools/release/announce/release-notes.md",
     "announcement-en.md": "tools/release/announce/announcement-en.md",
     "announcement-pt.md": "tools/release/announce/announcement-pt.md",
-    "whats-new-en.md": "docs/project/whats-new.md",
-    "whats-new-pt.md": "docs/pt/novidades.md",
+    # One frozen page per release: the path has the version in it, so rendering a new release writes a new
+    # page and never touches an earlier one (or its pictures, in docs/assets/whats-new/<version>/).
+    "whats-new-en.md": "docs/project/whats-new/{core}.md",
+    "whats-new-pt.md": "docs/pt/novidades/{core}.md",
+    # The indexes list every release in releases.tsv, newest first.
+    "whats-new-index-en.md": "docs/project/whats-new/index.md",
+    "whats-new-index-pt.md": "docs/pt/novidades/index.md",
 }
+
+#: The releases that have a what's-new page: ``releases.tsv`` in this folder.
+RELEASES = "releases.tsv"
 
 #: Template -> rendered file in the home-site repository (UnBBayes/unbbayes.github.io), written only when
 #: ``--site`` names a checkout of it. The release announcement lives there, with the news and its RSS feed.
 SITE_OUTPUTS = {
-    "news-home.md": "src/content/news/2026-12-new-editor.md",
+    "news-release.md": "src/content/news/2026-12-core-stable.md",
 }
 
 #: An http(s) link in Markdown or plain text: ends before whitespace, a closing bracket or quote, or ``>``.
@@ -129,10 +148,39 @@ def plugin_table(rows, versions):
     return "\n".join(lines)
 
 
-def render(template, versions, plugins):
+def read_releases(path):
+    """Return the rows of ``releases.tsv``, newest first: ``(version, date_en, date_pt, summary_en, summary_pt)``."""
+    rows = []
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 5:
+            raise ValueError(f"{path}:{number}: expected 5 tab-separated columns, got {line!r}")
+        _parse(parts[0])
+        rows.append(tuple(parts))
+    return sorted(rows, key=lambda row: _parse(row[0]), reverse=True)
+
+
+def release_values(releases, core, language):
+    """The ``{{latest_summary}}`` and ``{{previous_releases}}`` of an index page, in ``"en"`` or ``"pt"``."""
+    column = 1 if language == "en" else 2
+    latest = [row for row in releases if row[0] == core]
+    if not latest:
+        raise ValueError(f"core {core} is not in {RELEASES}: add a line for it")
+    older = [row for row in releases if _parse(row[0]) < _parse(core)]
+    lines = [f"- [{row[0]}]({row[0]}.md), {row[column]}: {row[column + 2]}" for row in older]
+    return {"latest_summary": latest[0][column + 2], "previous_releases": "\n".join(lines) or "None yet."}
+
+
+def render(template, versions, plugins, extra=None):
     """Return ``template`` with every placeholder replaced; raise on an unknown one."""
     core = versions[set_versions.CORE]
-    values = {"core": core, "previous": PREVIOUS, **counts(core)}
+    values = {"core": core, "previous": PREVIOUS, "published": PUBLISHED, **counts(core), **(extra or {})}
+    try:  # only a core newer than PUBLISHED has counts since it
+        values.update({"since_" + key: value for key, value in counts(core, PUBLISHED).items()})
+    except ValueError:
+        pass
 
     def replace(match):
         name, argument = match.group(1), match.group(2)
@@ -192,13 +240,18 @@ def build(root, versions_file=None, site=None):
         versions_file or default_versions_file(root)))
     announce = root / "tools/release/announce"
     plugins = read_plugins(announce / "plugins.tsv")
-    targets = [(name, root / output) for name, output in OUTPUTS.items()]
+    releases_file = announce / RELEASES
+    releases = read_releases(releases_file) if releases_file.exists() else []
+    core = versions[set_versions.CORE]
+    targets = [(name, root / output.format(core=core)) for name, output in OUTPUTS.items()]
     if site is not None:
         targets += [(name, Path(site) / output) for name, output in SITE_OUTPUTS.items()]
     out = {}
     for template_name, path in targets:
         template = (announce / "templates" / template_name).read_text(encoding="utf-8")
-        out[path] = with_header(template_name, path.name, render(template, versions, plugins))
+        extra = release_values(releases, core, "pt" if template_name.endswith("-pt.md") else "en") \
+            if template_name.startswith("whats-new-index-") else None
+        out[path] = with_header(template_name, path.name, render(template, versions, plugins, extra))
     return out
 
 

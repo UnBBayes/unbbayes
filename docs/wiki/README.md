@@ -92,6 +92,25 @@ The file names and the site navigation were kept, so links to these pages keep w
 
 ## Changes made here
 
+### #1122: downloads point to GitHub Releases
+
+Releases are now published on [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases): the core
+`unbbayes-<version>.zip` and one `<plug-in>-<version>-dist.zip` per plug-in (checked on 2026-12-12 against the
+assets of 4.38.64). "Download it here" links for the core and the plug-ins now point there; the SourceForge
+folders stay linked as the place for older versions. Kept on SourceForge, because they have no GitHub copy yet
+(mirroring is [#190](https://github.com/UnBBayes/unbbayes/issues/190)): the PDF and DOC tutorials and the
+`jpf-1.5.jar` workaround. Kept as history: the **Source** line of each page, the links to the original pages and
+their comments, and the commercial-licensing contact on [License](license.md) (see Review notes).
+
+| Page | What changed |
+|---|---|
+| [Home](home.md) | Releases are on GitHub Releases; SourceForge files kept for versions up to 4.22.18. |
+| [Using UnBBayes as API](using-unbbayes-as-api.md) | Core and plug-in ZIPs from GitHub Releases (core shortcut: `unbbayes-<version>.zip` of the latest release; PR-OWL 2 and UnBBayes-MEBN by their zip names); SourceForge folders kept as older versions. |
+| [Installation Instruction of UnBBayes-MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) | Current binaries on GitHub Releases (skip to step 3); PR-OWL 2 builds since #156 and its zip is in the releases; "Older releases" section unchanged. |
+| [UnBBayes-Learning](unbbayes-learning.md) | `unbbayes.learning-<version>-dist.zip` on GitHub Releases; SourceForge kept for older versions. |
+| [A tutorial on how to create Monte Carlo samples](a-tutorial-on-how-to-create-monte-carlo-samples.md) | Plug-in zip on GitHub Releases; the PDF tutorial stays on SourceForge (#190). |
+| [Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md) | Plug-in link to GitHub Releases; SourceForge kept for older versions. |
+
 ### #311: every page checked on current code
 
 Each page was followed or checked on 2026-12-04 with the core 4.22.19-SNAPSHOT (`main`), the plug-ins of
@@ -170,8 +189,10 @@ Common to most pages:
   the published releases (core 4.22.18, UnBBayes-MEBN 1.18.14, PR-OWL 2 1.2.7, Learning 1.2.2) or the version a
   page was written for. The sources are now core 4.22.19-SNAPSHOT (`pom.xml`), MEBN 1.19.15-SNAPSHOT, PR-OWL 2
   (Protégé) 1.2.7-SNAPSHOT, textmode 0.0.1-SNAPSHOT and Learning 1.3.2-SNAPSHOT (`modules/*/pom.xml` in #144).
-- **Open.** Downloads, tutorials (PDF, DOC) and release binaries are on SourceForge. Update those links once
-  releases move to GitHub (the repository has no GitHub releases yet).
+- **Done (#1122).** Release binaries: the core and plug-in downloads now point to
+  [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases); SourceForge is linked for older versions.
+- **Open.** Tutorials (PDF, DOC) and the `jpf-1.5.jar` workaround are only on SourceForge. Point to their
+  GitHub copies once they are mirrored ([#190](https://github.com/UnBBayes/unbbayes/issues/190)).
 - **Open.** Links to plug-in source files are `modules/...` paths as text. Turn them into relative links once
   PR #144 is merged (`mkdocs build --strict` fails on a link to a file that does not exist yet).
 

@@ -16,19 +16,43 @@ import unbbayes.prs.Node;
  * Run it with the SBN plug-in installed (see {@code capture.sh}, {@code UNBBAYES_HOME}). Each step is the one
  * the page describes, through the same menus and dialogs a reader uses:
  * <ol>
- * <li>{@code 01-module.png}: File &gt; Open, the file chosen, the question which module opens it;</li>
- * <li>{@code 02-reader.png}: the question which reader to use, NET (Dirichlet dist.) chosen;</li>
- * <li>{@code 03-opinion.png}: node Alarm selected, its Opinion Table tab;</li>
- * <li>{@code 04-algorithm.png}: Global Option with Monte-Carlo SBN chosen;</li>
- * <li>{@code 05-compiled.png}: after Compile;</li>
- * <li>{@code 06-alarm.png}: Alarm = on entered and propagated (Monte Carlo: numbers vary between runs).</li>
+ * <li>{@code 01-reader.png}: File &gt; Open, the file chosen, the question which reader to use,
+ * NET (Dirichlet dist.) chosen;</li>
+ * <li>{@code 02-opinion.png}: node Alarm selected, its Opinion Table tab;</li>
+ * <li>{@code 03-algorithm.png}: Global Option with Monte-Carlo SBN chosen;</li>
+ * <li>{@code 04-compiled.png}: after Compile;</li>
+ * <li>{@code 05-alarm.png}: Alarm = on entered and propagated (Monte Carlo: numbers vary between runs).</li>
  * </ol>
+ * Since #565 no module asks to open a {@code .net} file besides the Bayesian network editor, so File &gt; Open
+ * asks only which reader to use (#1546). If an installed plug-in still claims {@code .net} files, the scenario
+ * keeps the default module (Probabilistic Network) without a picture and goes on to the reader question.
  * Arguments: output folder, network file ({@code intruder.net}). Uses only core classes, so it compiles
  * without the plug-in's jars.
  */
 public final class SbnTutorial {
 
+	/** The reader that keeps a {@code .net} file's tables as counts, as the I/O extension conflict lists it. */
+	private static final String DIRICHLET_READER = "NET (Dirichlet dist.)";
+
 	private SbnTutorial() {
+	}
+
+	/**
+	 * Tells whether a question dialog's combo box lists an item, to tell the reader question from the module one.
+	 *
+	 * @param dialog the question
+	 * @param item the item's text
+	 * @return true if the dialog's first combo box has the item
+	 */
+	private static boolean offers(JDialog dialog, String item) throws Exception {
+		boolean[] found = new boolean[1];
+		Shots.onEdt(() -> {
+			JComboBox<?> combo = Dialogs.component(dialog, JComboBox.class);
+			for (int i = 0; i < combo.getItemCount(); i++) {
+				found[0] |= item.equals(String.valueOf(combo.getItemAt(i)));
+			}
+		});
+		return found[0];
 	}
 
 	/**
@@ -42,15 +66,17 @@ public final class SbnTutorial {
 		// 1. File > Open; two readers handle .net files, so UnBBayes asks which one to use
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
-		// first: which module opens it (the Bayesian network editor, "Probabilistic Network")
-		JDialog module = waitForDialogWithCombo(null);
-		Dialogs.shootWithDialog(frame, module, out, "01-module.png");
-		Dialogs.click(module, "OK");
-		// then: which reader, the one that keeps the counts
-		JDialog conflict = waitForDialogWithCombo(module);
+		JDialog conflict = waitForDialogWithCombo(null);
+		if (!offers(conflict, DIRICHLET_READER)) {
+			// a plug-in still claims .net files and asks which module opens it (not the case since #565):
+			// keep the default, the Bayesian network editor ("Probabilistic Network"), and wait for the reader
+			Dialogs.click(conflict, "OK");
+			conflict = waitForDialogWithCombo(conflict);
+		}
+		// which reader: the one that keeps the counts
 		JComboBox<?> readers = Dialogs.component(conflict, JComboBox.class);
-		Shots.onEdt(() -> readers.setSelectedItem("NET (Dirichlet dist.)"));
-		Dialogs.shootWithDialog(frame, conflict, out, "02-reader.png");
+		Shots.onEdt(() -> readers.setSelectedItem(DIRICHLET_READER));
+		Dialogs.shootWithDialog(frame, conflict, out, "01-reader.png");
 		Dialogs.click(conflict, "OK");
 
 		NetworkWindow window = waitForNetworkWindow(frame);
@@ -82,7 +108,7 @@ public final class SbnTutorial {
 			window.getNetWindowEdition().getCenterPanel().setDividerLocation(260);
 			frame.validate();
 		});
-		Shots.shoot(frame, out, "03-opinion.png");
+		Shots.shoot(frame, out, "02-opinion.png");
 
 		// 3. Global Option: choose the Monte-Carlo SBN algorithm and confirm
 		Shots.onEdt(() -> window.getNetworkController().unselectAll());
@@ -105,19 +131,19 @@ public final class SbnTutorial {
 		JRadioButtonMenuItem chosen = sbn;
 		Shots.onEdt(chosen::doClick);
 		Shots.settle();
-		Dialogs.shootWithDialog(frame, options, out, "04-algorithm.png");
+		Dialogs.shootWithDialog(frame, options, out, "03-algorithm.png");
 		Dialogs.click(options, Dialogs.button(options, "Confirm") != null ? "Confirm" : "Confirmar");
 		Shots.settle();
 
 		// 4. Compile
 		Shots.onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
-		Shots.shoot(frame, out, "05-compiled.png");
+		Shots.shoot(frame, out, "04-compiled.png");
 
 		// 5. The alarm went off
 		Shots.onEdt(() -> window.getEvidenceTree().selectTreeItemByState(window.getNet().getNode("Alarm"), "on"));
 		Shots.settle();
 		Shots.onEdt(() -> window.getNetWindowCompilation().getPropagate().doClick());
-		Shots.shoot(frame, out, "06-alarm.png");
+		Shots.shoot(frame, out, "05-alarm.png");
 
 		Shots.quit();
 	}

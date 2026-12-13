@@ -1,30 +1,86 @@
-# Builds and tests UnBBayes on every push and pull request (issue #129).
+# Builds and tests UnBBayes (issue #129; "full CI only on ready PRs" is #1508, decided by the TL).
+#
+# Pull requests build on the `pull_request` event, whoever opened them, and only the commits of main, of
+# release/* and of the release tags build on `push`. A branch without a pull request gets no build here
+# (agents open draft PRs early). A DRAFT pull request gets the cheap part: the core compiles and packages,
+# and the fast checks of checks.yml run. The tests and every other job wait for "Ready for review", which
+# starts the full run, and every later push to a ready PR runs it again. Converting a PR back to draft
+# cancels its running full build (same concurrency group) and runs the cheap part.
+#
+# The `build` and `headless` check names stay, for branch protection: a job skipped on a draft counts as
+# passed, and GitHub does not merge a draft. Jobs that may later run on a self-hosted runner must also
+# require `github.event.pull_request.head.repo.full_name == github.repository` (a fork's code must never
+# reach that machine); today every job uses GitHub-hosted runners, so no fork guard is needed.
 name: Build
 
 on:
-  # All branches, so stacked PRs (whose base is another feature branch) get
-  # checked too.
   push:
+    branches:
+      - main
+      - 'release/**'
+    tags:
+      - 'v*'
+      - 'mcp-v*'
+      - 'web-v*'
+      - 'learning-v*'
+      - 'plugins-v*'
+      - 'assistant-v*'
   pull_request:
+    # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
+    # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
   contents: read
 
 # One run per branch / PR; a newer push cancels the superseded run.
-# Runs on main are never cancelled, so every commit there keeps a result.
+# Runs on main and release/* are never cancelled or replaced: each has its own group (the run id), because a
+# group allows one running and one pending run, and a newer push replaces the pending one (#1508: 4 of 8 main
+# builds were lost that way), so every commit there keeps a result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Decides from the changed paths which of the heavy jobs below this change needs (tools/ci/select_jobs.py,
+  # #1508 phase 3). It always runs and is cheap. It never decides "skip" for main, release/*, tags or any
+  # path it does not know: those run everything. The jobs read its outputs with `!= 'false'`, so when this
+  # job fails or prints nothing they all run (fail safe), and a skipped job keeps its check name, which
+  # branch protection counts as passed. The `build`, `headless` and `plugins` jobs always run.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      newer_java: ${{ steps.pick.outputs.newer_java }}
+      modules: ${{ steps.pick.outputs.modules }}
+      launchers: ${{ steps.pick.outputs.launchers }}
+      learning_macos: ${{ steps.pick.outputs.learning_macos }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # a pull request's checkout is GitHub's merge commit: HEAD^1 is the base, so the diff is the PR
+          fetch-depth: 2
+
+      - name: Pick the jobs this change needs
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          base=()
+          if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
+          {
+            echo '### Jobs this change needs'
+            echo '```'
+            python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" "${base[@]}" --github-output "$GITHUB_OUTPUT"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
-    # A PR from a branch of this repository is already built by its push
-    # event (whose check shows up on the PR), so only PRs from forks need
-    # the pull_request run. This avoids building the same commit twice.
-    if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
+    # guarded); on a ready PR, main, a release branch or a tag it also runs the tests.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,12 +92,21 @@ jobs:
         with:
           java-version: '21'
           scope: core
+          central-mirror: 'true'
+
+      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt: a raised minor or
+      # major has its section (#1403). Then the release tool's own tests. Plain Python, a second.
+      - name: Release notes agree with versions.txt
+        run: |
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
+          python3 -m unittest discover tools/release -p 'test_set_versions.py'
 
       - name: Build
         run: mvn -B -DskipTests package
 
-      # Some tests touch Swing/AWT, so run them under a virtual display.
+      # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         run: xvfb-run -a mvn -B test
 
       - name: Upload test reports
@@ -63,9 +128,10 @@ jobs:
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -77,6 +143,7 @@ jobs:
         with:
           java-version: '21'
           scope: core
+          central-mirror: 'true'
 
       - name: Test headless
         run: mvn -B test -Djava.awt.headless=true
@@ -102,9 +169,12 @@ jobs:
   # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
   newer-java:
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.newer_java != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +191,7 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           scope: newer-java
+          central-mirror: 'true'
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
       - name: Test on Java ${{ matrix.java }}
@@ -151,19 +222,41 @@ jobs:
   # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
   # Protégé loader is tracked in #650. Report-only for now: some module tests
   # already failed when this job was added (#500). Remove continue-on-error once they pass.
-  modules:
-    continue-on-error: true
+  #
+  # Five shards run at once (#1508): one reactor of 36 modules took 30 minutes on main, 25 of them in
+  # four modules. tools/ci/modules-shard.py gives each slow module its own shard and puts every other
+  # module in `rest`, so every module is still tested exactly once on every run (tools/ci/test_ci_tools.py
+  # checks that the shards partition modules/pom.xml). The Protégé editor alone then took 10 to 13 min, so
+  # it is split by test class: `protege-query` runs ProtegeGuiQueryPathTest (4.6 min of tests) and
+  # `protege` runs every other class of the module (-Dtest=!ProtegeGuiQueryPathTest). A shard first
+  # installs, without tests, the modules its own need, so upstream modules are tested only in their own shard. The `modules`
+  # job after the shards sums the surefire counts into its summary and keeps the check name.
+  modules-shard:
+    name: modules shard (${{ matrix.shard }})
+    # no continue-on-error here: it would make needs.modules-shard.result read `success` over a failed
+    # shard. Report-only is the aggregator's job below, which keeps it.
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.modules != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [protege, protege-query, optimizer, markov-sbn, rest]
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
+    timeout-minutes: 60
+    env:
+      # many module tests call Debug.setDebug(true); they printed 1.2 million "[DEBUG]" lines per run.
+      # The tests keep their assertions and only stop printing (unbbayes.util.Debug).
+      UNBBAYES_DEBUG_OFF: 'true'
     # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
-    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
-    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    # PathTesting (root, password "fds"). MySQL 8.4 LTS: the module's Connector/J
+    # talks to MySQL 8.0 and later (#322; the 5.1 driver needed 5.7, issue #500).
     services:
       mysql:
-        image: mysql:5.7
+        image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: fds
         ports:
@@ -180,8 +273,10 @@ jobs:
         with:
           java-version: '21'
           scope: modules
+          central-mirror: 'true'
 
       - name: Load the PRM.ru test databases
+        if: matrix.shard == 'rest'
         run: |
           prm=modules/unbbayes.prs.prm.ru
           mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
@@ -191,6 +286,7 @@ jobs:
       # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
       # Rscript and the reshape2 package (issue #608).
       - name: Install R
+        if: matrix.shard == 'optimizer'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
@@ -199,15 +295,50 @@ jobs:
         id: install
         run: mvn -B -DskipTests install
 
-      - name: Test every module
+      - name: Pick the shard's modules
+        id: pick
+        run: |
+          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+
+      # the modules the shard's own modules need, built without their tests (they are tested in their shard)
+      - name: Install what the shard's modules need
+        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
+
+      - name: Test the shard's modules
         # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml test
+        # a shard that splits a module by test class passes its classes to surefire (-Dtest); the others run all
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} test
+
+      # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
+      # status (job.status is `failure` once any step failed) next to its counts for the aggregator
+      - name: Count the tests this shard ran
+        if: always()
+        env:
+          SHARD_STATUS: ${{ job.status }}
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+        run: |
+          # a split module's shards count it as <module>#<shard>; the merge still counts it as one module
+          python3 tools/ci/surefire-counts.py count modules ${SHARD_TESTS:+--part '${{ matrix.shard }}'} > surefire-counts.tsv
+          echo "$SHARD_STATUS" > shard-status.txt
+
+      - name: Keep the counts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-counts-${{ matrix.shard }}
+          path: |
+            surefire-counts.tsv
+            shard-status.txt
+          retention-days: 14
 
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-reports-modules
+          name: surefire-reports-modules-${{ matrix.shard }}
           path: modules/**/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
@@ -220,14 +351,64 @@ jobs:
           # tests are report-only here: what matters is that the downloads (install) finished
           complete: ${{ steps.install.outcome == 'success' }}
 
+  # The shards together are the old `modules` job: same check name, same report-only status. It sums the
+  # tests they ran, so a run can be compared with the one-job run it replaced (1037 tests in 31 modules
+  # with tests on main, 2026-12-12), and fails when a shard failed.
+  modules:
+    needs: [select, modules-shard]
+    # not on a draft pull request (see the header), and not when no module is affected (select)
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.modules != 'false'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: surefire-counts-*
+          path: counts
+          merge-multiple: false
+
+      - name: Sum the tests the shards ran
+        run: |
+          python3 tools/ci/surefire-counts.py merge counts/*/surefire-counts.tsv | tee counts.tsv
+          {
+            echo '### Tests run by the modules shards'
+            echo '```'
+            cat counts.tsv
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Every shard must have reported, and reported success. A shard that failed, was cancelled or never
+      # uploaded (continue-on-error would hide it from needs.<job>.result) fails this job.
+      - name: Fail if a shard failed or did not report
+        env:
+          RESULT: ${{ needs.modules-shard.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::the modules shards finished as $RESULT"
+            exit 1
+          fi
+          python3 tools/ci/surefire-counts.py verify counts
+
+
   # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed
   # unbbayes.jar) started through its launcher on macOS and Windows, running the first
   # tutorial's command line (Linux too, same unbbayes.sh). Its output must be the one printed on the tutorial page
   # (issue #424, launchers #80, #304).
   launchers:
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.launchers != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -249,9 +430,10 @@ jobs:
         with:
           java-version: '21'
           scope: launchers
+          central-mirror: 'true'
 
       - name: Build the download
-        run: mvn -B -DskipTests package org.apache.maven.plugins:maven-assembly-plugin:single
+        run: mvn -B -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package org.apache.maven.plugins:maven-assembly-plugin:single
 
       - name: Unpack it as a release
         run: |
@@ -286,12 +468,62 @@ jobs:
           scope: launchers
           complete: ${{ job.status == 'success' }}
 
+  # The Learning module's tests on macOS (issue #1079). Learned networks must be the same on every
+  # platform (Learning 1.14.11 exit criterion): #779 (B picked arcs by floating-point noise that
+  # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
+  # on Linux. Headless: these tests need no display.
+  learning-macos:
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.learning_macos != 'false'
+    runs-on: macos-latest
+    # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
+    # without running it; so it reports but does not block, like launchers (macos-latest).
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: learning-macos
+          central-mirror: 'true'
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Test the Learning module on macOS
+        run: mvn -B -f modules/unbbayes.learning/pom.xml test -Djava.awt.headless=true
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-learning-macos
+          path: modules/unbbayes.learning/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: learning-macos
+          complete: ${{ job.status == 'success' }}
+
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
   plugins:
+    # not on a draft pull request (see the header)
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -303,6 +535,7 @@ jobs:
         with:
           java-version: '21'
           scope: plugins
+          central-mirror: 'true'
 
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh

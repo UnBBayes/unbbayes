@@ -17,7 +17,7 @@ The plug-ins are imported into this repository under `modules/` by [PR #144](htt
 
 - Documentation: [the documentation site](../index.md); the pages copied from the old wiki are listed in [About the wiki copy](README.md).
 - Source code and issues: [github.com/UnBBayes/unbbayes](https://github.com/UnBBayes/unbbayes).
-- Download and install: [Install and run](../get-started/install.md). Releases are still published in the [SourceForge files](https://sourceforge.net/projects/unbbayes/files/).
+- Download and install: [Install and run](../get-started/install.md). Releases, with the core and the plug-ins, are published on [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases); versions up to 4.22.18 (2020) stay in the [SourceForge files](https://sourceforge.net/projects/unbbayes/files/).
 - [License](license.md)
 
 

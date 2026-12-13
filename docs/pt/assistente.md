@@ -25,6 +25,11 @@ UnBBayes.
   vermelho.
 - **Prefere aprovar antes?** Marque **Perguntar antes de mudar a minha rede** em
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
+- **Lento com um modelo local?** Em **Configurar**, escolha **Desligado (mais rápido)** em
+  **Raciocínio do modelo**. Modelos que raciocinam antes de responder, como o qwen3 no Ollama,
+  respondem bem mais rápido (qwen3:8b: cerca de 1 s em vez de 14 s por resposta), mas erram mais
+  as perguntas difíceis, como d-separação. **Padrão do modelo** deixa a escolha com o modelo. Nem
+  todo serviço aceita todos os níveis.
 - **Ele cita a documentação** deste site.
 
 Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
@@ -121,11 +126,12 @@ janela, e suas evidências continuam como estavam.
 
 ## Limites conhecidos
 
-- O assistente trabalha na rede que está aberta e não abre uma segunda rede enquanto houver uma
-  aberta. Para montar uma rede nova, abra uma antes com **Arquivo > Novo... > BN** (*File >
-  New... > BN*) (ou o link **Nova rede** do painel). Se você pedir para "começar do zero", ele
-  pode editar a rede aberta; cada mudança pode ser desfeita no seu cartão
-  ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+- Se você pedir uma rede nova com outra aberta ("abra uma rede nova", "vamos começar de novo com
+  outra rede"), o assistente abre uma rede vazia em outra janela e monta nela; a rede que estava
+  aberta fica como estava, com o seu histórico de desfazer. A versão 4.46.66-alpha1 não fazia
+  isso: podia editar a rede aberta. Na alpha 1, abra uma antes com **Arquivo > Novo... > BN**
+  (*File > New... > BN*) (ou o link **Nova rede** do painel). Cada mudança pode ser desfeita no
+  seu cartão ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
 
 Para começar, veja o tutorial [Construir e aprender com o assistente](tutorial-assistente.md).
 Mais detalhes na [página em inglês](../user-guide/assistant.md).

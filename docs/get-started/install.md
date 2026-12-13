@@ -25,7 +25,7 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
 1. Download `unbbayes-<version>.zip` from the
    [latest release](https://github.com/UnBBayes/unbbayes/releases/latest).
    The same page has the plug-in ZIPs and `SHA256SUMS.txt`, to check the downloads
-   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new.md) lists
+   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new/index.md) lists
    the changes.
 2. Unzip it anywhere. You get a folder `unbbayes-<version>/` with:
 
@@ -50,12 +50,14 @@ You need [Git](https://git-scm.com/), JDK 21 and [Maven](https://maven.apache.or
 ```sh
 git clone https://github.com/UnBBayes/unbbayes.git
 cd unbbayes
-mvn -DskipTests package assembly:single
+mvn -DskipTests -Dgit.commit="$(git rev-parse --short HEAD)" package assembly:single
 ```
 
 This writes `target/unbbayes-<version>-dist.zip` , with
 the same layout as the release zip, except that the jar keeps its version in its name
 (`unbbayes-<version>.jar`). Unzip it and continue below; the launchers find either name.
+The `-Dgit.commit` part puts the short git commit in the Build ID that Help > About shows; without it the
+Build ID ends in `unknown`.
 
 !!! note
     The jar in `target/` alone does not start: it looks for its libraries in a `lib/` folder next to it,
@@ -96,8 +98,8 @@ Large networks may need more memory: raise `-Xmx`, for example `java -Xmx4g -jar
 The main window opens with the **File**, **Edit**, **View**, **Window**, **Plugins** and **Help** menus.
 **Help → User guide** opens this site. Continue with [Your first Bayesian network](first-network.md).
 
-![The main window with asia.net open](../assets/whats-new/after/light/02-edit.png#only-light)
-![The main window with asia.net open](../assets/whats-new/after/dark/02-edit.png#only-dark)
+![The main window with asia.net open](../assets/whats-new/4.38.64/after/light/02-edit.png#only-light)
+![The main window with asia.net open](../assets/whats-new/4.38.64/after/dark/02-edit.png#only-dark)
 
 ### Language
 

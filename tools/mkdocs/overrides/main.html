@@ -8,3 +8,11 @@
   see <a href="{{ 'project/whats-new/' | url }}">What's new</a> and
   <a href="{{ 'get-started/install/' | url }}">Install and run</a>.
 {% endblock %}
+
+{#- PNG favicon for browsers without SVG favicons (issue #1272); the SVG one comes from theme.favicon. -#}
+{% block extrahead %}
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ 'assets/brand/favicon.png' | url }}">
+  {#- GoatCounter (issue #1309): cookie-free, aggregate page views and referrers, no personal data.
+      Same site code as unbbayes.org ("unbbayes"); see project/site-analytics.md. -#}
+  <script data-goatcounter="https://unbbayes.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+{% endblock %}

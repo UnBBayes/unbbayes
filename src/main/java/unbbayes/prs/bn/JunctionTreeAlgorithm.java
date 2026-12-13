@@ -4012,14 +4012,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 //				this.deleteEmptyCliques(emptyCliques, getNet().getJunctionTree());
 			}
 		}
-		if (!isToDeleteNode) {
-			// copy all clique/separator potentials
-			for (Clique clique : getNet().getJunctionTree().getCliques()) {
-				clique.getProbabilityFunction().copyData();
-			}
-			for (Separator sep : getNet().getJunctionTree().getSeparators()) {
-				sep.getProbabilityFunction().copyData();
-			}
+		/*
+		 * Copy all clique/separator potentials, whether the nodes were deleted or not (#1224). The next
+		 * propagate() starts from these copies; if they are not refreshed after deleting a node, they
+		 * still have the shape and the values from before the evidence and give wrong posteriors.
+		 */
+		for (Clique clique : getNet().getJunctionTree().getCliques()) {
+			clique.getProbabilityFunction().copyData();
+		}
+		for (Separator sep : getNet().getJunctionTree().getSeparators()) {
+			sep.getProbabilityFunction().copyData();
 		}
 
 		// reset evidences from nodes that were handled already

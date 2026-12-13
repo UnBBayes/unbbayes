@@ -1,6 +1,6 @@
 # UnBBayes modernization strategy
 
-**Status:** Draft — **Issues:** #408, #444, #525 — **Updated:** 2026-12-04
+**Status:** Draft — **Issues:** #408, #444, #525 — **Updated:** 2026-12-12
 
 ## Where we are
 
@@ -8,8 +8,9 @@
   Bayesian networks, influence diagrams, MEBN/PR-OWL, learning and sampling.
 - **GitHub is now its official home.** The SVN history has been imported and the
   SourceForge tickets migrated.
-- **The first GitHub release, 4.23.0, has a gate (#408):** every plug-in must build, load
-  from its ZIP and have a tutorial checked by a test.
+- **The first GitHub release had a gate (#408, closed):** every plug-in must build, load
+  from its ZIP and have a tutorial checked by a test. The latest release is 4.38.64; the
+  assistant shipped as a pre-release, 4.46.66-alpha1, and alpha 2 is in progress.
 
 ## Where we are going
 
@@ -26,13 +27,13 @@ flowchart TB
 
 | Piece | Issue / PR | State |
 |---|---|---|
-| Action layer: validated, undoable actions with JSON schemas | #486 / PR #495 | Open PR |
-| MCP server: the actions as tools for LLMs | #487 / PR #497 | Open PR |
-| UnBBayes Assistant: a tutor panel in the desktop app | #488, #489 / PRs #499, #508 | Open PRs |
-| Web platform: a collaborative, AI-native web version | #525 / PR #526 | [Design](web-platform.md) in review |
+| Action layer: validated, undoable actions with JSON schemas | #486 / PR #495 | Merged |
+| MCP server: the actions as tools for LLMs | #487 / PR #497 | Merged |
+| UnBBayes Assistant: a tutor panel in the desktop app | #488, #489 / PRs #499, #508 | Merged; alpha 1 released (4.46.66-alpha1) |
+| Web platform: a collaborative, AI-native web version | #525 / PR #526 | [Design](web-platform.md) merged; 1.0.0-rc1 pre-release |
 
-The source for the first three pieces is the LLM plan (#444, PR #445). It is not merged
-yet.
+The source for the first three pieces is the [LLM plan](../project/llm-plan.md) (#444),
+merged in PR #445.
 
 ## Principles
 

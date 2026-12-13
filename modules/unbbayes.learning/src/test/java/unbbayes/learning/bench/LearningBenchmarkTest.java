@@ -45,6 +45,17 @@ public class LearningBenchmarkTest {
 		assertTrue(learned.toString(), StructureMetrics.shd(truth, learned) <= 1);
 	}
 
+	/** PC-stable is in the benchmark (issue #1080), under its own key, and finds Asia's skeleton. */
+	@Test
+	public void pcStableIsBenchmarkedAndFindsAsia() throws Exception {
+		assertTrue(LearningBenchmark.defaultLearners().containsKey("pc-stable"));
+		LearningTask task = asiaTask(10000, 1);
+		Dag truth = DiscreteBayesNet.fromNetwork(DiscreteBayesNetTest.asia()).getDag();
+		Dag learned = UnBBayesLearner.pcStable().learn(task);
+		// A-T is weak (P(A) = 0.01) and E is a deterministic OR, so allow a few pairs off the true equivalence class
+		assertTrue(learned.toString(), StructureMetrics.shdCpdag(truth, learned) <= 4);
+	}
+
 	@Test
 	public void everyPlugInLearnerRunsInAShuffledOrder() throws Exception {
 		// CBL-A and CBL-B failed when the list order and the data columns differed; the adapter

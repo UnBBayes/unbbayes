@@ -8,6 +8,9 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 !!! tip "Experimente online"
     Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
+    A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
+    com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
+    rede. As cópias que você roda por conta própria não enviam nada.
 
 ## Iniciar
 
@@ -190,7 +193,10 @@ Não há login. Rode no seu próprio computador, ou em uma rede privada em que v
 servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
 A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
 qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
-cliente tem no máximo 10 conexões e 10 redes novas por minuto. Por isso o servidor também se protege contra um
+cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes mostra só cópias de
+exemplos que ninguém editou (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc2): ninguém acha as suas
+redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
+isso também: veja o [aviso de segurança](../pt/seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
 `application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
 (`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.

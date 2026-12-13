@@ -28,6 +28,10 @@ one is for doing the work in UnBBayes.
   something is red, so a deleted node is hard to miss.
 - **Prefer to approve first?** Tick **Ask before changing my network** in **Settings**. The
   assistant then lists its changes, and nothing happens until you click **Apply**.
+- **Slow on a local model?** In **Settings**, set **Model thinking** to **Off (fastest)**. Models
+  that think before answering, such as qwen3 on Ollama, then answer much sooner (qwen3:8b: about
+  1 s instead of 14 s per answer), but they get harder questions, such as d-separation, wrong
+  more often. **Model's default** leaves it to the model. Not every service accepts every level.
 - **It cites the docs.** Answers about UnBBayes link to the pages of this site that it used.
 
 New to it? The tutorial [Build and learn with the assistant](../tutorials/assistant.md) walks
@@ -211,10 +215,12 @@ follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
 
 ## Known limits
 
-- The assistant works in the network that's open, and it can't open a second network while one is
-  open. To build a new network, open one with **File > New... > BN** (or the panel's **New
-  network** link) first. Asked to "start fresh", it may edit the open network instead; each
-  change can be undone from its card ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
+- Asked for a new network while one is open ("open a new network", "start over with a different
+  one"), the assistant opens an empty network in a new window and builds there; the network that
+  was open stays as it was, with its undo history. Version 4.46.66-alpha1 couldn't do this: it
+  could edit the open network instead, so in alpha 1 open one with **File > New... > BN** (or the
+  panel's **New network** link) first. Each change can be undone from its card
+  ([#1274](https://github.com/UnBBayes/unbbayes/issues/1274)).
 
 ## Good to know
 

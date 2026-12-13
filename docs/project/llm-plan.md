@@ -1,9 +1,9 @@
 # LLMs and UnBBayes: the plan
 
-!!! note "Decided by Rommel; waiting for the maintainers' review (#444)"
-    All nine questions are decided (section 9). Building starts with the action layer
-    (phase 1), which is useful without any LLM; nothing is merged into `main` without the
-    maintainers' review. Statements about other products and model capabilities are marked
+!!! note "Decided by Rommel; merged in PR #445 (#444 stays open for the maintainers' review)"
+    All nine questions are decided (section 9). The action layer (phase 1), the MCP server
+    and the assistant are merged, and the assistant shipped as 4.46.66-alpha1. The table
+    in section 1 is where the plan started (updated 2026-12-12). Statements about other products and model capabilities are marked
     *(unverified)* where I have not checked current docs.
 
 There are two directions, and they share most of the machinery:
@@ -19,9 +19,9 @@ There are two directions, and they share most of the machinery:
 
 | What | Status | Source |
 |---|---|---|
-| Design for LLM integration: MCP server first, then "explain" in the GUI, then drafting networks, with safety rules | proposal, not approved | #138 |
-| MCP server prototype: `open_network`, `list_nodes`, `query` (stdio, read-only, `--root` allow-list) | PR #141, open | #139 |
-| MCP phase 2: `expected_utilities`, `d_separated`, `get_cpt`, a `network://` resource | PR #191, open | #186 |
+| Design for LLM integration: MCP server first, then "explain" in the GUI, then drafting networks, with safety rules | closed, replaced by this plan | #138 |
+| MCP server prototype: `open_network`, `list_nodes`, `query` (stdio, read-only, `--root` allow-list) | PR #141, merged | #139 |
+| MCP phase 2: `expected_utilities`, `d_separated`, `get_cpt`, a `network://` resource | PR #191, merged | #186 |
 | LLM-drafted MEBN LPD scripts, checked by the existing compiler | idea | #357 |
 | Headless MEBN queries for MCP | idea | #358 |
 | Undo and redo through model edits (ADR-002) | slices merged; more open | #12 |

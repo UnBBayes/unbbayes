@@ -84,6 +84,7 @@ public class EditorWorkspace implements Workspace {
 	 * True: changes are always allowed. In run mode, an edit or an undo first switches the window
 	 * back to edit mode (issue #711).
 	 */
+	@Override
 	public boolean isEditable() {
 		return true;
 	}

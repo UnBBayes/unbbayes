@@ -266,6 +266,28 @@ reasons for suspicion stay unlikely, because the data says nothing about them:
 | hasRelatedParticipants__procurement1 | 0.22 % |
 | hasMemberRelatedToParticipant__procurement1 | 0.22 % |
 
+!!! quote "Cite the MEBN and PR-OWL work"
+    For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
+
+    > Carvalho, R. N., Laskey, K. B., Costa, P. C. G., Ladeira, M., Santos, L. L., & Matsumoto, S. (2010). UnBBayes: Modeling uncertainty for plausible reasoning in the Semantic Web. In G. Wu (Ed.), *Semantic Web* (pp. 1–28). InTech. https://doi.org/10.5772/7315
+
+    ```bibtex
+    @incollection{carvalho2010unbbayes,
+      author    = {Carvalho, Rommel N. and Laskey, Kathryn B. and Costa, Paulo C. G. and Ladeira, Marcelo and
+                   Santos, Laecio L. and Matsumoto, Shou},
+      title     = {{UnBBayes}: Modeling Uncertainty for Plausible Reasoning in the {Semantic Web}},
+      booktitle = {Semantic Web},
+      editor    = {Wu, Gang},
+      publisher = {InTech},
+      year      = {2010},
+      pages     = {1--28},
+      doi       = {10.5772/7315},
+      isbn      = {978-953-7619-54-1}
+    }
+    ```
+
+    For UnBBayes in general, see [Cite UnBBayes](../project/cite.md).
+
 ## Known issues
 
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,

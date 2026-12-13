@@ -1,7 +1,9 @@
 package unbbayes.prm.controller.dao.imp;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +17,7 @@ import org.apache.ddlutils.model.Table;
 import org.apache.derby.jdbc.EmbeddedDataSource;
 import org.apache.log4j.Logger;
 
-import com.mysql.jdbc.jdbc2.optional.MysqlDataSource;
+import com.mysql.cj.jdbc.MysqlDataSource;
 
 import unbbayes.prm.controller.dao.IDBController;
 import unbbayes.prm.model.Attribute;
@@ -25,6 +27,12 @@ import unbbayes.prm.util.helper.DBSchemaHelper;
 
 /**
  * Get a relational schema from a DB.
+ * <p>
+ * Values that come from the data or from the user (instance ids, states) are
+ * never written into the SQL text: each one is a {@code ?} parameter, bound by
+ * DdlUtils through a {@link java.sql.PreparedStatement} (issue #321). Table and
+ * column names still are, because they come from the schema DdlUtils reads
+ * from the database, not from row values.
  * 
  * @author David Saldaña
  * 
@@ -54,6 +62,7 @@ public class DBControllerImp implements IDBController {
 			EmbeddedDataSource ds;
 			ds = new EmbeddedDataSource();
 			ds.setDatabaseName(getDerbyDatabaseName(URL));
+			ensureDerbyLogFolder(getDerbyDatabaseName(URL));
 			String attributes = getDerbyConnectionAttributes(URL);
 			if (attributes != null) {
 				ds.setConnectionAttributes(attributes);
@@ -82,11 +91,50 @@ public class DBControllerImp implements IDBController {
 			// ds2.setPassword(pass);
 			// ds2.setDatabaseName(dbname);
 			ds2.setURL(URL);
+			// Connector/J 8+ lists the tables of every database when DdlUtils
+			// reads the metadata with a null catalog; 5.1 listed only the
+			// database of the URL. Keep 5.1's behaviour (#322).
+			ds2.setNullCatalogMeansCurrent(true);
 			platform = PlatformFactory.createNewPlatformInstance(ds2);
 		} else {
 			throw new Exception("Database is not supported");
 		}
 
+	}
+
+	/**
+	 * Creates the empty {@code log/} folder of an existing Derby database that
+	 * has none (#322).
+	 * <p>
+	 * The example databases ({@code examples/bloodType/BloodType.db},
+	 * {@code examples/movies/MovieTest.db}) were made with Derby 10.1. Git and
+	 * the plug-in ZIP keep no empty folders, so their copies have no
+	 * {@code log/}. Derby 10.1 created it; Derby 10.14 refuses to boot them
+	 * ("Cannot create log file", XSLAQ) unless the folder exists. With an empty
+	 * one it boots the database and writes a fresh log.
+	 * <p>
+	 * Only a folder that already holds a Derby database (its
+	 * {@code service.properties}) is touched; a new database
+	 * ({@code ;create=true}) or one inside a jar is left to Derby.
+	 * 
+	 * @param databaseName
+	 *            the database name of the URL, as
+	 *            {@link #getDerbyDatabaseName(String)} returns it; a relative
+	 *            name is resolved against {@code derby.system.home} when set,
+	 *            as Derby does, else against the working folder
+	 * @return true if the folder was created
+	 */
+	public static boolean ensureDerbyLogFolder(String databaseName) {
+		File database = new File(databaseName);
+		String home = System.getProperty("derby.system.home");
+		if (!database.isAbsolute() && home != null) {
+			database = new File(home, databaseName);
+		}
+		if (!new File(database, "service.properties").isFile()) {
+			return false;
+		}
+		File log = new File(database, "log");
+		return !log.exists() && log.mkdir();
 	}
 
 	/**
@@ -243,8 +291,7 @@ public class DBControllerImp implements IDBController {
 		// .getPrimaryKeyColumns()[0]);
 		// }
 
-		// Get the index as a char or integer.
-		String queryIndex = "'" + queryIndex2 + "'";
+		// The index value is bound as a parameter, never written in the SQL (#321).
 
 		int initInChain = fkToIdDirection ? path.length - 2 : path.length - 3;
 		// Path example: PERSON.BLOODTYPE -> PERSON.MOTHER -> PERSON.ID ->
@@ -252,7 +299,7 @@ public class DBControllerImp implements IDBController {
 		// Then we have path[0]=PERSON.BLOODTYPE, path[1]=PERSON.MOTHER, etc.
 
 		// The fist id in the query.
-		String where = " WHERE " + keyAtt + "=" + queryIndex;
+		String where = " WHERE " + keyAtt + "=?";
 
 		// Slot chain.
 		for (int i = initInChain; i > 1; i -= 2) {
@@ -319,7 +366,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL query = " + sqlQuery);
 
 		// Query to DB.
-		Iterator<?> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<?> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(queryIndex2));
 
 		// Convert to string[]
 		List<String[]> instances = new ArrayList<String[]>();
@@ -353,21 +401,23 @@ public class DBControllerImp implements IDBController {
 		int indexInChain = 2;
 
 		Attribute keyAtt = path[indexInChain];
-		// If it is a char type
-		String queryIndex = "'" + queryIndex2 + "'";
+		// Values of the WHERE clause, bound in order to its '?' (#321).
+		List<Object> parameters = new ArrayList<Object>();
+		parameters.add(queryIndex2);
 
 		// Path example: PERSON.BLOODTYPE -> PERSON.MOTHER -> PERSON.ID ->
 		// PERSON.BLOODTYPE. Child to -> parent.
 		// Then we have path[0]=PERSON.BLOODTYPE, path[1]=PERSON.MOTHER, etc.
 
 		// The fist FK is the query.
-		String where = " WHERE " + keyAtt + "=" + queryIndex;
+		String where = " WHERE " + keyAtt + "=?";
 
 		if (fkToIdDirection) {
-			String sIndex = "'" + indexValue + "'";
+			// Bound as text, as the old quoted literal was.
+			parameters.add(String.valueOf(indexValue));
 
 			where += " AND " + path[0].getTable().getName() + "."
-					+ indexCol.getName() + "=" + sIndex;
+					+ indexCol.getName() + "=?";
 		}
 
 		// Index position depends on the direction
@@ -440,7 +490,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL query = " + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				parameters);
 
 		// Convert to string[]
 		List<String[]> instances = new ArrayList<String[]>();
@@ -469,18 +520,16 @@ public class DBControllerImp implements IDBController {
 	 */
 	public String getSpecificValue(Column queryColumn, Attribute localIdColum,
 			String instanceId) {
-		// Id string.
-		instanceId = "'" + instanceId + "'";
-
-		// SQL query.
+		// SQL query; the id is bound as a parameter (#321).
 		String sqlQuery = "SELECT " + queryColumn.getName() + " FROM "
 				+ localIdColum.getTable().getName() + " WHERE "
-				+ localIdColum.toString() + "=" + instanceId;
+				+ localIdColum.toString() + "=?";
 
 		log.debug("SQL for specific value=" + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(instanceId));
 
 		if (it1.hasNext()) {
 			DynaBean bean = it1.next();
@@ -505,8 +554,7 @@ public class DBControllerImp implements IDBController {
 	public String getSpecificValue(Column queryColumn,
 			Attribute destinyIdAttribute, Attribute origRefAttribute,
 			Attribute origIdAttribute, String originInstanceId) {
-		// id string
-		originInstanceId = "'" + originInstanceId + "'";
+		// The origin id is bound as a parameter, never written in the SQL (#321).
 
 		// Validate if the origin attribute exists.
 		// String originAtt = origAttribute.getAttribute().getName();
@@ -526,8 +574,7 @@ public class DBControllerImp implements IDBController {
 		String fkInstanceValue = "(SELECT "
 				+ origRefAttribute.getAttribute().getName() + " FROM "
 				+ origRefAttribute.getTable().getName() + " WHERE "
-				+ origIdAttribute.getAttribute().getName() + "="
-				+ originInstanceId + ")";
+				+ origIdAttribute.getAttribute().getName() + "=?)";
 
 		// Instance query.
 		String fromTable = destinyIdAttribute.getTable().getName();
@@ -540,7 +587,8 @@ public class DBControllerImp implements IDBController {
 		log.debug("SQL for specific value=" + sqlQuery);
 
 		// Query to DB.
-		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+		Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+				Collections.singletonList(originInstanceId));
 
 		if (it1.hasNext()) {
 			DynaBean bean = it1.next();
@@ -551,6 +599,13 @@ public class DBControllerImp implements IDBController {
 		}
 	}
 
+	/**
+	 * Relative frequency of each state of an attribute in its table.
+	 * 
+	 * @param attributeStates
+	 *            the attribute and its states
+	 * @return for each state, the share of the rows whose value is that state
+	 */
 	public double[] getStateProbability(AttributeStates attributeStates) {
 		Attribute attribute = attributeStates.getAttribute();
 		String columnName = attribute.getAttribute().getName();
@@ -560,14 +615,16 @@ public class DBControllerImp implements IDBController {
 		double[] probs = new double[states.length];
 
 		for (int i = 0; i < states.length; i++) {
-			// SELECT COUNT(isECMDeployed) FROM SHIP WHERE isECMDeployed='F'
+			// SELECT COUNT(isECMDeployed) FROM SHIP WHERE isECMDeployed=?
+			// with the state bound as a parameter (#321).
 			String sqlQuery = "SELECT COUNT(" + columnName + ") AS R  FROM "
 					+ attribute.getTable().getName() + " WHERE " + columnName
-					+ "='" + states[i] + "'";
+					+ "=?";
 
 			log.debug("query=" + sqlQuery);
 
-			Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery);
+			Iterator<DynaBean> it1 = platform.query(getRelSchema(), sqlQuery,
+					Collections.singletonList(states[i]));
 			DynaBean bean = it1.next();
 
 			probs[i] = Double.parseDouble(bean.get("R").toString());

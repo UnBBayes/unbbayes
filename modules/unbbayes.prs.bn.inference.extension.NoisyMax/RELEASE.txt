@@ -6,6 +6,7 @@ BUG LIST
 Number	Request ID	Summary
 3	553		Noisy Average weights and the temporal factorization epsilon did not accept a decimal comma.
 4	554		The tab names, panel texts and distribution names were in English in every language; they follow the language now.
+5	1250		On a core older than 4.48.85 (without the resourceBundle parameter) the plug-in is refused with a missing-dependency error instead of its tabs silently vanishing.
 
 
 UNBBAYES PLUGIN - NoisyMax VERSION 0.1.1

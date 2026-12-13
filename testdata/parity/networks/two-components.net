@@ -1,0 +1,41 @@
+net
+{
+     name = "two-components";
+}
+
+node Rain
+{
+     label = "Rain";
+     position = (50 50);
+     states = ("yes" "no");
+}
+
+node Wet
+{
+     label = "Wet grass";
+     position = (50 200);
+     states = ("yes" "no");
+}
+
+node Coin
+{
+     label = "Coin (not connected to the others)";
+     position = (300 50);
+     states = ("heads" "tails");
+}
+
+potential (Rain)
+{
+ data = ( 0.2 0.8 );
+}
+
+potential (Wet | Rain)
+{
+ data = (( 0.9 0.1 )
+	( 0.1 0.9 ));
+}
+
+potential (Coin)
+{
+ data = ( 0.3 0.7 );
+}

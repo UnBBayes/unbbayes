@@ -16,10 +16,12 @@ import java.awt.event.ActionEvent;
 
 public class DialogNewDBSchema extends JDialog {
 
-//	private static final String DEFAULT_DB_URL = "jdbc:mysql://localhost:3306/BloodType?user=root&password=fds";
-	private static final String DEFAULT_DB_URL = "jdbc:mysql://localhost:3306/MDA?user=root&password=fds";
-//	 private static final String DEFAULT_DB_URL =
-//	 "examples/movies/MovieTest.db";
+	/**
+	 * The URL the dialog starts with: the shape of a MySQL URL, with the user
+	 * and the password left for the user to fill in. It used to carry a real
+	 * user and password (#322); a default must hold no credential.
+	 */
+	static final String DEFAULT_DB_URL = "jdbc:mysql://localhost:3306/MDA?user=&password=";
 	private final JPanel contentPanel = new JPanel();
 	private JTextField txtUrl;
 

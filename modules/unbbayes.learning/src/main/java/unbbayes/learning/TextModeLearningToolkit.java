@@ -367,10 +367,21 @@ public class TextModeLearningToolkit extends LearningToolkit {
 	}
 
 	/**
-	 * execute parameter learning 
+	 * Executes parameter learning on the given data.
+	 * <p>
+	 * The data is compressed when {@code vector} is not null: row {@code i} of the matrix then
+	 * stands for {@code vector[i]} cases, as {@link TextModeConstructionController#getRepeatingRows()}
+	 * returns them for a file with a count column. Before issue #390 this method always treated the
+	 * data as uncompressed, so a compressed file learned every row once whatever its count.
+	 *
+	 * @param data_variables : the learned variables, without count columns.
+	 * @param matrix         : the data, one row per (distinct) case, one column per variable.
+	 * @param vector         : how many times each row repeats, or null for uncompressed data.
+	 * @param caseNumber     : number of rows in {@code matrix}.
 	 */
 	public void runParameterLearning(List<LearningNode> data_variables, int[][] matrix, int[] vector, long caseNumber) {
-		setData(data_variables, matrix, vector, caseNumber, false);
+		// a repetitions array is only built for compressed data (null otherwise), so it tells which is which
+		setData(data_variables, matrix, vector, caseNumber, vector != null);
 		forceParameterLearning();
 	}
  

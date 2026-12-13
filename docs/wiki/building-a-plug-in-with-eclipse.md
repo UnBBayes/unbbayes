@@ -52,7 +52,7 @@ The UnBBayes-MEBN plug-in is `modules/unbbayes.prs.mebn`.
 
 ## Installing the UnBBayes core in your local Maven repository
 
-Plug-in projects declare a dependency to the UnBBayes core (`br.unb.cic:unbbayes`), often to an unreleased
+Plug-in projects declare a dependency to the UnBBayes core (`org.unbbayes:unbbayes`), often to an unreleased
 (`-SNAPSHOT`) version, which is not in any public Maven repository. Build the core and install it in your local
 Maven repository first, from the root of the repository:
 
@@ -74,7 +74,7 @@ mvn -DskipTests install -f modules/pom.xml   # the modules that build
 ```
 
 Without the second command, Maven 3.10.2 stops at `unbbayes.prs.mln` with `Could not find artifact
-net.sf.jpf:jpf:jar:1.5-SNAPSHOT`: Maven reuses a jar from its local repository only for projects that declare the
+org.unbbayes.thirdparty:jpf:jar:1.5.0-unbbayes.1`: Maven reuses a jar from its local repository only for projects that declare the
 repository it came from, and the core's JPF jar came from the core's `lib/repository`. `install_repository.sh`
 installs that jar as a local one, which every project can use. (`modules/README.md` reports the same build without
 this step on Maven 3.9.11.)
