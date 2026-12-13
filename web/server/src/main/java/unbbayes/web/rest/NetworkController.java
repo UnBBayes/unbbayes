@@ -330,8 +330,9 @@ public class NetworkController {
 	 * crosses from the contract to the unversioned API (#1463).
 	 */
 	static URI location(HttpServletRequest http, String id) {
-		String path = http == null ? null : http.getRequestURI();
-		String base = path != null && path.startsWith(V1) ? V1 : UNVERSIONED;
+		// the routed path, as the v1 switch reads it, so the two never disagree on a spelling (#1463)
+		String path = http == null ? "" : ApiV1.routedPath(http);
+		String base = path.equals(V1) || path.startsWith(V1 + "/") ? V1 : UNVERSIONED;
 		return URI.create(base + "/" + id);
 	}
 
