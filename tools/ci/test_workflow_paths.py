@@ -75,11 +75,18 @@ def runs(workflow, files):
 
 
 WEB, MCP, PY = "web.yml", "mcp-tests.yml", "python.yml"
+# python.yml is the full matrix (11 jobs); python-quick.yml is the same tests on one Python (#1583).
+# "Python runs" below means either one does.
+PY_FULL, PY_QUICK = PY, "python-quick.yml"
+
+
+def python_runs(files):
+    return runs(PY_FULL, files) or runs(PY_QUICK, files)
 
 
 class PathFilterTest(unittest.TestCase):
     def check(self, files, web, mcp, py):
-        got = (runs(WEB, files), runs(MCP, files), runs(PY, files))
+        got = (runs(WEB, files), runs(MCP, files), python_runs(files))
         self.assertEqual((web, mcp, py), got, "files %s: web, mcp, python" % files)
 
     def test_docs_only_runs_none_of_them(self):
@@ -112,7 +119,7 @@ class PathFilterTest(unittest.TestCase):
         for f in ["pom.xml", ".github/workflows/build.yml",
                   "lib/repository/a/b.jar", "tools/ci/select_jobs.py"]:
             with self.subTest(f):
-                got = (runs(WEB, [f]), runs(MCP, [f]), runs(PY, [f]))
+                got = (runs(WEB, [f]), runs(MCP, [f]), python_runs([f]))
                 if f.startswith("lib/"):
                     self.assertEqual((True, True, False), got)  # the repo builds against lib/; python never
                 else:
@@ -137,25 +144,25 @@ class PathFilterTest(unittest.TestCase):
         self.check(["docs/a.md", "python/src/x.py", "web/README.md"], True, False, True)
 
     def test_push_uses_the_same_list_as_a_pr_and_tags_are_unfiltered(self):
-        for name in (WEB, MCP, PY):
+        for name in (WEB, MCP, PY_QUICK):
             text = on_section_lines(name)
             self.assertIn("    branches: [main, 'release/**', '!release/**-commit']\n    tags: ['**']\n", text, name)
             self.assertEqual(section_items(text, "pull_request", "paths", 6),
                              section_items(text, "push", "paths", 6), name)
 
     def test_a_push_to_main_with_only_docs_skips_and_a_core_push_runs_web(self):
-        for name, docs_runs in ((WEB, False), (MCP, False), (PY, False)):
+        for name, docs_runs in ((WEB, False), (MCP, False), (PY_FULL, False), (PY_QUICK, False)):
             patterns = section_items(on_section_lines(name), "push", "paths", 6)
             self.assertEqual(docs_runs, any(matches(patterns, f) for f in ["docs/a.md"]), name)
         web = section_items(on_section_lines(WEB), "push", "paths", 6)
         self.assertTrue(any(matches(web, f) for f in ["src/main/java/unbbayes/A.java"]))
 
     def test_release_pr_branches_are_not_push_branches(self):
-        for name in (WEB, MCP, PY):
+        for name in (WEB, MCP, PY_FULL, PY_QUICK):
             self.assertIn("'!release/**-commit'", on_section_lines(name), name)
 
     def test_every_filter_starts_with_everything(self):
-        for name in (WEB, MCP, PY):
+        for name in (WEB, MCP, PY_FULL, PY_QUICK):
             patterns = section_items(on_section_lines(name), "pull_request", "paths", 6)
             self.assertEqual("**", patterns[0], name)
 
@@ -240,6 +247,57 @@ class NoDoubleRunTest(unittest.TestCase):
         # Tags were never path-filtered, so these ran on every tag push before; they still do.
         for name in ("docs.yml", "maven-central-dry-run.yml", "mcp-packages.yml"):
             self.assertIn("    tags: ['**']", trigger_lines(on_section_lines(name), "push"), name)
+
+
+class PythonMatrixTest(unittest.TestCase):
+    """Which Python workflow a change runs: the full matrix (11 jobs), the one-version job, or neither (#1583)."""
+
+    def which(self, files):
+        return (runs(PY_FULL, files), runs(PY_QUICK, files))
+
+    def test_the_package_runs_the_full_matrix_only(self):
+        self.assertEqual((True, False), self.which(["python/src/unbbayes/x.py"]))
+        self.assertEqual((True, False), self.which(["python/pyproject.toml", "python/uv.lock"]))
+
+    def test_the_python_workflows_run_the_full_matrix(self):
+        for f in (".github/workflows/python.yml", ".github/workflows/python-quick.yml"):
+            with self.subTest(f):
+                self.assertTrue(runs(PY_FULL, [f]))
+
+    def test_what_only_feeds_the_package_runs_one_version(self):
+        for f in ("testdata/parity/cases/a.json", "examples/bn/net/asia.net",
+                  "src/test/java/unbbayes/parity/ParityCorpus.java", "pom.xml",
+                  "tools/ci/select_jobs.py", ".github/workflows/build.yml"):
+            with self.subTest(f):
+                self.assertEqual((False, True), self.which([f]))
+
+    def test_core_docs_web_mcp_and_lib_run_neither(self):
+        for f in ("src/main/java/unbbayes/A.java", "docs/a.md", "web/client/src/App.tsx",
+                  "mcp/src/main/java/X.java", "lib/repository/a/b.jar", "modules/x/pom.xml"):
+            with self.subTest(f):
+                self.assertEqual((False, False), self.which([f]))
+
+    def test_an_unknown_path_runs_the_full_matrix(self):
+        self.assertTrue(runs(PY_FULL, ["brand-new-folder/file.txt"]))
+        self.assertTrue(runs(PY_FULL, ["Makefile"]))
+
+    def test_push_uses_the_same_list_as_a_pr(self):
+        text = on_section_lines(PY_FULL)
+        self.assertEqual(section_items(text, "pull_request", "paths", 6), section_items(text, "push", "paths", 6))
+
+    def test_tags_and_the_weekly_run_start_the_full_matrix(self):
+        text = on_section_lines(PY_FULL)
+        self.assertIn("    tags: ['python-v*']\n", text)
+        self.assertRegex(text, r"\n  schedule:\n    - cron: '[^']+'\n")
+        self.assertIn("\n  workflow_dispatch:\n", text)
+
+    def test_the_quick_job_runs_the_same_tests_on_one_python(self):
+        quick = on_section_lines(PY_QUICK)
+        self.assertEqual(1, len(re.findall(r"^  [a-z][a-z-]*:\s*$", quick.split("\njobs:\n", 1)[1], re.M)))
+        self.assertIn("uv run --python 3.13 --managed-python pytest", quick)
+        self.assertIn("uv run --python \"${{ matrix.python }}\" --managed-python pytest", on_section_lines(PY_FULL))
+        full_uv = re.search(r"UV_VERSION: '([^']+)'", on_section_lines(PY_FULL)).group(1)
+        self.assertEqual(full_uv, re.search(r"UV_VERSION: '([^']+)'", quick).group(1))
 
 
 if __name__ == "__main__":

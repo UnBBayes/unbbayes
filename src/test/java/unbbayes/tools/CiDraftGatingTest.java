@@ -102,6 +102,10 @@ public class CiDraftGatingTest {
 			assertTrue("push must list " + ref, on.contains(ref));
 		}
 		assertTrue(on.contains("branches:") && on.contains("tags:"));
+		// #1565: working branches release/*-commit are built by their pull request, not twice. The exclusion
+		// must come after the inclusion, or GitHub would let release/** match them again.
+		assertTrue(on.contains("- '!release/**-commit'"));
+		assertTrue(on.indexOf("- '!release/**-commit'") > on.indexOf("- 'release/**'"));
 	}
 
 	/** The old guard that skipped a same-repository PR's own run must be gone, or no PR would build. */
