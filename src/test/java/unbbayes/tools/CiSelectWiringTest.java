@@ -69,7 +69,12 @@ public class CiSelectWiringTest {
 		String head = yml.substring(yml.indexOf("\n  headless:\n"), yml.indexOf("\n  newer-java:\n"));
 		assertTrue(head.contains("if: github.event_name == 'push' && github.ref == 'refs/heads/main'"));
 		assertTrue("fail safe: a failing pick leaves the outputs empty", head.contains("continue-on-error: true"));
-		assertTrue(head.contains("select_jobs.py --event push --ref \"$GITHUB_REF\" --before \"$BEFORE\""));
+		assertTrue(head.contains("select_jobs.py --event push --ref \"$GITHUB_REF\" --before \"$base\""));
+		// the base is the head of the newest main push Build that ran, not event.before (#1614 replaces pending runs)
+		assertTrue(head.contains("gh run list --workflow Build --branch main --event push --status completed"));
+		assertTrue(head.contains("select(.conclusion == \"success\" or .conclusion == \"failure\")"));
+		assertFalse("not github.event.before: replaced runs would hide their commits", head.contains("event.before"));
+		assertTrue("gh run list needs actions: read", head.contains("actions: read"));
 		assertTrue("the nightly run has its own concurrency group", yml.contains("(github.event_name == 'schedule' && 'nightly')"));
 		String report = yml.substring(yml.indexOf("\n  nightly-report:\n"));
 		assertTrue(report.contains("github.event_name == 'schedule'"));

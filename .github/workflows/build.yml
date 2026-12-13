@@ -172,6 +172,9 @@ jobs:
       github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # `gh run list`, to find the last main Build that ran (#1613)
     # On a push to main (where `select` does not run, #1610) this job also says which compatibility jobs the
     # pushed range needs (#1613). Empty on every other event: the jobs read `select`'s answer first, then this
     # one, with `!= 'false'`, so an empty value runs the job.
@@ -184,21 +187,29 @@ jobs:
         with:
           persist-credentials: false
 
-      # The same rules `select` applies to a pull request, on the range before..sha of the push. Fail safe: a
-      # before that cannot be fetched (a force-push), a diff that cannot be read, or this step failing leaves
-      # the outputs empty, and the jobs run. The fetch takes only that one commit; the diff needs no history.
+      # The same rules `select` applies to a pull request, on the range base..sha of the push, where base is the
+      # head commit of the newest main push Build that actually ran (conclusion success or failure). Not
+      # the push event's own "before" commit: since #1614 a newer push replaces a pending run, so the commits of a replaced run
+      # sit between `before` and the last commit that was tested, and their changes would go untested until the
+      # nightly. Fail safe: no such run, `gh` failing, a base that cannot be fetched, a diff that cannot be read
+      # or this step failing leaves the outputs empty, and the jobs run. The fetch takes only that one commit;
+      # the diff of two trees needs no history.
       - name: Pick the compatibility jobs the pushed range needs
         id: compat
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BEFORE" || true
+          base=$(gh run list --workflow Build --branch main --event push --status completed --limit 30 \
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty') || base=
+          echo "Base: the newest main push Build that ran: ${base:-none found (everything runs)}"
+          [ -n "$base" ] && { git fetch --no-tags --depth=1 origin "$base" || true; }
           {
             echo '### Compatibility jobs this push needs'
             echo '```'
-            python3 tools/ci/select_jobs.py --event push --ref "$GITHUB_REF" --before "$BEFORE" --github-output "$GITHUB_OUTPUT"
+            python3 tools/ci/select_jobs.py --event push --ref "$GITHUB_REF" --before "$base" --github-output "$GITHUB_OUTPUT"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
