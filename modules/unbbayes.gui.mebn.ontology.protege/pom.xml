@@ -419,7 +419,9 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0</version>
+			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
+			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
+			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -527,6 +529,11 @@
 										<requireReleaseDeps>
 											<message>A final PR-OWL 2 (Protégé) release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
 											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- the one exception (Uber TL ruling, #1504/#1642): core's test helpers (TutorialPage) at
+											     test scope, which consumers never see; the 4.49.0 tests jar is not on Maven Central -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+											</excludes>
 										</requireReleaseDeps>
 									</rules>
 									<fail>true</fail>
