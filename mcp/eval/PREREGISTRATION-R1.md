@@ -7,7 +7,8 @@
   which shares task T5 and two arms).
 - **Author:** the Research Corner lead (Claude), for Rommel N. Carvalho. The author list of any
   paper is Rommel's decision.
-- **Not posted elsewhere.** An OSF mirror, the arXiv preprint and any submission are Rommel's call.
+- **Not posted elsewhere.** This file in the repository is the pre-registration. Rommel decided on
+  2026-12-12 to skip an OSF mirror for now. The arXiv preprint and any submission are his call.
 
 The pilot in this folder (`results/summary.md`, runs to 2026-12-07) and the
 [memorization note](../../docs/research/evaluation/llm-memorization.md) are **exploratory**. They
@@ -273,5 +274,4 @@ Each entry: date, what changed, why, and whether any run had happened.
 These don't change the design. Each answer goes in the deviations log before the first run.
 
 - The API budget per full run. (The second vendor is decided: OpenAI, §4.)
-- Whether to mirror this file on OSF.
 - The author list.
