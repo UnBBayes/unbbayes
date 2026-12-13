@@ -79,7 +79,7 @@ public class CiDraftGatingTest {
 				guarded++;
 			}
 		}
-		assertEquals("headless, newer-java, modules-shard, modules-shard-mac-pilot, modules, launchers, learning-macos, plugins", 8, guarded);
+		assertEquals("headless, newer-java, modules-shard, modules-shard-mac-pilot, modules-mac-compare, modules, launchers, learning-macos, plugins", 9, guarded);
 	}
 
 	/**
@@ -101,6 +101,21 @@ public class CiDraftGatingTest {
 					"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
 		}
 		assertEquals(1, selfHosted);
+	}
+
+	/** A Mac that is asleep leaves the pilot queued; no check may wait for it except the report-only compare job. */
+	@Test
+	public void noJobWaitsForTheMacPilotExceptTheCompareJob() throws Exception {
+		int waiting = 0;
+		for (String[] job : jobs(build())) {
+			Matcher m = Pattern.compile("(?m)^    needs:\\s*(.*)$").matcher(job[1]);
+			if (m.find() && m.group(1).contains("modules-shard-mac-pilot")) {
+				waiting++;
+				assertEquals("modules-mac-compare", job[0]);
+				assertTrue("report-only", job[1].contains("continue-on-error: true"));
+			}
+		}
+		assertEquals(1, waiting);
 	}
 
 	/** Marking a draft ready, and converting to draft, are event types of their own: not in the default list. */
