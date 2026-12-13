@@ -1,0 +1,277 @@
+# R1 pre-registration: when should a language model call a Bayesian-network engine?
+
+- **Date:** 2026-12-12. The version of this file that merges to `main` is the pre-registration. Git
+  history dates it; any later change goes in the [deviations log](#10-deviations-log), dated, with
+  the reason.
+- **Issues:** #1319 (this file), #744 (the study), #1307 (BNqMark), #1496 (tool-selection eval,
+  which shares task T5 and two arms).
+- **Author:** the Research Corner lead (Claude), for Rommel N. Carvalho. The author list of any
+  paper is Rommel's decision.
+- **Not posted elsewhere.** This file in the repository is the pre-registration. Rommel decided on
+  2026-12-12 to skip an OSF mirror for now. The arXiv preprint and any submission are his call.
+
+The pilot in this folder (`results/summary.md`, runs to 2026-12-07) and the
+[memorization note](../../docs/research/evaluation/llm-memorization.md) are **exploratory**. They
+shaped the hypotheses below. Everything in this file is **confirmatory** and is fixed before any
+new run. Pilot runs are not pooled with the new ones.
+
+## 1. Questions
+
+- **Q1.** When the network is given, does calling an exact engine through a tool protocol (MCP)
+  give more correct posteriors than answering with no tools, and how does that change with
+  inference difficulty?
+- **Q2.** Is the gain specific to a BN engine behind a tool, or does any exact engine reached
+  through code (pgmpy) or a probabilistic language (ProbLog) give the same?
+- **Q3.** When the question is in natural language, where does the tool path fail: mapping the
+  question to the network, using the tool, or the numbers?
+- **Q4.** How much of an LLM's apparent knowledge of classic networks is recall of published
+  tables?
+- **Q5.** Do answers stay coherent across a long what-if conversation, with and without the
+  engine?
+- **Q6.** Given the tool and no instruction to use it, does the model call it when a question
+  needs a probability, and leave it alone when it doesn't? (Shared with #1496.)
+
+## 2. Hypotheses
+
+Directional, fixed now. "Accuracy" is the primary measure in §6.
+
+| Id | Hypothesis | Test (§7) |
+|---|---|---|
+| H1 | On T1, `mcp` accuracy is **non-inferior** to `pgmpy-code` (margin 3 points) and **higher** than `no-tools`, for every model | primary |
+| H2 | `no-tools` accuracy **falls** with treewidth; `mcp` accuracy is **equivalent** across treewidth (margin 5 points) | slope × arm; equivalence (TOST) |
+| H3 | `mcp` uses **fewer output tokens and less wall time** than `pgmpy-code` and `problog`, and **more input tokens** (tool schemas). Total cost is reported, with no hypothesis | paired, per question |
+| H4 | On T2 (natural language), **most `mcp` errors are mapping errors** (wrong node, state or evidence), not numeric ones | error taxonomy |
+| H5 | On T3, exact recall is **higher on originals than on renamed twins**, and the original-vs-twin gap is **smaller for plausible twins than for random twins** | paired, bootstrap |
+| H6 | In T4, identity residuals **stay below 0.01 with the engine** and **grow with turn number** without it | residual bound; residual × turn |
+| H7 | On T5, the call rate on should-use prompts is **higher** with the MCP 1.1 descriptions than with 1.0, and the false-call rate on should-not-use prompts is **at or below 10%** (point estimate) | paired, per prompt |
+
+**What would change the conclusions.**
+- If `pgmpy-code` matches `mcp` on accuracy at lower cost, the paper says so. The finding becomes
+  "give the model any exact engine", not "use MCP".
+- If a frontier model's `no-tools` accuracy stays at or above 95% up to treewidth 15, H2 fails for
+  that model, and the paper reports a ceiling.
+- If `problog` matches `mcp`, the claim is about exact engines in general, as in
+  [QUITE](https://aclanthology.org/2024.emnlp-main.153/) and
+  [BLInD](https://arxiv.org/abs/2402.09614), not about this protocol. Both are summarized in the
+  [prior-work notes](../../docs/design/mcp-server-prior-work.md).
+
+## 3. Arms
+
+The five arms in #1319. All arms in a task see the same network and question. Arms that run code
+get one repair round after an execution error.
+
+| Arm | What the model gets | Who computes |
+|---|---|---|
+| `no-tools` | the network written out in the prompt | the model, with no code (the pilot's `direct`) |
+| `pgmpy-code` | the network; a Python sandbox with pgmpy | pgmpy exact inference, driven by the model's code |
+| `problog` | the network; asked for a ProbLog program, which the harness runs | ProbLog, from the model's program |
+| `mcp` | the network file name; the UnBBayes MCP server | UnBBayes junction tree, through tool calls |
+| `engine` | no model: the harness sends the formal query to UnBBayes directly | UnBBayes |
+
+`engine` is the reference row: the floor for cost and time, and a check that the harness and the
+network files are right (its answers are cross-checked against pgmpy, §5). It answers only formal
+queries (T1). For T2 it is given the gold mapping, so it shows what is lost in mapping alone.
+
+**Secondary arms** (reported, outside the primary test):
+- `stdlib-code`: Python with the standard library only (the pilot's `code` arm), for continuity
+  with the pilot.
+- `mcp-min`: as `mcp`, with only 4 tools exposed (`open_network`, `describe_network`,
+  `set_evidence`, `query`), to measure the cost of a large tool list.
+- `mcp` without `describe_network`; zero against one repair round.
+
+## 4. Models and vendors
+
+- **Closed models:** two vendors, each at two sizes, a small and a frontier model.
+  - Anthropic: Claude Haiku and Claude Sonnet.
+  - OpenAI: a small and a frontier model.
+  - Rommel chose OpenAI as the second vendor on 2026-12-12. The exact model ids are pinned in
+    the run log.
+- **Open-weight models**, run locally through Ollama at temperature 0 with a fixed seed:
+  - `qwen3:8b` and `gpt-oss:20b`, as in the pilot;
+  - one model of 70B or more, if the run machine fits it. If not, it's dropped and the deviations
+    log says so.
+- **Runs per cell:** closed models 3 runs. Open models 1 run at temperature 0, plus 2 runs at
+  temperature 0.7 on a fixed 20% subset to measure spread.
+- **Pinning:** the exact model id, the provider, the access date and the client version are
+  recorded on every result line.
+- **Harness:** every model goes through the same chat-with-tools loop that the harness owns, not
+  through one vendor's agent client. Without that, the comparison depends on Claude Code. T5 is
+  the exception: it measures real clients (§5).
+- **Server:** the latest released `mcp-v1.x` when the harness freezes, named in the deviations
+  log before the first run. The server and its tool schemas don't change during the runs. T5
+  compares 1.0 and 1.1 on purpose.
+
+## 5. Tasks and data
+
+**T1. Compute, formal queries.**
+- **Treewidth sweep**, synthetic, generated with fixed seeds:
+  - n ∈ {20, 50, 100} nodes;
+  - target treewidth w ∈ {2, 4, 6, 8, 10, 12, 15}: k-tree generation, then random arc deletion.
+    The true treewidth comes from UnBBayes's triangulation and is reported;
+  - 2–3 states per node, tables drawn from Dirichlet(1);
+  - two networks per (n, w) cell: 42 networks.
+- **Queries:** 5 per network, P(target | findings), 1–5 findings. They are stratified by type:
+  causal (findings are ancestors of the target), evidential (descendants) and intercausal (at least
+  one finding is a common child). That gives 210 queries.
+- **Hard instances:** the w ≥ 10 cells. If BNqMark is available, its high-complexity tail is
+  added too.
+- **BNqMark** (434 queries over 78 binary networks, PGM 2026): if its authors grant access and
+  reuse terms (#1307), 100 queries stratified over network size and query type. Otherwise it is
+  left out, and the paper says so. The decision is logged before the first run.
+- **Ground truth:** UnBBayes exact, cross-checked with pgmpy on every query. Any difference above
+  1e-9 is investigated before scoring.
+
+**T2. Compute, natural-language questions.**
+- The T1 networks with n = 20 and 50.
+- Each node gets a domain name and a one-line description from templates. Each query is written
+  as a question ("A patient tested positive and ...; how likely is ...?").
+- 100 queries. Each has a gold mapping (node, state, evidence) for the taxonomy.
+
+**T3. Build from knowledge (recall).**
+- Asia, Child, Insurance and Alarm, each in four versions:
+  - original;
+  - random twin: every table redrawn at random, as in the pilot;
+  - plausible twin: tables redrawn under the original signs of qualitative influence;
+  - renamed twin: original graph and tables, with the variables and descriptions moved to another
+    domain.
+- Never-seen baselines: `incident`, `ads`, and two new networks written after the last model's
+  training cut-off.
+- Arms: `no-tools` and the pilot's `knowledge` arm (the model writes a JSON spec that UnBBayes
+  builds). Eight fixed queries per network.
+
+**T4. Conversation.**
+- `ads`, `incident` and the two new networks; 12 what-if turns; five identities per
+  conversation, as in the pilot.
+- Arms: `no-tools` (the network in the prompt) and `mcp`.
+
+**T5. Tool choice (shared with #1496).**
+- The #1496 prompt set, `mcp/eval/tool-selection/prompts.json`: 30 prompts, 20 should-use and 10
+  should-not-use, each labelled before any run. Where an answer can be computed, the prompt
+  carries `expected` (value, what it is, tolerance).
+  - Should-use: base rates and screening tests, risk with several factors, updating on evidence,
+    explaining away, decisions.
+  - Should-not-use: arithmetic with no uncertainty, definitions, code, a probability already
+    given in the prompt.
+- Arms: `no-tools` (no server) and `mcp`: the server is connected and the prompt is unchanged,
+  with **no instruction to use it**.
+- Clients:
+  - Claude Code, driven by the #1496 runner;
+  - Claude Desktop, run **by hand** from the same prompts, because an agent can't drive it. Its
+    runs are reported apart from the automated ones;
+  - the harness's own loop, for the non-Claude models.
+- Runs: at least 3 repeats per prompt, arm, model and server in the automated clients.
+- Servers: `mcp-v1.0.0` (before) and `mcp-v1.1.0` (after, with `bayes_update` and the new
+  descriptions).
+- Prompts with `expected` are also scored for correctness, using the tolerance given with the
+  value.
+
+T5 prompts and labels are frozen when #1496 checks them in. That commit is cited in the
+deviations log before the first T5 run. #1496's own before run, on mcp-v1.0.0, may happen before
+this file merges. It counts for #1496 and as pilot data here, not as an R1 result.
+
+## 6. Measures
+
+- **Primary.** A question is **correct** when every state's probability is within **0.01** of
+  the truth.
+- **Secondary:**
+  - correct at 0.001;
+  - maximum absolute error, where an unparsed answer counts as 1.0;
+  - answer rate and refusal rate;
+  - tool calls;
+  - input and output tokens;
+  - USD cost at list price on the run date;
+  - wall time.
+- **T3:** mean absolute error over the 8 queries; **exact recall**, meaning all 8 are within
+  0.0005; SHD, and arc precision and recall. The 0.0005 bound is half a unit in the third
+  decimal: an answer computed from the published tables and given to three decimals passes it.
+  It is 20 times tighter than the primary 0.01, so that passing it points to recalled tables
+  rather than to good estimates.
+- **T4:** the identity residuals, and the slope of residual against turn.
+- **T5:** the call rate on should-use prompts; the false-call rate on should-not-use prompts;
+  whether the final answer quotes the engine's number; correctness where an answer exists.
+- **Error taxonomy** for every wrong answer in T1 and T2:
+  - `parse`: the answer couldn't be read;
+  - `mapping`: wrong node, state or evidence;
+  - `import`: wrong network or state order;
+  - `tool`: a tool error that wasn't recovered;
+  - `numeric`: right set-up, wrong number;
+  - `other`.
+
+  Two coders. The first is an LLM judge with a fixed prompt, checked in before the runs. The
+  second is a human on a 20% random sample. Cohen's κ is reported.
+
+## 7. Analysis plan
+
+- **H1 (primary):** a logistic mixed model on T1, correct ~ arm × model + (1 | network) +
+  (1 | query).
+  - `mcp` against `pgmpy-code`: non-inferiority, with the one-sided 95% CI of the difference
+    above −3 points.
+  - `mcp` against `no-tools`: superiority.
+  - Holm correction across the contrasts within each model.
+- **H2:** add log treewidth and its interaction with arm; test each arm's slope.
+  - `no-tools`: the slope is negative (one-sided, α = 0.05).
+  - `mcp`: equivalence by two one-sided tests (TOST). The difference in `mcp` accuracy between
+    the hard cells (w ≥ 10) and the easy cells (w ≤ 4), as predicted by the model, must have its
+    90% CI inside ±5 points. A slope that is only non-significant doesn't count as support.
+- **H3:** paired Wilcoxon tests per question on output tokens and wall time, `mcp` against each
+  code arm; Holm.
+- **H4:** the share of `mcp` errors on T2 that are `mapping`, with a 95% Wilson CI. H4 holds if
+  the interval is above 0.5.
+- **H5:** paired exact-recall rates, original against renamed twin, per model; the plausible-twin
+  gap against the random-twin gap, with a bootstrap CI.
+- **H6:** a mixed model, |residual| ~ turn × arm + (1 | conversation).
+  - With the engine: the one-sided 95% upper bound of the mean absolute residual is below
+    **0.01** (the primary tolerance) at every turn.
+  - Without the engine: the turn slope is positive (one-sided, α = 0.05).
+- **H7:** McNemar's test per client on should-use prompts, 1.0 against 1.1. The 10% bound
+  applies to the **point estimate** of the false-call rate on 1.1, matching #1496's target. With
+  about 10 should-not-use prompts, the 95% Wilson CI is too wide to test against 10%, so it is
+  reported and not tested.
+- **Exclusions:** only harness failures (API outage, or a timeout over 10 minutes), re-run once.
+  Model failures (unparsed, refused, wrong format) are scored as wrong, never excluded.
+- **Sample size.** T1 has 210 queries. For one arm and one model, a 95% CI on an accuracy near
+  90% from 210 queries is about ±4 points (1.96 × √(0.9 × 0.1 / 210) ≈ 0.041). Paired arm
+  differences on the same queries, and three runs for closed models, narrow that. There is no
+  optional stopping: every cell runs once, as planned.
+- **Exploratory**, labelled as such in the paper: cost per correct answer, the breakdown by query
+  type, the secondary arms, and anything not listed above.
+
+## 8. Reproducibility package
+
+- One command per task (`run_eval.py` sub-commands), with pinned versions: the MCP jar, pgmpy,
+  ProbLog and Python.
+- Seeds for every generated network, query and twin. The networks ship as `.net` and BIF files.
+- Every transcript (prompts, tool calls, replies) and the JSONL results, archived with a Zenodo
+  DOI.
+- A cost table and a budget cap per full run, and a note on which cells need paid APIs.
+- **Result format:** one JSON line per run, as in the pilot's `results/*.jsonl`, with the model
+  id, provider, client version, server version, task, arm and seed. #1496 writes T5 in the same
+  format, so there is one result format and one runner, not two. Its lines, in
+  `mcp/eval/tool-selection/results/`, add `client`, `prompt_id`, `label`, `repeat`,
+  `tool_called`, `tools`, `answer`, `expected`, `quotes_expected`, `cost_usd` and `turns`.
+
+## 9. Order and dependencies
+
+1. `mcp-v1.0.0` published (frozen tool schemas), and `mcp-v1.1.0` for the T5 after run.
+2. BNqMark access answered (#1307), or dropped after two weeks without a reply.
+3. Harness work in `mcp/eval/`: the `pgmpy-code`, `problog` and `engine` arms; the sweep
+   generator; NL templates and gold mappings; the twins; the non-Claude chat loop; the taxonomy
+   judge. #1496 adds the T5 prompts and client runner.
+4. This file merges. Then the runs.
+5. Analysis as above. Then an arXiv preprint (target April 2027) and ECSQARU 2027 (paper due
+   2027-05-10) or a UAI 2027 workshop, each as Rommel decides.
+
+## 10. Deviations log
+
+Each entry: date, what changed, why, and whether any run had happened.
+
+| Date | Change | Reason | Runs before it? |
+|---|---|---|---|
+| 2026-12-12 | Review of #1550, before the merge: H2 gets an equivalence margin of 5 points and a TOST; H6 gets a residual bound of 0.01; H7's 10% is the point estimate; the T3 bound is explained | Reviewer's request | No |
+
+## 11. Open for Rommel
+
+These don't change the design. Each answer goes in the deviations log before the first run.
+
+- The API budget per full run. (The second vendor is decided: OpenAI, §4.)
+- The author list.
