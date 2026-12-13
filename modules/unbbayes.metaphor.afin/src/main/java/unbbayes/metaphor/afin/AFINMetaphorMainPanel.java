@@ -1,7 +1,6 @@
 package unbbayes.metaphor.afin;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -194,10 +193,8 @@ public class AFINMetaphorMainPanel extends JPanel
     aFINMetaphorResult.setExplanationNodes(null);
     
     
-    findingEntryPanel.setBackground(Color.WHITE);
-    jPanel3.setBackground(Color.WHITE);
-    jPanel9.setBackground(Color.WHITE);
-    jPanel13.setBackground(Color.WHITE);
+    // The evidence-entry panels keep the look-and-feel's panel colour (#1661). A fixed white
+    // background left the dark theme's light label text on white, which could not be read.
     
     
 //    JButton aboutButton = new JButton(resource.getString("AboutItem"));
