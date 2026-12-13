@@ -20,7 +20,7 @@ public final class ErrorCodes {
 	/** The network service took too long to answer. */
 	public static final String TIMEOUT = "timeout";
 	/** An {@code If-Match} version that is no longer the network's (REST v1, #1464). */
-	public static final String STALE_VERSION = "stale_version";
+	public static final String STALE_VERSION = NetworkService.STALE_VERSION;
 	/** A GET whose URL (its {@code args}) is longer than the server reads; use the POST form (#1464). */
 	public static final String URI_TOO_LONG = "uri_too_long";
 	/** A batch with more calls than the server runs at once (#1464). */

@@ -99,6 +99,8 @@ public class NetworkService {
 	public static final String NETWORK_LIMIT = "network_limit";
 	/** A client sent more than the rate limit allows (#1263). */
 	public static final String RATE_LIMITED = "rate_limited";
+	/** An edit's expected version (REST {@code If-Match}) is no longer the network's (#1465). */
+	public static final String STALE_VERSION = "stale_version";
 	/** Deleting networks is turned off on this server ({@code unbbayes.web.allow-delete=false}, #1261). */
 	public static final String DELETES_DISABLED = "deletes_disabled";
 	/** The network was deleted; its owner can still restore it (#1283). */
@@ -399,6 +401,33 @@ public class NetworkService {
 	public CompletableFuture<OpResult> submit(String networkId, Op op) {
 		String clientOpId = op == null ? null : op.clientOpId();
 		return onExecutor(networkId, clientOpId, net -> apply(net, op));
+	}
+
+	/**
+	 * Runs an edit only if the network is still at {@code expectedVersion} (REST v1's {@code If-Match},
+	 * #1465), checked on the network's executor so no other edit can slip in between. A replay of an
+	 * edit already logged under the same author and clientOpId returns its first result, whatever the
+	 * version now, so a retry after a lost answer never fails as stale.
+	 *
+	 * @param expectedVersion the version the caller saw; negative for no check ({@code If-Match: *})
+	 */
+	public CompletableFuture<OpResult> submitIfVersion(String networkId, Op op, long expectedVersion) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			if (expectedVersion >= 0 && net.version != expectedVersion && op != null && !isReplay(net, op)) {
+				return OpResult.rejected(net.id, net.version, clientOpId, STALE_VERSION,
+						"the network is at version " + net.version + ", not " + expectedVersion,
+						"Read it again (its ETag is its version) and retry, or send the edit without If-Match.");
+			}
+			return apply(net, op);
+		});
+	}
+
+	/** Whether an op is already in the log under its author and clientOpId. */
+	private boolean isReplay(OpenNetwork net, Op op) {
+		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
+		return op.clientOpId() != null && !op.clientOpId().isBlank()
+				&& oplog.find(net.id, author, op.clientOpId()).isPresent();
 	}
 
 	/**

@@ -147,7 +147,8 @@ logic of its own: it is routing, validation and the contract.
    "action": "set_evidence", "details": {}}
   ```
 - **`code` is the contract.** Clients branch on `code`, never on `message`; `message` and `hint` may
-  change. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
+  change. **A client treats a `code` it does not know as an unknown error with that status**: new codes
+  are additive, so an older client keeps working when v1 adds one. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
   an OpenAPI enum.
 - **The status is always `ErrorCodes.status(code)`**, for every endpoint, including a failed action:
   a failed action answers with *its code's* status, never a 200 with `ok: false`. MCP keeps its own
