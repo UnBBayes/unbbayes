@@ -204,8 +204,41 @@ jobs:
         with:
           persist-credentials: false
 
+      # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
+      # module and web/server dependencies), so the build does not download them from Central again (#1606).
+      # Restore only, with the e2e job's key: this job saves nothing (a save here could take the exact key
+      # before e2e's, with less in it), so it does not use the maven-setup action, which every job must pair
+      # with a maven-cache-save (CiCacheWiringTest). web-release.yml does not do this and resolves from Central.
+      - name: Restore the e2e job's Maven repository cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-e2e-${{ runner.os }}-${{ runner.arch }}-
+
+      # A cache saved while Central was throttling can hold failure markers (see the maven-setup action)
+      - name: Drop Maven failure markers from the restored cache
+        run: |
+          if [ -d "$HOME/.m2/repository" ]; then
+            find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -delete
+          fi
+
+      - name: Put the cached Maven repository in the build context
+        run: |
+          mkdir -p web/m2-seed
+          if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
+
       - name: Build the image
-        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+
+      # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
+      # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
+      - name: What the build added to the Maven repository
+        run: grep -E 'Maven repository seeded|Maven files added' image-build.log
 
       - name: Run it with environment-variable configuration and smoke-test it
         run: |

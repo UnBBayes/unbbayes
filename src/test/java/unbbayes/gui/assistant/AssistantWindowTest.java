@@ -146,7 +146,7 @@ public class AssistantWindowTest {
 				assertNotNull(target);
 				assertTrue(frame.getSelectedWindow() instanceof NetworkWindow);
 				assertSame(frame.getSelectedWindow(), target.getKey());
-				assertTrue(target.isEditable());
+				assertTrue(target.getWorkspace().isEditable());
 			}
 		});
 	}

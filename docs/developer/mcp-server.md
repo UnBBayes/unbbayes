@@ -290,7 +290,7 @@ The [action layer page](action-layer.md) has the details.
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
-`network` argument (the id that `new_network`, `create_network` and `open_network` return; without
+`network` argument (the id that `new_network`, `create_network`, `open_network` and `bayes_update` return; without
 it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
