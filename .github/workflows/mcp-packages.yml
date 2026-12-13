@@ -7,7 +7,11 @@
 name: MCP packages
 
 on:
+  # Pushes to main and release/* only; a PR branch is built by its pull_request run, so it is not built twice
+  # (#1589). "release/**-commit" branches are PR branches. Tags are never filtered.
   push:
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
       - 'mcp/**'
       - 'tools/release/mcp/**'
@@ -34,10 +38,7 @@ jobs:
   # jmods, when its own JDK is the same Temurin release. fetch-jdk.sh downloads the JDKs pinned,
   # with their SHA-256, in tools/release/mcp/jdks.txt.
   package:
-    # as in build.yml: PRs from this repository are already built by their push
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # Every PR runs this job (#1589): a PR branch has no push run of its own any more.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -6,7 +6,11 @@
 name: Maven Central dry run
 
 on:
+  # Pushes to main and release/* only; a PR branch is built by its pull_request run, so it is not built twice
+  # (#1589). "release/**-commit" branches are PR branches. Tags are never filtered.
   push:
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
       - 'pom.xml'
       - 'tools/release/central/**'
@@ -27,10 +31,7 @@ concurrency:
 
 jobs:
   dry-run:
-    # A PR from a branch of this repository is already built by its push event.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # Every PR runs this job (#1589): a PR branch has no push run of its own any more.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

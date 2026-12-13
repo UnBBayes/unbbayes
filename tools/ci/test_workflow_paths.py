@@ -160,5 +160,87 @@ class PathFilterTest(unittest.TestCase):
             self.assertEqual("**", patterns[0], name)
 
 
+def on_block(text):
+    """The lines of a workflow's top-level ``on:`` block (comments dropped)."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if re.match(r"^on:\s*$", line):
+            inside = True
+        elif inside and re.match(r"^\S", line) and not line.startswith("#"):
+            break
+        elif inside and not line.lstrip().startswith("#"):
+            out.append(line)
+    return out
+
+
+def trigger_lines(text, event):
+    """The lines under ``  <event>:`` in the ``on:`` block, or None if the workflow has no such trigger."""
+    lines, found, out = on_block(text), False, []
+    for line in lines:
+        if re.match(r"^  %s:\s*$" % event, line):
+            found = True
+        elif found and re.match(r"^  \S", line):
+            break
+        elif found:
+            out.append(line)
+    return out if found else None
+
+
+def push_branches(push):
+    """The ``branches:`` patterns of a push trigger, inline (``[a, b]``) or one ``- a`` per line."""
+    out, inside = [], False
+    for line in push:
+        m = re.match(r"^    branches:\s*\[(.*)\]\s*$", line)
+        if m:
+            return [b.strip().strip("'\"") for b in m.group(1).split(",")]
+        if re.match(r"^    branches:\s*$", line):
+            inside = True
+        elif inside:
+            item = re.match(r"^      - (.+?)\s*$", line)
+            if not item:
+                break
+            out.append(item.group(1).strip("'\""))
+    return out
+
+
+ALL_WORKFLOWS = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+
+
+class NoDoubleRunTest(unittest.TestCase):
+    """A push to a PR branch runs each workflow once, from its pull_request trigger (#1589).
+
+    A ``push`` trigger without a branch filter (or with ``branches-ignore``) also fires on PR branches,
+    so every push to a PR ran the workflow twice, and a branch with no PR ran it at all.
+    """
+
+    def test_a_workflow_with_a_pr_trigger_pushes_only_on_main_and_release_branches(self):
+        for name in ALL_WORKFLOWS:
+            text = on_section_lines(name)
+            push = trigger_lines(text, "push")
+            if trigger_lines(text, "pull_request") is None or push is None:
+                continue
+            body = "\n".join(push)
+            self.assertNotIn("branches-ignore", body, name)
+            branches = push_branches(push)
+            self.assertTrue(branches, name + ": push has no branches filter, so it runs on PR branches too")
+            for branch in branches:
+                self.assertTrue(branch in ("main", "release/**") or branch.startswith("!"), name + ": " + branch)
+
+    def test_no_job_skips_prs_from_this_repository(self):
+        # That condition assumed a push run on the PR branch; without one, such a PR would run nothing.
+        for name in ALL_WORKFLOWS:
+            self.assertNotIn("head.repo.full_name != github.repository", on_section_lines(name), name)
+
+    def test_the_job_selection_dry_run_runs_on_prs_only(self):
+        text = on_section_lines("ci-select-dry-run.yml")
+        self.assertIsNotNone(trigger_lines(text, "pull_request"))
+        self.assertIsNone(trigger_lines(text, "push"))
+
+    def test_tag_pushes_still_run_the_release_checks(self):
+        # Tags were never path-filtered, so these ran on every tag push before; they still do.
+        for name in ("docs.yml", "maven-central-dry-run.yml", "mcp-packages.yml"):
+            self.assertIn("    tags: ['**']", trigger_lines(on_section_lines(name), "push"), name)
+
+
 if __name__ == "__main__":
     unittest.main()
