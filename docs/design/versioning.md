@@ -201,8 +201,8 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 
 Shou is the principal maintainer of core and most plug-ins: MEBN, PR-OWL 1 and 2, SBN, learning,
 sampling, LPE, NoisyMax, MEDG and datamining. That's from the SVN history since 2019, where he made
-most human commits in each of them. His current work is PR-OWL 2 text mode and the Spring Boot server
-(`unbbayes.server.springframework.boot`, which this repo doesn't touch). Decisions that change
+most human commits in each of them. His current work is PR-OWL 2 text mode. (The early Spring Boot server,
+`unbbayes.server.springframework.boot`, was retired in 4.50.0, #1564; REST API v1 replaces it.) Decisions that change
 contracts in his areas need his agreement, as `core-5.0` said.
 
 **His agreement is given.** Rommel recorded it on 2026-12-12, after talking with him. It covers the

@@ -40,8 +40,7 @@ flaky: see "Known failures" in the agent-team page. Don't "fix" those by changin
    merges or is closed; remove it only if you release the claim. Details in the agent-team
    page.
 9. **Keep each file's line endings** (CRLF or LF); see CONTRIBUTING.md.
-10. Don't change `modules/unbbayes.server.springframework.boot` (its owner is working on it) or
-    SVN.
+10. Don't touch SVN. (The old Spring Boot server module was retired in 4.50.0, #1564, so its off-limits rule is gone.)
 11. **Call the review when a PR is ready; don't wait for the next scheduled slot.** A PR is ready when CI
     is green, the body is complete (rule 4) and nothing is left to push. Its author, or the session
     coordinating it, may then start the "review and merge" task straight away (run the scheduled
