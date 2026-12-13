@@ -81,6 +81,14 @@ jobs:
             exit 1
           fi
 
+      # Everything the published POM names must resolve from Central alone: core 4.49.0 went out naming a JPF
+      # that only lib/repository had, so nobody could resolve it (#1657). Nothing is uploaded here, so the
+      # retry shim may run this again on a failed download.
+      - name: Dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/check-deps-on-central.sh pom.xml
+
       # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
       # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
       #

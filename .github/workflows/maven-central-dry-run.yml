@@ -53,6 +53,16 @@ jobs:
       - name: Version reader
         run: tools/release/central/test-pom-version.sh
 
+      # the JPF bundle (#1657): every file Central needs, valid signatures, the same bytes as lib/repository
+      - name: JPF bundle with a throwaway key
+        run: tools/release/central/test-jpf-bundle.sh
+
+      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central
+      - name: Dependency check refuses an unpublished dependency
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/test-check-deps-on-central.sh
+
       - name: Build and sign a bundle with a throwaway key, upload nothing
         run: tools/release/central/dry-run.sh
 
