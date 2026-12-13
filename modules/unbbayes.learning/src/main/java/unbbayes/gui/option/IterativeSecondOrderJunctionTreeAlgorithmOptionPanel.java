@@ -503,3 +503,4 @@ public class IterativeSecondOrderJunctionTreeAlgorithmOptionPanel extends Infere
 	}
 
 }
+// throwaway timing probe for #1508, do not merge
