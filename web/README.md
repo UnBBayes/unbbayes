@@ -85,6 +85,19 @@ issue #525). Phase 1, the service, is tracked in #715.
     retry**: without one, a retry after a lost answer or a 504 may apply the edit twice. A replay answers
     the first edit's version, so re-read before chaining `If-Match`. Until login (Web 1.2.0) every REST
     caller is author `rest`; with login, keys are scoped to the signed-in user.
+    **Reads** (#1466): `GET /api/v1/networks/{id}` sends `ETag: "<version>"`, and `If-None-Match` answers 304
+    from the op log without opening the network. A read-only action also has a cacheable GET form,
+    `GET /api/v1/networks/{id}/actions/{action}?args=<JSON>[&version=N]`:
+    - its arguments are RFC 8785 canonical JSON (anything else answers 308 to the canonical URL; numbers
+      beyond ±2^53 are 400 `non_canonical_args`);
+    - URLs over 8 KiB are 414 `uri_too_long` (use POST);
+    - the `ETag` hashes the network, its version, the engine version, the action and the arguments, and
+      `If-None-Match` answers 304;
+    - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
+      and `memo-bytes` (16 MiB), and none over 1 MiB;
+    - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
+      per client, and a 304 or a memo hit is free;
+    - arguments end up in access logs, so send private evidence with POST.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
     instance sets it until Web 1.2.0 brings login.
 
