@@ -280,7 +280,8 @@ which on research and which on a guess:
 - `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
   and `check_network` count the rows per source for each node.
 - `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
-  back. The `.net` file itself is unchanged.
+  back. The `.net` file itself is unchanged. The side file also remembers which tables you have not set
+  yet, so a saved network that still has default tables does not come back as "every table is set".
 
 Try: "Build a network for click-through rate by device. Here are the counts by device and click:
 mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me

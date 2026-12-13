@@ -223,6 +223,46 @@ final class CptLayout {
 		return changed;
 	}
 
+	/**
+	 * True if this is a probability table (not a utility one) in which every row is the uniform
+	 * distribution, within {@link #SUM_TOLERANCE}. That is what {@code add_node} and a resize leave
+	 * behind, so a file saved with such a table looks the same as one nobody has filled in (#1522).
+	 */
+	boolean isAllUniform() {
+		if (isUtility() || getStateCount() < 2) {
+			return false;
+		}
+		double uniform = 1.0 / getStateCount();
+		for (int r = 0; r < rows; r++) {
+			for (int s = 0; s < getStateCount(); s++) {
+				if (Math.abs(get(r, s) - uniform) > SUM_TOLERANCE) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * True if every row still holds what {@link #setUniform} writes: the uniform distribution, or 0 in
+	 * a utility table. Used to check that a "default table" mark read from a file still fits (#1522):
+	 * the file may have been edited since, and a table somebody changed is not a default any more.
+	 */
+	boolean looksLikeDefault() {
+		if (getStateCount() < 1) {
+			return false;
+		}
+		double expected = isUtility() ? 0 : 1.0 / getStateCount();
+		for (int r = 0; r < rows; r++) {
+			for (int s = 0; s < getStateCount(); s++) {
+				if (Math.abs(get(r, s) - expected) > SUM_TOLERANCE) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	/** Sets every row to the uniform distribution; a utility table to 0 everywhere. */
 	void setUniform() {
 		for (int r = 0; r < rows; r++) {
