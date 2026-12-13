@@ -96,6 +96,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1271">
 				The window, Dock, About dialog and launcher icons show the new UnBBayes brand mark, the same as the website's, rendered from one SVG at every size. (1271)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="561">
+				SBN plug-in: Monte Carlo results can be reproduced; setSeed on the SBN algorithms seeds the sampling of the second-order CPTs. Counted in SBN 0.2.0 (1403). (561)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1035">
 				Saving a .net, .dne or .xml file could leave a half-written file if it failed in the middle; the file is now written aside and replaced all at once, so the old one stays intact. (1035)
 			</action>

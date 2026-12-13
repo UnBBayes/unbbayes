@@ -96,6 +96,20 @@ The general procedure would be to:
 
 2. Build the project with [Apache Maven](https://maven.apache.org/) (UnBBayes and its plug-ins are Maven projects). For the core, `mvn -DskipTests package assembly:single` writes `target/unbbayes-<version>-dist.zip`, with the same layout as the released zip (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)). `mvn -DskipTests install` also puts the core in your local Maven repository, which the plug-ins need to build.
 
+    **Maven coordinates (from 4.49.0).** The groupId is `org.unbbayes` (it was `br.unb.cic` up to 4.48.85); the
+    artifact ids are unchanged. For the core, after `mvn -DskipTests install`:
+
+    ```xml
+    <dependency>
+      <groupId>org.unbbayes</groupId>
+      <artifactId>unbbayes</artifactId>
+      <version>4.49.0-SNAPSHOT</version>
+    </dependency>
+    ```
+
+    A project that still names `br.unb.cic` only needs that one line changed. Plug-ins keep their artifact ids
+    (for example `org.unbbayes:unbbayes.prs.mebn`). Publication to Maven Central is planned for the 4.49.0 release.
+
 3. Include all generated JAR files, and the libraries in the zip's `lib/` folder, into your project's classpath. For the core alone, from the unzipped folder (on Windows, use `;` instead of `:`):
 
     ```sh

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven settings for CI only (#1508): download from Google's mirror of Maven Central instead of from Central
+  itself. Central answers HTTP 429 to the shared GitHub runners, and four parallel `modules` shards plus the
+  other jobs retry into that (the retry shim in tools/ci/mvn waited 6 minutes and still got 429s).
+  The maven-setup action passes this file through MAVEN_ARGS (`-s`); a local build never uses it.
+
+  Checksums stay checked: checksumPolicy=fail makes a bad download an error, not a warning. The mirror is
+  only a faster path to the same artifacts, so it is not a new trust root for what the project publishes
+  (releases go to Central itself, docs/design/maven-central.md). The shared cache and the retry shim stay.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <mirrors>
+    <mirror>
+      <id>central-gcs</id>
+      <name>Google mirror of Maven Central (CI)</name>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+  </mirrors>
+  <profiles>
+    <profile>
+      <id>ci-checksums</id>
+      <repositories>
+        <repository>
+          <id>central</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases><checksumPolicy>fail</checksumPolicy></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases><checksumPolicy>fail</checksumPolicy></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>ci-checksums</activeProfile>
+  </activeProfiles>
+</settings>

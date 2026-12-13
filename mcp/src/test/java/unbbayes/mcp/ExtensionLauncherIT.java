@@ -84,7 +84,8 @@ public class ExtensionLauncherIT {
 		File java = fakeJava("21.0.5");
 		Run run = run(Map.of("UNBBAYES_JAVA", java.getPath()), "--root", "/tmp/nets");
 		assertEquals(run.err, 0, run.exit);
-		assertEquals("ARGS -Djava.awt.headless=true -Dapple.awt.UIElement=true -jar "
+		// user.home follows $HOME, so the default networks folder is under the home the host gave us
+		assertEquals("ARGS -Djava.awt.headless=true -Dapple.awt.UIElement=true -Duser.home=" + System.getenv("HOME") + " -jar "
 				+ new File(dir, "unbbayes-mcp.jar").getCanonicalFile().getPath() + " --root /tmp/nets",
 				run.out.trim().replace(dir.getPath(), dir.getCanonicalPath()));
 		assertEquals("", run.err);
