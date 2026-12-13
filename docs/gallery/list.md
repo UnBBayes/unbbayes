@@ -133,13 +133,13 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 ## Totals
 
-- **Shipped:** none. Every entry is `ship: false` (open question 1, settled).
+- **Shipped:** none. Every entry is `ship: false` until a written yes arrives (open question 1).
 - **Link → import (locally; shipped only if a licence clearly allows it):** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
 - **Link only:** 10. That's the textbook examples (both Darwiche, both Korb & Nicholson, and Survey), the bnRep models (the two engineering-risk ones and Estuary), Pathfinder (blocked by the core bug #1684) and Barley (desktop only).
 
 ## Open questions
 
-1. **bnlearn files: settled by Rommel on 2026-12-13.** We ship only when the licence clearly allows it. The licence of the files is not stated, so every model stays link only (`ship: false`), and nobody contacts the maintainer unless Rommel says so. The importer still converts the files, into a local folder that is not committed.
+1. **bnlearn files: with Rommel.** We ship only what a licence clearly allows (Rommel, 2026-12-13). The licence of the files is not stated, so every model stays link only (`ship: false`) until a written yes from the bnlearn maintainer arrives; asking is Rommel's call. The importer still converts the files, into a local folder that is not committed.
 2. **Pathfinder.** The core's NET reader rejects scientific notation (`0.000e+00`). This is filed as #1684, in core-robust-edges. Once it's fixed, Pathfinder moves to "link → import".
 3. **Darwiche entry 6.** Rommel doesn't have the book (2026-12-13), so we don't guess chapters. Entry 5 now uses the example from the publisher's free excerpt, which we checked. Entry 6 is cited without a chapter; if nobody confirms it from a readable source before publication, it is dropped.
 
