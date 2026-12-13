@@ -648,7 +648,7 @@ public class NetworkService {
 		// networks are filtered out; an edited network is unlisted from its first edit on
 		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
 		for (OpLog.Entry e : oplog.list(scan)) {
-			if (listMode == ListMode.GALLERY && !(e.version() == 1 && isUneditedExampleCopy(e.networkId()))) {
+			if (listMode == ListMode.GALLERY && !(e.version() == 1 && startedAsExampleCopy(e.networkId()))) {
 				continue;
 			}
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
@@ -904,14 +904,35 @@ public class NetworkService {
 
 	/** True for an imported copy of an example (import arg {@code example}) still at version 1. */
 	private boolean isUneditedExampleCopy(String networkId) {
-		if (oplog.latestVersion(networkId) != 1) {
-			return false;
+		return oplog.latestVersion(networkId) == 1 && startedAsExampleCopy(networkId);
+	}
+
+	/** Most network ids whose "started as an example copy" answer is remembered; the map is cleared past it. */
+	private static final int EXAMPLE_FLAG_CACHE_MAX = 20_000;
+
+	/** Network id to whether its first op imported an example (#1343). That op never changes, so the answer never does. */
+	private final ConcurrentHashMap<String, Boolean> exampleFlags = new ConcurrentHashMap<>();
+
+	/**
+	 * True if the network's first op is an import of an example. Read from the log once per network
+	 * and remembered, so the gallery list costs no query for a network it has seen (#1343); the
+	 * caller checks the version, which does change.
+	 */
+	private boolean startedAsExampleCopy(String networkId) {
+		Boolean known = exampleFlags.get(networkId);
+		if (known != null) {
+			return known;
 		}
 		List<OpRecord> first = oplog.read(networkId, 0);
-		if (first.isEmpty() || !IMPORT.equals(first.get(0).action()) || first.get(0).args() == null) {
-			return false;
+		boolean example = !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
+				&& !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
+		if (!first.isEmpty()) {
+			if (exampleFlags.size() >= EXAMPLE_FLAG_CACHE_MAX) {
+				exampleFlags.clear();
+			}
+			exampleFlags.put(networkId, example);
 		}
-		return !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
+		return example;
 	}
 
 	private static String sha256(String text) {
