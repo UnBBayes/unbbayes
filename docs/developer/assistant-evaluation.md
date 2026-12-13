@@ -81,10 +81,11 @@ without a model.
 
 ## Results
 
-### Alpha 2: all 41 tasks on the release commit (2026-12-12)
+### Alpha 2: all 41 tasks on main before the release (2026-12-12)
 
-The alpha 2 evaluation (#1053), on main at **`228a590ac`** (2026-12-12): every alpha 2 change is in,
-the last being #1368 (PR #1428). Three runs per model (`-Dunbbayes.eval.runs=3`), locally on an
+The alpha 2 evaluation (#1053), on main at **`228a590ac`** (2026-12-12): every alpha 2 change but one is in,
+the last being #1368 (PR #1428). The one after it, #1570 (PR #1599), changed only the texts on the panel's
+change cards, which the model never sees, so these numbers stand for the release. Three runs per model (`-Dunbbayes.eval.runs=3`), locally on an
 Apple-silicon Mac (Ollama), from 12:11 to 12:59 UTC. Other sessions may have shared the Ollama server, so the times are a rough guide.
 
 | Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
