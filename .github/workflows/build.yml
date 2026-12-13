@@ -18,6 +18,9 @@ on:
     branches:
       - main
       - 'release/**'
+      # A working branch whose name ends in -commit (release/4.49.0-commit) is built by its pull request
+      # into the release branch; building it on push as well ran every such commit twice (#1565).
+      - '!release/**-commit'
     tags:
       - 'v*'
       - 'mcp-v*'
@@ -56,12 +59,21 @@ jobs:
       modules: ${{ steps.pick.outputs.modules }}
       launchers: ${{ steps.pick.outputs.launchers }}
       learning_macos: ${{ steps.pick.outputs.learning_macos }}
+      # the modules the change affects (JSON array), and the shards that hold them (#1562). `shards` is never
+      # empty: without a selection it is every shard, read from tools/ci/modules-shard.py
+      module_list: ${{ steps.pick.outputs.module_list }}
+      shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           # a pull request's checkout is GitHub's merge commit: HEAD^1 is the base, so the diff is the PR
           fetch-depth: 2
+
+      # first, so that the matrix of `modules-shard` always has shards: every shard, if nothing narrows them
+      - name: List every module shard
+        id: every
+        run: echo "shards=$(python3 tools/ci/modules-shard.py --shards-json)" >> "$GITHUB_OUTPUT"
 
       - name: Pick the jobs this change needs
         id: pick
@@ -77,6 +89,19 @@ jobs:
             python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" "${base[@]}" --github-output "$GITHUB_OUTPUT"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The shards that hold an affected module (#1562). Fail safe: if the selection printed no list, or this
+      # step fails, `shards` stays empty and the matrix takes every shard (the step above); a shard given
+      # no list tests all of its modules.
+      - name: Pick the module shards this change needs
+        id: shards
+        if: always()
+        env:
+          MODULE_LIST: ${{ steps.pick.outputs.module_list }}
+        run: |
+          shards=$(python3 tools/ci/modules-shard.py --needed "$MODULE_LIST") || shards=
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
@@ -244,7 +269,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [protege, protege-query, optimizer, markov-sbn, rest]
+        # only the shards that hold an affected module (select); every shard when select narrowed nothing
+        shard: ${{ fromJSON(needs.select.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -297,8 +323,11 @@ jobs:
 
       - name: Pick the shard's modules
         id: pick
+        env:
+          MODULE_LIST: ${{ needs.select.outputs.module_list }}
         run: |
-          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          # only the shard's affected modules (select's module_list); all of them when the list is empty
+          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
@@ -390,12 +419,14 @@ jobs:
       - name: Fail if a shard failed or did not report
         env:
           RESULT: ${{ needs.modules-shard.result }}
+          SHARDS: ${{ needs.select.outputs.shards }}
         run: |
           if [ "$RESULT" != success ]; then
             echo "::error::the modules shards finished as $RESULT"
             exit 1
           fi
-          python3 tools/ci/surefire-counts.py verify counts
+          # only the shards select started (all of them when it narrowed nothing)
+          python3 tools/ci/surefire-counts.py verify counts "$(python3 -c "import json,os;print(','.join(json.loads(os.environ['SHARDS'] or '[]')))")"
 
 
   # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed

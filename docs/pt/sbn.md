@@ -57,26 +57,19 @@ contagens.
 ## 1. Abra a rede
 
 1. Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `intruder.net`.
-2. Com o plug-in de aprendizagem instalado, o UnBBayes pergunta primeiro qual módulo abre o arquivo
-   ([#565](https://github.com/UnBBayes/unbbayes/issues/565)). Mantenha **Probabilistic Network** e clique em
-   **OK**.
-
-![A pergunta sobre o conflito entre módulos, com Probabilistic Network escolhido](../assets/tutorials/sbn-pt/light/01-module.png#only-light)
-![A pergunta sobre o conflito entre módulos, com Probabilistic Network escolhido](../assets/tutorials/sbn-pt/dark/01-module.png#only-dark)
-
-3. Depois pergunta qual leitor usar. Escolha **NET (Dirichlet dist.)**, o leitor que mantém as contagens, e
+2. O UnBBayes pergunta qual leitor usar. Escolha **NET (Dirichlet dist.)**, o leitor que mantém as contagens, e
    clique em **OK**. (**NET** leria as contagens como probabilidades comuns.)
 
-![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/light/02-reader.png#only-light)
-![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/dark/02-reader.png#only-dark)
+![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/light/01-reader.png#only-light)
+![A pergunta Conflito de extensão de E/S, com NET (Dirichlet dist.) escolhido](../assets/tutorials/sbn-pt/dark/01-reader.png#only-dark)
 
 ## 2. Leia as opiniões
 
 Clique em um nó e depois na aba **Opinion Table** acima do desenho. A aba abre baixa demais para mostrar a
 tabela: arraste para baixo a barra que fica abaixo dela ([#563](https://github.com/UnBBayes/unbbayes/issues/563)).
 
-![Alarm selecionado, a aba Opinion Table: off, on e uncertainty para cada estado de Intruder](../assets/tutorials/sbn-pt/light/03-opinion.png#only-light)
-![Alarm selecionado, a aba Opinion Table: off, on e uncertainty para cada estado de Intruder](../assets/tutorials/sbn-pt/dark/03-opinion.png#only-dark)
+![Alarm selecionado, a aba Opinion Table: off, on e uncertainty para cada estado de Intruder](../assets/tutorials/sbn-pt/light/02-opinion.png#only-light)
+![Alarm selecionado, a aba Opinion Table: off, on e uncertainty para cada estado de Intruder](../assets/tutorials/sbn-pt/dark/02-opinion.png#only-dark)
 
 Uma opinião divide cada contagem pelo total mais 2 (o número de estados), e a incerteza (`uncertainty`) é o
 que sobra. Para Intruder, 7 e 3 noites dão 7/12 e 3/12:
@@ -104,13 +97,13 @@ A aba **Tabela** (*Table*) tem as probabilidades comuns, as contagens divididas 
    **Algoritmo de Inferência**, escolha **Monte-Carlo SBN** e clique em **Confirmar**. Esse algoritmo sorteia
    muitas tabelas de probabilidade a partir das contagens e roda a rede com cada uma.
 
-![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/light/04-algorithm.png#only-light)
-![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/dark/04-algorithm.png#only-dark)
+![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/light/03-algorithm.png#only-light)
+![A janela Opções Globais com Monte-Carlo SBN escolhido entre os algoritmos disponíveis](../assets/tutorials/sbn-pt/dark/03-algorithm.png#only-dark)
 
 2. Clique em **Compilar** (*Compile*). Cada nó passa a ter um terceiro estado, **uncertainty**.
 
-![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/light/05-compiled.png#only-light)
-![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/dark/05-compiled.png#only-dark)
+![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/light/04-compiled.png#only-light)
+![A rede compilada: Intruder 70 % absent, 30 % present, 0 % uncertainty; Alarm 70 % off; Dog 50 % quiet](../assets/tutorials/sbn-pt/dark/04-compiled.png#only-dark)
 
 Logo após compilar, os nós mostram as probabilidades comuns e 0 % de incerteza
 ([#562](https://github.com/UnBBayes/unbbayes/issues/562)); as opiniões aparecem quando você propaga.
@@ -120,11 +113,13 @@ Logo após compilar, os nós mostram as probabilidades comuns e 0 % de incerteza
 Na árvore de evidências, em **Alarm**, dê um duplo clique em **on** e clique em **Propagar as evidências**
 (*Propagate evidence*).
 
-![Após Alarm = on e propagar: Intruder tem uma incerteza grande](../assets/tutorials/sbn-pt/light/06-alarm.png#only-light)
-![Após Alarm = on e propagar: Intruder tem uma incerteza grande](../assets/tutorials/sbn-pt/dark/06-alarm.png#only-dark)
+![Após Alarm = on e propagar: Intruder tem uma incerteza grande](../assets/tutorials/sbn-pt/light/05-alarm.png#only-light)
+![Após Alarm = on e propagar: Intruder tem uma incerteza grande](../assets/tutorials/sbn-pt/dark/05-alarm.png#only-dark)
 
-O algoritmo sorteia ao acaso e não aceita uma semente, então a cada propagação os números mudam alguns pontos
-([#561](https://github.com/UnBBayes/unbbayes/issues/561)); a sua tela não vai bater exatamente com a figura. A
+O algoritmo sorteia ao acaso, e a janela ainda não tem onde escolher a semente
+([#296](https://github.com/UnBBayes/unbbayes/issues/296)), então a cada propagação os números mudam alguns
+pontos; a sua tela não vai bater exatamente com a figura. Por código dá para fixar a semente e ter sempre os
+mesmos números ([página da API, em inglês](../tutorials/sbn-api.md#repeatable-results)). A
 última coluna é a média de muitas execuções:
 
 | Nó | Estado | Após compilar | Dado Alarm = on (média) |
@@ -148,14 +143,13 @@ Para voltar e mudar a rede, clique em **Retornar ao modo de edição** (*Return 
 
 ## Problemas conhecidos
 
-- [#561](https://github.com/UnBBayes/unbbayes/issues/561): os resultados de Monte-Carlo SBN mudam a cada
-  execução; não há semente e não dá para escolher o número de amostras.
+- [#296](https://github.com/UnBBayes/unbbayes/issues/296): a janela não deixa escolher a semente nem o número
+  de amostras de Monte-Carlo SBN, então os resultados mudam a cada execução. A API deixa (`setSeed`,
+  `setMaxIterations`, desde o SBN 0.2.0, [#561](https://github.com/UnBBayes/unbbayes/issues/561)).
 - [#562](https://github.com/UnBBayes/unbbayes/issues/562): logo após compilar, todos os nós mostram 0 % de
   incerteza até que se propague uma evidência.
 - [#563](https://github.com/UnBBayes/unbbayes/issues/563): a aba **Opinion Table** abre baixa demais para
   mostrar a tabela; arraste a barra abaixo dela.
-- [#565](https://github.com/UnBBayes/unbbayes/issues/565): com o plug-in de aprendizagem, todo
-  **Arquivo > Abrir...** de um arquivo `.net` pergunta qual módulo usar.
 - Os nomes do plug-in (**Opinion Table**, **Monte-Carlo SBN**, **Update original table**) aparecem em inglês em
   qualquer idioma, e a janela Opções Globais não tem parâmetros para o algoritmo
   ([#296](https://github.com/UnBBayes/unbbayes/issues/296)).
