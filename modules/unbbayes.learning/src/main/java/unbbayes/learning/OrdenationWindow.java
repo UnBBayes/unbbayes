@@ -38,7 +38,10 @@ public class OrdenationWindow extends JDialog {
 	private String[] scoringAlgorithms = {AlgorithmController.SCORING_ALGORITHMS.K2.name(),AlgorithmController.SCORING_ALGORITHMS.B.name(), AlgorithmController.SCORING_ALGORITHMS.HillClimbing.name(),
 			AlgorithmController.SCORING_ALGORITHMS.Tabu.name(), AlgorithmController.SCORING_ALGORITHMS.GES.name(),
 			AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name(), AlgorithmController.SCORING_ALGORITHMS.MMHC.name()};
-	private String[] icAlgorithms = {AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA,AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB,
+	// CBL-A and CBL-B are not offered here (#391; Rommel 2026-12-09): they are the weakest learners in the
+	// benchmark (learning-benchmark finding 5), and CBL-B could return a directed cycle. They remain in the API
+	// (AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA, _CBLB). Package-private so a test can read it without a display.
+	static final String[] IC_ALGORITHMS = {
 			AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE, AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE_DAG};     
     private JPanel northPanel;			
     private JPanel southPanel;
@@ -91,7 +94,7 @@ public class OrdenationWindow extends JDialog {
 	}
 	
 	public int getIcSize(){
-		return icAlgorithms.length;		
+		return IC_ALGORITHMS.length;		
 	}
 	
 	/**
@@ -112,7 +115,7 @@ public class OrdenationWindow extends JDialog {
 	}
 	
 	public String getIcAlgorithms(int index){
-		return icAlgorithms[index];				
+		return IC_ALGORITHMS[index];				
 	}
 	
 	public String getPonctuatioAlgorithms(int index){

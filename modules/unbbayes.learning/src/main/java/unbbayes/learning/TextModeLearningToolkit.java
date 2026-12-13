@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.controller.MainController;
+import unbbayes.learning.constraint.Pdag;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
@@ -191,6 +192,63 @@ public class TextModeLearningToolkit extends LearningToolkit {
 		
 	}
 
+
+	/** The two names in order, as one key for an unordered pair of nodes. */
+	private static String pairKey(Node a, Node b) {
+		return a.getName().compareTo(b.getName()) <= 0 ? a.getName() + "\u0000" + b.getName()
+				: b.getName() + "\u0000" + a.getName();
+	}
+
+	/**
+	 * Directions for the learned arcs that keep the network acyclic (#391).
+	 * <p>
+	 * IC learners return an edge they cannot orient as mutual parents: CBL-B always, PC-stable for its
+	 * CPDAG. {@link #instantiateProbabilisticNetwork(List)} keeps such a pair as an undirected edge
+	 * but must leave only one of the two as a parent, and used to keep whichever it visited first.
+	 * Together with the arcs the learner did orient, those parents could close a directed cycle
+	 * (CBL-B on contact-lenses: age -&gt; contact -&gt; astigmatism -&gt; age), and the network then failed
+	 * to compile. Here the graph is extended to a DAG with
+	 * {@link Pdag#toDag()} (Dor and Tarsi), which keeps every one-way arc and orients the mutual pairs
+	 * without a cycle; if the graph has no consistent extension it still returns a DAG, and the steps
+	 * it took are logged.
+	 *
+	 * @param nodes the learned variables, with their parents
+	 * @return the DAG to follow, or null when no pair of nodes are mutual parents (nothing to choose)
+	 */
+	static Pdag acyclicOrientation(List<? extends Node> nodes) {
+		List<String> names = new ArrayList<String>();
+		for (Node node : nodes) {
+			if (node != null) {
+				names.add(node.getName());
+			}
+		}
+		Pdag graph = new Pdag(names);
+		boolean mutual = false;
+		for (Node child : nodes) {
+			if (child == null) {
+				continue;
+			}
+			for (Node parent : child.getParents()) {
+				if (graph.indexOf(parent.getName()) < 0 || parent.getName().equals(child.getName())) {
+					continue;
+				}
+				if (parent.getParents().contains(child)) {
+					graph.addUndirected(parent.getName(), child.getName());
+					mutual = true;
+				} else {
+					graph.addDirected(parent.getName(), child.getName());
+				}
+			}
+		}
+		if (!mutual) {
+			return null;
+		}
+		Pdag.DagExtension extension = graph.toDag();
+		for (String warning : extension.getWarnings()) {
+			Debug.println(TextModeLearningToolkit.class, "Orienting the learned edges: " + warning);
+		}
+		return extension.getDag();
+	}
 
 	/**
 	 * Learns the Bayes net structure and parameters from the arguments of this toolkit (see arguments in constructor).
@@ -483,7 +541,10 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 	public ProbabilisticNetwork instantiateProbabilisticNetwork(
 			List<LearningNode> nodeList) {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("NewNetwork");
-		boolean direction = true;
+		// Mutual parents are an edge the learner left undirected. It stays an undirected edge, but only one
+		// end keeps the other as a parent: the one this acyclic orientation picks (#391).
+		Pdag orientation = acyclicOrientation(nodeList);
+		java.util.Set<String> undirected = new java.util.HashSet<String>();
 		int length  = nodeList.size(); 
 		for (int i = 0; i < length; i++) {
 			Node child = nodeList.get(i);
@@ -497,17 +558,20 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 			
 			for (int j = 0; j < child.getParents().size(); j++) {
 				Node parent = (Node)child.getParents().get(j);
+				if (parent.getParents().contains(child)) {
+					// mutual parents: remember the pair as undirected, then drop the parent on the side
+					// the orientation does not keep
+					undirected.add(pairKey(parent, child));
+					if (orientation != null && orientation.isDirected(child.getName(), parent.getName())) {
+						child.getParents().remove(j);
+						j--;
+						continue;	// child -> parent: the arc is added when the parent is visited
+					}
+					parent.getParents().remove(child);
+				}
 				parent.getChildren().add(child);
-				for(int k = 0 ; k < parent.getParents().size() && direction; k++){
-					Node tempNode = (Node)parent.getParents().get(k);
-					if(tempNode == child){
-						parent.getParents().remove(k);
-						direction = false;
-					}                      		
-				}                 
 				Edge edge = new Edge(parent, child);
-				edge.setDirection(direction);                	
-				direction = true;
+				edge.setDirection(!undirected.contains(pairKey(parent, child)));
 				net.getEdges().add(edge);
 			}
 			
