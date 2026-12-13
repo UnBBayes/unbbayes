@@ -497,4 +497,63 @@ public class ChatClientTest {
 			assertEquals(0, e.getStatus());
 		}
 	}
+
+	/** Ollama's refusal of a model's malformed tool call, as seen in the alpha 2 evaluation (#1458). */
+	private static final String MALFORMED = "{\"error\": {\"message\": \"XML syntax error on line 12: "
+			+ "element <function> closed by </parameter>\"}}";
+
+	/** One refusal of a malformed tool call, then success: the request is sent again once (#1458). */
+	@Test
+	public void malformedToolCallIsRetriedOnce() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(500, MALFORMED).text("Done.");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		assertEquals("Done.", client.complete(hello(), new JSONArray()).getText());
+		assertEquals(2, transport.requests.size());
+		assertEquals("the same request", transport.requests.get(0).body, transport.requests.get(1).body);
+		assertEquals(1, client.getMalformedRetries());
+	}
+
+	/** Two refusals in a row: no second retry, the turn ends with the error as before (#1458). */
+	@Test
+	public void secondMalformedRefusalEndsTheTurn() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(500, MALFORMED).reply(500, MALFORMED).text("never");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		try {
+			client.complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+			assertTrue(e.getMessage(), e.getMessage().contains("XML syntax error"));
+		}
+		assertEquals(2, transport.requests.size());
+		assertEquals(1, client.getMalformedRetries());
+	}
+
+	/**
+	 * Any other failure is not retried (#1458): an unrelated 500 from Ollama, and the same
+	 * malformed-call text from another provider.
+	 */
+	@Test
+	public void otherFailuresAreNotRetried() throws Exception {
+		FakeTransport ollama = new FakeTransport()
+				.reply(500, "{\"error\": {\"message\": \"model requires more system memory\"}}").text("never");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), ollama);
+		try {
+			client.complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+		}
+		assertEquals(1, ollama.requests.size());
+		assertEquals(0, client.getMalformedRetries());
+
+		FakeTransport gemini = new FakeTransport().reply(500, MALFORMED).text("never");
+		try {
+			new ChatClient(AssistantSettings.of(Provider.GEMINI, "k"), gemini).complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+		}
+		assertEquals(1, gemini.requests.size());
+	}
 }

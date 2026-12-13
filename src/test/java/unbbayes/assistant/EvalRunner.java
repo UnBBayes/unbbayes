@@ -77,6 +77,8 @@ public final class EvalRunner {
 		final List<String> tools;
 		/** The model's answer, kept so a failure can be checked by hand; may be empty. */
 		final String answer;
+		/** Requests sent again after Ollama refused a malformed tool call (#1458). */
+		int retries;
 
 		Result(String id, String kind, String failure, long millis, List<String> tools) {
 			this(id, kind, failure, millis, tools, "");
@@ -138,13 +140,15 @@ public final class EvalRunner {
 		long start = System.currentTimeMillis();
 		String failure;
 		String answer = "";
+		ChatClient client = null;
 		try {
 			String network = task.getString("network");
 			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
 			setUp(session, task.optJSONArray("setup"));
 			Map<String, List<Float>> tablesBefore = tables(net);
-			Assistant assistant = new Assistant(new ChatClient(settings, transport),
+			client = new ChatClient(settings, transport);
+			Assistant assistant = new Assistant(client,
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			// #1274: as in the desktop editor, the model can open a new, empty network window. Only
 			// for scope tasks, so the other kinds' results stay comparable with earlier runs.
@@ -249,7 +253,9 @@ public final class EvalRunner {
 		} catch (Exception e) {
 			failure = "error: " + e.getMessage();
 		}
-		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		Result result = new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		result.retries = client == null ? 0 : client.getMalformedRetries();
+		return result;
 	}
 
 	/**
@@ -533,10 +539,18 @@ public final class EvalRunner {
 		out.append("| **all** | **").append(passed).append(" / ").append(results.size()).append("** |\n\n");
 		out.append(String.format(Locale.ROOT, "Median time per task: %.0f s; total %.0f s.%n%n",
 				median(results) / 1000.0, total / 1000.0));
+		int retries = 0;
+		for (Result r : results) {
+			retries += r.retries;
+		}
+		// #1458: how often Ollama refused a malformed tool call and the request was sent again
+		out.append("Requests sent again after a malformed tool call (#1458): ").append(retries).append(".\n\n");
 		out.append("| Task | Result | Time | Tools called |\n|---|---|---|---|\n");
 		for (Result r : results) {
 			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : "fail: " + escape(r.failure))
-					.append(" | ").append(r.millis / 1000).append(" s | ").append(escape(String.join(", ", r.tools)))
+					.append(" | ").append(r.millis / 1000).append(" s | ")
+					.append(r.retries > 0 ? "(retried " + r.retries + " malformed tool call) " : "")
+					.append(escape(String.join(", ", r.tools)))
 					.append(" |\n");
 		}
 		boolean anyFailed = false;
