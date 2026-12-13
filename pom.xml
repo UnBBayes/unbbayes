@@ -774,19 +774,12 @@
 					</plugin>
 
 					<!--
-						The tutorial test helpers jar (-tests.jar) is for the modules built in this repository, not for
-						Central, so a release build does not attach it (#1476).
+						The tutorial test helpers jar (unbbayes-<version>-tests.jar, only unbbayes/docs/TutorialPage) is
+						attached in a release build too (#1642): the `tutorial-test-helpers` execution of the build
+						section runs as it does everywhere, so the jar is signed and goes in the bundle. Every module
+						with a tutorial-page test needs it, and a module pinned to a released core can only get it from
+						Central. (It was left out of the 4.49.0 bundle, #1476.)
 					-->
-					<plugin>
-						<groupId>org.apache.maven.plugins</groupId>
-						<artifactId>maven-jar-plugin</artifactId>
-						<executions>
-							<execution>
-								<id>tutorial-test-helpers</id>
-								<phase>none</phase>
-							</execution>
-						</executions>
-					</plugin>
 
 					<!-- Central requires a sources jar... -->
 					<plugin>
