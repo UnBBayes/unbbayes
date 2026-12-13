@@ -48,7 +48,8 @@ public class ApiV1 {
 	@Bean
 	GroupedOpenApi apiV1Group() {
 		return GroupedOpenApi.builder().group(GROUP).pathsToMatch(PREFIX + "/**")
-				.addOpenApiCustomizer(stableServers()).addOpenApiCustomizer(describe()).build();
+				.addOpenApiCustomizer(stableServers()).addOpenApiCustomizer(describe())
+				.addOpenApiCustomizer(errorCodes()).build();
 	}
 
 	/**
@@ -59,6 +60,24 @@ public class ApiV1 {
 		return openApi -> openApi.setInfo(new Info().title("UnBBayes REST API").version("1")
 				.description("The public, versioned contract of the UnBBayes web service (ADR #1315). "
 						+ "Breaking changes go to /api/v2; see docs/design/rest-v1.md."));
+	}
+
+	/**
+	 * Publishes the error code registry, {@link ErrorCodes#CODES}, as the enum of {@code ApiError.code}
+	 * (ADR #1315 section 3, #1464): a removed code is then a breaking change oasdiff catches.
+	 */
+	@SuppressWarnings("unchecked")
+	static OpenApiCustomizer errorCodes() {
+		return openApi -> {
+			if (openApi.getComponents() == null || openApi.getComponents().getSchemas() == null) {
+				return;
+			}
+			io.swagger.v3.oas.models.media.Schema<?> error = openApi.getComponents().getSchemas().get("ApiError");
+			if (error != null && error.getProperties() != null && error.getProperties().get("code") != null) {
+				((io.swagger.v3.oas.models.media.Schema<String>) error.getProperties().get("code"))
+						.setEnum(new java.util.ArrayList<>(ErrorCodes.CODES));
+			}
+		};
 	}
 
 	/** A relative server, not the host and port this server happens to run on, so the document is stable. */

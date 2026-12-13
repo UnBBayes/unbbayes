@@ -4,9 +4,69 @@
       "ApiError": {
         "description": "An error: a stable code, a message and, where there is one, a hint",
         "properties": {
+          "action": {
+            "description": "The action that failed, when an action failed (#1464)",
+            "example": "set_evidence",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
+            "description": "The contract: clients branch on it, never on message (ADR #1315 section 3)",
+            "enum": [
+              "arc_exists",
+              "batch_too_long",
+              "busy",
+              "closed",
+              "compile_failed",
+              "deleted_network",
+              "deletes_disabled",
+              "duplicate_name",
+              "example_copy",
+              "impossible_evidence",
+              "internal",
+              "invalid_arguments",
+              "invalid_evidence",
+              "invalid_op",
+              "invalid_table",
+              "io_error",
+              "load_failed",
+              "network_limit",
+              "no_network",
+              "non_canonical_args",
+              "not_allowed",
+              "not_committed",
+              "not_deleted",
+              "not_owner",
+              "nothing_to_undo",
+              "op_limit",
+              "path_not_allowed",
+              "rate_limited",
+              "stale_version",
+              "storage_limit",
+              "timeout",
+              "too_large",
+              "unknown_action",
+              "unknown_arc",
+              "unknown_network",
+              "unknown_node",
+              "unknown_state",
+              "unsupported_format",
+              "unsupported_node",
+              "uri_too_long",
+              "would_create_cycle"
+            ],
             "example": "unknown_node",
             "type": "string"
+          },
+          "details": {
+            "additionalProperties": {},
+            "description": "Specific to each code, e.g. {\"retryAfterSeconds\": 41} for rate_limited (#1464)",
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "hint": {
             "example": "describe_network lists the nodes.",
