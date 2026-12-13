@@ -1,5 +1,5 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# Runs only when web/, the core it is built against, or this file changes.
+# On a PR it runs unless the change cannot affect it (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -8,27 +8,32 @@ name: Web
 # workflow_dispatch lets a reviewer start it by hand on any branch.
 on:
   workflow_dispatch:
+  # Pushes to main and release/* use the same list as a PR (a merge that changes only docs needs no run;
+  # "release/**-commit" branches are PR branches, so they are left out); tags are never filtered (#1566).
   push:
-    branches: [main]
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
+  # Tests pin this list: tools/ci/test_workflow_paths.py.
   pull_request:
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
 
 # Read-only token: this workflow never writes to the repository.
 permissions:

@@ -1,19 +1,60 @@
 # The Python package under python/ (issue #1354): lint, tests on Linux, macOS and Windows for the
 # supported Pythons, and an sdist build. Nothing is uploaded to PyPI from here: Rommel owns the
 # PyPI project, and publishing comes with python-0.2.0 (#1322).
+#
+# This is the full matrix (11 jobs). It runs when the package can change, on python-v* tags, weekly
+# and by hand (#1583). A change that only feeds the package data (examples/, testdata/, the Java parity
+# runner, build files) runs python-quick.yml instead: the same tests on one Python, one job. The filter is
+# "everything except what is known to need only one Python", so a file nobody classified still runs the
+# full matrix. Tests pin both lists: tools/ci/test_workflow_paths.py.
 name: Python
 
 on:
+  # Pushes to main and release/* use the same list as a PR ("release/**-commit" branches are PR branches,
+  # so they are left out; #1566).
   push:
-    branches: [main]
-  # The package, the shared parity corpus its tests read (#1321), and this workflow. Like
-  # mcp-tests.yml, PRs from this repository are checked here, because the push trigger only
-  # covers main.
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['python-v*']
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!pom.xml'
+      - '!.github/**'
+      - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+  # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
+  # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
   pull_request:
     paths:
-      - 'python/**'
-      - 'testdata/parity/**'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!pom.xml'
+      - '!.github/**'
       - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+  # Weekly, so the Pythons and OSes the quick job skips are still exercised when nothing in python/ changes.
+  schedule:
+    - cron: '23 5 * * 1'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -32,7 +73,7 @@ defaults:
     shell: bash
 
 env:
-  # The uv release the lock file was written with; bump both together.
+  # The uv release the lock file was written with; bump both together (and python-quick.yml's).
   UV_VERSION: '0.13.12'
   # Fail instead of silently re-resolving when pyproject.toml and uv.lock disagree.
   UV_LOCKED: '1'

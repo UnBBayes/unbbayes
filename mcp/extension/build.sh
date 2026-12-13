@@ -28,8 +28,10 @@ cp -R "$TARGET/lib" "$STAGE/server/lib"
 # a few small example networks, read-only, always available to open (--examples in the manifest)
 mkdir -p "$STAGE/server/examples"
 for n in asia alarm car_buyer oil-wildcatter ChestClinic; do cp "$MCP/../examples/bn/net/$n.net" "$STAGE/server/examples/"; done
-# the core warns on every start when lib/plugins is missing (see tools/release/mcp/package.sh)
+# the core warns on every start when lib/plugins is missing (see tools/release/mcp/package.sh). The folder
+# holds a note because the .mcpb zip drops an empty folder (#1541)
 mkdir -p "$STAGE/server/lib/plugins"
+cp "$MCP/../tools/release/mcp/plugins-README.txt" "$STAGE/server/lib/plugins/README.txt"
 
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" validate "$STAGE/manifest.json"
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" pack "$STAGE" "$TARGET/unbbayes.mcpb"

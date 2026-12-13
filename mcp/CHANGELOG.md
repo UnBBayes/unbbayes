@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## 1.0.0 (unreleased: the release candidate is being reviewed)
+## 1.0.0 (2026-12-12)
 
 The first release. An AI assistant that speaks the Model Context Protocol (Claude Desktop, Claude Code,
 ChatGPT, IDEs, agents) can open, build, query and save Bayesian networks with UnBBayes, and quote the

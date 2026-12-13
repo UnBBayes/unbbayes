@@ -138,5 +138,16 @@ public class AssistantResources extends ListResourceBundle {
 			{ "writing", "Writing..." },
 			{ "did.set_cpt_noisy_or", "Filled in the table of {0} with noisy-OR" },
 			{ "did.move_node", "Moved node {0}" },
+			// cards of the edit tools offered since #862 (issue #1570)
+			{ "did.rename_network", "Renamed the network to {0}" },
+			{ "did.set_explanation", "Made {0} an explanation node" },
+			{ "did.unset_explanation", "Made {0} a plain node" },
+			{ "did.set_hierarchy", "Arranged the nodes in folders" },
+			{ "did.clear_hierarchy", "Removed the node folders" },
+			{ "did.set_node_color", "Coloured node {0} {1}" },
+			{ "did.default_node_color", "Gave node {0} its default colour" },
+			{ "did.set_cpt_from_counts", "Filled in the table of {0} from counts" },
+			{ "did.other", "Ran {0}" },
+			{ "did.other_on", "Ran {0} on {1}" },
 	};
 }
