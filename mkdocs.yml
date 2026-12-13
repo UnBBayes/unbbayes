@@ -249,6 +249,7 @@ nav:
       - Overview: design/index.md
       - Strategy: design/strategy.md
       - MCP server: design/mcp-server.md
+      - MCP learning tools: design/mcp-learning.md
       - MCP server prior work: design/mcp-server-prior-work.md
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
