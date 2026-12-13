@@ -31,7 +31,8 @@ public class CiCacheWiringTest {
 	/** Each {@code maven-setup} use has a {@code maven-cache-save} with the same scope, run with always(). */
 	@Test
 	public void everyJobSavesTheCacheItSetUp() throws Exception {
-		Pattern setup = Pattern.compile("maven-setup\\s*\\n\\s*with:\\s*\\n(?:\\s+[a-z-]+: .*\\n)*?\\s+scope: (\\S+)");
+		Pattern setup = Pattern.compile("maven-setup\\s*\\n\\s*with:\\s*\\n((?:\\s+[a-z-]+: .*\\n)+)");
+		Pattern scopeOf = Pattern.compile("\\s+scope: (\\S+)");
 		Pattern save = Pattern.compile("if: always\\(\\)\\s*\\n\\s*uses: \\./\\.github/actions/maven-cache-save\\s*\\n\\s*with:\\s*\\n\\s+scope: (\\S+)\\n(?:\\s+#.*\\n)*\\s+complete: \\$\\{\\{ (job\\.status|steps\\.install\\.outcome) == 'success' \\}\\}");
 		int checked = 0;
 		for (String wf : new File(ROOT, ".github/workflows").list()) {
@@ -42,7 +43,13 @@ public class CiCacheWiringTest {
 			java.util.List<String> setups = new java.util.ArrayList<String>();
 			Matcher m = setup.matcher(text);
 			while (m.find()) {
-				setups.add(m.group(1));
+				// a restore-only use (the Mac pilot of #1533 passes cache-platform and never saves) has no save step
+				if (m.group(1).contains("cache-platform:")) {
+					continue;
+				}
+				Matcher sc = scopeOf.matcher(m.group(1));
+				assertTrue(wf + ": a maven-setup without a scope", sc.find());
+				setups.add(sc.group(1));
 			}
 			java.util.List<String> saves = new java.util.ArrayList<String>();
 			m = save.matcher(text);
