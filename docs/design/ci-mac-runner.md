@@ -10,7 +10,7 @@ GitHub-hosted runners, and which steps only the maintainer can do.
 A self-hosted runner runs whatever a workflow file tells it to. On a public repository, a pull
 request from a fork can change the workflow files it runs with, so a guard inside our own
 workflows (`if: same repository`) does **not** stop a fork from naming the runner's labels.
-Four layers make that safe enough:
+Five layers make that safe enough:
 
 1. **Fork workflows wait for approval.** Settings → Actions → General → "Approval for running fork
    pull request workflows": **Require approval for all external contributors**. This holds back
@@ -19,16 +19,24 @@ Four layers make that safe enough:
    and any script a workflow calls, not only the edited lines of existing workflows.
 2. **A separate macOS user, `unbbayes-ci`**, standard (not admin). The runner never runs as the
    maintainer's own user, so a job cannot read the maintainer's GitHub token, SSH keys, mail,
-   Claude settings or files. macOS gives new users the shared `staff` group, and a home folder is
-   `drwxr-x---` for that group, so the runner user gets **its own primary group** instead, and the
-   maintainer checks that `sudo -u unbbayes-ci ls ~maintainer` is refused before registering.
+   Claude settings or files. macOS gives local users the shared `staff` group, and a home folder is
+   `drwxr-x---` for that group. Removing a user from `staff` may not take effect (it can be
+   implied for local accounts), so the maintainer's home folder gets a **deny ACL for
+   `unbbayes-ci`** instead (`chmod +a "user:unbbayes-ci deny list,search,readattr,readextattr,readsecurity"`):
+   it blocks only that user and changes nothing for anyone else.
    The agents' sockets (`/tmp/cc-socks`, mode `0700`) and their temp folders (`0700`) are closed
    to other users already.
 3. **No loopback access.** The maintainer's machine has local services on `127.0.0.1` (model
    servers, preview servers, editor and agent ports) that do not authenticate. A `pf` rule blocks
    TCP to the loopback interface for the `unbbayes-ci` user
-   (`block return out quick on lo0 proto tcp from any to any user unbbayes-ci`). The shards that
-   move use no network services (the MySQL one stays on GitHub); the pilot's equal counts confirm it.
+   (`block return out quick on lo0 proto tcp from any to any user unbbayes-ci`). It lives in its
+   own anchor under `com.apple/`, loaded at boot by a launch daemon, so `/etc/pf.conf` is never
+   edited and a macOS update that rewrites it does not drop the rule. The shards that move use no
+   network services (the MySQL one stays on GitHub); the pilot's equal counts confirm it.
+5. **Every job checks the fences first.** A job-started hook (`ACTIONS_RUNNER_HOOK_JOB_STARTED`)
+   fails the job unless listing the maintainer's home folder is refused and a TCP connection to
+   `127.0.0.1` is refused. If an update, a settings change or a mistake removes either fence, jobs
+   stop instead of running unprotected.
 4. **Our workflows route only our own builds there**: `push` to this repository, or
    `pull_request` whose head repository is this one
    (`github.event.pull_request.head.repo.full_name == github.repository`). Forks stay on
@@ -82,9 +90,9 @@ Setting `MAC_RUNNER` to anything else sends every job back to GitHub.
 Agents never handle the runner's registration token or an admin password.
 
 1. Create the standard user `unbbayes-ci` (System Settings → Users & Groups; needs the admin
-   password). No Apple ID, no admin. Give it its own primary group, and check that it cannot list
-   the maintainer's home folder.
-2. Add the `pf` loopback rule (§1.3) and check that `sudo -u unbbayes-ci curl -m 2 http://127.0.0.1:<a listening port>/`
+   password). No Apple ID, no admin. Add the deny ACL on the home folder (§1.2) and check that
+   `unbbayes-ci` cannot list it.
+2. Install the `pf` anchor and its launch daemon (§1.3) and check that `sudo -u unbbayes-ci curl -m 2 http://127.0.0.1:<a listening port>/`
    is refused.
 3. Set the fork-approval option in §1.1.
 4. Download the macOS ARM64 runner from GitHub's own `actions/runner` releases page into
@@ -108,5 +116,5 @@ Agents never handle the runner's registration token or an admin password.
 | The Mac is off, asleep or busy | `MAC_RUNNER` fallback; one job at a time; background QoS |
 | A test needs a display | the job stays on GitHub (§2, pilot counts) |
 | State leaks between jobs | clean checkout; the job-completed hook deletes `_work/` and `.m2/repository` |
-| A job reaches local services or the maintainer's files | own primary group (not `staff`), `pf` loopback block, `0700` sockets |
+| A job reaches local services or the maintainer's files | deny ACL on the home folder, `pf` loopback anchor, `0700` sockets; the job-started hook fails the job if either fence is gone |
 | Runner software out of date | the runner updates itself; the maintainer checks it monthly |
