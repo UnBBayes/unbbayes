@@ -70,6 +70,17 @@ class ShardTest(unittest.TestCase):
         finally:
             shard.SPLIT = saved
 
+    def test_the_two_sbn_modules_have_their_own_shards(self):
+        """#1575: MarkovEngine and unbbayes.prs.sbn/cli ran one after the other in one shard (the critical path)."""
+        modules = shard.all_modules()
+        self.assertEqual(['MarkovEngine'], shard.shard_modules('markov-sbn', modules))
+        self.assertEqual(['unbbayes.prs.sbn/cli'], shard.shard_modules('sbn-cli', modules))
+        self.assertNotIn('unbbayes.prs.sbn/cli', shard.shard_modules('rest', modules))
+        self.assertNotIn('MarkovEngine', shard.shard_modules('rest', modules))
+        self.assertEqual('', shard.test_filter('markov-sbn') + shard.test_filter('sbn-cli'))
+        # still a partition: every module in exactly one shard
+        self.assertEqual(len(modules), len(shard.check(modules)))
+
     def test_the_build_matrix_lists_every_shard(self):
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         self.assertIn('shard: [%s]' % ', '.join(shard.SHARDS), yml)
