@@ -3,6 +3,7 @@
 
     tools/ci/surefire-counts.py count <dir> [--part <shard>]   TSV: module, tests, failures, errors, skipped
     tools/ci/surefire-counts.py merge <file>...      the sum of such TSVs, and a total row
+    tools/ci/surefire-counts.py latest <dir>         keep each shard's newest attempt: surefire-counts-<shard>-a<N> -> surefire-counts-<shard>
     tools/ci/surefire-counts.py verify <dir> [shard,...]   every named shard's (default: every shard's) folder is
                                                        there and says success
     tools/ci/surefire-counts.py compare <a> <b>      exit 1 unless two TSVs hold the same counts per module (Mac pilot, #1533)
@@ -13,6 +14,8 @@ modules on main, 2026-12-12). A module reported by two shards is a mistake and f
 modules-shard.py splits it by test class: then each of its shards counts with `--part <shard>`, which
 writes the module as `<module>#<shard>`, and the total still counts it as one module.
 """
+import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -69,6 +72,36 @@ def compare(a_file, b_file):
     return problems
 
 
+def latest(root):
+    """Keep the newest attempt of each shard (#1604): `surefire-counts-<shard>-a<N>` folders become
+    `surefire-counts-<shard>`, the highest N winning and the older attempts removed.
+
+    A shard that is re-run alone (`gh run rerun --failed`) uploads its counts again under the next attempt's
+    name (an artifact of the same name could not be uploaded twice), while the shards that passed keep their
+    first attempt's. Taking the highest attempt per shard gives the state of the run as it stands now. A folder
+    without the `-a<N>` suffix (an older naming) is left alone; one that clashes with a kept shard is replaced.
+    Returns the shard -> attempt chosen.
+    """
+    pattern = re.compile(r'^surefire-counts-(?P<shard>.+)-a(?P<attempt>\d+)$')
+    attempts = {}
+    for entry in sorted(Path(root).iterdir()):
+        match = pattern.match(entry.name)
+        if entry.is_dir() and match:
+            attempts.setdefault(match.group('shard'), []).append((int(match.group('attempt')), entry))
+    chosen = {}
+    for shard_name, found in attempts.items():
+        found.sort(key=lambda item: item[0])
+        number, newest = found[-1]
+        for _, older in found[:-1]:
+            shutil.rmtree(older)
+        target = Path(root) / ('surefire-counts-%s' % shard_name)
+        if target.exists():
+            shutil.rmtree(target)
+        newest.rename(target)
+        chosen[shard_name] = number
+    return chosen
+
+
 def verify(root, shards):
     """Problems with the shard artifacts under root: a shard missing, or one whose status is not success.
 
@@ -115,6 +148,9 @@ def main(argv):
             print('DIFFERENT: ' + problem)
         print('equal' if not problems else '%d module(s) differ' % len(problems))
         raise SystemExit(1 if problems else 0)
+    elif len(argv) == 3 and argv[1] == 'latest':
+        for name, number in sorted(latest(argv[2]).items()):
+            print('shard %s: attempt %d' % (name, number))
     elif len(argv) in (3, 4) and argv[1] == 'verify':
         # the shards the run was told to start (select): a shard that was skipped has nothing to report
         shards = [name for name in (argv[3].split(',') if len(argv) == 4 else []) if name]

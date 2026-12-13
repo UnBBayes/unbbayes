@@ -74,7 +74,7 @@ final class BayesUpdate extends AbstractAction {
 	/** @param registry the registry whose {@code create_network}, {@code query} and {@code set_evidence} do the work */
 	BayesUpdate(ActionRegistry registry) {
 		super(NAME,
-				"Use this for a question of the form 'a condition has base rate p; a test finds it with sensitivity s "
+				"For a question of the form 'a condition has base rate p; a test finds it with sensitivity s "
 						+ "and gives a false alarm with rate f; the result is positive (or negative): how likely is "
 						+ "the condition now?' (medical screening, spam filters, fraud alerts, any 'how likely is it "
 						+ "really' after a signal). Give the prior and one entry per test result; the answer is "

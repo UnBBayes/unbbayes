@@ -75,6 +75,8 @@ final class Provenance {
 	/** The allowed sources, in the order the documentation lists them. */
 	static final List<String> SOURCES = Collections.unmodifiableList(Arrays.asList(DATA, LITERATURE, LLM, USER));
 
+	/** The side file's list of the tables nobody has set yet (#1522). */
+	static final String DEFAULT_TABLES = "defaultTables";
 	/** Appended to a network file's name to name its side file. */
 	static final String SIDE_FILE_SUFFIX = ".provenance.json";
 	/** The side file's {@code format} field. */
@@ -401,12 +403,18 @@ final class Provenance {
 			nodes.put(node.getName(), entry);
 		}
 		File side = checkedSideFile(session, networkFile, false);
-		if (nodes.length() == 0) {
+		// the file format cannot say which tables nobody has filled in: the side file does, so the
+		// network does not come back as "every table is set" (#1522)
+		List<String> defaults = session.nodesWithDefaultTables();
+		if (nodes.length() == 0 && defaults.isEmpty()) {
 			Files.deleteIfExists(side.toPath());
 			return new Saved(null, notSaved);
 		}
 		JSONObject doc = new JSONObject().put("format", FORMAT).put("version", VERSION).put("network", net.getName())
 				.put("nodes", nodes);
+		if (!defaults.isEmpty()) {
+			doc.put(DEFAULT_TABLES, new JSONArray(defaults));
+		}
 		Files.write(side.toPath(), (doc.toString(2) + "\n").getBytes(StandardCharsets.UTF_8),
 				StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE,
 				LinkOption.NOFOLLOW_LINKS);
@@ -464,6 +472,7 @@ final class Provenance {
 			warnings.add(side.getName() + " is not a provenance file this version of UnBBayes reads");
 			return warnings;
 		}
+		readDefaultTables(session, doc.optJSONArray(DEFAULT_TABLES));
 		JSONObject nodes = doc.optJSONObject("nodes");
 		if (nodes == null) {
 			return warnings;
@@ -479,6 +488,30 @@ final class Provenance {
 			}
 		}
 		return warnings;
+	}
+
+	/**
+	 * Marks the tables the side file lists as still at their defaults (#1522), but only where the
+	 * table in the network still looks like one: a name that is not in the network, or a table
+	 * that was edited since the save, is skipped quietly (the side file may be older than the file).
+	 */
+	private static void readDefaultTables(NetworkSession session, JSONArray listed) {
+		for (int i = 0; listed != null && i < listed.length(); i++) {
+			Node node = session.getNetwork().getNode(listed.optString(i));
+			CptLayout layout = node == null ? null : layoutOrNullForTable(node);
+			if (layout != null && layout.looksLikeDefault()) {
+				session.markDefaultTable(node);
+			}
+		}
+	}
+
+	/** The layout of a chance or utility node's table; null for any other node. */
+	private static CptLayout layoutOrNullForTable(Node node) {
+		try {
+			return new CptLayout(node);
+		} catch (ActionException e) {
+			return null;
+		}
 	}
 
 	/** Reads one node's entry of the side file. */

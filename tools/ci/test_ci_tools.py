@@ -1,5 +1,7 @@
 """Tests of modules-shard.py and surefire-counts.py (#1508). Run: python3 tools/ci/test_ci_tools.py"""
 import importlib.util
+import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,13 +86,16 @@ class ShardTest(unittest.TestCase):
     def test_the_build_matrix_comes_from_select_and_no_shard_is_listed_in_the_workflow(self):
         # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
-        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards) }}', yml)
+        fallback = "'%s'" % json.dumps(shard.SHARDS)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards || %s) }}' % fallback, yml)
         self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
         self.assertIn('modules-shard.py --shards-json', yml)
         self.assertIn('modules-shard.py --needed', yml)
         self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
-        for name in shard.SHARDS:
-            self.assertNotIn('"%s"' % name, yml)
+        # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
+        # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
+        self.assertEqual(2, yml.count(fallback), 'the matrix and the Mac pilot carry the same fallback')
+        self.assertEqual(2, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
@@ -270,6 +275,76 @@ class VerifyTest(unittest.TestCase):
             self.assertIn('shard optimizer finished as cancelled', problems)
             self.assertIn('shard markov-sbn did not report', problems)
             self.assertIn('shard rest did not report', problems)
+
+
+class LatestAttemptTest(unittest.TestCase):
+    """#1604: a shard re-run alone leaves two attempts' artifacts; the summary reads the newest."""
+
+    def attempt(self, root, name, number, status, tests=1):
+        d = Path(root) / ('surefire-counts-%s-a%d' % (name, number))
+        d.mkdir()
+        (d / 'shard-status.txt').write_text(status + '\n')
+        (d / 'surefire-counts.tsv').write_text('module\ttests\tfailures\terrors\tskipped\nm-%s\t%d\t0\t0\t0\n' % (name, tests))
+
+    def passing_run(self, root):
+        for name in shard.SHARDS:
+            self.attempt(root, name, 1, 'success')
+
+    def test_a_failed_first_attempt_and_a_passing_second_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'failure')
+            self.attempt(d, 'rest', 2, 'success', tests=7)
+            self.assertEqual(2, counts.latest(d)['rest'])
+            self.assertEqual([], counts.verify(d, shard.SHARDS))
+            # the failed attempt's counts are not summed with the second's
+            merged = counts.merge(sorted(str(p) for p in Path(d).glob('*/surefire-counts.tsv')))
+            self.assertEqual([7, 0, 0, 0], merged['m-rest'])
+
+    def test_only_a_failed_attempt_still_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'failure')
+            counts.latest(d)
+            self.assertEqual(['shard rest finished as failure'], counts.verify(d, shard.SHARDS))
+
+    def test_a_second_attempt_that_fails_again_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            self.attempt(d, 'rest', 1, 'success')
+            self.attempt(d, 'rest', 2, 'failure')
+            counts.latest(d)
+            self.assertEqual(['shard rest finished as failure'], counts.verify(d, shard.SHARDS))
+
+    def test_a_shard_with_no_artifact_in_any_attempt_still_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.passing_run(d)
+            import shutil
+            shutil.rmtree(Path(d) / 'surefire-counts-rest-a1')
+            counts.latest(d)
+            self.assertEqual(['shard rest did not report'], counts.verify(d, shard.SHARDS))
+
+    def test_protege_and_protege_query_are_told_apart(self):
+        # the shard names share a prefix: the attempt is the suffix after the last -a<N>
+        with tempfile.TemporaryDirectory() as d:
+            self.attempt(d, 'protege', 1, 'success')
+            self.attempt(d, 'protege-query', 1, 'failure')
+            self.attempt(d, 'protege-query', 2, 'success')
+            self.assertEqual({'protege': 1, 'protege-query': 2}, counts.latest(d))
+            self.assertEqual([], counts.verify(d, ['protege', 'protege-query']))
+
+    def test_ten_attempts_sort_as_numbers(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.attempt(d, 'rest', 9, 'failure')
+            self.attempt(d, 'rest', 10, 'success')
+            self.assertEqual({'rest': 10}, counts.latest(d))
+            self.assertEqual([], counts.verify(d, ['rest']))
 
 
 if __name__ == '__main__':
