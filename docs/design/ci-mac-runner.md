@@ -10,15 +10,26 @@ GitHub-hosted runners, and which steps only the maintainer can do.
 A self-hosted runner runs whatever a workflow file tells it to. On a public repository, a pull
 request from a fork can change the workflow files it runs with, so a guard inside our own
 workflows (`if: same repository`) does **not** stop a fork from naming the runner's labels.
-Three layers make that safe enough:
+Four layers make that safe enough:
 
-1. **Fork workflows wait for approval.** Settings → Actions → General → "Fork pull request
-   workflows from outside collaborators": **Require approval for all outside collaborators**.
-   A maintainer reads a fork's workflow changes before anything runs.
+1. **Fork workflows wait for approval.** Settings → Actions → General → "Approval for running fork
+   pull request workflows": **Require approval for all external contributors**. This holds back
+   every run of a fork's pull request, whatever it changes. Before approving, the maintainer checks
+   the whole diff under `.github/` (new workflows, any changed `runs-on`, changed composite actions)
+   and any script a workflow calls, not only the edited lines of existing workflows.
 2. **A separate macOS user, `unbbayes-ci`**, standard (not admin). The runner never runs as the
    maintainer's own user, so a job cannot read the maintainer's GitHub token, SSH keys, mail,
-   Claude settings or files. Home folders' private subfolders are closed to other users by default.
-3. **Our workflows route only our own builds there**: `push` to this repository, or
+   Claude settings or files. macOS gives new users the shared `staff` group, and a home folder is
+   `drwxr-x---` for that group, so the runner user gets **its own primary group** instead, and the
+   maintainer checks that `sudo -u unbbayes-ci ls ~maintainer` is refused before registering.
+   The agents' sockets (`/tmp/cc-socks`, mode `0700`) and their temp folders (`0700`) are closed
+   to other users already.
+3. **No loopback access.** The maintainer's machine has local services on `127.0.0.1` (model
+   servers, preview servers, editor and agent ports) that do not authenticate. A `pf` rule blocks
+   TCP to the loopback interface for the `unbbayes-ci` user
+   (`block return out quick on lo0 proto tcp from any to any user unbbayes-ci`). The shards that
+   move use no network services (the MySQL one stays on GitHub); the pilot's equal counts confirm it.
+4. **Our workflows route only our own builds there**: `push` to this repository, or
    `pull_request` whose head repository is this one
    (`github.event.pull_request.head.repo.full_name == github.repository`). Forks stay on
    GitHub-hosted runners.
@@ -58,9 +69,12 @@ Setting `MAC_RUNNER` to anything else sends every job back to GitHub.
 - **Headless only (the GUI rule).** The runner's `.env` sets
   `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true -Dapple.awt.UIElement=true`. The `unbbayes-ci`
   user has no window session, so nothing can appear on the maintainer's screen or take focus.
-- **Clean workspace.** `actions/checkout` with `clean: true`, and a job-completed hook
-  (`ACTIONS_RUNNER_HOOK_JOB_COMPLETED`) that empties `_work/` except the tool cache. The Maven
-  repository `~unbbayes-ci/.m2` is kept for speed and pruned weekly (artifacts not used in 30 days).
+- **Clean workspace, no state between jobs.** `actions/checkout` with `clean: true`, and a
+  job-completed hook (`ACTIONS_RUNNER_HOOK_JOB_COMPLETED`) that empties `_work/` except the tool
+  cache **and deletes `~unbbayes-ci/.m2/repository`**. A Maven repository kept between jobs would
+  let one job plant an artifact (a `SNAPSHOT` especially) that a later job builds with. Each job
+  restores the same `actions/cache` entry as the GitHub-hosted jobs instead, so the Mac never
+  keeps more than GitHub would.
 - **Maven Central:** the same CI mirror settings as GitHub-hosted jobs (#1508 B).
 
 ## 4. Steps only the maintainer does
@@ -68,13 +82,16 @@ Setting `MAC_RUNNER` to anything else sends every job back to GitHub.
 Agents never handle the runner's registration token or an admin password.
 
 1. Create the standard user `unbbayes-ci` (System Settings → Users & Groups; needs the admin
-   password). No Apple ID, no admin.
-2. Set the fork-approval option in §1.1.
-3. Download the macOS ARM64 runner from GitHub's own `actions/runner` releases page into
+   password). No Apple ID, no admin. Give it its own primary group, and check that it cannot list
+   the maintainer's home folder.
+2. Add the `pf` loopback rule (§1.3) and check that `sudo -u unbbayes-ci curl -m 2 http://127.0.0.1:<a listening port>/`
+   is refused.
+3. Set the fork-approval option in §1.1.
+4. Download the macOS ARM64 runner from GitHub's own `actions/runner` releases page into
    `~unbbayes-ci/actions-runner`, check its SHA-256 against the release page, and unpack it there.
-4. Register it with a token that is never printed or saved (a one-line command, given by the
+5. Register it with a token that is never printed or saved (a one-line command, given by the
    Chief of Staff with the exact paths), then install and start the service as `unbbayes-ci`.
-5. Set the repository variable `MAC_RUNNER` to `on` when the pilot is ready (§5).
+6. Set the repository variable `MAC_RUNNER` to `on` when the pilot is ready (§5).
 
 ## 5. Pilot, then move
 
@@ -90,5 +107,6 @@ Agents never handle the runner's registration token or an admin password.
 | A fork PR names the runner | fork approval (§1.1); separate user; no secrets |
 | The Mac is off, asleep or busy | `MAC_RUNNER` fallback; one job at a time; background QoS |
 | A test needs a display | the job stays on GitHub (§2, pilot counts) |
-| State leaks between jobs | clean checkout, job-completed hook, weekly `.m2` prune |
+| State leaks between jobs | clean checkout; the job-completed hook deletes `_work/` and `.m2/repository` |
+| A job reaches local services or the maintainer's files | own primary group (not `staff`), `pf` loopback block, `0700` sockets |
 | Runner software out of date | the runner updates itself; the maintainer checks it monthly |

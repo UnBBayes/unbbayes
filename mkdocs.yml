@@ -255,6 +255,7 @@ nav:
       - Web platform: design/web-platform.md
       - Versioning: design/versioning.md
       - Maven Central: design/maven-central.md
+      - CI runner on a Mac: design/ci-mac-runner.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
