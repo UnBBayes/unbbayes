@@ -19,7 +19,9 @@
 # (autoPublish is off in the release profile). Agents never hold the key or the tokens.
 #
 # The dry run (maven-central-dry-run.yml) builds the same bundle with a throwaway key, no upload.
-# The MCP module (mcp-v* tags) gets its own trigger when it moves to Central (#1477).
+# The MCP module's release profile and dry run are in (#1477). Its publish trigger on mcp-v* tags is not:
+# it waits for the JPF jar to be on Central (core 4.49.0's POM needs org.unbbayes.thirdparty:jpf, which
+# Central does not have yet), and for the release go.
 name: Maven Central
 
 on:
@@ -80,6 +82,14 @@ jobs:
             echo "::error::tag $TAG but pom.xml is $pom"
             exit 1
           fi
+
+      # Everything the published POM names must resolve from Central alone: core 4.49.0 went out naming a JPF
+      # that only lib/repository had, so nobody could resolve it (#1657). Nothing is uploaded here, so the
+      # retry shim may run this again on a failed download.
+      - name: Dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/check-deps-on-central.sh pom.xml
 
       # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
       # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
