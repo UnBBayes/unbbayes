@@ -33,7 +33,7 @@ import unbbayes.actions.NetworkSession;
  * #486), one tool each, over several networks at once (issue #487).
  * <p>
  * Each network lives in its own {@link NetworkSession} under an id ({@code n1}, {@code n2}, ...).
- * {@code new_network}, {@code create_network} and {@code open_network} start a session and return
+ * {@code new_network}, {@code create_network}, {@code open_network} and {@code bayes_update} start a session and return
  * its id as {@code network}; every other tool takes an optional {@code network} argument and, without it,
  * works on the network used last. At most {@link ServerConfig#getMaxNetworks()} networks stay open;
  * the least recently used one is closed.
@@ -73,11 +73,11 @@ public class McpTools implements ToolBackend {
 
 	/** Tools that start a new network session: they return a new id rather than take one (create_network: #734). */
 	private static final Set<String> STARTERS = new HashSet<String>(
-			Arrays.asList("new_network", "create_network", "open_network"));
+			Arrays.asList("new_network", "create_network", "open_network", BayesUpdate.NAME));
 
 	/** Tools offered with --read-only although the action is not read-only: they change no model and no file. */
 	private static final Set<String> READ_ONLY_EXTRAS = new HashSet<String>(
-			Arrays.asList("open_network", "set_evidence", "clear_evidence"));
+			Arrays.asList("open_network", "set_evidence", "clear_evidence", BayesUpdate.NAME));
 
 	private final ServerConfig config;
 	private final ActionRegistry registry;
@@ -98,7 +98,17 @@ public class McpTools implements ToolBackend {
 	 * @throws IOException if a root folder cannot be resolved
 	 */
 	public McpTools(ServerConfig config) throws IOException {
-		this(config, ActionRegistry.standard());
+		this(config, standardRegistry());
+	}
+
+	/**
+	 * The core's actions plus this module's own: {@code bayes_update} (#1494), a question-shaped tool
+	 * built on {@code create_network}, {@code query} and {@code set_evidence}.
+	 */
+	public static ActionRegistry standardRegistry() {
+		ActionRegistry ret = ActionRegistry.standard();
+		ret.register(new BayesUpdate(ret));
+		return ret;
 	}
 
 	/** With a given registry, e.g. one with plug-in actions. */
@@ -181,7 +191,10 @@ public class McpTools implements ToolBackend {
 		if (STARTERS.contains(name)) {
 			return start(name, args);
 		}
-		String id = args.has(NETWORK_ARG) ? String.valueOf(args.remove(NETWORK_ARG)) : current;
+		// "network": null means "not given", like leaving it out: LLM tool callers often send null for an optional
+		// argument they do not use (#1202). The key is removed either way, so it never reaches the action.
+		Object given = args.remove(NETWORK_ARG);
+		String id = given == null || JSONObject.NULL.equals(given) ? current : String.valueOf(given);
 		NetworkSession session = id == null ? null : sessions.get(id);
 		if (session == null) {
 			return failure(name, id, new ActionException(id == null ? ActionException.NO_NETWORK : UNKNOWN_NETWORK,

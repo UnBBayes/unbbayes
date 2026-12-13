@@ -117,6 +117,37 @@ jobs:
         run: npm run build
         working-directory: web/client
 
+  openapi:
+    # REST API v1's compatibility check (ADR #1315 section 4, #1463): oasdiff compares the checked-in
+    # web/server/api/openapi-v1.json on the PR's base with the PR's, and fails a breaking change (a breaking
+    # change needs /api/v2). The server job's OpenApiV1DocumentTest keeps the checked-in file equal to what
+    # the server generates, so an additive change shows up here as a change to that file. Light: no Maven,
+    # so it runs on a draft too (#1625).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DOC: web/server/api/openapi-v1.json
+      BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compare the v1 document with the base branch's
+        run: |
+          mkdir -p "$RUNNER_TEMP/oas"
+          if ! git show "$BASE:$DOC" > "$RUNNER_TEMP/oas/base.json" 2>/dev/null; then
+            echo "::notice::the base branch has no $DOC yet; nothing to compare (#1463)"
+            exit 0
+          fi
+          cp "$DOC" "$RUNNER_TEMP/oas/head.json"
+          # oasdiff pinned by digest (the image publishes no version tags we track)
+          docker run --rm -v "$RUNNER_TEMP/oas:/s" -w /s \
+            tufin/oasdiff@sha256:d4a2f32767f4e8599ebc09355e35a51dc792cd512ed9c71e1b6a99322ba3e211 \
+            breaking base.json head.json --fail-on ERR --format githubactions
+
   e2e:
     # The editor in a real browser against the service's jar (#959).
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
@@ -204,8 +235,41 @@ jobs:
         with:
           persist-credentials: false
 
+      # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
+      # module and web/server dependencies), so the build does not download them from Central again (#1606).
+      # Restore only, with the e2e job's key: this job saves nothing (a save here could take the exact key
+      # before e2e's, with less in it), so it does not use the maven-setup action, which every job must pair
+      # with a maven-cache-save (CiCacheWiringTest). web-release.yml does not do this and resolves from Central.
+      - name: Restore the e2e job's Maven repository cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-e2e-${{ runner.os }}-${{ runner.arch }}-
+
+      # A cache saved while Central was throttling can hold failure markers (see the maven-setup action)
+      - name: Drop Maven failure markers from the restored cache
+        run: |
+          if [ -d "$HOME/.m2/repository" ]; then
+            find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -delete
+          fi
+
+      - name: Put the cached Maven repository in the build context
+        run: |
+          mkdir -p web/m2-seed
+          if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
+
       - name: Build the image
-        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+
+      # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
+      # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
+      - name: What the build added to the Maven repository
+        run: grep -E 'Maven repository seeded|Maven files added' image-build.log
 
       - name: Run it with environment-variable configuration and smoke-test it
         run: |

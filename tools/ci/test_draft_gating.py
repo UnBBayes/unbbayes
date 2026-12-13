@@ -20,7 +20,7 @@ TYPES = "types: [opened, reopened, synchronize, ready_for_review, converted_to_d
 
 # workflow -> (jobs a draft skips, jobs a draft still runs)
 GATED = {
-    "web.yml": ({"server", "e2e", "image"}, {"client"}),
+    "web.yml": ({"server", "e2e", "image"}, {"client", "openapi"}),
     "python.yml": ({"test", "sdist"}, {"lint"}),
 }
 # one light job each, the same on a draft

@@ -49,6 +49,7 @@ public final class McpHints {
 		put("set_evidence", "Use when the user reports a finding: a positive test, a symptom, an observation.");
 		put("clear_evidence", "Use to forget the findings and go back to the prior probabilities.");
 		put("query", "Use for any probability question: how likely is X given what we know, base rates, a test result, updating a belief on new evidence, explaining away. Do not work it out by hand.");
+		put("bayes_update", "Use for a base-rate question with one or more test results: prior, sensitivity and false-positive rate in, posterior out, in one call.");
 		put("d_separated", "Use to ask whether learning one thing tells you anything about another, given what else is known.");
 		put("evidence_impact", "Use to explain why a probability changed: which finding moved it, and by how much.");
 		put("query_scenarios", "Use to compare several what-if situations (evidence sets) one after another.");

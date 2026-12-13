@@ -101,8 +101,6 @@ public class AssistantPanel extends JPanel {
 		/** Where the tools run. */
 		Workspace getWorkspace();
 
-		/** True if applied changes are allowed now (edit mode). */
-		boolean isEditable();
 	}
 
 	/** Supplies the current target, or null if no supported network is selected. */
@@ -973,7 +971,7 @@ public class AssistantPanel extends JPanel {
 		if (busy || assistant == null || assistant.getPending() == null) {
 			return;
 		}
-		if (apply && !target.isEditable()) {
+		if (apply && !target.getWorkspace().isEditable()) {
 			status.setText(text("compiledMode"));
 			return;
 		}
@@ -1242,7 +1240,7 @@ public class AssistantPanel extends JPanel {
 				list.append("&bull; ").append(escape(describe(call, null))).append("<br>");
 			}
 			proposalList.setText(list.append("</html>").toString());
-			applyButton.setToolTipText(target.isEditable() ? null : text("compiledMode"));
+			applyButton.setToolTipText(target.getWorkspace().isEditable() ? null : text("compiledMode"));
 			proposalPanel.setVisible(true);
 			input.setEnabled(false);
 			sendButton.setEnabled(false);
