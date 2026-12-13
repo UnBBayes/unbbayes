@@ -144,7 +144,7 @@ def read_dataset(folder: str | Path) -> tuple[Schema, list[str], Skeleton, dict[
             raise ValueError(f"{src / (t + '.csv')}: column '{name}' has a missing or non-integer cell") from None
 
     for t in schema.types:
-        if [int(r["id"]) for r in rows[t]] != list(range(n[t])):
+        if list(column(t, "id")) != list(range(n[t])):
             raise ValueError(f"{src / (t + '.csv')}: ids must be 0..{n[t] - 1} in row order")
     for f in schema.fks:
         fk[f.name] = column(f.src, f.name)

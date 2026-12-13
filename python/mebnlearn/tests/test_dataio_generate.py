@@ -68,3 +68,13 @@ def test_reader_reports_a_missing_table(tmp_path):
 def test_schema_json_lists_the_template_order(tmp_path):
     g = generate_to_folder(tmp_path, seed=6, root_entities=10)
     assert json.loads((tmp_path / "schema.json").read_text())["order"] == g.theory.order
+
+
+def test_reader_names_the_file_when_the_id_column_is_missing(tmp_path):
+    g = generate(4, root_entities=10)
+    write_dataset(tmp_path, g.schema, g.theory.order, g.skeleton, g.values)
+    t0 = tmp_path / "T0.csv"
+    lines = t0.read_text().splitlines()
+    t0.write_text("\n".join(",".join(line.split(",")[1:]) for line in lines) + "\n")  # drop the id column
+    with pytest.raises(ValueError, match="T0.csv.*'id'"):
+        read_dataset(tmp_path)
