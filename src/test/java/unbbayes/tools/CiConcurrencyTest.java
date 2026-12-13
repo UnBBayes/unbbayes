@@ -30,6 +30,7 @@ public class CiConcurrencyTest {
 
 	/** The {@code concurrency:} block of Build. */
 	private static final String BUILD_GROUP = "  group: ${{ github.workflow }}-${{ github.event.pull_request.number"
+			+ " || (github.event_name == 'schedule' && 'nightly')" // the nightly run never replaces or waits behind a push (#1613)
 			+ " || (github.ref == 'refs/heads/main' && 'main')"
 			+ " || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}\n"
 			+ "  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}";

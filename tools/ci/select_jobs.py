@@ -17,7 +17,11 @@ Rules (the Uber TL's review bar on #1508):
    beyond the cheap ones that always run.
 4. A module's tests are skipped only if neither it nor anything it depends on changed. The dependency
    graph is read from the POMs (``<parent>`` and ``<dependency>`` artifactIds), not kept by hand.
-5. Pushes to ``main``, ``release/*`` and tags, scheduled and manual runs always run the full suite.
+5. Pushes to ``release/*`` and tags, scheduled and manual runs always run the full suite. A push to ``main``
+   does too, unless the caller gives ``--before`` (the commit main was at before the push, #1613): then the
+   range ``before..head`` is classified like a pull request's diff, so the compatibility jobs
+   (``newer-java``, ``launchers``, ``learning-macos``) run only when their inputs changed. A range that cannot
+   be read (a force-push, the first push, a ``before`` that is not in the clone) runs everything.
 
 Jobs: ``build``, ``headless`` and ``plugins`` always run (cheap, and ``plugins`` reads the docs);
 ``modules``, ``newer-java``, ``launchers`` and ``learning-macos`` are skipped for docs-only and
@@ -31,7 +35,7 @@ tests ``modules/unbbayes.learning``, so it runs only when that module or somethi
 Usage::
 
     select_jobs.py [--root DIR] [--event push|pull_request|...] [--ref REF]
-                   [--base REF --head REF | --files-from FILE|- | FILE ...]
+                   [--base REF --head REF | --before SHA | --files-from FILE|- | FILE ...]
                    [--format json|text] [--github-output FILE]
 """
 
@@ -173,11 +177,17 @@ def full_run(reason, projects):
     }
 
 
-def select(root, projects, files, event, ref):
-    """The decision for one run, as a dict (see ``full_run``)."""
+def select(root, projects, files, event, ref, ranged=False):
+    """The decision for one run, as a dict (see ``full_run``).
+
+    ``ranged`` is for a push to main whose changed files are the pushed range (#1613); every other push to
+    main, and every release branch and tag, runs everything.
+    """
     if event not in ("pull_request", "push"):
         return full_run("event %s always runs everything" % event, projects)
-    if ref == "refs/heads/main" or ref.startswith("refs/heads/release/") or ref.startswith("refs/tags/"):
+    if ranged and (event != "push" or ref != "refs/heads/main"):
+        ranged = False
+    if (ref == "refs/heads/main" and not ranged) or ref.startswith("refs/heads/release/") or ref.startswith("refs/tags/"):
         return full_run("%s always runs everything" % ref, projects)
     if not files:
         return full_run("no changed files known", projects)
@@ -230,6 +240,17 @@ def changed_files(root, base, head):
     return [line for line in out.stdout.splitlines() if line]
 
 
+def pushed_files(root, before, head):
+    """The files changed by a push, ``before..head`` (two trees, so no history is needed); None if unreadable."""
+    if not before or set(before) <= {"0"}:
+        return None  # the first push of a branch: GitHub sends all zeros
+    out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", before, head],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    return [line for line in out.stdout.splitlines() if line]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=".")
@@ -237,6 +258,7 @@ def main(argv=None):
     ap.add_argument("--ref", default="refs/heads/feature")
     ap.add_argument("--base")
     ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--before", help="push to main: the commit main was at before the push (#1613)")
     ap.add_argument("--files-from")
     ap.add_argument("--format", choices=["json", "text"], default="text")
     ap.add_argument("--github-output")
@@ -247,11 +269,13 @@ def main(argv=None):
     if args.files_from:
         text = sys.stdin.read() if args.files_from == "-" else Path(args.files_from).read_text()
         files = [line.strip() for line in text.splitlines() if line.strip()]
+    elif args.before:
+        files = pushed_files(root, args.before, args.head)  # None (fail safe: everything) when git fails
     elif args.base:
         files = changed_files(root, args.base, args.head)  # None (fail safe: everything) when git fails
     else:
         files = args.files
-    result = select(root, projects, files, args.event, args.ref) if files is not None else \
+    result = select(root, projects, files, args.event, args.ref, ranged=bool(args.before)) if files is not None else \
         full_run("could not read the diff", projects)
     if args.format == "json":
         print(json.dumps(result, indent=2))
