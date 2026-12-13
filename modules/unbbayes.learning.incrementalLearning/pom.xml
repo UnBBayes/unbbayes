@@ -239,14 +239,14 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<version>4.49.0</version>
 			</dependency>
 			
 			<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-learning.md (#415, #443) -->
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<version>4.49.0</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
