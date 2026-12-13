@@ -44,6 +44,41 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Decides from the changed paths which of the heavy jobs below this change needs (tools/ci/select_jobs.py,
+  # #1508 phase 3). It always runs and is cheap. It never decides "skip" for main, release/*, tags or any
+  # path it does not know: those run everything. The jobs read its outputs with `!= 'false'`, so when this
+  # job fails or prints nothing they all run (fail safe), and a skipped job keeps its check name, which
+  # branch protection counts as passed. The `build`, `headless` and `plugins` jobs always run.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      newer_java: ${{ steps.pick.outputs.newer_java }}
+      modules: ${{ steps.pick.outputs.modules }}
+      launchers: ${{ steps.pick.outputs.launchers }}
+      learning_macos: ${{ steps.pick.outputs.learning_macos }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # a pull request's checkout is GitHub's merge commit: HEAD^1 is the base, so the diff is the PR
+          fetch-depth: 2
+
+      - name: Pick the jobs this change needs
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          base=()
+          if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
+          {
+            echo '### Jobs this change needs'
+            echo '```'
+            python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" "${base[@]}" --github-output "$GITHUB_OUTPUT"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
     # guarded); on a ready PR, main, a release branch or a tag it also runs the tests.
@@ -135,10 +170,12 @@ jobs:
   # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
   newer-java:
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.newer_java != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -187,24 +224,28 @@ jobs:
   # Protégé loader is tracked in #650. Report-only for now: some module tests
   # already failed when this job was added (#500). Remove continue-on-error once they pass.
   #
-  # Four shards run at once (#1508): one reactor of 36 modules took 30 minutes on main, 25 of them in
+  # Five shards run at once (#1508): one reactor of 36 modules took 30 minutes on main, 25 of them in
   # four modules. tools/ci/modules-shard.py gives each slow module its own shard and puts every other
-  # module in `rest`, so every module is still tested exactly once on every run (a test in the Java
-  # tests checks that the shards partition modules/pom.xml). A shard first installs, without tests,
-  # the modules its own need, so upstream modules are tested only in their own shard. The `modules`
+  # module in `rest`, so every module is still tested exactly once on every run (tools/ci/test_ci_tools.py
+  # checks that the shards partition modules/pom.xml). The Protégé editor alone then took 10 to 13 min, so
+  # it is split by test class: `protege-query` runs ProtegeGuiQueryPathTest (4.6 min of tests) and
+  # `protege` runs every other class of the module (-Dtest=!ProtegeGuiQueryPathTest). A shard first
+  # installs, without tests, the modules its own need, so upstream modules are tested only in their own shard. The `modules`
   # job after the shards sums the surefire counts into its summary and keeps the check name.
   modules-shard:
     name: modules shard (${{ matrix.shard }})
     # no continue-on-error here: it would make needs.modules-shard.result read `success` over a failed
     # shard. Report-only is the aggregator's job below, which keeps it.
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.modules != 'false'
     strategy:
       fail-fast: false
       matrix:
-        shard: [protege, optimizer, markov-sbn, rest]
+        shard: [protege, protege-query, optimizer, markov-sbn, sbn-cli, rest]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -257,7 +298,9 @@ jobs:
 
       - name: Pick the shard's modules
         id: pick
-        run: echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
       - name: Install what the shard's modules need
@@ -265,7 +308,10 @@ jobs:
 
       - name: Test the shard's modules
         # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' test
+        # a shard that splits a module by test class passes its classes to surefire (-Dtest); the others run all
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} test
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
       # status (job.status is `failure` once any step failed) next to its counts for the aggregator
@@ -273,8 +319,10 @@ jobs:
         if: always()
         env:
           SHARD_STATUS: ${{ job.status }}
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
         run: |
-          python3 tools/ci/surefire-counts.py count modules > surefire-counts.tsv
+          # a split module's shards count it as <module>#<shard>; the merge still counts it as one module
+          python3 tools/ci/surefire-counts.py count modules ${SHARD_TESTS:+--part '${{ matrix.shard }}'} > surefire-counts.tsv
           echo "$SHARD_STATUS" > shard-status.txt
 
       - name: Keep the counts
@@ -424,11 +472,12 @@ jobs:
   # tests they ran, so a run can be compared with the one-job run it replaced (1037 tests in 31 modules
   # with tests on main, 2026-12-12), and fails when a shard failed.
   modules:
-    needs: modules-shard
-    # not on a draft pull request (see the header)
+    needs: [select, modules-shard]
+    # not on a draft pull request (see the header), and not when no module is affected (select)
     if: >-
-      always() && (github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false)
+      always() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.modules != 'false'
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -471,10 +520,12 @@ jobs:
   # tutorial's command line (Linux too, same unbbayes.sh). Its output must be the one printed on the tutorial page
   # (issue #424, launchers #80, #304).
   launchers:
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.launchers != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -539,10 +590,12 @@ jobs:
   # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
   # on Linux. Headless: these tests need no display.
   learning-macos:
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    needs: select
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.learning_macos != 'false'
     runs-on: macos-latest
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
     # without running it; so it reports but does not block, like launchers (macos-latest).

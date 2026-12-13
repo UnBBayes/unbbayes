@@ -70,6 +70,9 @@ public class CiDraftGatingTest {
 		for (String[] job : jobs(yml)) {
 			String name = job[0];
 			String text = job[1].replaceAll("\\s+", " ");
+			if (name.equals("select")) {
+				continue; // always runs, even on a draft: it only reads the diff
+			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
 				assertFalse("build must run on a draft too (it compiles)", head.contains("\n    if:"));

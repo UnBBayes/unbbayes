@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Splits the modules of modules/pom.xml into the shards of the CI `modules` job (#1508).
 
-    tools/ci/modules-shard.py <shard>    prints the shard's modules, comma separated, for `mvn -pl`
-    tools/ci/modules-shard.py --check    fails unless the shards together hold every module, once
-    tools/ci/modules-shard.py --shards   prints the shard names, one per line
+    tools/ci/modules-shard.py <shard>          prints the shard's modules, comma separated, for `mvn -pl`
+    tools/ci/modules-shard.py --test <shard>   prints the shard's surefire `-Dtest` value, or nothing
+    tools/ci/modules-shard.py --check          fails unless the shards together hold every module, once
+    tools/ci/modules-shard.py --shards         prints the shard names, one per line
 
 The `modules` job used to test all 37 modules in one reactor (30 min on main, 25 of them in four
 modules). Now four jobs each test their own group, so every module is still tested exactly once on every
@@ -12,18 +13,63 @@ upstream modules are tested only in the shard that owns them.
 
 The slow modules each get a shard; every other module falls into `rest`. A new module in modules/pom.xml
 therefore joins `rest` with no change here.
+
+A module whose tests alone outlast the other shards can be split by test class (SPLIT): one shard runs the
+named classes with `-Dtest=A,B`, the other runs the rest of the module with `-Dtest=!A,!B`. Together they
+run every test class of the module once. The Protégé editor took 9.4 to 11.5 min on main (2026-12-13), 275 s
+of it in ProtegeGuiQueryPathTest, which runs the VehicleIdentification query four times in four JVMs; the
+19 other tests take about as long again.
 """
 import re
 import sys
 from pathlib import Path
 
-# the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min)
+# the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min).
+# markov-sbn and sbn-cli used to be one shard of two modules run one after the other, about 3.5 to 4.5 min each
+# (MarkovEngineTest 220 s; unbbayes.prs.sbn.MainTest about the same); each now has its own (#1575).
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
+    'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
     'optimizer': ['OptimizerUtils'],
-    'markov-sbn': ['MarkovEngine', 'unbbayes.prs.sbn/cli'],
+    'markov-sbn': ['MarkovEngine'],
+    'sbn-cli': ['unbbayes.prs.sbn/cli'],
 }
 SHARDS = list(SLOW) + ['rest']
+
+# modules tested by more than one shard, split by test class: module -> {shard: classes}. Exactly one shard
+# of a module lists None: it runs every test class the other shards of that module do not.
+SPLIT = {
+    'unbbayes.gui.mebn.ontology.protege': {
+        'protege-query': ['ProtegeGuiQueryPathTest'],
+        'protege': None,
+    },
+}
+
+
+def test_filter(shard):
+    """The shard's surefire `-Dtest` value: its own classes, `!` the others' for the catch-all, '' if unsplit."""
+    for parts in SPLIT.values():
+        if shard in parts:
+            if parts[shard] is not None:
+                return ','.join(parts[shard])
+            return ','.join('!' + c for other, classes in parts.items() if classes for c in classes)
+    return ''
+
+
+def check_split(modules, root=None):
+    """Each split module is in modules/pom.xml, has one catch-all shard, and its named test classes exist."""
+    root = root or Path(__file__).resolve().parents[2] / 'modules'
+    for module, parts in SPLIT.items():
+        if module not in modules:
+            raise SystemExit('split module %s is not in modules/pom.xml' % module)
+        if [c for c in parts.values()].count(None) != 1:
+            raise SystemExit('split module %s needs exactly one catch-all shard (None)' % module)
+        for shard, classes in parts.items():
+            if module not in SLOW.get(shard, []):
+                raise SystemExit('shard %s does not hold split module %s' % (shard, module))
+            for c in classes or []:
+                if not list((root / module / 'src' / 'test' / 'java').rglob(c + '.java')):
+                    raise SystemExit('test class %s of shard %s is not in %s' % (c, shard, module))
 
 
 def all_modules(pom=None):
@@ -46,17 +92,24 @@ def shard_modules(shard, modules):
     return list(SLOW[shard])
 
 
-def check(modules):
-    """Every module in exactly one shard (no coverage lost, none tested twice)."""
+def check(modules, root=None):
+    """Every module in exactly one shard, or split by test class (no coverage lost, none tested twice)."""
+    check_split(modules, root)
     seen = []
     for shard in SHARDS:
-        seen.extend(shard_modules(shard, modules))
+        # a split module counts once, in its catch-all shard
+        seen.extend(m for m in shard_modules(shard, modules) if m not in SPLIT or SPLIT[m].get(shard, 0) is None)
     if sorted(seen) != sorted(modules) or len(set(seen)) != len(seen):
         raise SystemExit('the shards do not partition the modules: %s vs %s' % (sorted(seen), sorted(modules)))
     return seen
 
 
 def main(argv):
+    if len(argv) == 3 and argv[1] == '--test':
+        if argv[2] not in SHARDS:
+            raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
+        print(test_filter(argv[2]))
+        return
     if len(argv) != 2:
         raise SystemExit(__doc__)
     modules = all_modules()
