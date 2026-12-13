@@ -17,6 +17,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
@@ -154,9 +155,33 @@ public class UShapeOOBNNode extends UShape implements INodeHolderShape  {
 		g2.fill(ellipse);
 		g2.setColor(getDrawColor());
   	    g2.draw (ellipse);
+  	    // The label goes on the fill, not on the canvas: draw it in a colour that reads on the fill (#538).
+  	    g2.setColor(labelColor(getBackColor(), CanvasPalette.current()));
   	    drawText(g); 
 	}	    
 	
+	/**
+	 * The colour of a node's label, chosen to read on the node's fill (#538).
+	 * <p>
+	 * OOBN nodes keep their own fills in every theme (grey input, yellow output, white private),
+	 * painted as a gradient from the fill at the bottom to white at the top. The label sits in the
+	 * middle, so it is checked against the gradient's midpoint. The outline colour used before was
+	 * the theme's: in the dark theme that drew light text on these light fills.
+	 *
+	 * @param fill the node's fill colour (its back colour); null means white
+	 * @param palette the canvas palette in use
+	 * @return a text colour with enough contrast on the label's background
+	 */
+	static Color labelColor(Color fill, CanvasPalette palette) {
+		return palette.textOn(labelBackground(fill));
+	}
+
+	/** The gradient's colour at the label: halfway between the fill and white. */
+	static Color labelBackground(Color fill) {
+		Color c = fill == null ? Color.WHITE : fill;
+		return new Color((c.getRed() + 255) / 2, (c.getGreen() + 255) / 2, (c.getBlue() + 255) / 2);
+	}
+
 	public boolean contain(double x, double y) 
 	{ 
 		if( ellipse != null )
