@@ -81,9 +81,67 @@ class ShardTest(unittest.TestCase):
         # still a partition: every module in exactly one shard
         self.assertEqual(len(modules), len(shard.check(modules)))
 
-    def test_the_build_matrix_lists_every_shard(self):
+    def test_the_build_matrix_comes_from_select_and_no_shard_is_listed_in_the_workflow(self):
+        # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
-        self.assertIn('shard: [%s]' % ', '.join(shard.SHARDS), yml)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards) }}', yml)
+        self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
+        self.assertIn('modules-shard.py --shards-json', yml)
+        self.assertIn('modules-shard.py --needed', yml)
+        self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
+        for name in shard.SHARDS:
+            self.assertNotIn('"%s"' % name, yml)
+
+    def test_the_shard_list_as_json_is_every_shard(self):
+        import json, subprocess, sys
+        out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)
+        self.assertEqual(shard.SHARDS, json.loads(out))
+
+
+class AffectedShardsTest(unittest.TestCase):
+    """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
+    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'a', 'b']
+
+    def needed(self, listed):
+        return shard.needed_shards(self.MODULES, listed)
+
+    def holder(self, module):
+        return [name for name in shard.SHARDS if module in shard.shard_modules(name, self.MODULES)]
+
+    def test_a_change_needs_exactly_the_shards_that_hold_the_module(self):
+        for module in self.MODULES:
+            self.assertEqual(self.holder(module), self.needed('["modules/%s"]' % module), module)
+
+    def test_a_protege_only_change_needs_the_two_protege_shards(self):
+        self.assertEqual(['protege', 'protege-query'], self.needed('["modules/unbbayes.gui.mebn.ontology.protege"]'))
+
+    def test_a_change_in_rest_only_needs_rest(self):
+        self.assertEqual(['rest'], self.needed('["modules/a"]'))
+
+    def test_every_shard_that_holds_an_affected_module_runs(self):
+        self.assertEqual(['optimizer', 'rest'], self.needed('["modules/OptimizerUtils","modules/b"]'))
+
+    def test_a_missing_empty_or_broken_list_runs_every_shard(self):
+        for listed in (None, '', '  ', '[]', 'not json', '{"a": 1}', '[1, 2]'):
+            self.assertEqual(shard.SHARDS, self.needed(listed), repr(listed))
+
+    def test_a_list_naming_no_known_module_runs_no_shard(self):
+        # select never prints this for a code change (it sets modules=false and the job is skipped)
+        self.assertEqual([], self.needed('["modules/does-not-exist"]'))
+
+    def test_a_shard_tests_only_its_affected_modules(self):
+        keep = set(shard.affected_modules(self.MODULES, '["modules/MarkovEngine"]'))
+        self.assertEqual(['MarkovEngine'], [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
+
+    def test_no_list_means_all_of_the_shards_modules(self):
+        keep = set(shard.affected_modules(self.MODULES, ''))
+        self.assertEqual(shard.shard_modules('markov-sbn', self.MODULES),
+                         [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
+
+    def test_a_core_change_list_needs_every_shard(self):
+        import json
+        every = ['modules/' + m for m in shard.all_modules()]
+        self.assertEqual(shard.SHARDS, shard.needed_shards(shard.all_modules(), json.dumps(every)))
 
 
 class CountsTest(unittest.TestCase):
@@ -145,6 +203,18 @@ class VerifyTest(unittest.TestCase):
             (d / 'shard-status.txt').write_text('success\n')
             (d / 'surefire-counts.tsv').write_text(
                 'module\ttests\tfailures\terrors\tskipped\n' + rows.get(name, 'm-%s\t1\t0\t0\t0\n' % name))
+
+    def test_only_the_named_shards_are_expected(self):
+        # a run that started two shards has no report from the others, and that is not a problem
+        with tempfile.TemporaryDirectory() as root:
+            for name in ('protege', 'protege-query'):
+                d = Path(root) / ('surefire-counts-%s' % name)
+                d.mkdir()
+                (d / 'shard-status.txt').write_text('success\n')
+                (d / 'surefire-counts.tsv').write_text('module\ttests\tfailures\terrors\tskipped\nm-%s\t1\t0\t0\t0\n' % name)
+            self.assertEqual([], counts.verify(root, ['protege', 'protege-query']))
+            # ...but a named shard that did not report is still a problem
+            self.assertEqual(['shard rest did not report'], counts.verify(root, ['protege', 'rest']))
 
     def test_all_shards_reporting_success_pass(self):
         with tempfile.TemporaryDirectory() as d:
