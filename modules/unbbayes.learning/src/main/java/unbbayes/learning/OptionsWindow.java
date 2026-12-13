@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -63,7 +62,7 @@ public class OptionsWindow extends JDialog
      * @see Container
      */
     public OptionsWindow(LearningNode variable){
-        super(new Frame(),"UnBBayes - Learning Module",true);
+        super(LearningWindows.owner(),LearningWindows.title(),true);
         this.variable = variable;
         Container container  = getContentPane();
         container.add(getNorthPanel(), BorderLayout.NORTH);
@@ -71,6 +70,7 @@ public class OptionsWindow extends JDialog
         optionsController = new OptionsInterationController(this,variable);
         pack();
         setResizable(false);
+        setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
         setVisible(true);
     }
     
@@ -90,7 +90,7 @@ public class OptionsWindow extends JDialog
 
     private JPanel getNamePanel(){
         namePanel    = new JPanel(new GridLayout(1,2,10,10));
-        lName        = new JLabel("          Name");
+        lName        = new JLabel(LearningWindows.text("nameLabel"));
         txtName      = new JTextField(variable.getName());
         txtName.setEnabled(false);
         namePanel.add(lName);
@@ -100,7 +100,7 @@ public class OptionsWindow extends JDialog
 
     private JPanel getMaxPanel(){
         maxPanel             = new JPanel(new GridLayout(1,2));
-        lMaxParents          = new JLabel("Max parents :");
+        lMaxParents          = new JLabel(LearningWindows.text("maxParentsLabel"));
         txtMaxParents        = new JTextField("" + variable.getNumeroMaximoPais());
         maxPanel.add(lMaxParents);
         maxPanel.add(txtMaxParents);
@@ -109,7 +109,7 @@ public class OptionsWindow extends JDialog
     
     private JPanel getStatesPanel(){
         statesPanel           = new JPanel(new BorderLayout());
-        lStates               = new JLabel("States");
+        lStates               = new JLabel(LearningWindows.text("statesLabel"));
         statesListModel       = new DefaultListModel();
         statesList            = new JList(statesListModel);
         JScrollPane statesSP  = new JScrollPane(statesList);
@@ -126,8 +126,8 @@ public class OptionsWindow extends JDialog
 
     private JPanel getRepetitionPanel(){
         repetitionPanel   = new JPanel(new GridLayout(7,1,5,5));
-        applyButton       = new JButton("Apply");
-        cancelButton    = new JButton("Cancel");
+        applyButton       = new JButton(LearningWindows.text("apply"));
+        cancelButton    = new JButton(LearningWindows.text("cancel"));
         repetitionPanel.add(new JLabel(""));
         repetitionPanel.add(new JLabel(""));
         repetitionPanel.add(new JLabel(""));

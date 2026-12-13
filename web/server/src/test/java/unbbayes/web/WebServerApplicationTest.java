@@ -7,13 +7,18 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+
+import unbbayes.web.network.NetworkService;
 
 /** The service starts on a real port, is healthy, and runs on the core's action layer (#715). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -49,5 +54,39 @@ class WebServerApplicationTest {
 		// the versions come from META-INF/build-info.properties (#973)
 		assertEquals(WebVersionTest.pomVersion(), info.getString("version"));
 		assertTrue(info.getString("coreVersion").startsWith("4."), info.toString());
+	}
+
+	/**
+	 * The build's commit (#1392): a short sha, or "unknown" for a build without git. The endpoint
+	 * needs no sign-in and no per-client limit: a monitor polling it many times is never refused.
+	 */
+	@Test
+	void infoShowsTheBuildCommitAndIsNeverRateLimited() throws Exception {
+		for (int i = 0; i < 200; i++) {
+			HttpResponse<String> response = get("/api/info");
+			assertEquals(200, response.statusCode(), "poll " + i);
+			assertEquals(null, response.headers().firstValue("Retry-After").orElse(null));
+			JSONObject info = new JSONObject(response.body());
+			assertTrue(info.getString("version").length() > 0, info.toString());
+			assertTrue(info.getString("commit").matches("[0-9a-f]{4,40}|unknown"), info.toString());
+		}
+	}
+
+	/** A commit that is not a plain token is never echoed, whatever the build put there. */
+	@Test
+	void aBuildCommitThatIsNotAPlainTokenShowsAsUnknown() {
+		for (String odd : new String[] { "abc\" <script>", "", "x".repeat(41) }) {
+			java.util.Properties properties = new java.util.Properties();
+			properties.setProperty("commit", odd);
+			StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("build", new BuildProperties(properties)));
+			InfoController controller = new InfoController(beans.getBeanProvider(BuildProperties.class),
+					new StaticListableBeanFactory().getBeanProvider(NetworkService.class), "", true);
+			assertEquals("unknown", controller.info().get("commit"), odd);
+		}
+		java.util.Properties good = new java.util.Properties();
+		good.setProperty("commit", "dffde0edc");
+		StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("build", new BuildProperties(good)));
+		assertEquals("dffde0edc", new InfoController(beans.getBeanProvider(BuildProperties.class),
+				new StaticListableBeanFactory().getBeanProvider(NetworkService.class), "", true).info().get("commit"));
 	}
 }

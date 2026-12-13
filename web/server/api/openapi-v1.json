@@ -1,0 +1,1239 @@
+{
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "description": "An error: a stable code, a message and, where there is one, a hint",
+        "properties": {
+          "action": {
+            "description": "The action that failed, when an action failed (#1464)",
+            "example": "set_evidence",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "description": "The contract: clients branch on it, never on message (ADR #1315 section 3)",
+            "enum": [
+              "arc_exists",
+              "batch_too_long",
+              "busy",
+              "closed",
+              "compile_failed",
+              "deleted_network",
+              "deletes_disabled",
+              "duplicate_name",
+              "example_copy",
+              "idempotency_key_reused",
+              "impossible_evidence",
+              "internal",
+              "invalid_arguments",
+              "invalid_evidence",
+              "invalid_op",
+              "invalid_table",
+              "io_error",
+              "load_failed",
+              "network_limit",
+              "no_network",
+              "non_canonical_args",
+              "not_allowed",
+              "not_committed",
+              "not_deleted",
+              "not_owner",
+              "nothing_to_undo",
+              "op_limit",
+              "path_not_allowed",
+              "rate_limited",
+              "stale_version",
+              "storage_limit",
+              "timeout",
+              "too_large",
+              "unknown_action",
+              "unknown_arc",
+              "unknown_network",
+              "unknown_node",
+              "unknown_state",
+              "unsupported_format",
+              "unsupported_node",
+              "uri_too_long",
+              "would_create_cycle"
+            ],
+            "example": "unknown_node",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": {},
+            "description": "Specific to each code, e.g. {\"retryAfterSeconds\": 41} for rate_limited (#1464)",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "hint": {
+            "example": "describe_network lists the nodes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "example": "no node named Smoker",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreateNetworkRequest": {
+        "description": "A new, empty network",
+        "properties": {
+          "name": {
+            "default": "Untitled",
+            "example": "Diagnosis",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Listed": {
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastChange": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "NetworkView": {
+        "description": "An action's answer about a network, at one version",
+        "properties": {
+          "data": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "id": {
+            "example": "3f1c2a9e-6f0b-4d4e-9c1e-0a8b7f4d2c11",
+            "type": "string"
+          },
+          "ownerToken": {
+            "description": "Only when the network is made (create, import): the token that may delete or restore it. It is shown once; keep it (#1283).",
+            "type": "string"
+          },
+          "summary": {
+            "example": "Asia has 8 nodes and 8 arcs.",
+            "type": "string"
+          },
+          "version": {
+            "example": 4,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "QueryRequest": {
+        "description": "A query: the nodes to report and what-if findings for this query only",
+        "properties": {
+          "evidence": {
+            "additionalProperties": {},
+            "example": {
+              "Smoker": "yes"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "targets": {
+            "example": [
+              "Cancer"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RenameRequest": {
+        "description": "A new name for the network",
+        "properties": {
+          "name": {
+            "example": "Chest clinic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "The public, versioned contract of the UnBBayes web service (ADR #1315). Breaking changes go to /api/v2; see docs/design/rest-v1.md.",
+    "title": "UnBBayes REST API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/actions": {
+      "get": {
+        "description": "Every action this server runs, sorted by name: whether it only reads, what it does, and the JSON Schema of its arguments (the same as the MCP tools').",
+        "operationId": "catalogue",
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, an unknown or refused action, a bad Idempotency-Key"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); see Retry-After"
+          }
+        },
+        "summary": "List the actions",
+        "tags": [
+          "Actions"
+        ]
+      }
+    },
+    "/api/v1/networks": {
+      "get": {
+        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. Lists every network while there is no login.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "At most this many (1 to 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Listed"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The networks"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "List networks",
+        "tags": [
+          "Networks"
+        ]
+      },
+      "post": {
+        "description": "Starts a new, empty network and returns it.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNetworkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Created; Location is the network's URL"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Create an empty network",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/import": {
+      "post": {
+        "description": "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any warnings from reading the file under data.warnings.",
+        "operationId": "importNetwork",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "example": {
+                    "description": "Set by the start page for one of its examples, e.g. asia (#1260): the newest unedited copy of that example holding the same file is reopened instead of importing another",
+                    "type": "string"
+                  },
+                  "file": {
+                    "description": "A .net, .net.gz, .dne or .xml file",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "An example's unedited copy reopened (#1260); Location is its URL"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Imported; Location is the network's URL"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The file or the network is too large"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Import a network from a file",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}": {
+      "delete": {
+        "description": "Deletes the network and closes the editors that have it open (WebSocket close code 4410). Only whoever made it may: send the ownerToken that creating or importing it returned, in X-Owner-Token. The delete can be undone with restore until the purge, unbbayes.web.delete.retention later (7 days by default) (#1261, #1283).",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No or wrong owner token (not_owner), an unedited example's copy (example_copy), or deleting is turned off on this server (deletes_disabled)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id (code unknown_network)"
+          },
+          "410": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Deleted already (code deleted_network)"
+          },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many deletes from this address (code rate_limited)"
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Delete a network",
+        "tags": [
+          "Networks"
+        ]
+      },
+      "get": {
+        "description": "Describes the network (nodes, states, parents, evidence, default tables) as describe_network does, at the current version or at an earlier one.",
+        "operationId": "read_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "An earlier version to read; the current one when omitted",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The network at the version in the answer"
+          },
+          "304": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Not modified: If-None-Match named the current version's ETag"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id (code unknown_network)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Read a network",
+        "tags": [
+          "Networks"
+        ]
+      },
+      "patch": {
+        "description": "Runs rename_network as an edit: it is logged and versioned, can be undone, and reaches the editors that have the network open. The name is trimmed and has 1 to 100 characters.",
+        "operationId": "rename",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The renamed network, as describe_network gives it"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id (code unknown_network)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Rename a network",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/actions/{action}": {
+      "get": {
+        "description": "The GET form of a read-only action: ?args is its arguments as JSON. Arguments not in RFC 8785 canonical form answer 308 to the canonical URL, so each query has one URL. The answer's ETag covers the network's version, the engine's version and the arguments; If-None-Match answers 304. URLs over 8 KiB answer 414: use POST. Arguments end up in access logs, so send private evidence with POST.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}",
+            "in": "query",
+            "name": "args",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Run on this earlier version",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The result; ETag identifies it, Cache-Control is private, no-cache"
+          },
+          "304": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Not modified: If-None-Match named this result's ETag"
+          },
+          "308": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Redirect to the same query with canonical arguments"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, an unknown or refused action, a bad Idempotency-Key"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The URL is over 8 KiB (code uri_too_long)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many reads from this address (code rate_limited); see Retry-After"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); see Retry-After"
+          }
+        },
+        "summary": "Run a read-only action (cacheable)",
+        "tags": [
+          "Actions"
+        ]
+      },
+      "post": {
+        "description": "Runs one action of the action layer on the network; the body is its arguments (GET /api/v1/actions lists them). Read-only actions may run on an earlier version with ?version=N; edits apply to the current version and answer its new version in ETag.",
+        "operationId": "run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Run a read-only action on this earlier version",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A UUID: a retry with the same key returns the first result instead of applying the edit twice",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "\"N\": refuse the edit unless the network is at version N; *: it only has to exist",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The action's result; ETag is the network's version after it"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, an unknown or refused action, a bad Idempotency-Key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No such network (code unknown_network)"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "If-Match names a version the network has moved past (code stale_version)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); see Retry-After"
+          }
+        },
+        "summary": "Run an action",
+        "tags": [
+          "Actions"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/export": {
+      "get": {
+        "description": "The current version as .net (Hugin, the UnBBayes default), .net.gz (Hugin, gzipped), .xml (XMLBIF) or .dne (Netica). Evidence is not exported. The X-Network-Version header tells which version the file is.",
+        "operationId": "export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "net, net.gz, xml or dne",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "enum": [
+                "net",
+                "net.gz",
+                "xml",
+                "dne"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file, as an attachment"
+          },
+          "400": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "404": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id (code unknown_network)"
+          },
+          "503": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Export a network as a file",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/query": {
+      "post": {
+        "description": "Exact inference (junction tree) given the network's evidence plus any evidence sent here for this query only, at the current version or at an earlier one. Nothing is kept.",
+        "operationId": "query",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "An earlier version to query; the current one when omitted",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "The posteriors under data.posteriors"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id (code unknown_network)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The evidence is impossible, or the network does not compile"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Query posterior probabilities",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/restore": {
+      "post": {
+        "description": "Brings back a network deleted less than unbbayes.web.delete.retention ago, as it was: same version, history and snapshots. Needs its owner token in X-Owner-Token, as delete does (#1283).",
+        "operationId": "restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkView"
+                }
+              }
+            },
+            "description": "Restored; the network as it is now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No or wrong owner token (code not_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No such network, or purged already (code unknown_network)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network is not deleted (code not_deleted)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The network's queue is full (code busy); try again shortly"
+          }
+        },
+        "summary": "Restore a deleted network",
+        "tags": [
+          "Networks"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "This server",
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Create, import, read, export and query Bayesian networks",
+      "name": "Networks"
+    },
+    {
+      "description": "Run the action layer's actions on a network (the MCP tools, over HTTP)",
+      "name": "Actions"
+    }
+  ]
+}

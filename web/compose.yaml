@@ -26,6 +26,9 @@ services:
     build:
       context: ..
       dockerfile: web/Dockerfile
+      args:
+        # shown by /api/info (#1392): COMMIT=$(git rev-parse --short HEAD) docker compose up --build
+        COMMIT: ${COMMIT:-unknown}
     environment:
       SPRING_PROFILES_ACTIVE: postgres
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/unbbayes

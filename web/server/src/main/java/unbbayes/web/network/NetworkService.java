@@ -15,6 +15,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -99,6 +100,13 @@ public class NetworkService {
 	public static final String NETWORK_LIMIT = "network_limit";
 	/** A client sent more than the rate limit allows (#1263). */
 	public static final String RATE_LIMITED = "rate_limited";
+	/** An edit's expected version (REST {@code If-Match}) is no longer the network's (#1465). */
+	public static final String STALE_VERSION = "stale_version";
+	/**
+	 * A REST edit's Idempotency-Key was already used for a different action or arguments on this network
+	 * (#1465): refused, so a reused key never silently drops the second edit.
+	 */
+	public static final String IDEMPOTENCY_KEY_REUSED = "idempotency_key_reused";
 	/** Deleting networks is turned off on this server ({@code unbbayes.web.allow-delete=false}, #1261). */
 	public static final String DELETES_DISABLED = "deletes_disabled";
 	/** The network was deleted; its owner can still restore it (#1283). */
@@ -402,6 +410,49 @@ public class NetworkService {
 	}
 
 	/**
+	 * Runs an edit only if the network is still at {@code expectedVersion} (REST v1's {@code If-Match},
+	 * #1465), checked on the network's executor so no other edit can slip in between. A replay of an
+	 * edit already logged under the same author and clientOpId returns its first result, whatever the
+	 * version now, so a retry after a lost answer never fails as stale.
+	 *
+	 * @param expectedVersion the version the caller saw; negative for no check ({@code If-Match: *})
+	 */
+	public CompletableFuture<OpResult> submitIfVersion(String networkId, Op op, long expectedVersion) {
+		String clientOpId = op == null ? null : op.clientOpId();
+		return onExecutor(networkId, clientOpId, net -> {
+			Optional<OpRecord> logged = op == null ? Optional.empty() : logged(net, op);
+			if (logged.isPresent() && !sameCall(logged.get(), op)) {
+				return OpResult.rejected(net.id, net.version, clientOpId, IDEMPOTENCY_KEY_REUSED,
+						"this Idempotency-Key was used for " + logged.get().action() + " with other arguments (version "
+								+ logged.get().version() + ")",
+						"Send a new UUID for a new edit; reuse a key only to retry the very same call.");
+			}
+			if (expectedVersion >= 0 && net.version != expectedVersion && logged.isEmpty()) {
+				return OpResult.rejected(net.id, net.version, clientOpId, STALE_VERSION,
+						"the network is at version " + net.version + ", not " + expectedVersion,
+						"Read it again (its ETag is its version) and retry, or send the edit without If-Match.");
+			}
+			return apply(net, op);
+		});
+	}
+
+	/** The logged op with this op's author and clientOpId, if there is one. */
+	private Optional<OpRecord> logged(OpenNetwork net, Op op) {
+		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
+		return op.clientOpId() == null || op.clientOpId().isBlank() ? Optional.empty()
+				: oplog.find(net.id, author, op.clientOpId());
+	}
+
+	/** Whether a logged op is the same call as this one: the same action and the same arguments. */
+	static boolean sameCall(OpRecord record, Op op) {
+		if (!Objects.equals(record.action(), op.action())) {
+			return false;
+		}
+		JSONObject recorded = record.args() == null ? new JSONObject() : new JSONObject(record.args());
+		return recorded.similar(op.args() == null ? new JSONObject() : op.args());
+	}
+
+	/**
 	 * Runs a read-only action on the network as it was at {@code version}, by replaying its log
 	 * up to that version on a scratch session. The open network is not touched.
 	 */
@@ -597,7 +648,7 @@ public class NetworkService {
 		// networks are filtered out; an edited network is unlisted from its first edit on
 		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
 		for (OpLog.Entry e : oplog.list(scan)) {
-			if (listMode == ListMode.GALLERY && !(e.version() == 1 && isUneditedExampleCopy(e.networkId()))) {
+			if (listMode == ListMode.GALLERY && !(e.version() == 1 && startedAsExampleCopy(e.networkId()))) {
 				continue;
 			}
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
@@ -853,14 +904,35 @@ public class NetworkService {
 
 	/** True for an imported copy of an example (import arg {@code example}) still at version 1. */
 	private boolean isUneditedExampleCopy(String networkId) {
-		if (oplog.latestVersion(networkId) != 1) {
-			return false;
+		return oplog.latestVersion(networkId) == 1 && startedAsExampleCopy(networkId);
+	}
+
+	/** Most network ids whose "started as an example copy" answer is remembered; the map is cleared past it. */
+	private static final int EXAMPLE_FLAG_CACHE_MAX = 20_000;
+
+	/** Network id to whether its first op imported an example (#1343). That op never changes, so the answer never does. */
+	private final ConcurrentHashMap<String, Boolean> exampleFlags = new ConcurrentHashMap<>();
+
+	/**
+	 * True if the network's first op is an import of an example. Read from the log once per network
+	 * and remembered, so the gallery list costs no query for a network it has seen (#1343); the
+	 * caller checks the version, which does change.
+	 */
+	private boolean startedAsExampleCopy(String networkId) {
+		Boolean known = exampleFlags.get(networkId);
+		if (known != null) {
+			return known;
 		}
 		List<OpRecord> first = oplog.read(networkId, 0);
-		if (first.isEmpty() || !IMPORT.equals(first.get(0).action()) || first.get(0).args() == null) {
-			return false;
+		boolean example = !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
+				&& !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
+		if (!first.isEmpty()) {
+			if (exampleFlags.size() >= EXAMPLE_FLAG_CACHE_MAX) {
+				exampleFlags.clear();
+			}
+			exampleFlags.put(networkId, example);
 		}
-		return !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
+		return example;
 	}
 
 	private static String sha256(String text) {

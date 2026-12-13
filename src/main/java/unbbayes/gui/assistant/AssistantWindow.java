@@ -180,9 +180,6 @@ public class AssistantWindow {
 				return workspace;
 			}
 
-			public boolean isEditable() {
-				return workspace.isEditable();
-			}
 		};
 	}
 

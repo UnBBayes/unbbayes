@@ -20,16 +20,24 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
 `remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
 `query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
 `set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`,
-`rename_network`.
+`rename_network`, `bayes_update`.
 
+- **A question-shaped tool.** `bayes_update` (#1494) takes a base rate and, for each test result, its
+  sensitivity and false-positive rate, and answers "how likely is it now?" in one call. It builds a small
+  network (the hypothesis, each test a child of it) and queries it, so the number is the junction tree's,
+  and it leaves that network open with the findings entered. It returns the posterior after each result.
+  Every number is required: a missing one is an error, never a default.
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
-  #734) and `open_network` return the network's id as
+  #734), `open_network` and `bayes_update` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
   the tool works on the network used last.
 - **Results** are the action layer's wire form, in `structuredContent` and as text (`add_node`, `add_edge`,
   `rename_node` and `move_node` also return an `inverse`: an action and arguments that take it back):
   `{"ok": true, "action", "summary", "data", "undoable", "network"}`, or
   `{"ok": false, "action", "error": {"code", "message", "hint"}, "network"}` with `isError: true`.
+  Every tool lists the shape of its result as an `outputSchema` in `tools/list` (the envelope above, with the
+  tool's own `data`), so a client can see it before the call (#1011). A failed call has the same envelope, so
+  only `ok` is required; `data` holds what a success returns.
 - **Annotations**: `readOnlyHint` is true for the tools that change nothing (`describe_network`,
   `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`, `check_network`).
 - **Resources**: `network://{id}` is `describe_network` of an open network.
@@ -92,7 +100,7 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--timeout-seconds N` | 30 | time limit of each tool call |
 | `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
 | `--host HOST` | `127.0.0.1` | address `--http` listens on |
-| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters) |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters, 8+ different ones, printable ASCII, no spaces) |
 | `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host`, and never behind a tunnel |
 | `--allow-origin ORIGIN` | | a browser `Origin` to accept besides loopback ones (repeatable) |
 | `--debug` | off | turns on the core's debug output (on stderr) |
@@ -140,14 +148,19 @@ small Python client on 2026-12-04).
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
 - Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-  `resources/templates/list`, `resources/read`; notifications are accepted and ignored. Requests
+  `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get` (three guided
+  workflows, issue #1012: `build_network`, `explain_belief`, `compare_decisions`); notifications are accepted and ignored. Requests
   are handled one at a time.
 - **Streamable HTTP** (`--http`, issue #724, `HttpTransport`): one endpoint, `POST /mcp`, served
   by the JDK's `com.sun.net.httpserver`. Each request gets one `application/json` response (no
   SSE stream: the server sends no requests or notifications); notifications get `202`;
   `GET`/`DELETE` get `405`. No sessions. Refusals: wrong path `404`, bad `Origin` `403` (checked
   first), missing token `401`, not JSON `415`, unsupported `MCP-Protocol-Version` `400`, body over
-  4 MiB `413`. Tool calls run one at a time, as on stdio. Design and decisions to revisit:
+  4 MiB `413`. Tool calls run one at a time, as on stdio. A failed token is not throttled or locked
+  out, on purpose: behind a tunnel every client looks the same, so a lock-out would let anyone
+  shut the owner out; the defence is a long random token (the generated one has 256 bits).
+  `HttpSecurityTest` (#1014) holds the checks: token near-misses, what a failure answers and logs,
+  look-alike origins, no CORS headers. Design and decisions to revisit:
   [`docs/developer/mcp-server-design.md`](../docs/developer/mcp-server-design.md).
 
 ## Licence

@@ -29,6 +29,11 @@ on:
       - 'learning-v*'
       - 'plugins-v*'
       - 'assistant-v*'
+  # Every night everything runs on main, the compatibility jobs included (#1613): a push to main runs those
+  # only when their inputs changed, so this catches what a skipped or replaced run missed. A failure opens
+  # or updates the issue "compat: nightly failed" (job `nightly-report`).
+  schedule:
+    - cron: '17 3 * * *'
   pull_request:
     # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
     # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
@@ -39,20 +44,27 @@ permissions:
   contents: read
 
 # One run per branch / PR; a newer push cancels the superseded run.
-# Runs on main and release/* are never cancelled or replaced: each has its own group (the run id), because a
-# group allows one running and one pending run, and a newer push replaces the pending one (#1508: 4 of 8 main
-# builds were lost that way), so every commit there keeps a result.
+# main shares one group, "Build-main", that is never cancelled (#1614): a group holds one running and one
+# pending run, and a newer push replaces the pending one. So a burst of merges holds at most two Builds, and
+# the newest run tests the cumulative change. Every commit reaching main has passed its PR's checks; a red
+# main run is bisected over the replaced commits (PLAYBOOK, CI-pressure rule 3).
+# The nightly run has its own group, so it never replaces or waits behind a push.
+# release/* runs each keep their own group (the run id): every release commit needs its own evidence.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'nightly') || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Decides from the changed paths which of the heavy jobs below this change needs (tools/ci/select_jobs.py,
-  # #1508 phase 3). It always runs and is cheap. It never decides "skip" for main, release/*, tags or any
+  # #1508 phase 3). It is cheap. It never decides "skip" for main, release/*, tags or any
   # path it does not know: those run everything. The jobs read its outputs with `!= 'false'`, so when this
   # job fails or prints nothing they all run (fail safe), and a skipped job keeps its check name, which
   # branch protection counts as passed. The `build`, `headless` and `plugins` jobs always run.
   select:
+    # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
+    # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
+    # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -160,10 +172,46 @@ jobs:
       github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # `gh run list`, to find the last main Build that ran (#1613)
+    # On a push to main (where `select` does not run, #1610) this job also says which compatibility jobs the
+    # pushed range needs (#1613). Empty on every other event: the jobs read `select`'s answer first, then this
+    # one, with `!= 'false'`, so an empty value runs the job.
+    outputs:
+      newer_java: ${{ steps.compat.outputs.newer_java }}
+      launchers: ${{ steps.compat.outputs.launchers }}
+      learning_macos: ${{ steps.compat.outputs.learning_macos }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # The same rules `select` applies to a pull request, on the range base..sha of the push, where base is the
+      # head commit of the newest main push Build that actually ran (conclusion success or failure). Not
+      # the push event's own "before" commit: since #1614 a newer push replaces a pending run, so the commits of a replaced run
+      # sit between `before` and the last commit that was tested, and their changes would go untested until the
+      # nightly. Fail safe: no such run, `gh` failing, a base that cannot be fetched, a diff that cannot be read
+      # or this step failing leaves the outputs empty, and the jobs run. The fetch takes only that one commit;
+      # the diff of two trees needs no history.
+      - name: Pick the compatibility jobs the pushed range needs
+        id: compat
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          base=$(gh run list --workflow Build --branch main --event push --status completed --limit 30 \
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty') || base=
+          echo "Base: the newest main push Build that ran: ${base:-none found (everything runs)}"
+          [ -n "$base" ] && { git fetch --no-tags --depth=1 origin "$base" || true; }
+          {
+            echo '### Compatibility jobs this push needs'
+            echo '```'
+            python3 tools/ci/select_jobs.py --event push --ref "$GITHUB_REF" --before "$base" --github-output "$GITHUB_OUTPUT"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -192,22 +240,23 @@ jobs:
 
   # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
   # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
-  # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
+  # the newest LTS and gates; the latest release (27) is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
+  #
+  # One job, 25 then 27 (#1610). They were two matrix jobs of about 4 minutes each, and every job costs a
+  # wait for a free runner (about 4 to 15 minutes on main when many builds queue). The checks are not
+  # required by the main ruleset (only `build` and `headless` are). 27's steps are report-only
+  # (continue-on-error) and run even when 25 failed, so a 25 failure fails the job and a 27 failure does not.
   newer-java:
+    name: newer-java (25, 27)
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.newer_java != 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        java: ['25', '27']
+      (needs.select.outputs.newer_java || needs.headless.outputs.newer_java) != 'false'
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.java != '25' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -215,22 +264,56 @@ jobs:
 
       - uses: ./.github/actions/maven-setup
         with:
-          java-version: ${{ matrix.java }}
+          java-version: '25'
           scope: newer-java
           central-mirror: 'true'
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
-      - name: Test on Java ${{ matrix.java }}
+      - name: Test on Java 25
         run: xvfb-run -a mvn -B test
 
-      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+      - name: Check that each plug-in loads from its ZIP on Java 25
         run: tools/plugin-check/check-plugins.sh
 
-      - name: Upload test reports
+      - name: Upload test reports (Java 25)
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-reports-java-${{ matrix.java }}
+          name: surefire-reports-java-25
+          path: |
+            target/surefire-reports
+            target/plugin-check/check/*/check.err
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Report-only: each step may fail without failing the job, and runs even if a Java 25 step failed.
+      - name: Set up Java 27
+        id: java27
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: ''
+
+      - name: Test on Java 27 (report-only)
+        id: test27
+        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        continue-on-error: true
+        run: xvfb-run -a mvn -B clean test
+
+      - name: Check that each plug-in loads from its ZIP on Java 27 (report-only)
+        id: check27
+        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        continue-on-error: true
+        run: tools/plugin-check/check-plugins.sh
+
+      - name: Upload test reports (Java 27)
+        if: ${{ !cancelled() && (steps.test27.outcome == 'failure' || steps.check27.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-java-27
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
@@ -270,8 +353,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # only the shards that hold an affected module (select); every shard when select narrowed nothing
-        shard: ${{ fromJSON(needs.select.outputs.shards) }}
+        # only the shards that hold an affected module (select); every shard when select narrowed nothing or did
+        # not run (a push). The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -358,7 +442,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-counts-${{ matrix.shard }}
+          # per attempt: a shard re-run alone (gh run rerun --failed) cannot upload a second artifact of
+          # the same name, and the summary must read the newest attempt's counts (#1604)
+          name: surefire-counts-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: |
             surefire-counts.tsv
             shard-status.txt
@@ -395,11 +481,12 @@ jobs:
     # only when `select` sends the markov-sbn shard to the hosted runners (#1562, #1571), so the two can be compared
     needs: select
     if: >-
+      !cancelled() &&
       (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) &&
-      contains(fromJSON(needs.select.outputs.shards), 'markov-sbn')
+      contains(fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]'), 'markov-sbn')
     runs-on: [self-hosted, macOS, unbbayes-mac]
     continue-on-error: true
     timeout-minutes: 60
@@ -488,8 +575,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: surefire-counts-markov-sbn
+          pattern: surefire-counts-markov-sbn-a*
           path: hosted
+
+      - name: Take the newest attempt
+        run: python3 tools/ci/surefire-counts.py latest hosted
 
       - uses: actions/download-artifact@v8
         with:
@@ -500,7 +590,7 @@ jobs:
       - name: Compare the Mac pilot with the hosted markov-sbn shard
         run: |
           status=0
-          python3 tools/ci/surefire-counts.py compare hosted/surefire-counts.tsv pilot/surefire-counts.tsv > compare.txt || status=$?
+          python3 tools/ci/surefire-counts.py compare hosted/surefire-counts-markov-sbn/surefire-counts.tsv pilot/surefire-counts.tsv > compare.txt || status=$?
           {
             echo '### Mac pilot (markov-sbn): counts against the hosted run'
             echo '```'
@@ -534,6 +624,11 @@ jobs:
           path: counts
           merge-multiple: false
 
+      # a re-run of only the failed shards uploads their counts again under the new attempt's name; each
+      # shard counts once, from its newest attempt (#1604)
+      - name: Keep each shard's newest attempt
+        run: python3 tools/ci/surefire-counts.py latest counts
+
       - name: Sum the tests the shards ran
         run: |
           python3 tools/ci/surefire-counts.py merge counts/*/surefire-counts.tsv | tee counts.tsv
@@ -565,11 +660,11 @@ jobs:
   # (issue #424, launchers #80, #304).
   launchers:
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.launchers != 'false'
+      (needs.select.outputs.launchers || needs.headless.outputs.launchers) != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -635,11 +730,11 @@ jobs:
   # on Linux. Headless: these tests need no display.
   learning-macos:
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.learning_macos != 'false'
+      (needs.select.outputs.learning_macos || needs.headless.outputs.learning_macos) != 'false'
     runs-on: macos-latest
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
     # without running it; so it reports but does not block, like launchers (macos-latest).
@@ -703,15 +798,13 @@ jobs:
 
       # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
-      - name: Check the plug-in tutorial pages
-        # prints one "Tests run" line per page test, so the log shows which pages were checked
-        run: |
-          set -o pipefail
-          xvfb-run -a mvn -B -f modules/pom.xml surefire:test -Dtest='*PageTest' \
-            -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -E 'Tests run:|FAIL|ERROR|BUILD'
-
-      - name: Run the API tutorials on the installed plug-ins
-        run: tools/plugin-check/run-api-tutorials.sh
+      # The two run side by side (#1624): neither reads what the other writes, each took about 3.3 min, and
+      # one after the other they made this job the critical path of a main Build. The script fails if
+      # either half fails, and prints both logs.
+      - name: Test the side-by-side runner
+        run: tools/plugin-check/test-run-tutorial-checks.sh
+      - name: Check the plug-in tutorial pages and run the API tutorials (side by side)
+        run: tools/plugin-check/run-tutorial-checks.sh
 
       - name: Upload the check's folders
         if: failure()
@@ -722,6 +815,8 @@ jobs:
             target/plugin-check/check/*/check.err
             target/modules-build.log
             target/api-tutorials
+            target/page-tests.log
+            target/api-tutorials.log
             modules/*/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
@@ -732,3 +827,31 @@ jobs:
         with:
           scope: plugins
           complete: ${{ job.status == 'success' }}
+
+  # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
+  # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
+  # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
+  nightly-report:
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the issue
+        run: |
+          title='compat: nightly failed'
+          body="The nightly Build on main failed: $RUN_URL (jobs: ${{ join(needs.*.result, ', ') }})."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label "area:ci-speed" --body "$body"
+          fi

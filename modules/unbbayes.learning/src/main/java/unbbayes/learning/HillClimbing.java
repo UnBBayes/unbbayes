@@ -24,7 +24,13 @@ import unbbayes.prs.bn.LearningNode;
  * With {@link StructureConstraints} (issue #737) the search starts from the required arcs, never
  * deletes or reverses them, never adds a forbidden arc or one against the order, and drops forbidden
  * arcs from its start. Required arcs do not count against the parent limit.
+ *
+ * @deprecated since Learning 1.15.0 (#889): {@link AlgorithmController} runs every hill-climbing search
+ *             through {@link LocalSearchToolkit} ({@code unbbayes.learning.search.HillClimbingSearch}), which
+ *             learns the same networks on every score (HillClimbingParityTest) and adds restarts, perturbation
+ *             and candidate parents. This class stays for code that calls it directly, and is removed in 2.0.0.
  */
+@Deprecated
 public class HillClimbing extends ScoringToolkit {
 
 	/** Safety limit on the number of arc changes. */

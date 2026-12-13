@@ -111,62 +111,65 @@ public class MutualInfoEdgeThicknessRegressionTest {
 		// to generate PNG image of the canvas
 		File tempFile = File.createTempFile(net.getName(), ".png");
 		tempFile.deleteOnExit();
-		NetworkWindow window = null;
 		if (tempFile.canWrite()) {
+			// build, switch and paint the window on the event thread, where Swing rebuilds its panes (#1603)
+			OnEdt.run(() -> {
 
-			// generate window with canvas to draw the BN
-			window = new NetworkWindow(net);
-			window.setPreferredSize(new Dimension(1920,1080));
-			window.pack();
+				// generate window with canvas to draw the BN
+				NetworkWindow window = new NetworkWindow(net);
+				window.setPreferredSize(new Dimension(1920,1080));
+				window.pack();
 			
-			// tell the controller that this is the algorithm we chose
-			window.getController().setInferenceAlgorithm(algorithm);
+				// tell the controller that this is the algorithm we chose
+				window.getController().setInferenceAlgorithm(algorithm);
 
-			// set up GUI of algorithm
-			MutualInfoEdgeStrengthOptionPanel options = new MutualInfoEdgeStrengthOptionPanel(algorithm);
-			options.setMediator(window.getController());
+				// set up GUI of algorithm
+				MutualInfoEdgeStrengthOptionPanel options = new MutualInfoEdgeStrengthOptionPanel(algorithm);
+				options.setMediator(window.getController());
 
-			// flush changes to option panel
-			options.commitChanges();
+				// flush changes to option panel
+				options.commitChanges();
 
-			// switch to compilation pane
-			// to access viewport of compiled BN
-			window.changeToPNCompilationPane();
-			window.setPreferredSize(new Dimension(1920,1080));
-			window.pack();
+				// switch to compilation pane
+				// to access viewport of compiled BN
+				window.changeToPNCompilationPane();
+				window.setPreferredSize(new Dimension(1920,1080));
+				window.pack();
 			
-			// populate the arc strength
-			algorithm.propagate();
+				// populate the arc strength
+				algorithm.propagate();
 			
-			// check for arc thickness
-			Optional<Float> maxWidth = Stream.of(window.getGraphPane().getComponents())
-					.filter(comp -> (comp instanceof UShapeLine)).map(comp -> (UShapeLine) comp)
-					.map(line -> line.getStroke().getLineWidth()).reduce((width1, width2) -> Math.max(width1, width2));
-			assertTrue(maxWidth.isPresent());
-			assertTrue(maxWidth.toString(),
-					maxWidth.get() <= MutualInfoEdgeStrengthOptionPanel.GuiEdgeListener.DEFAULT_MAX_WIDTH);
-			assertTrue(
-					maxWidth.toString(), maxWidth.get() >= MutualInfoEdgeStrengthOptionPanel.GuiEdgeListener.DEFAULT_MIN_WIDTH);
+				// check for arc thickness
+				Optional<Float> maxWidth = Stream.of(window.getGraphPane().getComponents())
+						.filter(comp -> (comp instanceof UShapeLine)).map(comp -> (UShapeLine) comp)
+						.map(line -> line.getStroke().getLineWidth()).reduce((width1, width2) -> Math.max(width1, width2));
+				assertTrue(maxWidth.isPresent());
+				assertTrue(maxWidth.toString(),
+						maxWidth.get() <= MutualInfoEdgeStrengthOptionPanel.GuiEdgeListener.DEFAULT_MAX_WIDTH);
+				assertTrue(
+						maxWidth.toString(), maxWidth.get() >= MutualInfoEdgeStrengthOptionPanel.GuiEdgeListener.DEFAULT_MIN_WIDTH);
 
-			Rectangle canvasSize = window.getController().calculateNetRectangle();
-			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
-					BufferedImage.TYPE_INT_ARGB);
+				Rectangle canvasSize = window.getController().calculateNetRectangle();
+				BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+						BufferedImage.TYPE_INT_ARGB);
 
-			Graphics2D graphic = bufferedImage.createGraphics();
-			window.getGraphPane().getGraphViewport().paint(graphic);
-			graphic.dispose();
+				Graphics2D graphic = bufferedImage.createGraphics();
+				window.getGraphPane().getGraphViewport().paint(graphic);
+				graphic.dispose();
 
-			// save image to temporary file
-			ImageIO.write(bufferedImage, "png", tempFile);
-			assertTrue(tempFile.exists());
-			assertTrue(tempFile.isFile());
+				// save image to temporary file
+				ImageIO.write(bufferedImage, "png", tempFile);
+				assertTrue(tempFile.exists());
+				assertTrue(tempFile.isFile());
 
-			// return to normal mode
-//			window.changeToPNEditionPane();
+				// return to normal mode
+	//			window.changeToPNEditionPane();
+			});
 		}
 
 		// remove automatic arcs
-		algorithm.restoreNetBackup(true);
+		// on the event thread: with a window attached, the restore resizes its shapes (GraphPane.resizeAllToFitText, #1603)
+		OnEdt.run(() -> algorithm.restoreNetBackup(true));
 
 		// arcs should be equal to the ones before we ran the algorithm
 		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());

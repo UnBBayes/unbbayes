@@ -93,7 +93,7 @@ P(evidência) = 0,6471 é a probabilidade de a grama estar molhada.
 
 ## 8. Dê um nome à sua rede
 
-A sua rede se chama Sem_titulo. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
+A sua rede se chama Sem título. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
 tecle Enter. Esc cancela. Renomear é uma edição: **Desfazer** volta atrás.
 
 ![Renomeando a rede pelo título](../assets/tutorials/web-pt/8-rename.png)

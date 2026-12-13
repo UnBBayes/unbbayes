@@ -55,6 +55,53 @@ issue #525). Phase 1, the service, is tracked in #715.
     Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
     (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
 
+    **REST API v1** (ADR #1315, `docs/design/rest-v1.md`, #1463): the same calls under `/api/v1/networks`,
+    the public, versioned contract that scripts and the Python client use; the editor keeps the
+    unversioned `/api/networks` below. A v1 call's `Location` is a v1 URL. v1 keeps the guards below
+    (`list-networks`, `allow-delete`, the per-client limits). Its OpenAPI document is served at
+    `/api/v1/openapi.json` and checked in at `web/server/api/openapi-v1.json`; after an intended API change,
+    regenerate it with `mvn test -Dtest=OpenApiV1DocumentTest -Dunbbayes.openapi.update=true` and commit
+    it. The Web workflow's `openapi` job runs `oasdiff` on a PR and fails a breaking change. `/api/info`
+    lists the versions served (`api.versions`) and only the actions this server runs.
+    `GET /api/info` is also the stable, unversioned operational endpoint (#1392): `version`, `commit` (the
+    short git sha the build came from, `unknown` for a build without git) and `coreVersion`. It needs no
+    sign-in, reads no database, and no per-client limit applies to it, so a monitor can poll it. The jar
+    takes the commit from `-Dunbbayes.commit=$(git rev-parse --short HEAD)`; the image from
+    `--build-arg COMMIT=$(git rev-parse --short HEAD)` (compose: `COMMIT=$(git rev-parse --short HEAD) docker compose up --build`).
+    v1 errors (ADR #1315 §3, #1464) add two optional fields to `{code, message, hint}`: `action`, the
+    action that failed, and `details`, specific to the code. A 429 or 503 sends `Retry-After` and the
+    same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
+    `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
+    New codes are additive: a client treats a `code` it does not know as an unknown error of that status.
+    **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
+    layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
+    `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
+    clientOpId, so a retry returns the first result; `If-Match: "N"` refuses an edit with 412
+    `stale_version` once the network has moved past version N, and the answer's `ETag` is the new
+    version. `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
+    request body is at most `unbbayes.web.limits.body-bytes` (1 MiB). A batch is all or nothing: if a
+    call fails, nothing changes and the answer is that call's error. A key names one call: reusing it
+    for another action or other arguments is 422 `idempotency_key_reused`. **Send a key if you will
+    retry**: without one, a retry after a lost answer or a 504 may apply the edit twice. A replay answers
+    the first edit's version, so re-read before chaining `If-Match`. Until login (Web 1.2.0) every REST
+    caller is author `rest`; with login, keys are scoped to the signed-in user.
+    **Reads** (#1466): `GET /api/v1/networks/{id}` sends `ETag: "<version>.<engine tag>"` (8 hex digits
+    of the engine version's hash, so an upgrade never answers 304 with stale JSON; `If-Match` accepts it and
+    reads the version), and `If-None-Match` answers 304 from the op log without opening the network. A read-only action also has a cacheable GET form,
+    `GET /api/v1/networks/{id}/actions/{action}?args=<JSON>[&version=N]`:
+    - its arguments are RFC 8785 canonical JSON (anything else answers 308 to the canonical URL; numbers
+      beyond ±2^53 are 400 `non_canonical_args`);
+    - URLs over 8 KiB are 414 `uri_too_long` (use POST);
+    - the `ETag` hashes the network, its version, the engine version, the action and the arguments, and
+      `If-None-Match` answers 304;
+    - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
+      and `memo-bytes` (16 MiB), and none over 1 MiB;
+    - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
+      per client, and a 304 or a memo hit is free;
+    - arguments end up in access logs, so send private evidence with POST.
+    `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
+    instance sets it until Web 1.2.0 brings login.
+
     | Call | What it does |
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |

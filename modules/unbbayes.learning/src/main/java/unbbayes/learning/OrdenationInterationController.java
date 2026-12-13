@@ -17,6 +17,16 @@ public class OrdenationInterationController {
 	private OrdenationWindow frame;
 	/*Paradigm algorithm metric parameter*/
 	private String[] pamp;
+
+	/** Whether the user moved a variable in the order list; K2 on an unchanged order gets a warning (#1083). */
+	private boolean orderChanged = false;
+
+	/** Asks about K2 without an order; a message box unless a test sets another (#1083). */
+	private LearnerDefaults.OrderWarningPrompt orderWarningPrompt = new LearnerDefaults.OrderWarningPrompt() {
+		public LearnerDefaults.OrderWarningChoice ask() {
+			return showOrderWarning();
+		}
+	};
 	
 	public OrdenationInterationController(ArrayList<Node> variables, OrdenationWindow frame){
 		this.variables = variables;
@@ -32,6 +42,7 @@ public class OrdenationInterationController {
         LearningNode aux = null;
         int index = ordenationJL.getSelectedIndex();
         if (index != 0){
+            orderChanged = true;
             listModel.remove(index);
             index--;
             listModel.add(index, auxName);
@@ -62,6 +73,7 @@ public class OrdenationInterationController {
         LearningNode aux = null;
         int index = ordenationJL.getSelectedIndex();
         if (index < listModel.getSize()-1){
+            orderChanged = true;
             listModel.remove(index);
             index++;
             listModel.add(index, auxName);
@@ -90,11 +102,48 @@ public class OrdenationInterationController {
 	
 	public void continueEvent(String p, String a, String m, String param){
 		/*Paradigm Algorithm Metric Parameter*/
-		pamp[0] = p;
-		pamp[1] = a;
-		pamp[2] = m;
-		pamp[3] = param; 	
-		frame.dispose();       
+		// K2 on the file's own order gets a warning first (#1083, D4); null: back to the dialog to set the order
+		String[] chosen = LearnerDefaults.resolve(p, a, m, param, orderChanged, orderWarningPrompt);
+		if (chosen == null) {
+			return;
+		}
+		System.arraycopy(chosen, 0, pamp, 0, pamp.length);
+		if (frame != null) {
+			frame.dispose();
+		}
+	}
+
+	/**
+	 * The K2 warning as a message box over the dialog, its texts from the Learning bundle (EN/PT).
+	 *
+	 * @return the user's answer; closing the box goes back to the dialog
+	 */
+	private LearnerDefaults.OrderWarningChoice showOrderWarning() {
+		java.util.ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+				unbbayes.learning.resources.Resources.class.getName());
+		Object[] options = { resource.getString("k2UseRecommended"), resource.getString("k2KeepK2"),
+				resource.getString("k2SetOrder") };
+		int answer = javax.swing.JOptionPane.showOptionDialog(frame, resource.getString("k2OrderWarning"),
+				resource.getString("k2OrderWarningTitle"), javax.swing.JOptionPane.DEFAULT_OPTION,
+				javax.swing.JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+		switch (answer) {
+		case 0:
+			return LearnerDefaults.OrderWarningChoice.USE_RECOMMENDED;
+		case 1:
+			return LearnerDefaults.OrderWarningChoice.KEEP_K2;
+		default:
+			return LearnerDefaults.OrderWarningChoice.CANCEL;
+		}
+	}
+
+	/** @param prompt asks about K2 without an order in place of the message box (tests) */
+	void setOrderWarningPrompt(LearnerDefaults.OrderWarningPrompt prompt) {
+		this.orderWarningPrompt = prompt;
+	}
+
+	/** @return whether the user moved a variable in the order list */
+	boolean isOrderChanged() {
+		return orderChanged;
 	}
 	
 	public void relationsEvent(){
@@ -134,6 +183,8 @@ public class OrdenationInterationController {
            		metricList.addItem(frame.getMetrics(i));            		
            	}
            	metricList.setEnabled(true);
+           	// back on score-based search: the default learner again, not the first items (#1083)
+           	LearnerDefaults.select(algorithmsList, metricList);
 	    } else if(index == 1) {	    	
 	 	    for(int i = 0; i < frame.getIcSize(); i++){			    
            		algorithmsList.addItem(frame.getIcAlgorithms(i));            		

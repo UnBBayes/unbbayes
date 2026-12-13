@@ -152,8 +152,10 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 
-**Names.** Network and node names use letters, digits and `_`, starting with a letter (at most
-64 characters), so every file format can save them; readable text goes in the description. State
+**Names.** Node names use letters, digits and `_`, starting with a letter (at most 64
+characters), so every file format can save them; readable text goes in the description. A network's
+name (`new_network`, `create_network`, `rename_network`) is any text of 1 to 100 characters, trimmed,
+without control characters: "Sem título" is fine, and the `.net` and XMLBIF writers escape it (#1296). State
 names are any text up to 64 characters without double quotes.
 
 **Tables.** A table has one row per combination of the parents' states. `get_cpt` lists the
@@ -194,8 +196,14 @@ no longer reported or saved (undoing the change brings it back).
 example `asia.net.provenance.json`), keyed by node name and by the parents' states; the network
 file itself does not change, so other tools read it as before. `open_network` reads the side file
 when it is there and reports parts that no longer fit as warnings with the code `provenance`. A
-save without any provenance removes an earlier side file, which would describe old numbers. The
-editor does not read or write the side file yet.
+save without any provenance, and without a table still at its default, removes an earlier side
+file, which would describe old numbers. The side file also lists the tables nobody has set yet
+(`defaultTables`), because the `.net` format cannot: after `open_network`, those nodes are still
+reported as defaults, as long as their numbers are still the uniform ones the file was saved with
+(#1522). So `save_network` now writes a side file next to every network that still has a default table, even one
+with no provenance at all, and its `provenanceFile` result is that file (the field names the file written, not
+a promise that provenance is in it). A save with every table set removes the side file again. The editor does not
+read or write the side file yet.
 
 The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
 editor) changed a row since the save, `open_network` drops that row's source and says so, since a

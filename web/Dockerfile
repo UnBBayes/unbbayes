@@ -14,6 +14,15 @@ ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
 # that pins released versions, versioning.md section 8), and that installs the core the MCP module pins.
 # It needs python3 (to read the poms) and git (to fetch a tag), which this image lacks or has: python3 is added.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+# A Maven repository to start from (#1606). Empty in git and for every build you run yourself or the release
+# (web-release.yml), which resolve from Maven Central as before. The CI job `image` (web.yml) puts the
+# repository of its restored Actions cache in web/m2-seed first, so the build asks Central only for what
+# is not cached. The core, the MCP module and the plug-ins are installed again below (and the jpf jar comes
+# from lib/repository), so everything of ours is dropped from the seed: org/unbbayes since the groupId
+# change (#1483), br/unb/cic for older caches.
+COPY web/m2-seed /seed
+RUN mkdir -p /m2 && cp -a /seed/. /m2/ && rm -rf /seed /m2/org/unbbayes /m2/br/unb/cic /m2/.keep && find /m2 -type f | wc -l > /seed.count \
+    && echo "Maven repository seeded with $(cat /seed.count) files; org/unbbayes files left in it: $(find /m2/org/unbbayes -type f 2>/dev/null | wc -l)"
 COPY pom.xml ./
 COPY lib lib
 COPY src src
@@ -28,9 +37,14 @@ RUN tools/release/web/install-pinned.sh
 COPY examples/bn examples/bn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
+# COMMIT is the short git sha shown by /api/info (#1392). The build context has no .git, so it comes in as a
+# build argument: docker build --build-arg COMMIT=$(git rev-parse --short HEAD) ...; "unknown" without it.
+ARG COMMIT=unknown
 RUN cd web/server \
-    && mvn -B -q -DskipTests -Pclient package \
+    && mvn -B -q -DskipTests -Pclient -Dunbbayes.commit="$COMMIT" package \
     && cp target/unbbayes-web-server-*.jar /unbbayes-web.jar
+# how many files the build added to the seeded repository (the installed core and MCP module are about 40)
+RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system --create-home unbbayes

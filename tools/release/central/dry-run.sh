@@ -13,6 +13,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 cd "$root"
+here="$root/tools/release/central"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -32,7 +33,7 @@ unset CENTRAL_TOKEN_USER CENTRAL_TOKEN_PASSWORD
 # 2. The released-dependencies rule, as a final release meets it. On main the project's own version is a
 #    SNAPSHOT; on a release branch (release/4.49.0) it is already the release version, and the script
 #    must then pass too (#1032: it failed there at "passed on a SNAPSHOT version").
-current=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+current=$("$here/pom-version.sh" pom.xml)
 case "$current" in
   *-SNAPSHOT)
     #    a) the project's own version is a SNAPSHOT, so the check must refuse it;
@@ -72,7 +73,7 @@ esac
 
 # 3. A release candidate that declares its snapshots (-Drelease.allowSnapshots=true) builds, with a
 #    non-snapshot version so the Central plug-in makes a bundle.
-version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+version=$("$here/pom-version.sh" pom.xml)
 mvn -B -P release -Drelease.allowSnapshots=true -DskipTests -DskipUpload=true deploy
 
 # 4. The bundle: every file Central requires, and every signature valid.

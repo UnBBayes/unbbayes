@@ -34,6 +34,14 @@ public interface ToolBackend {
 	 */
 	JSONObject call(String name, JSONObject arguments);
 
+	/**
+	 * The text the client shows the model about this server ({@code instructions} of initialize and discover).
+	 * A backend whose tools differ (the web server has no files) overrides it.
+	 */
+	default String instructions() {
+		return McpServer.INSTRUCTIONS;
+	}
+
 	/** The resources for {@code resources/list}, for example one per open network. */
 	JSONArray resources();
 

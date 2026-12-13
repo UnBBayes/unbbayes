@@ -3,6 +3,7 @@ package unbbayes.tools;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -73,6 +74,9 @@ public class CiDraftGatingTest {
 			if (name.equals("select")) {
 				continue; // always runs, even on a draft: it only reads the diff
 			}
+			if (name.equals("nightly-report")) {
+				continue; // only for the schedule event (#1613), so it never runs for a pull request
+			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
 				assertFalse("build must run on a draft too (it compiles)", head.contains("\n    if:"));
@@ -120,6 +124,54 @@ public class CiDraftGatingTest {
 			}
 		}
 		assertEquals(1, waiting);
+	}
+
+	/**
+	 * #1610: {@code select} runs only for a pull request, because a push to main, release/* or a tag always runs
+	 * everything and the shards must not queue behind a job whose answer is fixed. So every job that needs it must
+	 * still run when it is skipped: its guard holds a status function ({@code !cancelled()} or {@code always()}),
+	 * and no job reads a select output without a fallback.
+	 */
+	@Test
+	public void selectRunsOnlyForPullRequestsAndNoJobWaitsOnItBlindly() throws Exception {
+		int dependents = 0;
+		for (String[] job : jobs(build())) {
+			String text = job[1].replaceAll("\\s+", " ");
+			if (job[0].equals("select")) {
+				assertTrue("select runs only for a pull request", text.contains("if: github.event_name == 'pull_request'"));
+				continue;
+			}
+			Matcher m = Pattern.compile("(?m)^    needs:\\s*(.*)$").matcher(job[1]);
+			if (m.find() && m.group(1).contains("select")) {
+				dependents++;
+				assertTrue(job[0] + " must still run when select is skipped", text.contains("!cancelled()") || text.contains("always()"));
+			}
+			if (text.contains("fromJSON(needs.select.outputs.shards")) {
+				assertTrue(job[0] + " needs a fallback shard list for a push", text.contains("needs.select.outputs.shards || '["));
+			}
+		}
+		assertEquals("newer-java, modules-shard, modules-shard-mac-pilot, modules, launchers, learning-macos", 6, dependents);
+	}
+
+	/** #1610: Java 25 gates and 27 is report-only, in one job: 27's steps cannot fail the job. */
+	@Test
+	public void newerJavaIsOneJobAndJava27CannotFailIt() throws Exception {
+		String yml = build();
+		assertFalse("no matrix of Java versions any more", yml.contains("java: ['25', '27']"));
+		for (String[] job : jobs(yml)) {
+			if (job[0].equals("newer-java")) {
+				String text = job[1];
+				for (String step : new String[] { "Test on Java 27 (report-only)", "Check that each plug-in loads from its ZIP on Java 27 (report-only)", "Set up Java 27" }) {
+					int at = text.indexOf("- name: " + step);
+					assertTrue(step, at >= 0);
+					int end = text.indexOf("\n      - ", at + 1);
+					assertTrue(step + " is report-only", text.substring(at, end < 0 ? text.length() : end).contains("continue-on-error: true"));
+				}
+				assertTrue(text.contains("name: newer-java (25, 27)"));
+				return;
+			}
+		}
+		fail("newer-java job not found");
 	}
 
 	/** Marking a draft ready, and converting to draft, are event types of their own: not in the default list. */
