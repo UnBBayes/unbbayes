@@ -46,7 +46,9 @@ No_Visit    Absent     Smoker         Absent         False          Normal      
 
 O plug-in também lê **CSV com linha de cabeçalho** (`.csv`, ou qualquer arquivo cuja primeira linha tenha
 vírgulas), como uma planilha o salva. Uma célula vazia é um valor ausente, e espaços dentro de um valor viram
-`_`, então o estado `No visit` é lido como `No_visit`.
+`_`, então o estado `No visit` é lido como `No_visit`. Um código como `-99` para "desconhecido" é lido como um
+estado, não como ausente: apague-o antes, ou, em Java, declare-o com `CsvDataSet.read(reader, "?", Set.of("-99"))`,
+que também conta os valores ausentes de cada coluna ([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)).
 
 | Coluna | Variável da *Asia* | Estados |
 |---|---|---|

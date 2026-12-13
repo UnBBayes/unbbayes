@@ -42,7 +42,9 @@ No_Visit    Absent     Smoker         Absent         False          Normal      
 
 The plug-in also reads **CSV with a header row** (`.csv`, or any file whose first line has commas), as a
 spreadsheet saves it. An empty cell is a missing value, and spaces inside a value become `_`, so the state
-`No visit` is read as `No_visit`.
+`No visit` is read as `No_visit`. A code such as `-99` for "unknown" is read as a state, not as missing: blank it
+out first, or, from Java, declare it with `CsvDataSet.read(reader, "?", Set.of("-99"))`, which also counts each
+column's missing values ([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)).
 
 | Column | Variable of *Asia* | States |
 |---|---|---|
