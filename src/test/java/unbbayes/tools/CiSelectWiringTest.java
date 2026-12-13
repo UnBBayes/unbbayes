@@ -40,12 +40,13 @@ public class CiSelectWiringTest {
 		assertTrue("a failed select must not skip the job silently", yml.contains("!cancelled() &&"));
 	}
 
-	/** The select job exists, always runs, and passes the event and ref so main, release/* and tags run everything. */
+	/** The select job exists, runs for every pull request (not for a push, #1610), and passes the event and ref so main, release/* and tags run everything. */
 	@Test
 	public void selectJobPassesEventAndRef() throws Exception {
 		String yml = build();
 		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
-		assertFalse("select has no if:", sel.contains("\n    if:"));
+		assertTrue("select runs only for a pull request; a push runs everything without it (#1610)",
+				sel.contains("\n    if: github.event_name == 'pull_request'\n"));
 		assertTrue(sel.contains("select_jobs.py --event \"$EVENT\" --ref \"$REF\""));
 		assertTrue(sel.contains("--github-output \"$GITHUB_OUTPUT\""));
 		assertTrue("build, headless and plugins stay unconditional", !yml.contains("needs.select.outputs.build")
