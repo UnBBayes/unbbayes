@@ -81,4 +81,12 @@ if [ "${2:-}" = "--no-system-java" ]; then
 	grep 'java.home = ' "$WORK/err" | tr -d '\r' | grep -Eq 'runtime$' ||
 		fail "the server did not run on the bundle's runtime ($(grep 'java.home = ' "$WORK/err"))"
 fi
+# a Java agent that cannot load (JAVA_TOOL_OPTIONS) must be named by the launcher, not reported as "no Java 17" (#1597)
+if [ "${launcher%.cmd}" = "$launcher" ]; then
+	if JAVA_TOOL_OPTIONS="-javaagent:$WORK/no-such-agent.jar" run "$launcher" --root "$root" < /dev/null > "$WORK/out2" 2> "$WORK/err2"; then
+		fail "a broken Java agent in JAVA_TOOL_OPTIONS did not stop the launcher"
+	fi
+	grep -q 'JAVA_TOOL_OPTIONS' "$WORK/err2" || fail "the launcher did not name JAVA_TOOL_OPTIONS for a broken agent ($(head -c 300 "$WORK/err2"))"
+	grep -q 'no Java 17' "$WORK/err2" && fail "a broken agent was reported as 'no Java 17'"
+fi
 echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query)"
