@@ -13,7 +13,7 @@ WORKDIR /src
 ARG CORE_REF=v4.48.85
 ARG CORE_SHA=2951ec437ea15c1b223bae35e20101f519474582
 ARG MCP_REF=mcp-v1.0.0
-ARG MCP_SHA=TBD-after-mcp-v1.0.0-is-published
+ARG MCP_SHA=4bc0099977c975921e4219ed0f08762b38806bd9
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
