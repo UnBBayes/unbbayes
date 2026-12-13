@@ -202,6 +202,12 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+		<!-- The released core the plug-in compiles and runs on (#1482); the test-jar below stays the reactor's
+		     SNAPSHOT, at test scope, as in unbbayes.learning (#1642). -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+	</properties>
+
 	<build>
 		<plugins>
 			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
@@ -239,7 +245,9 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<!-- the released core, as unbbayes.learning (#1503, #1482): a release on Central cannot depend on a
+				     SNAPSHOT -->
+				<version>${unbbayes.core.release}</version>
 			</dependency>
 			
 			<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-learning.md (#415, #443) -->
@@ -330,4 +338,113 @@
   		</site>
 	</distributionManagement>
 	<description>UnBBayes Incremental Learning, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
+	<profiles>
+		<!-- mvn -P release: checks a final release (no SNAPSHOT version or dependency) and builds the bundle Central
+		     needs (#1482; versioning.md section 8, docs/design/maven-central.md). -->
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- the core's tests jar is not on Central (#1642): exactly that artifact, at test scope -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- Central requires a sources jar, a javadoc jar and signatures (#1482, as the core's release
+					     profile, docs/design/maven-central.md). Doclint is off: the old Javadoc has comments it rejects. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-source-plugin</artifactId>
+						<version>3.3.1</version>
+						<executions>
+							<execution>
+								<id>attach-sources</id>
+								<goals>
+									<goal>jar-no-fork</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-javadoc-plugin</artifactId>
+						<version>3.12.0</version>
+						<configuration>
+							<doclint>none</doclint>
+							<source>8</source>
+							<encoding>UTF-8</encoding>
+							<quiet>true</quiet>
+						</configuration>
+						<executions>
+							<execution>
+								<id>attach-javadocs</id>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<version>3.2.8</version>
+						<configuration>
+							<signer>bc</signer>
+						</configuration>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- One bundle to the Central Portal; autoPublish is off, so it waits there until Rommel presses
+					     Publish (a release on Central cannot be deleted or replaced). -->
+					<plugin>
+						<groupId>org.sonatype.central</groupId>
+						<artifactId>central-publishing-maven-plugin</artifactId>
+						<version>0.12.0</version>
+						<extensions>true</extensions>
+						<configuration>
+							<publishingServerId>central</publishingServerId>
+							<autoPublish>false</autoPublish>
+							<deploymentName>${project.groupId}:${project.artifactId}:${project.version}</deploymentName>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

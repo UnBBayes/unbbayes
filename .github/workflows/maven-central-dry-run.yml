@@ -13,11 +13,15 @@ on:
     tags: ['**']
     paths:
       - 'pom.xml'
+      - 'modules/unbbayes.learning/pom.xml'
+      - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
   pull_request:
     paths:
       - 'pom.xml'
+      - 'modules/unbbayes.learning/pom.xml'
+      - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
   workflow_dispatch:
@@ -58,6 +62,19 @@ jobs:
         with:
           name: central-bundle-dry-run
           path: target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The Learning plug-ins (#1482): both bundles built, signed with a throwaway key and checked; nothing uploaded
+      - name: Build and sign the Learning bundles with a throwaway key, upload nothing
+        run: tools/release/central/dry-run-learning.sh
+
+      - name: Keep the Learning bundles for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-learning-dry-run
+          path: modules/unbbayes.learning*/target/central-publishing/central-bundle.zip
           if-no-files-found: ignore
           retention-days: 7
 
