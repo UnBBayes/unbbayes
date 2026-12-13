@@ -18,6 +18,9 @@ on:
     branches:
       - main
       - 'release/**'
+      # A working branch whose name ends in -commit (release/4.49.0-commit) is built by its pull request
+      # into the release branch; building it on push as well ran every such commit twice (#1565).
+      - '!release/**-commit'
     tags:
       - 'v*'
       - 'mcp-v*'
