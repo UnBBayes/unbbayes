@@ -195,7 +195,7 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>org.unbbayes</groupId> -->
 <!-- 				<artifactId>unbbayes.prs.mebn</artifactId> -->
-<!-- 				<version>1.20.20-SNAPSHOT</version> -->
+<!-- 				<version>1.20.20</version> -->
 <!-- 				<optional>false</optional> -->
 <!-- 			</dependency> -->
 			<dependency>
