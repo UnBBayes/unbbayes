@@ -201,3 +201,4 @@ public class ProbabilisticNetwork
 	}
 
 }
+// proof #1566
