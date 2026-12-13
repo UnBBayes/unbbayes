@@ -20,7 +20,7 @@ to the current eclipse workspace, and then configure m2e plugin to "enable works
 (alternative procedure)
 Get the newest UnBBayes' JAR file and run the following command.
 Substitute <UnBBayes Jar File> to the actual file name you have.
-mvn install:install-file -DgroupId=br.unb.cic -DartifactId=unbbayes -Dversion=4.11.5 -Dpackaging=jar -Dfile=<UnBBayes Jar File>
+mvn install:install-file -DgroupId=org.unbbayes -DartifactId=unbbayes -Dversion=4.11.5 -Dpackaging=jar -Dfile=<UnBBayes Jar File>
 
 
 

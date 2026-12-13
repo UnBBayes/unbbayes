@@ -42,7 +42,7 @@
       <outputFileNameMapping>unbbayes.metaphor.jar</outputFileNameMapping>
       <useProjectArtifact>false</useProjectArtifact>
       <includes>
-        <include>br.unb.cic:unbbayes.metaphor</include>
+        <include>org.unbbayes:unbbayes.metaphor</include>
       </includes>
     </dependencySet>
   </dependencySets>
