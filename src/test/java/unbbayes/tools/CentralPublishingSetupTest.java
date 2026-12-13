@@ -160,6 +160,40 @@ public class CentralPublishingSetupTest {
 	}
 
 	/**
+	 * #1639: run 49090159420 hung 8 minutes in the Version step, where `mvn help:evaluate` had to download the
+	 * help plugin on an empty cache. The version is now read from pom.xml without Maven, in the publish workflow
+	 * and in the dry run, and the build step fails a stuck download in a minute and retries a failed one.
+	 */
+	@Test
+	public void versionIsReadWithoutTheHelpPluginAndDownloadsFailFast() throws Exception {
+		for (String file : new String[] { ".github/workflows/maven-central.yml", "tools/release/central/dry-run.sh" }) {
+			assertFalse(file + " must not use help:evaluate", read(file).contains("help:evaluate"));
+			assertTrue(file + " reads the version with pom-version.sh", read(file).contains("pom-version.sh"));
+		}
+		String yml = read(".github/workflows/maven-central.yml");
+		assertTrue("the Version step has its own timeout", yml.substring(yml.indexOf("- name: Version")).startsWith("- name: Version\n        timeout-minutes:"));
+		assertTrue("resolver connect and request timeouts", yml.contains("-Daether.connector.connectTimeout=") && yml.contains("-Daether.connector.requestTimeout="));
+		// the upload happens at most once per run: the shim retries only the resolve-and-package step; the deploy
+		// step runs with MVN_SHIM_RETRIES=0, without resolver timeouts, and is not in a loop
+		int verify = yml.indexOf("mvn -B -P release -DskipTests verify");
+		int upload = yml.indexOf("MVN_SHIM_RETRIES=0 mvn -B -P release -DskipTests deploy");
+		assertTrue("the resolve step packages without deploying", verify > 0 && upload > verify);
+		assertEquals("the deploy runs only once, with no retry", yml.indexOf("deploy\n"), yml.lastIndexOf("deploy\n"));
+		assertFalse("deploy never runs without MVN_SHIM_RETRIES=0", yml.replace("MVN_SHIM_RETRIES=0 mvn -B -P release -DskipTests deploy", "").contains("-DskipTests deploy"));
+		String resolveStep = yml.substring(yml.indexOf("- name: Resolve and package"), yml.indexOf("- name: Upload the bundle"));
+		String uploadStep = yml.substring(yml.indexOf("- name: Upload the bundle"));
+		assertTrue("resolver timeouts apply to resolution", resolveStep.contains("aether.connector.requestTimeout"));
+		assertFalse("not to the upload: a slow answer must not become a timeout and a second upload", uploadStep.contains("aether.") || uploadStep.contains("MAVEN_OPTS"));
+		assertFalse("and must not loop", uploadStep.contains("for ") || uploadStep.contains("while ") || uploadStep.contains("until "));
+		assertFalse("the resolve step needs no Central token", resolveStep.contains("CENTRAL_TOKEN"));
+		assertTrue("a failed upload step is checked in the Portal before a re-dispatch",
+				read("docs/design/maven-central.md").contains("before any re-dispatch"));
+		assertFalse("no mirror for the signed bundle: Central itself (CiMirrorTest guards the rest)", yml.contains("tools/ci/settings.xml"));
+		assertTrue("the timeouts are system properties (MAVEN_OPTS), not MAVEN_ARGS, which CiMirrorTest reserves for the mirror", yml.contains("MAVEN_OPTS"));
+		assertTrue(read(".github/workflows/maven-central-dry-run.yml").contains("tools/release/central/test-pom-version.sh"));
+	}
+
+	/**
 	 * The tag check must refuse a snapshot or mismatched pom and any commit but the tip of release/&lt;version&gt;
 	 * (#1634: the first v4.49.0 pointed at main). The behaviour is exercised by test-check-tag.sh in the dry run;
 	 * this guards the rules so a later edit cannot drop them silently.

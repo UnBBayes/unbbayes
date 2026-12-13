@@ -49,6 +49,10 @@ jobs:
       - name: Tag checks of the publish workflow
         run: tools/release/central/test-check-tag.sh
 
+      # the version reader of the publish workflow and of this dry run (#1639): no Maven, no downloads
+      - name: Version reader
+        run: tools/release/central/test-pom-version.sh
+
       - name: Build and sign a bundle with a throwaway key, upload nothing
         run: tools/release/central/dry-run.sh
 
