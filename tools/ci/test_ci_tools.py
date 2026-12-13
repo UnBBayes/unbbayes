@@ -244,6 +244,35 @@ class VerifyTest(unittest.TestCase):
             # ...but a named shard that did not report is still a problem
             self.assertEqual(['shard rest did not report'], counts.verify(root, ['protege', 'rest']))
 
+    def test_one_shard_downloaded_loose_is_adopted_and_summed(self):
+        # download-artifact puts a lone artifact's files straight into counts/ (#1703): the summary used to
+        # fail with FileNotFoundError because its counts/*/ glob found nothing
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / 'shard-status.txt').write_text('success\n')
+            (Path(root) / 'surefire-counts.tsv').write_text(
+                'module\ttests\tfailures\terrors\tskipped\nm-rest\t4\t0\t0\t1\n')
+            counts.adopt_single(root, ['rest'])
+            counts.latest(root)
+            self.assertEqual([], counts.verify(root, ['rest']))
+            self.assertEqual([4, 0, 0, 1], counts.merge(counts.collect(root))['m-rest'])
+
+    def test_several_shards_in_folders_are_summed_and_adopt_does_nothing(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.with_counts(root, {})
+            counts.adopt_single(root, shard.SHARDS)
+            merged = counts.merge(counts.collect(root))
+            self.assertEqual(len(shard.SHARDS), len(merged))
+            self.assertEqual([], counts.verify(root, shard.SHARDS))
+
+    def test_no_counts_at_all_is_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(SystemExit) as caught:
+                counts.collect(root)
+            self.assertIn('no shard uploaded its counts', str(caught.exception))
+            (Path(root) / 'shard-status.txt').write_text('success\n')
+            with self.assertRaises(SystemExit):
+                counts.adopt_single(root, ['a', 'b'])
+
     def test_all_shards_reporting_success_pass(self):
         with tempfile.TemporaryDirectory() as d:
             self.with_counts(d, {})
