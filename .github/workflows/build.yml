@@ -244,7 +244,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [protege, protege-query, optimizer, markov-sbn, rest]
+        shard: [protege, protege-query, optimizer, markov-sbn, sbn-cli, rest]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
