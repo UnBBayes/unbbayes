@@ -201,3 +201,4 @@ public class ProbabilisticNetwork
 	}
 
 }
+// throwaway timing probe for #1508, do not merge
