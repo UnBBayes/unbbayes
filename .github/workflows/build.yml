@@ -48,11 +48,15 @@ concurrency:
 
 jobs:
   # Decides from the changed paths which of the heavy jobs below this change needs (tools/ci/select_jobs.py,
-  # #1508 phase 3). It always runs and is cheap. It never decides "skip" for main, release/*, tags or any
+  # #1508 phase 3). It is cheap. It never decides "skip" for main, release/*, tags or any
   # path it does not know: those run everything. The jobs read its outputs with `!= 'false'`, so when this
   # job fails or prints nothing they all run (fail safe), and a skipped job keeps its check name, which
   # branch protection counts as passed. The `build`, `headless` and `plugins` jobs always run.
   select:
+    # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
+    # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
+    # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -192,22 +196,23 @@ jobs:
 
   # The core tests and the plug-in load check on newer Java than the build uses (issue #705), so
   # a Java release that removes something UnBBayes relies on is caught here, not by users. Java 25 is
-  # the newest LTS and gates; the latest release is report-only. A local run on 25 (Dec 2026) passed
+  # the newest LTS and gates; the latest release (27) is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
+  #
+  # One job, 25 then 27 (#1610). They were two matrix jobs of about 4 minutes each, and every job costs a
+  # wait for a free runner (about 4 to 15 minutes on main when many builds queue). The checks are not
+  # required by the main ruleset (only `build` and `headless` are). 27's steps are report-only
+  # (continue-on-error) and run even when 25 failed, so a 25 failure fails the job and a 27 failure does not.
   newer-java:
+    name: newer-java (25, 27)
     # not on a draft pull request (see the header), and not when the change does not need it (select)
     needs: select
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.newer_java != 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        java: ['25', '27']
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.java != '25' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -215,22 +220,56 @@ jobs:
 
       - uses: ./.github/actions/maven-setup
         with:
-          java-version: ${{ matrix.java }}
+          java-version: '25'
           scope: newer-java
           central-mirror: 'true'
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
-      - name: Test on Java ${{ matrix.java }}
+      - name: Test on Java 25
         run: xvfb-run -a mvn -B test
 
-      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+      - name: Check that each plug-in loads from its ZIP on Java 25
         run: tools/plugin-check/check-plugins.sh
 
-      - name: Upload test reports
+      - name: Upload test reports (Java 25)
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-reports-java-${{ matrix.java }}
+          name: surefire-reports-java-25
+          path: |
+            target/surefire-reports
+            target/plugin-check/check/*/check.err
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Report-only: each step may fail without failing the job, and runs even if a Java 25 step failed.
+      - name: Set up Java 27
+        id: java27
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: ''
+
+      - name: Test on Java 27 (report-only)
+        id: test27
+        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        continue-on-error: true
+        run: xvfb-run -a mvn -B clean test
+
+      - name: Check that each plug-in loads from its ZIP on Java 27 (report-only)
+        id: check27
+        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        continue-on-error: true
+        run: tools/plugin-check/check-plugins.sh
+
+      - name: Upload test reports (Java 27)
+        if: ${{ !cancelled() && (steps.test27.outcome == 'failure' || steps.check27.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-java-27
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
@@ -270,8 +309,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # only the shards that hold an affected module (select); every shard when select narrowed nothing
-        shard: ${{ fromJSON(needs.select.outputs.shards) }}
+        # only the shards that hold an affected module (select); every shard when select narrowed nothing or did
+        # not run (a push). The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -395,11 +435,12 @@ jobs:
     # only when `select` sends the markov-sbn shard to the hosted runners (#1562, #1571), so the two can be compared
     needs: select
     if: >-
+      !cancelled() &&
       (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) &&
-      contains(fromJSON(needs.select.outputs.shards), 'markov-sbn')
+      contains(fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]'), 'markov-sbn')
     runs-on: [self-hosted, macOS, unbbayes-mac]
     continue-on-error: true
     timeout-minutes: 60

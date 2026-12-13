@@ -1,5 +1,7 @@
 """Tests of modules-shard.py and surefire-counts.py (#1508). Run: python3 tools/ci/test_ci_tools.py"""
 import importlib.util
+import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,13 +86,16 @@ class ShardTest(unittest.TestCase):
     def test_the_build_matrix_comes_from_select_and_no_shard_is_listed_in_the_workflow(self):
         # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
-        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards) }}', yml)
+        fallback = "'%s'" % json.dumps(shard.SHARDS)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards || %s) }}' % fallback, yml)
         self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
         self.assertIn('modules-shard.py --shards-json', yml)
         self.assertIn('modules-shard.py --needed', yml)
         self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
-        for name in shard.SHARDS:
-            self.assertNotIn('"%s"' % name, yml)
+        # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
+        # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
+        self.assertEqual(2, yml.count(fallback), 'the matrix and the Mac pilot carry the same fallback')
+        self.assertEqual(2, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
