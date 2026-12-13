@@ -70,13 +70,21 @@ class ShardTest(unittest.TestCase):
         finally:
             shard.SPLIT = saved
 
-    def test_the_build_matrix_falls_back_to_every_shard(self):
-        # the matrix comes from select's `shards` output; without it (select failed or printed nothing) it is every shard
+    def test_the_build_matrix_comes_from_select_and_no_shard_is_listed_in_the_workflow(self):
+        # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
-        every = '[%s]' % ','.join('"%s"' % name for name in shard.SHARDS)
-        self.assertIn("fromJSON(needs.select.outputs.shards || '%s')" % every, yml)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards) }}', yml)
+        self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
+        self.assertIn('modules-shard.py --shards-json', yml)
         self.assertIn('modules-shard.py --needed', yml)
         self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
+        for name in shard.SHARDS:
+            self.assertNotIn('"%s"' % name, yml)
+
+    def test_the_shard_list_as_json_is_every_shard(self):
+        import json, subprocess, sys
+        out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)
+        self.assertEqual(shard.SHARDS, json.loads(out))
 
 
 class AffectedShardsTest(unittest.TestCase):
@@ -86,42 +94,42 @@ class AffectedShardsTest(unittest.TestCase):
     def needed(self, listed):
         return shard.needed_shards(self.MODULES, listed)
 
+    def holder(self, module):
+        return [name for name in shard.SHARDS if module in shard.shard_modules(name, self.MODULES)]
+
+    def test_a_change_needs_exactly_the_shards_that_hold_the_module(self):
+        for module in self.MODULES:
+            self.assertEqual(self.holder(module), self.needed('["modules/%s"]' % module), module)
+
     def test_a_protege_only_change_needs_the_two_protege_shards(self):
         self.assertEqual(['protege', 'protege-query'], self.needed('["modules/unbbayes.gui.mebn.ontology.protege"]'))
 
     def test_a_change_in_rest_only_needs_rest(self):
         self.assertEqual(['rest'], self.needed('["modules/a"]'))
 
-    def test_a_nested_module_is_found_by_its_path(self):
-        self.assertEqual(['markov-sbn'], self.needed('["modules/unbbayes.prs.sbn/cli"]'))
-
     def test_every_shard_that_holds_an_affected_module_runs(self):
-        self.assertEqual(['optimizer', 'markov-sbn', 'rest'],
-                         self.needed('["modules/OptimizerUtils","modules/MarkovEngine","modules/b"]'))
+        self.assertEqual(['optimizer', 'rest'], self.needed('["modules/OptimizerUtils","modules/b"]'))
 
     def test_a_missing_empty_or_broken_list_runs_every_shard(self):
         for listed in (None, '', '  ', '[]', 'not json', '{"a": 1}', '[1, 2]'):
             self.assertEqual(shard.SHARDS, self.needed(listed), repr(listed))
 
     def test_a_list_naming_no_known_module_runs_no_shard(self):
-        # select never prints this for a code change (it sets modules=false and the job is skipped); the
-        # shards are then not needed
+        # select never prints this for a code change (it sets modules=false and the job is skipped)
         self.assertEqual([], self.needed('["modules/does-not-exist"]'))
 
     def test_a_shard_tests_only_its_affected_modules(self):
-        listed = '["modules/MarkovEngine"]'
-        keep = set(shard.affected_modules(self.MODULES, listed))
+        keep = set(shard.affected_modules(self.MODULES, '["modules/MarkovEngine"]'))
         self.assertEqual(['MarkovEngine'], [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
 
     def test_no_list_means_all_of_the_shards_modules(self):
         keep = set(shard.affected_modules(self.MODULES, ''))
-        self.assertEqual(['MarkovEngine', 'unbbayes.prs.sbn/cli'],
+        self.assertEqual(shard.shard_modules('markov-sbn', self.MODULES),
                          [m for m in shard.shard_modules('markov-sbn', self.MODULES) if m in keep])
 
-    def test_the_real_core_change_list_needs_every_shard(self):
-        # select prints every module for a core change; every shard must then run
-        every = ['modules/' + m for m in shard.all_modules()]
+    def test_a_core_change_list_needs_every_shard(self):
         import json
+        every = ['modules/' + m for m in shard.all_modules()]
         self.assertEqual(shard.SHARDS, shard.needed_shards(shard.all_modules(), json.dumps(every)))
 
 

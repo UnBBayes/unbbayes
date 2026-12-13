@@ -179,8 +179,7 @@ Given Alarm = on, average of 10000 runs, to the nearest 5 %:
 
 The opinions are those of step 2 and the probabilities after Compile those of step 3 of
 [the GUI tutorial](sbn.md). The last block is the table of step 4, rounded to the nearest 5 %: Monte Carlo
-gives slightly different averages on every run ([#561](https://github.com/UnBBayes/unbbayes/issues/561)), and
-this rounding makes the output the same each time.
+gives slightly different averages on every run, and this rounding makes the output the same each time.
 
 ## How it works
 
@@ -197,6 +196,23 @@ this rounding makes the output the same each time.
    tables from the counts (Dirichlet distributions), runs the junction tree with each, and turns the spread
    of the results into an opinion per node. The program does that 10,000 times, each on a fresh copy, and
    averages.
+
+## Repeatable results
+
+Since SBN 0.2.0 ([#561](https://github.com/UnBBayes/unbbayes/issues/561)) you can seed the sampling. Call
+`setSeed` before `run()`, and the same network with the same evidence gives the same numbers on every run;
+`setMaxIterations` sets how many sets of tables `propagate()` draws (100 by default):
+
+```java
+IterativeJunctionTreeSBNAlgorithm algorithm = new IterativeJunctionTreeSBNAlgorithm();
+algorithm.setSeed(42);
+algorithm.setMaxIterations(1000);
+algorithm.setNet(fresh);
+algorithm.run();
+```
+
+With a seed, one run is enough where the program above averages 10,000. The GUI has no setting for these yet
+([#296](https://github.com/UnBBayes/unbbayes/issues/296)).
 
 ## Next steps
 

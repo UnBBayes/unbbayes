@@ -11,7 +11,8 @@
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
 "modules/unbbayes.prs.sbn/cli". A list that is missing, empty or not valid JSON means "everything" (fail safe),
-so a failed or silent selection runs every shard with every module.
+so a failed or silent selection runs every shard with every module. The shards are read from SLOW, never
+listed in the workflow, so a later split needs no change to build.yml.
 
 The `modules` job used to test all 37 modules in one reactor (30 min on main, 25 of them in four
 modules). Now four jobs each test their own group, so every module is still tested exactly once on every
