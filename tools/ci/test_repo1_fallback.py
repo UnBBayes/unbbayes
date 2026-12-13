@@ -23,7 +23,6 @@ class Repo1FallbackTest(unittest.TestCase):
     def test_fallback_id_is_not_captured_by_the_mirror(self):
         mirror = self.settings.find('.//m:mirror', NS)
         self.assertEqual('central', mirror.findtext('m:mirrorOf', namespaces=NS))
-        self.assertNotEqual('central', 'central-unbbayes')
 
     def test_fallback_profile_is_active(self):
         active = [a.text for a in self.settings.iterfind('.//m:activeProfile', NS)]
