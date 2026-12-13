@@ -19,9 +19,7 @@
 # (autoPublish is off in the release profile). Agents never hold the key or the tokens.
 #
 # The dry run (maven-central-dry-run.yml) builds the same bundle with a throwaway key, no upload.
-# The MCP module's release profile and dry run are in (#1477). Its publish trigger on mcp-v* tags is not:
-# it waits for the JPF jar to be on Central (core 4.49.0's POM needs org.unbbayes.thirdparty:jpf, which
-# Central does not have yet), and for the release go.
+# The MCP module is published by maven-central-mcp.yml, on mcp-v* tags (#1673); this one refuses them.
 name: Maven Central
 
 on:
@@ -57,7 +55,7 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-          tools/release/central/check-tag.sh "$REF_NAME" "$GITHUB_SHA"
+          tools/release/central/check-tag.sh core "$REF_NAME" "$GITHUB_SHA"
 
       # setup-java writes a settings.xml whose server `central` reads the two token variables
       - uses: actions/setup-java@v6

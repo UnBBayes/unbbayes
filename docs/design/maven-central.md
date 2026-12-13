@@ -133,7 +133,10 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
 3. **The `release` profile and the publish workflow** [4.49.0], with the §8 enforcer check, and a
    dry run that builds and signs a bundle with a throwaway key in CI without uploading. Size M.
    Needs Rommel's steps 1–5 before the first real run.
-4. **MCP on Central** [mcp-1.1.0]: depends on core 4.49.0 from Central. Size S.
+4. **MCP on Central** [mcp-1.1.0]: depends on core 4.49.0 from Central. Size S. The `release` profile and dry
+   run are in (#1477); the publish is `maven-central-mcp.yml`, run by hand on `mcp-v<version>` the same way
+   (tip of `release/mcp-<version>`, `mcp/pom.xml` final and equal to the tag, dependencies resolve from
+   Central), in the same environment (#1673). Its real run waits for the JPF jar (#1657) and the release go.
 5. **One issue per plug-in** in its team's release; for those with `lib/repository` jars, first
    the third-party jars (licences checked) or a replacement. Sizes vary.
 

@@ -242,8 +242,8 @@ public class CentralPublishingSetupTest {
 	public void tagCheckRequiresAFinalPomAndTheReleaseTip() throws Exception {
 		String check = read("tools/release/central/check-tag.sh");
 		assertTrue("must refuse a snapshot pom", check.contains("-SNAPSHOT"));
-		assertTrue("must compare the pom with the tag", check.contains("pom.xml at $sha is $pom"));
-		assertTrue("must require the tip of the release branch", check.contains("refs/remotes/origin/release/$version"));
+		assertTrue("must compare the pom with the tag", check.contains("$pomfile at $sha is $pom"));
+		assertTrue("must require the tip of the release branch", check.contains("refs/remotes/origin/$branch"));
 		String tests = read("tools/release/central/test-check-tag.sh");
 		assertTrue("the v4.49.0 miss must stay a test case", tests.contains("the v4.49.0 miss"));
 	}
@@ -317,5 +317,44 @@ public class CentralPublishingSetupTest {
 		assertTrue(script.contains("*-SNAPSHOT)"));
 		assertTrue("a release version must still pass the release check", script.contains("passes on the release version"));
 		assertTrue("main's SNAPSHOT refusal is kept", script.contains("cannot be a snapshot"));
+	}
+
+	/**
+	 * The MCP publish (#1673) is its own manual workflow for mcp-v* tags: same guarded environment and four
+	 * secrets, no automatic trigger, the tag check and the dependency check before one upload, and it builds the
+	 * MCP module's pom. The core workflow refuses nothing silently: its check-tag run only accepts v* tags.
+	 */
+	@Test
+	public void mcpPublishWorkflowIsAManualRunOnAnMcpTag() throws Exception {
+		String yml = read(".github/workflows/maven-central-mcp.yml");
+		String on = yml.substring(yml.indexOf("\non:"), yml.indexOf("\npermissions:"));
+		assertTrue("dispatched by hand", on.contains("workflow_dispatch:"));
+		assertFalse("no release or tag-push trigger", on.contains("release:") || on.contains("push:") || on.contains("tags:"));
+		assertTrue(yml.contains("environment: maven-central"));
+		assertFalse(yml.contains("secrets: inherit"));
+		Set<String> secrets = new HashSet<String>();
+		Matcher m = Pattern.compile("secrets\\.([A-Z_]+)").matcher(yml);
+		while (m.find()) {
+			secrets.add(m.group(1));
+		}
+		assertEquals(new HashSet<String>(java.util.Arrays.asList("CENTRAL_TOKEN_USER", "CENTRAL_TOKEN_PASSWORD",
+				"MAVEN_GPG_PRIVATE_KEY", "MAVEN_GPG_PASSPHRASE")), secrets);
+		assertTrue("the MCP workflow passes its own kind", yml.contains("check-tag.sh mcp \"$REF_NAME\""));
+		assertFalse("and never the core kind", yml.contains("check-tag.sh core"));
+		String core = read(".github/workflows/maven-central.yml");
+		assertTrue("the core workflow passes its own kind", core.contains("check-tag.sh core \"$REF_NAME\""));
+		assertFalse("and never the MCP kind", core.contains("check-tag.sh mcp"));
+		String script = read("tools/release/central/check-tag.sh");
+		assertTrue("the kind is a required first argument", script.contains("kind=${1:?"));
+		assertTrue("core accepts only v tags and mcp only mcp-v tags",
+				script.contains("\"$kind\" = core ] && [[ \"$tag\" =~ ^v") && script.contains("\"$kind\" = mcp ] && [[ \"$tag\" =~ ^mcp-v"));
+		int tag = yml.indexOf("check-tag.sh");
+		int deps = yml.indexOf("check-deps-on-central.sh mcp/pom.xml");
+		int upload = yml.indexOf("MVN_SHIM_RETRIES=0 mvn -B -f mcp/pom.xml -P release -DskipTests deploy");
+		assertTrue("tag check, then dependency check, then the one upload", 0 < tag && tag < deps && deps < upload);
+		assertEquals("one deploy only", yml.indexOf("-DskipTests deploy"), yml.lastIndexOf("-DskipTests deploy"));
+		assertFalse("the version is read from the MCP pom", yml.contains("pom-version.sh pom.xml"));
+		assertTrue("the MCP tag check has its own tests in the dry run",
+				read("tools/release/central/test-check-tag.sh").contains("release/mcp-1.1.0"));
 	}
 }
