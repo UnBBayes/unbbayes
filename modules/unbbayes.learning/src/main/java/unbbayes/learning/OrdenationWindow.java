@@ -172,6 +172,8 @@ public class OrdenationWindow extends JDialog {
         northPanel.add(new JLabel(LearningWindows.text("metricLabel")));
 	    metricList = new JComboBox(metrics);
 	    northPanel.add(metricList);			        			
+	    // the benchmark's best learner, GES with BIC, not the first items (K2 and MDL) (#1083, D2)
+	    LearnerDefaults.select(algorithmsList, metricList);
 		paradigmList.addItemListener(paradigmEvent);		
 		return northPanel;		
 	}
