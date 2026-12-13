@@ -1,0 +1,66 @@
+# mebnlearn
+
+Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
+`mebn-learning` (release mebn-learning-0.1.0, issue #1721). Research code with unit tests; it is not
+published to PyPI. Licence: LGPL-3.0-or-later.
+
+It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client package in `../`.
+
+## Use
+
+Run from this folder (`python/mebnlearn/`); the first command creates the environment.
+
+Learn from the bundled example: writes `theory.json` and `report.md` to `examples/example/learned/`.
+
+```bash
+uv run mebnlearn learn examples/example
+```
+
+Generate a data set with a planted theory (the seed is required; there is no default):
+
+```bash
+uv run mebnlearn generate /tmp/my-data --seed 1234 --root-entities 100 --p-gate 0.5
+```
+
+Render the report again from a theory file:
+
+```bash
+uv run mebnlearn report examples/example/learned/theory.json
+```
+
+Tests, including the checks of the score against brute force (numerical integration, sampler
+frequencies, path semantics, normalisation):
+
+```bash
+uv run pytest
+```
+
+## What `learn` writes
+
+- `theory.json` (format `mebnlearn-theory/1`): per template, every candidate arc with its posterior
+  inclusion probability and its `source` (`data`: counts only), the most probable parent set with
+  aggregators and gate, the fitted probability table and the log evidence.
+- `report.md`: the same as Markdown, every arc with its probability and source.
+
+## Data folder format
+
+`schema.json` (types, relations, templates with their number of states, subclasses and the order of
+the templates), one `<Type>.csv` per entity type (`id`, one column per relation starting at the type,
+one per attribute, one 0/1 column per subclass) and, for generated data, `truth.json`. Loaders for
+data bases with keys and foreign keys, and SQLite, come with issue #1715.
+
+## Limits (the pilot's, stated on purpose)
+
+- The order of the templates is given, not learned.
+- At most two parents per template; relational paths up to length 2.
+- The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
+- Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
+  elicited prior in this release. Recall of planted arcs is partial on small data.
+- The numbers of the pilot (`reports/mebn-learning-research/poc/` in the research notes) come from
+  generated data only; no confirmation run has been made with this package.
+
+## Provenance
+
+`src/mebnlearn/core.py` is the pilot core of the research lead, copied unchanged except for the
+documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
+holds one generated data set (seed 7342103, 100 root entities).
