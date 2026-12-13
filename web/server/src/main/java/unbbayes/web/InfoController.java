@@ -16,8 +16,8 @@ import unbbayes.actions.ActionRegistry;
 import unbbayes.web.network.NetworkService;
 
 /**
- * {@code GET /api/info}: this service's version and the core's it was built with (#973), the actions it
- * offers, from the core's action layer, and the REST API versions it serves (#1463).
+ * {@code GET /api/info}: this service's version, the commit it was built from (#1392) and the core's
+ * version (#973), the actions it offers, from the core's action layer, and the REST API versions it serves (#1463).
  */
 @RestController
 public class InfoController {
@@ -47,6 +47,12 @@ public class InfoController {
 		this.analytics = analytics == null ? "" : analytics.trim();
 	}
 
+	/** The build's commit, or {@code unknown} when it is missing or not a plain sha-like token. */
+	private String commit() {
+		String commit = build == null ? null : build.get("commit");
+		return commit != null && commit.matches("[0-9A-Za-z._-]{1,40}") ? commit : "unknown";
+	}
+
 	@GetMapping("/api/info")
 	public Map<String, Object> info() {
 		List<String> names = new ArrayList<>();
@@ -57,6 +63,8 @@ public class InfoController {
 		info.put("service", "unbbayes-web-server");
 		info.put("version", build == null ? null : build.getVersion());
 		info.put("coreVersion", build == null ? null : build.get("core.version"));
+		// the short git sha this was built from (#1392); "unknown" for a build without git
+		info.put("commit", commit());
 		info.put("actions", names);
 		// the REST API versions served here (ADR #1315 §1): ["v1"], or none where v1 is off
 		info.put("api", Map.of("versions", v1 ? List.of("v1") : List.of()));

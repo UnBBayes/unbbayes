@@ -268,7 +268,7 @@ jobs:
       - name: Build the image
         run: |
           set -o pipefail
-          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
       # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
