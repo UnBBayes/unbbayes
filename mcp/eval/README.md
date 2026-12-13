@@ -81,6 +81,8 @@ parallel; Ollama runs one model at a time.
 
 ## Files
 
+- `PREREGISTRATION-R1.md`: the R1 pre-registration (#1319): hypotheses, arms, tasks and
+  metrics, fixed before the new runs. The runs above are the exploratory pilot.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
