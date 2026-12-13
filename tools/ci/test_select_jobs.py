@@ -9,6 +9,8 @@ import json
 import subprocess
 import sys
 import tempfile
+import contextlib
+import io
 import unittest
 from pathlib import Path
 
@@ -230,6 +232,53 @@ class PerJobNeedsTest(unittest.TestCase):
         result = pick(['src/main/java/unbbayes/X.java'])
         self.assertEqual(sorted(sj.ALL_JOBS), ran(result))
         self.assertGreater(len(result['modules']), 30)
+
+
+class PushRangeTest(unittest.TestCase):
+    """#1613: a push to main is classified like a diff when it brings its range; everything else runs all."""
+
+    MAIN = ('push', 'refs/heads/main')
+
+    def ranged(self, files, ref='refs/heads/main', event='push'):
+        return sj.select(ROOT, PROJECTS, files, event, ref, ranged=True)
+
+    def test_a_module_only_push_to_main_skips_the_compat_jobs_it_does_not_need(self):
+        result = self.ranged(['modules/unbbayes.prs.mebn/src/main/java/X.java'])
+        self.assertFalse(result['full'])
+        self.assertFalse(result['jobs']['launchers'])
+        self.assertFalse(result['jobs']['learning-macos'])
+
+    def test_a_docs_only_push_to_main_runs_no_compat_job_but_the_launchers(self):
+        result = self.ranged(['docs/get-started/first-network.md'])
+        self.assertEqual(['build', 'headless', 'launchers', 'plugins'], ran(result))
+
+    def test_a_learning_change_runs_learning_macos(self):
+        result = self.ranged(['modules/unbbayes.learning/src/main/java/X.java'])
+        self.assertTrue(result['jobs']['learning-macos'])
+
+    def test_core_source_and_build_files_run_everything(self):
+        for path in ('src/main/java/unbbayes/X.java', 'pom.xml', '.github/workflows/build.yml', 'tools/ci/select_jobs.py'):
+            self.assertTrue(self.ranged([path])['full'], path)
+
+    def test_no_range_runs_everything(self):
+        # without ranged (no --before), main always runs everything, as before
+        self.assertTrue(sj.select(ROOT, PROJECTS, ['docs/index.md'], 'push', 'refs/heads/main')['full'])
+        self.assertTrue(self.ranged([])['full'])
+
+    def test_release_branches_tags_and_other_events_ignore_the_range(self):
+        for ref in ('refs/heads/release/4.49.0', 'refs/tags/v4.49.0'):
+            self.assertTrue(self.ranged(['docs/index.md'], ref=ref)['full'], ref)
+        self.assertTrue(self.ranged(['docs/index.md'], event='schedule')['full'])
+
+    def test_an_unreadable_range_runs_everything(self):
+        self.assertIsNone(sj.pushed_files(ROOT, '0' * 40, 'HEAD'))
+        self.assertIsNone(sj.pushed_files(ROOT, '', 'HEAD'))
+        self.assertIsNone(sj.pushed_files(ROOT, 'deadbeef' * 5, 'HEAD'))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = sj.main(['--root', str(ROOT), '--event', 'push', '--ref', 'refs/heads/main',
+                            '--before', 'deadbeef' * 5, '--format', 'json'])
+        self.assertEqual(0, code)
+        self.assertTrue(json.loads(out.getvalue())['full'])
 
 if __name__ == '__main__':
     unittest.main()

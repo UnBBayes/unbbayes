@@ -1,5 +1,7 @@
 """Pins which jobs a draft pull request runs in Web, Python, Checks, Docs, MCP tests and Python (one version) (#1625).
 
+Checks is one job (#1622); on a draft only its docs-site build steps wait.
+
 Run: python3 tools/ci/test_draft_gating.py
 
 A draft PR used to start every job of these workflows on every push; only Build was draft-aware (#1534).
@@ -72,10 +74,11 @@ class DraftGatingTest(unittest.TestCase):
 
     def test_checks_skips_only_the_site_build_on_a_draft(self):
         checks = text("checks.yml")
-        step = re.search(r"- name: Does the PR touch the docs site\?\n(?:.*\n){1,3}", checks).group(0)
+        step = re.search(r"- name: doc-links - does the PR touch the docs site\?\n(?:.*\n){1,3}", checks).group(0)
         self.assertIn("github.event.pull_request.draft == false", step)
-        # the three checks themselves are not draft-gated
+        # the job and its three checks are not draft-gated: only the step that starts the site build is
         self.assertEqual(1, checks.count("pull_request.draft"))
+        self.assertIn("python3 tools/ci/test_draft_gating.py", checks)
 
     def test_pushes_and_tags_never_see_the_draft_condition(self):
         # every draft condition is behind event_name != 'pull_request' or inside a pull_request-only step

@@ -29,6 +29,11 @@ on:
       - 'learning-v*'
       - 'plugins-v*'
       - 'assistant-v*'
+  # Every night everything runs on main, the compatibility jobs included (#1613): a push to main runs those
+  # only when their inputs changed, so this catches what a skipped or replaced run missed. A failure opens
+  # or updates the issue "compat: nightly failed" (job `nightly-report`).
+  schedule:
+    - cron: '17 3 * * *'
   pull_request:
     # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
     # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
@@ -43,9 +48,10 @@ permissions:
 # pending run, and a newer push replaces the pending one. So a burst of merges holds at most two Builds, and
 # the newest run tests the cumulative change. Every commit reaching main has passed its PR's checks; a red
 # main run is bisected over the replaced commits (PLAYBOOK, CI-pressure rule 3).
+# The nightly run has its own group, so it never replaces or waits behind a push.
 # release/* runs each keep their own group (the run id): every release commit needs its own evidence.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'nightly') || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -166,10 +172,46 @@ jobs:
       github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # `gh run list`, to find the last main Build that ran (#1613)
+    # On a push to main (where `select` does not run, #1610) this job also says which compatibility jobs the
+    # pushed range needs (#1613). Empty on every other event: the jobs read `select`'s answer first, then this
+    # one, with `!= 'false'`, so an empty value runs the job.
+    outputs:
+      newer_java: ${{ steps.compat.outputs.newer_java }}
+      launchers: ${{ steps.compat.outputs.launchers }}
+      learning_macos: ${{ steps.compat.outputs.learning_macos }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # The same rules `select` applies to a pull request, on the range base..sha of the push, where base is the
+      # head commit of the newest main push Build that actually ran (conclusion success or failure). Not
+      # the push event's own "before" commit: since #1614 a newer push replaces a pending run, so the commits of a replaced run
+      # sit between `before` and the last commit that was tested, and their changes would go untested until the
+      # nightly. Fail safe: no such run, `gh` failing, a base that cannot be fetched, a diff that cannot be read
+      # or this step failing leaves the outputs empty, and the jobs run. The fetch takes only that one commit;
+      # the diff of two trees needs no history.
+      - name: Pick the compatibility jobs the pushed range needs
+        id: compat
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          base=$(gh run list --workflow Build --branch main --event push --status completed --limit 30 \
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty') || base=
+          echo "Base: the newest main push Build that ran: ${base:-none found (everything runs)}"
+          [ -n "$base" ] && { git fetch --no-tags --depth=1 origin "$base" || true; }
+          {
+            echo '### Compatibility jobs this push needs'
+            echo '```'
+            python3 tools/ci/select_jobs.py --event push --ref "$GITHUB_REF" --before "$base" --github-output "$GITHUB_OUTPUT"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -208,11 +250,11 @@ jobs:
   newer-java:
     name: newer-java (25, 27)
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.newer_java != 'false'
+      (needs.select.outputs.newer_java || needs.headless.outputs.newer_java) != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -618,11 +660,11 @@ jobs:
   # (issue #424, launchers #80, #304).
   launchers:
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.launchers != 'false'
+      (needs.select.outputs.launchers || needs.headless.outputs.launchers) != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -688,11 +730,11 @@ jobs:
   # on Linux. Headless: these tests need no display.
   learning-macos:
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.learning_macos != 'false'
+      (needs.select.outputs.learning_macos || needs.headless.outputs.learning_macos) != 'false'
     runs-on: macos-latest
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
     # without running it; so it reports but does not block, like launchers (macos-latest).
@@ -785,3 +827,31 @@ jobs:
         with:
           scope: plugins
           complete: ${{ job.status == 'success' }}
+
+  # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
+  # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
+  # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
+  nightly-report:
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the issue
+        run: |
+          title='compat: nightly failed'
+          body="The nightly Build on main failed: $RUN_URL (jobs: ${{ join(needs.*.result, ', ') }})."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label "area:ci-speed" --body "$body"
+          fi
