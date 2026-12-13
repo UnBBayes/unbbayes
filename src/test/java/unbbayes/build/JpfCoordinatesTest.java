@@ -76,10 +76,16 @@ public class JpfCoordinatesTest {
 					StandardCharsets.UTF_8);
 			assertTrue(notice.contains("StandardPluginClassLoader"));
 			assertTrue(notice.contains("3795f316b28cf622738ccb3a197d36e2e49a96d057cb0b07c0798af22df77508"));
-			// the patched class is the one UnBBayes compiles, not upstream's file
-			String patched = new String(zip.getInputStream(zip.getEntry("org/java/plugin/standard/StandardPluginClassLoader.java"))
-					.readAllBytes(), StandardCharsets.UTF_8);
-			assertEquals(read(new File("src/main/java/org/java/plugin/standard/StandardPluginClassLoader.java")), patched);
+			// the patched class is UnBBayes' copy at commit 43f6cdc56 (2021-04-16), the version the binary jar was built
+			// from, not upstream's file and not the later core copy (which has 3be998832's synchronized getLibCacheFolder)
+			byte[] patched = zip.getInputStream(zip.getEntry("org/java/plugin/standard/StandardPluginClassLoader.java"))
+					.readAllBytes();
+			StringBuilder digest = new StringBuilder();
+			for (byte b : MessageDigest.getInstance("SHA-256").digest(patched)) {
+				digest.append(String.format("%02x", b));
+			}
+			assertEquals("SHA-256 of the patched class source (43f6cdc56)", "f79eaa24c7c183f71e08138a40abb97cf8e2ed03bfcdca7d43867a9aec8ff388", digest.toString());
+			assertTrue(notice.contains("43f6cdc56"));
 		}
 	}
 
