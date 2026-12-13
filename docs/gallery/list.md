@@ -4,7 +4,7 @@ This page lists the first twenty models for the UnBBayes gallery (issue #1316, r
 
 - where the model comes from and how to cite it;
 - what we know about its licence, and the evidence;
-- whether we **ship** a copy or only **link** to the source. **No model is shipped yet:** every entry is `ship: false` until Rommel answers the licence question (TL ruling, 2026-12-13).
+- whether we **ship** a copy or only **link** to the source. **No model is shipped yet:** every entry is `ship: false`, because no licence clearly allows redistribution (Rommel, 2026-12-13).
 
 **The rule from the issue:** a model without a clear licence to redistribute is linked, not shipped.
 
@@ -23,7 +23,7 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 - Every page has the same footer: "The contents of this page are licensed under the Creative Commons Attribution-Share Alike License", linking to CC BY-SA 3.0.
 - The pages say nothing about the downloadable network files. Those files encode models from the cited papers.
 - **Our reading:** the licence of the *files* is not clearly stated, so under the issue's rule they are **linked**.
-- Whether we may ship them is **Rommel's question** (open question 1 below). If CC BY-SA 3.0 is taken to cover the files, it binds both of its terms: **attribution** (each file's citation and its bnlearn source go with it) and **share-alike** (the converted `.net` files and their provenance stay under CC BY-SA 3.0).
+- **Rommel's answer (2026-12-13): ship only what a licence clearly allows**, so the bnlearn files stay link only (open question 1 below). If CC BY-SA 3.0 is taken to cover the files, it binds both of its terms: **attribution** (each file's citation and its bnlearn source go with it) and **share-alike** (the converted `.net` files and their provenance stay under CC BY-SA 3.0).
 
 **bnRep** (Manuele Leonelli)
 
@@ -51,9 +51,9 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 **Ship / link** means:
 
-- **ship** would mean the gallery redistributes a copy. No entry is marked ship until Rommel answers open question 1;
+- **ship** would mean the gallery redistributes a copy. No entry is marked ship: no licence clearly allows it;
 - **link** means a link to the source; nothing is redistributed;
-- **link → import** means linked now, and imported by `tools/gallery/import_bnlearn.py` (#1317) once open question 1 is settled.
+- **link → import** means linked now, and imported by `tools/gallery/import_bnlearn.py` (#1317) if a licence ever clearly allows shipping; until then, only into a local folder.
 
 ### Classic
 
@@ -73,13 +73,13 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 5 | `darwiche-burglary` | Burglary, earthquake and alarm | Teaching | small | A. Darwiche, *Modeling and Reasoning with Bayesian Networks*, Cambridge University Press, 2009. doi:[10.1017/CBO9780511811357](https://doi.org/10.1017/CBO9780511811357). **Chapter and figure: unverified** (not yet checked against the book). | Book: © Cambridge University Press (publisher's terms) | link only |
-| 6 | `darwiche-pregnancy` | Pregnancy tests | Teaching (medical modelling) | small | Darwiche 2009, same DOI. **Chapter and figure: unverified** (not yet checked against the book). | Book: © Cambridge University Press | link only |
+| 5 | `darwiche-exam-grade` | Exam grade ("Did I earn an A?") | Teaching | 8 nodes | A. Darwiche, *Modeling and Reasoning with Bayesian Networks*, Cambridge University Press, 2009, Figure 1.3. doi:[10.1017/CBO9780511811357](https://doi.org/10.1017/CBO9780511811357). **Checked** on 2026-12-13 against the publisher's free excerpt ([PDF](https://assets.cambridge.org/97805218/84389/excerpt/9780521884389_excerpt.pdf), pages 8–9). | Book: © Cambridge University Press (publisher's terms) | link only |
+| 6 | `darwiche-pregnancy` | Pregnancy tests | Teaching (medical modelling) | small | Darwiche 2009, same DOI. Cited **without a chapter**: nobody here has the book, and no readable source confirms where the example appears or its numbers. | Book: © Cambridge University Press | link only |
 | 7 | `kn-cancer` | Cancer | Teaching | 5 / 4, 10 parameters | K. B. Korb, A. E. Nicholson, *Bayesian Artificial Intelligence*, 2nd ed., CRC Press, 2010, §2.2.2. doi:[10.1201/b10391](https://doi.org/10.1201/b10391). Also bnlearn `cancer` | Book: © CRC Press; bnlearn file: not stated | link only |
 | 8 | `kn-earthquake` | Earthquake | Teaching | 5 / 4, 10 parameters | Korb & Nicholson 2010, §2.5.1, same DOI. Also bnlearn `earthquake` | Book: © CRC Press; bnlearn file: not stated | link only |
 
-5. **Burglary, earthquake and alarm.** It's the textbook explaining-away story: hearing about an earthquake on the radio lowers the belief in a burglary once the alarm has gone off. We link it next to Asia as a second, non-medical first example. **Unverified:** the pick comes from memory of the book, and stays marked until someone checks it against the book.
-6. **Pregnancy tests.** Three imperfect tests (urine, blood and scan) of one hidden state. It shows how test sensitivity and specificity become CPTs, and how independent tests combine. **Unverified**, like entry 5.
+5. **Exam grade.** This is the book's opening example. A student expects an A but sees a B, and weighs the possible causes: a question left ungraded, a wrong answer, a clerical error, a misreading. A friend's answer is the evidence. It shows several competing explanations and how evidence settles them. All 8 nodes are binary. The figure shows only three of its tables, so the entry links the book and doesn't rebuild the model. It replaces the burglary example we had picked from memory, which we couldn't check against the book.
+6. **Pregnancy tests.** Three imperfect tests (urine, blood and scan) of one hidden state, linked through the progesterone level. It shows how test sensitivity and specificity become tables, and how tests that share a cause aren't independent. The entry cites the book without a chapter and links it only. If no one can confirm the example from a readable source before publication, it is dropped.
 7. **Cancer.** Pollution and smoking cause cancer, and cancer causes an X-ray result and dyspnoea. It's the book's running example for predictive, diagnostic and intercausal reasoning.
 8. **Earthquake.** Korb & Nicholson's version of the burglary story, with two neighbours who call. Linked with its section number, so a reader can follow the book's worked queries.
 
@@ -133,15 +133,15 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 ## Totals
 
-- **Shipped:** none. Every entry is `ship: false` until Rommel answers open question 1.
-- **Link → import after open question 1:** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
+- **Shipped:** none. Every entry is `ship: false` (open question 1, settled).
+- **Link → import (locally; shipped only if a licence clearly allows it):** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
 - **Link only:** 10. That's the textbook examples (both Darwiche, both Korb & Nicholson, and Survey), the bnRep models (the two engineering-risk ones and Estuary), Pathfinder (blocked by the core bug #1684) and Barley (desktop only).
 
 ## Open questions
 
-1. **bnlearn files (Rommel).** Does the CC BY-SA 3.0 footer cover the downloadable network files? Rommel asks the maintainer, or decides that the footer is enough. If it does, shipping binds attribution and share-alike. Until then every model is `ship: false`, and the importer writes to a local folder that is not committed.
+1. **bnlearn files: settled by Rommel on 2026-12-13.** We ship only when the licence clearly allows it. The licence of the files is not stated, so every model stays link only (`ship: false`), and nobody contacts the maintainer unless Rommel says so. The importer still converts the files, into a local folder that is not committed.
 2. **Pathfinder.** The core's NET reader rejects scientific notation (`0.000e+00`). This is filed as #1684, in core-robust-edges. Once it's fixed, Pathfinder moves to "link → import".
-3. **Darwiche picks.** Entries 5 and 6 stay marked unverified until someone checks them against the book. The TL is asking Rommel whether he has it.
+3. **Darwiche entry 6.** Rommel doesn't have the book (2026-12-13), so we don't guess chapters. Entry 5 now uses the example from the publisher's free excerpt, which we checked. Entry 6 is cited without a chapter; if nobody confirms it from a readable source before publication, it is dropped.
 
 Settled by the TL on 2026-12-13:
 

@@ -116,7 +116,7 @@ class CatalogueChecks(unittest.TestCase):
         self.assertTrue(catalogue.reference("child").startswith("D. J. Spiegelhalter"))
 
     def test_nothing_from_bnlearn_is_shipped_yet(self):
-        # docs/gallery/list.md, open question 1: flip this in the change that settles it.
+        # Rommel, 2026-12-13: ship only what a licence clearly allows; bnlearn's files state none.
         self.assertFalse(catalogue.BNLEARN_SHIP)
 
 

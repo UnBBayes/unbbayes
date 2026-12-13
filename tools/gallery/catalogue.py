@@ -28,8 +28,9 @@ BNLEARN_LICENCE = {
     "checked": "2026-12-13",
 }
 
-#: The release-wide decision: nothing from bnlearn is redistributed until Rommel answers the
-#: licence question (TL ruling, 2026-12-13; docs/gallery/list.md, open question 1). If the
+#: The release-wide decision: nothing from bnlearn is redistributed. Rommel (2026-12-13): ship
+#: only what a licence clearly allows, and the files' licence is not stated (docs/gallery/list.md,
+#: open question 1). Should a licence ever allow it, note that if the
 #: CC BY-SA 3.0 footer is taken to cover the files, shipping binds both its terms: attribution
 #: (the citation and the bnlearn source in every entry) and share-alike (the converted files
 #: stay under CC BY-SA 3.0).

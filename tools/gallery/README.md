@@ -29,7 +29,7 @@ For each model it writes into `tools/gallery/out/` (not committed):
   - the licence evidence;
   - `ship: false`.
 
-Nothing from bnlearn is shipped until the licence of its files is settled. That's open question 1 in the list.
+Nothing from bnlearn is shipped: Rommel's rule (2026-12-13) is to ship only what a licence clearly allows, and the licence of bnlearn's files is not stated.
 
 The importer refuses:
 
