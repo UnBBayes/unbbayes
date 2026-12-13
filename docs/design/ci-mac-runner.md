@@ -84,11 +84,14 @@ Setting `MAC_RUNNER` to anything else sends every job back to GitHub.
   Never a path under the maintainer's home (SDKMAN, `mvnlock`, agent tools): with the deny ACL
   (§1.2) such a path fails, which the pilot's first job would show.
 - **Clean workspace, no state between jobs.** `actions/checkout` with `clean: true`, and a
-  job-completed hook (`ACTIONS_RUNNER_HOOK_JOB_COMPLETED`) that empties `_work/` except the tool
-  cache **and deletes `~unbbayes-ci/.m2/repository`**. A Maven repository kept between jobs would
+  job-completed hook (`ACTIONS_RUNNER_HOOK_JOB_COMPLETED`) that empties `_work/`, **including the
+  tool cache `_work/_tool`** (a JDK kept there could be altered by one job and run by the next;
+  `setup-java` downloads and checks it again, about 20 s), **and deletes `~unbbayes-ci/.m2/repository`**. A Maven repository kept between jobs would
   let one job plant an artifact (a `SNAPSHOT` especially) that a later job builds with. Each job
-  restores the same `actions/cache` entry as the GitHub-hosted jobs instead, so the Mac never
-  keeps more than GitHub would.
+  restores the same `actions/cache` entry as the GitHub-hosted jobs instead (this works on
+  self-hosted runners) and downloads the rest through the CI mirror, so the Mac never keeps more
+  than GitHub would. The pilot checks that the cache restore hits, so its timings compare like for
+  like.
 - **Maven Central:** the same CI mirror settings as GitHub-hosted jobs (#1508 B).
 
 ## 4. Steps only the maintainer does
@@ -121,6 +124,6 @@ Agents never handle the runner's registration token or an admin password.
 | A fork PR names the runner | fork approval (§1.1); separate user; no secrets |
 | The Mac is off, asleep or busy | `MAC_RUNNER` fallback; one job at a time; background QoS |
 | A test needs a display | the job stays on GitHub (§2, pilot counts) |
-| State leaks between jobs | clean checkout; the job-completed hook deletes `_work/` and `.m2/repository` |
+| State leaks between jobs | clean checkout; the job-completed hook deletes `_work/` (with `_tool`) and `.m2/repository` |
 | A job reaches local services or the maintainer's files | deny ACL on the home folder, `pf` loopback anchor, `0700` sockets; the job-started hook fails the job if either fence is gone |
 | Runner software out of date | the runner updates itself; the maintainer checks it monthly |
