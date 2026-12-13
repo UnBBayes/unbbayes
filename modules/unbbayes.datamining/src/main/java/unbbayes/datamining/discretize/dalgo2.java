@@ -454,7 +454,8 @@ public class dalgo2 extends Thread {
 			}
 
 			public void finished() {
-				controlador.mensagem("acabou");
+				controlador.mensagem(unbbayes.util.ResourceController.newInstance().getBundle( // was "acabou" in every language (#517)
+						unbbayes.datamining.gui.preprocessor.resources.PreprocessorResource.class.getName()).getString("discretizeDone"));
 				controlador.repaint();
 				controlador.setdalgoresp(variables, mlines, originalmatrix);
 			}

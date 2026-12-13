@@ -48,6 +48,7 @@ public class IoResources extends ListResourceBundle {
 		{"unknownNode",": unknown node "},
 		{"LoadException2",": Unknown statement: "},
 		{"LoadException3",": Missing '{'"},
+		{"dneNoNetwork"," Missing the 'bnet' declaration: this is not a DNE network file."},
 		{"LoadException4",": Decision variable cannot have a table"},
 		{"LoadException5",": Missing 'data'"},
 		{"FileNotFoundException","It was not possible to load the file!"},

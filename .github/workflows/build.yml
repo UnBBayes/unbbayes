@@ -627,11 +627,16 @@ jobs:
       # a re-run of only the failed shards uploads their counts again under the new attempt's name; each
       # shard counts once, from its newest attempt (#1604)
       - name: Keep each shard's newest attempt
-        run: python3 tools/ci/surefire-counts.py latest counts
+        env:
+          SHARDS: ${{ needs.select.outputs.shards }}
+        run: |
+          # one selected shard: download-artifact leaves its files loose in counts/ (#1703)
+          python3 tools/ci/surefire-counts.py adopt-single counts "$(python3 -c "import json,os;print(','.join(json.loads(os.environ['SHARDS'] or '[]')))")"
+          python3 tools/ci/surefire-counts.py latest counts
 
       - name: Sum the tests the shards ran
         run: |
-          python3 tools/ci/surefire-counts.py merge counts/*/surefire-counts.tsv | tee counts.tsv
+          python3 tools/ci/surefire-counts.py merge-dir counts | tee counts.tsv
           {
             echo '### Tests run by the modules shards'
             echo '```'
