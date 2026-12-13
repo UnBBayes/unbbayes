@@ -198,7 +198,10 @@ save without any provenance, and without a table still at its default, removes a
 file, which would describe old numbers. The side file also lists the tables nobody has set yet
 (`defaultTables`), because the `.net` format cannot: after `open_network`, those nodes are still
 reported as defaults, as long as their numbers are still the uniform ones the file was saved with
-(#1522). The editor does not read or write the side file yet.
+(#1522). So `save_network` now writes a side file next to every network that still has a default table, even one
+with no provenance at all, and its `provenanceFile` result is that file (the field names the file written, not
+a promise that provenance is in it). A save with every table set removes the side file again. The editor does not
+read or write the side file yet.
 
 The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
 editor) changed a row since the save, `open_network` drops that row's source and says so, since a
