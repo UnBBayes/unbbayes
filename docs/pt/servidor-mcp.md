@@ -88,6 +88,23 @@ mudar, vá em Configurações → Extensões → UnBBayes → **Networks folder*
 Acrescente `--read-only` aos argumentos se o modelo só puder abrir e consultar redes, nunca
 editá-las ou salvá-las.
 
+**Ollama (modelos no seu computador).** O Ollama em si não é um cliente MCP: escolha um que seja (por
+exemplo o `ollmcp`, de código aberto, ou o Open WebUI; veja a documentação deles para o ajuste que
+adiciona um servidor) e dê a ele o mesmo comando acima; não testamos esses aplicativos, só o script abaixo. O modelo precisa aceitar chamada de
+ferramentas. Conferimos o download com um script pequeno, `mcp/eval/ollama-e2e/run_ollama.py` no
+código: ele inicia o servidor descompactado, oferece as ferramentas a um modelo do Ollama, executa as
+chamadas que o modelo pede e confere se a resposta cita os 5% que o UnBBayes calcula para
+P(T = yes | A = yes) em `asia.net`:
+
+```bash
+python3 mcp/eval/ollama-e2e/run_ollama.py --server /caminho/para/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
+```
+
+O que vimos (Ollama num Mac, uma execução de cada, temperatura 0): `qwen3:8b` e `gpt-oss:20b` abrem a
+rede, fazem a consulta e citam 0,05. O `llama3.2` (3B) abriu a rede, mas pulou a consulta e respondeu
+0,5, que está errado: modelos pequenos costumam pular as ferramentas; para números que importam use um
+modelo maior, ou procure a chamada `query` no registro de ferramentas do aplicativo.
+
 ## 4. Pergunte
 
 O Claude decide quando chamar uma ferramenta e pode responder uma pergunta de probabilidade só com
