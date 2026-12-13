@@ -26,7 +26,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 @SuppressWarnings("deprecation") // the old class is what the search is compared with
 public class HillClimbingParityTest {
 
-	private static final String[] METRICS = { "MDL", "GH", "GHS", "BDEU", "BIC", "AIC", "K2" };
+	private static final String[] METRICS = { "MDL", "GH", "GHS", "BDEU", "BDEU:10", "BIC", "AIC", "K2" }; // BDEU:10: the benchmark's HC row
 
 	private static final List<Object[]> CASES = new ArrayList<Object[]>();
 
