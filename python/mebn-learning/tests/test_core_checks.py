@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy import integrate
 
-from mebnlearn.core import (
+from mebn_learning.core import (
     Grounder,
     Step,
     candidate_slots,

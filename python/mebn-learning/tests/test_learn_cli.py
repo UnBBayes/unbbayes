@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from mebnlearn.cli import main
-from mebnlearn.dataio import read_dataset, read_truth
-from mebnlearn.learn import learn_theory
-from mebnlearn.report import render_report
+from mebn_learning.cli import main
+from mebn_learning.dataio import read_dataset, read_truth
+from mebn_learning.learn import learn_theory
+from mebn_learning.report import render_report
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "example"
 
@@ -63,7 +63,7 @@ def test_cli_learn_writes_json_and_markdown(tmp_path, capsys):
     out = tmp_path / "out"
     assert main(["learn", str(EXAMPLE), "--out", str(out)]) == 0
     theory = json.loads((out / "theory.json").read_text())
-    assert theory["format"] == "mebnlearn-theory/1"
+    assert theory["format"] == "mebn-learning-theory/1"
     assert (out / "report.md").read_text() == render_report(theory)
 
 

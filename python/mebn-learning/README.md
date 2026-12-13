@@ -1,4 +1,4 @@
-# mebnlearn
+# mebn-learning
 
 Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
 `mebn-learning` (release mebn-learning-0.1.0, issue #1721). Research code with unit tests; it is not
@@ -8,24 +8,24 @@ It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client pa
 
 ## Use
 
-Run from this folder (`python/mebnlearn/`); the first command creates the environment.
+Run from this folder (`python/mebn-learning/`); the first command creates the environment.
 
 Learn from the bundled example: writes `theory.json` and `report.md` to `examples/example/learned/`.
 
 ```bash
-uv run mebnlearn learn examples/example
+uv run mebn-learning learn examples/example
 ```
 
 Generate a data set with a planted theory (the seed is required; there is no default):
 
 ```bash
-uv run mebnlearn generate /tmp/my-data --seed 1234 --root-entities 100 --p-gate 0.5
+uv run mebn-learning generate /tmp/my-data --seed 1234 --root-entities 100 --p-gate 0.5
 ```
 
 Render the report again from a theory file:
 
 ```bash
-uv run mebnlearn report examples/example/learned/theory.json
+uv run mebn-learning report examples/example/learned/theory.json
 ```
 
 Tests, including the checks of the score against brute force (numerical integration, sampler
@@ -37,7 +37,7 @@ uv run pytest
 
 ## What `learn` writes
 
-- `theory.json` (format `mebnlearn-theory/1`): per template, every candidate arc with its posterior
+- `theory.json` (format `mebn-learning-theory/1`): per template, every candidate arc with its posterior
   inclusion probability and its `source` (`data`: counts only), the most probable parent set with
   aggregators and gate, the fitted probability table and the log evidence.
 - `report.md`: the same as Markdown, every arc with its probability and source.
@@ -61,6 +61,6 @@ data bases with keys and foreign keys, and SQLite, come with issue #1715.
 
 ## Provenance
 
-`src/mebnlearn/core.py` is the pilot core of the research lead, copied unchanged except for the
+`src/mebn_learning/core.py` is the pilot core of the research lead, copied unchanged except for the
 documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
 holds one generated data set (seed 7342103, 100 root entities).

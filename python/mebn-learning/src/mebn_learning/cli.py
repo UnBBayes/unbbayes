@@ -1,4 +1,4 @@
-"""Command line: ``mebnlearn generate``, ``learn`` and ``report``."""
+"""Command line: ``mebn-learning generate``, ``learn`` and ``report``."""
 from __future__ import annotations
 
 import argparse
@@ -14,8 +14,8 @@ from .report import render_report
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="mebnlearn", description="Reference learner and generator for MEBN learning.")
-    p.add_argument("--version", action="version", version=f"mebnlearn {__version__}")
+    p = argparse.ArgumentParser(prog="mebn-learning", description="Reference learner and generator for MEBN learning.")
+    p.add_argument("--version", action="version", version=f"mebn-learning {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     g = sub.add_parser("generate", help="write a generated data set with its planted theory to a folder")
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             out.write_text(render_report(theory))
             print(f"wrote {out}")
     except (OSError, ValueError, KeyError) as e:
-        print(f"mebnlearn: error: {e}", file=sys.stderr)
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0
 

@@ -1,18 +1,18 @@
-# The mebnlearn package under python/mebnlearn/ (MEBN Learning, issue #1714): lint and tests, which include
+# The mebn-learning package under python/mebn-learning/ (MEBN Learning, issue #1714): lint and tests, which include
 # the checks of the relational score against brute force, on Linux and macOS. Its own uv project and lock,
 # separate from the client package's python.yml. Nothing is uploaded to PyPI from here.
-name: mebnlearn
+name: mebn-learning
 
 on:
   push:
     branches: [main, 'release/**', '!release/**-commit']
     paths:
-      - 'python/mebnlearn/**'
-      - '.github/workflows/mebnlearn.yml'
+      - 'python/mebn-learning/**'
+      - '.github/workflows/mebn-learning.yml'
   pull_request:
     paths:
-      - 'python/mebnlearn/**'
-      - '.github/workflows/mebnlearn.yml'
+      - 'python/mebn-learning/**'
+      - '.github/workflows/mebn-learning.yml'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -25,7 +25,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: python/mebnlearn
+    working-directory: python/mebn-learning
     shell: bash
 
 env:

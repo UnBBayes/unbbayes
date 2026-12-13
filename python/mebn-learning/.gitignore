@@ -2,5 +2,5 @@
 .pytest_cache/
 .ruff_cache/
 __pycache__/
-# written by `mebnlearn learn` into the bundled example
+# written by `mebn-learning learn` into the bundled example
 examples/example/learned/

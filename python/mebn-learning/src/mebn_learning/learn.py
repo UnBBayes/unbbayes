@@ -26,7 +26,7 @@ from .core import (
 )
 from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
 
-FORMAT = "mebnlearn-theory/1"
+FORMAT = "mebn-learning-theory/1"
 
 
 def learn_theory(schema: Schema, order: list[str], skel: Skeleton, values: dict[str, np.ndarray],

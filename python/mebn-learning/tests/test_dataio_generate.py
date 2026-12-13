@@ -4,8 +4,8 @@ import json
 import numpy as np
 import pytest
 
-from mebnlearn.dataio import read_dataset, read_truth, write_dataset
-from mebnlearn.generate import generate, generate_to_folder
+from mebn_learning.dataio import read_dataset, read_truth, write_dataset
+from mebn_learning.generate import generate, generate_to_folder
 
 
 def _same(a, b):

@@ -25,7 +25,7 @@ wheels = [
 ]
 
 [[package]]
-name = "mebnlearn"
+name = "mebn-learning"
 version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [

@@ -1,4 +1,4 @@
-"""Generating relational data with a planted structure (the generator behind ``mebnlearn generate``).
+"""Generating relational data with a planted structure (the generator behind ``mebn-learning generate``).
 
 The configurations of the evaluation plan (G-main, G-large, G-shift, G-out) arrive with issue #1716; this
 module is the pilot generator behind a seeded entry point: one seed gives one schema, one planted theory
