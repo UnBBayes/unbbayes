@@ -93,13 +93,33 @@ def read_capped(stream, limit, what):
     return data
 
 
-def fetch(url, opener=urllib.request.urlopen):
+class CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only if its target passes :func:`check_url`.
+
+    Without this, urllib would follow a redirect from bnlearn to any host, or to plain http.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def checked_opener(url, timeout):
+    """Opens ``url`` with redirects limited to https on the bnlearn host."""
+    return urllib.request.build_opener(CheckedRedirects()).open(url, timeout=timeout)
+
+
+def fetch(url, opener=checked_opener):
     """Downloads ``url`` (checked by :func:`check_url`) and returns its bytes, capped in size.
 
-    ``opener`` is replaceable so the tests can serve bytes without the network.
+    ``opener`` is replaceable so the tests can serve bytes without the network. The final URL is
+    checked again after any redirect, so a replacement opener can't bypass the host rule either.
     """
     check_url(url)
     with opener(url, timeout=60) as response:
+        final = response.geturl() if hasattr(response, "geturl") else None
+        if final and final != url:
+            check_url(final)
         return read_capped(response, MAX_DOWNLOAD_BYTES, url)
 
 
@@ -154,15 +174,34 @@ class Mcp:
         self.next_id += 1
         self.proc.stdin.write(json.dumps(msg) + "\n")
         self.proc.stdin.flush()
-        line = self.proc.stdout.readline()
-        if not line:
-            raise ImportError_("the MCP server stopped (method %s)" % method)
-        return json.loads(line)
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise ImportError_("the MCP server stopped (method %s)" % method)
+            try:
+                response = json.loads(line)
+            except ValueError:
+                continue  # not a JSON-RPC message (a stray log line): skip it
+            # Notifications carry no id, and a late answer to another request has a different
+            # one: only the answer to this request counts.
+            if not isinstance(response, dict) or response.get("id") != msg["id"]:
+                continue
+            if "error" in response:
+                error = response["error"] or {}
+                raise ImportError_(
+                    "%s failed: JSON-RPC error %s: %s"
+                    % (method, error.get("code"), error.get("message"))
+                )
+            if "result" not in response:
+                raise ImportError_("%s failed: the response has no result" % method)
+            return response
 
     def call(self, name, arguments):
         """Calls a tool and returns its ``data``, failing with the tool's error if it refused."""
         result = self.request("tools/call", {"name": name, "arguments": arguments})["result"]
-        out = result["structuredContent"]
+        out = result.get("structuredContent") if isinstance(result, dict) else None
+        if not isinstance(out, dict):
+            raise ImportError_("%s failed: the response has no structured content" % name)
         if not out.get("ok"):
             raise ImportError_("%s failed: %s" % (name, out.get("error")))
         return out.get("data", {})

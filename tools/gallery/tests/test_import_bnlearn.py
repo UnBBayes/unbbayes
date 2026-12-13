@@ -32,6 +32,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -99,6 +100,77 @@ class DownloadChecks(unittest.TestCase):
             with self.assertRaises(tool.ImportError_):
                 tool.import_model(None, "asia", out, fetcher=lambda url: gzip.compress(b"net {}"))
             self.assertEqual(os.listdir(out), [])
+
+
+class RedirectChecks(unittest.TestCase):
+    """A redirect may only lead to https on the bnlearn host (review of #1690)."""
+
+    def test_redirect_to_another_host_is_refused(self):
+        handler = tool.CheckedRedirects()
+        req = urllib.request.Request(catalogue.url("asia"))
+        for bad in ("https://example.org/asia.net.gz", "http://www.bnlearn.com/asia.net.gz"):
+            with self.subTest(url=bad), self.assertRaises(tool.ImportError_):
+                handler.redirect_request(req, None, 302, "Found", {}, bad)
+
+    def test_redirect_within_bnlearn_is_followed(self):
+        handler = tool.CheckedRedirects()
+        req = urllib.request.Request(catalogue.url("asia"))
+        target = "https://www.bnlearn.com/bnrepository/asia/asia-v2.net.gz"
+        self.assertEqual(handler.redirect_request(req, None, 302, "Found", {}, target).full_url, target)
+
+    def test_final_url_from_any_opener_is_checked(self):
+        class Moved(FakeResponse):
+            def geturl(self):
+                return "https://example.org/asia.net.gz"
+
+        with self.assertRaises(tool.ImportError_):
+            tool.fetch(catalogue.url("asia"), opener=lambda *a, **k: Moved(b"x"))
+
+
+class FakeProcess:
+    """Stands in for the MCP server process: records what is sent, replays fixed stdout lines."""
+
+    def __init__(self, lines):
+        self.stdin = io.StringIO()
+        self.stdout = io.StringIO("".join(line + "\n" for line in lines))
+
+
+def fake_mcp(lines):
+    mcp = tool.Mcp.__new__(tool.Mcp)  # skips __init__, which would start java
+    mcp.proc = FakeProcess(lines)
+    mcp.next_id = 1
+    return mcp
+
+
+class JsonRpcChecks(unittest.TestCase):
+    """The client's handling of what the server writes to stdout (review of #1690)."""
+
+    OK = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"ok": True, "data": {"n": 3}}}})
+
+    def test_error_response_becomes_import_error(self):
+        line = json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "bad params"}})
+        with self.assertRaises(tool.ImportError_) as ctx:
+            fake_mcp([line]).call("get_cpt", {"node": "x"})
+        self.assertIn("-32602", str(ctx.exception))
+        self.assertIn("bad params", str(ctx.exception))
+
+    def test_lines_for_other_ids_notifications_and_noise_are_skipped(self):
+        lines = [
+            "not json at all",
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/message", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "id": 99, "result": {}}),
+            self.OK,
+        ]
+        self.assertEqual(fake_mcp(lines).call("query", {}), {"n": 3})
+
+    def test_response_without_structured_content_is_refused(self):
+        line = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": []}})
+        with self.assertRaises(tool.ImportError_):
+            fake_mcp([line]).call("query", {})
+
+    def test_server_that_stops_is_reported(self):
+        with self.assertRaises(tool.ImportError_):
+            fake_mcp([]).call("query", {})
 
 
 class CatalogueChecks(unittest.TestCase):
