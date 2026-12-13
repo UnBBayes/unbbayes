@@ -23,6 +23,11 @@ Jobs: ``build``, ``headless`` and ``plugins`` always run (cheap, and ``plugins``
 ``modules``, ``newer-java``, ``launchers`` and ``learning-macos`` are skipped for docs-only and
 other-workflow-only changes, and ``modules`` is also skipped when no module is affected.
 
+Per job (#1562): ``newer-java`` builds every module, so any code change needs it; ``launchers`` builds
+only the core download, so a module-only change skips it (a docs change still runs it); ``learning-macos``
+tests ``modules/unbbayes.learning``, so it runs only when that module or something it needs changed. The
+``module_list`` output names the affected modules; build.yml's shards read it (modules-shard.py).
+
 Usage::
 
     select_jobs.py [--root DIR] [--event push|pull_request|...] [--ref REF]
@@ -43,6 +48,8 @@ ALL_JOBS = ["build", "headless", "plugins", "modules", "newer-java", "launchers"
 ALWAYS = ["build", "headless", "plugins"]
 HEAVY = ["newer-java", "launchers", "learning-macos"]
 CORE_ARTIFACT = "unbbayes"
+#: The module the macOS learning job tests.
+LEARNING = "modules/unbbayes.learning"
 OWN_WORKFLOW_DIRS = ("mcp", "web", "python")
 BUILD_FILES = {"mvnw", "mvnw.cmd", ".sdkmanrc"}
 BUILD_DIRS = (".github", "tools", ".mvn")
@@ -192,8 +199,21 @@ def select(root, projects, files, event, ref):
     code = bool(changed)
     jobs = {job: True for job in ALWAYS}
     jobs["modules"] = bool(modules)
-    for job in HEAVY:
-        jobs[job] = code
+    # what each heavy job builds decides whether a change needs it (#1562):
+    # - newer-java builds the core and, through tools/plugin-check/check-plugins.sh, every module and plug-in, so
+    #   any code change needs it;
+    # - launchers builds only the core download (the modules are not in it) and compares its output with a
+    #   tutorial page, so it needs a change to the core's own dependencies in the repository or to the docs;
+    # - learning-macos tests modules/unbbayes.learning after installing the core, so it needs that module
+    #   (or what it depends on) or the core's own dependencies.
+    core = projects.get("")
+    core_deps = set()
+    if core is not None:
+        core_deps = {p.folder for p in projects.values() if p.artifact in core.needs and p.folder != ""}
+    core_input_changed = bool(changed & core_deps)
+    jobs["newer-java"] = code
+    jobs["launchers"] = core is None or core_input_changed
+    jobs["learning-macos"] = core is None or core_input_changed or LEARNING in affected
     # launchers checks the output of the first tutorial against docs/get-started/first-network.md, so a
     # change to the docs pages must run it (fail safe beats "docs-only skips the heavy jobs")
     if docs_pages:

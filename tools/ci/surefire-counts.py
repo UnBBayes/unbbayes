@@ -3,7 +3,8 @@
 
     tools/ci/surefire-counts.py count <dir> [--part <shard>]   TSV: module, tests, failures, errors, skipped
     tools/ci/surefire-counts.py merge <file>...      the sum of such TSVs, and a total row
-    tools/ci/surefire-counts.py verify <dir>         every shard's artifact folder is there and says success
+    tools/ci/surefire-counts.py verify <dir> [shard,...]   every named shard's (default: every shard's) folder is
+                                                       there and says success
     tools/ci/surefire-counts.py compare <a> <b>      exit 1 unless two TSVs hold the same counts per module (Mac pilot, #1533)
 
 The sharded `modules` job writes one TSV per shard; the aggregator job merges them into the job summary,
@@ -114,9 +115,12 @@ def main(argv):
             print('DIFFERENT: ' + problem)
         print('equal' if not problems else '%d module(s) differ' % len(problems))
         raise SystemExit(1 if problems else 0)
-    elif len(argv) == 3 and argv[1] == 'verify':
-        shards = [line for line in subprocess.check_output(
-            [sys.executable, str(Path(__file__).with_name('modules-shard.py')), '--shards'], text=True).split() if line]
+    elif len(argv) in (3, 4) and argv[1] == 'verify':
+        # the shards the run was told to start (select): a shard that was skipped has nothing to report
+        shards = [name for name in (argv[3].split(',') if len(argv) == 4 else []) if name]
+        if not shards:
+            shards = [line for line in subprocess.check_output(
+                [sys.executable, str(Path(__file__).with_name('modules-shard.py')), '--shards'], text=True).split() if line]
         problems = verify(argv[2], shards)
         for problem in problems:
             print('::error::' + problem)

@@ -169,4 +169,13 @@ public class CentralPublishingSetupTest {
 		assertTrue("the dry run must skip the upload", script.contains("-DskipUpload=true"));
 		assertTrue("the dry run must clear any Central credential", script.contains("unset CENTRAL_TOKEN_USER CENTRAL_TOKEN_PASSWORD"));
 	}
+
+	/** The dry run must also pass on a release branch, where the project version is already a release (#1032). */
+	@Test
+	public void dryRunHandlesAReleaseVersionAndASnapshot() throws Exception {
+		String script = read("tools/release/central/dry-run.sh");
+		assertTrue(script.contains("*-SNAPSHOT)"));
+		assertTrue("a release version must still pass the release check", script.contains("passes on the release version"));
+		assertTrue("main's SNAPSHOT refusal is kept", script.contains("cannot be a snapshot"));
+	}
 }
