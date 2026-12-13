@@ -183,8 +183,6 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
   *editting*).
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): faltam quatro textos na tradução para o japonês.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): a ordem das seções muda entre execuções.
-- [#538](https://github.com/UnBBayes/unbbayes/issues/538): no tema escuro, os nomes dos nós nos desenhos da OOBN
-  não são legíveis.
 
 ## Próximos passos
 
