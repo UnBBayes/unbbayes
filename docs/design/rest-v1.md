@@ -108,8 +108,13 @@ logic of its own: it is routing, validation and the contract.
   `{"actions": [{"action", "args"}…]}`. There is no second `{"ops": …}` endpoint.
   - It is atomic: it validates every call first, rolls back on the first failure and restores
     evidence.
-  - It refuses `new_network`, `undo` and `redo` inside.
-  - v1 caps it at **200 calls** (`batch_too_long`, 400), and `body-bytes` still applies.
+  - It refuses `new_network`, `undo` and `redo` inside, and a batch inside a batch (400
+    `invalid_arguments`), so 200 is the most calls one request runs.
+  - v1 caps it at **200 calls** (`batch_too_long`, 400), and `body-bytes` still applies: the request
+    body is at most `unbbayes.web.limits.body-bytes` (1 MiB by default; larger is 413 `too_large`).
+  - **Partial failure:** there is none. If any call fails, the earlier ones are taken back, the
+    network keeps its version, nothing is logged, and the answer is the failing call's error
+    (with `action: batch`). If all succeed, the batch is one version and one log record.
 - **Evidence levels** (MCP 1.1.0 result fields such as `exact`, `basis` and `warnings`) come through
   the action layer, so REST, MCP and Python get them together.
 
@@ -128,6 +133,18 @@ logic of its own: it is routing, validation and the contract.
   `rest` namespace is safe. A replay with the same key, from any address, returns the first result.
 - A client that resends someone else's key, seen in the broadcast, only gets back a result that
   client could already see. Nothing is applied twice.
+- **A key names one call.** A replay must carry the same action and arguments as the logged edit;
+  anything else is **422 `idempotency_key_reused`**, so a reused key never silently drops an edit
+  (#1465). A replay answers the logged result, whose `version` and `ETag` are those of the first edit,
+  not the network's current version: re-read before chaining `If-Match` from it.
+- **A rejected edit is not logged**, so after fixing its arguments the client sends a new key (the
+  server remembers a rejection per key only in memory).
+- **Without a key, a retry may apply twice.** After a lost answer or a 504 `timeout` the edit may
+  still run, so a client that will retry sends a key.
+- **Scope at login.** With `auth.mode=off` every REST caller is author `rest`, so keys share one
+  namespace per network; that is safe because a network id is already its capability and UUIDs are
+  unguessable. When login ships (Web 1.2.0, #1352), the author becomes the principal (`user:<uuid>`), and
+  keys are then scoped to each caller.
 
 **Optimistic concurrency (new, opt-in).**
 - `If-Match: "<etag>"` on an edit refuses it with **412 `stale_version`** (a new code) when the
@@ -147,7 +164,8 @@ logic of its own: it is routing, validation and the contract.
    "action": "set_evidence", "details": {}}
   ```
 - **`code` is the contract.** Clients branch on `code`, never on `message`; `message` and `hint` may
-  change. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
+  change. **A client treats a `code` it does not know as an unknown error with that status**: new codes
+  are additive, so an older client keeps working when v1 adds one. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
   an OpenAPI enum.
 - **The status is always `ErrorCodes.status(code)`**, for every endpoint, including a failed action:
   a failed action answers with *its code's* status, never a 200 with `ok: false`. MCP keeps its own
@@ -167,7 +185,7 @@ logic of its own: it is routing, validation and the contract.
 | 412 | **new in v1:** `stale_version` |
 | 413 | `too_large` |
 | 414 | **new in v1:** `uri_too_long` (§5) |
-| 422 | `impossible_evidence`, `compile_failed` |
+| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused` |
 | 429 | `rate_limited`, with a `Retry-After` header and `details.retryAfterSeconds` |
 | 500 | `internal`, `load_failed` |
 | 503 | `busy`, `closed`, `not_committed`, with `Retry-After` |
@@ -220,7 +238,8 @@ adds a random extra field to every response.
 **A breaking change means `/api/v2`**, served alongside v1 for the same 6 months.
 
 **CI enforces it:** an OpenAPI diff (`oasdiff`) runs between the checked-in document on the base
-branch and the generated one.
+branch and the generated one. A new error code (a value added to `ApiError.code`'s enum) is additive, as §3
+says, so the check reports it as a warning, not a failure (#1465).
 - A breaking change fails unless the major version is bumped.
 - An additive change needs the checked-in file updated in the same PR.
 - The check gates merges under the checks rule.

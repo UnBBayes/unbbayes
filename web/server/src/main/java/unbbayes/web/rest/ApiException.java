@@ -35,6 +35,12 @@ public class ApiException extends RuntimeException {
 		return this;
 	}
 
+	/** Adds one fact to the body's {@code details} (#1465). */
+	public ApiException detail(String key, Object value) {
+		this.error = error.withDetail(key, value);
+		return this;
+	}
+
 	/** Names the action that failed, in the body's {@code action} field (#1464). */
 	public ApiException action(String name) {
 		if (name != null && error.action() == null) {

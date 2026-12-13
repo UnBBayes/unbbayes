@@ -67,6 +67,19 @@ issue #525). Phase 1, the service, is tracked in #715.
     action that failed, and `details`, specific to the code. A 429 or 503 sends `Retry-After` and the
     same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
     `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
+    New codes are additive: a client treats a `code` it does not know as an unknown error of that status.
+    **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
+    layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
+    `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
+    clientOpId, so a retry returns the first result; `If-Match: "N"` refuses an edit with 412
+    `stale_version` once the network has moved past version N, and the answer's `ETag` is the new
+    version. `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
+    request body is at most `unbbayes.web.limits.body-bytes` (1 MiB). A batch is all or nothing: if a
+    call fails, nothing changes and the answer is that call's error. A key names one call: reusing it
+    for another action or other arguments is 422 `idempotency_key_reused`. **Send a key if you will
+    retry**: without one, a retry after a lost answer or a 504 may apply the edit twice. A replay answers
+    the first edit's version, so re-read before chaining `If-Match`. Until login (Web 1.2.0) every REST
+    caller is author `rest`; with login, keys are scoped to the signed-in user.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
     instance sets it until Web 1.2.0 brings login.
 
