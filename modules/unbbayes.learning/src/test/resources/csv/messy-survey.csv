@@ -1,0 +1,11 @@
+Smoker,Cough,Pet,Region,Visits
+Yes,Yes,Dog,North East,0
+No,-99,None,South,1
+,No,Cat,"North East",2
+Yes,No,None,West,-99
+No,Yes,,South,0
+
+No,-99,Dog,"West, coast",1
+Yes,Yes,Cat,,2
+,No,None,South,-99
+No,No,Dog,West,0
