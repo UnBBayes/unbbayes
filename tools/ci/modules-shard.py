@@ -84,8 +84,9 @@ def check_split(modules, root=None):
 def affected_modules(modules, module_list):
     """The modules of modules/pom.xml named by ``module_list`` (select_jobs.py's JSON array of "modules/<name>").
 
-    Fail safe: ``None``, an empty string, text that is not a JSON array of strings, or an empty array all
-    mean every module, so that a failed or silent selection never skips a test.
+    Fail safe: ``None``, an empty string, text that is not a JSON array of strings, an empty array, or a list
+    that names no module of modules/pom.xml all mean every module, so that a failed or silent selection never
+    skips a test.
     """
     if module_list is None or not str(module_list).strip():
         return list(modules)
@@ -96,7 +97,10 @@ def affected_modules(modules, module_list):
     if not isinstance(listed, list) or not listed or not all(isinstance(x, str) for x in listed):
         return list(modules)
     wanted = set(listed)
-    return [m for m in modules if 'modules/' + m in wanted]
+    chosen = [m for m in modules if 'modules/' + m in wanted]
+    # fail safe: a list that names no module of modules/pom.xml (a rename, say) would make every shard test
+    # nothing (`mvn -pl ''` fails), so it means every module too
+    return chosen or list(modules)
 
 
 def needed_shards(modules, module_list):

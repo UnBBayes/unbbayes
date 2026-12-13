@@ -102,6 +102,99 @@ public class NetworkActionsTest extends ActionTestSupport {
 		assertEquals(0, r.getData().getJSONArray("defaultTables").length());
 	}
 
+	/**
+	 * #1522: a table left at its default when the network was saved is still a default after the file
+	 * is opened again, in .net and XMLBIF: open_network does not say "every table is set", and query
+	 * and describe_network name the node. A table that was set stays set.
+	 */
+	@Test
+	public void defaultTablesStayDefaultAfterSaveAndReopen() throws Exception {
+		for (String extension : new String[] { ".net", ".xml" }) {
+			ok("new_network", "{'name': 'Half'}");
+			ok("add_node", "{'name': 'Cause', 'states': ['yes', 'no']}");
+			ok("add_node", "{'name': 'Effect', 'states': ['yes', 'no']}");
+			ok("add_node", "{'name': 'Three', 'states': ['a', 'b', 'c']}");
+			ok("add_edge", "{'from': 'Cause', 'to': 'Effect'}");
+			// Cause is set to real numbers; Effect (two uniform rows) and Three (uniform, 3 states) stay defaults
+			ok("set_cpt", "{'node': 'Cause', 'probabilities': [0.3, 0.7]}");
+			File file = new File(folder.getRoot(), "half" + extension);
+			JSONObject saved = ok("save_network", "{'path': '" + file.getPath() + "'}");
+			assertEquals(extension, "[\"Effect\",\"Three\"]", saved.getJSONArray("defaultTables").toString());
+
+			ok("new_network", "{'name': 'Other'}");
+			ActionResult opened = actions.run(session, "open_network", json("{'path': '" + file.getPath() + "'}"));
+			assertTrue(opened.toString(), opened.isOk());
+			assertFalse(extension + " " + opened.getSummary(), opened.getSummary().contains("Every table is set"));
+			assertTrue(opened.getSummary(), opened.getSummary().contains("Effect") && opened.getSummary().contains("Three"));
+			assertEquals(extension, "[\"Effect\",\"Three\"]", opened.getData().getJSONArray("defaultTables").toString());
+			assertFalse(opened.getData().getBoolean("allTablesSet"));
+			// the set one is not flagged, and the query warns about the two
+			JSONObject q = ok("query", "{'targets': ['Cause']}");
+			assertEquals(extension, "[\"Effect\",\"Three\"]", q.getJSONArray("defaultTables").toString());
+			// setting a table clears its flag, as in a session that was never saved
+			ok("set_cpt", "{'node': 'Effect', 'rows': [{'given': {'Cause': 'yes'}, 'probabilities': [0.9, 0.1]},"
+					+ "{'given': {'Cause': 'no'}, 'probabilities': [0.2, 0.8]}]}");
+			assertEquals("[\"Three\"]", ok("describe_network", null).getJSONArray("defaultTables").toString());
+		}
+	}
+
+	/**
+	 * The side file's defaultTables list is advice that is checked: a name that is not in the network is
+	 * skipped, and so is a table that no longer looks like a default (edited by another program since the save).
+	 * Neither makes open_network fail or warn.
+	 */
+	@Test
+	public void staleDefaultTablesInTheSideFileAreSkipped() throws Exception {
+		ok("new_network", "{'name': 'Pair'}");
+		ok("add_node", "{'name': 'Cause', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Effect', 'states': ['yes', 'no']}");
+		ok("add_edge", "{'from': 'Cause', 'to': 'Effect'}");
+		ok("set_cpt", "{'node': 'Cause', 'probabilities': [0.3, 0.7]}");
+		File file = new File(folder.getRoot(), "pair.net");
+		ok("save_network", "{'path': '" + file.getPath() + "'}"); // Effect is a default: the side file lists it
+		File side = new File(file.getPath() + ".provenance.json");
+		org.json.JSONObject doc = new org.json.JSONObject(new String(Files.readAllBytes(side.toPath()), "UTF-8"));
+		assertEquals("[\"Effect\"]", doc.getJSONArray("defaultTables").toString());
+		// as if another program had set Cause since, and the node Gone had been deleted: both are listed as defaults
+		doc.put("defaultTables", new org.json.JSONArray().put("Cause").put("Gone").put("Effect"));
+		Files.write(side.toPath(), doc.toString().getBytes("UTF-8"));
+		ok("new_network", "{'name': 'Other'}");
+		ActionResult opened = actions.run(session, "open_network", json("{'path': '" + file.getPath() + "'}"));
+		assertTrue(opened.toString(), opened.isOk());
+		assertEquals("[\"Effect\"]", opened.getData().getJSONArray("defaultTables").toString());
+		assertEquals(0, opened.getData().getJSONArray("warnings").length());
+	}
+
+	/** A save with every table set removes the side file an earlier save made, even one that held only defaults. */
+	@Test
+	public void savingWithEveryTableSetRemovesTheDefaultsOnlySideFile() throws Exception {
+		ok("new_network", "{'name': 'One'}");
+		ok("add_node", "{'name': 'Flip', 'states': ['heads', 'tails']}");
+		File file = new File(folder.getRoot(), "one.net");
+		JSONObject first = ok("save_network", "{'path': '" + file.getPath() + "'}");
+		File side = new File(file.getPath() + ".provenance.json");
+		assertTrue("a default table gets a side file", side.isFile());
+		assertEquals(side.getCanonicalPath(), new File(first.getString("provenanceFile")).getCanonicalPath());
+		ok("set_cpt", "{'node': 'Flip', 'probabilities': [0.2, 0.8]}");
+		JSONObject second = ok("save_network", "{'path': '" + file.getPath() + "'}");
+		assertFalse("every table is set: the old side file would describe a default that is gone", side.exists());
+		assertTrue(second.isNull("provenanceFile"));
+	}
+
+	/** A table the user set to uniform numbers (a fair coin) is not mistaken for a default after reopening. */
+	@Test
+	public void uniformTableThatWasSetStaysSet() throws Exception {
+		ok("new_network", "{'name': 'Coin'}");
+		ok("add_node", "{'name': 'Flip', 'states': ['heads', 'tails']}");
+		ok("set_cpt", "{'node': 'Flip', 'probabilities': [0.5, 0.5]}");
+		File file = new File(folder.getRoot(), "coin.net");
+		ok("save_network", "{'path': '" + file.getPath() + "'}");
+		ok("new_network", "{'name': 'Other'}");
+		JSONObject opened = ok("open_network", "{'path': '" + file.getPath() + "'}");
+		assertEquals(0, opened.getJSONArray("defaultTables").length());
+		assertTrue(opened.getBoolean("allTablesSet"));
+	}
+
 	/** Errors: no file yet, unknown format, missing file. */
 	@Test
 	public void ioErrors() throws Exception {

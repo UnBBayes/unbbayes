@@ -18,13 +18,10 @@ referência.
 
 ## 1. Baixe
 
-As versões a partir da `mcp-v1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
-terão estes arquivos zip:
+A versão `mcp-v1.0.0` e as seguintes, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
+têm estes arquivos zip:
 
-> **Situação (09/12/2026):** os zips são montados pelo workflow *MCP packages*, mas ainda nenhum
-> está anexado a uma versão (o primeiro está previsto para a `mcp-v1.0.0`). Até lá, compile a partir
-> do código (guia em inglês) ou pegue os zips na execução do workflow na `main` (Actions, MCP
-> packages, artefatos).
+> **Situação (12/12/2026):** a `mcp-v1.0.0` está publicada com estes arquivos, conferidos com o `SHA256SUMS`.
 
 | Arquivo | Para | Precisa de Java? |
 |---|---|---|

@@ -167,6 +167,88 @@ class PathFilterTest(unittest.TestCase):
             self.assertEqual("**", patterns[0], name)
 
 
+def on_block(text):
+    """The lines of a workflow's top-level ``on:`` block (comments dropped)."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if re.match(r"^on:\s*$", line):
+            inside = True
+        elif inside and re.match(r"^\S", line) and not line.startswith("#"):
+            break
+        elif inside and not line.lstrip().startswith("#"):
+            out.append(line)
+    return out
+
+
+def trigger_lines(text, event):
+    """The lines under ``  <event>:`` in the ``on:`` block, or None if the workflow has no such trigger."""
+    lines, found, out = on_block(text), False, []
+    for line in lines:
+        if re.match(r"^  %s:\s*$" % event, line):
+            found = True
+        elif found and re.match(r"^  \S", line):
+            break
+        elif found:
+            out.append(line)
+    return out if found else None
+
+
+def push_branches(push):
+    """The ``branches:`` patterns of a push trigger, inline (``[a, b]``) or one ``- a`` per line."""
+    out, inside = [], False
+    for line in push:
+        m = re.match(r"^    branches:\s*\[(.*)\]\s*$", line)
+        if m:
+            return [b.strip().strip("'\"") for b in m.group(1).split(",")]
+        if re.match(r"^    branches:\s*$", line):
+            inside = True
+        elif inside:
+            item = re.match(r"^      - (.+?)\s*$", line)
+            if not item:
+                break
+            out.append(item.group(1).strip("'\""))
+    return out
+
+
+ALL_WORKFLOWS = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+
+
+class NoDoubleRunTest(unittest.TestCase):
+    """A push to a PR branch runs each workflow once, from its pull_request trigger (#1589).
+
+    A ``push`` trigger without a branch filter (or with ``branches-ignore``) also fires on PR branches,
+    so every push to a PR ran the workflow twice, and a branch with no PR ran it at all.
+    """
+
+    def test_a_workflow_with_a_pr_trigger_pushes_only_on_main_and_release_branches(self):
+        for name in ALL_WORKFLOWS:
+            text = on_section_lines(name)
+            push = trigger_lines(text, "push")
+            if trigger_lines(text, "pull_request") is None or push is None:
+                continue
+            body = "\n".join(push)
+            self.assertNotIn("branches-ignore", body, name)
+            branches = push_branches(push)
+            self.assertTrue(branches, name + ": push has no branches filter, so it runs on PR branches too")
+            for branch in branches:
+                self.assertTrue(branch in ("main", "release/**") or branch.startswith("!"), name + ": " + branch)
+
+    def test_no_job_skips_prs_from_this_repository(self):
+        # That condition assumed a push run on the PR branch; without one, such a PR would run nothing.
+        for name in ALL_WORKFLOWS:
+            self.assertNotIn("head.repo.full_name != github.repository", on_section_lines(name), name)
+
+    def test_the_job_selection_dry_run_runs_on_prs_only(self):
+        text = on_section_lines("ci-select-dry-run.yml")
+        self.assertIsNotNone(trigger_lines(text, "pull_request"))
+        self.assertIsNone(trigger_lines(text, "push"))
+
+    def test_tag_pushes_still_run_the_release_checks(self):
+        # Tags were never path-filtered, so these ran on every tag push before; they still do.
+        for name in ("docs.yml", "maven-central-dry-run.yml", "mcp-packages.yml"):
+            self.assertIn("    tags: ['**']", trigger_lines(on_section_lines(name), "push"), name)
+
+
 class PythonMatrixTest(unittest.TestCase):
     """Which Python workflow a change runs: the full matrix (11 jobs), the one-version job, or neither (#1583)."""
 
@@ -178,9 +260,9 @@ class PythonMatrixTest(unittest.TestCase):
         self.assertEqual((True, False), self.which(["python/pyproject.toml", "python/uv.lock"]))
 
     def test_the_python_workflows_run_the_full_matrix(self):
-        for f in (".github/workflows/python.yml", ".github/workflows/python-quick.yml"):
-            with self.subTest(f):
-                self.assertTrue(runs(PY_FULL, [f]))
+        self.assertEqual((True, False), self.which([".github/workflows/python.yml"]))
+        # a change to the quick workflow runs it as well, so its own job is tested
+        self.assertEqual((True, True), self.which([".github/workflows/python-quick.yml"]))
 
     def test_what_only_feeds_the_package_runs_one_version(self):
         for f in ("testdata/parity/cases/a.json", "examples/bn/net/asia.net",
@@ -213,6 +295,7 @@ class PythonMatrixTest(unittest.TestCase):
         quick = on_section_lines(PY_QUICK)
         self.assertEqual(1, len(re.findall(r"^  [a-z][a-z-]*:\s*$", quick.split("\njobs:\n", 1)[1], re.M)))
         self.assertIn("uv run --python 3.13 --managed-python pytest", quick)
+        self.assertIn("name: quick (ubuntu-latest, 3.13)", quick)  # not the matrix's name for its 3.13 cell
         self.assertIn("uv run --python \"${{ matrix.python }}\" --managed-python pytest", on_section_lines(PY_FULL))
         full_uv = re.search(r"UV_VERSION: '([^']+)'", on_section_lines(PY_FULL)).group(1)
         self.assertEqual(full_uv, re.search(r"UV_VERSION: '([^']+)'", quick).group(1))

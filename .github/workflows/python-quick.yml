@@ -23,8 +23,10 @@ on:
       - '!plugins/**'
       - '!lib/**'
       - '!python/**'
+      - '!.github/workflows/python.yml'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below, or is in
-  # python/ (python.yml runs the full matrix for those). Anything not listed still runs it.
+  # python/ or python.yml (python.yml runs the full matrix for those). Anything not listed still runs it;
+  # a change to this file runs it too, next to the full matrix.
   pull_request:
     paths:
       - '**'
@@ -38,6 +40,7 @@ on:
       - '!plugins/**'
       - '!lib/**'
       - '!python/**'
+      - '!.github/workflows/python.yml'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -62,8 +65,9 @@ env:
 
 jobs:
   test:
-    # 3.13: the Python setup-python installs to bootstrap uv, so the job downloads no other interpreter
-    name: test (ubuntu-latest, 3.13)
+    # 3.13: the Python setup-python installs to bootstrap uv, so the job downloads no other interpreter.
+    # Its own name, so the check is not confused with the matrix's test (ubuntu-latest, 3.13).
+    name: quick (ubuntu-latest, 3.13)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

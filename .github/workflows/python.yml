@@ -35,6 +35,9 @@ on:
   # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
   # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
       - '**'
       - '!docs/**'
@@ -99,6 +102,8 @@ jobs:
   test:
     # Every supported Python on Linux; the oldest and newest on macOS and Windows, where the
     # differences are about paths and line endings rather than the interpreter.
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +132,8 @@ jobs:
         run: uv run --python "${{ matrix.python }}" --managed-python pytest
 
   sdist:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
