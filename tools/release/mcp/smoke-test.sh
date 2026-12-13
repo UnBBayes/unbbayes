@@ -65,6 +65,9 @@ tr -d '\r' < "$WORK/out" > "$WORK/out.lf" && mv "$WORK/out.lf" "$WORK/out"
 
 # the core warns on every start when lib/plugins is missing; a package must carry the folder (#1541)
 ! grep -q 'plug-in folder not found' "$WORK/err" || fail "the core did not find lib/plugins: the package lost the folder"
+# and nothing else warns: the note in lib/plugins must not make the core complain about a stray file. The only
+# stderr lines allowed besides the server's own are log4j's two setup warnings (no appender configured).
+! grep -v '^log4j:WARN' "$WORK/err" | grep -q '\[WARNING\]' || fail "the core printed a warning on start"
 
 # one answer per request (stdout is only the protocol)
 [ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 4 ] || fail "expected 4 JSON-RPC answers"
