@@ -5,6 +5,13 @@
     tools/ci/modules-shard.py --test <shard>   prints the shard's surefire `-Dtest` value, or nothing
     tools/ci/modules-shard.py --check          fails unless the shards together hold every module, once
     tools/ci/modules-shard.py --shards         prints the shard names, one per line
+    tools/ci/modules-shard.py --shards-json    the shard names as a JSON array, for a workflow matrix
+    tools/ci/modules-shard.py --needed LIST    the shards that have an affected module, as a JSON array (#1562)
+    tools/ci/modules-shard.py <shard> --only LIST   the shard's affected modules only
+
+LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
+"modules/unbbayes.prs.sbn/cli". A list that is missing, empty or not valid JSON means "everything" (fail safe),
+so a failed or silent selection runs every shard with every module.
 
 The `modules` job used to test all 37 modules in one reactor (30 min on main, 25 of them in four
 modules). Now four jobs each test their own group, so every module is still tested exactly once on every
@@ -20,6 +27,7 @@ run every test class of the module once. The Protégé editor took 9.4 to 11.5 m
 of it in ProtegeGuiQueryPathTest, which runs the VehicleIdentification query four times in four JVMs; the
 19 other tests take about as long again.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -69,6 +77,30 @@ def check_split(modules, root=None):
                     raise SystemExit('test class %s of shard %s is not in %s' % (c, shard, module))
 
 
+def affected_modules(modules, module_list):
+    """The modules of modules/pom.xml named by ``module_list`` (select_jobs.py's JSON array of "modules/<name>").
+
+    Fail safe: ``None``, an empty string, text that is not a JSON array of strings, or an empty array all
+    mean every module, so that a failed or silent selection never skips a test.
+    """
+    if module_list is None or not str(module_list).strip():
+        return list(modules)
+    try:
+        listed = json.loads(module_list)
+    except ValueError:
+        return list(modules)
+    if not isinstance(listed, list) or not listed or not all(isinstance(x, str) for x in listed):
+        return list(modules)
+    wanted = set(listed)
+    return [m for m in modules if 'modules/' + m in wanted]
+
+
+def needed_shards(modules, module_list):
+    """The shards that hold at least one affected module, in SHARDS order."""
+    affected = set(affected_modules(modules, module_list))
+    return [name for name in SHARDS if affected.intersection(shard_modules(name, modules))]
+
+
 def all_modules(pom=None):
     """The <module> entries of modules/pom.xml, in order, ignoring commented-out ones."""
     pom = pom or Path(__file__).resolve().parents[2] / 'modules' / 'pom.xml'
@@ -107,10 +139,20 @@ def main(argv):
             raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
         print(test_filter(argv[2]))
         return
+    if len(argv) == 3 and argv[1] == '--needed':
+        print(json.dumps(needed_shards(all_modules(), argv[2])))
+        return
+    if len(argv) == 4 and argv[2] == '--only':
+        modules = all_modules()
+        keep = set(affected_modules(modules, argv[3]))
+        print(','.join(m for m in shard_modules(argv[1], modules) if m in keep))
+        return
     if len(argv) != 2:
         raise SystemExit(__doc__)
     modules = all_modules()
-    if argv[1] == '--shards':
+    if argv[1] == '--shards-json':
+        print(json.dumps(SHARDS))
+    elif argv[1] == '--shards':
         print('\n'.join(SHARDS))
     elif argv[1] == '--check':
         print('%d modules in %d shards, each once' % (len(check(modules)), len(SHARDS)))

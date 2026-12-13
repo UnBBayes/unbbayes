@@ -56,6 +56,9 @@ jobs:
       modules: ${{ steps.pick.outputs.modules }}
       launchers: ${{ steps.pick.outputs.launchers }}
       learning_macos: ${{ steps.pick.outputs.learning_macos }}
+      # the modules the change affects (JSON array) and the shards that hold them (#1562); empty means "all"
+      module_list: ${{ steps.pick.outputs.module_list }}
+      shards: ${{ steps.shards.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,6 +80,19 @@ jobs:
             python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" "${base[@]}" --github-output "$GITHUB_OUTPUT"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The shards that hold an affected module (#1562). Fail safe: if the selection printed no list, or this
+      # step fails, the `modules-shard` matrix falls back to every shard (its fromJSON default below), and a
+      # shard given no list tests all of its modules.
+      - name: Pick the module shards this change needs
+        id: shards
+        if: always()
+        env:
+          MODULE_LIST: ${{ steps.pick.outputs.module_list }}
+        run: |
+          shards=$(python3 tools/ci/modules-shard.py --needed "$MODULE_LIST") || shards=
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
@@ -244,7 +260,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [protege, protege-query, optimizer, markov-sbn, rest]
+        # only the shards that hold an affected module (select); every shard if select said nothing
+        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege","protege-query","optimizer","markov-sbn","rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -297,8 +314,11 @@ jobs:
 
       - name: Pick the shard's modules
         id: pick
+        env:
+          MODULE_LIST: ${{ needs.select.outputs.module_list }}
         run: |
-          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          # only the shard's affected modules (select's module_list); all of them when the list is empty
+          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
@@ -390,12 +410,14 @@ jobs:
       - name: Fail if a shard failed or did not report
         env:
           RESULT: ${{ needs.modules-shard.result }}
+          SHARDS: ${{ needs.select.outputs.shards }}
         run: |
           if [ "$RESULT" != success ]; then
             echo "::error::the modules shards finished as $RESULT"
             exit 1
           fi
-          python3 tools/ci/surefire-counts.py verify counts
+          # only the shards select started; all of them when it started the default set
+          python3 tools/ci/surefire-counts.py verify counts "$(python3 -c "import json,os;print(','.join(json.loads(os.environ['SHARDS'] or '[]')))")"
 
 
   # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed
