@@ -81,6 +81,7 @@ public class AssistantPanelTest {
 						return workspace;
 					}
 				};
+			}
 		};
 	}
 
@@ -437,10 +438,6 @@ public class AssistantPanelTest {
 
 				public Workspace getWorkspace() {
 					return firstWorkspace;
-				}
-
-				public boolean isEditable() {
-					return firstWorkspace.isEditable();
 				}
 			};
 			selected = first;

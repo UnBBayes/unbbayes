@@ -132,7 +132,6 @@ public class AssistantScreenshots {
 					return new SessionWorkspace(session, registry);
 				}
 
-				
 			}, settings, model, locale);
 			frame[0] = new JFrame();
 			frame[0].setContentPane(panel[0]);

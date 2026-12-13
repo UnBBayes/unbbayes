@@ -101,7 +101,6 @@ public class AssistantPanel extends JPanel {
 		/** Where the tools run. */
 		Workspace getWorkspace();
 
-
 	}
 
 	/** Supplies the current target, or null if no supported network is selected. */
