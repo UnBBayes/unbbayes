@@ -68,6 +68,19 @@ public class Resources_pt extends ListResourceBundle {
 		{"metricLabel","Métrica:"},
 		{"parameterLabel","Parâmetro:"},
 		{"progressVariableLabel","Variável: "},
+		// média sobre reamostras bootstrap na janela do algoritmo (#1863)
+		{"bootstrapCheck","Média sobre reamostras bootstrap"},
+		{"bootstrapTooltip","<html>Só Tabu e HillClimbing: aprende a estrutura em cada reamostra dos dados e mantém<br>os arcos encontrados em mais que a fração do limiar delas. Leva cerca de reamostras \u00d7 uma execução.</html>"},
+		{"bootstrapResamplesLabel","Reamostras:"},
+		{"bootstrapThresholdLabel","Limiar de força do arco:"},
+		{"bootstrapSeedLabel","Semente:"},
+		{"bootstrapProgress","Reamostra {0} de {1}"},
+		{"bootstrapCancel","Cancelar execução"},
+		{"bootstrapResamplesError","O número de reamostras deve ser um inteiro maior ou igual a 1, como 50."},
+		{"bootstrapThresholdError","O limiar de força do arco deve ser um número de 0 até 1 (sem incluir o 1), como 0,5."},
+		{"bootstrapSeedError","A semente deve ser um número inteiro, como 1."},
+		{"bootstrapCompleteDataError","A média bootstrap precisa de dados completos:\n{0}\nDesmarque-a para aprender com dados faltantes."},
+		{"bootstrapFailed","A média bootstrap falhou:\n{0}"},
 	};
 
 }
