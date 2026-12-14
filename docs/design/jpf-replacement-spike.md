@@ -180,3 +180,39 @@ manifests.
 Protégé note: PR-OWL 2 embeds Protégé 4.1, whose own OSGi runtime (Felix) it boots inside the plug-in today. Under option 3
 that runtime would run next to the host's Felix (two frameworks) unless Protégé's bundles were installed into the host's;
 this was not attempted in the spike (it is the one place where Felix might remove an adaptation layer).
+
+## What the 168 descriptors use (converter coverage)
+
+Counted over every `plugin.xml` in the repository (168, excluding test resources; all parse): 133 have `<requires>`; 79
+imports carry a version; 454 `<library type="code">` and 83 `<library type="resources">` entries; 504 library `<export>`s
+(everything is exported); **292 extension-point declarations with 1,036 `parameter-def`s**; 196 extensions whose parameter ids
+are `class` 196, `name` 169, `description` 82, `icon` 81, `category` 50, `builder` 45, `panelBuilder` 19, `optionPanel` 10,
+`shapeClass` 8, `cursor` 7, `resourceBundle` 3, `toolbar` 1. No re-exported, optional or reverse-lookup imports, and no
+nested parameters. So a converter has a small, regular input: id, version, imports (with minimum versions), library paths,
+and flat string parameters. The only structural content a converter cannot carry over to PF4J or ServiceLoader as-is are the
+named extension points with typed parameter definitions (1,036 of them): they become Java interfaces (or annotations) in
+the core, which is the design the CoS fixed for all three options.
+
+## Cross-option summary (the Uber TL's rows, for the ADR)
+
+| | 1. ServiceLoader + own manager | 2. PF4J 3.16.1 | 3. OSGi / Felix 8.1.0 |
+|---|---|---|---|
+| Java floor (UnBBayes: 8) | 8 | **8** | **11** (7.0.5 is 8, unmaintained since 2022) |
+| Jar / dependency weight | 0 (about 100 lines in the prototype, more with checks) | 257 KB (pf4j + slf4j-api + java-semver) | 822 KB, no deps; plug-ins need manifests |
+| Runtime install / remove | loader per plug-in; unload on release; verified list is ours to write | built in | built in (full lifecycle) |
+| Existing `plugin.xml` | converter (mechanical, see above) | converter (mechanical; PF4J has no place for name, icon, category parameters) | converter to bundles, but **split packages** block it: 5/10 (LPE) and 88/855 (PR-OWL 2) packages overlap the core |
+| Start-up, PR-OWL 2 (JPF 77-82 + 15 ms) | 6-9 + 12-26 ms | 25-35 + 13-15 ms | 115-119 + 213-218 ms |
+| Start-up, LPE (JPF 70-75 + 6 ms) | 4-6 + 5-6 ms | 22 + 4-6 ms | 95-98 + 14-16 ms |
+| Classes loaded (18 / 18 possible) | 18 | 18 | 17 (split package) |
+| Isolation of PR-OWL 2's 58 jars | own loader per plug-in | own loader per plug-in | per bundle (strongest; wiring by package) |
+| Maintenance | ours | six releases since 2025-11 | Felix 8.0.0 2026-10-26, 8.1.0 2026-12-08 |
+| Licence | n/a | Apache-2.0 (to confirm from its repository) | Apache-2.0 |
+| Code changed (prototype evidence) | smallest; the 14 per-point managers read parameters from a registry we write | the same managers, plus extension interfaces; a converter | the same, plus manifests, plus moving classes out of shared packages |
+| Compatibility bridge for third-party plug-ins | descriptor converter; `org.java.plugin` classes still need a shim (about 15 classes used by our managers) | same | same |
+
+Not measured here, and flagged as analysis rather than numbers: **jlink/jpackage fit (#1781)** favours options 1 and 2
+(plain class path or a small jar; no module-layer or bundle cache to carry), **the in-app plug-in manager (#1788)** is
+cheapest on option 1 (we own the verified list and the install folder) and has the best ready-made lifecycle on
+options 2 and 3, **editions (#1787)** are plain `ServiceLoader` on the class path in every option (the CoS's fixed rule),
+and **PR-OWL 2's embedded Protégé OSGi** is only simplified by option 3 and was not attempted. The recommendation and the
+decision are the Uber TL's ADR and Rommel's; this page is the evidence.
