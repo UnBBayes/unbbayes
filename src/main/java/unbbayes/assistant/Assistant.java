@@ -149,6 +149,16 @@ public class Assistant {
 			+ "edit tools, explaining each step as you go, without waiting to be asked, then show it working "
 			+ "with show_in_window. If they asked a question rather than for a network, give the same answer "
 			+ "again.)";
+	/**
+	 * Sent once per message when an answer names tools or shows JSON (#1728): in Rommel's alpha 2
+	 * test the assistant told him to call {@code show_in_window({...})}, {@code junction_tree} and
+	 * {@code evidence_impact}. {@code %s} lists what was found. If the next answer still has one,
+	 * {@link ToolMentions#rewrite} puts plain words in its place and the turn records it.
+	 */
+	static final String NAMES_NOTE = "(UnBBayes: your reply was not shown to the user. It names tools or shows "
+			+ "JSON (%s), which the user cannot use. Do the action yourself with the tools and say in plain "
+			+ "words what happened; if it is the user's to do, name the place in UnBBayes in bold, as rule 8 "
+			+ "says. Then give your answer again without tool names, JSON or argument names.)";
 	/** Shorter text answers than this on an empty network are let through: a greeting or a redirect. */
 	static final int NO_TOOLS_MIN_LENGTH = 160;
 	/**
@@ -509,6 +519,18 @@ public class Assistant {
 			return shown;
 		}
 
+		/** Set by the assistant after construction; see {@link #getRewritten()}. */
+		List<JSONObject> rewritten = Collections.emptyList();
+
+		/**
+		 * The answer and notes of this turn that named tools or showed JSON even after one send-back,
+		 * so UnBBayes put plain words in their place (#1728): each is {@code {"event":
+		 * "answer_rewritten", "found": [...], "original": ..., "shown": ...}}. Empty if none.
+		 */
+		public List<JSONObject> getRewritten() {
+			return Collections.unmodifiableList(rewritten);
+		}
+
 		/** What the model wrote with its tool calls in this turn, in order (see {@link Listener#note}). */
 		public List<String> getNotes() {
 			return notes;
@@ -576,6 +598,8 @@ public class Assistant {
 	private boolean stoppedByUser;
 	/** Pause after each step that changed the network or showed evidence (issue #723). */
 	private boolean stepByStep;
+	/** The answers and notes {@link #plainWords} rewrote in the running turn (#1728). */
+	private List<JSONObject> turnRewritten = new ArrayList<JSONObject>();
 
 	/**
 	 * @param client    the model
@@ -823,7 +847,14 @@ public class Assistant {
 				+ "To check or fix the user's network, call check_network, explain each problem it lists in plain "
 				+ "words, then fix them in the window with the edit tools, one problem at a time.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
-				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
+				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").\n"
+				// #1728: the user can't call tools, so they never read their names
+				+ "8. The user cannot call tools: never write a tool name, JSON, an argument name or \"call\", "
+				+ "\"invoke\" or \"run the tool\" in your answer. If you can do the action, do it with the tool, "
+				+ "then say in plain words what happened (\"I compiled the network; the bars show the "
+				+ "beliefs\"). If it is the user's to do, name the place in UnBBayes in bold, with these labels:\n"
+				+ ToolMentions.uiPaths(locale)
+				+ "For an action with none of these, say what it does in plain words.";
 	}
 
 	/**
@@ -1207,6 +1238,7 @@ public class Assistant {
 		List<Change> made = new ArrayList<Change>();
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
+		turnRewritten = new ArrayList<JSONObject>();
 		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			if (stopRequested) {
@@ -1224,6 +1256,8 @@ public class Assistant {
 			messages.add(reply.getMessage());
 			String note = reply.getText() == null ? "" : reply.getText().trim();
 			if (!reply.getToolCalls().isEmpty() && !note.isEmpty()) {
+				// #1728: a note comes with its tool calls, so it can't be sent back; plain words instead
+				note = plainWords(note);
 				turnNotes.add(note);
 				listener.note(note);
 			}
@@ -1245,6 +1279,14 @@ public class Assistant {
 					sentBack = true;
 					messages.add(new JSONObject().put("role", "user")
 							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
+					continue;
+				}
+				List<String> named = ToolMentions.find(reply.getText(), toolNames());
+				if (!sentBack && !named.isEmpty() && round < MAX_ROUNDS - 1) {
+					// told the user to call a tool (#1728): once per message, back to do it or name the UI
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user")
+							.put("content", String.format(NAMES_NOTE, String.join(", ", named))));
 					continue;
 				}
 				if (!sentBack && round < MAX_ROUNDS - 1 && made.isEmpty() && turnShown.isEmpty()
@@ -1480,14 +1522,49 @@ public class Assistant {
 
 	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources,
 			boolean stopped, boolean paused) {
+		text = plainWords(text);
 		List<String> unsupported = new ArrayList<String>();
 		for (String note : turnNotes) {
 			// the notes are shown too, so their numbers are checked like the answer's
 			unsupported.addAll(NumberCheck.unsupported(note, knownText));
 		}
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
-		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
+		Turn ret = new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
 				new ArrayList<String>(sources), turnShown, turnNotes, stopped, paused);
+		ret.rewritten = turnRewritten;
+		turnRewritten = new ArrayList<JSONObject>();
+		return ret;
+	}
+
+	/**
+	 * The last resort of #1728: {@code text} with every tool name and JSON object put into plain
+	 * words ({@link ToolMentions#rewrite}). Each rewrite is recorded for the turn as
+	 * {@code answer_rewritten}, with what was found and the original text, so a saved
+	 * conversation (#1724) shows it.
+	 *
+	 * @param text an answer or a note, may be null
+	 * @return the text to show
+	 */
+	private String plainWords(String text) {
+		List<String> named = ToolMentions.find(text, toolNames());
+		if (named.isEmpty()) {
+			return text;
+		}
+		String ret = ToolMentions.rewrite(text, toolNames());
+		turnRewritten.add(new JSONObject().put("event", "answer_rewritten").put("found", new JSONArray(named))
+				.put("original", text).put("shown", ret));
+		return ret;
+	}
+
+	/** Every tool name the model can call: the registry's actions and the window's own tools. */
+	private Set<String> toolNames() {
+		Set<String> ret = new LinkedHashSet<String>();
+		for (Action action : registry.getActions()) {
+			ret.add(action.getName());
+		}
+		ret.add(Workspace.SHOW);
+		ret.add(NEW_WINDOW);
+		return ret;
 	}
 
 	/**

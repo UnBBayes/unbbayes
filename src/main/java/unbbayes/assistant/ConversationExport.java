@@ -180,6 +180,10 @@ public final class ConversationExport {
 				}
 				entry.put("unsupportedNumbers", new JSONArray(e.getUnsupportedNumbers()));
 				entry.put("notes", new JSONArray(e.getNotes()));
+				if (!e.getEvents().isEmpty()) {
+					// #1728: what UnBBayes rewrote, with the model's original words, for debugging
+					entry.put("events", new JSONArray(e.getEvents()));
+				}
 			}
 			entries.put(entry);
 		}
@@ -232,6 +236,14 @@ public final class ConversationExport {
 				}
 				for (String note : e.getNotes()) {
 					md.append("> ").append(oneLine(note)).append("\n\n");
+				}
+				for (JSONObject event : e.getEvents()) {
+					// #1728: say that the text above is UnBBayes's rewrite, and of what
+					md.append("**Rewritten by UnBBayes** (it named ")
+							.append(event.optJSONArray("found") == null ? "" : String.join(", ",
+									event.getJSONArray("found").toList().stream().map(String::valueOf)
+											.toArray(String[]::new)))
+							.append("): ").append(oneLine(event.optString("original"))).append("\n\n");
 				}
 			}
 		}
