@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.1.0)
+## 1.1.0 (2026-12-14)
 
 An assistant now reaches for UnBBayes on its own. Every tool says when to use it, a new tool answers the
 "base rate, test, result" question in one call, three prompts start the common jobs, and every tool declares the
