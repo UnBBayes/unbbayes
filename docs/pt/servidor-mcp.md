@@ -16,15 +16,30 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 [guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
 referência.
 
+## Novidades da 1.1.0
+
+Um assistente agora recorre ao UnBBayes por conta própria, e diz o que usou.
+
+- **Ele escolhe o UnBBayes para perguntas de probabilidade.** A descrição de cada ferramenta começa dizendo quando usá-la,
+  e as instruções do servidor apontam o caminho mais curto. Uma ferramenta nova, `bayes_update`, responde à pergunta
+  "taxa base, teste, resultado" em uma chamada (agora são 36 ferramentas).
+- **Pontos de partida prontos.** Clientes que mostram os prompts do MCP (o menu "+" do Claude Desktop) oferecem
+  *build_network*, *explain_belief* e *compare_decisions*.
+- **Resultados com formato declarado.** Toda ferramenta lista um `outputSchema`, e uma evidência pode ser uma meta da
+  regra de Jeffrey, `{"soft": [0.7, 0.3]}`.
+- **Menos jeitos de travar.** Um agente Java em `JAVA_TOOL_OPTIONS` não aparece mais como "sem Java 17"; `"network": null`
+  vale como a última rede; a extensão do Claude Desktop tem o ícone do UnBBayes; os tokens de `--http` são conferidos
+  (ao menos 8 caracteres diferentes, ASCII imprimível).
+- **Testado com um modelo local.** `mcp/eval/ollama-e2e/` roda o zip com um modelo do Ollama (veja abaixo).
+
+Cada mudança, com a sua issue: [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês).
+
 ## 1. Baixe
 
-As versões a partir da `mcp-v1.0.0`, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
-terão estes arquivos zip:
+A versão `mcp-v1.0.0` e as seguintes, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
+têm estes arquivos zip:
 
-> **Situação (09/12/2026):** os zips são montados pelo workflow *MCP packages*, mas ainda nenhum
-> está anexado a uma versão (o primeiro está previsto para a `mcp-v1.0.0`). Até lá, compile a partir
-> do código (guia em inglês) ou pegue os zips na execução do workflow na `main` (Actions, MCP
-> packages, artefatos).
+> **Situação (12/12/2026):** a `mcp-v1.0.0` está publicada com estes arquivos, conferidos com o `SHA256SUMS`.
 
 | Arquivo | Para | Precisa de Java? |
 |---|---|---|
@@ -90,6 +105,23 @@ mudar, vá em Configurações → Extensões → UnBBayes → **Networks folder*
 
 Acrescente `--read-only` aos argumentos se o modelo só puder abrir e consultar redes, nunca
 editá-las ou salvá-las.
+
+**Ollama (modelos no seu computador).** O Ollama em si não é um cliente MCP: escolha um que seja (por
+exemplo o `ollmcp`, de código aberto, ou o Open WebUI; veja a documentação deles para o ajuste que
+adiciona um servidor) e dê a ele o mesmo comando acima; não testamos esses aplicativos, só o script abaixo. O modelo precisa aceitar chamada de
+ferramentas. Conferimos o download com um script pequeno, `mcp/eval/ollama-e2e/run_ollama.py` no
+código: ele inicia o servidor descompactado, oferece as ferramentas a um modelo do Ollama, executa as
+chamadas que o modelo pede e confere se a resposta cita os 5% que o UnBBayes calcula para
+P(T = yes | A = yes) em `asia.net`:
+
+```bash
+python3 mcp/eval/ollama-e2e/run_ollama.py --server /caminho/para/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
+```
+
+O que vimos (Ollama num Mac, temperatura 0; `qwen3:8b` duas vezes, os outros uma): `qwen3:8b` e `gpt-oss:20b` abrem a
+rede, fazem a consulta e citam 0,05. O `llama3.2` (3B) abriu a rede, mas pulou a consulta e respondeu
+0,5, que está errado: modelos pequenos costumam pular as ferramentas; para números que importam use um
+modelo maior, ou procure a chamada `query` no registro de ferramentas do aplicativo.
 
 ## 4. Pergunte
 

@@ -14,14 +14,30 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
+## What's new in 1.1.0
+
+An assistant now reaches for UnBBayes on its own, and says what it used.
+
+- **It picks UnBBayes for probability questions.** Every tool's description opens with when to use it, and the server's
+  instructions name the shortest path. A new tool, `bayes_update`, answers the "base rate, test, result" question in one
+  call (36 tools now).
+- **Ready-made starts.** Clients that show MCP prompts (Claude Desktop's "+" menu) offer *build_network*,
+  *explain_belief* and *compare_decisions*.
+- **Results with a declared shape.** Every tool lists an `outputSchema`, and a finding can be a Jeffrey-rule target,
+  `{"soft": [0.7, 0.3]}`.
+- **Fewer ways to get stuck.** A Java agent in `JAVA_TOOL_OPTIONS` no longer reads as "no Java 17"; `"network": null`
+  means the last network; the Claude Desktop extension has the UnBBayes icon; `--http` tokens are checked
+  (at least 8 different characters, printable ASCII).
+- **Tried with a local model.** `mcp/eval/ollama-e2e/` runs the zip against an Ollama model (see below).
+
+Every change, with its issue: [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md).
+
 ## 1. Get it
 
-**Download (no Maven).** Releases from `mcp-v1.0.0` on have these zips on the
+**Download (no Maven).** Release `mcp-v1.0.0` and later have these zips on the
 [releases page](https://github.com/UnBBayes/unbbayes/releases) (issue #739):
 
-> **Status (2026-12-09):** the release zips are built by the *MCP packages* workflow, but none is
-> attached to a release yet (the first is planned with `mcp-v1.0.0`). Until then, build from the
-> source below, or take the zips from the workflow run on `main` (Actions, MCP packages, artifacts).
+> **Status (2026-12-12):** `mcp-v1.0.0` is published with these files, checked against `SHA256SUMS`.
 
 | File | For | Needs Java? |
 |---|---|---|
@@ -142,12 +158,33 @@ With a build from the source:
 Add `--read-only` to the arguments if the model should only open and query networks, never edit or
 save one.
 
+**Ollama (models on your own computer).** Ollama itself is not an MCP client: pick one that is (for
+example the open-source `ollmcp` or Open WebUI, see their documentation for the setting that adds a
+server) and give it the same command as above; we have not tested those clients, only the script below. The model must support tool calling. We check the
+download with a small script, `mcp/eval/ollama-e2e/run_ollama.py` in the source: it starts the unzipped
+server, offers its tools to an Ollama model, runs the tool calls the model asks for and checks that
+the answer quotes the 5% that UnBBayes computes for P(T = yes | A = yes) in `asia.net`:
+
+```bash
+python3 mcp/eval/ollama-e2e/run_ollama.py --server /path/to/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
+```
+
+What we saw (Ollama on a Mac, temperature 0; `qwen3:8b` twice, the others once): `qwen3:8b` and `gpt-oss:20b` open the
+network, run the query and quote 0.05. `llama3.2` (3B) opened the network but skipped the query and
+answered 0.5, which is wrong: small models often skip tools, so for numbers that matter use a larger
+one, or look for the `query` call in the client's tool log.
+
 ## 4. Ask
 
 Claude decides when to call a tool, and it may answer a probability question from its own
 knowledge without using UnBBayes. To make it use UnBBayes, ask for it ("use UnBBayes"), or add this
 line to your Claude preferences or to a project's instructions: *For probability questions, use the
 UnBBayes tools.*
+
+Clients that list MCP prompts offer three ready-made starts: *build_network* (describe a situation,
+get a network, asked for the numbers it lacks), *explain_belief* (why a node has the probability it
+has) and *compare_decisions* (choices ranked by expected utility). They only phrase the request; every
+number still comes from the tools.
 
 Some things to try:
 
@@ -251,13 +288,16 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 - Use a folder with only the networks you want to share as `--root`: whoever has the URL and the
   token can open every network in it.
 - Add `--read-only` unless the model must build or save networks.
+- Use the generated token or `openssl rand -hex 24`, never a word or a password you use elsewhere:
+  a wrong token is refused and logged, but never locks anyone out, so a guessable one can be tried
+  without limit.
 - Stop the server (Ctrl-C) when you are done.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
 | `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
-| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters, 8 different ones, printable ASCII, no spaces; `openssl rand -hex 24` makes a good one |
 | `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
 | `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
 
@@ -280,7 +320,8 @@ which on research and which on a guess:
 - `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
   and `check_network` count the rows per source for each node.
 - `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
-  back. The `.net` file itself is unchanged.
+  back. The `.net` file itself is unchanged. The side file also remembers which tables you have not set
+  yet, so a saved network that still has default tables does not come back as "every table is set".
 
 Try: "Build a network for click-through rate by device. Here are the counts by device and click:
 mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me
@@ -291,7 +332,7 @@ The [action layer page](action-layer.md) has the details.
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
-`network` argument (the id that `new_network`, `create_network` and `open_network` return; without
+`network` argument (the id that `new_network`, `create_network`, `open_network` and `bayes_update` return; without
 it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
@@ -348,7 +389,7 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts, together with the Claude Desktop extension (`unbbayes-mcp-extension.mcpb`, built by
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`; the release also carries `unbbayes-probability-skill.zip`, the skill that sends Claude to UnBBayes on a probability question, #1778; built by
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 

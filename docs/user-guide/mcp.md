@@ -1,7 +1,7 @@
 # The UnBBayes MCP server: user guide
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
-**35 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+**36 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -77,11 +77,22 @@ a proposal first.
 | `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
 | `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
 | `evidence_impact` | explains why a probability moved: how much each finding contributes |
+| `bayes_update` | the whole "base rate, test, result" question in one call: how likely is it now? |
 
 Example: *"What do we know about tuberculosis, lung cancer and bronchitis if the X-ray is positive?"*
 `query` `{"evidence": {"X": "yes"}, "targets": ["T", "L", "B"]}`:
 "P(T | X = yes) = yes 0.092411, no 0.907589; P(L | X = yes) = yes 0.488711, no 0.511289; P(B | X = yes) = yes
 0.506326, no 0.493674." The data also holds `probabilityOfEvidence` (0.110290).
+
+Example: *"My mammogram came back positive. 1% of women screened have cancer, it finds 80% of cancers, and 9.6%
+of healthy women also test positive. How likely is cancer? And with a second positive test?"* `bayes_update`
+`{"prior": 0.01, "hypothesis": "Cancer", "results": [{"name": "Mammogram", "sensitivity": 0.8,
+"false_positive_rate": 0.096, "result": "positive"}, {"name": "Second", "sensitivity": 0.8,
+"false_positive_rate": 0.096, "result": "positive"}]}`: "P(Cancer) starts at 1%; after Mammogram positive: 7.764%;
+after Second positive: 41.23%. So P(Cancer | results) = 41.23%, computed by UnBBayes exact inference (junction
+tree)." Every number is required (ask, don't guess), and the tests count as independent given the
+hypothesis: the answer says so. The tool leaves the small network open (its id is in `network`), so you can go on
+with `query`, `evidence_impact` or `save_network`.
 
 Example: *"Compare a person who visited Asia with a smoker."* `query_scenarios`
 `{"targets": ["T"], "scenarios": [{"A": "yes"}, {"S": "yes"}]}` runs both: P(T = yes) is 0.05 and 0.0104.
@@ -149,9 +160,16 @@ A network too big to compile within the limits is refused with a message that sa
 ## Troubleshooting
 
 - **Claude did not use UnBBayes** (no "Used UnBBayes" row, no `[tool]` lines). Claude decides when to call a
-  tool and may answer from its own knowledge. Ask for it ("use UnBBayes"), or add "For probability questions,
-  use the UnBBayes tools." to your Claude preferences or project instructions. This is a known issue
-  of 1.0, with a fix planned for 1.1 (#1494, #1495, #1496).
+  tool. For a well-known question (the mammogram, a drug test) it can answer from memory, and some chat apps keep an
+  extension's tools out of sight until the model asks for them. The answer is usually right, but it did not come from
+  UnBBayes. **Fix: install the `unbbayes-probability` skill** (`unbbayes-probability-skill.zip`, on the release page
+  next to the `.mcpb`): in Claude Desktop, Settings > Capabilities > Skills > Upload skill. Claude always sees a
+  skill's name and description, so a probability question sends it to UnBBayes, and it loads the tools if they are
+  hidden (#1778). Without the skill you can ask ("use UnBBayes to ..."), or add this to your preferences
+  (Settings > Profile) or a Project's instructions: *"When a question needs a probability (base rates, screening or
+  diagnostic tests, updating a belief on new evidence, risk from several factors, a decision under uncertainty), use
+  the UnBBayes tools instead of calculating it yourself, and quote the numbers they return. Load the tools first if
+  they are not available yet."*
 - **macOS says it cannot open the file because it came from the internet** (the zips are not signed or
   notarized yet). Run `xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
   `.mcpb` goes through Claude Desktop's own check instead.
@@ -162,8 +180,8 @@ A network too big to compile within the limits is refused with a message that sa
 - **`path_not_allowed`.** The file is outside the networks folder. Move it in, or add another `--root`.
 - **The extension's folder is empty.** That is normal on a first start: the folder `~/Documents/UnBBayes` is
   made then. Copy your networks into it, or ask the assistant to build and save one.
-- **`"network": null` is refused as an unknown network** (#1202). Leave the argument out to mean the last
-  network used. Fixed in 1.1.
+- **`"network": null` is refused as an unknown network** (#1202). Fixed in 1.1: `null` now means the last
+  network used, like leaving the argument out. In 1.0, leave the argument out.
 - **`timeout` or `busy`.** The network is too big for the time limit, or an earlier call is still running in the
   background. Retry later, raise `--timeout-seconds`, or restart the server.
 - **`401` or `403` over HTTP.** The token is missing or wrong (`Authorization: Bearer <token>`), or the request
