@@ -22,7 +22,7 @@ import java.util.Locale;
 public final class DocsLinks {
 
 	/** Address of the documentation site, as {@code site_url} in {@code mkdocs.yml}. */
-	public static final String SITE = "https://unbbayes.github.io/unbbayes/";
+	public static final String SITE = "https://unbbayes.org/unbbayes/";
 
 	/** System property that replaces {@link #SITE}, e.g. {@code http://127.0.0.1:8000/}. */
 	public static final String BASE_PROPERTY = "unbbayes.docs.url";
