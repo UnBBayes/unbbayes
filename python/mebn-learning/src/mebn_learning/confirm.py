@@ -844,7 +844,16 @@ def _no_nan(x):
 
 def _scrub(command: str) -> str:
     """The command line without absolute or home paths (they can name the user or the machine)."""
-    return " ".join("<path>" if t.startswith(("/", "~")) else t for t in command.split())
+
+    def one(t: str) -> str:
+        if t.startswith(("/", "~")):
+            return "<path>"
+        if t.startswith("--") and "=" in t:  # --out=/Users/x/...
+            opt, _, val = t.partition("=")
+            return f"{opt}={one(val)}"
+        return t
+
+    return " ".join(one(t) for t in command.split())
 
 
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
