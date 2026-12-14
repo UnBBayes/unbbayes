@@ -644,13 +644,14 @@ public class NetworkService {
 		if (listMode == ListMode.NONE) {
 			return listed;
 		}
-		// gallery: only the example copies nobody has edited. Scan more than the limit, since most
-		// networks are filtered out; an edited network is unlisted from its first edit on
-		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
-		for (OpLog.Entry e : oplog.list(scan)) {
-			if (listMode == ListMode.GALLERY && !(e.version() == 1 && startedAsExampleCopy(e.networkId()))) {
-				continue;
-			}
+		// gallery (#1882): there is no curated gallery yet (web-1.3.0), and a visitor's own unedited
+		// example copy is not a gallery model: listing it handed every visitor's network id to every
+		// other visitor, who could then edit it under its owner. Until curated models exist, gallery
+		// lists nothing; a browser's own networks come from its local storage
+		if (listMode == ListMode.GALLERY) {
+			return listed;
+		}
+		for (OpLog.Entry e : oplog.list(limit)) {
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 			if (listed.size() >= limit) {
 				break;
@@ -666,7 +667,7 @@ public class NetworkService {
 	public enum ListMode {
 		/** Every network: for your own computer or a private network (the default). */
 		ALL,
-		/** Only the example copies nobody has edited yet; any other network is reachable by its id only. */
+		/** Curated gallery models only; none exist before web-1.3.0 (#1882), so it lists nothing. Every network is reachable by its id. */
 		GALLERY,
 		/** No network: all are reachable by id only. */
 		NONE
