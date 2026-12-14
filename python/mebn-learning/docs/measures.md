@@ -99,3 +99,13 @@ Check (1), `cnt4_minus_a0`, on eight groundings: child 0 0 0 1 0 1 1 1, count of
 With BDeu (equivalent sample size 1) the table over the binned count has log marginal likelihood -7.5885; the table with no
 parent, here A0's, has -6.8419; the check is -0.7466 (the count table is worse: eight cases do not pay for four rows). The
 test `test_check_one_worked_value` pins these numbers.
+
+### R15 and R16 (the checks as the research lead ruled them)
+
+- Check (1), `cnt4_minus_best_one_parent`: the table over the planted count (binned 0, 1, 2, 3 or more) minus the best table with one
+  parent on the same slot, over its aggregations; no gate. On G-shift for each planted to-many parent aggregated by `ANY(v)` (the count
+  of state `v`), the largest; null for a family whose planted to-many parents are all `MODE`. `cnt4_minus_a0` stays beside it.
+- Check (2), `degree_bf`: "more related instances than the median" as one more parent of A0's own table, with A0's gate on both
+  sides; on G-shift over the to-many slots A0 chose (null if none), on G-out the planted slot.
+- Every H6 family record (`planted_parents`) names its planted to-many parents (slot, aggregation, or the counted state of the
+  noisy-or) and the mean related instances the slot reaches in each world of the record.

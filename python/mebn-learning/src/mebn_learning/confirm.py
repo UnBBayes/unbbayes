@@ -50,7 +50,7 @@ from .core import (
 )
 from .generate import Generated, generate_config
 from .learn import family_noisy_or, map_family
-from .measure import _planted_count, training_checks
+from .measure import _planted_count, shift_inputs, slot_key, to_many_parents, training_checks
 from .noisy_or import REGISTERED_MARGIN
 from .seeds import SeedPlan
 
@@ -197,9 +197,7 @@ def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_s
     return float(np.log(table[cfg, test.values[child]]).mean())
 
 
-def _slot_key(slot: Slot) -> str:
-    """A stable text for a slot: ``fk>`` forwards, ``<fk`` backwards, then ``.attr``."""
-    return "".join((f"{st.fk}>" if st.fwd else f"<{st.fk}") for st in slot.path) + "." + slot.attr
+_slot_key = slot_key
 
 
 def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict:
@@ -329,11 +327,14 @@ def gshift_theory(args) -> list[dict]:
         one_table = fitted_table(y, a.r, [cols[j] for j in one_set], [cards[j] for j in one_set], 1.0, None)
         ex_a0, ex_one, low = {}, {}, {}
         m["values"] = train.values
-        planted_to_many = [f.slot for f in fam.features if any(not st.fwd for st in f.slot.path)]
+        parents, deg = shift_inputs(gr, a, fam, train.values, m)
         checks = {
-            **training_checks(gr, a, y, m, _planted_count(gr, train, child, fam), planted_to_many),
+            **training_checks(gr, a, y, m, _planted_count(gr, train, child, fam), deg, parents),
             "bic_gain_slots": None,
         }
+        wgr = {"train": (gr, train.values)}
+        wgr.update({f"test{k}": (Grounder(t.schema, t.skeleton), t.values) for k, t in gs.tests.items()})
+        planted_parents = to_many_parents(fam, a, wgr)
         no = family_noisy_or(train.schema, gr, train.values, child, cand, m, REGISTERED_MARGIN)
         if no is not None:
             checks["bic_gain_slots"] = float(no["bic_gain_slots"])
@@ -356,7 +357,7 @@ def gshift_theory(args) -> list[dict]:
         rows.append(
             {
                 "seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one,
-                "low_support": low, "checks": checks,
+                "low_support": low, "checks": checks, "planted_parents": planted_parents,
             }
         )  # fmt: skip
     return (rows or [_dropped(seed, size, "no family with a planted to-many parent")]) + _world_rows(seed, size, gs)

@@ -686,7 +686,9 @@ def test_experiment_6_checks_are_recorded():
     assert rows
     for r in rows:
         c = r["checks"]
-        assert np.isfinite(c["cnt4_minus_a0"]) and set(c) == {"cnt4_minus_a0", "degree_bf", "bic_gain_slots"}
+        assert np.isfinite(c["cnt4_minus_a0"]) and set(c) == {
+            "cnt4_minus_a0", "cnt4_minus_best_one_parent", "degree_bf", "bic_gain_slots"
+        }  # fmt: skip
     out = confirm.gout_theory((DEV.base("G-out/noisy-or/40"), 40, 5.0))
     rec = next((r for r in out if "checks" in r), None)
     if rec is not None:  # a development seed may not take the mechanism
@@ -712,3 +714,99 @@ def test_check_one_worked_value():
     assert out["cnt4_minus_a0"] == pytest.approx(-7.5885 - (-6.8419), abs=1e-3)
     assert out["cnt4_minus_a0"] == pytest.approx(-0.7466, abs=1e-3)
     assert out["degree_bf"] is None  # no slot given: nothing to add
+
+
+def _gshift_world(size=60, seed_offset=0):
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
+
+    gs = generate_config(
+        DEV.base(f"G-shift/{size}") + seed_offset, preset("G-shift", root_entities=size, test_fan_ins=(1, 3))
+    )
+    return gs, Grounder(gs.train.schema, gs.train.skeleton)
+
+
+def test_r15_check_one_compares_with_the_best_one_parent_table_on_the_same_slot():
+    """The count table minus the best table with one parent on that slot (no gate); null for MODE-only families."""
+    from mebn_learning.core import log_ml, variants
+    from mebn_learning.learn import map_family
+
+    seen = 0
+    for off in range(4):
+        gs, gr = _gshift_world(seed_offset=off)
+        g = gs.train
+        for child, fam in g.theory.families.items():
+            if not any(not st.fwd for f in fam.features for st in f.slot.path):
+                continue
+            a = g.schema.attr(child)
+            cand = h6c_dev._candidates(g, child)
+            m = map_family(g.schema, gr, g.values, child, cand, 2, True)
+            m["values"] = g.values
+            parents, deg = h6c_dev.shift_inputs(gr, a, fam, g.values, m)
+            out = h6c_dev.training_checks(gr, a, g.values[child], m, np.zeros(len(g.values[child]), int), deg, parents)
+            anys = [f for f in fam.features if f.agg[0] == "ANY" and any(not st.fwd for st in f.slot.path)]
+            if not anys:  # MODE-only (or VALUE-only) to-many parents: no single state to count
+                assert out["cnt4_minus_best_one_parent"] is None
+                continue
+            expected = []
+            for f in anys:
+                c4 = np.minimum(gr.counts(a.etype, f.slot, g.values)[:, f.agg[1]], 3)
+                best = max(
+                    log_ml(g.values[child], a.r, [c], [cd])
+                    for c, cd in (gr.column(a.etype, v, g.values) for v in variants(g.schema, f.slot))
+                )
+                expected.append(log_ml(g.values[child], a.r, [c4], [4]) - best)
+            assert out["cnt4_minus_best_one_parent"] == pytest.approx(max(expected))
+            assert np.isfinite(out["cnt4_minus_a0"])  # kept beside it
+            seen += 1
+    assert seen > 0
+
+
+def test_r15_check_two_carries_a0s_gate_on_both_sides():
+    from mebn_learning.core import log_ml
+    from mebn_learning.learn import map_family
+
+    gs, gr = _gshift_world()
+    g = gs.train
+    child = next(c for c, f in g.theory.families.items() if any(not st.fwd for x in f.features for st in x.slot.path))
+    a = g.schema.attr(child)
+    cand = h6c_dev._candidates(g, child)
+    m = map_family(g.schema, gr, g.values, child, cand, 2, False)  # no gate found by search: force one
+    m["values"] = g.values
+    rng = np.random.default_rng(3)
+    m["mask"] = rng.random(len(g.values[child])) < 0.6
+    slot = next(sl for sl in cand if any(not st.fwd for st in sl.path))
+    y = g.values[child]
+    cols = [gr.column(a.etype, f, g.values)[0] for f in m["feats"]]
+    cards = [gr.column(a.etype, f, g.values)[1] for f in m["feats"]]
+    d = gr.counts(a.etype, slot, g.values).sum(axis=1)
+    hi = (d > np.median(d)).astype(np.int64)
+    with_gate = log_ml(y, a.r, cols + [hi], cards + [2], 1.0, m["mask"]) - log_ml(y, a.r, cols, cards, 1.0, m["mask"])
+    no_gate = log_ml(y, a.r, cols + [hi], cards + [2]) - log_ml(y, a.r, cols, cards)
+    out = h6c_dev.training_checks(gr, a, y, m, np.zeros(len(y), int), [slot], [])
+    assert out["degree_bf"] == pytest.approx(with_gate) and with_gate != pytest.approx(no_gate)
+    m["feats"] = []  # and null when A0 chose no to-many parent (shift_inputs gives no slot)
+    assert h6c_dev.shift_inputs(gr, a, gs.train.theory.families[child], g.values, m)[1] == []
+    assert h6c_dev.training_checks(gr, a, y, m, np.zeros(len(y), int), [], [])["degree_bf"] is None
+
+
+def test_r16_records_name_the_planted_to_many_parents_and_their_reach():
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "planted_parents" in r]
+    assert rows
+    for r in rows:
+        assert r["planted_parents"]
+        for pp in r["planted_parents"]:
+            assert pp["slot"].startswith("<") or "<" in pp["slot"]  # a backward step: to-many
+            assert pp["agg"][0] in ("VALUE", "ANY", "MODE")
+            assert set(pp["mean_related"]) == {"train", "test1", "test3", "test6", "test12"}
+            assert all(v >= 0 for v in pp["mean_related"].values())
+            # the reach grows with the test fan-in (the shift the part is about)
+            assert pp["mean_related"]["test12"] > pp["mean_related"]["test1"]
+    s = h6c_dev.Settings(seed0=0, theories=1, root_entities=40, test_root_entities=30)
+    frows = h6c_dev.false_selection_one(DEV.base("G-shift/40"), s)
+    assert all(r["planted_parents"] and set(r["planted_parents"][0]["mean_related"]) == {"train"} for r in frows)
+    rec = h6c_dev.benefit_one(DEV.base("G-out/noisy-or/40"), s)
+    if rec is not None:
+        pp = rec["planted_parents"][0]
+        assert "counted_state" in pp and set(pp["mean_related"]) == {"train", "test12"}
