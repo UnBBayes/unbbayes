@@ -96,7 +96,8 @@ class DocsOnReleaseTest(unittest.TestCase):
                 self.assertNotIn("release", on, path.name + " reacts to a published release, so to docs-v* too")
             if any(p in ("**", "*") for p in (on.get("push") or {}).get("tags", [])):
                 every_tag.add(path.name)
-        self.assertEqual(self.EVERY_TAG, every_tag)
+        # a subset: this file is also used on release branches, whose set of workflows is older (#1032)
+        self.assertLessEqual(every_tag, self.EVERY_TAG)
 
 
 if __name__ == "__main__":
