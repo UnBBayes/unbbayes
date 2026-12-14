@@ -16,6 +16,10 @@
 >   `oracle_trust.py`, `baselines.py`, `diagnose.py`, `tiers.py`) need that run first.
 > - **Kept as produced.** The tables (`results/summary.md`), the logs, the plots and the cached
 >   answers of the language models (`results/elicit/`), which are the record of the elicitation.
+> - **Two copies of one code.** `exp3b_model_tiers/` is `exp3_real_llm_prior/` run again with more
+>   models: six of its files (`run.py`, `baselines.py`, `cap_ablation.py`, `diagnose.py`,
+>   `domains.py`, `oracle_trust.py`) are byte-identical copies, and `tiers.py` is new. A change in
+>   one copy does not reach the other.
 
 Research code for the MEBN learning research program (`../summary.md`). It is not product code:
 it is written to check the derivations of `../problem-formulation.md` and `../approach.md` and to

@@ -83,7 +83,8 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 
 ## Provenance
 
-`src/mebn_learning/core.py` is the pilot core of the research lead (`pilot/mebnlearn/core.py`), copied unchanged except for the
-documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
+`src/mebn_learning/core.py` was copied from the pilot core of the research lead (`pilot/mebnlearn/core.py`). Since
+then it has been extended with the generator settings of #1731 (the defaults reproduce the pilot's draws) and
+formatted, so the two files differ on purpose (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
 holds one generated data set (`generate --seed 7342103 --config G-main --root-entities 60 --set p_gated_theories=0`;
 a test regenerates it and compares byte for byte).
