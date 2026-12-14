@@ -75,3 +75,21 @@ plug-in), the fate of the 169 descriptors (can a converter generate the new form
 jar count and size, class-loader isolation of PR-OWL 2's libraries, fit for the in-app manager (#1788), editions (#1787)
 and jlink/jpackage (#1781), the migration path and a JPF compatibility bridge, and the maintenance outlook.
 Prototype branches: `spike/1734-serviceloader`, `spike/1734-pf4j`, `spike/1734-felix` (not merged; no production code).
+
+## Baseline: JPF start-up on the two plug-ins (measured 2026-12-14)
+
+Harness: `src/test/java/unbbayes/spike/JpfBaseline.java` (spike branch only). It publishes a plug-ins folder through
+`UnBBayesPluginContextHolder` (as the application does), then, for every extension with a `class` parameter, activates
+the plug-in and loads the class through its plug-in class loader (without initialising it). Cold JVM per run, JPF's
+DEBUG logging on (it prints to the console and costs time), Java 21 on Apple silicon, 3 runs each; the folders are the
+real release ZIPs extracted next to the core's own `plugin.xml` (PR-OWL 2 1.2.12 with `unbbayes.prs.mebn` 1.20.19; LPE
+2.0.2 with `incrementalJT`).
+
+| Plug-in set | plug-ins | extensions | classes loaded | publish | resolve + load |
+|---|---|---|---|---|---|
+| PR-OWL 2 (+ prs.mebn, UbfIO2, core) | 6 | 9 | 9 / 9 | 77, 77, 82 ms | 15 ms |
+| LPE (+ incrementalJT, valueTree, markov, option panel, core) | 6 | 9 | 9 / 9 | 70, 72, 75 ms | 6 ms |
+
+Note: this loads each plug-in's extension classes, not PR-OWL 2's Protégé start-up (Protégé's own OSGi boot, which is
+the heavy part of opening PR-OWL 2 in the GUI and is the same under every option unless the option replaces it).
+These are the numbers each prototype is compared against: publish + resolve + load, same two folders.
