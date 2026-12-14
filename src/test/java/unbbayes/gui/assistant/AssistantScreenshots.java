@@ -36,6 +36,13 @@ public class AssistantScreenshots {
 	public static void main(String[] args) throws Exception {
 		File out = new File(args.length > 0 ? args[0] : "target/assistant-screenshots");
 		out.mkdirs();
+		if (args.length > 1 && "build".equals(args[1])) {
+			// only the build scenario (#1725), for a quick retake
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				build(theme, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+			}
+			System.exit(0);
+		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			String suffix = theme == Theme.DARK ? "dark" : "light";
 			shoot(theme, Locale.ENGLISH, false, new File(out, "assistant-setup-" + suffix + ".png"));
@@ -60,6 +67,9 @@ public class AssistantScreenshots {
 		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			build(theme, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
@@ -407,6 +417,46 @@ public class AssistantScreenshots {
 		AssistantWindow assistant = (AssistantWindow) opened[1];
 		ask(assistant.getPanel(), "Help me fill in the table of Fever.");
 		ask(assistant.getPanel(), "With only a cold, 40 of 100; only flu, 80; only malaria, 90. With none, 5 of 100.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
+	}
+
+	/**
+	 * A build request (issue #1725): from an empty network, the assistant adds the nodes and
+	 * edges, writes its own estimates for every table with source llm, and shows the result, so
+	 * the window ends in run mode with bars before any question. The answer has the Product
+	 * designer's four parts: what was built, "What I filled in", "Try it:" and one closing
+	 * question. The percentages are the tables' own numbers.
+	 */
+	private static void build(Theme theme, File file) throws Exception {
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls("First the three nodes, causes above their effect, and the two arrows.",
+				"add_node", "{'name': 'Rain', 'states': ['yes', 'no'], 'x': 120, 'y': 90}",
+				"add_node", "{'name': 'Sprinkler', 'states': ['on', 'off'], 'x': 380, 'y': 90}",
+				"add_node", "{'name': 'WetGrass', 'states': ['yes', 'no'], 'x': 250, 'y': 260}",
+				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}",
+				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
+		model.calls("Now my estimates for the three tables, then the result in the window.",
+				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}",
+				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [0.3, 0.7], 'source': 'llm'}",
+				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.05, 0.95]], "
+						+ "'source': 'llm'}",
+				"show_in_window", "{}");
+		model.text("I built **Sprinkler** with 3 nodes and compiled it. The bars in the window are the beliefs "
+				+ "with no evidence.\n\n**What I filled in** (my estimates, not data; change any of them):\n\n"
+				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
+				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 80% if only Rain, 90% if only the Sprinkler, "
+				+ "5% if neither\n\n"
+				+ "Try it: in the evidence tree on the left, double-click **yes** under WetGrass, then click "
+				+ "**Propagate evidence**, and watch Rain and Sprinkler move.\n\n"
+				+ "Want me to change any of these numbers, add a node, or go through the tables step by step?");
+		Object[] opened = open(theme, Locale.ENGLISH, model, new unbbayes.prs.bn.ProbabilisticNetwork("Sprinkler"));
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), "Build me a network for why the grass is wet: rain or the sprinkler.");
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
 		Thread.sleep(200);
