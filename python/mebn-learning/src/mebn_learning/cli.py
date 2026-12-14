@@ -9,8 +9,11 @@ from pathlib import Path
 
 from . import __version__
 from .dataio import read_dataset
+from .datasets import describe
 from .generate import generate_to_folder
+from .importer import import_database
 from .learn import learn_theory
+from .relational import RULE_SETS
 from .report import render_report
 
 
@@ -27,6 +30,18 @@ def _build_parser() -> argparse.ArgumentParser:
     g.add_argument("--root-entities", type=int, default=100, help="entities of the first type (default 100)")
     g.add_argument("--fanout", type=int, default=3, help="each type has this many times more entities than the last")
     g.add_argument("--p-gate", type=float, default=0.0, help="chance of a gating context per family with parents")
+
+    i = sub.add_parser(
+        "import", help="read a relational database (CSV folder with database.json, or SQLite) into a data folder"
+    )
+    i.add_argument("source", type=Path)
+    i.add_argument("out", type=Path)
+    i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+
+    d = sub.add_parser(
+        "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
+    )
+    d.add_argument("name", nargs="?")
 
     l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
     l.add_argument("folder", type=Path)
@@ -55,6 +70,13 @@ def main(argv: list[str] | None = None) -> int:
                 fanout=args.fanout,
             )
             print(f"wrote data and truth.json to {args.folder}")
+        elif args.command == "import":
+            ld = import_database(args.source, args.out, RULE_SETS[args.rules])
+            print(
+                f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
+            )
+        elif args.command == "datasets":
+            print(describe(args.name))
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(

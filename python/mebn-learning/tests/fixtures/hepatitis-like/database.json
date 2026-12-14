@@ -1,0 +1,72 @@
+{
+  "name": "hepatitis-like",
+  "tables": {
+    "dispat": {
+      "primary_key": [
+        "m_id"
+      ]
+    },
+    "Bio": {
+      "primary_key": [
+        "b_id"
+      ]
+    },
+    "indis": {
+      "primary_key": [
+        "in_id"
+      ]
+    },
+    "inf": {
+      "primary_key": [
+        "a_id"
+      ]
+    },
+    "rel11": {},
+    "rel12": {},
+    "rel13": {}
+  },
+  "foreign_keys": [
+    {
+      "table": "rel11",
+      "columns": [
+        "b_id"
+      ],
+      "references": "Bio"
+    },
+    {
+      "table": "rel11",
+      "columns": [
+        "m_id"
+      ],
+      "references": "dispat"
+    },
+    {
+      "table": "rel12",
+      "columns": [
+        "in_id"
+      ],
+      "references": "indis"
+    },
+    {
+      "table": "rel12",
+      "columns": [
+        "m_id"
+      ],
+      "references": "dispat"
+    },
+    {
+      "table": "rel13",
+      "columns": [
+        "a_id"
+      ],
+      "references": "inf"
+    },
+    {
+      "table": "rel13",
+      "columns": [
+        "m_id"
+      ],
+      "references": "dispat"
+    }
+  ]
+}

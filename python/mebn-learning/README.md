@@ -28,6 +28,17 @@ Render the report again from a theory file:
 uv run mebn-learning report examples/example/learned/theory.json
 ```
 
+Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
+preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
+
+```bash
+uv run mebn-learning import tests/fixtures/uw-cse-like /tmp/uw-data
+```
+
+```bash
+uv run mebn-learning datasets
+```
+
 Tests, including the checks of the score against brute force (numerical integration, sampler
 frequencies, path semantics, normalisation):
 
@@ -46,8 +57,7 @@ uv run pytest
 
 `schema.json` (types, relations, templates with their number of states, subclasses and the order of
 the templates), one `<Type>.csv` per entity type (`id`, one column per relation starting at the type,
-one per attribute, one 0/1 column per subclass) and, for generated data, `truth.json`. Loaders for
-data bases with keys and foreign keys, and SQLite, come with issue #1715.
+one per attribute, one 0/1 column per subclass) and, for generated data, `truth.json`. Real databases come in through `import` (issue #1715).
 
 ## Limits (the pilot's, stated on purpose)
 
