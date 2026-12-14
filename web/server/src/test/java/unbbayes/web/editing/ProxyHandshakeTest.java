@@ -25,10 +25,10 @@ import unbbayes.web.network.NetworkService;
 
 /**
  * The WebSocket handshake behind a TLS-ending proxy such as Cloud Run (#1866): the browser's Origin is
- * https, the server sees http. With trust-proxy on, the forwarded scheme and host count; a foreign
- * Origin is still refused.
+ * https, the server sees http, so the hosted copy lists its own origin in {@code unbbayes.web.allowed-origins}
+ * ({@code UNBBAYES_WEB_ALLOWED_ORIGINS}). That origin is accepted and any other site's page is still refused.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "unbbayes.web.trust-proxy=true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = { "unbbayes.web.trust-proxy=true", "unbbayes.web.allowed-origins=https://web.unbbayes.org" })
 class ProxyHandshakeTest {
 
 	@Autowired
@@ -40,7 +40,7 @@ class ProxyHandshakeTest {
 		String port = environment.getRequiredProperty("local.server.port");
 		LinkedBlockingQueue<String> inbox = new LinkedBlockingQueue<>();
 		return HttpClient.newHttpClient().newWebSocketBuilder().header("Origin", origin)
-				.header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "web.unbbayes.org")
+				.header("X-Forwarded-For", "1.2.3.4, 9.9.9.9")
 				.buildAsync(URI.create("ws://localhost:" + port + "/ws/networks/" + network), new WebSocket.Listener() {
 					@Override
 					public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {

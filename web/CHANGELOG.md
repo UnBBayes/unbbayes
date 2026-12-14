@@ -8,7 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-- The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". With `unbbayes.web.trust-proxy` on, the proxy's scheme and host now count for the WebSocket origin check; another site's page is still refused. The release smoke test now opens the live channel too (#1866).
+- The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". The hosted copy now lists its own origin in `unbbayes.web.allowed-origins` (`UNBBAYES_WEB_ALLOWED_ORIGINS`); another site's page is still refused. The release smoke test now opens the live channel too (#1866).
 - Undo of deleting an arc, setting a table, changing states or deleting a node now uses the exact inverse the server returns, so the network comes back as it was (#1395).
 
 ## 1.0.0-rc2 (unreleased until it is published)
