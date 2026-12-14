@@ -73,7 +73,7 @@ A0's own included, the one that decides) and `bic_gain_slots` (against the table
 of Experiment 6, a registered secondary output).
 
 A theory that cannot take the mechanism is dropped, counted and listed with its reason; no later seed replaces it (R8). The
-development run `measure h6c --seed0 N` is unchanged and is not the confirmation.
+development run `measure h6c --seed0 N` is not the confirmation; it runs the same measure code (A0 with gate search, the noisy-or against A0's own table) with its own seeds, 30 theories and a Wilson interval.
 
 ## The records
 
