@@ -3,9 +3,9 @@
 
 Every release has its own page, which is never rewritten when a later release comes out. This page lists them.
 
-## Latest: 4.48.85
+## Latest: 4.49.0
 
-A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes. [What's new in 4.48.85](4.48.85.md).
+The core on Maven Central as org.unbbayes, a permanent-evidence fix, a real Build ID, and the plug-ins P1, Learning 1.14.11 and Assistant alpha 2 released with it. [What's new in 4.49.0](4.49.0.md).
 
 ## Other components
 
@@ -13,6 +13,7 @@ The **MCP server** (use UnBBayes from an AI assistant) is released on its own, w
 
 ## Previous releases
 
+- [4.48.85](4.48.85.md), December 2026: A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes.
 - [4.38.64](4.38.64.md), 6 December 2026: The first release from GitHub since 4.22.18: a new editor with undo and redo, cancellable inference, and every plug-in rebuilt.
 
 Releases before 4.38.64, up to 4.22.18 (March 2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/); 4.38.64's page lists everything since 4.22.18.
