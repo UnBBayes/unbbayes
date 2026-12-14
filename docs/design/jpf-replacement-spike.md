@@ -93,3 +93,27 @@ real release ZIPs extracted next to the core's own `plugin.xml` (PR-OWL 2 1.2.12
 Note: this loads each plug-in's extension classes, not PR-OWL 2's Protégé start-up (Protégé's own OSGi boot, which is
 the heavy part of opening PR-OWL 2 in the GUI and is the same under every option unless the option replaces it).
 These are the numbers each prototype is compared against: publish + resolve + load, same two folders.
+
+## Option 1 prototype: ServiceLoader plus our own manager (measured 2026-12-14)
+
+`src/test/java/unbbayes/spike/OwnLoaderBaseline.java`, about 100 lines, no library: a `URLClassLoader` per plug-in folder
+(jars and resource folders from the existing `plugin.xml`'s `<library>` entries, i.e. the converter step done in place),
+parent = the application loader, and a delegation to the loaders of the plug-ins it imports (`<import plugin-id>`),
+asked first, as JPF does. The extensions' `class` parameters load through the plug-in's own loader. Same two folders,
+same cold-JVM method, 3 runs.
+
+| Plug-in set | publish | resolve + load | JPF baseline (publish / resolve+load) |
+|---|---|---|---|
+| PR-OWL 2 | 9, 6, 6 ms | 26, 12, 12 ms | 77-82 ms / 15 ms |
+| LPE | 6, 4, 4 ms | 6, 5, 5 ms | 70-75 ms / 6 ms |
+
+All 18 extension classes load, no failure. **Reading with the caveats it needs:** the prototype's start-up is about
+10x faster on publish, but JPF's number includes its DEBUG logging to the console, its XML parsing with DTD validation and
+its integrity check (version constraints, cycles); the prototype checks none of that (a real manager needs at least
+missing-import and version checks, which add code, not much time). So the fair conclusion is "start-up is not a reason to
+keep JPF", not "10x". Isolation: each plug-in has its own loader, so PR-OWL 2's 58 jars load in one loader that no other
+plug-in sees (only what it imports is shared); a clash between two plug-ins' libraries cannot happen unless both are
+imported by a third. What the prototype does not do: a verified plug-in list with SHA-256 (the Weka-style part), unload
+(drop the loader), the `ServiceLoader` lookup by interface (needs the core interfaces of #1003), and a JPF compatibility
+bridge (the converter above is the bridge for descriptors; third-party code using `org.java.plugin` classes would still need
+JPF on the class path or a shim for the ~15 JPF classes UnBBayes' own managers use).
