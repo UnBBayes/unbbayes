@@ -73,6 +73,11 @@ start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
 passes (for example `18-20 / 24`) and lists the tasks that did not pass every run.
+
+On Ollama, a model sometimes writes a tool call the server can't parse, and Ollama refuses the request
+with an error such as "XML syntax error ... closed by </parameter>". The assistant sends that request again
+once (#1458). The report counts these retries ("Requests sent again after a malformed tool call") and notes
+them on each task. A second refusal in a row still fails the task.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
