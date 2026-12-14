@@ -26,6 +26,7 @@ import datetime
 import itertools
 import json
 import math
+import os
 import platform
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -165,7 +166,8 @@ def _slot_key(slot: Slot) -> str:
 
 def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict:
     """What the records carry for W5: the aggregator of each recovered planted slot, whether a planted parent is to-many,
-    and for each planted parent the share of groundings outside its most frequent value."""
+    and for each planted parent (with its planted aggregator) the share of child groundings whose aggregated column
+    is outside its most frequent value (plan section 2.1)."""
     planted = {f.slot: f for f in fam.features}
     recovered = [
         {"slot": _slot_key(f.slot), "agg": list(f.agg), "planted_agg": list(planted[f.slot].agg)}
@@ -173,9 +175,10 @@ def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict
         if f.slot in planted
     ]
     outside = {}
-    for slot in planted:
-        c = gr.counts(etype, slot, values).sum(axis=0)
-        outside[_slot_key(slot)] = float(1.0 - c.max() / c.sum()) if c.sum() > 0 else None
+    for f in fam.features:
+        col, card = gr.column(etype, f, values)  # the aggregated column: one value per child grounding
+        n = len(col)
+        outside[_slot_key(f.slot)] = float(1.0 - np.bincount(col, minlength=card).max() / n) if n else None
     return {
         "recovered_aggs": recovered,
         "planted_to_many": bool(any(not st.fwd for f in fam.features for st in f.slot.path)),
@@ -384,7 +387,7 @@ def _per_theory(rows: list[dict], value) -> tuple[list[int], np.ndarray]:
     return seeds, np.array(vals, dtype=float)
 
 
-def _test(name, iv: bs.Interval, claim, threshold, supported, refuted, n, note="") -> Test:
+def _test(name, iv: bs.Interval, claim, threshold, supported, refuted, n, note="", inclusive=False) -> Test:
     return Test(
         name,
         iv.point,
@@ -393,10 +396,10 @@ def _test(name, iv: bs.Interval, claim, threshold, supported, refuted, n, note="
         claim,
         threshold,
         bs.rule5(supported, refuted),
-        iv.wrong_side(threshold, claim),
+        iv.wrong_side(threshold, claim, inclusive),
         n,
         note,
-        iv.wrong_count(threshold, claim),
+        iv.wrong_count(threshold, claim, inclusive),
         len(iv.draws),
     )
 
@@ -532,7 +535,7 @@ def h2(
             tests.append(
                 _test(
                     f"H2 (a): exact gate recovery, {size} root entities",
-                    iv, "above", 0.70, *recovery_rule(iv), len(arr),
+                    iv, "above", 0.70, *recovery_rule(iv), len(arr), "", True,
                 )
             )  # fmt: skip
         if size >= false_gate_from:
@@ -541,7 +544,7 @@ def h2(
             tests.append(
                 _test(
                     f"H2 (a): false gates on ungated families, {size} root entities",
-                    iv, "below", 0.05, *false_gate_rule(iv), len(arr),
+                    iv, "below", 0.05, *false_gate_rule(iv), len(arr), "", True,
                 )
             )  # fmt: skip
     gain_sizes = [s for s in sizes if s in gain_sizes]
@@ -733,6 +736,20 @@ def render(res: Result, plan: SeedPlan) -> str:
     return "\n".join(out) + "\n"
 
 
+def _no_nan(x):
+    """The same structure with every NaN or infinity replaced by None, so that the files are valid JSON."""
+    if isinstance(x, dict):
+        return {k: _no_nan(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_no_nan(v) for v in x]
+    return None if isinstance(x, float) and not math.isfinite(x) else x
+
+
+def _scrub(command: str) -> str:
+    """The command line without absolute or home paths (they can name the user or the machine)."""
+    return " ".join("<path>" if t.startswith(("/", "~")) else t for t in command.split())
+
+
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
     """Write the records beside ``report.md`` (W3): the run record, the tests with their counts and every family record.
 
@@ -753,12 +770,15 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
     with rec_path.open("w") as f:
         for name, rows in records.items():
             for r in rows:
-                f.write(json.dumps({"dataset": name, **r}, sort_keys=True) + "\n")
+                f.write(json.dumps(_no_nan({"dataset": name, **r}), sort_keys=True, allow_nan=False) + "\n")
     tests_path = out / "tests.json"
     tests_path.write_text(
         json.dumps(
-            [{"part": res.name, **asdict(t), "verdict_of_part": res.verdict} for res in results for t in res.tests],
+            _no_nan(
+                [{"part": res.name, **asdict(t), "verdict_of_part": res.verdict} for res in results for t in res.tests]
+            ),
             indent=2,
+            allow_nan=False,
         )
         + "\n"
     )
@@ -766,14 +786,13 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
     run_path.write_text(
         json.dumps(
             {
-                "command": command,
+                "command": _scrub(command),
                 "commit": plan.commit,
                 "dev_seed0": plan.dev_seed0,
                 "python": sys.version.split()[0],
                 "numpy": np.__version__,
                 "scipy": scipy.__version__,
-                "machine": f"{platform.system()} {platform.release()} {platform.machine()}",
-                "node": platform.node(),
+                "machine": f"{platform.system()} {platform.machine()}, {os.cpu_count()} CPUs",
                 "time": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
                 "theories": results[0].theories if results else None,
                 "resamples": results[0].resamples if results else None,
