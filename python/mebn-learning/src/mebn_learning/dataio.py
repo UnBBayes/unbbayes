@@ -9,7 +9,7 @@ Layout of a folder::
                   subclass
     truth.json    only for generated data: the planted theory (the ground truth)
 
-The loaders for real data bases (keys, foreign keys, SQLite) extend this format in issue #1715.
+Real databases are converted to this format by ``mebn-learning import`` (``relational.py``).
 """
 
 from __future__ import annotations
