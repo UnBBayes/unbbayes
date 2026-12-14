@@ -8,8 +8,8 @@
 >
 > - **Paths.** A path that starts with `../` and names a research note (`../summary.md`,
 >   `../approach.md`, `../problem-formulation.md` and others) points to the research notes, which are
->   not in the repository yet. `../evaluation-plan.md` is now `../docs/evaluation-plan.md`, frozen at
->   version 1.0. The sentence below that nothing here touches the UnBBayes checkout was true until
+>   not in the repository yet. `../evaluation-plan.md` is now `../docs/evaluation-plan.md`, the frozen
+>   plan. The sentence below that nothing here touches the UnBBayes checkout was true until
 >   this hand-over.
 > - **Left out.** The raw result files (`results/raw*.json`, 13 files, 46 MB in all). Each `run.py`
 >   writes its own again; the supplements that read `results/raw.json` (`cap_ablation.py`,

@@ -1,23 +1,27 @@
 # Evaluation plan — pre-registered
 
-**Version 1.0, frozen on 13 December 2026** (local date; 14 December UTC). Written by the
-research lead of the MEBN Learning project. Rommel approved the plan that day. The changes made
-after his approval and before this freeze are the four rows of §11 above the last: they carry
-out his answers of the same day (who writes the confirmation domains, and at what cost) and
-settle points the implementers raised. If he objects to one, it becomes amendment 1.1; no
+**Version 1.1, frozen on 13 December 2026** (local date; 14 December UTC). Written by the research
+lead of the MEBN Learning project. Rommel approved the plan that day, and version 1.0 was frozen
+that evening. Version 1.1 is version 1.0 with amendment 1, made the same night after the review of
+the hand-over and before any run freeze (§11, last row): the seed rule, the wording of the two
+freezes, and where the rehearsal of the authors' brief stands. The other changes made after
+Rommel's approval are the four rows of §11 above the row "version 1.0, frozen": they carry out his
+answers of the same day (who writes the confirmation domains, and at what cost) and settle points
+the implementers raised. If he objects to any of these, it becomes a further amendment; no
 confirmatory data exist yet.
 
 **What this file is.** The claims of this program, written as hypotheses with the result that
 would refute each, fixed before the confirmatory runs. Everything in `pilot/` is the **pilot**:
 it shaped the method and the thresholds below, so none of its numbers counts as confirmation.
 
-**Status.** Frozen. The SHA-256 of this file is in `evaluation-plan.sha256` beside it. From this
-version on a change is an **amendment**: a new version number and a dated row in §11 with the
-reason and with whether any confirmatory data existed when it was made. Four things are not
-fixed yet and are named where they occur: which real databases enter (§2.3, by a rule that looks
-at licences only), the list of published models of C-pub (§2.2, by a rule), the larger
-open-weight model (§3.3, by a rule), and the brief for the authors of C-indep (§2.2, fixed by
-hash at the seal). Fixing each is an amendment made before the data it concerns are seen.
+**Status.** Frozen. The SHA-256 of this file is in `evaluation-plan.sha256` beside it. From
+version 1.0 on, a change is an **amendment**: a new version number and a dated row in §11 with the
+reason and with whether any confirmatory data existed when it was made. Four things are not fixed
+yet and are named where they occur: which real databases enter (§2.3, by a rule that looks at
+licences only), the list of published models of C-pub (§2.2, by a rule), the larger open-weight
+model (§3.3, by a rule), and the brief for the authors of C-indep (§2.2). Fixing each of the first
+three is an amendment made before the data it concerns are seen; the brief is fixed by the run
+freeze of the named domains.
 
 **Where things are.** `pilot/` is the pilot code beside this file's package (the research notes
 call the same folder `poc`). `approach.md`, `problem-formulation.md`, `related-work.md`,
@@ -65,21 +69,32 @@ mid-size open weights, frontier lab models; §3.3). No number pools tiers.
 
 ## 1. Rules
 
-1. **Two freezes.** *The plan freeze* is this file at version 1.0, with its hash. *The run
-   freeze* comes before any confirmatory run of a part of the study: one commit holds the code,
-   the prompts, the list of language models with their tier, exact versions and settings (§3.3),
-   and the version of this file; its hash goes into the report. For the named domains it also
-   holds the hash of the sealed confirmation domains (§2.2), which stay private until the
-   report. The confirmatory scripts read no file that is not in that commit, apart from the
-   sealed domains and cached model answers produced after it.
+1. **Two freezes.** *The plan freeze* is this file: frozen at version 1.0 and changed since only
+   by the amendments of §11, each with its hash. *The run freeze* comes before any confirmatory
+   run of a part of the study: one commit on the main branch of the repository holds the code, the
+   prompts, the list of language models with their tier, exact versions and settings (§3.3), the
+   list of data sets, and the version of this file. It is the commit that the merge of the
+   run-freeze pull request creates, and someone other than the author of the frozen code merges
+   it. Its SHA goes into the report and gives the seeds (rule 2). For the named domains the run
+   freeze also holds the brief, the validator and the runner of §2.2, and *the seal* follows it: a
+   later commit, merged before any model is asked about the domains, holds the hash of the sealed
+   confirmation domains, which stay private until the report. The confirmatory scripts read no
+   file that is not in the run-freeze commit, apart from the sealed domains and cached model
+   answers produced after it.
 2. **Pilot and confirmation never mix.** The four design domains of Experiment 3 and every seed
    used in `pilot/` or in a development run of the package are pilot data. Confirmation uses new
-   domains and **seeds nobody chose**: the base seed of a data set *S* is the integer given by the
-   first eight hexadecimal digits of the SHA-256 of the text `<h>:<S>` (UTF-8), where `<h>` is the
-   SHA-256 of this file at version 1.0 in lower-case hexadecimal and *S* is the set's name
-   followed by whatever distinguishes the data set inside it, joined by `/` (for example
+   domains and **seeds that nobody chose and that do not exist before the run freeze**: the base
+   seed of a data set *S* is the integer given by the first eight hexadecimal digits of the
+   SHA-256 of the text `<c>:<S>` (UTF-8), where `<c>` is the SHA of the run-freeze commit of the
+   part that *S* belongs to (rule 1), as 40 lower-case hexadecimal digits, and *S* is the set's
+   name followed by whatever distinguishes the data set inside it, joined by `/` (for example
    `G-main/200` for G-main at 200 root entities, or `C-indep/areas`). Item *i* of the data set,
-   counted from 0, uses base + *i*. The run freeze lists every *S* it uses.
+   counted from 0, uses base + *i*. The run freeze lists every *S* it uses. Nobody picks the SHA
+   of a merge, so nobody picks a seed; and because the seeds follow from the commit that freezes
+   the code, nobody can generate confirmation data, or run on them, while the code can still
+   change. If a part is frozen more than once, every freeze and what was run on it is reported
+   (rule 8). Version 1.0 derived the seeds from the hash of this file, so anyone could compute
+   them before the run freeze; the review of the hand-over found it (§11).
 3. **One primary test per hypothesis part**, named in §5. Everything else is secondary or
    exploratory and is reported as such.
 4. **Intervals.** Paired differences on the same datasets. 95% percentile intervals from a
@@ -165,14 +180,18 @@ read nothing else, so it is blind by construction. Five rules follow.
    by hand in a temporary chat outside any project (OpenAI). Block G: `gemma4:12b` (Google). Block
    N: `nemotron-3.5-lightning:30b` (NVIDIA). Block Q: `qwen3.5:9b` (Alibaba). Block X: the larger
    open-weight model of §3.3, of a maker with no other model in the study. The local models are
-   called by a script. Every author gets the same eight areas, drawn by seed from the 21 sections
-   of the United Nations' industrial classification (ISIC, revision 4); two further areas, drawn
-   first, serve a rehearsal of the brief and are left out. A validator accepts or rejects an
-   answer by its form only; nobody edits an answer; every accepted domain is analysed. An author
-   with fewer than four valid domains after 24 schemas is dropped. With fewer than four authors or
-   32 domains the run waits, and the change is an amendment. A script completes each domain: for
-   an influence that reaches several entities it draws the aggregator by seed, and it draws the
-   twin.
+   called by a script. Every author gets the same eight areas, drawn by seed (§1, rule 2) from the
+   sections of the United Nations' industrial classification (ISIC, revision 4: 21 sections,
+   lettered A to U) after two of them are set apart. Those two serve for trying and rehearsing the
+   brief before the run freeze and are never test areas: they are the sections whose letters give
+   the two smallest SHA-256 values of the text `<h>:C-indep/rehearsal:<letter>`, where `<h>` is
+   the SHA-256 of this file at version 1.0 (§11). That makes them J (information and
+   communication) and C (manufacturing). The eight test areas are drawn from the other 19, and
+   nobody knows them before the run freeze. A validator accepts or rejects an answer by its form
+   only; nobody edits an answer; every accepted domain is analysed. An author with fewer than four
+   valid domains after 24 schemas is dropped. With fewer than four authors or 32 domains the run
+   waits, and the change is an amendment. A script completes each domain: for an influence that
+   reaches several entities it draws the aggregator by seed, and it draws the twin.
 2. *Isolation and order.* The brief has no example from a real area and names no method,
    hypothesis or result. The method is frozen before the first author is called (§1, rule 1). A
    steward session that has not read the research runs the script and handles the block written
@@ -786,9 +805,9 @@ dataset, so its cost does not grow with the data.
 2. H9 on five hand-checked theories first: a week. If the export does not work, the engine
    limit is known before anything is promised.
 3. H1, H2, H6 on generated data. **Stop** if H1 is refuted.
-4. Run freeze for the named domains: the elicitation prompt, the models, and the brief,
-   validator and runner of the domain protocol. Then the rehearsal, the authoring and the seal
-   (§2.2).
+4. The authors' brief and its validator are tried and rehearsed on the two rehearsal areas (§2.2).
+   Then the run freeze for the named domains: the elicitation prompt, the models, and the brief,
+   validator and runner of the domain protocol. Then the authoring and the seal.
 5. H3, H4 and H10 on C-indep and twins, by tier; C-pub; then H5 and the real-data part of H3.
 6. Report of the first study, with every primary result.
 7. Second study: H7, then H8.
@@ -830,3 +849,4 @@ The go and no-go bars of `roadmap.md` are the "supported" conditions of H1, H2, 
 | 2026-12-13 | H6, part (C): the noisy-or replaces a table only with a BIC margin of 5 nats | a development run of the package (PR #1732) chose the noisy-or for 13.8% of table families with no margin, above the 5% bar. Five nats is the conventional threshold for very strong evidence; it was set on development seeds, before any confirmation seed existed |
 | 2026-12-13 | §1: the plan freeze and the run freeze are told apart; confirmation seeds are derived from this file's hash; the sealed domains are named by hash in the run freeze and published with the report; the pilot folder (`poc` in the research notes) is called `pilot/` here, as in the repository | the freeze, and the hand-over of the pilot to the repository |
 | 2026-12-13 | **version 1.0, frozen** | approved by Rommel ("approve"), as relayed by the Chief of Staff |
+| 2026-12-13 | **version 1.1, amendment 1.** §1, rule 2: confirmation seeds are derived from the SHA of the run-freeze commit, no longer from this file's hash. §1, rule 1: the run freeze is the commit made by merging the run-freeze pull request, merged by someone other than the author of the frozen code; for the named domains the seal is a later commit (version 1.0 put the method and the hash of the sealed domains in one commit, which cannot be). §2.2 and §9: the brief is tried and rehearsed before the run freeze, on two sections set apart by a rule known from the start (J and C); the eight test areas are drawn from the other 19 after it. Version 1.0 had SHA-256 `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | the reviewer of the hand-over (pull request #1755) asked what kept builders from running on confirmation seeds before the run freeze: under version 1.0 anyone could compute them from public text. A rule would not have been a wall; a seed that depends on the frozen commit is one. No confirmatory data existed, and no seed of version 1.0 had been used |
