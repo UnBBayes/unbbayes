@@ -135,3 +135,4 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 - **Link → import (locally; shipped only if a licence clearly allows it):** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
 - **Link only:** 9. That's the textbook examples (Darwiche's exam grade, both Korb & Nicholson, and Survey), the bnRep models (the two engineering-risk ones and Estuary), Pathfinder (until the reader bug #1684 is fixed) and Barley (desktop only).
 
+In Portuguese: [Modelos da galeria](../pt/galeria.md).
