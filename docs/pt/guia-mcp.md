@@ -159,9 +159,15 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
 ## Problemas e soluções
 
 - **O Claude não usou o UnBBayes** (sem a linha "Used UnBBayes", sem linhas `[tool]`). O Claude decide quando
-  chamar uma ferramenta e pode responder de cabeça. Peça ("use o UnBBayes") ou acrescente "Para perguntas de
-  probabilidade, use as ferramentas do UnBBayes." às suas preferências do Claude ou às instruções de um projeto.
-  É um problema conhecido da 1.0, com correção prevista para a 1.1 (#1494, #1495, #1496).
+  chamar uma ferramenta. Numa pergunta conhecida (a mamografia, um exame antidoping) ele pode responder de memória, e
+  alguns aplicativos de chat mantêm as ferramentas de uma extensão fora de vista até o modelo pedi-las. A resposta
+  costuma estar certa, mas não veio do UnBBayes. Na 1.1, o Claude Code usa o UnBBayes em todas as perguntas de
+  probabilidade que testamos (#1496); no Claude Desktop é um **problema conhecido** (estamos trabalhando na correção,
+  #1496). Enquanto isso, peça ("use o UnBBayes para ...") ou acrescente isto às suas preferências (Configurações >
+  Perfil) ou às instruções de um Projeto: *"Quando uma pergunta precisar de uma probabilidade (taxas de base, exames de
+  triagem ou diagnóstico, atualizar uma crença com novas evidências, risco de vários fatores, uma decisão sob
+  incerteza), use as ferramentas do UnBBayes em vez de calcular você mesmo, e cite os números que elas devolvem.
+  Carregue as ferramentas primeiro se ainda não estiverem disponíveis."*
 - **O macOS diz que não pode abrir o arquivo porque veio da internet** (os zips ainda não são assinados nem
   notarizados). Execute `xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
   passa pela verificação do próprio Claude Desktop.

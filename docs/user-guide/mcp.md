@@ -160,9 +160,14 @@ A network too big to compile within the limits is refused with a message that sa
 ## Troubleshooting
 
 - **Claude did not use UnBBayes** (no "Used UnBBayes" row, no `[tool]` lines). Claude decides when to call a
-  tool and may answer from its own knowledge. Ask for it ("use UnBBayes"), or add "For probability questions,
-  use the UnBBayes tools." to your Claude preferences or project instructions. This is a known issue
-  of 1.0, with a fix planned for 1.1 (#1494, #1495, #1496).
+  tool. For a well-known question (the mammogram, a drug test) it can answer from memory, and some chat apps keep an
+  extension's tools out of sight until the model asks for them. The answer is usually right, but it did not come from
+  UnBBayes. In 1.1, Claude Code uses UnBBayes on every probability question we tried (#1496); in Claude Desktop this
+  is a **known issue** (a fix is being worked on, #1496). Meanwhile, ask ("use UnBBayes to ..."), or add this to your
+  preferences (Settings > Profile) or a Project's instructions: *"When a question needs a probability (base rates,
+  screening or diagnostic tests, updating a belief on new evidence, risk from several factors, a decision under
+  uncertainty), use the UnBBayes tools instead of calculating it yourself, and quote the numbers they return. Load the
+  tools first if they are not available yet."*
 - **macOS says it cannot open the file because it came from the internet** (the zips are not signed or
   notarized yet). Run `xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
   `.mcpb` goes through Claude Desktop's own check instead.

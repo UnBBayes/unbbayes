@@ -48,14 +48,29 @@ def quotes(answer, expected):
     return False
 
 
-def run_one(prompt, arm, model, mcp_json, cwd):
+CHAT = False
+EXTRA = None
+CHAT_PROMPT = ("You are Claude, an AI assistant made by Anthropic, talking with a person in a desktop chat app. "
+               "Answer helpfully and concisely. The person may have connected tools; use them when they help.")
+
+
+def run_one(prompt, arm, model, mcp_json, cwd, defer=False):
+    # defer: the MCP tools are not in the prompt but behind Claude Code's ToolSearch, as a client with many connectors
+    # does it (the model sees the server's instructions and tool names, and has to ask for a tool before using it)
     cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-           "--tools", "", "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model]
+           "--tools", "ToolSearch" if defer else "", "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model]
+    env = dict(os.environ, ENABLE_TOOL_SEARCH=defer) if defer else None
+    if EXTRA:
+        # what a user can add in Claude Desktop (Settings > Profile preferences, or a Project's instructions)
+        cmd += ["--append-system-prompt", EXTRA]
+    if CHAT:
+        # a chat product's system prompt instead of Claude Code's coding one: no push towards using tools
+        cmd += ["--system-prompt", CHAT_PROMPT]
     if arm == "mcp":
         cmd += ["--strict-mcp-config", "--mcp-config", mcp_json]
     else:
         cmd += ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
-    p = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=600)
+    p = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=600, env=env)
     tools, answer, cost, turns = [], "", None, None
     for line in p.stdout.splitlines():
         try:
@@ -81,7 +96,15 @@ def main():
     ap.add_argument("--arm", choices=["mcp", "no-tools", "both"], default="mcp")
     ap.add_argument("--only", help="comma-separated prompt ids")
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--defer", nargs="?", const="true", default=None, choices=["true", "auto"],
+                    help="MCP tools behind ToolSearch: always (true), or only when they are many (auto, Claude Code's 10%% of the context)")
+    ap.add_argument("--key", default="unbbayes", help="the name the client gives the server (tools are mcp__<key>__...)")
+    ap.add_argument("--extra-system", help="text added to the system prompt, like a user preference or project instruction in Claude Desktop")
+    ap.add_argument("--chat", action="store_true", help="a chat assistant system prompt instead of Claude Code's (closer to Claude Desktop)")
     args = ap.parse_args()
+    global CHAT, EXTRA
+    CHAT = args.chat
+    EXTRA = args.extra_system
     prompts = json.load(open(os.path.join(HERE, "prompts.json")))
     if args.only:
         keep = set(args.only.split(","))
@@ -90,7 +113,7 @@ def main():
     srv = server_version(args.server)
     root = tempfile.mkdtemp(prefix="toolsel-nets-")
     cwd = tempfile.mkdtemp(prefix="toolsel-cwd-")
-    mcp_json = json.dumps({"mcpServers": {"unbbayes": {"command": os.path.join(os.path.abspath(args.server), "unbbayes-mcp"),
+    mcp_json = json.dumps({"mcpServers": {args.key: {"command": os.path.join(os.path.abspath(args.server), "unbbayes-mcp"),
                                                        "args": ["--root", root]}}})
     out = os.path.join(HERE, "results", args.name + ".jsonl")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -105,8 +128,8 @@ def main():
             for pr in prompts:
                 if (arm, pr["id"], rep) in done:
                     continue
-                tools, answer, cost, turns, code, err = run_one(pr["prompt"], arm, args.model, mcp_json, cwd)
-                used = [t for t in tools if t.startswith("mcp__unbbayes__")]
+                tools, answer, cost, turns, code, err = run_one(pr["prompt"], arm, args.model, mcp_json, cwd, args.defer)
+                used = [t for t in tools if t.startswith("mcp__" + args.key + "__")]
                 rec = {"model": args.model, "provider": "anthropic", "client": "claude-code", "client_version": client_version,
                        "server_version": srv if arm == "mcp" else None, "arm": arm, "prompt_id": pr["id"], "label": pr["label"],
                        "repeat": rep, "tool_called": bool(used), "tools": used, "answer": answer, "expected": pr["expected"],
