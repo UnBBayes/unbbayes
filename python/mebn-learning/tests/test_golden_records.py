@@ -33,10 +33,11 @@ def test_records_equal_the_golden_file_written_before_the_grounding_change():
     last digits of the log-ML sums (about 1e-11) and of the noisy-or fits (Nelder-Mead, 1e-4 registered): the discrete
     fields must still be equal and the floats within a tolerance per kind. That main's code and this change give the
     same bytes on Linux was shown on CI for Python 3.11 and 3.13 (#1845)."""
-    got = golden_records.collect()
+    text = golden_records.dump(golden_records.collect())  # NaN cannot occur: dump refuses it (allow_nan=False)
     if sys.platform == "darwin":
-        assert golden_records.dump(got) == golden_records.GOLDEN.read_text()
+        assert text == golden_records.GOLDEN.read_text()
         return
+    got = json.loads(text)  # like with like: both sides went through JSON
     golden = json.loads(golden_records.GOLDEN.read_text())
     assert golden.keys() == got.keys()
     problems: list = []
