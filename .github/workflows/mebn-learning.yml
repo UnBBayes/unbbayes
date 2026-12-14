@@ -63,9 +63,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
+      # The whole commit graph, with file contents fetched only when something reads them (a few megabytes more
+      # than a checkout at depth 1). tests/test_evaluation_plan_freeze.py needs it: it reads the evaluation plan at
+      # the commit each frozen version is pinned to and requires that commit to be on main. At depth 1 those
+      # commits are missing, and the test fails here instead of skipping. The repository is public, so the one
+      # old file it reads is fetched without credentials.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'

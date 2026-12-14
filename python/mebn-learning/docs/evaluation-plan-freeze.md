@@ -61,8 +61,10 @@ text is a new version.
 **What the test adds to that check.** In a clone with history it reads the text of each version at its
 pinned commit, compares the hash, and requires the commit to be on `main`. So a version cannot be
 rewritten in place by changing the text, the sidecar, this page and `VERSIONS` together, and a pin
-cannot be moved to a commit of the pull request itself. CI checks out without history, so there the
-test is skipped and the reviewer's check is the guard.
+cannot be moved to a commit of the pull request itself. CI is such a clone: the test job of
+`.github/workflows/mebn-learning.yml` checks out the whole commit graph (`fetch-depth: 0` with
+`filter: blob:none`, so file contents are fetched only when read). There the test fails when a pinned
+commit or the remote's `main` is missing; it is skipped only in a local clone without history.
 
 Three things are named in the plan as not fixed yet, each to be fixed by an amendment before the data
 it concerns are seen: which real databases enter (section 2.3), the list of published models of C-pub
@@ -123,6 +125,10 @@ made before or after seeing confirmatory data. They are recorded here when they 
 with the readings of passages where the plan's text leaves two meanings open. None of them changes
 the plan's text, so none changes its hash. A reading enters the text with the next amendment of the
 part it concerns.
+
+An entry of this section, once merged, never changes; a correction is a new entry that names the one
+it corrects. A reviewer refuses a pull request that rewords or removes an entry: the report must list
+each deviation as it was made.
 
 1. **Deviation 1 (14 December 2026 UTC; no confirmatory data existed).** Steps 2 and 3 of section 9
    change places: the run of H1, H2 and H6 on generated data comes before the early check of the

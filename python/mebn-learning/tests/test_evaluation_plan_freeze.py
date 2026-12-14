@@ -7,16 +7,19 @@ changed since only by amendments (version 1.1 is amendment 1; issues #1719 and #
 
 These tests fail when the plan is edited without its hash, when its text changes without a new version
 number, or when the freeze record loses a version. In a clone with history they also read each version's
-text at the commit that put it on ``main``, so a frozen version cannot be rewritten in place. And they pin
+text at the commit that put it on ``main``, so a frozen version cannot be rewritten in place; CI is such a
+clone, and there a missing history fails the test where a local shallow clone skips it. And they pin
 two rules of the plan with worked examples, so that every implementation can be compared with the same
 numbers: the seed rule (section 1, rule 2) and the two sections set apart for rehearsing the authors'
 brief (section 2.2).
 """
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -92,6 +95,17 @@ def remote_mains() -> list[str]:
     return [r for r in refs.stdout.decode().split() if re.fullmatch(r"refs/remotes/[^/]+/main", r)]
 
 
+def is_shallow() -> bool:
+    """True in a clone whose history is cut (``git clone --depth``): what is on ``main`` cannot be decided there."""
+    out = git("rev-parse", "--is-shallow-repository")
+    return out is not None and out.returncode == 0 and out.stdout.strip() == b"true"
+
+
+def in_ci() -> bool:
+    """True in a run of the continuous integration, which sets ``CI`` (GitHub Actions sets ``CI=true``)."""
+    return os.environ.get("CI", "").strip().lower() not in ("", "0", "false")
+
+
 def test_plan_matches_its_recorded_hash():
     """The sidecar names the plan and holds the hash of its current bytes."""
     recorded, name = SIDECAR.read_text(encoding="utf-8").split()
@@ -140,17 +154,44 @@ def test_pinned_commits_hold_the_recorded_text():
     This is what stops a later change from rewriting a frozen version in place. The text of a version is read
     from the history of ``main``, which no pull request can change, and a pin cannot be moved to a commit of
     the pull request itself, because that commit is on no remote's ``main``. Without a remote the commit must
-    at least be in the past of ``HEAD``. Skipped where the history is missing: a shallow checkout, as in CI,
-    or a source archive.
+    at least be in the past of ``HEAD``.
+
+    Where the history is missing (a shallow clone, a source archive) the test is skipped, except in CI. There
+    the workflow checks out the whole commit graph (``fetch-depth: 0`` with ``filter: blob:none``), and a shallow
+    clone, a missing pinned commit or a missing ``main`` of the remote fails the test: the guard must not go
+    quiet in the one place every merge passes through.
     """
+    ci = in_ci()
+    shallow = is_shallow()
     mains = remote_mains()
+    if ci:
+        fix = "the workflow must check out with fetch-depth: 0"
+        assert shutil.which("git") is not None, "CI has no git, so the pins of the evaluation plan cannot be checked"
+        assert not shallow, (
+            f"CI checked out a shallow clone, so the pins of the evaluation plan cannot be checked: {fix}"
+        )
+        assert mains, (
+            "CI has no main branch of a remote (refs/remotes/<remote>/main), so the pins of the evaluation plan "
+            f"cannot be checked: {fix}"
+        )
+    elif shallow:
+        # a clone without file contents can fetch a pinned commit on demand, but not the history between it and main
+        pytest.skip("a shallow clone: its history does not reach the pinned commits")
     checked = 0
     for version, commit in PINS.items():
         there = git("cat-file", "-e", f"{commit}^{{commit}}")
         if there is None or there.returncode != 0:
+            assert not ci, (
+                f"CI does not have the pinned commit of version {version} ({commit}): the workflow must check out "
+                "with fetch-depth: 0"
+            )
             continue  # no git, or this commit is not in the clone
+        # in a clone without file contents (filter: blob:none) git fetches this one file from the remote here
         blob = git("cat-file", "blob", f"{commit}:{PLAN_IN_REPOSITORY}")
-        assert blob.returncode == 0, f"the plan is missing at the pinned commit of version {version}"
+        assert blob.returncode == 0, (
+            f"the plan cannot be read at the pinned commit of version {version}: "
+            f"{blob.stderr.decode(errors='replace').strip() or 'git gave no reason'}"
+        )
         assert hashlib.sha256(blob.stdout).hexdigest() == VERSIONS[version], (
             f"the hash recorded for version {version} is not the hash of the plan at its pinned commit. A frozen "
             "version is never rewritten: a change is an amendment with a new version (docs/evaluation-plan-freeze.md)."
@@ -168,6 +209,48 @@ def test_pinned_commits_hold_the_recorded_text():
         checked += 1
     if not checked:
         pytest.skip("no pinned commit in this checkout: no git, or a history that does not reach back to it")
+
+
+def _pretend_clone(monkeypatch, *, shallow: bool, mains: list[str]) -> None:
+    """Make this module see a clone that is ``shallow`` or not, has ``mains``, and holds no pinned commit."""
+    here = sys.modules[__name__]
+
+    def fake_git(*args: str) -> subprocess.CompletedProcess[bytes]:
+        if args == ("rev-parse", "--is-shallow-repository"):
+            return subprocess.CompletedProcess(args, 0, b"true\n" if shallow else b"false\n", b"")
+        return subprocess.CompletedProcess(args, 1, b"", b"")  # every object is missing
+
+    monkeypatch.setattr(here, "git", fake_git)
+    monkeypatch.setattr(here, "remote_mains", lambda: mains)
+
+
+def test_ci_is_read_from_the_environment(monkeypatch):
+    monkeypatch.delenv("CI", raising=False)
+    assert not in_ci()
+    for value, expected in [("true", True), ("TRUE", True), ("1", True), ("false", False), ("0", False), ("", False)]:
+        monkeypatch.setenv("CI", value)
+        assert in_ci() is expected, value
+
+
+@pytest.mark.parametrize("shallow", [True, False])
+def test_missing_history_skips_locally_and_fails_in_ci(monkeypatch, shallow):
+    # a local clone without the pinned commits (shallow, or a main older than the pins): nothing to check
+    _pretend_clone(monkeypatch, shallow=shallow, mains=["refs/remotes/origin/main"])
+    monkeypatch.delenv("CI", raising=False)
+    with pytest.raises(pytest.skip.Exception):
+        test_pinned_commits_hold_the_recorded_text()
+    # the same clone in CI is a failure that names the fix
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(AssertionError, match="fetch-depth: 0"):
+        test_pinned_commits_hold_the_recorded_text()
+
+
+def test_ci_needs_the_main_branch_of_a_remote(monkeypatch):
+    # without it nothing can say whether a pin is on main
+    _pretend_clone(monkeypatch, shallow=False, mains=[])
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(AssertionError, match="no main branch of a remote"):
+        test_pinned_commits_hold_the_recorded_text()
 
 
 def test_seed_rule_examples():
