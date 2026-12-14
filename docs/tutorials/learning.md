@@ -82,8 +82,8 @@ The next dialog sets how the structure is learned.
 ![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
-  independence instead (algorithms CBL-A, CBL-B, PC-stable and PC-stable-DAG; see
-  [PC-stable](#pc-stable) below).
+  independence instead (algorithms PC-stable and PC-stable-DAG; see [PC-stable](#pc-stable) below). The
+  older CBL-A and CBL-B are no longer in this list; they remain in the [API](learning-api.md).
 - **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
   best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
   order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
@@ -184,7 +184,7 @@ values, so the numbers above don't change.
 independent given some of their neighbours, then orients arcs only where the data decide the direction
 (v-structures and Meek's rules). The **Parameter** box is the significance level: leave it empty for 0.05,
 or type a smaller value such as 0.01 to keep more arcs. The result is the *equivalence class*: an arc whose
-direction the data cannot tell is drawn without a direction, as CBL-B does, so orient it yourself before
+direction the data cannot tell is drawn without a direction, so orient it yourself before
 compiling. *PC-stable-DAG* orients those arcs for you, picking one network of the class. The result does not
 depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
