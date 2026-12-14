@@ -65,6 +65,10 @@ public class AssistantScreenshots {
 			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		lesson(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-lesson-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
+		}
+		save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -584,6 +588,53 @@ public class AssistantScreenshots {
 	 * Paints the main window's content into {@code file} at twice the size (printAll, no screen
 	 * capture); with a null file, closes the windows instead.
 	 */
+	/**
+	 * Save conversation (#1724), on asia: the panel after one question, with Save in its
+	 * header ({@code assistant-save-<suffix>.png}), and the save dialog's body, painted on its
+	 * own ({@code assistant-save-dialog-<suffix>.png}).
+	 */
+	private static void save(Theme theme, Locale locale, File out, String suffix) throws Exception {
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(null, "query", "{'targets': ['L']}");
+		model.text(locale.getLanguage().equals("pt") ? "P(L = yes) é **5,5%** antes de qualquer evidência."
+				: "P(L = yes) is **5.5%** before any evidence.");
+		Object[] opened = openAsia(theme, locale, model);
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), locale.getLanguage().equals("pt") ? "Qual a chance de câncer de pulmão?"
+				: "How likely is lung cancer?");
+		capture(frame, assistant, new File(out, "assistant-save-" + suffix + ".png"));
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JPanel form = assistant.getPanel().saveFormForTest();
+			form.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 16, 16));
+			form.setOpaque(true);
+			form.setSize(form.getPreferredSize());
+			layout(form);
+			BufferedImage image = new BufferedImage(form.getWidth() * 2, form.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			form.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", new File(out, "assistant-save-dialog-" + suffix + ".png"));
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		capture(frame, assistant, null);
+	}
+
+	/** Lays out a component and its children that is not in a window, so printAll draws them. */
+	private static void layout(java.awt.Component c) {
+		c.doLayout();
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+				layout(child);
+			}
+		}
+	}
+
 	private static void capture(unbbayes.gui.UnBBayesFrame frame, AssistantWindow assistant, File file)
 			throws Exception {
 		SwingUtilities.invokeAndWait(() -> {

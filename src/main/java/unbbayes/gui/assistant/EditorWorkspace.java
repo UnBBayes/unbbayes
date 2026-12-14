@@ -93,6 +93,20 @@ public class EditorWorkspace implements Workspace {
 	static final String EVIDENCE_IMPACT = "evidence_impact";
 
 	/**
+	 * The window's network as .net text (#1724), written on the Swing thread, which owns it;
+	 * null if it cannot be written.
+	 */
+	@Override
+	public String networkText() {
+		try {
+			return onSwingThread(() -> unbbayes.assistant.ConversationExport
+					.netText((ProbabilisticNetwork) window.getNet()));
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/**
 	 * Runs a read-only action on a copy of the window's network. The copy has no evidence, so
 	 * {@code evidence_impact} gets the evidence shown in the window (hard findings, in run mode)
 	 * added to its {@code evidence} argument, which wins for the same node; when it succeeds, the

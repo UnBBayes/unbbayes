@@ -32,6 +32,12 @@ public class SessionWorkspace implements Workspace {
 		return session;
 	}
 
+	/** The session's network as .net text (#1724), or null if it has none. */
+	@Override
+	public String networkText() {
+		return ConversationExport.netText(session.getNetwork());
+	}
+
 	public ActionResult read(String action, JSONObject args) {
 		return registry.run(session, action, args);
 	}
