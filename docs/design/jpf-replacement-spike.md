@@ -144,3 +144,39 @@ All 18 extension classes load, no failure; 6 plug-ins start in each set. Finding
 - **Start-up** is between JPF and the hand-rolled loader, with no JPF-style logging; it does more than the prototype of
   option 1 (dependency graph, start order, state) at about 4x its cost on PR-OWL 2.
 - **Weight:** 257 KB of jars (pf4j, slf4j-api, java-semver) against JPF's 202 KB.
+
+## Option 3 prototype: OSGi with Apache Felix 8.1.0 (measured 2026-12-14)
+
+`spikes/felix/FelixBaseline.java` (compiled with `javac --release 11`; Felix 8 needs Java 11 to run). Converter: each
+`plugin.xml` folder becomes one bundle: the plug-in's own jars embedded on `Bundle-ClassPath`, `Bundle-SymbolicName` and
+`Bundle-Version` from the descriptor, `Require-Bundle` for its `<import>`s, `Export-Package` for every package it holds
+(JPF's `<export prefix="*"/>` exports everything), and `DynamicImport-Package: *` so no hand-written `Import-Package` is
+needed (the "wrap everything" first step; a proper migration would write real Import-Package lines, which is the largest
+cost of this option). The host's packages (core and its libraries) are exported by the system bundle through
+`org.osgi.framework.system.packages.extra`. Same folders, cold JVM, 3 runs.
+
+| Plug-in set | converter (build-time) | init + install + start | resolve + load | classes loaded | JPF baseline (publish / resolve+load) |
+|---|---|---|---|---|---|
+| PR-OWL 2 | 1.1 s (embeds 60 MB, copies jars) | 115, 115, 119 ms | 216, 213, 218 ms | 9 / 9 | 77-82 / 15 ms |
+| LPE | 33 ms | 95, 96, 98 ms | 14-16 ms | **8 / 9** | 70-75 / 6 ms |
+
+**Start-up is the slowest of the three** (about 1.2-1.5x JPF on publish and 14x on PR-OWL 2's class resolution, which now
+goes through OSGi wiring over 855 packages), but all stay under a quarter of a second for these plug-ins.
+
+**The 1 of 9 that fails is the finding that matters:** `unbbayes.io.ValueTreeNetIO` (in the LPE plug-in, used by the
+valueTree plug-in that imports LPE) is not found, because **it lives in a package the core also has (`unbbayes.io`)**.
+JPF's loaders merge packages freely; OSGi forbids a bundle exporting a package the host already exports from another
+bundle's classes (a *split package*). Counting packages in the plug-in jars that the host (core classes + its libraries)
+also contains:
+- LPE set: **5 of its 10 packages** are split with the core (`unbbayes.prs.bn`, `unbbayes.prs.bn.inference.extension.edge`,
+  `unbbayes.io`, `unbbayes.prs.bn.cpt.impl`, `unbbayes.gui`);
+- PR-OWL 2 set: **88 of 855 packages** are split with the host, among them `unbbayes`, `unbbayes.draw` and Protégé's
+  bundled `xml-apis`/`xercesImpl` jars, whose `javax.xml.*`, `org.w3c.dom`, `org.xml.sax` duplicate the JDK's.
+Fixing this means renaming packages or moving plug-in classes out of core packages (code and API changes visible to
+third-party plug-ins), or `Require-Bundle` plus fragment bundles. Neither ServiceLoader-with-own-loader nor PF4J has this
+problem, because both delegate by class, not by package. It is also the main cost of this option, ahead of the
+manifests.
+
+Protégé note: PR-OWL 2 embeds Protégé 4.1, whose own OSGi runtime (Felix) it boots inside the plug-in today. Under option 3
+that runtime would run next to the host's Felix (two frameworks) unless Protégé's bundles were installed into the host's;
+this was not attempted in the spike (it is the one place where Felix might remove an adaptation layer).
