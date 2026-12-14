@@ -101,6 +101,11 @@ final class NoToolsBaseline {
 		try {
 			String text = new String(Files.readAllBytes(new File(network).toPath()), StandardCharsets.UTF_8);
 			ChatClient client = new ChatClient(settings, transport);
+			// Streamed: without tools a model reasons by hand for minutes, and a plain request hits the
+			// client's 120 s read limit before the answer comes (the first live run, 2026-12-14: 16 of 18
+			// number and explain tasks timed out). A stream keeps the connection busy while it thinks,
+			// so the baseline is graded on its answers, not on a time limit the tools arm never meets.
+			client.setStreaming(true);
 			// null tools: the request carries no tool definitions at all
 			ChatClient.Reply reply = client.complete(messages(text, task.getString("question")), null);
 			answer = reply.getText() == null ? "" : reply.getText();

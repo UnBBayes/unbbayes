@@ -42,6 +42,7 @@ public class NoToolsBaselineTest {
 		assertEquals(1, model.requests.size());
 		JSONObject body = model.requests.get(0).json();
 		assertFalse("no tool definitions: " + body.keySet(), body.has("tools") && body.getJSONArray("tools").length() > 0);
+		assertTrue("streamed, so long reasoning doesn't hit the read limit", body.optBoolean("stream"));
 		JSONArray messages = body.getJSONArray("messages");
 		assertEquals(2, messages.length());
 		String system = messages.getJSONObject(0).getString("content");
