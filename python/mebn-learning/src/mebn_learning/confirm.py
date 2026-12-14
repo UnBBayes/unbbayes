@@ -1,0 +1,595 @@
+"""The confirmatory measures H1, H2, H6 A and H6 B of the evaluation plan (sections 3.1, 4 and 5), ported from the pilot.
+
+What is measured (plan section 5) and how it is decided (section 1, rules 4 to 6):
+
+* **H1** (G-main at 100, 200 and 500 root entities): slot F1 of A0 minus the one-row baseline ``ONE``, the same
+  theories; ``FLAT`` (the join-flattened table) is a secondary. Supported if the interval lies above +0.05 at each size,
+  refuted if it reaches 0 at any.
+* **H2** (G-main): (a) exact recovery of a planted gate at 200 and false gates on families with parents and no planted
+  gate at 50, 100, 200 and 500; (b) held-out log-likelihood on gated families at 100, 200 and 500 of A0 with gate
+  search against A0 without it (interval above 0 at each size) and against the context used as an ordinary parent
+  (pooled over the three sizes, interval above -0.005 nats).
+* **H6 A and B** (G-shift at 200 root entities, trained at fan-in 3, tested at 1, 3, 6 and 12; families whose planted
+  table has a to-many parent): A, excess log-loss of ``ONE`` minus that of A0 at fan-in 1, 6 and 12 (each interval
+  above 0); B, excess of A0 at fan-in 6 and at 12 minus its excess at 3 (each interval below +0.01 nats).
+
+The learner is the package's own (``learn.map_family``, which is what ``learn`` runs, with gate search); the candidate
+slots of a family are all typed paths of length up to 2 to earlier templates, not the pilot's planted slots plus four
+distractors. Every data set comes from ``generate.generate_config`` with the seed given by :class:`seeds.SeedPlan`:
+item *i* of data set ``G-main/200`` uses the base seed of that name plus *i*. The intervals are uncorrected; the share
+of resamples on the wrong side of each threshold is printed for Holm's correction in the study report.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.special import gammaln
+
+from . import bootstrap as bs
+from .configs import preset
+from .core import (
+    Gate,
+    Grounder,
+    Slot,
+    candidate_slots,
+    config_index,
+    fitted_table,
+    log_ml,
+)
+from .generate import Generated, generate_config
+from .learn import map_family
+from .seeds import SeedPlan
+
+GMAIN_SIZES = (50, 100, 200, 500)  # H2 false gates use all four; H1 and H2 (b) the last three
+H1_SIZES = (100, 200, 500)
+H2_GAIN_SIZES = (100, 200, 500)
+H2_RECOVERY_SIZE = 200
+SHIFT_SIZE = 200
+FAN_INS = (1, 3, 6, 12)
+THEORIES = 200  # theories per data set in the plan (section 2.1)
+
+
+# ----------------------------------------------------------------------------------------------
+# Pieces shared by the measures
+# ----------------------------------------------------------------------------------------------
+
+
+def _candidates(g: Generated, child: str) -> list[Slot]:
+    order = g.theory.order
+    return candidate_slots(g.schema, child, 2, allowed=set(order[: order.index(child)]))
+
+
+def _one_columns(rng: np.random.Generator, gr: Grounder, etype: str, slots: list[Slot], values) -> tuple[list, list]:
+    """ONE: for every slot, the state of one random related instance (state ``r`` means "no instance")."""
+    cols, cards = [], []
+    for s in slots:
+        c = gr.counts(etype, s, values)
+        d = c.sum(axis=1)
+        rs = c.shape[1]
+        u = rng.random(len(d)) * np.maximum(d, 1)
+        pick = (c.cumsum(axis=1) <= u[:, None]).sum(axis=1).clip(max=rs - 1)
+        pick[d == 0] = rs
+        cols.append(pick)
+        cards.append(rs + 1)
+    return cols, cards
+
+
+def _best_one_set(y, r, cols, cards, base) -> tuple[int, ...]:
+    """The parent set (at most two slots) with the best BDeu marginal likelihood plus the uniform prior, ONE's score."""
+    best, best_val = (), -np.inf
+    for k in range(3):
+        for combo in itertools.combinations(range(len(cols)), k):
+            val = log_ml(y, r, [cols[j] for j in combo], [cards[j] for j in combo]) + k * base
+            if val > best_val:
+                best, best_val = combo, val
+    return best
+
+
+def _flat_logml(y, r, count_mats, weights, alpha=1.0) -> float:
+    """BDeu on the join-flattened table, from influence counts (as in the pilot)."""
+    n = len(y)
+    joint = weights.astype(float)[:, None]
+    for c in count_mats:
+        joint = (joint[:, :, None] * c[:, None, :]).reshape(n, -1)
+    q = joint.shape[1]
+    counts = np.zeros((q, r))
+    for v in range(r):
+        counts[:, v] = joint[y == v].sum(axis=0)
+    a = alpha / (q * r)
+    nj = counts.sum(axis=1)
+    return float((gammaln(a * r) - gammaln(a * r + nj)).sum() + (gammaln(a + counts) - gammaln(a)).sum())
+
+
+def _best_flat_set(gr, etype, y, r, cand, values, base) -> tuple[int, ...]:
+    cmats = [gr.counts(etype, s, values) for s in cand]
+    degs = [c.sum(axis=1) for c in cmats]
+    best, best_val = (), -np.inf
+    for k in range(3):
+        for combo in itertools.combinations(range(len(cand)), k):
+            wgt = np.ones(len(y))
+            for j in range(len(cand)):
+                if j not in combo:
+                    wgt = wgt * degs[j]
+            val = _flat_logml(y, r, [cmats[j] for j in combo], wgt) + k * base
+            if val > best_val:
+                best, best_val = combo, val
+    return best
+
+
+def _planted_loglik(fam, gt: Grounder, a, tvals, child) -> float:
+    """Mean log-likelihood of the child under the planted family on a (test) world."""
+    cols, cards = zip(*[gt.column(a.etype, f, tvals) for f in fam.features]) if fam.features else ((), ())
+    cfg, _ = config_index(list(cols), list(cards), gt.skel.n[a.etype])
+    p = fam.table[cfg]
+    if fam.gate is not None:
+        p = np.where(gt.gate_mask(fam.gate, a.etype)[:, None], p, fam.default[None, :])
+    return float(np.log(p[np.arange(len(cfg)), tvals[child]]).mean())
+
+
+def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_subs=()) -> float:
+    """Mean held-out log-likelihood of a table (parents ``feats``, optional ``gate``, optional extra context columns)."""
+    a = train.schema.attr(child)
+    g = Grounder(train.schema, train.skeleton)
+    gt = Grounder(test.schema, test.skeleton)
+    cols, cards = zip(*[g.column(a.etype, f, train.values) for f in feats]) if feats else ((), ())
+    cols, cards = list(cols), list(cards)
+    tcols = [gt.column(a.etype, f, test.values)[0] for f in feats]
+    for s in extra_subs:  # the context as an ordinary parent: its 0/1 column
+        cols.append(train.skeleton.sub[s].astype(np.int64))
+        cards.append(2)
+        tcols.append(test.skeleton.sub[s].astype(np.int64))
+    mask = None if gate is None else g.gate_mask(gate, a.etype)
+    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask)
+    cfg, q = config_index(tcols, cards, test.skeleton.n[a.etype])
+    if gate is not None:
+        cfg = np.where(gt.gate_mask(gate, a.etype), cfg, q)
+    return float(np.log(table[cfg, test.values[child]]).mean())
+
+
+def _gate_key(gate: Gate | None):
+    return None if gate is None else [gate.sub, bool(gate.positive)]
+
+
+# ----------------------------------------------------------------------------------------------
+# One theory of G-main (H1 and H2) and one theory of G-shift (H6)
+# ----------------------------------------------------------------------------------------------
+
+
+def gmain_theory(args) -> list[dict]:
+    """The records (one per family with candidate slots) of one G-main theory: H1 and H2 measures together.
+
+    ``args`` = (seed, size, flags) with flags a set of the parts to compute: "h1" (ONE and FLAT) and "h2" (gates).
+    The test world is a fresh draw from the same theory with the same number of root entities (fan-in 3).
+    """
+    seed, size, flags = args
+    cfg = preset("G-main", root_entities=size, test_root_entities=size, test_fan_ins=(3,))
+    try:
+        gs = generate_config(seed, cfg)
+    except ValueError:  # not expected for G-main; kept so that one bad seed cannot stop a run
+        return []
+    train, test = gs.train, gs.tests[3]
+    gr = Grounder(train.schema, train.skeleton)
+    gt = Grounder(test.schema, test.skeleton)
+    rng = np.random.default_rng([seed, 1])
+    rows = []
+    for child in train.theory.order:
+        fam = train.theory.families[child]
+        a = train.schema.attr(child)
+        cand = _candidates(train, child)
+        if not cand:
+            continue
+        true_slots = {f.slot for f in fam.features}
+        m = map_family(train.schema, gr, train.values, child, cand, 2, True)  # A0, with gate search
+        pred = {f.slot for f in m["feats"]}
+        rec = {
+            "seed": seed,
+            "size": size,
+            "child": child,
+            "n_true": len(true_slots),
+            "gate_true": _gate_key(fam.gate),
+            "gate_pred": _gate_key(m["gate"]),
+            "a0": [len(pred & true_slots), len(pred - true_slots), len(true_slots - pred)],
+        }
+        if "h1" in flags:
+            y = train.values[child]
+            base = math.log(1.0 / len(cand))
+            cols, cards = _one_columns(rng, gr, a.etype, cand, train.values)
+            one = {cand[j] for j in _best_one_set(y, a.r, cols, cards, base)}
+            flat = {cand[j] for j in _best_flat_set(gr, a.etype, y, a.r, cand, train.values, base)}
+            rec["one"] = [len(one & true_slots), len(one - true_slots), len(true_slots - one)]
+            rec["flat"] = [len(flat & true_slots), len(flat - true_slots), len(true_slots - flat)]
+        if "h2" in flags and fam.gate is not None:
+            subs = train.schema.subs.get(a.etype, [])
+            nog = map_family(train.schema, gr, train.values, child, cand, 2, False)  # A0 without gate search
+            rec["ll_gate"] = _heldout(train, test, child, m["feats"], m["gate"])
+            rec["ll_nogate"] = _heldout(train, test, child, nog["feats"], None)
+            rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs)
+            rec["ll_true"] = _planted_loglik(fam, gt, a, test.values, child)
+        rows.append(rec)
+    return rows
+
+
+def gshift_theory(args) -> list[dict]:
+    """The records of one G-shift theory: for each family with a planted to-many parent, excess log-loss per fan-in.
+
+    ``args`` = (seed, size). Excess = planted minus model mean log-likelihood on a fresh world at that fan-in, for A0
+    (structure by the relational score, table fitted on the training world) and for ``ONE``.
+    """
+    seed, size = args
+    cfg = preset("G-shift", root_entities=size, test_fan_ins=FAN_INS)
+    try:
+        gs = generate_config(seed, cfg)
+    except ValueError:
+        return []
+    train = gs.train
+    gr = Grounder(train.schema, train.skeleton)
+    rng = np.random.default_rng([seed, 1])
+    rows = []
+    for child in train.theory.order:
+        fam = train.theory.families[child]
+        if not any(not st.fwd for f in fam.features for st in f.slot.path):
+            continue  # the family's planted table has no to-many parent
+        a = train.schema.attr(child)
+        cand = _candidates(train, child)
+        m = map_family(train.schema, gr, train.values, child, cand, 2, True)
+        base = math.log(1.0 / len(cand))
+        y = train.values[child]
+        cols, cards = _one_columns(rng, gr, a.etype, cand, train.values)
+        one_set = _best_one_set(y, a.r, cols, cards, base)
+        one_table = fitted_table(y, a.r, [cols[j] for j in one_set], [cards[j] for j in one_set], 1.0, None)
+        ex_a0, ex_one = {}, {}
+        for k, test in gs.tests.items():
+            gt = Grounder(test.schema, test.skeleton)
+            ll_true = _planted_loglik(fam, gt, a, test.values, child)
+            ll_a0 = _heldout(train, test, child, m["feats"], m["gate"])
+            ocols, _ = _one_columns(rng, gt, a.etype, [cand[j] for j in one_set], test.values)
+            ocfg, _ = config_index(ocols, [cards[j] for j in one_set], test.skeleton.n[a.etype])
+            ll_one = float(np.log(one_table[ocfg, test.values[child]]).mean())
+            ex_a0[str(k)] = ll_true - ll_a0
+            ex_one[str(k)] = ll_true - ll_one
+        rows.append({"seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one})
+    return rows
+
+
+def _run(fn, jobs_args: list, jobs: int) -> list[dict]:
+    """Run ``fn`` over the argument tuples (in processes when ``jobs`` > 1) and concatenate the records."""
+    if jobs <= 1:
+        out = [fn(a) for a in jobs_args]
+    else:
+        with ProcessPoolExecutor(max_workers=jobs) as ex:
+            out = list(ex.map(fn, jobs_args, chunksize=2))
+    return [r for rows in out for r in rows]
+
+
+# ----------------------------------------------------------------------------------------------
+# Tests, intervals and verdicts
+# ----------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Test:
+    """One primary test: its name, the statistic with interval, the threshold and the outcome of rule 5."""
+
+    name: str
+    point: float
+    lo: float
+    hi: float
+    claim: str  # "above" or "below"
+    threshold: float
+    verdict: str
+    wrong_side: float
+    n_clusters: int
+    note: str = ""
+
+
+def _per_theory(rows: list[dict], value) -> tuple[list[int], np.ndarray]:
+    """Group family records by theory; ``value(rows_of_one_theory)`` gives the theory's number or None to skip."""
+    by: dict[int, list[dict]] = {}
+    for r in rows:
+        by.setdefault(r["seed"], []).append(r)
+    seeds, vals = [], []
+    for s in sorted(by):
+        v = value(by[s])
+        if v is not None:
+            seeds.append(s)
+            vals.append(v)
+    return seeds, np.array(vals, dtype=float)
+
+
+def _test(name, iv: bs.Interval, claim, threshold, supported, refuted, n, note="") -> Test:
+    return Test(
+        name,
+        iv.point,
+        iv.lo,
+        iv.hi,
+        claim,
+        threshold,
+        bs.rule5(supported, refuted),
+        iv.wrong_side(threshold, claim),
+        n,
+        note,
+    )
+
+
+def _mean_diff(rows, key_a, key_b, select=lambda r: True):
+    """Per-theory mean over selected families of ``key_a - key_b`` (key functions of a record)."""
+
+    def value(rs):
+        v = [key_a(r) - key_b(r) for r in rs if select(r)]
+        return float(np.mean(v)) if v else None
+
+    return _per_theory(rows, value)
+
+
+@dataclass
+class Result:
+    """What a measure returns: the primary tests, extra tables and the header facts needed by the report."""
+
+    name: str
+    tests: list[Test]
+    extras: list[str]
+    verdict: str
+    streams: list[str]
+    theories: int
+    resamples: int
+
+
+def h1(
+    plan: SeedPlan, theories: int = THEORIES, sizes=H1_SIZES, jobs: int = 1, resamples: int = bs.RESAMPLES
+) -> Result:
+    """H1: slot F1 of A0 minus ONE at each size (primary); FLAT as a secondary."""
+    tests, extra, streams = [], [], ["bootstrap/H1"]
+    boot = plan.base("bootstrap/H1")
+    for si, size in enumerate(sizes):
+        name = f"G-main/{size}"
+        streams.append(name)
+        base = plan.base(name)
+        rows = _run(gmain_theory, [(base + i, size, {"h1"}) for i in range(theories)], jobs)
+        _, arr = _per_theory_counts(rows, ("a0", "one", "flat"))
+        for tag, cols in (("ONE", [0, 1, 2, 3, 4, 5]), ("FLAT", [0, 1, 2, 6, 7, 8])):
+            iv = bs.cluster_bootstrap(arr[:, cols], bs.f1_difference_stat, boot + si, resamples)
+            if tag == "ONE":
+                tests.append(
+                    _test(
+                        f"H1: slot F1, A0 minus ONE, {size} root entities",
+                        iv, "above", 0.05, iv.lo > 0.05, iv.lo <= 0, len(arr),
+                    )
+                )  # fmt: skip
+            else:
+                extra.append(
+                    f"| {size} | {len(arr)} | {iv.point:+.3f} | [{iv.lo:+.3f}, {iv.hi:+.3f}] | "
+                    f"{bs.f1_stat(arr[:, [0, 1, 2]][None])[0]:.3f} | {bs.f1_stat(arr[:, [6, 7, 8]][None])[0]:.3f} |"
+                )
+    extras = [
+        "## Secondary: against FLAT (the join-flattened table)",
+        "",
+        "| root entities | theories | F1 A0 minus FLAT | 95% interval | F1 A0 | F1 FLAT |",
+        "|---|---|---|---|---|---|",
+        *extra,
+    ]
+    return Result("H1", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples)
+
+
+def _per_theory_counts(rows: list[dict], keys: tuple[str, ...]) -> tuple[list[int], np.ndarray]:
+    """One row per theory: the summed (tp, fp, fn) of each key, concatenated."""
+    by: dict[int, list[dict]] = {}
+    for r in rows:
+        by.setdefault(r["seed"], []).append(r)
+    seeds = sorted(by)
+    arr = np.array([[x for k in keys for x in np.sum([r[k] for r in by[s]], axis=0)] for s in seeds], dtype=float)
+    return seeds, arr.reshape(len(seeds), 3 * len(keys))
+
+
+def h2(
+    plan: SeedPlan,
+    theories: int = THEORIES,
+    sizes=GMAIN_SIZES,
+    jobs: int = 1,
+    resamples: int = bs.RESAMPLES,
+    recovery_size: int = H2_RECOVERY_SIZE,
+    gain_sizes=H2_GAIN_SIZES,
+    false_gate_from: int = 50,
+) -> Result:
+    """H2: gate recovery, false gates, and the held-out gain of gate search over no context and over the context as a parent."""
+    tests, streams = [], ["bootstrap/H2"]
+    boot = plan.base("bootstrap/H2")
+    recs: dict[int, list[dict]] = {}
+    for size in sizes:
+        streams.append(f"G-main/{size}")
+        base = plan.base(f"G-main/{size}")
+        recs[size] = _run(gmain_theory, [(base + i, size, {"h2"}) for i in range(theories)], jobs)
+    extras = [
+        "## Gate recovery and false gates",
+        "",
+        "| root entities | gated families | recovered exactly | ungated families with parents | false gates |",
+        "|---|---|---|---|---|",
+    ]
+    for size in sizes:
+        rows = recs[size]
+        gated = [r for r in rows if r["gate_true"] is not None]
+        ungated = [r for r in rows if r["gate_true"] is None and r["n_true"] > 0]
+        rec = np.mean([r["gate_pred"] == r["gate_true"] for r in gated]) if gated else float("nan")
+        fg = np.mean([r["gate_pred"] is not None for r in ungated]) if ungated else float("nan")
+        extras.append(f"| {size} | {len(gated)} | {rec:.3f} | {len(ungated)} | {fg:.3f} |")
+        if size == recovery_size:
+            _seeds, arr = _per_theory(rows, _recovery_rate)
+            iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 1, resamples)
+            # decided on the point estimate, as the plan states it ("recovery at least 0.70"); the interval is reported
+            tests.append(
+                _test(
+                    f"H2 (a): exact gate recovery, {size} root entities", iv, "above", 0.70,
+                    rec >= 0.70, rec < 0.70, len(arr), "decided on the point estimate (all gated families pooled)",
+                )
+            )  # fmt: skip
+            tests[-1].point = float(rec)
+        if size >= false_gate_from:
+            _seeds, arr = _per_theory(rows, _false_gate_rate)
+            iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 2, resamples)
+            tests.append(
+                _test(
+                    f"H2 (a): false gates on ungated families, {size} root entities", iv, "below", 0.05,
+                    fg <= 0.05, fg > 0.05, len(arr), "decided on the point estimate (all such families pooled)",
+                )
+            )  # fmt: skip
+            tests[-1].point = float(fg)
+    gain_sizes = [s for s in sizes if s in gain_sizes]
+    pooled = []
+    for si, size in enumerate(gain_sizes):
+        rows = recs[size]
+        _, arr = _mean_diff(rows, lambda r: r["ll_gate"], lambda r: r["ll_nogate"], lambda r: "ll_gate" in r)
+        iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 10 + si, resamples)
+        tests.append(
+            _test(
+                f"H2 (b): held-out gain, gate search minus no context, {size} root entities",
+                iv,
+                "above",
+                0.0,
+                iv.lo > 0,
+                iv.hi <= 0,
+                len(arr),
+            )
+        )
+        _, arr2 = _mean_diff(rows, lambda r: r["ll_gate"], lambda r: r["ll_asparent"], lambda r: "ll_gate" in r)
+        pooled.append(arr2)
+    if pooled:
+        # pooled over the sizes: the mean of the sizes' means, theories resampled within each size
+        iv = _pooled_bootstrap(pooled, boot + 20, resamples)
+        tests.append(
+            _test(
+                "H2 (b): gate search minus the context as an ordinary parent, pooled over sizes", iv, "above", -0.005,
+                iv.lo > -0.005, iv.hi < -0.005, sum(len(p) for p in pooled),
+            )
+        )  # fmt: skip
+    # H2: refuted if any of the four fails (a test the plan states as a floor or a cap on a point estimate fails or holds)
+    return Result("H2", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples)
+
+
+def _hit_rate(rows, select, hit):
+    chosen = [r for r in rows if select(r)]
+    return float(np.mean([hit(r) for r in chosen])) if chosen else None
+
+
+def _is_gated(r: dict) -> bool:
+    return r["gate_true"] is not None
+
+
+def _is_ungated_with_parents(r: dict) -> bool:
+    return r["gate_true"] is None and r["n_true"] > 0
+
+
+def _recovery_rate(rows: list[dict]):
+    """Share of one theory's gated families whose planted gate A0 found exactly (None: the theory has none)."""
+    return _hit_rate(rows, _is_gated, lambda r: r["gate_pred"] == r["gate_true"])
+
+
+def _false_gate_rate(rows: list[dict]):
+    """Share of one theory's families with parents and no planted gate to which A0 added a gate."""
+    return _hit_rate(rows, _is_ungated_with_parents, lambda r: r["gate_pred"] is not None)
+
+
+def _pooled_bootstrap(arrays: list[np.ndarray], seed: int, resamples: int) -> bs.Interval:
+    """Mean over sizes of the sizes' mean differences; theories are resampled inside each size."""
+    rng = np.random.default_rng(seed)
+    arrays = [np.asarray(a, dtype=float) for a in arrays if len(a)]
+    if not arrays:
+        nan = float("nan")
+        return bs.Interval(nan, nan, nan, np.full(1, nan))
+    point = float(np.mean([a.mean() for a in arrays]))
+    draws = np.zeros(resamples)
+    for a in arrays:
+        idx = rng.integers(0, len(a), size=(resamples, len(a)))
+        draws += a[idx].mean(axis=1)
+    draws /= len(arrays)
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    return bs.Interval(point, float(lo), float(hi), draws)
+
+
+def h6(
+    plan: SeedPlan, theories: int = THEORIES, size: int = SHIFT_SIZE, jobs: int = 1, resamples: int = bs.RESAMPLES
+) -> tuple[Result, Result]:
+    """H6 A and H6 B on G-shift (one run, two results)."""
+    name = f"G-shift/{size}"
+    base = plan.base(name)
+    boot = plan.base("bootstrap/H6")
+    rows = _run(gshift_theory, [(base + i, size) for i in range(theories)], jobs)
+    streams = ["bootstrap/H6", name]
+    a_tests, b_tests = [], []
+    for k in (1, 6, 12):
+        _, arr = _mean_diff(rows, lambda r, k=k: r["ex_one"][str(k)], lambda r, k=k: r["ex_a0"][str(k)])
+        iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + k, resamples)
+        a_tests.append(
+            _test(
+                f"H6 (A): excess of ONE minus excess of A0 at fan-in {k}",
+                iv,
+                "above",
+                0.0,
+                iv.lo > 0,
+                iv.hi <= 0,
+                len(arr),
+            )
+        )
+    for k in (6, 12):
+        _, arr = _mean_diff(rows, lambda r, k=k: r["ex_a0"][str(k)], lambda r: r["ex_a0"]["3"])
+        iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 100 + k, resamples)
+        b_tests.append(
+            _test(
+                f"H6 (B): excess of A0 at fan-in {k} minus its excess at 3",
+                iv,
+                "below",
+                0.01,
+                iv.hi < 0.01,
+                iv.lo >= 0.01,
+                len(arr),
+            )
+        )
+    extras = [
+        "## Mean excess log-loss (nats) by fan-in, families with a to-many parent",
+        "",
+        "| fan-in | A0 | ONE |",
+        "|---|---|---|",
+    ]
+    for k in FAN_INS:
+        a0 = np.mean([r["ex_a0"][str(k)] for r in rows]) if rows else float("nan")
+        one = np.mean([r["ex_one"][str(k)] for r in rows]) if rows else float("nan")
+        extras.append(f"| {k} | {a0:.4f} | {one:.4f} |")
+    return (
+        Result("H6 A", a_tests, extras, bs.combine([t.verdict for t in a_tests]), streams, theories, resamples),
+        Result("H6 B", b_tests, extras, bs.combine([t.verdict for t in b_tests]), streams, theories, resamples),
+    )
+
+
+# ----------------------------------------------------------------------------------------------
+# Report
+# ----------------------------------------------------------------------------------------------
+
+
+def render(res: Result, plan: SeedPlan) -> str:
+    """Markdown report: seeds, every primary test with interval and verdict, the share on the wrong side, extras."""
+    out = [
+        f"# {res.name}: confirmatory measure",
+        "",
+        *plan.describe(res.streams),
+        "",
+        (
+            f"{res.theories} theories per data set; cluster bootstrap over theories with {res.resamples} resamples "
+            "and 95% percentile intervals (plan section 1, rule 4). **The intervals are uncorrected**; Holm's "
+            "correction (rule 6) is applied in the study report from the share of resamples on the wrong side of "
+            "each threshold, printed below."
+        ),
+        "",
+        "| test | clusters | estimate | 95% interval | claim | threshold | share on the wrong side | verdict |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for t in res.tests:
+        out.append(
+            f"| {t.name}{' (' + t.note + ')' if t.note else ''} | {t.n_clusters} | {t.point:+.4f} | [{t.lo:+.4f}, {t.hi:+.4f}] | "
+            f"{t.claim} | {t.threshold:+g} | {t.wrong_side:.4f} | **{t.verdict}** |"
+        )
+    out += ["", f"**{res.name} overall (rule 5, all tests of the part): {res.verdict}.**", ""]
+    out += res.extras
+    return "\n".join(out) + "\n"

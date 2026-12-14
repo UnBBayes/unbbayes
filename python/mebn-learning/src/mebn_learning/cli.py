@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, confirm
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
 from .datasets import describe
@@ -19,6 +19,32 @@ from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
 from .relational import RULE_SETS
 from .report import render_report
+from .seeds import SeedPlan, checked_out_commit
+
+
+def _confirmatory(args: argparse.Namespace) -> int:
+    """Run h1, h2, h6a or h6b: seeds from the checked-out commit (clean tree) or, for a development run, a number."""
+    if args.dev_seed0 is not None:
+        plan = SeedPlan(dev_seed0=args.dev_seed0)
+    else:
+        plan = SeedPlan(commit=checked_out_commit())  # raises RuntimeError on a dirty tree
+    theories = args.theories or confirm.THEORIES
+    kw = {"theories": theories, "jobs": args.jobs, "resamples": args.resamples}
+    if args.what == "h1":
+        results = [confirm.h1(plan, **kw)]
+    elif args.what == "h2":
+        results = [confirm.h2(plan, **kw)]
+    else:
+        a, b = confirm.h6(plan, **kw)
+        results = [a if args.what == "h6a" else b]
+    text = "\n".join(confirm.render(r, plan) for r in results)
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "report.md").write_text(text)
+        print(f"wrote {args.out / 'report.md'}")
+    else:
+        print(text)
+    return 0
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -43,10 +69,25 @@ def _build_parser() -> argparse.ArgumentParser:
         help="override any setting of docs/generator.md (VALUE is JSON, e.g. max_parents=3); repeatable",
     )
 
-    m = sub.add_parser("measure", help="measure a hypothesis on generated data (development run, not the confirmation)")
-    m.add_argument("what", choices=["h6c"], help="h6c: the noisy-or candidate (benefit and false selection)")
-    m.add_argument("--seed0", type=int, required=True, help="first seed; no default: every run names its seeds")
-    m.add_argument("--theories", type=int, default=30)
+    m = sub.add_parser(
+        "measure",
+        help="measure a hypothesis of the evaluation plan on generated data (h1, h2, h6a, h6b: confirmatory; h6c: development)",
+    )
+    m.add_argument(
+        "what",
+        choices=["h1", "h2", "h6a", "h6b", "h6c"],
+        help="h1, h2, h6a, h6b: the confirmatory measures (seeds from the checked-out commit, clean tree required); "
+        "h6c: the noisy-or candidate, a development run",
+    )
+    m.add_argument("--seed0", type=int, help="h6c only: first seed; no default: every run names its seeds")
+    m.add_argument(
+        "--dev-seed0",
+        type=int,
+        help="h1, h2, h6a, h6b: a DEVELOPMENT run with seeds from this number instead of the commit (not a confirmation)",
+    )
+    m.add_argument("--theories", type=int, default=None, help="theories per data set (default 200; h6c 30)")
+    m.add_argument("--jobs", type=int, default=1, help="worker processes for h1, h2, h6a, h6b")
+    m.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
     m.add_argument("--root-entities", type=int, default=200)
     m.add_argument("--test-root-entities", type=int, default=150)
     m.add_argument("--out", type=Path, help="folder for report.md and raw.json (default: print the report)")
@@ -113,8 +154,12 @@ def main(argv: list[str] | None = None) -> int:
             gs = generate_to_folder(args.folder, args.seed, cfg)
             extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
             print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
+        elif args.command == "measure" and args.what != "h6c":
+            return _confirmatory(args)
         elif args.command == "measure":
-            res = run_h6c(Settings(args.seed0, args.theories, args.root_entities, args.test_root_entities))
+            if args.seed0 is None:
+                raise SystemExit("measure h6c: --seed0 is required (every run names its seeds)")
+            res = run_h6c(Settings(args.seed0, args.theories or 30, args.root_entities, args.test_root_entities))
             text = render_h6c(res)
             if args.out:
                 args.out.mkdir(parents=True, exist_ok=True)
@@ -154,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             out = args.out or args.theory.with_name("report.md")
             out.write_text(render_report(theory))
             print(f"wrote {out}")
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, RuntimeError) as e:
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0
