@@ -38,6 +38,7 @@ class Settings:
     root_entities: int = 200
     test_root_entities: int = 150
     test_fan_in: int = 12
+    margin: float = noisy_or.REGISTERED_MARGIN  # the registered test; 0, 2 and 10 are reported beside it
 
 
 def _bootstrap_mean(x: np.ndarray, seed: int = 0, n: int = 4000) -> tuple[float, float, float]:
@@ -113,7 +114,7 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
         pr = noisy_or.probabilities(c, no["leak"], no["q"], no["weights"], a.r, no["on_state"])
         ll_no = float(np.log(pr[np.arange(len(y)), y]).mean())
         gain = float(no["bic_gain"])
-    chosen = bool(no is not None and no["chosen"])
+    chosen = bool(no is not None and no["bic_gain"] >= s.margin)
     ll_with = ll_no if chosen and ll_no is not None else ll_a0
     return {
         "seed": seed, "child": child, "chosen": chosen, "bic_gain": gain, "excess_a0": ll_true - ll_a0,
@@ -133,7 +134,14 @@ def false_selection_one(seed: int, s: Settings) -> list[dict]:
             continue  # only families whose planted table has a to-many parent
         cand = noisy_or.best_candidate(g.schema, gr, g.values, name, _candidates(g, name))
         if cand is not None:
-            rows.append({"seed": seed, "family": name, "chosen": bool(cand["chosen"]), "gain": float(cand["bic_gain"])})
+            rows.append(
+                {
+                    "seed": seed,
+                    "family": name,
+                    "chosen": bool(cand["bic_gain"] >= s.margin),
+                    "gain": float(cand["bic_gain"]),
+                }
+            )
     return rows
 
 
@@ -164,12 +172,12 @@ def render(res: dict) -> str:
     k, n = sum(r["chosen"] for r in fr), len(fr)
     wl, wh = _wilson(k, n)
     out = [
-        "# H6 part C: noisy-or candidate scored by BIC",
+        "# H6 part C: noisy-or candidate scored by BIC with a margin",
         "",
         (
             f"**Development measurement, not the confirmation (#1719).** Seeds start at {s['seed0']} and run upward "
             f"({s['theories']} theories per measurement; {res['skipped_seeds']} seeds skipped because the theory had no template "
-            f"for the mechanism). {s['root_entities']} root entities for training at fan-in 3, test worlds with "
+            f"for the mechanism). The registered margin is {s.get('margin', noisy_or.REGISTERED_MARGIN):g} nats of BIC. {s['root_entities']} root entities for training at fan-in 3, test worlds with "
             f"{s['test_root_entities']} root entities at fan-in {s['test_fan_in']}."
         ),
         "",
@@ -201,28 +209,29 @@ def render(res: dict) -> str:
     return "\n".join(out)
 
 
-MARGINS = (0.0, 2.0, 5.0, 10.0, 20.0)
+MARGINS = (0.0, 2.0, noisy_or.REGISTERED_MARGIN, 10.0)
 
 
 def _sweep(res: dict) -> list[str]:
-    """What a required BIC margin would do: the noisy-or must beat every table by this many nats to be chosen.
+    """The same two measurements at other margins: 0, 2 and 10 nats beside the registered one (secondary outputs).
 
-    Shown for information only: the issue's rule is plain BIC (margin 0), and the plan's bars were set for it.
+    A row of the table is the noisy-or beating every table by at least that many nats; the registered margin is marked.
     """
     out = [
-        "## What a BIC margin would change (information, not part of the rule)",
+        "## Other margins (secondary outputs; the registered margin is marked)",
         "",
         "| margin (nats of BIC) | noisy-or chosen on G-out | difference (mean, nats) | false selection on G-shift |",
         "|---|---|---|---|",
     ]
+    s_margin = res["settings"].get("margin", noisy_or.REGISTERED_MARGIN)
     ben = [r for r in res["benefit"] if r["bic_gain"] is not None]
     fr = res["false_selection"]
     for m in MARGINS:
-        diffs = [((r["excess_no"] if r["bic_gain"] > m else r["excess_a0"]) - r["excess_a0"]) for r in ben]
-        ch = sum(r["bic_gain"] > m for r in ben)
-        fs = sum(r["gain"] > m for r in fr)
+        diffs = [((r["excess_no"] if r["bic_gain"] >= m else r["excess_a0"]) - r["excess_a0"]) for r in ben]
+        ch = sum(r["bic_gain"] >= m for r in ben)
+        fs = sum(r["gain"] >= m for r in fr)
         out.append(
-            f"| {m:g} | {ch}/{len(ben)} | {np.mean(diffs) if diffs else float('nan'):+.3f} | "
+            f"| {m:g}{' (registered)' if m == s_margin else ''} | {ch}/{len(ben)} | {np.mean(diffs) if diffs else float('nan'):+.3f} | "
             f"{fs}/{len(fr)} ({fs / len(fr) if fr else float('nan'):.1%}) |"
         )
     return [*out, ""]

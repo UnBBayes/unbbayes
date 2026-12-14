@@ -16,6 +16,7 @@ from .importer import import_database
 from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
+from .noisy_or import REGISTERED_MARGIN
 from .relational import RULE_SETS
 from .report import render_report
 
@@ -72,8 +73,8 @@ def _build_parser() -> argparse.ArgumentParser:
     l.add_argument(
         "--noisy-or-margin",
         type=float,
-        default=0.0,
-        help="nats of BIC the noisy-or must win by to be chosen (default 0 = plain BIC; needs --noisy-or)",
+        default=REGISTERED_MARGIN,
+        help="nats of BIC the noisy-or must win by to be chosen (default 5, the plan's margin; 0 = plain BIC; needs --noisy-or)",
     )
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
