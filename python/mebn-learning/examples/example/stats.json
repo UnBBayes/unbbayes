@@ -1,0 +1,34 @@
+{
+  "f0": {
+    "source": "T1",
+    "target": "T0",
+    "mean_related": 3.0,
+    "min": 0,
+    "max": 7,
+    "share_zero": 0.016666667
+  },
+  "f1": {
+    "source": "T2",
+    "target": "T0",
+    "mean_related": 9.0,
+    "min": 2,
+    "max": 19,
+    "share_zero": 0.0
+  },
+  "f2": {
+    "source": "T3",
+    "target": "T0",
+    "mean_related": 27.0,
+    "min": 17,
+    "max": 39,
+    "share_zero": 0.0
+  },
+  "f3": {
+    "source": "T3",
+    "target": "T0",
+    "mean_related": 27.0,
+    "min": 14,
+    "max": 39,
+    "share_zero": 0.0
+  }
+}

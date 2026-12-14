@@ -191,3 +191,96 @@ def test_cli_rejects_a_bad_set_option(tmp_path, capsys):
     assert main(["generate", str(tmp_path / "x"), "--seed", "1", "--set", "n_types=not-json"]) == 1
     assert main(["generate", str(tmp_path / "x"), "--seed", "1", "--set", "n_types=1"]) == 1
     assert "error" in capsys.readouterr().err
+
+
+def test_stats_are_written_reproducible_and_match_the_data(tmp_path):
+    """stats.json holds the realised related instances per relation, and the same seed gives the same file."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    gs = generate_to_folder(a, 5, small(test_fan_ins=(2,)))
+    generate_to_folder(b, 5, small(test_fan_ins=(2,)))
+    for rel in ("stats.json", "test-fan-in-2/stats.json"):
+        assert (a / rel).read_bytes() == (b / rel).read_bytes()
+    stats = json.loads((a / "stats.json").read_text())
+    assert set(stats) == {f.name for f in gs.train.schema.fks}
+    for f in gs.train.schema.fks:
+        n_src, n_dst = gs.train.skeleton.n[f.src], gs.train.skeleton.n[f.dst]
+        st = stats[f.name]
+        assert st["mean_related"] == pytest.approx(n_src / n_dst, abs=1e-8)  # every source points at exactly one target
+        assert st["min"] <= st["mean_related"] <= st["max"] and 0.0 <= st["share_zero"] <= 1.0
+    # the test set at fan-in 2 has its own, different statistics
+    assert json.loads((a / "test-fan-in-2" / "stats.json").read_text()) != stats
+
+
+def test_new_settings_change_the_data_and_are_validated(tmp_path):
+    base = generate_config(11, small()).train
+    sharp = generate_config(11, small(dirichlet_concentration=0.1)).train
+    assert any(
+        not np.allclose(base.theory.families[n].table, sharp.theory.families[n].table) for n in base.theory.order
+    )
+    none = generate_config(11, small(subclass_probability=0.0)).train
+    allin = generate_config(11, small(subclass_probability=1.0)).train
+    assert all(not m.any() for m in none.skeleton.sub.values()) and all(m.all() for m in allin.skeleton.sub.values())
+    for bad in ({"dirichlet_concentration": 0.0}, {"subclass_probability": 1.5}, {"gaussian_beta": (0.0, 1.0)}):
+        with pytest.raises(ValueError):
+            small(**bad)
+    out = tmp_path / "c"
+    generate_to_folder(out, 11, small(subclass_probability=0.3))
+    assert json.loads((out / "config.json").read_text())["config"]["subclass_probability"] == 0.3
+
+
+def test_hidden_truth_names_its_two_templates(tmp_path):
+    for seed in range(40, 60):
+        try:
+            gs = generate_to_folder(tmp_path / str(seed), seed, small("G-out", mechanism="hidden"))
+        except ValueError:  # no relation to hang the hidden attribute on
+            continue
+        mech = read_mechanism(tmp_path / str(seed))
+        assert mech["drives"] == [mech["parent_template"], mech["child_template"]] == list(gs.train.mechanism.replaced)
+        return
+    pytest.fail("no seed could take the hidden mechanism")
+
+
+def test_gaussian_bins_standardises_with_the_training_world_and_draws_beta_once():
+    ok = 0
+    for seed in range(70, 100):
+        try:
+            gs = generate_config(seed, small("G-out", mechanism="gaussian-bins", test_fan_ins=(1, 4)))
+        except ValueError:
+            continue
+        p = gs.train.mechanism.params
+        assert 0.8 <= p["beta"] <= 1.5 and p["sd"] > 0 and len(p["cutpoints"]) == 2
+        # the same mechanism object (same beta, mean, sd, cut points) serves every test world
+        assert all(t.mechanism is gs.train.mechanism for t in gs.tests.values())
+        ok += 1
+    assert ok >= 20
+
+
+def test_zero_variance_means_the_gaussian_cannot_attach():
+    """Related instances that all sit in state 0 give a mean index with zero variance: no latent to standardise."""
+    from mebn_learning.core import FK, Attr, Family, Schema, Skeleton, Theory
+    from mebn_learning.mechanisms import CannotAttach, Mechanism, sample_world
+
+    schema = Schema(["P", "C"], [FK("f", "C", "P")], [Attr("X", "C", 2), Attr("Y", "P", 3)], {})
+    # X is the placeholder (uniform) family; force every X to state 0 by a one-state-mass table
+    fam = {
+        "X": Family("X", [], None, np.array([[1.0, 0.0]]), None),
+        "Y": Family("Y", [], None, np.full((1, 3), 1 / 3), None),
+    }
+    theory = Theory(schema, ["X", "Y"], fam)
+    skel = Skeleton({"P": 20, "C": 60}, {"f": np.arange(60) % 20}, {})
+    mech = Mechanism(
+        "gaussian-bins",
+        {
+            "child": "Y",
+            "slot": {"path": [{"fk": "f", "fwd": False}], "attr": "X"},
+            "noise": 1.0,
+            "beta": 1.0,
+            "mean": None,
+            "sd": None,
+            "cutpoints": None,
+        },
+        ("Y",),
+    )
+    with pytest.raises(CannotAttach, match="zero variance"):
+        sample_world(np.random.default_rng(0), theory, skel, mech)
+    assert issubclass(CannotAttach, ValueError)

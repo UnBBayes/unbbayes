@@ -36,6 +36,7 @@ class Generated:
     mechanism: Mechanism | None = None
     planted_skeleton: Skeleton | None = None
     planted_values: dict[str, np.ndarray] | None = None
+    stats: dict | None = None  # realised related instances per relation (see :func:`world_stats`)
 
 
 @dataclass
@@ -69,6 +70,29 @@ def _sizes(schema: Schema, root: int, fan_in: int) -> dict[str, int]:
     return {t: root * fan_in**i for i, t in enumerate(schema.types)}
 
 
+def world_stats(schema: Schema, skel: Skeleton) -> dict:
+    """The realised number of related instances per relation in one world, as the learner sees it.
+
+    For each relation (a function from its source type to its target type) the entities of the target type are
+    the groundings of its backward slot: ``mean_related`` is the mean number of source entities that point at one
+    target entity, with the ``min``, the ``max`` and the ``share_zero`` of targets that none points at. The
+    planted fan-in is only the expected value of ``mean_related`` for the tree relations; extra relations and
+    rewiring move it, which is why it is measured.
+    """
+    out = {}
+    for f in schema.fks:
+        per_target = np.bincount(skel.fk[f.name], minlength=skel.n[f.dst])
+        out[f.name] = {
+            "source": f.src,
+            "target": f.dst,
+            "mean_related": round(float(per_target.mean()), 9),
+            "min": int(per_target.min()),
+            "max": int(per_target.max()),
+            "share_zero": round(float((per_target == 0).mean()), 9),
+        }
+    return out
+
+
 def _round_tables(theory: Theory) -> None:
     """Round every probability table to nine decimals (platform-independent sampling)."""
     for fam in theory.families.values():
@@ -77,11 +101,13 @@ def _round_tables(theory: Theory) -> None:
             fam.default = np.round(fam.default, 9)
 
 
-def _world(rng: np.random.Generator, theory: Theory, mech: Mechanism | None, root: int, fan_in: int) -> Generated:
-    skel = random_skeleton(rng, theory.schema, _sizes(theory.schema, root, fan_in))
+def _world(
+    rng: np.random.Generator, theory: Theory, mech: Mechanism | None, root: int, fan_in: int, p_sub: float = 0.5
+) -> Generated:
+    skel = random_skeleton(rng, theory.schema, _sizes(theory.schema, root, fan_in), p_sub)
     values = sample_world(rng, theory, skel, mech)
     schema, obs_skel, obs_values = observe(rng, theory.schema, skel, values, mech)
-    return Generated(schema, theory, obs_skel, obs_values, mech, skel, values)
+    return Generated(schema, theory, obs_skel, obs_values, mech, skel, values, world_stats(schema, obs_skel))
 
 
 def generate_config(seed: int, cfg: GeneratorConfig) -> GeneratedSet:
@@ -97,18 +123,24 @@ def generate_config(seed: int, cfg: GeneratorConfig) -> GeneratedSet:
         max_parents=cfg.max_parents,
         p_gate=cfg.p_gate if gated else 0.0,
         min_tv=cfg.min_tv,
+        concentration=cfg.dirichlet_concentration,
     )
     _round_tables(theory)
     mech = choose_mechanism(rng, cfg, theory)
     theory = placeholder_theory(theory, mech)
-    train = _world(rng, theory, mech, cfg.root_entities, cfg.fan_in)
-    tests = {k: _world(rng, theory, mech, cfg.test_root_entities, k) for k in sorted(set(cfg.test_fan_ins))}
+    train = _world(rng, theory, mech, cfg.root_entities, cfg.fan_in, cfg.subclass_probability)
+    tests = {
+        k: _world(rng, theory, mech, cfg.test_root_entities, k, cfg.subclass_probability)
+        for k in sorted(set(cfg.test_fan_ins))
+    }
     return GeneratedSet(cfg, seed, train, tests)
 
 
 def _write(folder: Path, g: Generated) -> None:
     extra = {} if g.mechanism is None else {"mechanism": g.mechanism.to_dict()}
     write_dataset(folder, g.schema, g.theory.order, g.skeleton, g.values, g.theory, extra)
+    if g.stats is not None:
+        (Path(folder) / "stats.json").write_text(json.dumps(g.stats, indent=2) + "\n")
 
 
 def generate_to_folder(folder: str | Path, seed: int, cfg: GeneratorConfig | None = None) -> GeneratedSet:

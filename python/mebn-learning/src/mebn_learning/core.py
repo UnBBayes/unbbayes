@@ -291,17 +291,19 @@ def random_schema(
     return Schema(types, fks, attrs, subs)
 
 
-def random_skeleton(rng: np.random.Generator, schema: Schema, sizes: dict[str, int]) -> Skeleton:
+def random_skeleton(rng: np.random.Generator, schema: Schema, sizes: dict[str, int], p_sub: float = 0.5) -> Skeleton:
     fk = {f.name: rng.integers(0, sizes[f.dst], size=sizes[f.src]) for f in schema.fks}
-    sub = {s: rng.random(sizes[t]) < 0.5 for t, ss in schema.subs.items() for s in ss}
+    sub = {s: rng.random(sizes[t]) < p_sub for t, ss in schema.subs.items() for s in ss}
     return Skeleton(dict(sizes), fk, sub)
 
 
-def _table(rng: np.random.Generator, q: int, r: int, min_tv: float, tries: int = 200) -> np.ndarray:
-    """Random LPD rows that differ from each other by at least ``min_tv`` total variation."""
+def _table(
+    rng: np.random.Generator, q: int, r: int, min_tv: float, tries: int = 200, concentration: float = 0.6
+) -> np.ndarray:
+    """Random LPD rows (symmetric Dirichlet(``concentration``)) that differ by at least ``min_tv`` total variation."""
     best, best_gap = None, -1.0
     for _ in range(tries):
-        t = rng.dirichlet(np.full(r, 0.6), size=q)
+        t = rng.dirichlet(np.full(r, concentration), size=q)
         t = (t + 0.04) / (1.0 + 0.04 * r)  # keep every probability away from 0
         gap = min((0.5 * np.abs(t[i] - t[j]).sum() for i in range(q) for j in range(i)), default=1.0)
         if gap > best_gap:
@@ -318,6 +320,7 @@ def random_theory(
     max_parents: int = 2,
     p_gate: float = 0.0,
     min_tv: float = 0.15,
+    concentration: float = 0.6,
 ) -> Theory:
     order = [a.name for a in schema.attrs]
     rng.shuffle(order)
@@ -337,8 +340,10 @@ def random_theory(
         default = None
         if feats and schema.subs.get(a.etype) and rng.random() < p_gate:
             gate = Gate(schema.subs[a.etype][0], bool(rng.random() < 0.7))
-            default = _table(rng, 1, a.r, 0.0)[0]
-        families[name] = Family(name, feats, gate, _table(rng, q, a.r, min_tv if q <= 12 else 0.0), default)
+            default = _table(rng, 1, a.r, 0.0, concentration=concentration)[0]
+        families[name] = Family(
+            name, feats, gate, _table(rng, q, a.r, min_tv if q <= 12 else 0.0, concentration=concentration), default
+        )
     return Theory(schema, order, families)
 
 
