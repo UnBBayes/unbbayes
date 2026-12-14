@@ -209,6 +209,7 @@ def test_one_and_flat_choose_the_planted_parent_on_clear_data():
 
 def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
     rows = confirm.gmain_theory((8400001, 30, {"h1", "h2"}))
+    rows = [r for r in rows if "world" not in r]  # the worker also returns its worlds
     assert rows and {"a0", "one", "flat", "gate_true", "gate_pred"} <= set(rows[0])
     for r in rows:
         for k in ("a0", "one", "flat"):
@@ -216,7 +217,7 @@ def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
             assert min(tp, fp, fn) >= 0 and tp + fn == r["n_true"]
     assert any("ll_gate" in r for r in rows) == any(r["gate_true"] is not None for r in rows)
     # the same seed gives the same records
-    assert rows == confirm.gmain_theory((8400001, 30, {"h1", "h2"}))
+    assert rows == [r for r in confirm.gmain_theory((8400001, 30, {"h1", "h2"})) if "world" not in r]
 
 
 def test_h1_reports_each_size_a_verdict_and_the_flat_secondary_and_is_reproducible():
@@ -397,7 +398,7 @@ def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path
 
     res = confirm.h1(DEV, theories=3, sizes=(20,), resamples=300, test_sizes=(20,))
     paths = confirm.write_records([res], DEV, tmp_path, "measure h1 --dev-seed0 8400000")
-    assert {p.name for p in paths} == {"records.jsonl", "tests.json", "run.json"}
+    assert {p.name for p in paths} == {"records.jsonl", "worlds.jsonl", "tests.json", "run.json"}
     run = json.loads((tmp_path / "run.json").read_text())
     assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
     assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
@@ -610,3 +611,59 @@ def test_part_c_a0_uses_the_gate_held_out():
 
     assert "gate_mask" in inspect.getsource(h6c_dev._table_loglik)
     assert "map_family(train.schema, gr, train.values, child, cand, 2, True)" in inspect.getsource(h6c_dev.benefit_one)
+
+
+def test_worlds_are_recorded_for_every_data_set(tmp_path):
+    """R14: the realised related instances per relation, per theory and world, for G-main, G-shift and G-out."""
+    import json
+
+    r1 = confirm.h1(DEV, theories=2, sizes=(20,), resamples=50, test_sizes=(20,))
+    a, _b = confirm.h6(DEV, theories=2, size=30, resamples=50)
+    c = confirm.h6c(DEV, theories=2, size=40, resamples=50)
+    for res, expected in ((r1, {"G-main/20"}), (a, {"G-shift/30"}), (c, {"G-out/noisy-or/40", "G-shift/40"})):
+        out = tmp_path / res.name.replace(" ", "")
+        confirm.write_records([res], DEV, out)
+        lines = [json.loads(x) for x in (out / "worlds.jsonl").read_text().splitlines()]
+        assert {r["dataset"] for r in lines} == expected
+        for r in lines:
+            assert r["world"] == "train" or r["world"].startswith("test")
+            for st in r["stats"].values():
+                assert {"mean_related", "min", "max", "share_zero"} <= set(st)
+        assert "worlds" not in (out / "records.jsonl").read_text().replace("worlds.jsonl", "")
+        assert all("world" not in json.loads(x) for x in (out / "records.jsonl").read_text().splitlines())
+    # every theory has its train world and each of its test worlds (G-shift: fan-ins 1, 3, 6, 12)
+    gs = confirm._world_rows(
+        1,
+        30,
+        confirm.generate_config(
+            DEV.base("G-shift/30"), confirm.preset("G-shift", root_entities=30, test_fan_ins=confirm.FAN_INS)
+        ),
+    )
+    assert [w["world"] for w in gs] == ["train", "test1", "test3", "test6", "test12"]
+
+
+def test_low_support_part_of_the_excess_partitions_ex_a0(monkeypatch):
+    """R14: the part of ex_a0 on rows fitted on fewer than 20 groundings, and the share of groundings there."""
+    monkeypatch.setattr(confirm, "LOW_SUPPORT", 10**9)  # every row counts as low: the part is all of ex_a0
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "ex_a0" in r]
+    assert rows
+    for r in rows:
+        for k, v in r["low_support"].items():
+            assert v["share_low"] == 1.0 and v["excess_low"] == pytest.approx(r["ex_a0"][k])
+    monkeypatch.setattr(confirm, "LOW_SUPPORT", 0)  # no row is low
+    for r in (r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "ex_a0" in r):
+        assert all(v == {"excess_low": 0.0, "share_low": 0.0} for v in r["low_support"].values())
+
+
+def test_experiment_6_checks_are_recorded():
+    """R14: the three training-data checks per G-shift family and for the noisy-or child."""
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "checks" in r]
+    assert rows
+    for r in rows:
+        c = r["checks"]
+        assert np.isfinite(c["cnt4_minus_a0"]) and set(c) == {"cnt4_minus_a0", "degree_bf", "bic_gain_slots"}
+    out = confirm.gout_theory((DEV.base("G-out/noisy-or/40"), 40, 5.0))
+    rec = next((r for r in out if "checks" in r), None)
+    if rec is not None:  # a development seed may not take the mechanism
+        assert np.isfinite(rec["checks"]["cnt4_minus_a0"]) and rec["bic_gain_slots"] is not None
+        assert "world_stats" not in rec

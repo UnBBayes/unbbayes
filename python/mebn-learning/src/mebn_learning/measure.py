@@ -24,7 +24,7 @@ import numpy as np
 
 from . import noisy_or
 from .configs import preset
-from .core import Grounder, candidate_slots, config_index
+from .core import Grounder, Slot, Step, candidate_slots, config_index, log_ml
 from .generate import Generated, generate_config
 from .learn import family_noisy_or, map_family
 
@@ -65,6 +65,33 @@ def _candidates(g: Generated, child: str) -> list:
     return candidate_slots(g.schema, child, 2, allowed=set(order[: order.index(child)]))
 
 
+def training_checks(g: Grounder, a, y, m: dict, count: np.ndarray, slots: list) -> dict:
+    """Experiment 6's training-data checks (1) and (2) for one family (``m`` is A0's ``map_family`` result).
+
+    * ``cnt4_minus_a0``: the log marginal likelihood of a table over the count binned as 0, 1, 2, 3 or more (the count
+      of the planted to-many parent, ``count``) minus that of A0's own table. Positive: the count table explains the
+      training data better than A0.
+    * ``degree_bf``: the log Bayes factor of adding "more related instances than the median" (over each slot of
+      ``slots``, the best) as a parent next to A0's parents; ``None`` when no slot varies. A0's gate is not used here.
+
+    Check (3), the noisy-or's BIC gain over the best table with no parent or one to-many parent, is ``bic_gain_slots``.
+    """
+    cnt4 = np.minimum(np.asarray(count), 3).astype(np.int64)
+    cnt4_minus = float(log_ml(y, a.r, [cnt4], [4]) - m["fs"].logml[m["best"]])
+    cols, cards = zip(*[g.column(a.etype, f, m["values"]) for f in m["feats"]]) if m["feats"] else ((), ())
+    cols, cards = list(cols), list(cards)
+    base = log_ml(y, a.r, cols, cards)
+    best = None
+    for sl in slots:
+        d = g.counts(a.etype, sl, m["values"]).sum(axis=1)
+        hi = (d > np.median(d)).astype(np.int64)
+        if hi.min() == hi.max():
+            continue
+        bf = float(log_ml(y, a.r, cols + [hi], cards + [2]) - base)
+        best = bf if best is None else max(best, bf)
+    return {"cnt4_minus_a0": cnt4_minus, "degree_bf": best}
+
+
 def _table_loglik(g_train: Generated, g_test: Generated, child: str, m: dict) -> float:
     """Mean test log-likelihood of the child under the learned table, with its gate when it has one."""
     a = g_train.schema.attr(child)
@@ -97,10 +124,9 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     gr = Grounder(train.schema, train.skeleton)
     cand = _candidates(train, child)
     m = map_family(train.schema, gr, train.values, child, cand, 2, True)  # A0: the learner, with gate search
+    m["values"] = train.values
     no = family_noisy_or(train.schema, gr, train.values, child, cand, m, s.margin)  # what learn_theory does
     # the planted probabilities in the test world
-    from .core import Slot, Step
-
     slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     gt = Grounder(test.schema, test.skeleton)
     count = gt.counts(a.etype, slot, test.values)[:, p["on_state"]]
@@ -108,6 +134,10 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     y = test.values[child]
     ll_true = float(np.log(true_probs[np.arange(len(y)), y]).mean())
     ll_a0 = _table_loglik(train, test, child, m)
+    tr_slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
+    checks = training_checks(
+        gr, a, train.values[child], m, gr.counts(a.etype, tr_slot, train.values)[:, p["on_state"]], [tr_slot]
+    )
     ll_no, gain, gain_slots = None, None, None
     if no is not None:
         c = gt.counts(a.etype, no["slot"], test.values)[:, no["parent_state"]]
@@ -117,15 +147,23 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     chosen = bool(no is not None and no["chosen"])
     ll_with = ll_no if chosen and ll_no is not None else ll_a0
     return {
-        "seed": seed, "child": child, "chosen": chosen, "bic_gain": gain, "bic_gain_slots": gain_slots, "excess_a0": ll_true - ll_a0,
+        "seed": seed, "child": child, "checks": checks, "world_stats": {"train": train.stats, f"test{s.test_fan_in}": test.stats}, "chosen": chosen, "bic_gain": gain, "bic_gain_slots": gain_slots, "excess_a0": ll_true - ll_a0,
         "excess_no": None if ll_no is None else ll_true - ll_no, "excess_with": ll_true - ll_with,
         "difference": (ll_true - ll_with) - (ll_true - ll_a0), "test_entities": len(y),
     }  # fmt: skip
 
 
-def false_selection_one(seed: int, s: Settings) -> list[dict]:
+def _planted_count(gr: Grounder, g: Generated, name: str, fam) -> np.ndarray:
+    """Per grounding, the count of the planted to-many parent: of its state ``v`` for ``ANY(v)``, else of all instances."""
+    f = next(f for f in fam.features if any(not st.fwd for st in f.slot.path))
+    c = gr.counts(g.schema.attr(name).etype, f.slot, g.values)
+    return c[:, f.agg[1]] if f.agg[0] == "ANY" else c.sum(axis=1)
+
+
+def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
     """One G-shift theory: for each family with a to-many planted parent, would BIC choose the noisy-or?"""
-    gs = generate_config(seed, preset("G-shift", root_entities=s.root_entities, test_fan_ins=()))
+    if gs is None:
+        gs = generate_config(seed, preset("G-shift", root_entities=s.root_entities, test_fan_ins=()))
     g = gs.train
     gr = Grounder(g.schema, g.skeleton)
     rows = []
@@ -136,6 +174,7 @@ def false_selection_one(seed: int, s: Settings) -> list[dict]:
         if not slots:
             continue
         m = map_family(g.schema, gr, g.values, name, slots, 2, True)  # A0, with gate search
+        m["values"] = g.values
         cand = family_noisy_or(g.schema, gr, g.values, name, slots, m, s.margin)  # what learn_theory does
         if cand is not None:
             rows.append(
@@ -145,6 +184,14 @@ def false_selection_one(seed: int, s: Settings) -> list[dict]:
                     "chosen": bool(cand["chosen"]),
                     "gain": float(cand["bic_gain"]),
                     "gain_slots": float(cand["bic_gain_slots"]),
+                    "checks": training_checks(
+                        gr,
+                        g.schema.attr(name),
+                        g.values[name],
+                        m,
+                        _planted_count(gr, g, name, fam),
+                        [f.slot for f in fam.features if any(not st.fwd for st in f.slot.path)],
+                    ),
                 }
             )
     return rows
