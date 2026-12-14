@@ -106,7 +106,8 @@ that names the limit.
 | Trigger | First line of the dialog |
 |---|---|
 | A 4th network | `Guests can keep 3 networks at a time. Sign in for up to 200, or delete one first.` |
-| A 51st node, or a compile over 10⁶ cells | `Guest networks can have up to 50 nodes. Sign in to build up to 500.` |
+| A 51st node | `Guest networks can have up to 50 nodes. Sign in to build up to 500.` |
+| A compile over 10⁶ cells | `This network is too large for a guest to compile (its tables would have over a million cells). Sign in to compile networks up to ten times larger.` |
 | An import over 256 KB | `Guests can import files up to 256 KB. Sign in to import up to 1 MB.` |
 | Share | `Sign in to share this network with links and roles.` |
 | API tokens, MCP, the Assistant | `Sign in to use {feature}.` |
@@ -130,9 +131,8 @@ editor where the protocol allows; otherwise the op is rejected and undone.
  │  ☑ Sprinkler            edited yesterday       │
  │  ☐ Untitled 3           edited 6 days ago      │
  │                                                │
- │  They move to your account. Guest copies stop  │
- │  being kept for 7 days and are kept until you  │
- │  delete them.                                  │
+ │  They move to your account and no longer       │
+ │  expire after 7 days.                          │
  │                                                │
  │            [ Not now ]  [ Keep 2 networks ]    │
  └────────────────────────────────────────────────┘
@@ -223,6 +223,13 @@ A banner on each legacy network, under the top bar:
   {role}. [Join] to find it in Shared with me.` Membership happens only by that click (ADR §5).
 - **Revoke and Remove:** each asks first with a confirm popover.
   `Revoke this link? Everyone using it loses access now.`
+- **Opening a link, not signed in** (the link-grant cookie, ADR §5): the network opens without a
+  sign-in step. A strip says `{Owner} shared this network. You can {view/edit} it without signing in.
+  [Sign in] to keep it in Shared with me.` The strip has no `✕`, because it explains the access.
+  Guest limits don't apply to the shared network: it is the owner's.
+- **Roles don't expire in 1.2.0.** A member keeps their role until the owner removes them, and a link
+  works until it is revoked or its optional expiry passes. Role expiry is open in the ADR and not in
+  this release.
 - **Viewers:** the editor is read-only. The tool rail is disabled, with the tooltip
   `You can view this network. Ask the owner for edit access.`
 
@@ -272,15 +279,70 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 - **The guest banner's** "kept for 7 days" sentence: a `Learn more` link to the notice's section on
   guests.
 
-**No cookie banner.** The cookies are strictly necessary (session, guest, CSRF and link grant), and
-there are no analytics or ad cookies (ADR §7). The notice lists each cookie, and why it's there.
-This is pending decision 1 below.
+## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
+
+It is shown on the first visit, on every page, and comes back only when the choices change (a new
+category is added). It is a bar fixed to the bottom of the page, not a modal: the page works behind
+it.
+
+**Today** (necessary cookies only: the session, guest, CSRF and link-grant cookies, and the host's
+`GAESA` cookie, which Google's front end sets):
+
+```
+ ┌──────────────────────────────────────────────────────────────────────────────┐
+ │ UnBBayes uses only the cookies it needs to work: to keep you signed in, keep │
+ │ guest networks, and protect forms. No ads, no tracking.                      │
+ │                                             [Privacy notice]   [ OK ]        │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**When optional analytics are added** (a future release), the same bar becomes a consent choice:
+
+```
+ ┌──────────────────────────────────────────────────────────────────────────────┐
+ │ UnBBayes uses cookies it needs to work. With your OK, it also uses analytics │
+ │ cookies to see which pages people use. No ads.                               │
+ │                     [Cookie settings]   [ Reject optional ]   [ Accept all ] │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Equal weight.** `Reject optional` and `Accept all` are the same size and style. Closing the bar
+  without a choice means rejected.
+- **Nothing optional loads before consent.** The analytics script isn't requested until the user
+  accepts. Rejecting sets no analytics cookie.
+- **`Cookie settings`:** a dialog with one switch per category. `Necessary` is always on and
+  disabled, with its cookies listed. `Analytics` is off by default.
+- **Changing your mind:** a `Cookies` link in the footer, next to `Privacy`, reopens the settings
+  at any time.
+- **The choice is stored** in a necessary cookie (`ubb_consent`, the category list and a version) for
+  12 months, then the bar asks again.
+- **The notice** (§11) gains a cookie table: name, who sets it (UnBBayes or Google's front end), its
+  purpose, its lifetime, and whether it's necessary.
+
+**Before analytics ship:** the ADR (§7, "No analytics on identities. Site analytics stay cookieless
+and aggregate") must change, and adding Google Analytics needs the legal check the ADR requires
+before identity-linked analytics. GAESA's exact purpose and lifetime are unverified here: the
+implementer confirms them from the host's documentation for the notice.
 
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
-- **4401** (signed out elsewhere, session expired):
+- **4401 for a user whose session ended** (signed out elsewhere, or expired):
   - a blocking strip, `You've been signed out. Sign in again to keep editing.`, with `[Sign in]`;
-  - the canvas becomes read-only, and unsent edits are kept locally and resent after sign-in.
+  - the canvas becomes read-only, and unsent edits are kept locally.
+- **4401 for a guest without access** (the guest cookie was cleared, or it's another guest's
+  network, ADR §2):
+  - the strip reads `This network isn't available to this browser. Sign in, or open your networks.`,
+    with `[Sign in]` and `[Open my networks]`;
+  - the canvas is read-only. There are no unsent edits to keep: the browser never had access.
+- **Unsent edits after signing back in.** The editor reloads the network and replays the kept edits
+  with their client op ids (idempotent, ADR §2):
+  - if the caller can still edit and the network moved on, ops that still apply go through, and ops
+    whose node or state is gone are dropped;
+  - if the role is now viewer, or the network is gone, every kept edit is dropped.
+
+  When any edit is dropped, a toast reads
+  `{n} changes made while you were signed out couldn't be applied.`, with `[Show]`, which lists them
+  as plain lines ("Set Rain's table"). The list is cleared when the user closes it.
 - **4403** (role removed or link revoked):
   - the strip reads `You no longer have access to this network.`, with `[Go to My networks]`;
   - the canvas is read-only.
@@ -302,14 +364,14 @@ This is pending decision 1 below.
 - The countdown toast is announced once, not every second.
 - The text on banners, chips and the warning colour has 4.5:1 contrast or more in both themes.
 
-## Decisions pending (sent to the Chief of Staff)
+## Decisions (Rommel, 2026-12-14, verbatim on #1766)
 
-1. **No cookie banner:** only strictly necessary cookies, listed in the notice. Recommended. Not
-   legal advice; same footing as the ADR's §7 assumptions.
-2. **The guest banner in the editor,** not only on the home page: dismissible per session.
-   Recommended, because guests otherwise learn about the 7-day limit only when they lose work.
-3. **No display-name step at first sign-in:** prefill it from the provider, editable on `/account`.
-   Recommended, because it's one less step before the first network.
+1. **There is a cookie banner,** with room for consent to optional analytics (§11a): "do not add the
+   no cookie then. We might even go to Google Analytics later if we can."
+2. **The guest banner shows in the editor too,** not only on the home page, dismissible per session
+   (§3): "ok to go with proposals".
+3. **No display-name step at first sign-in:** the name is prefilled from the provider, editable on
+   `/account` (§9): "ok to go with proposals".
 
 ## Done when
 
@@ -321,3 +383,7 @@ This is pending decision 1 below.
 - `auth.mode=off` renders no sign-in UI. A test checks the top bar.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.
+- The cookie bar shows on a first visit, `OK` hides it, and it stays hidden on reload. The footer's
+  `Cookies` link reopens it. A test checks that no request goes to an analytics host.
+- Frontend evidence before going live (Rommel, 2026-12-14): the flows above run in a real browser,
+  with a screenshot of each step, not only backend tests.
