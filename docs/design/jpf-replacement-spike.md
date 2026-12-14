@@ -11,7 +11,7 @@ UnBBayes loads plug-ins through JPF 1.5 (`org.unbbayes.thirdparty:jpf:1.5.0-unbb
 | JPF feature | How UnBBayes uses it |
 |---|---|
 | Descriptors (`plugin.xml`) | 169 files; 134 declare `<requires>`, 192 `<import>` edges, 81 with `plugin-version`; a `<runtime>` section lists each jar (`<library type="code">`) and resource folders |
-| Extension points | 14 declared (core: `InferenceAlgorithm`, `Module`, `PNIO`, `PluginNode`, `ProbabilityFunctionPanel`, `ResourceBundle`; MEBN: `KnowledgeBase`, `MEBNEditorPanel`, `MEBNIO`, `MEBNPluginNode`, `MEBNMToolPanel`..., `SSBN`, two user-defined LPD function points); every extension carries `parameter id="class"` plus a few strings (name, description, icon, category, builder) |
+| Extension points | 14 declared (core: `InferenceAlgorithm`, `Module`, `PNIO`, `PluginNode`, `ProbabilityFunctionPanel`, `ResourceBundle`; MEBN: `KnowledgeBase`, `MEBNEditorPanel`, `MEBNIO`, `MEBNPluginNode`, `MEBNToolPanel`, `SSBN`, two user-defined LPD function points); every extension carries `parameter id="class"` plus a few strings (name, description, icon, category, builder) |
 | Class loading | one class loader per plug-in, exporting its libraries (`<export prefix="*"/>`); `PluginManager.getPluginClassLoader` is used to instantiate the `class` parameter |
 | Plug-in folder | `UnBBayesPluginContextHolder` scans `plugins/` (name configurable) and `publishPlugins(StandardPluginLocation...)` at start-up; a plug-in is a folder (or zip) with `plugin.xml` + jars |
 
@@ -27,7 +27,8 @@ JPF API surface in the code (imports): `registry.PluginDescriptor` 14, `registry
 read an extension's `class` and string parameters and instantiate it. So the replacement surface is small: a lookup
 "give me the providers of point X with their parameters" and "a class loader for plug-in P".
 
-Also notable: `registry.run(...)` shows 49 times in the plug-in managers, not JPF's: it is a local helper pattern; and
+JPF registry calls in the managers: `isPluginDescriptorAvailable` 24, `getPluginDescriptor` 15, `getExtensionPoint` 11,
+`getPluginClassLoader` 1, `activatePlugin` 1 (the `registry.run(...)` hits are the unrelated assistant `ActionRegistry`).
 `unbbayes.prs.mebn` is both a plug-in and the host of the MEBN extension points (plug-ins extending plug-ins).
 
 ## The two plug-ins of the spike
