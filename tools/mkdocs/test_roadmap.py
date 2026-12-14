@@ -23,7 +23,6 @@ SCRIPT = DOCS / roadmap.SCRIPT
 SAMPLE = {
     "updated": "2026-12-13",
     "generated_from": "portfolio.yaml",
-    "source_commit": "abc1234",
     "projects": [{"id": "web", "name": "Web editor"}],
     "releases": [
         {"id": "web-1.0.0", "project": "web", "name": "Web 1.0.0", "column": "Now", "tracking": 974,

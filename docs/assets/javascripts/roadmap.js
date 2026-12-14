@@ -41,8 +41,19 @@
     return "";
   }
 
+  function summary(data) {
+    var now = data.releases.filter(function (r) { return r.column === "Now"; });
+    var count = function (p) { return now.filter(function (r) { return r.project === p.id; }).length; };
+    var projects = data.projects.filter(function (p) { return count(p) > 0; });
+    var text = "Being built now: " + now.length + " releases in " + projects.length + " projects.";
+    var several = projects.filter(function (p) { return count(p) > 1; })
+      .map(function (p) { return p.name + " (" + count(p) + ")"; });
+    if (several.length) text += " Building more than one release at once: " + several.join(", ") + ".";
+    return '<p id="roadmap-summary">' + e(text) + "</p>";
+  }
+
   function render(data, src) {
-    var out = ['<div id="roadmap-tables" data-src="' + e(src) + '">'];
+    var out = ['<div id="roadmap-tables" data-src="' + e(src) + '">', summary(data)];
     data.projects.forEach(function (p) {
       var rows = data.releases.filter(function (r) { return r.project === p.id && r.column !== "Shipped"; });
       if (!rows.length) return;

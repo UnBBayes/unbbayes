@@ -35,7 +35,7 @@ UPDATED_MARK = "<!-- roadmap:updated -->"
 TABLES_MARK = "<!-- roadmap:tables -->"
 
 # The only fields roadmap.json may hold. Anything else fails the build: the repo is public.
-TOP_FIELDS = {"updated", "generated_from", "source_commit", "projects", "releases"}
+TOP_FIELDS = {"updated", "generated_from", "projects", "releases"}
 PROJECT_FIELDS = {"id", "name"}
 RELEASE_FIELDS = {"id", "project", "name", "column", "tracking", "milestone", "latest_by", "shipped"}
 COLUMNS = ("Now", "Next", "Later", "Shipped")
@@ -120,9 +120,21 @@ def render_updated(data):
     return '<p id="roadmap-updated">Updated %s</p>' % _e(data["updated"])
 
 
+def render_summary(data):
+    """One sentence made from the data: how many releases are being built, and which projects build more than one."""
+    now = [r for r in data["releases"] if r["column"] == "Now"]
+    projects = [p for p in data["projects"] if any(r["project"] == p["id"] for r in now)]
+    text = "Being built now: %d releases in %d projects." % (len(now), len(projects))
+    several = ["%s (%d)" % (p["name"], sum(1 for r in now if r["project"] == p["id"])) for p in projects
+               if sum(1 for r in now if r["project"] == p["id"]) > 1]
+    if several:
+        text += " Building more than one release at once: %s." % ", ".join(several)
+    return '<p id="roadmap-summary">%s</p>' % _e(text)
+
+
 def render_tables(data, src=""):
     """HTML for every project's table and the shipped list. roadmap.js builds the same string."""
-    out = ['<div id="roadmap-tables" data-src="%s">' % _e(src)]
+    out = ['<div id="roadmap-tables" data-src="%s">' % _e(src), render_summary(data)]
     order = {c: i for i, c in enumerate(COLUMNS)}
     for p in data["projects"]:
         rows = [r for r in data["releases"] if r["project"] == p["id"] and r["column"] != "Shipped"]
