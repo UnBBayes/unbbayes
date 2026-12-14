@@ -8,12 +8,13 @@ sections 3.1, 4 and 5) on generated data, ported from the pilot scripts (`pilot/
 ## Running
 
 ```bash
-uv run mebn-learning measure h1 --jobs 8 --out /tmp/h1          # confirmatory: needs a clean checkout of the run-freeze commit
+uv run mebn-learning measure h1 --freeze <sha> --jobs 8 --out /tmp/h1   # confirmatory: a clean checkout of the run-freeze commit
 uv run mebn-learning measure h6a --dev-seed0 8400000 --theories 5 --resamples 500   # a development run
 ```
 
-* **Seeds.** A confirmatory run reads the SHA of the checked-out commit and derives every seed from it (plan, section 1,
-  rule 2): the base seed of data set *S* is the first eight hex digits of SHA-256(`<c>:<S>`), item *i* uses base + *i*.
+* **Seeds.** A confirmatory run needs `--freeze <sha>`, the run-freeze commit, which must equal the checked-out commit
+  (a run on any other commit is refused, so a later commit cannot give valid-looking reports with other seeds). Every seed
+  derives from it (plan, section 1, rule 2): the base seed of data set *S* is the first eight hex digits of SHA-256(`<c>:<S>`), item *i* uses base + *i*.
   The data sets are `G-main/<root entities>` and `G-shift/200`; the resampling streams are `bootstrap/H1`,
   `bootstrap/H2` and `bootstrap/H6`. The command **refuses to start when the working tree has changes** (also untracked
   files), because the code that runs must be the code of that commit. The report prints the commit and every base seed.

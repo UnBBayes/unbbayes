@@ -76,8 +76,40 @@ def test_the_confirmatory_command_refuses_a_dirty_tree_and_generates_nothing(mon
     for name in ("h1", "h2", "h6"):
         monkeypatch.setattr(confirm, name, must_not_run)
     for what in ("h1", "h2", "h6a", "h6b"):
-        assert cli.main(["measure", what]) == 1
+        assert cli.main(["measure", what, "--freeze", FAKE_COMMIT]) == 1
         assert "working tree has changes" in capsys.readouterr().err
+
+
+def test_freeze_is_required_and_must_equal_the_checked_out_commit(monkeypatch, capsys):
+    """A run on any commit other than the run-freeze commit is refused before any data are generated."""
+    head = "f" * 40
+
+    def must_not_run(*a, **k):
+        raise AssertionError("data were generated for a commit that is not the run-freeze commit")
+
+    monkeypatch.setattr(cli, "checked_out_commit", lambda: head)
+    for name in ("h1", "h2", "h6"):
+        monkeypatch.setattr(confirm, name, must_not_run)
+    assert cli.main(["measure", "h1"]) == 1  # no --freeze
+    assert "--freeze" in capsys.readouterr().err
+    assert cli.main(["measure", "h1", "--freeze", FAKE_COMMIT]) == 1  # a different commit
+    err = capsys.readouterr().err
+    assert FAKE_COMMIT in err and head in err and "not the checked-out commit" in err
+
+
+def test_freeze_equal_to_head_runs_and_the_report_header_names_it(monkeypatch, tmp_path):
+    """With --freeze equal to HEAD the seeds come from that commit and the report prints it."""
+    monkeypatch.setattr(cli, "checked_out_commit", lambda: FAKE_COMMIT)
+    seen = {}
+
+    def fake_h6(plan, **kw):
+        seen["plan"] = plan
+        raise RuntimeError("stop after the plan is made")  # no confirmation data are generated in a test
+
+    monkeypatch.setattr(confirm, "h6", fake_h6)
+    assert cli.main(["measure", "h6a", "--freeze", FAKE_COMMIT]) == 1
+    assert seen["plan"].commit == FAKE_COMMIT and seen["plan"].base("G-shift/200") == 200889611
+    assert f"`{FAKE_COMMIT}` (given with `--freeze`" in "\n".join(seen["plan"].describe(["G-shift/200"]))
 
 
 # --- bootstrap and verdicts ----------------------------------------------------------------------

@@ -27,7 +27,16 @@ def _confirmatory(args: argparse.Namespace) -> int:
     if args.dev_seed0 is not None:
         plan = SeedPlan(dev_seed0=args.dev_seed0)
     else:
-        plan = SeedPlan(commit=checked_out_commit())  # raises RuntimeError on a dirty tree
+        if args.freeze is None:
+            raise ValueError(
+                "a confirmatory run needs --freeze <sha of the run-freeze commit> (or --dev-seed0 for a development run)"
+            )
+        head = checked_out_commit()  # raises RuntimeError on a dirty tree
+        if args.freeze != head:
+            raise RuntimeError(
+                f"--freeze {args.freeze} is not the checked-out commit {head}: check out the run-freeze commit"
+            )
+        plan = SeedPlan(commit=head)
     theories = args.theories or confirm.THEORIES
     kw = {"theories": theories, "jobs": args.jobs, "resamples": args.resamples}
     if args.what == "h1":
@@ -84,6 +93,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dev-seed0",
         type=int,
         help="h1, h2, h6a, h6b: a DEVELOPMENT run with seeds from this number instead of the commit (not a confirmation)",
+    )
+    m.add_argument(
+        "--freeze",
+        metavar="SHA",
+        help="h1, h2, h6a, h6b: the run-freeze commit (40 hex digits); required unless --dev-seed0, and it must equal "
+        "the checked-out commit, so that a run on any other commit is refused",
     )
     m.add_argument("--theories", type=int, default=None, help="theories per data set (default 200; h6c 30)")
     m.add_argument("--jobs", type=int, default=1, help="worker processes for h1, h2, h6a, h6b")
