@@ -153,6 +153,7 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.49.0.md
               - pt/novidades/4.48.85.md
               - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
@@ -280,6 +281,7 @@ nav:
       - Cite UnBBayes: project/cite.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.49.0.md
           - project/whats-new/4.48.85.md
           - project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md

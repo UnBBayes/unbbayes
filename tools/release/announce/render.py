@@ -54,8 +54,8 @@ import set_versions  # noqa: E402  (tools/release/set_versions.py: read_versions
 #: The release the counts start from: the last one on SourceForge.
 PREVIOUS = "4.22.18"
 
-#: The last release published on GitHub (2026-12-06): the notes of the next one say what changed since it.
-PUBLISHED = "4.38.64"
+#: The last release published on GitHub (2026-12-12): the notes of the next one say what changed since it.
+PUBLISHED = "4.48.85"
 
 #: The versions of the last published release (#781). Used by default; ``--versions`` overrides it, and
 #: ``tools/release/versions.txt`` is the fallback when this file does not exist (as in the tests).
@@ -176,7 +176,13 @@ def release_values(releases, core, language):
 def render(template, versions, plugins, extra=None):
     """Return ``template`` with every placeholder replaced; raise on an unknown one."""
     core = versions[set_versions.CORE]
-    values = {"core": core, "previous": PREVIOUS, "published": PUBLISHED, **counts(core), **(extra or {})}
+    values = {"core": core, "previous": PREVIOUS, "published": PUBLISHED, **(extra or {})}
+    try:
+        values.update(counts(core))
+    except ValueError:
+        # From 4.49.0 the core is plain semver (versioning.md section 4), not major.features.bugs: it has no
+        # counts, and a template that asks for one fails as an unknown placeholder instead of printing a wrong number.
+        pass
     try:  # only a core newer than PUBLISHED has counts since it
         values.update({"since_" + key: value for key, value in counts(core, PUBLISHED).items()})
     except ValueError:

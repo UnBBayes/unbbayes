@@ -1,93 +1,72 @@
 # What's new in {{core}}
 
 UnBBayes {{core}} (December 2026) follows [{{published}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{published}}),
-published on 6 December 2026 as the first release from GitHub since 4.22.18 (March 2020). Download {{core}} from the
+published on 12 December 2026. Download {{core}} from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
-and follow [Install and run](../../get-started/install.md). The announcement is on the home site:
-[UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/); the one for {{published}}, with before and after pictures, is
-[UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/). This page lists what is new since {{published}}; earlier releases have their own pages, listed in
-[What's new](index.md), and {{published}}'s is [here]({{published}}.md).
-
-![asia.net in the {{core}} editor](../../assets/whats-new/{{core}}/after/light/02-edit.png#only-light)
-![asia.net in the {{core}} editor](../../assets/whats-new/{{core}}/after/dark/02-edit.png#only-dark)
+and follow [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
+[What's new](index.md); {{published}}'s is [here]({{published}}.md).
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
-## What changed
+{{core}} is the first release numbered by the new rule: plain semantic versions (`major.minor.patch`), described in
+[Versioning](../../design/versioning.md). The core's old `major.features.bugs` counts stop at {{published}}; the
+fixes of this release are still listed in [`RELEASE.txt`](../../../RELEASE.txt). The Desktop download carries four
+releases that each have their own notes: the core, **Learning {{plugin:unbbayes.learning}}**, the **plug-ins' P1 set** and **Assistant
+{{core}}-alpha2**.
 
-{{published}} was published on 6 December 2026. {{core}} adds {{since_bugs}} bug fixes (numbers {{since_bug_first}} to {{since_bug_last}} in
-[`RELEASE.txt`](../../../RELEASE.txt)), two small user-visible features and a new version of three plug-ins.
+## Core
 
-### Security
+### Fixes
 
-- **XMLBIF files can no longer read your files.** The XMLBIF (`.xml`) readers resolved *external XML entities*
-  (XXE): a crafted file could make UnBBayes read a local file or contact a URL (#752). They now refuse any
-  `DOCTYPE` declaration. UnBBayes {{published}} and older are affected, in the desktop application, the MCP server
-  and the web import. The [security note](../security-xmlbif-xxe.md) says what to do; until you upgrade, open
-  XMLBIF files only from people you trust.
-
-### Files
-
-- **Saving is atomic** (#1035): a `.net`, `.dne` or `.xml` file is written to a temporary file next to the
-  target and then renamed over it, so a failure in the middle leaves the old file intact instead of a
-  half-written one.
-- Round trips that lost data are fixed: a `.net` node name with a space, comma, quote, backslash or open
-  parenthesis (#775, #879) and a `#` in an explanation text; a tab or line feed in an XMLBIF node or state name
-  (#777). A truncated `.net` file now reports that it does not conform instead of throwing a
-  `NullPointerException` (#776), and networks whose stored tables carry tiny float noise, such as
-  `Pathfinder.net`, compile instead of being refused as "not a distribution" (#714).
-
-### Inference
-
-- Junction tree: absorbing a message was wrong when the tables listed their variables in different orders
-  (#815); propagations in one session shared temporary tables and could corrupt each other (#816); after one
-  huge table every later propagation was up to 228 times slower (#838); marginals lost precision on very large
-  cliques (#847); inference no longer depends on object identity hash codes (#760).
-- Evidence: the joint probability of "not state" on a node with three or more states was wrong (#920);
-  entering a new soft-evidence likelihood without a reset applied the old and the new one (#921); conditional
-  soft evidence on nodes with no common clique gives a clear error instead of a `NullPointerException` (#922).
-  Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not
-  normalised (#193). `getAllDSeparatedNodes` missed nodes when given every node of the network (#192).
-
-### The editor
-
-- The window, Dock, About dialog and launcher icons show the **new UnBBayes brand mark**, the same as the
-  website's (#1271).
-- Resizing or moving a node while its arcs were being added or removed could throw a
-  `ConcurrentModificationException` (#1289).
-- The learning dialog's English title is "Edit the Learned Network" (#245), and menus that plug-ins add never
-  come after **Help**, which is always the last menu (#242).
-
-### Plug-ins
-
-- **Learning** ({{plugin:unbbayes.learning}}): new structure-learning algorithms (BDeu, BIC, AIC and K2 scores; tabu search and hill
-  climbing with restarts; PC-stable; greedy equivalence search; max-min hill climbing; bootstrap arc strength),
-  required and forbidden arcs, and a parameter fitter with priors and EM. Tools > Learning fills in missing
-  values with one EM over the whole network.
-- **LPE junction tree** ({{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}}) and **Noisy-MAX** ({{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}}): algorithm names, option panels, tab names and
-  status texts follow the interface language (#534, #554).
+- **After you deleted a node while permanent evidence was set, the next propagation gave wrong probabilities** (#1224):
+  it started from the tables of before the evidence. The clique and separator tables are now refreshed in that case too.
+- **Help > About shows a real Build ID** (#1402): the UTC build time and the git commit, stamped when the build runs,
+  instead of `20211106-01` for every build.
+- **`Pathfinder.net` is in the download** (#1404): the incremental junction tree tutorials open
+  `examples/bn/net/Pathfinder.net`; a test now fails when a tutorial opens a network the download lacks.
 
 ### For developers
 
-- A plug-in can name a **resource bundle** for the names and descriptions of the probability-function panels it
-  adds (the optional parameter `resourceBundle` of the `ProbabilityFunctionPanel` extension point), so their tab
-  names follow the user's language (#554).
-- In the [action layer](../../developer/action-layer.md), `remove_node` no longer fails after `set_states` on a
-  compiled network (#789).
+- **New Maven coordinates** (#1474): the groupId is `org.unbbayes` in every POM (it was `br.unb.cic`, and `edu.gmu.*`
+  in some plug-ins), with the description, URL, licence, developers and SCM that Maven Central requires. The core is
+  on Maven Central as `org.unbbayes:unbbayes:{{core}}`. If you depend on the core, change the groupId; 4.48.85 and
+  older stay under `br.unb.cic`.
+- **The Java Plug-in Framework is `org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`** (#1475): the same jar, renamed, with its
+  sources and the LGPL text, published on Maven Central, so the core depends only on published versions.
+- The Noisy-MAX plug-in requires core 4.48.85 or later (#1250).
 
-## Version numbers
+### Deprecated
 
-Every component of UnBBayes is numbered `major.features.bugs`, counting features and bug fixes since its first
-release. From 4.22.18 to {{core}} the core gained **{{features}} features** (numbers {{feature_first}} to {{feature_last}}) and **{{bugs}} bug fixes**
-({{bug_first}} to {{bug_last}}). The full list, with the GitHub issue of each item, is in [`RELEASE.txt`](../../../RELEASE.txt). Each
-plug-in has its own number and `RELEASE.txt` in its module. "Names and versions" in
-[CONTRIBUTING.md](../../../CONTRIBUTING.md) explains the scheme.
+- **The early Spring Boot REST server is deprecated.** `modules/unbbayes.server.springframework.boot` (3 of its 19
+  endpoints worked) is deprecated in {{core}}. It still ships in this release and is **removed in 4.50.0**. Use the web
+  server's **REST API v1** (`/api/networks`, including `/query` and `/export`). The old code stays in the git history.
+
+## Carried releases
+
+Each shipped on its own on 14 December 2026 (UTC), pinned to the core {{core}} on Maven Central, and its notes say what changed:
+
+- **Assistant {{core}}-alpha2**: more tools for the model, "open a new network" opens a new window, a model-thinking
+  setting, answers always after the turn's cards, exact undo and redo, and the probability of evidence in influence
+  diagrams. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v{{core}}-alpha2).
+- **Learning {{plugin:unbbayes.learning}}**: compressed data files, `.net` files open without the module question, algorithm B
+  learns the same network on macOS and Linux, values like `2-4` are read as one value, and PC-stable never returns a
+  directed cycle. 1.14.11 was published first with unrelated work inside and is superseded: use {{plugin:unbbayes.learning}}. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
+- **Plug-ins P1**: PRM (RU) {{plugin:unbbayes.prs.prm2}} (**security**: SQL parameters; MySQL 5.7 is no longer supported, use 8.0 or
+  later), PR-OWL 2 (Protégé) {{plugin:unbbayes.gui.mebn.ontology.protege}} (stale examples removed) and SBN {{plugin:unbbayes.prs.sbn.plugin}}
+  (reproducible Monte Carlo with `setSeed`). [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v{{core}}-p1).
 
 ## Requirements
 
 - **Java 21.** UnBBayes is built and tested with Java 21.
 - The download is `unbbayes-{{core}}.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs
   on the same release page.
+
+## Known limits
+
+- The `unbbayes.io.xmlbif.version7` plug-in module has the same XXE pattern as the readers fixed in 4.48.85 and is not
+  in this release's ZIPs ([security note](../security-xmlbif-xxe.md)).
+- PRM (RU) no longer supports MySQL 5.7.
+- Each carried release lists its own known limits in its notes.
 
 ## Reporting problems
 

@@ -54,11 +54,19 @@ class RenderTest(unittest.TestCase):
         self.assertEqual("UnBBayes 4.37.57 (since 4.22.18): 15 features (23–37), 39 bugs; MEBN 1.20.18.",
                          render.render(text, self.versions, self.plugins))
 
-    def test_counts_since_the_published_release(self):
-        versions = {"unbbayes": "4.48.85", "unbbayes.modules": "4.48.85"}
-        self.assertEqual("4.38.64: 21 fixes, 65 to 85",
-                         render.render("{{published}}: {{since_bugs}} fixes, {{since_bug_first}} to {{since_bug_last}}",
-                                       versions, []))
+    def test_counts_since_an_earlier_release(self):
+        # the count scheme (major.features.bugs) ended with 4.48.85; the counts of that last step are still right
+        since = render.counts("4.48.85", "4.38.64")
+        self.assertEqual(("21", "65", "85"), (since["bugs"], since["bug_first"], since["bug_last"]))
+
+    def test_semver_core_has_no_counts(self):
+        """From 4.49.0 the core is plain semver (#1032): {{core}} renders, a count placeholder is an error, not a wrong number."""
+        versions = {"unbbayes": "4.49.0", "unbbayes.modules": "4.49.0"}
+        self.assertEqual("4.49.0 after 4.48.85", render.render("{{core}} after {{published}}", versions, []))
+        with self.assertRaises(KeyError):
+            render.render("{{features}} features", versions, [])
+        with self.assertRaises(KeyError):
+            render.render("{{since_bugs}} fixes", versions, [])
 
     def test_plugin_table(self):
         self.assertEqual(
@@ -272,6 +280,26 @@ class MainTest(unittest.TestCase):
         self.assertEqual(["  1. https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57",
                           "  2. https://unbbayes.org/unbbayes/user-guide/#known-limits",
                           "2 links"], printed.splitlines())
+
+
+class ReleasesSummaryTest(unittest.TestCase):
+    """The one-line summary of the current release in releases.tsv names the plug-in versions that were
+    released with it: a plug-in re-released later (Learning 1.14.11 became 1.14.12, #1834) must not leave
+    the old number in the index pages (the Uber TL's review of #1793)."""
+
+    HERE = Path(__file__).parent
+
+    def test_summaries_name_the_released_plugin_versions(self):
+        import re
+        import set_versions
+        versions = set_versions.resolve(set_versions.read_versions(self.HERE / render.RELEASED_VERSIONS))
+        core = versions[set_versions.CORE]
+        row = [r for r in render.read_releases(self.HERE / render.RELEASES) if r[0] == core][0]
+        names = {"Learning": "unbbayes.learning"}
+        for summary in (row[3], row[4]):
+            for label, artifact in names.items():
+                for number in re.findall(label + r" (\d+\.\d+\.\d+)", summary):
+                    self.assertEqual(versions[artifact], number, f"{label} in: {summary}")
 
 
 class LinksTest(unittest.TestCase):
