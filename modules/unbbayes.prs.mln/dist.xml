@@ -24,9 +24,16 @@
       <outputDirectory></outputDirectory>
       <includes>
         <include>README.txt</include>
-        <include>RELEASE.txt</include>
         <include>configuration.properties</include>
         <include>parameters.txt</include>
+      </includes>
+    </fileSet>
+    <!-- the module's release notes next to its jar, not the stale 1.0.0 copy in plugins/ (#1619) -->
+    <fileSet>
+      <directory>./</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>RELEASE.txt</include>
       </includes>
     </fileSet>
     <fileSet>

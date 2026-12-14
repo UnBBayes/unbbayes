@@ -20,7 +20,7 @@ TYPES = "types: [opened, reopened, synchronize, ready_for_review, converted_to_d
 
 # workflow -> (jobs a draft skips, jobs a draft still runs)
 GATED = {
-    "web.yml": ({"server", "e2e", "image"}, {"client"}),
+    "web.yml": ({"server", "e2e", "image"}, {"client", "openapi"}),
     "python.yml": ({"test", "sdist"}, {"lint"}),
 }
 # one light job each, the same on a draft
@@ -78,7 +78,7 @@ class DraftGatingTest(unittest.TestCase):
         self.assertIn("github.event.pull_request.draft == false", step)
         # the job and its three checks are not draft-gated: only the step that starts the site build is
         self.assertEqual(1, checks.count("pull_request.draft"))
-        self.assertIn("python3 tools/ci/test_draft_gating.py", checks)
+        self.assertIn("unittest discover -s tools/ci -p 'test_*.py'", checks)
 
     def test_pushes_and_tags_never_see_the_draft_condition(self):
         # every draft condition is behind event_name != 'pull_request' or inside a pull_request-only step

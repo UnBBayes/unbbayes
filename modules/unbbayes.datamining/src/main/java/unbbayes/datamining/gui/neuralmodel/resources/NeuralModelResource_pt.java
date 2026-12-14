@@ -8,6 +8,9 @@ public class NeuralModelResource_pt extends ListResourceBundle{
     return contents;
   }
   static final Object[][] contents = {
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","Modelo Neural Combinatório"},
+
     // NeuralModelMain e NeuralModelController
     {"openFileToolTip","Abrir arquivo"},
     {"saveModelToolTip","Salvar modelo"},

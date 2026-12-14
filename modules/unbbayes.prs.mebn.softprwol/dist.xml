@@ -31,6 +31,14 @@
         <include>plugin.xml</include>
       </includes>
     </fileSet>
+    <!-- the module's release notes next to its jar (#1619) -->
+    <fileSet>
+      <directory>./</directory>
+      <outputDirectory>${artifactId}-${version}/</outputDirectory>
+      <includes>
+        <include>RELEASE.txt</include>
+      </includes>
+    </fileSet>
     <fileSet>
       <directory>target/</directory>
       <outputDirectory>${artifactId}-${version}/</outputDirectory>

@@ -47,6 +47,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		
 		//main toll bar tips 		
 		{"newToolTip","Nova rede"},
+		{"newOobnToolTip","Nova OOBN"},
 		{"openToolTip","Abrir rede"},
 		{"saveToolTip","Salvar rede"},
 		{"learningToolTip","Modo de aprendizagem"},
@@ -355,6 +356,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"newItemMn","N"},
         {"openItemMn","A"},
         {"saveItemMn","S"},
+        {"saveAsItemMn","C"},
         {"exitItemMn","R"},
         {"metalItemMn","M"},
         {"motifItemMn","O"},

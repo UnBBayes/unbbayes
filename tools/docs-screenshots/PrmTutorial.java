@@ -158,9 +158,13 @@ public final class PrmTutorial {
 
 	/** Clicks the button "Compile PRM using selected cell." of the Skeleton tab. */
 	private static void compile(JTabbedPane tabs) {
+		// the tool tip is in the interface language (#560): PrmResources, PrmResources_pt
 		AbstractButton button = buttonWithTip((Container) tabs.getComponentAt(1), "Compile PRM using selected cell.");
 		if (button == null) {
-			throw new IllegalStateException("no button Compile PRM using selected cell.");
+			button = buttonWithTip((Container) tabs.getComponentAt(1), "Compilar o PRM a partir da célula selecionada.");
+		}
+		if (button == null) {
+			throw new IllegalStateException("no compile button");
 		}
 		Dialogs.clickLater(button);
 	}

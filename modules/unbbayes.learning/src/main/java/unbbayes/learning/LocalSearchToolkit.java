@@ -118,10 +118,14 @@ public class LocalSearchToolkit {
 		search.setStart(start).setConstraints(constraints).setCandidateParents(candidates);
 		result = search.search();
 		int[][] learned = result.getParents();
+		// plain hill climbing gives the parents in the order the old HillClimbing class did, the order they
+		// were added: it is the variable order of each probability table (#889). The other searches keep the
+		// variable order they always had.
+		boolean asTheOldClass = !tabu && options.isEmpty() && candidates == null;
 		for (int i = 0; i < variables.size(); i++) {
 			ArrayList<Node> parents = variables.get(i).getParents();
 			parents.clear();
-			for (int parent : learned[i]) {
+			for (int parent : asTheOldClass ? result.getDag().getParentsInOrderAdded(i) : learned[i]) {
 				parents.add(variables.get(parent));
 			}
 		}

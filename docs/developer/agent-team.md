@@ -159,9 +159,7 @@ A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 
    and `status:in-review`, so the implement job keeps skipping it.
 
 Never claim an issue that already has `status:claimed`. Never claim a `good first issue` either: it is kept for
-new contributors (see [Good first issues](#good-first-issues)). The Spring Boot REST server module
-(`modules/unbbayes.server.springframework.boot`) stays off-limits, so its issues are not
-claimed either.
+new contributors (see [Good first issues](#good-first-issues)).
 
 ## Known failures
 

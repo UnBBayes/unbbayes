@@ -1,3 +1,11 @@
+UNBBAYES PLUGIN - MEBN VERSION 1.20.20
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+No functional change; released so PR-OWL 2 1.2.13 has only released dependencies (#1504).
+Built on the released core 4.49.0. Not counted: the groupId org.unbbayes (#1474) and the JPF artifact (#1475).
+
 UNBBAYES PLUGIN - MEBN VERSION 1.20.19
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

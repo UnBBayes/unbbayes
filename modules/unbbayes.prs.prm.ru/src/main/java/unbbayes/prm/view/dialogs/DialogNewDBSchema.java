@@ -38,35 +38,35 @@ public class DialogNewDBSchema extends JDialog {
 	 * Create the dialog.
 	 */
 	public DialogNewDBSchema() {
-		setTitle("New data source");
-		setBounds(100, 100, 450, 200);
+		setTitle(unbbayes.prm.view.resources.Texts.get("newDataSourceTitle"));
+		setBounds(100, 100, 540, 200); // wide enough for the Portuguese texts (#560)
 		getContentPane().setLayout(new BorderLayout());
 		contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
 		getContentPane().add(contentPanel, BorderLayout.CENTER);
 		contentPanel.setLayout(null);
 
-		JRadioButton rdbtnDatabase = new JRadioButton("Database");
+		JRadioButton rdbtnDatabase = new JRadioButton(unbbayes.prm.view.resources.Texts.get("database"));
 		rdbtnDatabase.setSelected(true);
-		rdbtnDatabase.setBounds(76, 32, 99, 23);
+		rdbtnDatabase.setBounds(76, 32, 150, 23);
 		contentPanel.add(rdbtnDatabase);
 
 		JRadioButton rdbtnDbSchemaDefinition = new JRadioButton(
-				"DB schema definition XML");
+				unbbayes.prm.view.resources.Texts.get("schemaXml"));
 		rdbtnDbSchemaDefinition.setEnabled(false);
-		rdbtnDbSchemaDefinition.setBounds(179, 32, 216, 23);
+		rdbtnDbSchemaDefinition.setBounds(230, 32, 280, 23);
 		contentPanel.add(rdbtnDbSchemaDefinition);
 
 		txtUrl = new JTextField();
 		txtUrl.setText(DEFAULT_DB_URL);
-		txtUrl.setBounds(83, 75, 312, 19);
+		txtUrl.setBounds(83, 75, 427, 19);
 		contentPanel.add(txtUrl);
 		txtUrl.setColumns(10);
 
-		JLabel lblSource = new JLabel("Source:");
+		JLabel lblSource = new JLabel(unbbayes.prm.view.resources.Texts.get("source"));
 		lblSource.setBounds(12, 36, 70, 15);
 		contentPanel.add(lblSource);
 
-		JLabel lblUrl = new JLabel("URL:");
+		JLabel lblUrl = new JLabel(unbbayes.prm.view.resources.Texts.get("url"));
 		lblUrl.setBounds(33, 77, 32, 15);
 		contentPanel.add(lblUrl);
 		{
@@ -74,7 +74,7 @@ public class DialogNewDBSchema extends JDialog {
 			buttonPane.setLayout(new FlowLayout(FlowLayout.RIGHT));
 			getContentPane().add(buttonPane, BorderLayout.SOUTH);
 			{
-				JButton okButton = new JButton("OK");
+				JButton okButton = new JButton(unbbayes.prm.view.resources.Texts.get("ok"));
 				okButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
 						url = txtUrl.getText();
@@ -87,7 +87,7 @@ public class DialogNewDBSchema extends JDialog {
 				getRootPane().setDefaultButton(okButton);
 			}
 			{
-				JButton cancelButton = new JButton("Cancel");
+				JButton cancelButton = new JButton(unbbayes.prm.view.resources.Texts.get("cancel"));
 				cancelButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
 						close();

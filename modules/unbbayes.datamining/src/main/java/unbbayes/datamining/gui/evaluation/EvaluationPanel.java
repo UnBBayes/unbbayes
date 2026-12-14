@@ -49,6 +49,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.GraphPaperLayout;
 
 public class EvaluationPanel extends JPanel {
+
+  /** Texts of the panel in the user's language (#517). */
+  private static final java.util.ResourceBundle TEXTS = unbbayes.util.ResourceController.newInstance().getBundle(
+      unbbayes.datamining.gui.evaluation.resources.EvaluationResource.class.getName());
   /** Serialization runtime version number */
   private static final long serialVersionUID = 0;		
 	
@@ -408,16 +412,16 @@ public class EvaluationPanel extends JPanel {
   public void setModel(Classifier classifier,InstanceSet inst)
   {   jTextArea2.setText("");
       if (classifier instanceof BayesianNetwork)
-      {   jLabel2.setText("Model - Bayesian Network");
+      {   jLabel2.setText(TEXTS.getString("modelBayesianNetwork"));
       }
       else if (classifier instanceof DecisionTreeLearning)
-      {   jLabel2.setText("Model - Decision Tree");
+      {   jLabel2.setText(TEXTS.getString("modelDecisionTree"));
       }
       else if (classifier instanceof CombinatorialNeuralModel)
-      {   jLabel2.setText("Model - Combinatorial Neural Model");
+      {   jLabel2.setText(TEXTS.getString("modelCnm"));
       }
       else if (classifier instanceof NeuralNetwork)
-      {   jLabel2.setText("Model - Backpropagation Neural Network");
+      {   jLabel2.setText(TEXTS.getString("modelNeuralNetwork"));
       }
 
       this.classifier = classifier;

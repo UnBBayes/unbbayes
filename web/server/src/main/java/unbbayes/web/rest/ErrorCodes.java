@@ -1,5 +1,10 @@
 package unbbayes.web.rest;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
 import org.springframework.http.HttpStatus;
 
 import unbbayes.actions.ActionException;
@@ -14,8 +19,51 @@ public final class ErrorCodes {
 	public static final String BUSY = NetworkService.BUSY;
 	/** The network service took too long to answer. */
 	public static final String TIMEOUT = "timeout";
+	/** An {@code If-Match} version that is no longer the network's (REST v1, #1464). */
+	public static final String STALE_VERSION = NetworkService.STALE_VERSION;
+	/** An Idempotency-Key reused for a different call (#1465). */
+	public static final String IDEMPOTENCY_KEY_REUSED = NetworkService.IDEMPOTENCY_KEY_REUSED;
+	/** A GET whose URL (its {@code args}) is longer than the server reads; use the POST form (#1464). */
+	public static final String URI_TOO_LONG = "uri_too_long";
+	/** A batch with more calls than the server runs at once (#1464). */
+	public static final String BATCH_TOO_LONG = "batch_too_long";
+	/** A read's {@code args} not in canonical form, so it could not share a cache entry (#1464). */
+	public static final String NON_CANONICAL_ARGS = "non_canonical_args";
+
+	/** Seconds a 503 asks a client to wait when nothing better is known (ADR #1315 section 3). */
+	public static final long BUSY_RETRY_SECONDS = 1;
+
+	/**
+	 * Every code the REST API answers with: the action layer's, the network service's and these. The
+	 * OpenAPI document publishes it as the enum of {@code ApiError.code}; ErrorCodesDocTest checks the
+	 * ADR's status table against {@link #status(String)} for each of them.
+	 */
+	public static final Set<String> CODES = Collections.unmodifiableSet(new TreeSet<>(List.of(
+			ActionException.INVALID_ARGUMENTS, ActionException.UNKNOWN_ACTION, ActionException.NO_NETWORK,
+			ActionException.UNKNOWN_NODE, ActionException.UNKNOWN_STATE, ActionException.DUPLICATE_NAME,
+			ActionException.ARC_EXISTS, ActionException.UNKNOWN_ARC, ActionException.WOULD_CREATE_CYCLE,
+			ActionException.UNSUPPORTED_NODE, ActionException.INVALID_TABLE, ActionException.INVALID_EVIDENCE,
+			ActionException.IMPOSSIBLE_EVIDENCE, ActionException.COMPILE_FAILED, ActionException.TOO_LARGE,
+			ActionException.IO_ERROR, ActionException.UNSUPPORTED_FORMAT, ActionException.PATH_NOT_ALLOWED,
+			ActionException.NOTHING_TO_UNDO, ActionException.INTERNAL,
+			NetworkService.BUSY, NetworkService.UNKNOWN_NETWORK, NetworkService.INVALID_OP, NetworkService.NOT_ALLOWED,
+			NetworkService.NOT_COMMITTED, NetworkService.LOAD_FAILED, NetworkService.CLOSED,
+			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
+			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
+			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
+			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
 
 	private ErrorCodes() {
+	}
+
+	/**
+	 * Whether a code is about the network or the server (unknown, deleted, busy, a limit) rather than an
+	 * action's own failure, so the error names no action (#1464).
+	 */
+	public static boolean isAboutTheNetwork(String code) {
+		return code == null || Set.of(UNKNOWN_NETWORK, BUSY, TIMEOUT, NetworkService.CLOSED, NetworkService.NOT_COMMITTED,
+				NetworkService.LOAD_FAILED, NetworkService.DELETED_NETWORK, NetworkService.RATE_LIMITED,
+				NetworkService.NETWORK_LIMIT, NetworkService.STORAGE_LIMIT, NetworkService.OP_LIMIT).contains(code);
 	}
 
 	/** The status for an error code; 400 for a code it does not know, since most are bad requests. */
@@ -32,6 +80,10 @@ public final class ErrorCodes {
 			return HttpStatus.SERVICE_UNAVAILABLE;
 		case TIMEOUT:
 			return HttpStatus.GATEWAY_TIMEOUT;
+		case STALE_VERSION:
+			return HttpStatus.PRECONDITION_FAILED;
+		case URI_TOO_LONG:
+			return HttpStatus.URI_TOO_LONG;
 		case NetworkService.NETWORK_LIMIT:
 		case NetworkService.STORAGE_LIMIT:
 		case NetworkService.OP_LIMIT:
@@ -50,6 +102,7 @@ public final class ErrorCodes {
 			return HttpStatus.CONTENT_TOO_LARGE;
 		case ActionException.NO_NETWORK:
 			return HttpStatus.CONFLICT;
+		case IDEMPOTENCY_KEY_REUSED:
 		case ActionException.IMPOSSIBLE_EVIDENCE:
 		case ActionException.COMPILE_FAILED:
 			return HttpStatus.UNPROCESSABLE_CONTENT;

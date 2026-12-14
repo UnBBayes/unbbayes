@@ -8,6 +8,24 @@
 	</properties>
 	<body>
 	
+		<release version="4.49.0" date="unreleased" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="1404">
+				The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open. (1404)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1224">
+				After setAsPermanentEvidence(..., true) deleted a node, the next propagate() gave wrong posteriors; the tables are now refreshed in that case too. (1224)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1402">
+				Help &gt; About showed the same Build ID for every build; it is now stamped at build time with the UTC build time and the git commit. (1402)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1474">
+				The Maven groupId is now org.unbbayes in every POM, with the project metadata Maven Central requires. (1474)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1475">
+				The Java Plug-in Framework jar is now org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1, so the core depends only on published versions. (1475)
+			</action>
+		</release>
+
 		<release version="4.48.85" date="unreleased" description="Bug fixes after 4.38.64 (XXE, atomic save, junction tree, soft evidence), plug-in resource bundles and the new brand mark. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add" issue="444">
 				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)

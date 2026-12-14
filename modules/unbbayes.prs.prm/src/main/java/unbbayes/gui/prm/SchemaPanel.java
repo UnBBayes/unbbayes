@@ -106,14 +106,14 @@ public class SchemaPanel extends JPanel {
 		JPanel prmClassesPanel = new JPanel(new BorderLayout());
 		
 		// instantiate the tool bar to edit prm classes' tree
-		this.setClassTreeEditionToolBar(new JToolBar("Add or remove PRM entities"));
+		this.setClassTreeEditionToolBar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("addRemoveEntities")));
 		this.setClassTreeEditionPanel(new JPanel(new FlowLayout(FlowLayout.LEADING, 5,5)));
 		
 		// buttons for the toolbar
 		this.setAddPRMClassButton(new JButton(this.getIconController().getNewClassIcon()));
 		this.setRemovePRMClassButton(new JButton(this.getIconController().getDeleteClassIcon()));
-		this.getAddPRMClassButton().setToolTipText("New PRM entity");
-		this.getRemovePRMClassButton().setToolTipText("Remove PRM entity");
+		this.getAddPRMClassButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("newEntityTip"));
+		this.getRemovePRMClassButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeEntityTip"));
 		
 		// add buttons to edition panel
 		this.getClassTreeEditionPanel().add(this.getAddPRMClassButton());
@@ -224,7 +224,7 @@ public class SchemaPanel extends JPanel {
 						updateUI();
 						repaint();
 					} else {
-						getEditionScrollPane().setViewportView(new JLabel("Error reading class " + className));
+						getEditionScrollPane().setViewportView(new JLabel(unbbayes.gui.prm.resources.Texts.get("errorReadingClass") + className));
 						updateUI();
 						repaint();
 					}

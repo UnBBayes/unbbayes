@@ -22,6 +22,13 @@ if not defined JAVA (
 	echo unbbayes-mcp: no Java found. Install Java 17 or later ^(for example Temurin, https://adoptium.net^), or set UNBBAYES_JAVA to the path of java.exe. 1>&2
 	exit /b 1
 )
+if defined JAVA_TOOL_OPTIONS (
+	"%JAVA%" -version >nul 2>nul
+	if errorlevel 1 (
+		echo unbbayes-mcp: Java does not start with JAVA_TOOL_OPTIONS set ^(a Java agent?^). Unset it for this program, or set UNBBAYES_JAVA to a full JDK that accepts it. 1>&2
+		exit /b 1
+	)
+)
 set "EXTRA="
 if /i "%UNBBAYES_MCP_READ_ONLY%"=="true" set "EXTRA=--read-only"
 "%JAVA%" -Djava.awt.headless=true -jar "%JAR%" %* %EXTRA%

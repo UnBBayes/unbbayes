@@ -1,0 +1,499 @@
+"""Reading a relational database (CSV tables plus a schema file, or SQLite) into the learner's data model.
+
+The model (problem formulation, section 3): entity types are tables, relations are foreign keys (each row of the
+source table points at exactly one row of the target table), templates are columns. The preprocessing rules
+are those of the evaluation plan, section 2.3, "Preprocessing, fixed here", in two rule sets:
+
+=============  ===========================  =========================================  ==============
+rule set       numeric columns              categorical columns with many values       missing values
+=============  ===========================  =========================================  ==============
+``MAIN``       three bins at the terciles   more than 6 values: the 5 most frequent    a state of their
+               of the training rows         and "other"                                own
+``SENSITIVITY``  two bins (the median)      more than 4 values: the 3 most frequent    a state of their
+                                            and "other"                                own
+=============  ===========================  =========================================  ==============
+
+Free text, identifiers and columns with one value are dropped; dates are dropped (their values are kept in
+``Loaded.dates`` so that a later split can order by them). Every dropped, skipped or interpreted column is listed
+in ``Loaded.notes`` with the reason.
+
+Choices the plan's text does not make (each is also written to ``notes`` or the import report):
+
+* a *discrete* numeric column with at most as many distinct values as a categorical column may have is treated as
+  categorical (one state per value), not binned;
+* a table that links two types and has no attributes is kept as an entity type with two relations, because the
+  language has functional relations only (a many-to-many relation is not expressible yet);
+* a relation whose foreign key has missing values is skipped (a row must point at exactly one row);
+* composite keys are not supported: such a relation is skipped;
+* the order of the templates, which the learner takes as given, is the table order sorted so that referenced tables
+  come first, then the column order; a ``"order"`` list in the schema file overrides it.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import math
+import re
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .core import FK, Attr, Schema, Skeleton
+
+MISSING_TOKENS = {"", "null", "na", "n/a", "nan", "none", "?"}
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$")
+_KINDS = ("numeric", "categorical", "text", "date", "id", "drop")
+
+
+@dataclass(frozen=True)
+class Rules:
+    """One rule set of the plan's preprocessing."""
+
+    name: str
+    numeric_bins: int  # bins for a numeric column (cut at equal quantiles of the training rows)
+    keep_values: int  # most frequent values kept when a categorical column has too many
+    max_plain: int  # a categorical column with at most this many values keeps all of them
+
+
+MAIN = Rules("main", 3, 5, 6)
+SENSITIVITY = Rules("sensitivity", 2, 3, 4)
+RULE_SETS = {r.name: r for r in (MAIN, SENSITIVITY)}
+
+
+@dataclass
+class RawTable:
+    """One table as read: column names and, per column, a list of cell values (``None`` for SQL NULL)."""
+
+    name: str
+    columns: list[str]
+    data: dict[str, list]
+    primary_key: list[str] = field(default_factory=list)
+    kinds: dict[str, str] = field(default_factory=dict)  # declared column kinds (see _KINDS)
+
+    @property
+    def n(self) -> int:
+        return len(next(iter(self.data.values()))) if self.data else 0
+
+
+@dataclass(frozen=True)
+class ForeignKey:
+    table: str
+    columns: tuple[str, ...]
+    references: str
+    ref_columns: tuple[str, ...] = ()  # empty: the primary key of ``references``
+
+
+@dataclass
+class RawDatabase:
+    """A database as read, before any preprocessing."""
+
+    name: str
+    tables: dict[str, RawTable]
+    foreign_keys: list[ForeignKey]
+    order: list[str] | None = None  # optional explicit template order ("table.column" names)
+
+
+@dataclass
+class Loaded:
+    """A database in the learner's data model, with what was done to get there."""
+
+    name: str
+    rules: Rules
+    schema: Schema
+    order: list[str]
+    skeleton: Skeleton
+    values: dict[str, np.ndarray]
+    labels: dict[str, list[str]]  # template -> label of each state
+    row_counts: dict[str, int]  # table -> rows (= entities of the type)
+    notes: list[dict]  # {table, column, action, reason}
+    dates: dict[str, dict[str, list]] = field(default_factory=dict)  # table -> date column -> raw values
+
+
+# --------------------------------------------------------------------------------------
+# Reading
+# --------------------------------------------------------------------------------------
+
+
+def load_csv_database(folder: str | Path) -> RawDatabase:
+    """Read ``<folder>/database.json`` and the CSV file of every table it lists.
+
+    ``database.json``::
+
+        {"name": "...",
+         "tables": {"person": {"primary_key": ["p_id"], "columns": {"name": "text"}}, ...},
+         "foreign_keys": [{"table": "takes", "columns": ["p_id"], "references": "person"}],
+         "order": ["person.age", ...]}      (optional)
+
+    Each table needs ``<table>.csv`` with a header row. ``columns`` only declares kinds that should not be
+    inferred (``numeric``, ``categorical``, ``text``, ``date``, ``id`` or ``drop``). Errors name the file.
+    """
+    src = Path(folder)
+    spec_path = src / "database.json"
+    if not spec_path.exists():
+        raise ValueError(f"{spec_path}: schema file is missing")
+    spec = json.loads(spec_path.read_text())
+    tables: dict[str, RawTable] = {}
+    for name, tspec in spec["tables"].items():
+        path = src / f"{name}.csv"
+        if not path.exists():
+            raise ValueError(f"{path}: table file is missing")
+        with open(path, newline="", encoding="utf-8") as fh:
+            reader = csv.reader(fh)
+            header = next(reader, None)
+            if header is None:
+                raise ValueError(f"{path}: empty file (no header row)")
+            data: dict[str, list] = {c: [] for c in header}
+            for i, row in enumerate(reader, start=2):
+                if len(row) != len(header):
+                    raise ValueError(f"{path}: line {i} has {len(row)} cells, the header has {len(header)}")
+                for c, v in zip(header, row, strict=True):
+                    data[c].append(v)
+        kinds = dict(tspec.get("columns", {}))
+        for c, k in kinds.items():
+            if k not in _KINDS or c not in data:
+                raise ValueError(
+                    f"{spec_path}: table {name}: column '{c}' kind '{k}' is not valid or the column is missing"
+                )
+        pk = list(tspec.get("primary_key", []))
+        for c in pk:
+            if c not in data:
+                raise ValueError(f"{spec_path}: table {name}: primary key column '{c}' is missing from {path}")
+        tables[name] = RawTable(name, header, data, pk, kinds)
+    fks = [
+        ForeignKey(f["table"], tuple(f["columns"]), f["references"], tuple(f.get("ref_columns", ())))
+        for f in spec.get("foreign_keys", [])
+    ]
+    for fk in fks:
+        if fk.table not in tables or fk.references not in tables:
+            raise ValueError(f"{spec_path}: foreign key {fk.table} -> {fk.references} names an unknown table")
+        for c in fk.columns:
+            if c not in tables[fk.table].data:
+                raise ValueError(f"{spec_path}: foreign key column '{c}' is missing from table {fk.table}")
+    return RawDatabase(spec.get("name", src.name), tables, fks, spec.get("order"))
+
+
+def load_sqlite(path: str | Path) -> RawDatabase:
+    """Read every table of a SQLite file; keys come from its PRIMARY KEY and FOREIGN KEY declarations.
+
+    The file is opened read-only. SQLite types guide nothing here: numeric versus categorical is inferred from
+    the values, as for CSV.
+    """
+    p = Path(path)
+    if not p.exists():
+        raise ValueError(f"{p}: file is missing")
+    con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+    try:
+        names = [
+            r[0]
+            for r in con.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+            )
+        ]
+        tables: dict[str, RawTable] = {}
+        fks: list[ForeignKey] = []
+        for t in names:
+            info = con.execute(f'PRAGMA table_info("{t}")').fetchall()
+            cols = [r[1] for r in info]
+            pk = [r[1] for r in sorted((r for r in info if r[5] > 0), key=lambda r: r[5])]
+            try:
+                rows = con.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
+            except sqlite3.OperationalError:  # a WITHOUT ROWID table has no rowid: take the stored order
+                rows = con.execute(f'SELECT * FROM "{t}"').fetchall()
+            data = {c: [r[i] for r in rows] for i, c in enumerate(cols)}
+            tables[t] = RawTable(t, cols, data, pk)
+            groups: dict[int, list] = {}
+            for r in con.execute(f'PRAGMA foreign_key_list("{t}")'):
+                groups.setdefault(r[0], []).append(r)
+            for g in groups.values():
+                g.sort(key=lambda r: r[1])
+                fks.append(ForeignKey(t, tuple(r[3] for r in g), g[0][2], tuple(r[4] for r in g if r[4])))
+    finally:
+        con.close()
+    return RawDatabase(p.stem, tables, fks)
+
+
+def load_database(source: str | Path) -> RawDatabase:
+    """A folder with ``database.json`` (CSV tables) or a SQLite file (suffix .sqlite, .sqlite3 or .db)."""
+    p = Path(source)
+    if p.is_dir():
+        return load_csv_database(p)
+    if p.suffix.lower() in (".sqlite", ".sqlite3", ".db"):
+        return load_sqlite(p)
+    raise ValueError(f"{p}: expected a folder with database.json or a SQLite file (.sqlite, .sqlite3, .db)")
+
+
+# --------------------------------------------------------------------------------------
+# Column handling
+# --------------------------------------------------------------------------------------
+
+
+def _is_missing(v) -> bool:
+    return (
+        v is None
+        or (isinstance(v, float) and math.isnan(v))
+        or (isinstance(v, str) and v.strip().lower() in MISSING_TOKENS)
+    )
+
+
+def _to_float(v) -> float | None:
+    if isinstance(v, bool):
+        return float(v)
+    if isinstance(v, int | float):
+        return float(v)
+    try:
+        return float(str(v).strip())
+    except ValueError:
+        return None
+
+
+def _classify(table: str, col: str, cells: list, declared: str | None, rules: Rules) -> tuple[str, str]:
+    """The kind of a non-key column and the reason, applying the plan's drop rules."""
+    present = [v for v in cells if not _is_missing(v)]
+    n_missing = len(cells) - len(present)
+    if declared:
+        return declared, "declared in the schema file"
+    if len({str(v) for v in present}) + (1 if n_missing else 0) <= 1:
+        return "drop", "one value only (constant)"
+    nums = [_to_float(v) for v in present]
+    if present and all(x is not None for x in nums):
+        distinct = len(set(nums))
+        integral = all(float(x).is_integer() for x in nums)  # type: ignore[arg-type]
+        if integral and distinct == len(present) and len(present) > 1 and re.search(r"(^|_)id$", col, re.IGNORECASE):
+            return "id", "integer column named like an identifier, unique per row"
+        return (
+            ("categorical", "numeric with few distinct values: one state each")
+            if distinct <= rules.max_plain
+            else (
+                "numeric",
+                "numeric",
+            )
+        )
+    strs = [str(v) for v in present]
+    if all(_DATE.match(s.strip()) for s in strs):
+        return "date", "dates are dropped (kept only to order a split)"
+    if strs and sum(len(s) for s in strs) / len(strs) >= 40:
+        return "text", "free text (mean length 40 or more)"
+    if len(set(strs)) == len(strs) and len(strs) > 1:
+        return "id", "string column with a different value in every row"
+    return "categorical", "categorical"
+
+
+def _sort_key(label: str):
+    f = _to_float(label)
+    return (0, f, label) if f is not None else (1, 0.0, label)
+
+
+def _encode_numeric(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.ndarray, list[str], list[float]]:
+    """Bin a numeric column at equal quantiles of the training rows; missing gets the last state."""
+    vals = np.array([np.nan if _is_missing(v) else float(_to_float(v)) for v in cells])  # type: ignore[arg-type]
+    ok = ~np.isnan(vals)
+    base = vals[train & ok]
+    qs = [k / rules.numeric_bins for k in range(1, rules.numeric_bins)]
+    cuts = sorted({float(c) for c in np.quantile(base, qs)}) if len(base) else []
+    state = np.where(ok, np.searchsorted(np.array(cuts), np.where(ok, vals, 0.0), side="left"), -1)
+    labels = []
+    for i in range(len(cuts) + 1):
+        lo = "-inf" if i == 0 else f"{cuts[i - 1]:g}"
+        hi = "+inf" if i == len(cuts) else f"{cuts[i]:g}"
+        labels.append(f"({lo}, {hi}]")
+    if (~ok).any():
+        state[~ok] = len(labels)
+        labels.append("missing")
+    return state.astype(np.int64), labels, cuts
+
+
+def _encode_categorical(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.ndarray, list[str]]:
+    """One state per value, or the most frequent values plus "other"; missing gets its own state."""
+    strs = [None if _is_missing(v) else _label(v) for v in cells]
+    distinct = sorted({s for s in strs if s is not None}, key=_sort_key)
+    if len(distinct) <= rules.max_plain:
+        keep = distinct
+        other = False
+    else:
+        counts: dict[str, int] = {}
+        for s, t in zip(strs, train, strict=True):
+            if s is not None and t:
+                counts[s] = counts.get(s, 0) + 1
+        ranked = sorted(distinct, key=lambda s: (-counts.get(s, 0), s))
+        keep = sorted(ranked[: rules.keep_values], key=_sort_key)
+        other = True
+    labels = list(keep) + (["other"] if other else [])
+    index = {s: i for i, s in enumerate(keep)}
+    state = np.array([-1 if s is None else index.get(s, len(keep)) for s in strs], dtype=np.int64)
+    if (state < 0).any():
+        state[state < 0] = len(labels)
+        labels.append("missing")
+    return state, labels
+
+
+def _label(v) -> str:
+    f = _to_float(v)
+    if f is not None and float(f).is_integer():
+        return str(int(f))
+    return str(v).strip()
+
+
+# --------------------------------------------------------------------------------------
+# Preprocessing
+# --------------------------------------------------------------------------------------
+
+
+def _table_order(db: RawDatabase) -> list[str]:
+    """Tables sorted so that referenced tables come first (ties and cycles: the order of the schema file)."""
+    names = list(db.tables)
+    deps = {t: {f.references for f in db.foreign_keys if f.table == t and f.references != t} for t in names}
+    out: list[str] = []
+    while len(out) < len(names):
+        ready = [t for t in names if t not in out and deps[t] <= set(out)]
+        out.append((ready or [t for t in names if t not in out])[0])
+    return out
+
+
+def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.ndarray] | None = None) -> Loaded:
+    """Apply the plan's preprocessing and return the database in the learner's data model.
+
+    ``train_rows`` maps a table to a boolean mask of its training rows; cut points of numeric columns and the
+    ranking of frequent categorical values use only those rows (default: all rows). Raises ``ValueError`` naming
+    the table when a foreign key points at a row that does not exist or a key is not unique.
+    """
+    notes: list[dict] = []
+
+    def note(table, column, action, reason):
+        notes.append({"table": table, "column": column, "action": action, "reason": reason})
+
+    order_tables = _table_order(db)
+    types = order_tables
+    n = {t: db.tables[t].n for t in types}
+
+    # --- relations: keys, then one functional array per usable foreign key
+    key_index: dict[str, dict[str, int]] = {}
+
+    def index_of(t: str) -> dict[str, int] | None:
+        raw = db.tables[t]
+        if len(raw.primary_key) != 1:
+            return None
+        if t not in key_index:
+            col = raw.data[raw.primary_key[0]]
+            idx: dict[str, int] = {}
+            for i, v in enumerate(col):
+                k = _label(v)
+                if k in idx:
+                    raise ValueError(f"table {t}: primary key '{raw.primary_key[0]}' repeats the value '{k}'")
+                idx[k] = i
+            key_index[t] = idx
+        return key_index[t]
+
+    fks: list[FK] = []
+    fk_arrays: dict[str, np.ndarray] = {}
+    fk_columns: dict[str, set[str]] = {t: set() for t in types}
+    for f in db.foreign_keys:
+        fk_columns[f.table].update(f.columns)
+    for f in db.foreign_keys:
+        name = f"{f.table}.{'+'.join(f.columns)}"
+        if len(f.columns) != 1:
+            note(f.table, "+".join(f.columns), "relation skipped", "composite foreign key (not supported)")
+            continue
+        target = index_of(f.references) if not f.ref_columns else None
+        if f.ref_columns:
+            if len(f.ref_columns) != 1:
+                note(f.table, f.columns[0], "relation skipped", "composite referenced key (not supported)")
+                continue
+            idx: dict[str, int] = {}
+            for i, v in enumerate(db.tables[f.references].data[f.ref_columns[0]]):
+                idx.setdefault(_label(v), i)
+            target = idx
+        if target is None:
+            note(f.table, f.columns[0], "relation skipped", f"table {f.references} has no single-column primary key")
+            continue
+        cells = db.tables[f.table].data[f.columns[0]]
+        miss = [i for i, v in enumerate(cells) if _is_missing(v)]
+        if miss:
+            note(
+                f.table,
+                f.columns[0],
+                "relation skipped",
+                f"{len(miss)} rows have no target (a row must point at exactly one row)",
+            )
+            continue
+        arr = np.empty(len(cells), dtype=np.int64)
+        for i, v in enumerate(cells):
+            j = target.get(_label(v))
+            if j is None:
+                raise ValueError(
+                    f"table {f.table}: column '{f.columns[0]}' row {i + 1} points at '{_label(v)}', missing from {f.references}"
+                )
+            arr[i] = j
+        fks.append(FK(name, f.table, f.references))
+        fk_arrays[name] = arr
+    # --- link tables kept as entity types
+    for t in types:
+        outgoing = [f for f in fks if f.src == t]
+        raw = db.tables[t]
+        key_cols = set(raw.primary_key) | fk_columns[t]
+        rest = [c for c in raw.columns if c not in key_cols]
+        if len(outgoing) >= 2 and not rest:
+            note(
+                t,
+                "",
+                "kept as entity type",
+                "links two types and has no attributes; kept as an entity type with relations "
+                "(many-to-many relations are not expressible yet)",
+            )
+
+    # --- templates
+    attrs: list[Attr] = []
+    values: dict[str, np.ndarray] = {}
+    labels: dict[str, list[str]] = {}
+    dates: dict[str, dict[str, list]] = {}
+    by_table: dict[str, list[str]] = {t: [] for t in types}
+    for t in types:
+        raw = db.tables[t]
+        train = (
+            np.ones(raw.n, dtype=bool)
+            if train_rows is None or t not in train_rows
+            else np.asarray(train_rows[t], dtype=bool)
+        )
+        key_cols = set(raw.primary_key) | fk_columns[t]
+        for c in raw.columns:
+            if c in key_cols:
+                note(t, c, "dropped", "primary or foreign key (an identifier)")
+                continue
+            kind, why = _classify(t, c, raw.data[c], raw.kinds.get(c), rules)
+            if kind in ("id", "text", "drop"):
+                note(t, c, "dropped", why)
+                continue
+            if kind == "date":
+                note(t, c, "dropped", why)
+                dates.setdefault(t, {})[c] = list(raw.data[c])
+                continue
+            if kind == "numeric":
+                state, lab, cuts = _encode_numeric(raw.data[c], train, rules)
+                if len(lab) - (1 if lab[-1] == "missing" else 0) < 2:
+                    note(t, c, "dropped", "one bin after cutting at the training quantiles")
+                    continue
+                note(t, c, "binned", f"{len(cuts) + 1} bins, cut points {[round(x, 6) for x in cuts]}")
+            else:
+                state, lab = _encode_categorical(raw.data[c], train, rules)
+                note(
+                    t,
+                    c,
+                    "kept",
+                    f"categorical, {len(lab)} states" + (" (most frequent values and other)" if "other" in lab else ""),
+                )
+            name = f"{t}.{c}"
+            attrs.append(Attr(name, t, len(lab)))
+            values[name] = state
+            labels[name] = lab
+            by_table[t].append(name)
+    template_order = [a for t in types for a in by_table[t]]
+    if db.order:
+        unknown = [a for a in db.order if a not in values]
+        if unknown or set(db.order) != set(values):
+            raise ValueError(f"database.json: 'order' must list exactly the templates {sorted(values)}")
+        template_order = list(db.order)
+    schema = Schema(list(types), fks, attrs, {})
+    skel = Skeleton(dict(n), fk_arrays, {})
+    return Loaded(db.name, rules, schema, template_order, skel, values, labels, dict(n), notes, dates)
