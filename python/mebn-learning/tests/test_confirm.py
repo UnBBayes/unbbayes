@@ -7,6 +7,7 @@ import pytest
 
 from mebn_learning import bootstrap as bs
 from mebn_learning import cli, confirm
+from mebn_learning import measure as h6c_dev
 from mebn_learning.seeds import SeedPlan, base_seed, checked_out_commit
 
 DEV = SeedPlan(dev_seed0=8400000)  # never a confirmation seed: tests use development seeds only
@@ -443,6 +444,61 @@ def test_cli_dev_run_writes_the_records(tmp_path):
     assert code == 0 and (tmp_path / "records.jsonl").exists() and (tmp_path / "run.json").exists()
 
 
+@pytest.mark.parametrize(
+    "rule, iv, expected",
+    [
+        # H6 (C) benefit (R1): upper end strictly below -0.10; otherwise refuted
+        (confirm.benefit_rule, _iv(-0.3, -0.1001), "supported"),
+        (confirm.benefit_rule, _iv(-0.3, -0.10), "refuted"),
+        (confirm.benefit_rule, _iv(-0.3, 0.02), "refuted"),
+        # H6 (C) false selection (R2): upper end at most 0.05; otherwise refuted
+        (confirm.false_selection_rule, _iv(0.0, 0.05), "supported"),
+        (confirm.false_selection_rule, _iv(0.0, 0.0501), "refuted"),
+    ],
+)
+def test_h6c_decision_rule_boundaries(rule, iv, expected):
+    assert bs.rule5(*rule(iv)) == expected
+
+
+def test_h6c_confirmatory_form_on_development_seeds(tmp_path):
+    """Both tests, from the plan's seeds and the bootstrap/H6 stream, with records, no replacement seeds."""
+    res = confirm.h6c(DEV, theories=3, size=40, resamples=200)
+    assert [t.claim for t in res.tests] == ["below", "below"]
+    assert [t.threshold for t in res.tests] == [-0.10, 0.05]
+    assert {t.verdict for t in res.tests} <= {"supported", "refuted"}
+    assert res.streams == ["bootstrap/H6", "G-out/noisy-or/40", "G-shift/40"]
+    assert [r["seed"] for r in res.records["G-out/noisy-or/40"]] == [
+        DEV.base("G-out/noisy-or/40") + i for i in range(3)
+    ]
+    iv = res.tests[0]
+    assert iv.lo <= iv.point <= iv.hi
+    confirm.write_records([res], DEV, tmp_path)
+    assert (tmp_path / "records.jsonl").read_text().count("G-out/noisy-or/40") == 3
+
+
+def test_h6c_drops_a_theory_that_cannot_take_the_mechanism_and_uses_no_later_seed(monkeypatch):
+    real = h6c_dev.benefit_one
+    first = DEV.base("G-out/noisy-or/40")
+
+    def flaky(seed, s):
+        return None if seed == first else real(seed, s)
+
+    monkeypatch.setattr(h6c_dev, "benefit_one", flaky)
+    res = confirm.h6c(DEV, theories=3, size=40, resamples=100)
+    assert [s for s, _ in res.drops["G-out/noisy-or/40"]] == [first]
+    assert [r["seed"] for r in res.records["G-out/noisy-or/40"]] == [first + 1, first + 2]  # not first + 3
+    assert res.tests[0].n_clusters == 2
+
+
+def test_h6c_confirm_is_refused_with_unregistered_sizes_under_freeze(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "checked_out_commit", lambda: FAKE_COMMIT)
+    monkeypatch.setattr(confirm, "h6c", lambda *a, **k: (_ for _ in ()).throw(AssertionError("generated")))
+    assert cli.main(["measure", "h6c-confirm", "--freeze", FAKE_COMMIT, "--theories", "5"]) == 1
+    assert "--theories 5" in capsys.readouterr().err
+    assert cli.main(["measure", "h6c-confirm"]) == 1  # needs --freeze or --dev-seed0
+    assert "--freeze" in capsys.readouterr().err
+
+
 def test_run_json_has_no_hostname_user_or_absolute_path(tmp_path):
     """Records are published with the report: nothing that names the machine, the user or a folder goes into run.json."""
     import getpass
@@ -501,3 +557,81 @@ def test_k_counts_ties_by_the_rule_and_the_files_are_valid_json(tmp_path):
     assert (
         json.loads((tmp_path / "tests.json").read_text(), parse_constant=lambda c: pytest.fail(c))[0]["point"] is None
     )
+
+
+def test_scrub_removes_paths_after_an_equals_sign_too():
+    assert (
+        confirm._scrub("measure h1 --out=/Users/you/run --dev-seed0 1 --out2 ~/y")
+        == "measure h1 --out=<path> --dev-seed0 1 --out2 <path>"
+    )
+    assert confirm._scrub("measure h1 --theories=200") == "measure h1 --theories=200"
+
+
+def test_part_c_choice_equals_the_learners_on_development_theories():
+    """R12, R13: A0 has gate search and the noisy-or must beat A0's own table: the measure counts what learn_theory does."""
+    from mebn_learning import noisy_or
+    from mebn_learning.configs import preset
+    from mebn_learning.generate import generate_config
+    from mebn_learning.learn import learn_theory
+
+    s = h6c_dev.Settings(
+        seed0=0, theories=1, root_entities=60, test_root_entities=40, margin=noisy_or.REGISTERED_MARGIN
+    )
+    compared = 0
+    for seed in range(DEV.base("G-out/noisy-or/60"), DEV.base("G-out/noisy-or/60") + 4):
+        r = h6c_dev.benefit_one(seed, s)
+        if r is None:
+            continue
+        g = generate_config(seed, preset("G-out", mechanism="noisy-or", root_entities=60, test_fan_ins=())).train
+        fam = learn_theory(
+            g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=s.margin
+        )["families"][r["child"]]
+        assert r["chosen"] == bool(fam.get("noisy_or", {}).get("chosen"))
+        assert r["bic_gain_slots"] is None or r["bic_gain_slots"] >= r["bic_gain"]  # the old gain is the larger one
+        compared += 1
+    assert compared >= 2
+    base = DEV.base("G-shift/60")
+    for seed in range(base, base + 3):
+        rows = h6c_dev.false_selection_one(seed, s)
+        g = generate_config(seed, preset("G-shift", root_entities=60, test_fan_ins=())).train
+        fams = learn_theory(
+            g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=s.margin
+        )["families"]
+        for row in rows:
+            assert row["chosen"] == bool(fams[row["family"]].get("noisy_or", {}).get("chosen"))
+            assert row["gain_slots"] >= row["gain"]
+            compared += 1
+    assert compared >= 4
+
+
+def test_part_c_a0_runs_gate_search_and_the_learner_disagrees_with_the_old_slot_only_rule():
+    """R12: A0 is learned with gate search. R13: one pinned family where the old rule and the learner differ."""
+    from mebn_learning import noisy_or
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
+
+    calls = []
+    real = h6c_dev.map_family
+
+    def spy(schema, g, values, child, cand, max_parents=2, search_gates=True):
+        calls.append((max_parents, search_gates))
+        return real(schema, g, values, child, cand, max_parents, search_gates)
+
+    h6c_dev.map_family, saved = spy, h6c_dev.map_family
+    try:
+        s = h6c_dev.Settings(seed0=0, theories=1, root_entities=40, test_root_entities=30)
+        h6c_dev.benefit_one(DEV.base("G-out/noisy-or/40"), s)
+        seed = 8400011  # G-shift, 100 root entities, family A10 (found on development seeds)
+        rows = h6c_dev.false_selection_one(seed, h6c_dev.Settings(seed0=0, root_entities=100))
+    finally:
+        h6c_dev.map_family = saved
+    assert calls and all(c == (2, True) for c in calls)  # at most two parents, gate search on
+    row = next(r for r in rows if r["family"] == "A10")
+    g = generate_config(seed, preset("G-shift", root_entities=100, test_fan_ins=())).train
+    slots = h6c_dev._candidates(g, "A10")
+    old = noisy_or.best_candidate(g.schema, Grounder(g.schema, g.skeleton), g.values, "A10", slots, None, 5.0)
+    assert old["chosen"] and old["bic_gain"] > 5  # the old rule (slots only) would count it as a false selection
+    assert (
+        not row["chosen"] and row["gain"] < row["gain_slots"]
+    )  # A0's own table is better: the learner keeps the table

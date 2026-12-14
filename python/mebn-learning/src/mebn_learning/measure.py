@@ -26,7 +26,7 @@ from . import noisy_or
 from .configs import preset
 from .core import Grounder, candidate_slots, config_index
 from .generate import Generated, generate_config
-from .learn import map_family
+from .learn import family_noisy_or, map_family
 
 
 @dataclass
@@ -66,7 +66,7 @@ def _candidates(g: Generated, child: str) -> list:
 
 
 def _table_loglik(g_train: Generated, g_test: Generated, child: str, m: dict) -> float:
-    """Mean test log-likelihood of the child under the learned table (gate ignored: noisy-or worlds have none)."""
+    """Mean test log-likelihood of the child under the learned table, with its gate when it has one."""
     a = g_train.schema.attr(child)
     gt = Grounder(g_test.schema, g_test.skeleton)
     cols, cards = [], []
@@ -74,7 +74,9 @@ def _table_loglik(g_train: Generated, g_test: Generated, child: str, m: dict) ->
         col, card = gt.column(a.etype, f, g_test.values)
         cols.append(col)
         cards.append(card)
-    cfg, _ = config_index(cols, cards, g_test.skeleton.n[a.etype])
+    cfg, q = config_index(cols, cards, g_test.skeleton.n[a.etype])
+    if m["gate"] is not None:
+        cfg = np.where(gt.gate_mask(m["gate"], a.etype), cfg, q)
     return float(np.log(m["table"][cfg, g_test.values[child]]).mean())
 
 
@@ -94,10 +96,8 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     a = train.schema.attr(child)
     gr = Grounder(train.schema, train.skeleton)
     cand = _candidates(train, child)
-    m = map_family(train.schema, gr, train.values, child, cand, search_gates=False)
-    no = noisy_or.best_candidate(
-        train.schema, gr, train.values, child, cand, noisy_or.bic_table(train.values[child], a.r, [], [])
-    )
+    m = map_family(train.schema, gr, train.values, child, cand, 2, True)  # A0: the learner, with gate search
+    no = family_noisy_or(train.schema, gr, train.values, child, cand, m, s.margin)  # what learn_theory does
     # the planted probabilities in the test world
     from .core import Slot, Step
 
@@ -108,16 +108,16 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     y = test.values[child]
     ll_true = float(np.log(true_probs[np.arange(len(y)), y]).mean())
     ll_a0 = _table_loglik(train, test, child, m)
-    ll_no, gain = None, None
+    ll_no, gain, gain_slots = None, None, None
     if no is not None:
         c = gt.counts(a.etype, no["slot"], test.values)[:, no["parent_state"]]
         pr = noisy_or.probabilities(c, no["leak"], no["q"], no["weights"], a.r, no["on_state"])
         ll_no = float(np.log(pr[np.arange(len(y)), y]).mean())
-        gain = float(no["bic_gain"])
-    chosen = bool(no is not None and no["bic_gain"] >= s.margin)
+        gain, gain_slots = float(no["bic_gain"]), float(no["bic_gain_slots"])
+    chosen = bool(no is not None and no["chosen"])
     ll_with = ll_no if chosen and ll_no is not None else ll_a0
     return {
-        "seed": seed, "child": child, "chosen": chosen, "bic_gain": gain, "excess_a0": ll_true - ll_a0,
+        "seed": seed, "child": child, "chosen": chosen, "bic_gain": gain, "bic_gain_slots": gain_slots, "excess_a0": ll_true - ll_a0,
         "excess_no": None if ll_no is None else ll_true - ll_no, "excess_with": ll_true - ll_with,
         "difference": (ll_true - ll_with) - (ll_true - ll_a0), "test_entities": len(y),
     }  # fmt: skip
@@ -132,14 +132,19 @@ def false_selection_one(seed: int, s: Settings) -> list[dict]:
     for name, fam in g.theory.families.items():
         if not any(not st.fwd for f in fam.features for st in f.slot.path):
             continue  # only families whose planted table has a to-many parent
-        cand = noisy_or.best_candidate(g.schema, gr, g.values, name, _candidates(g, name))
+        slots = _candidates(g, name)
+        if not slots:
+            continue
+        m = map_family(g.schema, gr, g.values, name, slots, 2, True)  # A0, with gate search
+        cand = family_noisy_or(g.schema, gr, g.values, name, slots, m, s.margin)  # what learn_theory does
         if cand is not None:
             rows.append(
                 {
                     "seed": seed,
                     "family": name,
-                    "chosen": bool(cand["bic_gain"] >= s.margin),
+                    "chosen": bool(cand["chosen"]),
                     "gain": float(cand["bic_gain"]),
+                    "gain_slots": float(cand["bic_gain_slots"]),
                 }
             )
     return rows

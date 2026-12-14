@@ -37,6 +37,7 @@ import numpy as np
 from scipy.special import gammaln
 
 from . import bootstrap as bs
+from . import measure as h6c_dev
 from .configs import preset
 from .core import (
     Gate,
@@ -49,6 +50,7 @@ from .core import (
 )
 from .generate import Generated, generate_config
 from .learn import map_family
+from .noisy_or import REGISTERED_MARGIN
 from .seeds import SeedPlan
 
 GMAIN_SIZES = (10, 20, 50, 100, 200, 500)  # the six G-main sizes of plan sections 2.1 and 8
@@ -59,6 +61,8 @@ H2_GAIN_SIZES = (100, 200, 500)
 H2_RECOVERY_SIZE = 200
 SHIFT_SIZE = 200
 FAN_INS = (1, 3, 6, 12)
+H6C_SIZE = 200  # G-out/noisy-or/200 and G-shift/200 root entities for training
+H6C_TEST_SIZE = 150  # root entities of the test world (fan-in 12), as in the development measure
 THEORIES = 200  # theories per data set in the plan (section 2.1)
 
 
@@ -294,6 +298,33 @@ def gshift_theory(args) -> list[dict]:
     return rows or [_dropped(seed, size, "no family with a planted to-many parent")]
 
 
+def gout_theory(args) -> list[dict]:
+    """H6 part C, benefit: one G-out noisy-or theory (the record of ``measure.benefit_one``), or a drop marker."""
+    seed, size, margin = args
+    s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, test_root_entities=H6C_TEST_SIZE, margin=margin)
+    r = h6c_dev.benefit_one(seed, s)
+    if r is None:
+        return [
+            _dropped(
+                seed,
+                size,
+                "the generator could not make the theory (no template takes the mechanism, or another generator error)",
+            )
+        ]
+    return [r]
+
+
+def gshift_false_theory(args) -> list[dict]:
+    """H6 part C, false selection: the G-shift families with a to-many planted parent that BIC gives the noisy-or."""
+    seed, size, margin = args
+    s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, margin=margin)
+    try:
+        rows = h6c_dev.false_selection_one(seed, s)
+    except ValueError as e:
+        return [_dropped(seed, size, f"the generator failed: {e}")]
+    return rows or [_dropped(seed, size, "no family with a planted to-many parent and a noisy-or candidate")]
+
+
 def _dropped(seed: int, size: int, reason: str) -> dict:
     """The marker a worker returns for a theory that gives no records; the report counts it with its reason."""
     return {"seed": seed, "size": size, "dropped": reason}
@@ -348,6 +379,16 @@ def gain_rule(iv: bs.Interval) -> tuple[bool, bool]:
 def as_parent_rule(iv: bs.Interval) -> tuple[bool, bool]:
     """H2 (b) against the context as a parent: supported if the interval lies above -0.005 nats; else refuted."""
     return iv.lo > -0.005, iv.lo <= -0.005
+
+
+def benefit_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H6 (C) benefit (R1): supported if the upper end of the interval is below -0.10 nats; otherwise refuted."""
+    return iv.hi < -0.10, iv.hi >= -0.10
+
+
+def false_selection_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H6 (C) false selection (R2): supported if the upper end of the interval is at most 0.05; otherwise refuted."""
+    return iv.hi <= 0.05, iv.hi > 0.05
 
 
 def excess_rule(iv: bs.Interval) -> tuple[bool, bool]:
@@ -696,6 +737,62 @@ def h6(
 # ----------------------------------------------------------------------------------------------
 
 
+def h6c(
+    plan: SeedPlan,
+    theories: int = THEORIES,
+    size: int = H6C_SIZE,
+    jobs: int = 1,
+    resamples: int = bs.RESAMPLES,
+    margin: float = REGISTERED_MARGIN,
+) -> Result:
+    """H6 part C in its confirmatory form (rulings R1, R2, R8): benefit and false selection of the noisy-or candidate.
+
+    Benefit: on ``G-out/noisy-or/<size>`` the excess log-loss at fan-in 12 of A0 with the candidate minus A0, mean over
+    theories; supported if the upper end of its interval is below -0.10 nats. False selection: on ``G-shift/<size>`` the
+    pooled share of families with a to-many planted parent for which the candidate is chosen; supported if the upper end
+    of its interval is at most 0.05. A theory that cannot take the mechanism is dropped and listed; no later seed
+    replaces it.
+    """
+    gout, gshift = f"G-out/noisy-or/{size}", f"G-shift/{size}"
+    boot = plan.base("bootstrap/H6")
+    streams = ["bootstrap/H6", gout, gshift]
+    drops: dict = {}
+    records: dict = {}
+    base = plan.base(gout)
+    ben = _run(gout_theory, [(base + i, size, margin) for i in range(theories)], jobs, gout, drops, records)
+    base = plan.base(gshift)
+    fr = _run(gshift_false_theory, [(base + i, size, margin) for i in range(theories)], jobs, gshift, drops, records)
+    diffs = np.array([r["difference"] for r in sorted(ben, key=lambda r: r["seed"])], dtype=float)
+    iv = bs.cluster_bootstrap(diffs, bs.mean_stat, boot + 200, resamples)
+    tests = [
+        _test(
+            f"H6 (C): excess log-loss at fan-in 12, A0 with the noisy-or candidate minus A0, {size} root entities",
+            iv, "below", -0.10, *benefit_rule(iv), len(diffs), f"margin {margin:g} nats",
+        )
+    ]  # fmt: skip
+    _seeds, arr = _per_theory(fr, lambda rs: [sum(r["chosen"] for r in rs), len(rs)])
+    iv2 = bs.cluster_bootstrap(arr, bs.ratio_stat, boot + 201, resamples)
+    tests.append(
+        _test(
+            f"H6 (C): false selection of the noisy-or on G-shift, {size} root entities",
+            iv2, "below", 0.05, *false_selection_rule(iv2), len(arr), f"margin {margin:g} nats", True,
+        )
+    )  # fmt: skip
+    dev = {
+        "settings": {"margin": margin},
+        "benefit": [r for r in ben],
+        "false_selection": [{"gain": r["gain"], "chosen": r["chosen"]} for r in fr],
+    }
+    extras = [
+        f"Margin of the registered test: {margin:g} nats of BIC; test worlds of {H6C_TEST_SIZE} root entities at fan-in 12.",
+        "",
+        *h6c_dev._sweep(dev),
+    ]
+    return Result(
+        "H6 C", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops, records
+    )
+
+
 def render(res: Result, plan: SeedPlan) -> str:
     """Markdown report: seeds, every primary test with interval and verdict, the share on the wrong side, extras."""
     out = [
@@ -747,7 +844,16 @@ def _no_nan(x):
 
 def _scrub(command: str) -> str:
     """The command line without absolute or home paths (they can name the user or the machine)."""
-    return " ".join("<path>" if t.startswith(("/", "~")) else t for t in command.split())
+
+    def one(t: str) -> str:
+        if t.startswith(("/", "~")):
+            return "<path>"
+        if t.startswith("--") and "=" in t:  # --out=/Users/you/...
+            opt, _, val = t.partition("=")
+            return f"{opt}={one(val)}"
+        return t
+
+    return " ".join(one(t) for t in command.split())
 
 
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
