@@ -96,6 +96,28 @@ tasks so you can check the grading.
 `EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
 without a model.
 
+### The no-tools baseline (#1060)
+
+How much do the UnBBayes tools add? `-Dunbbayes.eval.arm=both` runs the same model twice: first with no
+tools, then as usual. The report starts with a comparison table, per kind:
+
+| Kind | With tools | No tools | Difference |
+|---|---|---|---|
+
+- **What the no-tools arm sees:** the same question, and the network file (Hugin `.net` text: nodes,
+  states and tables) in the system prompt. The request carries no tool definitions. The model can only
+  read the tables and reason or compute by hand.
+- **What it is graded on:** the answer alone, against the same truth UnBBayes computes. `number` tasks
+  pass when the answer states the probability; `dsep` tasks when the leading yes or no is right; `explain`
+  tasks when the answer names the finding that moved the target most.
+- **What it skips:** the other kinds change the network or the window, or need the docs search, so they
+  are left out of both columns of the comparison.
+- **Why the gap is conservative:** the tools arm must also call the right tool and state no unsupported
+  number; the no-tools arm only needs the right answer. So the difference is the least the tools add.
+
+`-Dunbbayes.eval.arm=no-tools` runs the baseline alone; `tools`, the default, runs as before.
+`NoToolsBaselineTest` checks the request, the grading and the table with scripted replies.
+
 ## Results
 
 ### Alpha 2: all 41 tasks on main before the release (2026-12-12)
