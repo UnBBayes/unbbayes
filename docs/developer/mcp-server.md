@@ -389,7 +389,7 @@ answers; `--no-system-java` hides the system's Java and checks that the server r
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
-artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`, built by
+artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`; the release also carries `unbbayes-probability-skill.zip`, the skill that sends Claude to UnBBayes on a probability question, #1778; built by
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 
