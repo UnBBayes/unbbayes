@@ -1,0 +1,46 @@
+{
+  "name": "mutagenesis-like",
+  "tables": {
+    "molecule": {
+      "primary_key": [
+        "molecule_id"
+      ]
+    },
+    "atom": {
+      "primary_key": [
+        "atom_id"
+      ],
+      "columns": {
+        "type": "categorical"
+      }
+    },
+    "bond": {
+      "primary_key": [
+        "bond_id"
+      ]
+    }
+  },
+  "foreign_keys": [
+    {
+      "table": "atom",
+      "columns": [
+        "molecule_id"
+      ],
+      "references": "molecule"
+    },
+    {
+      "table": "bond",
+      "columns": [
+        "atom1_id"
+      ],
+      "references": "atom"
+    },
+    {
+      "table": "bond",
+      "columns": [
+        "atom2_id"
+      ],
+      "references": "atom"
+    }
+  ]
+}

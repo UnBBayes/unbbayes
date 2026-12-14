@@ -33,6 +33,10 @@ import javax.swing.JProgressBar;
  */
 public class janeladiscret extends JFrame {
 
+	/** The window's texts in the user's language; they used to be Portuguese in every language (#517). */
+	static final ResourceBundle TEXTS = unbbayes.util.ResourceController.newInstance().getBundle(
+			unbbayes.datamining.gui.preprocessor.resources.PreprocessorResource.class.getName());
+
 	private JPanel jContentPane = null;
 
 	public static final long serialVersionUID = 1;
@@ -111,7 +115,7 @@ public class janeladiscret extends JFrame {
 	private void initialize() {
 		this.setSize(594, 248);
 		this.setContentPane(getJContentPane());
-		this.setTitle("Discret");
+		this.setTitle(TEXTS.getString("discretizeWindowTitle"));
 
 	}
 
@@ -169,7 +173,7 @@ public class janeladiscret extends JFrame {
 	private JButton getJButton2() {
 		if (jButton2 == null) {
 			jButton2 = new JButton();
-			jButton2.setText("Escolher arquivo");
+			jButton2.setText(TEXTS.getString("chooseFile"));
 			jButton2.addActionListener(new java.awt.event.ActionListener() {
 				public void actionPerformed(java.awt.event.ActionEvent e) {
 					String[] nets = new String[] { "txt" };
@@ -204,7 +208,7 @@ public class janeladiscret extends JFrame {
 									.getDescription()));
 
 						}
-						discretlist.addItem(makeObj("Multipla"));
+						discretlist.addItem(makeObj(TEXTS.getString("multipleDiscretization")));
 						// peso.setSelected(true);
 						// qui2.setSelected(true);
 
@@ -228,7 +232,7 @@ public class janeladiscret extends JFrame {
 		if (jButton == null) {
 			jButton = new JButton();
 			jButton.setEnabled(false);
-			jButton.setText("Discretizar");
+			jButton.setText(TEXTS.getString("discretizeButton"));
 			jButton.addActionListener(new java.awt.event.ActionListener() {
 				public void actionPerformed(java.awt.event.ActionEvent e) {
 					discretizador = new dalgo2();
@@ -259,7 +263,7 @@ public class janeladiscret extends JFrame {
 		if (jButton5 == null) {
 			jButton5 = new JButton();
 			jButton5.setEnabled(false);
-			jButton5.setText("Salvar arquivo novo..");
+			jButton5.setText(TEXTS.getString("saveNewFile"));
 			jButton5.addActionListener(new java.awt.event.ActionListener() {
 				public void actionPerformed(java.awt.event.ActionEvent e) {
 					JFileChooser chooser = new JFileChooser(fileController
@@ -333,9 +337,9 @@ public class janeladiscret extends JFrame {
 	private JPanel getJPanel() {
 		if (jPanel == null) {
 			jLabel1 = new JLabel();
-			jLabel1.setText("Tipo de discretiza��o");
+			jLabel1.setText(TEXTS.getString("discretizationType"));
 			jLabel = new JLabel();
-			jLabel.setText("Vari�vel dependente");
+			jLabel.setText(TEXTS.getString("dependentVariable"));
 			jPanel = new JPanel();
 			jPanel
 					.setComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
@@ -373,7 +377,7 @@ public class janeladiscret extends JFrame {
 			discretlist = new JComboBox();
 			discretlist.setEnabled(false);
 			discretlist
-					.setToolTipText("Escolha o tipo de discretiza��o a ser aplicada");
+					.setToolTipText(TEXTS.getString("discretizationTypeTip"));
 			discretlist.setPreferredSize(new Dimension(100, 25));
 		}
 		return discretlist;
@@ -401,7 +405,7 @@ public class janeladiscret extends JFrame {
 	private JCheckBox getPeso() {
 		if (peso == null) {
 			peso = new JCheckBox();
-			peso.setText("Considerar peso");
+			peso.setText(TEXTS.getString("considerWeight"));
 		}
 		return peso;
 	}
@@ -414,7 +418,7 @@ public class janeladiscret extends JFrame {
 	private JCheckBox getQui2() {
 		if (qui2 == null) {
 			qui2 = new JCheckBox();
-			qui2.setText("Peso Geral");
+			qui2.setText(TEXTS.getString("overallWeight"));
 		}
 		return qui2;
 	}
@@ -427,7 +431,7 @@ public class janeladiscret extends JFrame {
 	private JPanel getJPanel2() {
 		if (jPanel2 == null) {
 			jLabel2 = new JLabel();
-			jLabel2.setText("Aceitar perda de at�");
+			jLabel2.setText(TEXTS.getString("acceptLossUpTo"));
 			jPanel2 = new JPanel();
 			jPanel2.add(jLabel2, null);
 			jPanel2.add(getJButton3(), null);
@@ -500,7 +504,7 @@ public class janeladiscret extends JFrame {
 	private JPanel getJPanel4() {
 		if (jPanel4 == null) {
 			jLabel3 = new JLabel();
-			jLabel3.setText("parado");
+			jLabel3.setText(TEXTS.getString("discretizeIdle"));
 			jPanel4 = new JPanel();
 			jPanel4.add(jLabel3, null);
 		}

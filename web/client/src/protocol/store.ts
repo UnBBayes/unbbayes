@@ -64,6 +64,25 @@ interface Step {
   clientOpId: string;
 }
 
+/**
+ * The actions whose exact inverse the server returns with its answer (#1209, #1395): undo sends that
+ * instead of the one this tab worked out before the edit, since the server's is made from the
+ * network as it really was (table order, default-table marks, positions).
+ */
+const SERVER_INVERSE = new Set(['remove_edge', 'set_cpt', 'set_states', 'remove_node']);
+
+/** The ops of a batch, or the op itself. */
+function flatten(op: Op): Op[] {
+  const calls = op.action === 'batch' ? op.args.actions : null;
+  return Array.isArray(calls) ? (calls as Op[]) : [op];
+}
+
+/** {@code op} followed by {@code more}, as one batch (a batch's name is kept). */
+function withAfter(op: Op, more: Op[]): Op {
+  const { actions: _own, ...rest } = op.args as { actions?: unknown } & Record<string, unknown>;
+  return { action: 'batch', args: { ...rest, actions: [...flatten(op), ...more] } };
+}
+
 /** How many edits a tab can take back. */
 const UNDO_LIMIT = 200;
 
@@ -520,8 +539,31 @@ export class NetworkStore {
         this.redoSteps = this.redoSteps.filter((s) => s.clientOpId !== op.clientOpId);
         this.countSteps();
       }
+      if (answer.type === 'accepted' && SERVER_INVERSE.has(op.action)) {
+        this.adoptServerInverse(op.clientOpId, answer);
+      }
     }
     this.settle(answer);
+  }
+
+  /**
+   * Puts the inverse the server sent in place of the one worked out here, for the undo step of this
+   * edit if it is still there (#1395). The local one stays when the server sent none.
+   */
+  private adoptServerInverse(clientOpId: string, answer: OpAnswer): void {
+    const inverse = answer.result?.inverse;
+    if (!inverse || typeof inverse.action !== 'string' || !inverse.args) {
+      return;
+    }
+    this.undoSteps = this.undoSteps.map((s) => {
+      if (s.clientOpId !== clientOpId) {
+        return s;
+      }
+      // the server's remove_node inverse does not put the node back in its folder (#969), which this
+      // tab's own does: keep that part, after the node is back
+      const folders = flatten(s.inverse).filter((o) => o.action === 'set_hierarchy');
+      return { ...s, inverse: folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args } };
+    });
   }
 
   // ----------------------------------------------------------------------------------------

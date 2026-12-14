@@ -44,6 +44,7 @@ public class GuiResources extends ListResourceBundle {
 		{"openTitle","Open"}, 
 		
 		{"unbbayesTitle","UnBBayes"},
+		{"internalError","Internal error... Please report it to the developers"},
 		
 		//main toll bar tips 
 		{"newToolTip","New net"},

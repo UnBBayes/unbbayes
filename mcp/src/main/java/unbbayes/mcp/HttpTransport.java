@@ -80,6 +80,8 @@ public final class HttpTransport {
 
 	private final McpServer server;
 	private final ServerConfig config;
+	/** Requests refused for a missing or wrong token, for the log. */
+	private final java.util.concurrent.atomic.AtomicLong refusedTokens = new java.util.concurrent.atomic.AtomicLong();
 	private HttpServer http;
 	private ExecutorService executor;
 
@@ -149,8 +151,8 @@ public final class HttpTransport {
 		}
 		String origin = exchange.getRequestHeaders().getFirst("Origin");
 		if (origin != null && !isAllowedOrigin(origin)) {
-			System.err.println("unbbayes-mcp: refused a request from origin " + origin);
-			sendPlain(exchange, 403, "origin not allowed: " + origin + " (start the server with --allow-origin)");
+			System.err.println("unbbayes-mcp: refused a request from origin " + forLog(origin));
+			sendPlain(exchange, 403, "origin not allowed (start the server with --allow-origin)");
 			return;
 		}
 		String method = exchange.getRequestMethod();
@@ -161,6 +163,7 @@ public final class HttpTransport {
 			return;
 		}
 		if (!isAuthorized(exchange.getRequestHeaders().getFirst("Authorization"))) {
+			logRefusedToken();
 			exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer realm=\"unbbayes-mcp\"");
 			sendPlain(exchange, 401, "missing or wrong bearer token (header Authorization: Bearer <token>)");
 			return;
@@ -311,6 +314,31 @@ public final class HttpTransport {
 		} catch (URISyntaxException e) {
 			return false;
 		}
+	}
+
+	/**
+	 * Writes one line on stderr for a request with a missing or wrong token, never the token or the
+	 * header given. A client that keeps guessing cannot flood the log: after the first ten, one line
+	 * in a hundred.
+	 */
+	private void logRefusedToken() {
+		long count = refusedTokens.incrementAndGet();
+		if (count <= 10 || count % 100 == 0) {
+			System.err.println("unbbayes-mcp: refused a request with a missing or wrong token (" + count + " so far)");
+		}
+	}
+
+	/**
+	 * @return a header value safe to print: at most 100 characters, with anything but printable
+	 * ASCII shown as {@code ?}, so a client cannot fill or fake log lines
+	 */
+	static String forLog(String value) {
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < value.length() && i < 100; i++) {
+			char c = value.charAt(i);
+			out.append(c >= ' ' && c < 127 ? c : '?');
+		}
+		return value.length() > 100 ? out + "..." : out.toString();
 	}
 
 	/** @return true with {@code --no-auth}, or if the header is {@code Bearer <the token>} */

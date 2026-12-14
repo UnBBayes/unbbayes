@@ -75,7 +75,8 @@ final class CreateNetwork extends AbstractAction {
 						+ "report. One undo takes the whole build back. Use only numbers the user gave or "
 						+ "agreed to, and ask for the ones the report lists as defaults.",
 				Schema.object()
-						.required("name", Schema.string("The network's name: letters, digits and _, starting with a letter"))
+						.required("name", Schema.string("The network's name: 1 to "
+								+ NetworkActions.MAX_NETWORK_NAME + " characters, trimmed; it may hold spaces and accents (as rename_network)"))
 						.required("nodes", Schema.list("The nodes, in any order", nodeSchema()))
 						.optional("normalize", Schema.bool(
 								"Divide each row by its sum instead of refusing rows that do not sum to 1")),
@@ -109,8 +110,7 @@ final class CreateNetwork extends AbstractAction {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS, "create_network cannot run inside a batch",
 					"Call it on its own.");
 		}
-		String name = args.string("name");
-		NetworkActions.checkName("network", name);
+		String name = NetworkActions.checkNetworkName(args.string("name"));
 		boolean normalize = args.optBoolean("normalize", false);
 		List<NodeSpec> specs = parse(session, args.optArray("nodes"));
 

@@ -110,7 +110,6 @@ public class IoCrossFormatHuntTest {
 	 * Expected: a file with a few random bytes flipped either loads or throws a checked exception
 	 * within seconds. Actual is whatever the assertion message lists (unchecked exception or timeout).
 	 */
-	@org.junit.Ignore("#1198")
 	@Test(timeout = 120000) public void corruptedBytesFailCleanly() throws Exception {
 		List<String> bad = new ArrayList<String>();
 		for (String path : new String[] { "examples/bn/net/ChestClinic.net", "examples/bn/xml-bif/AsiaDescricao.xml" }) {
@@ -140,7 +139,6 @@ public class IoCrossFormatHuntTest {
 	 * garbage ("x") fails with a checked IOException (LoadException). Actual: unchecked
 	 * NumberFormatException from NetIO.
 	 */
-	@org.junit.Ignore("#1198")
 	@Test public void netGarbageProbabilityFailsWithCheckedException() throws Exception {
 		String text = new String(java.nio.file.Files.readAllBytes(new File("examples/bn/net/ChestClinic.net").toPath()), "ISO-8859-1");
 		int at = text.indexOf("data = (");

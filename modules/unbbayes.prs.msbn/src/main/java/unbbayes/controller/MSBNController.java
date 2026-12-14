@@ -16,11 +16,13 @@ import javax.swing.tree.TreeNode;
 
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.msbn.MSBNWindow;
+import unbbayes.gui.msbn.resources.Resources;
 import unbbayes.io.BaseIO;
 import unbbayes.io.msbn.impl.DefaultMSBNIO;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.msbn.SingleAgentMSBN;
 import unbbayes.prs.msbn.SubNetwork;
+import unbbayes.util.ResourceController;
 
 /**
  * @author Michael Onishi
@@ -70,6 +72,17 @@ public class MSBNController {
 		return node;
 	}
 	
+	/**
+	 * A text of this plug-in's interface in the current language (#514). The bundle is looked up on
+	 * every call, so a language chosen while UnBBayes runs is used by the next dialog.
+	 *
+	 * @param key a key of {@link unbbayes.gui.msbn.resources.Resources}
+	 * @return the text for the current locale (English when no translation exists)
+	 */
+	static String text(String key) {
+		return ResourceController.newInstance().getBundle(Resources.class.getName()).getString(key);
+	}
+
 	private void addTreeMouseListener(final JTree tree) {
 		MouseListener ml = new MouseAdapter() {
 		     public void mousePressed(MouseEvent e) {
@@ -79,7 +92,7 @@ public class MSBNController {
 					 	DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
 					 	SubNetwork net = (SubNetwork) node.getUserObject();
 			            if (net == active.getSingleEntityNetwork() 
-			            	 || JOptionPane.showConfirmDialog(window, "Shift Attention?") != JOptionPane.OK_OPTION) {
+			            	 || JOptionPane.showConfirmDialog(window, text("shiftAttentionQuestion")) != JOptionPane.OK_OPTION) {
 			            	return;
 			            }
 			            try {
@@ -200,7 +213,7 @@ public class MSBNController {
 				try {
 					compile();
 				} catch (Exception e) {
-					JOptionPane.showMessageDialog(window, e.getMessage(), "Compilation error", JOptionPane.ERROR_MESSAGE);
+					JOptionPane.showMessageDialog(window, e.getMessage(), text("compilationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 					e.printStackTrace();			
 				}
 			}

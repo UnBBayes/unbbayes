@@ -19,7 +19,7 @@
 # (autoPublish is off in the release profile). Agents never hold the key or the tokens.
 #
 # The dry run (maven-central-dry-run.yml) builds the same bundle with a throwaway key, no upload.
-# The MCP module (mcp-v* tags) gets its own trigger when it moves to Central (#1477).
+# The MCP module is published by maven-central-mcp.yml, on mcp-v* tags (#1673); this one refuses them.
 name: Maven Central
 
 on:
@@ -55,7 +55,7 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-          tools/release/central/check-tag.sh "$REF_NAME" "$GITHUB_SHA"
+          tools/release/central/check-tag.sh core "$REF_NAME" "$GITHUB_SHA"
 
       # setup-java writes a settings.xml whose server `central` reads the two token variables
       - uses: actions/setup-java@v6
@@ -67,23 +67,56 @@ jobs:
           server-username: CENTRAL_TOKEN_USER
           server-password: CENTRAL_TOKEN_PASSWORD
 
-      # The tag must match pom.xml, and the version must be a final one.
+      # The tag must match pom.xml, and the version must be a final one. Read from the XML, not with
+      # Maven's help plugin: it has to be downloaded first, and on a runner with an empty cache it
+      # hung 8 minutes with no output (run 49090159420, #1639). check-tag.sh checked the same before.
       - name: Version
+        timeout-minutes: 2
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          pom=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          pom=$(tools/release/central/pom-version.sh pom.xml)
           if [ "v$pom" != "$TAG" ]; then
             echo "::error::tag $TAG but pom.xml is $pom"
             exit 1
           fi
 
+      # Everything the published POM names must resolve from Central alone: core 4.49.0 went out naming a JPF
+      # that only lib/repository had, so nobody could resolve it (#1657). Nothing is uploaded here, so the
+      # retry shim may run this again on a failed download.
+      - name: Dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/check-deps-on-central.sh pom.xml
+
       # The `release` profile refuses any SNAPSHOT (versioning.md section 8), signs, and uploads one
       # bundle. Tests ran on main for this commit (Build workflow), so they are skipped here.
-      - name: Build, sign and upload the bundle
+      #
+      # Two steps, so that the upload happens at most once per run (#1639):
+      #  1. resolve and package (`verify`: compile, jars, signatures), through the retry shim of tools/ci/mvn
+      #     (#1242), which runs the build again, up to 3 times, when a download failed. Nothing leaves the
+      #     runner, so a retry cannot duplicate anything. Downloads come from Central itself (no mirror: the
+      #     signed bundle is built from what Central serves), and the resolver is told to fail a stuck
+      #     connection in a minute, not in half an hour.
+      #  2. `deploy`, which uploads the bundle: MVN_SHIM_RETRIES=0, so the shim never runs it twice, and no
+      #     resolver timeout, because a slow answer from Central after it accepted the bundle must not turn
+      #     into a "timeout" and a second upload. If this step fails, a person checks the Central Portal
+      #     before any re-dispatch (docs/design/maven-central.md).
+      - name: Resolve and package the bundle (retried on a failed download, nothing uploaded)
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          mvn -B -P release -DskipTests verify
+
+      - name: Upload the bundle (one attempt, never retried)
         env:
           CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        run: mvn -B -P release -DskipTests deploy
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          MVN_SHIM_RETRIES=0 mvn -B -P release -DskipTests deploy

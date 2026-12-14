@@ -20,7 +20,9 @@ STAGE="$TARGET/extension"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/server"
 cp "$HERE/manifest.json" "$STAGE/"
-cp "$MCP/../src/main/resources/img/logo_512.png" "$STAGE/icon.png"
+# the UnBBayes brand mark (logo C), the repo's own 512 px export of unbbayes-mark.svg, so the icon does not depend on the
+# desktop app's image (#1273)
+cp "$MCP/../src/main/resources/icons/brand/unbbayes-512.png" "$STAGE/icon.png"
 cp "$HERE/server/unbbayes-mcp" "$HERE/server/unbbayes-mcp.cmd" "$STAGE/server/"
 chmod 755 "$STAGE/server/unbbayes-mcp"
 cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"

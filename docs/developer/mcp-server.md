@@ -140,12 +140,33 @@ With a build from the source:
 Add `--read-only` to the arguments if the model should only open and query networks, never edit or
 save one.
 
+**Ollama (models on your own computer).** Ollama itself is not an MCP client: pick one that is (for
+example the open-source `ollmcp` or Open WebUI, see their documentation for the setting that adds a
+server) and give it the same command as above; we have not tested those clients, only the script below. The model must support tool calling. We check the
+download with a small script, `mcp/eval/ollama-e2e/run_ollama.py` in the source: it starts the unzipped
+server, offers its tools to an Ollama model, runs the tool calls the model asks for and checks that
+the answer quotes the 5% that UnBBayes computes for P(T = yes | A = yes) in `asia.net`:
+
+```bash
+python3 mcp/eval/ollama-e2e/run_ollama.py --server /path/to/unbbayes-mcp-1.0.0/unbbayes-mcp --model qwen3:8b
+```
+
+What we saw (Ollama on a Mac, temperature 0; `qwen3:8b` twice, the others once): `qwen3:8b` and `gpt-oss:20b` open the
+network, run the query and quote 0.05. `llama3.2` (3B) opened the network but skipped the query and
+answered 0.5, which is wrong: small models often skip tools, so for numbers that matter use a larger
+one, or look for the `query` call in the client's tool log.
+
 ## 4. Ask
 
 Claude decides when to call a tool, and it may answer a probability question from its own
 knowledge without using UnBBayes. To make it use UnBBayes, ask for it ("use UnBBayes"), or add this
 line to your Claude preferences or to a project's instructions: *For probability questions, use the
 UnBBayes tools.*
+
+Clients that list MCP prompts offer three ready-made starts: *build_network* (describe a situation,
+get a network, asked for the numbers it lacks), *explain_belief* (why a node has the probability it
+has) and *compare_decisions* (choices ranked by expected utility). They only phrase the request; every
+number still comes from the tools.
 
 Some things to try:
 
@@ -249,13 +270,16 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 - Use a folder with only the networks you want to share as `--root`: whoever has the URL and the
   token can open every network in it.
 - Add `--read-only` unless the model must build or save networks.
+- Use the generated token or `openssl rand -hex 24`, never a word or a password you use elsewhere:
+  a wrong token is refused and logged, but never locks anyone out, so a guessable one can be tried
+  without limit.
 - Stop the server (Ctrl-C) when you are done.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
 | `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
-| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters, 8 different ones, printable ASCII, no spaces; `openssl rand -hex 24` makes a good one |
 | `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
 | `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
 

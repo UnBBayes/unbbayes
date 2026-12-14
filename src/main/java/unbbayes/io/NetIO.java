@@ -783,6 +783,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		st.wordChars('\u00A0', '\u00FF'); // characters with accents
 		st.wordChars('_', '_');
 		st.wordChars('-', '-');
+		// The sign of an exponent: 0.000e+00 must stay one word, as 1e-5 does with the '-' above (#1684).
+		st.wordChars('+', '+');
 		st.wordChars('0', '9');
 		st.wordChars('.', '.');
 		st.wordChars('%', '%');

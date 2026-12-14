@@ -49,6 +49,7 @@ public class IoResources_pt extends ListResourceBundle {
 		{"unknownNode",": nó desconhecido "},
 		{"LoadException2",": Sentença inválida: "},
 		{"LoadException3",": Falta '{'"},
+		{"dneNoNetwork"," Falta a declaração 'bnet': este não é um arquivo de rede DNE."},
 		{"LoadException4",": Variável de decisão não pode ter tabela"},
 		{"LoadException5",": Falta 'data'"},
 		{"FileNotFoundException","Não foi possível abrir o arquivo!"},

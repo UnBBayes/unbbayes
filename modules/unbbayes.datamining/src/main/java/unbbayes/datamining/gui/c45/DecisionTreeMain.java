@@ -92,10 +92,11 @@ public class DecisionTreeMain extends JInternalFrame
 
   /**Construct the frame*/
   public DecisionTreeMain(MDIDesktopPane desktop)
-  { super("C45 Classifier",true,true,true,true);
+  { super("",true,true,true,true);
   	this.desktop = desktop;
     resource = unbbayes.util.ResourceController.newInstance().getBundle(
     		unbbayes.datamining.gui.c45.resources.DecisiontreeResource.class.getName());
+    setTitle(resource.getString("windowTitle")); // was hard-coded "C45 Classifier" (#517)
     enableEvents(AWTEvent.WINDOW_EVENT_MASK);
     try
     {
@@ -345,7 +346,7 @@ public class DecisionTreeMain extends JInternalFrame
               jTabbedPane.setEnabledAt(i,false);
           learnButton.setEnabled(false);
           jMenuFileBuild.setEnabled(false);
-          this.setTitle("C45 Decision Tree - "+selectedFile.getName());
+          this.setTitle(resource.getString("treeWindowTitle")+selectedFile.getName());
           jTabbedPane.setEnabledAt(0,true);
           jTabbedPane.setSelectedIndex(0);
           attributeFrame.setInstances(inst);
@@ -356,7 +357,7 @@ public class DecisionTreeMain extends JInternalFrame
         }
         else
         {
-          statusBar.setText("Opera��o cancelada");
+          statusBar.setText(resource.getString("operationCancelled"));
         }
       }
       catch (NullPointerException npe)
@@ -428,7 +429,7 @@ public class DecisionTreeMain extends JInternalFrame
               jTabbedPane.setEnabledAt(0,false);
               learnButton.setEnabled(false);
               jMenuFileBuild.setEnabled(false);
-              this.setTitle("ID3 Decision Tree - Model "+selectedFile.getName());
+              this.setTitle(resource.getString("modelWindowTitle")+selectedFile.getName());
               statusBar.setText(resource.getString("modelOpenedSuccessfully"));
               inductionFrame.setInstances(id3);
               jTabbedPane.setSelectedIndex(1);

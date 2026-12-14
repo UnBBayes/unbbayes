@@ -161,7 +161,7 @@ public class DataMiningPageTest {
 			assertTrue("Leaf " + node + " is not shown as 'class = value (days)'", leaf.matches());
 			StringBuilder path = new StringBuilder();
 			for (Object step : node.getParent() == null ? new Object[0] : ((DefaultMutableTreeNode) node.getParent()).getUserObjectPath()) {
-				if (!"root".equals(step)) {
+				if (!step.equals(root.getUserObject())) { // the top node, "Root" or "Raiz" by language (#517)
 					path.append(path.length() == 0 ? "" : ", ").append(step);
 				}
 			}

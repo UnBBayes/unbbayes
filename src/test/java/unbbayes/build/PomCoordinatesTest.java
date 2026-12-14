@@ -23,29 +23,19 @@ import org.w3c.dom.Node;
  * Every POM of the repository declares the groupId {@code org.unbbayes} (the old {@code br.unb.cic} is gone from
  * them), and carries a name, description, url, licence, developers and scm. Left out on purpose:
  * {@code mvn_lib/} folders (pinned copies of old artifacts, which keep the coordinates they were built with).
- * The Spring Boot module ({@code modules/unbbayes.server.springframework.boot}) is covered by the groupId rules only:
- * Rommel allowed this rename to change its own groupId and its core dependency (UnBBayes#1483) and nothing else in
- * it, so the metadata rule skips it.
  */
 public class PomCoordinatesTest {
 
-	/** The POMs the metadata rule covers: every active POM except the Spring Boot module's. */
+	/** The POMs the metadata rule covers: every active POM. */
 	private static List<File> poms() throws IOException {
 		List<File> found = new ArrayList<File>();
-		collect(new File(".").getCanonicalFile(), found, false);
+		collect(new File(".").getCanonicalFile(), found);
 		assertTrue("found the POMs of the repository: " + found.size(), found.size() > 30);
 		return found;
 	}
 
-	/** The POMs the groupId rules cover: every active POM, the Spring Boot module's included. */
-	private static List<File> allPoms() throws IOException {
-		List<File> found = new ArrayList<File>();
-		collect(new File(".").getCanonicalFile(), found, true);
-		assertTrue("found the POMs of the repository: " + found.size(), found.size() > 30);
-		return found;
-	}
 
-	private static void collect(File dir, List<File> out, boolean withSpringBoot) {
+	private static void collect(File dir, List<File> out) {
 		File[] children = dir.listFiles();
 		if (children == null) {
 			return;
@@ -53,10 +43,10 @@ public class PomCoordinatesTest {
 		for (File child : children) {
 			String name = child.getName();
 			if (child.isDirectory()) {
-				// build output, pinned copies of old artifacts, node modules, and (unless asked) the Spring Boot module
+				// build output, pinned copies of old artifacts and node modules
 				if (!(name.equals("target") || name.equals("mvn_lib") || name.equals("node_modules") || name.startsWith(".")
-						|| (!withSpringBoot && name.equals("unbbayes.server.springframework.boot")) || name.equals("lib"))) {
-					collect(child, out, withSpringBoot);
+						|| name.equals("lib"))) {
+					collect(child, out);
 				}
 			} else if (name.equals("pom.xml")) {
 				out.add(child);
@@ -82,7 +72,7 @@ public class PomCoordinatesTest {
 	/** Every POM declares the groupId org.unbbayes itself, and no covered file still names br.unb.cic. */
 	@Test
 	public void everyPomUsesTheNewGroupId() throws Exception {
-		for (File pom : allPoms()) {
+		for (File pom : poms()) {
 			Element project = project(pom);
 			String group = child(project, "groupId");
 			if (group == null) {
@@ -98,15 +88,6 @@ public class PomCoordinatesTest {
 			assertFalse(pom + " still mentions br.unb.cic", text.contains("br.unb.cic"));
 			assertFalse(pom + " still has the groupId gmu.edu", text.contains("<groupId>gmu.edu</groupId>"));
 		}
-	}
-
-	/** The Spring Boot module has the new groupId of its own and depends on the core by the new coordinates. */
-	@Test
-	public void springBootModuleUsesTheNewCoordinates() throws Exception {
-		File pom = new File("modules/unbbayes.server.springframework.boot/pom.xml");
-		assertEquals("org.unbbayes", child(project(pom), "groupId"));
-		String text = new String(Files.readAllBytes(pom.toPath()), StandardCharsets.UTF_8);
-		assertTrue(text.matches("(?s).*<groupId>org\\.unbbayes</groupId>\\s*<artifactId>unbbayes</artifactId>.*"));
 	}
 
 	/** Every POM has the metadata Central requires: name, description, url, licence, developers and scm. */

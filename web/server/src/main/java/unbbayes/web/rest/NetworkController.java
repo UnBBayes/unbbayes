@@ -17,8 +17,11 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ContentDisposition;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -54,13 +58,19 @@ import unbbayes.web.network.OpResult;
  * create, import and delete.
  */
 @RestController
-@RequestMapping("/api/networks")
+@RequestMapping({ NetworkController.UNVERSIONED, NetworkController.V1 })
 @Tag(name = "Networks", description = "Create, import, read, export and query Bayesian networks")
 @ApiResponse(responseCode = "400", description = "Bad arguments: unknown node or state, bad evidence, unsupported format",
 		content = @Content(schema = @Schema(implementation = ApiError.class)))
 @ApiResponse(responseCode = "503", description = "The network's queue is full (code busy); try again shortly",
 		content = @Content(schema = @Schema(implementation = ApiError.class)))
 public class NetworkController {
+
+	/** The 1.x web client's path, kept unchanged until that client moves to v1 (ADR #1315, §1). */
+	static final String UNVERSIONED = "/api/networks";
+
+	/** The public, versioned contract (ADR #1315, #1463): the same handlers, under /api/v1. */
+	static final String V1 = "/api/v1/networks";
 
 	/** The name of a network created without one. */
 	static final String DEFAULT_NAME = "Untitled";
@@ -75,10 +85,42 @@ public class NetworkController {
 	private final NetworkService networks;
 	private final long timeoutSeconds;
 
+	/**
+	 * A short tag of the engine version (core and web server), in the network document's ETag: the model
+	 * at a version never changes, but its JSON may across server releases, so a strong ETag must not
+	 * outlive an upgrade (review of #1644).
+	 */
+	private final String engineTag;
+
 	public NetworkController(NetworkService networks,
-			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
+			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
+			ObjectProvider<BuildProperties> build) {
 		this.networks = networks;
 		this.timeoutSeconds = timeoutSeconds;
+		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
+	}
+
+	/** The first 8 hex digits of the engine version's SHA-256. */
+	static String engineTag(String engine) {
+		try {
+			byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(engine.getBytes(StandardCharsets.UTF_8));
+			return java.util.HexFormat.of().formatHex(hash, 0, 4);
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The network document's ETag: {@code "<version>.<engine tag>"}; If-Match on an edit reads the version. */
+	String networkTag(long version) {
+		return networkTag(version, engineTag);
+	}
+
+	/**
+	 * {@code "<version>.<engine tag>"}: the one ETag form for the network, sent by reads and by edits alike,
+	 * so a client can echo any of them as If-Match (#1466 follow-up).
+	 */
+	static String networkTag(long version, String engineTag) {
+		return "\"" + version + "." + engineTag + "\"";
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -91,7 +133,7 @@ public class NetworkController {
 		String id = call(() -> networks.create(client));
 		run(id, null, "new_network", new JSONObject().put("name", name), false);
 		String token = call(() -> networks.issueOwnerToken(id));
-		return created(id, run(id, null, "describe_network", new JSONObject(), true).withOwnerToken(token));
+		return created(http, id, run(id, null, "describe_network", new JSONObject(), true).withOwnerToken(token));
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -121,10 +163,10 @@ public class NetworkController {
 		if (!result.logged()) {
 			// a reused example copy (#1260) was not created now: 200 with its Location, and no owner
 			// token (#1283), since this caller did not make it
-			return ResponseEntity.ok().location(URI.create("/api/networks/" + result.networkId())).body(view);
+			return ResponseEntity.ok().location(location(http, result.networkId())).body(view);
 		}
 		String token = result.isAccepted() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
-		return created(result.networkId(), view.withOwnerToken(token));
+		return created(http, result.networkId(), view.withOwnerToken(token));
 	}
 
 	/** The client a request comes from, for the creation rate limit (#1263). */
@@ -204,10 +246,22 @@ public class NetworkController {
 	@ApiResponse(responseCode = "200", description = "The network at the version in the answer")
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	public NetworkView read(@PathVariable String id,
+	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named the current version's ETag")
+	public ResponseEntity<NetworkView> read(@PathVariable String id,
 			@Parameter(description = "An earlier version to read; the current one when omitted")
-			@RequestParam(required = false) Long version) {
-		return run(id, version, "describe_network", new JSONObject(), true);
+			@RequestParam(required = false) Long version,
+			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
+		CacheControl cache = CacheControl.noCache().cachePrivate();
+		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
+		// log's head, without opening the network.
+		if (version == null && ifNoneMatch != null && networks.exists(id) && !networks.isDeleted(id)) {
+			String current = networkTag(networks.version(id));
+			if (ActionsController.matches(ifNoneMatch, current)) {
+				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
+			}
+		}
+		NetworkView view = run(id, version, "describe_network", new JSONObject(), true);
+		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
 
 	@PatchMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -292,7 +346,13 @@ public class NetworkController {
 			}
 			result = await(call(() -> networks.readAt(id, version, action, args)));
 		}
-		return view(id, result);
+		try {
+			return view(id, result);
+		} catch (ApiException e) {
+			// the action ran and failed: name it in the error (#1464); a busy queue or an unknown network is
+			// not the action's failure
+			throw ErrorCodes.isAboutTheNetwork(e.getError().code()) ? e : e.action(action);
+		}
 	}
 
 	/** The answer for an op result, or the error it carries. */
@@ -315,8 +375,19 @@ public class NetworkController {
 		return new NetworkView(id, result.version(), json.optString("summary", null), map);
 	}
 
-	private static ResponseEntity<NetworkView> created(String id, NetworkView view) {
-		return ResponseEntity.status(HttpStatus.CREATED).location(URI.create("/api/networks/" + id)).body(view);
+	private static ResponseEntity<NetworkView> created(HttpServletRequest http, String id, NetworkView view) {
+		return ResponseEntity.status(HttpStatus.CREATED).location(location(http, id)).body(view);
+	}
+
+	/**
+	 * A network's URL under the path the caller used: a v1 call gets a v1 Location, so a client never
+	 * crosses from the contract to the unversioned API (#1463).
+	 */
+	static URI location(HttpServletRequest http, String id) {
+		// the routed path, as the v1 switch reads it, so the two never disagree on a spelling (#1463)
+		String path = http == null ? "" : ApiV1.routedPath(http);
+		String base = path.equals(V1) || path.startsWith(V1 + "/") ? V1 : UNVERSIONED;
+		return URI.create(base + "/" + id);
 	}
 
 	/** Calls the network service, mapping what it throws. */
