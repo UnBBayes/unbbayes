@@ -358,7 +358,7 @@ them.
   shared with the public list.
 
 **Gallery: one meaning.** A gallery model is the immutable, versioned document of §2. Until those ship
-(web-1.3.0), `list-networks=gallery` (#1342) lists unedited example copies as the stand-in. Login
+(web-1.3.0), `list-networks=gallery` lists nothing (#1882 withdrew #1342's stand-in of unedited example copies). Login
 doesn't add a third meaning.
 
 **Errors and access**
