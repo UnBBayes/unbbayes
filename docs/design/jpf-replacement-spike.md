@@ -55,7 +55,7 @@ Measured from the artifacts themselves on 2026-12-14 (class-file versions, POMs,
 | Jar / dependency weight | 202 KB, no deps | 0 (JDK) + our loader code | 143 KB + slf4j-api + java-semver + asm (3 compile deps) | 822 KB (778 KB for 7.0.5), no deps; plug-ins become bundles with OSGi manifests |
 | Install/remove at runtime | publish/unpublish by location | URLClassLoader per plug-in: install and remove work, unload only when the loader is released | `loadPlugin`/`unloadPlugin`/`deletePlugin`, built in | full bundle lifecycle (install, update, uninstall) built in |
 | Existing `plugin.xml` | native | a converter (plugin.xml to `META-INF/services` plus a small manifest) | a converter to `plugin.properties`/manifest + `@Extension` | a converter to `MANIFEST.MF` bundles (Import/Export-Package: the largest change) |
-| Licence | CPL/LGPL-style (JPF) | n/a | Apache-2.0 (project page; the POM has no licence element, to double-check before the ADR) | Apache-2.0 (manifest `Bundle-License`) |
+| Licence | LGPL (JPF project page; to confirm) | n/a | Apache-2.0 (project page; the POM has no licence element, to double-check before the ADR) | Apache-2.0 (manifest `Bundle-License`) |
 | Maintenance (last releases on Central) | none since 2007; republished by us (#1657) | ours | 3.14.0 2025-11, 3.14.1 2026-01, 3.15.0 2026-01, 3.15.1 2026-08, 3.16.0 2026-09, 3.16.1 2026-11 | 8.0.0 2026-10-26, 8.1.0 2026-12-08 (7.0.5 is the last 7.x, 2022) |
 
 Reading: **Felix 8.x raises the Java floor to 11** while UnBBayes still targets 8 (#1440); using Felix 7.0.5 keeps 8 but
