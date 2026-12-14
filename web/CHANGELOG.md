@@ -10,7 +10,18 @@ CI or docs are not listed.
 
 Nothing yet.
 
-## 1.0.0-rc3 (unreleased until it is published)
+## 1.0.0-rc4 (unreleased until it is published)
+
+Fixes the hosted copy of rc3, where the editor could not open any network. Nothing else changes: rc4's
+code is rc3's, with the same core 4.48.85 and MCP module 1.0.0.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1866 | The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". The hosted copy now lists its own origin in `unbbayes.web.allowed-origins` (`UNBBAYES_WEB_ALLOWED_ORIGINS`); another site's page is still refused. The release smoke test now opens the live channel too. |
+
+## 1.0.0-rc3 (2026-12-14)
 
 Same code as the rc2 that was tagged but never built (its release build stopped at a tag guard that only
 accepted commits of main, #1389), so the tag `web-v1.0.0-rc2` has no release; rc3 is the first published
