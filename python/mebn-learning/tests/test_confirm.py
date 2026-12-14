@@ -565,3 +565,48 @@ def test_scrub_removes_paths_after_an_equals_sign_too():
         == "measure h1 --out=<path> --dev-seed0 1 --out2 <path>"
     )
     assert confirm._scrub("measure h1 --theories=200") == "measure h1 --theories=200"
+
+
+def test_part_c_choice_equals_the_learners_on_development_theories():
+    """R12, R13: A0 has gate search and the noisy-or must beat A0's own table: the measure counts what learn_theory does."""
+    from mebn_learning import noisy_or
+    from mebn_learning.configs import preset
+    from mebn_learning.generate import generate_config
+    from mebn_learning.learn import learn_theory
+
+    s = h6c_dev.Settings(
+        seed0=0, theories=1, root_entities=60, test_root_entities=40, margin=noisy_or.REGISTERED_MARGIN
+    )
+    compared = 0
+    for seed in range(DEV.base("G-out/noisy-or/60"), DEV.base("G-out/noisy-or/60") + 4):
+        r = h6c_dev.benefit_one(seed, s)
+        if r is None:
+            continue
+        g = generate_config(seed, preset("G-out", mechanism="noisy-or", root_entities=60, test_fan_ins=())).train
+        fam = learn_theory(
+            g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=s.margin
+        )["families"][r["child"]]
+        assert r["chosen"] == bool(fam.get("noisy_or", {}).get("chosen"))
+        assert r["bic_gain_slots"] is None or r["bic_gain_slots"] >= r["bic_gain"]  # the old gain is the larger one
+        compared += 1
+    assert compared >= 2
+    base = DEV.base("G-shift/60")
+    for seed in range(base, base + 3):
+        rows = h6c_dev.false_selection_one(seed, s)
+        g = generate_config(seed, preset("G-shift", root_entities=60, test_fan_ins=())).train
+        fams = learn_theory(
+            g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=s.margin
+        )["families"]
+        for row in rows:
+            assert row["chosen"] == bool(fams[row["family"]].get("noisy_or", {}).get("chosen"))
+            assert row["gain_slots"] >= row["gain"]
+            compared += 1
+    assert compared >= 4
+
+
+def test_part_c_a0_uses_the_gate_held_out():
+    """The held-out log-likelihood of a gated A0 uses its gate (the default row outside it)."""
+    import inspect
+
+    assert "gate_mask" in inspect.getsource(h6c_dev._table_loglik)
+    assert "map_family(train.schema, gr, train.values, child, cand, 2, True)" in inspect.getsource(h6c_dev.benefit_one)

@@ -127,8 +127,8 @@ def best_candidate(
     """The best noisy-or candidate of ``child`` and whether BIC prefers it to every table; ``None`` if no slot is many-valued.
 
     ``map_bic`` is the BIC of the learner's own table for the child (``None``: compare with the tables of the slots only).
-    The result holds the fit, the slot, both states, ``bic``, ``table_bic`` (the best table) and ``bic_gain`` (their
-    difference); ``chosen`` is true when the gain is at least ``margin`` nats of BIC (default 0: plain BIC; the plan's
+    The result holds the fit, the slot, both states, ``bic``, ``table_bic`` (the best table, the learner's own included),
+    ``bic_gain`` (their difference), and ``table_bic_slots`` / ``bic_gain_slots`` (the same without the learner's own table); ``chosen`` is true when the gain is at least ``margin`` nats of BIC (default 0: plain BIC; the plan's
     registered margin is :data:`REGISTERED_MARGIN`).
     """
     a = schema.attr(child)
@@ -137,8 +137,6 @@ def best_candidate(
     if not many:
         return None
     table_bic = bic_table(y, a.r, [], [])
-    if map_bic is not None:
-        table_bic = max(table_bic, map_bic)
     best: dict | None = None
     for slot in many:
         counts = g.counts(a.etype, slot, values)
@@ -154,6 +152,11 @@ def best_candidate(
                 if best is None or score > best["bic"]:
                     best = {**fit_, "slot": slot, "parent_state": v, "on_state": on, "bic": score}
     assert best is not None
+    # the best table with no parent or one many-valued parent (Experiment 6, check 3), and then with the learner's own
+    best["table_bic_slots"] = table_bic
+    best["bic_gain_slots"] = best["bic"] - table_bic
+    if map_bic is not None:
+        table_bic = max(table_bic, map_bic)
     best["table_bic"] = table_bic
     best["bic_gain"] = best["bic"] - table_bic
     best["chosen"] = bool(best["bic_gain"] >= margin)

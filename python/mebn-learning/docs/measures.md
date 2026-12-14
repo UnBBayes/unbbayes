@@ -66,6 +66,12 @@ sets `G-out/noisy-or/200` (benefit) and `G-shift/200` (false selection), seeds b
 | benefit (R1) | excess log-loss at fan-in 12 of A0 with the noisy-or candidate minus A0, mean over theories (test worlds of 150 root entities) | upper end of the interval below -0.10 nats | otherwise |
 | false selection (R2) | pooled share of G-shift families with a to-many planted parent for which the candidate is chosen | upper end of the interval at most 0.05 | otherwise |
 
+A0 here is the learner with gate search (`map_family(..., 2, True)`), its gate used in the held-out log-likelihood (R12). The
+candidate is chosen exactly as `learn_theory(..., noisy_or_candidate=True, noisy_or_margin=5)` chooses it: it must beat A0's own
+table by the margin (R13; `learn.family_noisy_or`). Every record carries both gains: `bic_gain` (against the best of all tables,
+A0's own included, the one that decides) and `bic_gain_slots` (against the tables with no parent or one to-many parent, check 3
+of Experiment 6, a registered secondary output).
+
 A theory that cannot take the mechanism is dropped, counted and listed with its reason; no later seed replaces it (R8). The
 development run `measure h6c --seed0 N` is unchanged and is not the confirmation.
 
