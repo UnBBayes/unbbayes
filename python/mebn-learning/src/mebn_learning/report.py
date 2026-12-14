@@ -20,6 +20,30 @@ def _feature_text(schema, child: str, f: dict) -> str:
     return f"{name} of {f['attr']} via {describe_path(schema, etype, path)}"
 
 
+def _support_lines(schema, child: str, m: dict, min_support: int) -> list[str]:
+    """The table rows with their number of cases (rows under ``min_support`` marked) and the related-instance ranges."""
+    out: list[str] = []
+    if m.get("related"):
+        etype = schema.attr(child).etype
+        out.append("Related instances per grounding in training (min to max, mean):")
+        from .core import Step, describe_path
+
+        for r in m["related"]:
+            path = tuple(Step(s["fk"], s["fwd"]) for s in r["path"])
+            out.append(
+                f"- {r['attr']} via {describe_path(schema, etype, path)}: {r['min']} to {r['max']} (mean {r['mean']:.1f})"
+            )
+        out.append("")
+    if m.get("rows"):
+        out += [f"| table row | cases | probabilities (states 0..{schema.attr(child).r - 1}) |", "|---|---|---|"]
+        for r in m["rows"]:
+            mark = f" **LOW: under {min_support} cases**" if r["low"] else ""
+            probs = ", ".join(f"{p:.2f}" for p in r["probabilities"])
+            out.append(f"| {r['label']} | {r['cases']}{mark} | {probs} |")
+        out.append("")
+    return out
+
+
 def render_report(theory: dict, title: str = "Learned theory") -> str:
     """Render the dict returned by ``learn_theory`` as Markdown.
 
@@ -48,6 +72,7 @@ def render_report(theory: dict, title: str = "Learned theory") -> str:
                 f"- gate: {'' if g['positive'] else 'not '}{g['sub']} (probability of some gate {m['gate_probability']:.3f})"
             )
         out.append("")
+        out += _support_lines(schema, child, m, theory.get("min_support", 20))
         if fam["arcs"]:
             out += ["| arc | probability | source |", "|---|---|---|"]
             out += [f"| {a['description']} | {a['probability']:.3f} | {a['source']} |" for a in fam["arcs"]]

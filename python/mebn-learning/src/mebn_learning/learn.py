@@ -21,6 +21,7 @@ from .core import (
     Schema,
     Skeleton,
     candidate_slots,
+    config_index,
     describe_path,
     fitted_table,
     posterior,
@@ -29,6 +30,9 @@ from .core import (
 from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
 
 FORMAT = "mebn-learning-theory/1"
+#: A table row fitted on fewer cases than this is marked in the report (pilot Experiment 6: a user must see
+#: when an answer rests on few cases).
+MIN_SUPPORT = 20
 
 
 def learn_theory(
@@ -41,6 +45,7 @@ def learn_theory(
     search_gates: bool = True,
     noisy_or_candidate: bool = False,
     noisy_or_margin: float = 0.0,
+    min_support: int = MIN_SUPPORT,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -49,6 +54,8 @@ def learn_theory(
     With ``noisy_or_candidate`` a family that has a many-valued candidate slot also gets a ``noisy_or`` entry: the best
     noisy-or over a count (see ``noisy_or.py``), its BIC against the best table, and whether BIC chooses it.
     The candidate is off by default until the research lead sets the BIC margin (``noisy_or_margin``, nats; 0 = plain BIC).
+    Every family's MAP table also lists its rows with the number of training cases behind each (``map.rows``), flagging
+    rows under ``min_support`` cases, and the range of related instances per parent slot (``map.related``).
     """
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
@@ -59,6 +66,7 @@ def learn_theory(
             # The first templates of the order have no candidate parent: their theory is the marginal.
             marginal = fitted_table(values[child], attr.r, [], [])
             families[child] = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
+            _add_support(families[child], schema, g, values, child, [], None, min_support)
             families[child]["local_distribution"] = "table"
             continue
         m = map_family(schema, g, values, child, cand, max_parents, search_gates)
@@ -80,6 +88,7 @@ def learn_theory(
         families[child] = _family_json(
             schema, child, arcs, feats, gate, gate_p, table, evidence, "data", float(w[best])
         )
+        _add_support(families[child], schema, g, values, child, feats, mask, min_support)
         if noisy_or_candidate:
             map_bic = _map_bic(schema, g, values, child, feats, mask)
             cand_no = noisy_or.best_candidate(schema, g, values, child, cand, map_bic, noisy_or_margin)
@@ -88,7 +97,79 @@ def learn_theory(
         families[child]["local_distribution"] = (
             "noisy-or" if families[child].get("noisy_or", {}).get("chosen") else "table"
         )
-    return {"format": FORMAT, "schema": schema_to_dict(schema, order), "families": families}
+    return {
+        "format": FORMAT,
+        "min_support": min_support,
+        "schema": schema_to_dict(schema, order),
+        "families": families,
+    }
+
+
+def _feature_state_label(schema: Schema, etype: str, f, j: int) -> str:
+    """Words for state ``j`` of the aggregate column of feature ``f`` (see ``Grounder.column`` for the coding)."""
+    # name the slot with its path, so two slots on the same template stay apart
+    attr, kind = f"{f.slot.attr} via {describe_path(schema, etype, f.slot.path)}", f.agg[0]
+    if kind == "VALUE":
+        return f"{attr} = {j}"
+    if kind == "ANY":
+        return f"{'some' if j == 1 else 'no'} {attr} = {f.agg[1]}"
+    return f"most frequent {attr} = {j}" if j < schema.attr(f.slot.attr).r else f"no {attr} instance"
+
+
+def _add_support(
+    fam: dict, schema: Schema, g: Grounder, values, child: str, feats, mask, min_support: int = MIN_SUPPORT
+) -> None:
+    """Add ``map.rows`` (one entry per table row: label, cases, probabilities, ``low``) and ``map.related`` to a family.
+
+    Cases are the training child groundings whose parent summary falls in the row, counted exactly as the table is
+    fitted; a gated table has one more row, the default, for the groundings outside the gate. ``map.related`` gives,
+    per parent slot, the minimum, maximum and mean number of related instances over the groundings the table covers.
+    """
+    a = schema.attr(child)
+    n = len(values[child])
+    cols, cards = zip(*[g.column(a.etype, f, values) for f in feats]) if feats else ((), ())
+    cfg, q = config_index(list(cols), list(cards), n)
+    q_tot = q
+    if mask is not None:
+        cfg = np.where(mask, cfg, q)
+        q_tot = q + 1
+    cases = np.bincount(cfg, minlength=q_tot)
+    table = np.asarray(fam["map"]["table"])
+    rows = []
+    for k in range(q_tot):
+        if mask is not None and k == q:
+            label = "outside the gate (default row)"
+        else:
+            # first parent is the most significant digit of the row index
+            digits, rest = [], k
+            for card in reversed(cards):
+                digits.append(rest % card)
+                rest //= card
+            parts = [_feature_state_label(schema, a.etype, f, j) for f, j in zip(feats, reversed(digits))]
+            label = ", ".join(parts) if parts else "all groundings"
+        rows.append(
+            {
+                "label": label,
+                "cases": int(cases[k]),
+                "probabilities": table[k].tolist(),
+                "low": bool(cases[k] < min_support),
+            }
+        )
+    covered = np.ones(n, dtype=bool) if mask is None else mask
+    related = []
+    for f in feats:
+        total = g.counts(a.etype, f.slot, values).sum(axis=1)[covered]
+        related.append(
+            {
+                "attr": f.slot.attr,
+                "path": [{"fk": s.fk, "fwd": s.fwd} for s in f.slot.path],
+                "min": int(total.min()) if len(total) else 0,
+                "max": int(total.max()) if len(total) else 0,
+                "mean": float(total.mean()) if len(total) else 0.0,
+            }
+        )
+    fam["map"]["rows"] = rows
+    fam["map"]["related"] = related
 
 
 def _family_json(

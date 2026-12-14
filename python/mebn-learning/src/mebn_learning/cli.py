@@ -67,6 +67,7 @@ def _build_parser() -> argparse.ArgumentParser:
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
     l.add_argument("--max-parents", type=int, default=2)
     l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    l.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
     l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
     l.add_argument(
         "--noisy-or-margin",
@@ -140,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
                 search_gates=not args.no_gates,
                 noisy_or_candidate=args.noisy_or,
                 noisy_or_margin=args.noisy_or_margin,
+                min_support=args.min_support,
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)

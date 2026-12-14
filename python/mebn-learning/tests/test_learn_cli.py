@@ -120,3 +120,49 @@ def test_bundled_example_is_what_its_command_generates(tmp_path):
     assert main([*cmd, "--set", "p_gated_theories=0"]) == 0
     for f in sorted(p.name for p in out.iterdir()):
         assert (out / f).read_bytes() == (EXAMPLE / f).read_bytes(), f
+
+
+def test_rows_carry_their_cases_and_low_support_is_marked(example_theory):
+    values = read_dataset(EXAMPLE)[3]
+    for child, fam in example_theory["families"].items():
+        m = fam["map"]
+        rows = m["rows"]
+        # every grounding of the child's type falls in exactly one row
+        assert sum(r["cases"] for r in rows) == len(values[child])
+        assert len(rows) == len(m["table"])
+        assert all(r["low"] == (r["cases"] < example_theory["min_support"]) for r in rows)
+        assert len(m["related"]) == len(m["features"])
+        assert all(r["min"] <= r["mean"] <= r["max"] for r in m["related"])
+
+
+def test_report_marks_low_rows_and_prints_ranges(example_theory):
+    text = render_report(example_theory)
+    assert "Related instances per grounding in training" in text
+    assert "| table row | cases |" in text
+    # a threshold above every row count marks every row; a threshold of 0 marks none
+    schema, order, skel, values = read_dataset(EXAMPLE)
+    big = learn_theory(schema, order, skel, values, min_support=10**9)
+    assert "**LOW: under 1000000000 cases**" in render_report(big)
+    none = learn_theory(schema, order, skel, values, min_support=0)
+    assert "LOW" not in render_report(none)
+    assert all(not r["low"] for f in none["families"].values() for r in f["map"]["rows"])
+
+
+def test_a_gated_family_has_a_default_row():
+    import numpy as np
+
+    from mebn_learning.core import Attr, Schema, Skeleton
+
+    # tiny hand-made world: one type with a subclass, one child attribute that depends on the gate only
+    schema = Schema(["T"], [], [Attr("A", "T", 2), Attr("B", "T", 2)], {"T": ["T_s"]})
+    rng = np.random.default_rng(0)
+    n = 200
+    sub = rng.random(n) < 0.5
+    a = rng.integers(0, 2, n)
+    b = np.where(sub, a, rng.integers(0, 2, n))
+    skel = Skeleton({"T": n}, {}, {"T_s": sub})
+    th = learn_theory(schema, ["A", "B"], skel, {"A": a, "B": b})
+    rows = th["families"]["B"]["map"]["rows"]
+    assert sum(r["cases"] for r in rows) == n
+    if th["families"]["B"]["map"]["gate"]:
+        assert rows[-1]["label"].startswith("outside the gate")
