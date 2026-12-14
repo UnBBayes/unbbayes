@@ -271,6 +271,11 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
        bundle attached. That publication deploys the docs from the tag, and the news follows.
+       The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
+       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
+       `--latest=false`, after the core's release, so the live docs are the ones of that commit
+       (`docs/developer/docs-on-release.md`).
 
     Core 4.49.0 counts as **released** only at step 3, when its GitHub release is published. Between
     steps 1 and 3 it stays active in the portfolio ("library tagged; final waits on its bundled
