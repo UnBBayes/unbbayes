@@ -282,6 +282,26 @@ class MainTest(unittest.TestCase):
                           "2 links"], printed.splitlines())
 
 
+class ReleasesSummaryTest(unittest.TestCase):
+    """The one-line summary of the current release in releases.tsv names the plug-in versions that were
+    released with it: a plug-in re-released later (Learning 1.14.11 became 1.14.12, #1834) must not leave
+    the old number in the index pages (the Uber TL's review of #1793)."""
+
+    HERE = Path(__file__).parent
+
+    def test_summaries_name_the_released_plugin_versions(self):
+        import re
+        import set_versions
+        versions = set_versions.resolve(set_versions.read_versions(self.HERE / render.RELEASED_VERSIONS))
+        core = versions[set_versions.CORE]
+        row = [r for r in render.read_releases(self.HERE / render.RELEASES) if r[0] == core][0]
+        names = {"Learning": "unbbayes.learning"}
+        for summary in (row[3], row[4]):
+            for label, artifact in names.items():
+                for number in re.findall(label + r" (\d+\.\d+\.\d+)", summary):
+                    self.assertEqual(versions[artifact], number, f"{label} in: {summary}")
+
+
 class LinksTest(unittest.TestCase):
 
     def test_trailing_punctuation_and_brackets_are_not_part_of_a_link(self):

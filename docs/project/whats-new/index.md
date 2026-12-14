@@ -5,7 +5,7 @@ Every release has its own page, which is never rewritten when a later release co
 
 ## Latest: 4.49.0
 
-The core on Maven Central as org.unbbayes, a permanent-evidence fix, a real Build ID, and the plug-ins P1, Learning 1.14.11 and Assistant alpha 2 released with it. [What's new in 4.49.0](4.49.0.md).
+The core on Maven Central as org.unbbayes, a permanent-evidence fix, a real Build ID, and the plug-ins P1, Learning 1.14.12 and Assistant alpha 2 released with it. [What's new in 4.49.0](4.49.0.md).
 
 ## Other components
 

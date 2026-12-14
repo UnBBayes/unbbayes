@@ -5,7 +5,7 @@ Cada versão tem a sua página, que não é reescrita quando sai uma versão pos
 
 ## Mais recente: 4.49.0
 
-O núcleo no Maven Central como org.unbbayes, uma correção de evidência permanente, um Build ID de verdade e os plug-ins P1, o Learning 1.14.11 e a Assistente alfa 2 lançados com ela. [Novidades da 4.49.0](4.49.0.md).
+O núcleo no Maven Central como org.unbbayes, uma correção de evidência permanente, um Build ID de verdade e os plug-ins P1, o Learning 1.14.12 e a Assistente alfa 2 lançados com ela. [Novidades da 4.49.0](4.49.0.md).
 
 ## Outros componentes
 
