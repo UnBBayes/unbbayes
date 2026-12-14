@@ -158,6 +158,7 @@ nav:
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
+          - Modelos da galeria: pt/galeria.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
