@@ -6,7 +6,7 @@ changed since only by amendments (version 1.1 is amendment 1; issues #1719 and #
 ``docs/evaluation-plan-freeze.md`` is the record of the freeze and the rule for amendments.
 
 These tests fail when the plan is edited without its hash, when its text changes without a new version
-number, or when the freeze record loses a version. In a clone with history they also read each version's
+number, or when the freeze record loses a version or a ruling. In a clone with history they also read each version's
 text at the commit that put it on ``main``, so a frozen version cannot be rewritten in place; CI is such a
 clone, and there a missing history fails the test where a local shallow clone skips it. And they pin
 two rules of the plan with worked examples, so that every implementation can be compared with the same
@@ -45,6 +45,10 @@ PINS = {
 
 #: Where the plan is at the pinned commits, from the root of the repository.
 PLAN_IN_REPOSITORY = "python/mebn-learning/docs/evaluation-plan.md"
+
+#: The rulings on the measures of H1, H2 and H6 (issue #1719), by the tags that issues, pull requests and code
+#: cite. Each has one entry in the record's "Deviations and readings". A later ruling adds its tag; none is removed.
+RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 15)))
 
 #: An invented commit SHA for the examples of the seed rule. It is no run freeze.
 EXAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
@@ -134,6 +138,28 @@ def test_freeze_record_keeps_every_version():
     for version, sha in VERSIONS.items():
         assert f"| {version} |" in record
         assert sha in record, f"docs/evaluation-plan-freeze.md has lost the hash of version {version}"
+
+
+def deviation_entries() -> list[tuple[int, str]]:
+    """The numbered entries of the record's "Deviations and readings": (number, first line after the number)."""
+    record = RECORD.read_text(encoding="utf-8")
+    section = record.split("\n## Deviations and readings\n", 1)[1].split("\n## ", 1)[0]
+    return [(int(m.group(1)), m.group(2)) for m in re.finditer(r"^(\d+)\. (.*)$", section, flags=re.MULTILINE)]
+
+
+def test_deviations_and_readings_are_numbered_without_a_gap():
+    # an entry is never removed or reworded (the record says so); a missing number shows a removed one
+    numbers = [n for n, _ in deviation_entries()]
+    assert numbers == list(range(1, len(numbers) + 1)), numbers
+    assert len(numbers) >= 5 + len(RULINGS)  # the five entries of the first record, then the rulings
+
+
+def test_freeze_record_lists_every_ruling():
+    # issues and code say "ruling R10"; the tag must lead to exactly one entry of the record
+    lines = [line for _, line in deviation_entries()]
+    for tag in RULINGS:
+        entries = [line for line in lines if line.startswith(f"**{tag} (")]
+        assert len(entries) == 1, f"{tag} has {len(entries)} entries in the freeze record"
 
 
 def test_every_version_but_the_newest_is_pinned():

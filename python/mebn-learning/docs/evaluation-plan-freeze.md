@@ -162,3 +162,91 @@ each deviation as it was made.
    - The primary analysis of a registered run uses no `"order"` list.
    - Recorded first on [#1776](https://github.com/UnBBayes/unbbayes/pull/1776#issuecomment-7684842948);
      `loaders.md` has the rule as the package applies it.
+
+Entries 6 to 21 are the rulings made on #1719 for the measures of H1, H2 and H6 on generated
+data. Issues, pull requests and code cite them by their tags: item 6a, item 6b, and R1 to R14. All
+were made on 14 December 2026 UTC, before the run freeze of that part, so before any of its
+confirmation seeds existed. The research lead, who made them, had seen no result of the confirmatory
+measures on any seed, and for part C of H6 knew only the development run that the plan quotes. Items
+6a and 6b and R1 to R11 were recorded first in
+[this comment](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685348798) (02:15 UTC),
+and R12 to R14 in
+[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685770125) (02:40 UTC).
+
+6. **Item 6a (reading): "as a parent" in H2.** The comparison arm "the context as a parent" is the
+   parents A0 chooses without gate search, plus the subclass indicator of the child's type as one
+   more parent. It can have three parents: the cap of two is a cap on the search. It is the arm of
+   the pilot whose numbers set the bar of −0.005 nats, and the harder arm to match.
+7. **Item 6b (reading): the size of H6's test worlds.** "G-shift at 200 root entities" is the
+   training size, as every size in section 2.1 is. Each test world has 150 root entities, as in the
+   pilot and in the development run of part C. By the same reading the test world of part C, on
+   G-out at fan-in 12, has 150 root entities; that last sentence is recorded first here.
+8. **R1 (reading): "refuted if any of these fails" (H2, H6).** A condition fails when it is not met.
+   So H2 and each part of H6 end as supported or refuted, never as inconclusive. H1 has its own
+   rule and can be inconclusive. Reason: the plan writes "wholly" where it means an interval wholly
+   on the other side (H5, H8, H10), and it says so where an interval that includes 0 refutes (H3,
+   H4, H7). H2 and H6 say "fails" with neither.
+9. **R2 (reading): "at least 0.70" and "at most 5%" (H2 (a), H6 (C)).** Gate recovery, false gates
+   and the false selection of the noisy-or are decided on the 95% interval of the pooled rate, as
+   rule 5 decides every primary test. Recovery is supported if the lower end is at least 0.70. False
+   gates and false selection are supported if the upper end is at most 0.05. The estimate is printed
+   beside the interval. The sentences alone would also allow the estimate. This is the stricter
+   reading, and it makes H2 harder to support. Another reading would be an amendment, made before
+   the run freeze.
+10. **R3 (reading): which average.** Slot F1 and the rates are pooled over the families of the
+    resampled theories. Differences of log-likelihood and of excess log-loss are the mean per theory
+    over the families the test names, then the mean over theories (rule 4: paired differences on the
+    same data sets). "Pooled over the three sizes" is the mean of the three sizes' means, with
+    theories resampled inside each size.
+11. **R4 (reading): "ungated families" (H2 (a)).** Families with at least one planted parent and no
+    planted gate, in every theory. False gates are tested at each of 50, 100, 200 and 500 root
+    entities.
+12. **R5 (reading): candidate slots.** Every typed path of length up to 2 to a template earlier in
+    the order, the same for A0, `ONE` and `FLAT`. This is harder than the pilot, where a family had
+    its planted slots and four others.
+13. **R6 (reading): held-out worlds of H1 and H2.** A fresh world of the same theory with the same
+    number of root entities, at fan-in 3.
+14. **R7 (reading): H6, parts A and B.** The families are those whose planted table has a to-many
+    parent. A0 searches gates here too, as section 3.1 defines it. `ONE` sees one random related
+    instance in the test world as well. There is one test per test world.
+15. **R8 (reading): a theory that gives no records.** It is dropped, counted and listed with its
+    reason, and no other seed takes its place. For `G-out/noisy-or/200` the items are 0 to 199, and
+    a theory that cannot take the mechanism is dropped in the same way.
+16. **R9 (reading): random draws inside one item.** They use a stream derived from that item's seed.
+    This concerns the related instances that `ONE` draws.
+17. **R10 (reading): the p-value for Holm's correction (rule 6).** For a primary test it is
+    min(1, 2(k + 1)/(B + 1)), where k is the number of resamples that are not on the claimed side of
+    the test's threshold and B is 10,000. It is doubled because the uncorrected rule is a two-sided
+    95% interval. A resample that lands on the threshold is on the claimed side where the test
+    supports at the threshold ("at least", "at most") and is not where it does not ("above",
+    "below"); that sentence was recorded first with R12 to R14.
+18. **R11 (reading): H1 with gate search on one side.** H1 stays as registered: A0 searches gates,
+    and `ONE` has no subclass column. The report also gives, as secondary outputs, H1 apart for
+    theories with and without a planted gate, and A0 without gate search against `ONE`.
+19. **R12 (ruling): in part C of H6, A0 is the registered arm.** Section 3.1 gives A0 gate search.
+    So in part C A0 is learned as in the other tests, with at most two parents and gate search, and
+    its held-out log-likelihood uses its gate. The development measure that existed when this was
+    ruled learned it without gate search.
+20. **R13 (reading): "the best table of a family" (H6 (C)).** The noisy-or is compared, by BIC, with
+    the best of these tables: A0's own table for the family, with its parents and its gate; the
+    table with no parent; and every table with one to-many parent, in each of its aggregations. That
+    is the rule of the learner (`learn_theory` with the noisy-or candidate and a margin of 5 nats).
+    For every family it counts, the confirmatory measure makes the learner's choice.
+    - The families counted are the noisy-or child on G-out and, on G-shift, the families with a
+      planted to-many parent for which a noisy-or candidate exists.
+    - The development measure that existed when this was ruled left A0's own table out of the
+      comparison. The development numbers in the plan's H6 paragraph come from that narrower
+      comparison, and they stay what they are: a development run.
+    - The margin of 5 nats does not change.
+21. **R14 (ruling): what the frozen code writes.** Every record that a registered output needs is
+    written by the code of the run freeze, so that no later code has to run on confirmation seeds.
+    - For every data set, per theory and world: the realised mean number of related instances of
+      each relation (section 2.1).
+    - For H6, per family and fan-in: the part of A0's excess log-loss that falls on test groundings
+      whose table row was fitted on fewer than 20 training groundings, and the share of test
+      groundings on such rows. The default row of a gated table counts as a row.
+    - For H6, the three training-data checks of Experiment 6. The noisy-or's BIC gain over the best
+      of the table with no parent and the tables with one to-many parent is always written. The
+      other two, the count-binned table and the number of related instances as one more parent, may
+      be left out of the frozen run; the report then lists them as computed after the run freeze by
+      later code.
