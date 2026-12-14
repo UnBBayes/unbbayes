@@ -48,6 +48,54 @@ public class K2 extends K2Toolkit{
      */
     public K2(List<Node> variables, int[][] dataBase, int vector[], long
             caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints){
+    	this(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, null);
+    }
+
+    /**
+     * Runs K2 under background knowledge, and stops when cancelled (issue #1687).
+     * <p>
+     * K2 checks for a cancel before every score, so it stops within one score. It is cancelled by
+     * {@link CancelFlag#cancel()} or by interrupting the thread that runs it. A cancelled run gives no
+     * network: every variable's parent list goes back to what it held when this constructor was
+     * called, and the constructor throws.
+     *
+     * @param variables the variables; their parent lists receive the result.
+     * @param dataBase the data, one row per case.
+     * @param vector how many times each row repeats, if compacted.
+     * @param caseNumber number of cases.
+     * @param metric a {@link AlgorithmController.METRICS} name.
+     * @param param K2's threshold, as a power of ten; null or empty for 0.
+     * @param compacted whether {@code vector} holds row counts.
+     * @param constraints required and forbidden arcs and an order; null or empty for none.
+     * @param cancelFlag the switch that stops the run; null for none (an interrupt still stops it).
+     * @throws IllegalArgumentException if the constraints are invalid (see
+     *         {@link StructureConstraints#check}) or a required arc goes against K2's order.
+     * @throws LearningCancelledException if the run was cancelled; the parent lists are as they were.
+     */
+    public K2(List<Node> variables, int[][] dataBase, int vector[], long
+            caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints,
+            CancelFlag cancelFlag){
+    	setCancelFlag(cancelFlag);
+    	// the parent lists the run will change, to put back if it is cancelled
+    	List<List<Node>> start = new ArrayList<List<Node>>();
+    	for (Node node : variables) {
+    		start.add(new ArrayList<Node>(node.getParents()));
+    	}
+    	try {
+    		run(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints);
+    	} catch (LearningCancelledException cancelled) {
+    		for (int i = 0; i < variables.size(); i++) {
+    			List<Node> parents = variables.get(i).getParents();
+    			parents.clear();
+    			parents.addAll(start.get(i));
+    		}
+    		throw cancelled;
+    	}
+    }
+
+    /** The search itself: what the constructor did before the cancel hook (issue #1687). */
+    private void run(List<Node> variables, int[][] dataBase, int vector[], long
+            caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints){
     	Object[]  zMax;
     	LearningNode z;
         LearningNode variable;

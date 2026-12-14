@@ -27,6 +27,9 @@ public abstract class ScoringToolkit extends LearningToolkit{
 
     private int metric;    
 
+    /** The switch that stops the search, or null (issue #1687). */
+    private CancelFlag cancelFlag;
+
     private double equivalentSampleSize = DEFAULT_EQUIVALENT_SAMPLE_SIZE;
     
     
@@ -197,7 +200,29 @@ public abstract class ScoringToolkit extends LearningToolkit{
        return localScore.score(counts);
    }
 
+   /**
+    * Sets the flag that stops the search (issue #1687); null for none. The thread's interrupt status
+    * stops it either way.
+    */
+   protected void setCancelFlag(CancelFlag cancelFlag){
+       this.cancelFlag = cancelFlag;
+   }
+
+   /**
+    * Throws if the search was cancelled: the {@link CancelFlag} was set or the running thread was
+    * interrupted (its interrupt status is left as it is). Called before every score, which is the unit
+    * of work of both learners, so a cancel is seen within one score and never waits for a whole step.
+    *
+    * @throws LearningCancelledException if the search was cancelled.
+    */
+   protected void checkCancelled(){
+       if ((cancelFlag != null && cancelFlag.isCancelled()) || Thread.currentThread().isInterrupted()) {
+           throw new LearningCancelledException();
+       }
+   }
+
    protected double getG(LearningNode variable , ArrayList<Node> parents){
+       checkCancelled();
        switch(metric){       
            case 0 : return gGH(variable, parents);
            case 1 : return gMDL(variable, parents);
