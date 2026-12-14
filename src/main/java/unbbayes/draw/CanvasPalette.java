@@ -188,10 +188,11 @@ public final class CanvasPalette {
 
 	/**
 	 * Maps a legacy AWT colour to this palette (see the class comment); any other colour is
-	 * returned unchanged. Null stays null.
+	 * returned unchanged. Null stays null. Red and blue are mapped only for outlines and
+	 * labels: a red or blue fill is a colour someone chose, and stays (#1683).
 	 *
 	 * @param c a colour a shape is about to paint with
-	 * @param role what the colour is used for, which decides what white and blue mean
+	 * @param role what the colour is used for, which decides what white, red and blue mean
 	 */
 	public Color themed(Color c, Role role) {
 		if (c == null) {
@@ -209,10 +210,13 @@ public final class CanvasPalette {
 		if (c.equals(LEGACY_UTILITY)) {
 			return utilityFill;
 		}
-		if (c.equals(LEGACY_HOVER)) {
+		// #1683: red and blue are legacy outline colours, mapped only where an outline or label
+		// is drawn. As a fill they are colours someone chose ("colour L red"): mapping a red fill
+		// to the accent made a coloured, selected node look like a selection fill.
+		if (c.equals(LEGACY_HOVER) && role != Role.FILL) {
 			return accent;
 		}
-		if (c.equals(LEGACY_LINE)) {
+		if (c.equals(LEGACY_LINE) && role != Role.FILL) {
 			return role == Role.TEXT ? text : nodeBorder;
 		}
 		if (c.equals(LEGACY_BACKGROUND)) {

@@ -38,6 +38,43 @@ public class CanvasPaletteTest {
 		}
 	}
 
+	/**
+	 * Red and blue fills are colours someone chose ("colour L red"), not the legacy outline
+	 * colours: they stay, in both themes, while red and blue outlines still follow the theme
+	 * (#1683: a red node showed the accent blue).
+	 */
+	@Test
+	public void redAndBlueFillsStay() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertEquals(Color.red, p.themed(Color.red, Role.FILL));
+			assertEquals(Color.blue, p.themed(Color.blue, Role.FILL));
+			assertEquals(p.accent(), p.themed(Color.red, Role.LINE));
+			assertEquals(p.nodeBorder(), p.themed(Color.blue, Role.LINE));
+		}
+	}
+
+	/**
+	 * The selection border (the accent) against common chosen fills (#1683, the Product
+	 * designer's check). Many are under 3:1 against the border (red 1.3:1 in light, magenta
+	 * 1.2:1 in dark). The border still stands at 3:1 or more against the canvas (4.8:1 light,
+	 * 7.3:1 dark), so a selected node's edge is always visible; the halo adds a soft glow
+	 * outside it but, at alpha 70, is not 3:1 on its own. Java's named colours stand in for
+	 * the picker's swatches: the canvas uses Swing's JColorChooser, which has no fixed eight.
+	 */
+	@Test
+	public void selectionStaysVisibleOnChosenFills() {
+		// pure yellow, green, orange and cyan are the node types' legacy default fills, mapped to
+		// the theme on purpose (mapsLegacyColoursToThePalette); the others are kept as chosen
+		Color[] kept = {Color.red, Color.blue, Color.magenta, Color.gray, new Color(0xE11D48)};
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertTrue(CanvasPalette.contrast(p.accent(), p.canvas()) >= 3);
+			for (Color fill : kept) {
+				assertEquals(fill, p.themed(fill, Role.FILL));
+				assertTrue(fill.toString(), !fill.equals(p.accent()));
+			}
+		}
+	}
+
 	@Test
 	public void keepsColoursTheUserChose() {
 		Color custom = new Color(12, 200, 99);
