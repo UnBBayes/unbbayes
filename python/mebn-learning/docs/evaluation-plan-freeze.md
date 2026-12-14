@@ -163,15 +163,17 @@ each deviation as it was made.
    - Recorded first on [#1776](https://github.com/UnBBayes/unbbayes/pull/1776#issuecomment-7684842948);
      `loaders.md` has the rule as the package applies it.
 
-Entries 6 to 21 are the rulings made on #1719 for the measures of H1, H2 and H6 on generated
-data. Issues, pull requests and code cite them by their tags: item 6a, item 6b, and R1 to R14. All
+Entries 6 to 23 are the rulings made on #1719 for the measures of H1, H2 and H6 on generated
+data. Issues, pull requests and code cite them by their tags: item 6a, item 6b, and R1 to R16. All
 were made on 14 December 2026 UTC, before the run freeze of that part, so before any of its
 confirmation seeds existed. The research lead, who made them, had seen no result of the confirmatory
 measures on any seed, and for part C of H6 knew only the development run that the plan quotes. Items
 6a and 6b and R1 to R11 were recorded first in
 [this comment](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685348798) (02:15 UTC),
-and R12 to R14 in
-[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685770125) (02:40 UTC).
+R12 to R14 in
+[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685770125) (02:40 UTC),
+and R15 and R16 in
+[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7686361570) (03:15 UTC).
 
 6. **Item 6a (reading): "as a parent" in H2.** The comparison arm "the context as a parent" is the
    parents A0 chooses without gate search, plus the subclass indicator of the child's type as one
@@ -245,8 +247,51 @@ and R12 to R14 in
     - For H6, per family and fan-in: the part of A0's excess log-loss that falls on test groundings
       whose table row was fitted on fewer than 20 training groundings, and the share of test
       groundings on such rows. The default row of a gated table counts as a row.
-    - For H6, the three training-data checks of Experiment 6. The noisy-or's BIC gain over the best
-      of the table with no parent and the tables with one to-many parent is always written. The
-      other two, the count-binned table and the number of related instances as one more parent, may
-      be left out of the frozen run; the report then lists them as computed after the run freeze by
-      later code.
+    - For H6, the three training-data checks of Experiment 6, for each G-shift family with a planted
+      to-many parent and for the noisy-or child on G-out: (1) the log marginal likelihood of the
+      table over the count binned as 0, 1, 2, 3 or more, minus that of A0's table; (2) the log Bayes
+      factor for adding "more related instances than the median" as a parent next to A0's parents;
+      (3) the noisy-or's BIC gain over the best of the table with no parent and the tables with one
+      to-many parent.
+    - Check (3) and the two items before the checks are not optional. If porting checks (1) and (2)
+      would hold the run freeze for long, the TL can leave these two out of the frozen run. The
+      report then says that they were computed after the run freeze by later code, as a listed
+      deviation. They carry no bar.
+22. **R15 (ruling; it corrects the comparison of check (1) in R14): what the three checks of
+    Experiment 6 compare.** The plan names the checks by the experiment, so each is computed as the
+    pilot's code computes it (`pilot/exp6_fanin_shift/run.py`): in the form of its Part B for the
+    noisy-or child on G-out, and in the form of its Part A for a G-shift family with a planted
+    to-many parent. Where Part A did not compute a check, the form of Part B is applied to the
+    planted to-many parent. The pilot's learner had no gate.
+    - Check (1), the count table: the log marginal likelihood of the table over the count binned as
+      0, 1, 2, 3 or more, minus the largest log marginal likelihood of a table with one parent on
+      the same slot, over that slot's aggregations. Neither table has a gate. On G-out the count is
+      that of the planted state over the planted slot. On G-shift the check is computed for each
+      planted to-many parent whose aggregation is `ANY(v)`, with the count of state `v`, and the
+      largest value is taken. It is null for a family whose planted to-many parents are all `MODE`.
+    - What this corrects: R14 described check (1) as the count table "minus that of A0's table".
+      The pilot does not compare with A0's table. Where A0's table has a second parent or a gate,
+      the count table loses against it whatever the count does, and the check fires less often. The
+      comparison with A0's own table, parents and gate, stays in the records under its own name,
+      with the same count table, and the report gives it as an extra.
+    - Check (2), the number of related instances: the log Bayes factor for adding "more related
+      instances over the slot than the median" as one more parent of A0's own table. Both sides
+      carry A0's parents and A0's gate (R12). The median is taken over all groundings of the
+      child's type. On G-out the slot is the planted one. On G-shift it is each to-many slot among
+      the parents A0 chose, and the largest value is taken; the check is null if A0 chose none.
+    - Check (3) is as R14 says.
+    - The report gives, for each of the two data sets, the share of families where a check is above
+      0, which is the pilot's threshold, and for check (3) also above the registered margin of 5
+      nats. A family where a check is null is left out of that check's share, and the report gives
+      the number left out.
+    - The allowance of R14 for checks (1) and (2) stands.
+23. **R16 (ruling): what an H6 record says about its planted to-many parents.** Section 2.1 has H6
+    analysed against the realised numbers of related instances, and a relation that joins types
+    further apart reaches many more of them. So every family record of H6 names its planted to-many
+    parents: the slot and the aggregation, and for the noisy-or child the slot and the counted
+    state. For each of them it gives the mean number of related instances the slot reaches, in the
+    training world and in each test world of the record.
+    - The records meant are those of the G-shift families of parts A and B, the false-selection
+      records of part C, and the record of the noisy-or child.
+    - Without this, later code would have to generate the theories again from confirmation seeds
+      to tell which relation a family's result belongs to.
