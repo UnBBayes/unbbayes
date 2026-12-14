@@ -3,36 +3,53 @@
 # builds and signs the bundles of unbbayes.learning and unbbayes.learning.incrementalLearning with a
 # throwaway key, checks them, and uploads nothing. Same steps as dry-run-mcp.sh (#1477).
 #
-#   tools/release/central/dry-run-learning.sh      # from anywhere; changes no tracked file it leaves behind
+#   tools/release/central/dry-run-learning.sh [LOCAL_REPO]      # from anywhere; needs java, mvn, gpg, python3
+#
+# Everything Maven writes goes to a throwaway local repository made here and deleted at the end, never to
+# ~/.m2 (PLAYBOOK section 5): the run installs a core SNAPSHOT from this checkout and release versions of
+# both plug-ins, and a copy of those in a shared repository would hide what Central really has.
+# LOCAL_REPO, if given, is read only (Maven's maven.repo.local.tail): CI passes its cache there to save
+# the downloads, and nothing the run builds is written to it.
 #
 # 1. A throwaway GPG key (one day, never published); no Central token is set, so nothing can be uploaded.
-# 2. The core is installed from this checkout: the page tests take TutorialPage from the reactor's core
-#    tests jar (#1642), the one SNAPSHOT the release check lets through, at test scope only.
-# 3. unbbayes.learning: its version is final, so `mvn -P release validate` must pass with nothing switched
-#    off; then the bundle is built and every file Central needs is checked and verified.
-# 4. incrementalLearning: while its version is a SNAPSHOT the release check must refuse it; the dry run then
-#    gives it a release version (-dryrun1) in a copy of the POM and builds and checks its bundle the same way.
+# 2. The core is installed from this checkout into the throwaway repository: the page tests take
+#    TutorialPage from the core's tests jar (#1642), the one SNAPSHOT the release check lets through, at
+#    test scope only. It is not on Central and the published POMs leave it out (flatten, below).
+# 3. Each plug-in: while its version is a SNAPSHOT, the release check must refuse it; the run then gives it
+#    a release version (-dryrun1) in the POM, put back at the end. With a release version the check must
+#    pass with nothing switched off; then the bundle is built and every file Central needs is checked.
+# 4. The bundle's POM is the one Central users get: it must name no SNAPSHOT, no test-scope dependency,
+#    and the released core that the POMs pin (the unbbayes.core.release property, read with pom-version.sh).
 set -euo pipefail
-
-CORE_VERSION=${CORE_VERSION:-4.49.0}
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 cd "$root"
-# the project version of a POM (pom-version.sh is newer than the branch this script first went into)
-pom_version() {
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
-print((root.findtext(ns + "version") or "").strip())
-' "$1"
-}
-work=$(mktemp -d)
+here="$root/tools/release/central"
+learning=modules/unbbayes.learning/pom.xml
 incremental=modules/unbbayes.learning.incrementalLearning/pom.xml
-cp "$incremental" "$work/incremental-pom.xml"
-# put the incremental POM back whatever happens: the dry run edits its version
-trap 'cp "$work/incremental-pom.xml" "$root/$incremental"; rm -rf "$work"' EXIT
 
+# the released core both plug-ins build on, from the POMs themselves (#1679), and they must agree
+CORE_VERSION=$("$here/pom-version.sh" "$learning" unbbayes.core.release)
+incremental_core=$("$here/pom-version.sh" "$incremental" unbbayes.core.release)
+test "$CORE_VERSION" = "$incremental_core" || {
+  echo "::error::the plug-ins pin different cores: learning $CORE_VERSION, incrementalLearning $incremental_core"; exit 1; }
+case "$CORE_VERSION" in
+  *-SNAPSHOT) echo "::error::unbbayes.core.release is $CORE_VERSION; a release builds on a released core"; exit 1;;
+esac
+
+work=$(mktemp -d)
+cp "$learning" "$work/learning-pom.xml"
+cp "$incremental" "$work/incremental-pom.xml"
+# put both POMs back whatever happens (the run edits their versions), then delete the throwaway repository
+trap 'cp "$work/learning-pom.xml" "$root/$learning"; cp "$work/incremental-pom.xml" "$root/$incremental"; rm -rf "$work"' EXIT
+
+# 0. The local repository: throwaway, with the caller's one (if any) behind it, read only.
+repo="$work/m2"
+mkdir -p "$repo"
+export MAVEN_ARGS="${MAVEN_ARGS:+$MAVEN_ARGS }-Dmaven.repo.local=$repo${1:+ -Dmaven.repo.local.tail=$1}"
+echo "Maven local repository for this dry run: $repo${1:+ (reads $1, writes nothing there)}"
+
+# 1. Throwaway signing key, only in this run's temporary keyring.
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 pass=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
@@ -43,20 +60,18 @@ MAVEN_GPG_PASSPHRASE=$pass
 export MAVEN_GPG_KEY MAVEN_GPG_PASSPHRASE
 unset CENTRAL_TOKEN_USER CENTRAL_TOKEN_PASSWORD
 
-# 2. the core's tests jar for the page tests (and the core itself for the reactor build)
+# 2. The core's tests jar for the page tests, into the throwaway repository only.
 mvn -B -q -DskipTests install
 
-# Checks one module's bundle: every file Central requires, every signature valid, and the POM on the
-# released core.
+# Checks one module's bundle: every file Central requires, every signature valid, and the published POM.
 check_bundle() {
   local pom=$1 artifact=$2 version=$3
-  local bundle
+  local bundle dir
   bundle="$(dirname "$pom")/target/central-publishing/central-bundle.zip"
   test -f "$bundle" || { echo "::error::no bundle at $bundle"; exit 1; }
   rm -rf "$work/bundle"
   mkdir "$work/bundle"
   unzip -q "$bundle" -d "$work/bundle"
-  local dir
   dir=$(find "$work/bundle" -type d -path "*/org/unbbayes/$artifact/$version" | head -1)
   test -n "$dir" || { echo "::error::the bundle has no org/unbbayes/$artifact/$version folder:"; unzip -l "$bundle"; exit 1; }
   for f in "$artifact-$version.jar" "$artifact-$version.pom" "$artifact-$version-sources.jar" \
@@ -66,47 +81,45 @@ check_bundle() {
     done
     gpg --batch --verify "$dir/$f.asc" "$dir/$f"
   done
-  grep -q "<unbbayes.core.release>$CORE_VERSION</unbbayes.core.release>" "$dir/$artifact-$version.pom" || {
-    echo "::error::the $artifact POM does not pin core $CORE_VERSION:"; cat "$dir/$artifact-$version.pom"; exit 1; }
-  echo "$artifact $version: bundle $(du -h "$bundle" | cut -f1), signed and checked, nothing uploaded"
+  # the published POM: no SNAPSHOT anywhere, no test-scope dependency, and the released core
+  "$here/check-published-pom.sh" "$dir/$artifact-$version.pom" "$CORE_VERSION" || {
+    cat "$dir/$artifact-$version.pom"; exit 1; }
+  echo "$artifact $version: bundle $(du -h "$bundle" | cut -f1), signed and checked, POM clean, nothing uploaded"
 }
 
-# 3. unbbayes.learning
-learning=modules/unbbayes.learning/pom.xml
-version=$(pom_version "$learning")
-case "$version" in
-  *-SNAPSHOT) echo "::error::unbbayes.learning is $version; the dry run expects a release version (#1503)"; exit 1;;
-esac
-mvn -B -f "$learning" -P release validate >"$work/enforcer.log" 2>&1 || {
-  echo "::error::mvn -P release validate fails for unbbayes.learning $version:"; cat "$work/enforcer.log"; exit 1; }
-echo "released-dependencies check passes for unbbayes.learning $version on core $CORE_VERSION"
-# deploy passes through install: incrementalLearning then finds this version locally
-mvn -B -f "$learning" -P release -DskipTests -DskipUpload=true deploy
-check_bundle "$learning" unbbayes.learning "$version"
-
-# 4. incrementalLearning
-current=$(pom_version "$incremental")
-case "$current" in
-  *-SNAPSHOT)
-    if mvn -B -f "$incremental" -P release validate >"$work/enforcer.log" 2>&1; then
-      echo "::error::mvn -P release validate passed on a SNAPSHOT incrementalLearning: the check is not working"; exit 1
-    fi
-    grep -q 'cannot be a snapshot' "$work/enforcer.log" || grep -q 'SNAPSHOT version' "$work/enforcer.log" || {
-      echo "::error::the release check failed, but not for the SNAPSHOT version:"; cat "$work/enforcer.log"; exit 1; }
-    echo "released-dependencies check refuses a SNAPSHOT incrementalLearning, as it should"
-    python3 - "$incremental" <<'PY'
+# One plug-in: the release check on a SNAPSHOT (must refuse), then on a release version (must pass), then
+# the bundle. Prints nothing on stdout but Maven's and the checks' own lines.
+dry_run_module() {
+  local pom=$1 artifact=$2 version
+  version=$("$here/pom-version.sh" "$pom")
+  case "$version" in
+    *-SNAPSHOT)
+      if mvn -B -f "$pom" -P release validate >"$work/enforcer.log" 2>&1; then
+        echo "::error::mvn -P release validate passed on a SNAPSHOT $artifact: the check is not working"; exit 1
+      fi
+      grep -q 'cannot be a snapshot' "$work/enforcer.log" || grep -q 'SNAPSHOT version' "$work/enforcer.log" || {
+        echo "::error::the release check failed, but not for the SNAPSHOT version:"; cat "$work/enforcer.log"; exit 1; }
+      echo "released-dependencies check refuses a SNAPSHOT $artifact, as it should"
+      python3 - "$pom" <<'PY'
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1])
-s = p.read_text(encoding='utf-8')
+s = p.read_bytes().decode('utf-8')
 s, n = re.subn(r'<version>([0-9][^<]*?)-SNAPSHOT</version>', r'<version>\1-dryrun1</version>', s, count=1)
 assert n == 1, 'no -SNAPSHOT project version in ' + sys.argv[1]
-p.write_text(s, encoding='utf-8')
+p.write_bytes(s.encode('utf-8'))
 PY
-    ;;
-esac
-current=$(pom_version "$incremental")
-mvn -B -f "$incremental" -P release validate >"$work/enforcer.log" 2>&1 || {
-  echo "::error::mvn -P release validate fails for incrementalLearning $current:"; cat "$work/enforcer.log"; exit 1; }
-mvn -B -f "$incremental" -P release -DskipTests -DskipUpload=true deploy
-check_bundle "$incremental" unbbayes.learning.incrementalLearning "$current"
-echo "Learning dry run complete: two bundles, nothing uploaded"
+      version=$("$here/pom-version.sh" "$pom")
+      ;;
+  esac
+  mvn -B -f "$pom" -P release validate >"$work/enforcer.log" 2>&1 || {
+    echo "::error::mvn -P release validate fails for $artifact $version:"; cat "$work/enforcer.log"; exit 1; }
+  echo "released-dependencies check passes for $artifact $version on core $CORE_VERSION"
+  # deploy passes through install (into the throwaway repository): incrementalLearning then finds Learning
+  mvn -B -f "$pom" -P release -DskipTests -DskipUpload=true deploy
+  check_bundle "$pom" "$artifact" "$version"
+}
+
+# 3. and 4. Learning first: incrementalLearning depends on it.
+dry_run_module "$learning" unbbayes.learning
+dry_run_module "$incremental" unbbayes.learning.incrementalLearning
+echo "Learning dry run complete: two bundles, nothing uploaded, nothing written outside $work"

@@ -439,6 +439,28 @@
 							</execution>
 						</executions>
 					</plugin>
+					<!-- The published POM (#1482): flatten writes the POM that goes into the bundle, with the properties
+					     resolved and the test-scope dependencies left out. Central users never run these tests, and the core's
+					     tests jar is a SNAPSHOT that is not on Central; the release check lets it through at test scope only. -->
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>flatten-maven-plugin</artifactId>
+						<version>1.10.1</version>
+						<configuration>
+							<flattenMode>ossrh</flattenMode>
+							<updatePomFile>true</updatePomFile>
+							<outputDirectory>${project.build.directory}</outputDirectory>
+						</configuration>
+						<executions>
+							<execution>
+								<id>flatten</id>
+								<phase>process-resources</phase>
+								<goals>
+									<goal>flatten</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
 					<!-- One bundle to the Central Portal; autoPublish is off, so it waits there until Rommel presses
 					     Publish (a release on Central cannot be deleted or replaced). -->
 					<plugin>
