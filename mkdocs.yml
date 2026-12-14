@@ -245,10 +245,12 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md
       - Strategy: design/strategy.md
       - MCP server: design/mcp-server.md
+      - MCP learning tools: design/mcp-learning.md
       - MCP server prior work: design/mcp-server-prior-work.md
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
@@ -258,6 +260,7 @@ nav:
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
+      - Learning dialog flow: design/learning-dialog.md
   - Research Corner:
       - research/index.md
       - Design deep dives:

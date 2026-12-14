@@ -76,6 +76,41 @@ public class ServerConfigHttpTest {
 		assertRefused("at least 16", NO_ENV, "--http", "8765", "--token", "short");
 	}
 
+	/** Token strength (#1014): length alone is not enough, and the message never repeats the token. */
+	@Test
+	public void testWeakTokensRefused() {
+		// long enough, but only one or two different characters, or a well-known word repeated
+		assertRefused("different characters", NO_ENV, "--http", "8765", "--token", "aaaaaaaaaaaaaaaa");
+		assertRefused("different characters", NO_ENV, "--http", "8765", "--token", "abababababababab");
+		assertRefused("different characters", NO_ENV, "--http", "8765", "--token", "passwordpassword");
+		// a space (even inside) or a non-ASCII character: the header check trims, clients may re-encode
+		assertRefused("printable ASCII", NO_ENV, "--http", "8765", "--token", " abcdefghijklmnopq");
+		assertRefused("printable ASCII", NO_ENV, "--http", "8765", "--token", "abcdefgh ijklmnopq");
+		assertRefused("printable ASCII", NO_ENV, "--http", "8765", "--token", "abcdefghijklmnopç");
+		assertRefused("printable ASCII", NO_ENV, "--http", "8765", "--token", "abcdefghijklmno\tq");
+		// the same rules for a token from the environment
+		Map<String, String> env = new HashMap<String, String>();
+		env.put(ServerConfig.TOKEN_ENV, "xxxxxxxxxxxxxxxxxxxx");
+		assertRefused("different characters", env, "--http", "8765");
+		// what a person would make with the documented command is fine, and so is a long passphrase
+		assertEquals("0f1e2d3c4b5a69788796a5b4c3d2e1f0", parse(NO_ENV, "--http", "8765", "--token",
+				"0f1e2d3c4b5a69788796a5b4c3d2e1f0").getToken());
+		assertEquals("correct-horse-battery-staple", parse(NO_ENV, "--http", "8765", "--token",
+				"correct-horse-battery-staple").getToken());
+	}
+
+	/** A refused token is never printed back: the error reaches a terminal, a log or a launcher's dialog. */
+	@Test
+	public void testRefusalDoesNotEchoTheToken() {
+		String secret = "zzzzzzzzzzzzzzzzz";
+		try {
+			parse(NO_ENV, "--http", "8765", "--token", secret);
+			fail("a weak token must be refused");
+		} catch (IllegalArgumentException e) {
+			assertFalse(e.getMessage(), e.getMessage().contains(secret));
+		}
+	}
+
 	/** --no-auth is fine on loopback, and wins over a token variable left in the environment. */
 	@Test
 	public void testNoAuthOnLoopback() {

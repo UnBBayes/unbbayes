@@ -98,6 +98,32 @@ public class TableActionsTest extends ActionTestSupport {
 				.getJSONArray("probabilities").getDouble(0), EPS);
 	}
 
+	/**
+	 * Float noise below zero (#844): the web table panel sends exact values such as -1.1920929E-7 (Pathfinder's
+	 * FOLLICLE table), and editing any row used to be refused as a whole. A value within the tolerance is
+	 * stored as 0; a real negative number is still refused, and the refusal changes nothing.
+	 */
+	@Test
+	public void tinyNegativeValuesAreFloatNoiseStoredAsZero() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'probabilities': [[1.0, -1.1920929E-7], [0.05, 0.95]]}");
+		JSONArray rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals(1.0, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertEquals(0.0, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(1), 0.0);
+		assertEquals(0.95, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(1), EPS);
+		// the same through the keyed form and with normalize
+		ok("set_cpt", "{'node': 'Test', 'rows': [{'given': {'Disease': 'yes'}, 'probabilities': [-1.0E-7, 1.0]},"
+				+ "{'given': {'Disease': 'no'}, 'probabilities': [0.5, 0.5]}]}");
+		ok("set_cpt", "{'node': 'Test', 'probabilities': [[9, 1], [-1.0E-7, 19]], 'normalize': true}");
+		rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals(0.0, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(0), 0.0);
+		assertEquals(1.0, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(1), EPS);
+		// a real negative value is still refused, and nothing changes
+		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'Test', 'probabilities': [[1.00001, -0.00001], [0.05, 0.95]]}");
+		rows = ok("get_cpt", "{'node': 'Test'}").getJSONArray("rows");
+		assertEquals(0.9, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+	}
+
 	/** normalize divides rows by their sum; an all-zero row is still refused. */
 	@Test
 	public void normalize() {

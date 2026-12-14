@@ -35,6 +35,16 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    as **`org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`** (LGPL; same bytes, a sources jar from its
    source, and a POM naming the original project), and switch core to it in 4.49.0. That also
    clears `versioning.md` §8's blocker.
+   **Published late (#1657).** Core 4.49.0 reached Central naming this JPF before it was uploaded, so core did not
+   resolve for anyone. No new core release is needed: `maven-central-jpf.yml` uploads the jar, sources and POM
+   from `lib/repository` unchanged, plus a javadoc jar holding a README (a third-party republish has no API pages),
+   signed, as one bundle built by `tools/release/central/jpf-bundle.sh`. It runs by hand on a tag
+   `thirdparty-jpf-v1.5.0-unbbayes.1` (never on a push), in the `maven-central` environment, with one upload attempt
+   and no retry; the Portal then waits for the maintainer's Publish. **Why a new tag prefix:** a `v*` tag is a core
+   release tag (Build, docs and `check-tag.sh` treat it as one), and `v4.49.0` is fixed and cannot carry the workflow.
+   The maintainer must add `thirdparty-*` to the environment's tag policy and to the "release tags" ruleset once.
+   **Guard against a repeat:** before any core upload, `check-deps-on-central.sh` resolves the pom's compile and
+   runtime dependencies with Central as the only repository and an empty local repository, and fails naming what is missing.
 5. **What each upload contains** (Central's rules): the jar, a `-sources.jar`, a `-javadoc.jar`
    (doclint off, so old Javadoc doesn't fail the build), `.asc` GPG signatures and checksums for
    each file, and a POM with name, description, url, licence, developers and scm. The root POM's
@@ -48,8 +58,9 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    modules pin that core in step 2: push the tag, then `gh workflow run maven-central.yml --ref
    v4.49.0`. There is no tag-push trigger (a release candidate or a mistaken tag must not start an
    upload) and no trigger on the GitHub release (at step 3 the version is already on Central). The job
-   refuses a tag that isn't `v<major>.<minor>.<patch>`, and a tagged commit that is on neither main
-   nor a `release/*` branch (#1510, `tools/release/central/check-tag.sh`). So nothing reaches Central without his approval of that run, the same rule as
+   refuses a tag that isn't `v<major>.<minor>.<patch>`, a tagged commit whose `pom.xml` is a
+   `-SNAPSHOT` or names another version than the tag, and a tagged commit that is not the tip of
+   `release/<version>` (#1510, #1634, `tools/release/central/check-tag.sh`; the first `v4.49.0` pointed at main). So nothing reaches Central without his approval of that run, the same rule as
    deploys. The plugin uploads one bundle; publishing can be manual in the Portal at first
    (`autoPublish=false`), then automatic once the first releases look right. Central releases can't
    be deleted or replaced, so the first uploads are checked by hand.
@@ -79,6 +90,21 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
 dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
 
+### When the run fails (#1639)
+
+The publish workflow has two Maven steps, so that the bundle is uploaded at most once per run:
+
+1. **Resolve and package** (`mvn -P release -DskipTests verify`) runs through the CI retry shim
+   (`tools/ci/mvn`), which runs it again, up to 3 times, when a *download* failed, with resolver timeouts of
+   15 s to connect and 60 s per request. Nothing leaves the runner. If this step fails, nothing was uploaded:
+   dispatch the workflow again.
+2. **Upload** (`MVN_SHIM_RETRIES=0 mvn -P release -DskipTests deploy`) is one attempt, with no resolver
+   timeout. A slow answer from Central after it accepted the bundle must not look like a failure that is retried.
+
+If step 2 fails, **a person checks the Central Portal (Deployments) before any re-dispatch**: a deployment for
+this version may exist even though the run reports an error (for example when the answer was lost). Publish it,
+or drop it, as the Portal shows, and only then run the workflow again.
+
 ### Verifying signatures
 
 Every artifact on Central is signed with the UnBBayes release key:
@@ -107,7 +133,10 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
 3. **The `release` profile and the publish workflow** [4.49.0], with the §8 enforcer check, and a
    dry run that builds and signs a bundle with a throwaway key in CI without uploading. Size M.
    Needs Rommel's steps 1–5 before the first real run.
-4. **MCP on Central** [mcp-1.1.0]: depends on core 4.49.0 from Central. Size S.
+4. **MCP on Central** [mcp-1.1.0]: depends on core 4.49.0 from Central. Size S. The `release` profile and dry
+   run are in (#1477); the publish is `maven-central-mcp.yml`, run by hand on `mcp-v<version>` the same way
+   (tip of `release/mcp-<version>`, `mcp/pom.xml` final and equal to the tag, dependencies resolve from
+   Central), in the same environment (#1673). Its real run waits for the JPF jar (#1657) and the release go.
 5. **One issue per plug-in** in its team's release; for those with `lib/repository` jars, first
    the third-party jars (licences checked) or a replacement. Sizes vary.
 

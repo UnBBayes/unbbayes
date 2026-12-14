@@ -26,6 +26,7 @@ import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -102,7 +103,7 @@ public class ParityCorpusTest {
 	/**
 	 * The desktop's propagation gives the recorded beliefs of each {@code query} entry. Skipped
 	 * when {@code ops} has a step other than {@code set_evidence}, or a finding the desktop path
-	 * here does not enter (soft or conditional); those cases still run in
+	 * here does not enter (conditional); those cases still run in
 	 * {@link #testEngineMatchesExpected()}. A query with its own what-if {@code evidence} is
 	 * left to the engine check too.
 	 */
@@ -112,7 +113,6 @@ public class ParityCorpusTest {
 		JSONObject spec = ParityCorpus.read(file);
 		ProbabilisticNetwork net = load(new File(ParityCorpus.root(), spec.getString("network")));
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
-		algorithm.run();
 		// set_evidence keeps findings on other nodes and replaces a node's earlier finding (its
 		// contract, pinned by the case asia-evidence-merge-and-replace), so collect the findings
 		// per node, the last one winning, and enter each node's once, as the desktop would
@@ -126,12 +126,33 @@ public class ParityCorpusTest {
 				findings.put(name, evidence.get(name));
 			}
 		}
+		// soft (Jeffrey) findings are the desktop's "use soft evidence instead of likelihood
+		// evidence" option: the extractor is chosen before run(), the other findings go in and are
+		// propagated first, then each soft target goes in as a likelihood and is propagated again
+		boolean anySoft = false;
+		for (Object finding : findings.values()) {
+			anySoft |= finding instanceof JSONObject && ((JSONObject) finding).has("soft");
+		}
+		if (anySoft) {
+			algorithm.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+		}
+		algorithm.run();
 		for (Map.Entry<String, Object> finding : findings.entrySet()) {
 			TreeVariable node = (TreeVariable) net.getNode(finding.getKey());
 			assertNotNull(file.getName() + ": no node " + finding.getKey(), node);
-			assumeTrue("desktop path covers state, not and likelihood findings", enter(node, finding.getValue()));
+			if (!isSoft(finding.getValue())) {
+				assumeTrue("desktop path covers state, not, likelihood and soft findings", enter(node, finding.getValue()));
+			}
 		}
 		algorithm.propagate();
+		for (Map.Entry<String, Object> finding : findings.entrySet()) {
+			if (isSoft(finding.getValue())) {
+				enterSoft((TreeVariable) net.getNode(finding.getKey()), (JSONObject) finding.getValue());
+			}
+		}
+		if (anySoft) {
+			algorithm.propagate();
+		}
 		int checked = 0;
 		for (JSONObject entry : ParityCorpus.expects(spec)) {
 			JSONObject args = entry.optJSONObject("args");
@@ -188,6 +209,24 @@ public class ParityCorpusTest {
 			return true;
 		}
 		return false;
+	}
+
+	private static boolean isSoft(Object finding) {
+		return finding instanceof JSONObject && ((JSONObject) finding).has("soft");
+	}
+
+	/** Enters a soft (Jeffrey) finding: the target probabilities, normalised, as the desktop's dialog does. */
+	private static void enterSoft(TreeVariable node, JSONObject finding) {
+		JSONArray targets = finding.getJSONArray("soft");
+		double total = 0;
+		for (int i = 0; i < targets.length(); i++) {
+			total += targets.getDouble(i);
+		}
+		float[] target = new float[targets.length()];
+		for (int i = 0; i < target.length; i++) {
+			target[i] = (float) (targets.getDouble(i) / total);
+		}
+		node.addLikeliHood(target);
 	}
 
 	private static int index(Node node, String state) {

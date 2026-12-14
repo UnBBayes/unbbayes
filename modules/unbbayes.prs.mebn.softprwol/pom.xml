@@ -87,7 +87,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			<version>1.2.13-SNAPSHOT</version>
+			<version>1.2.13</version>
 		</dependency>
 		<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 		<dependency>

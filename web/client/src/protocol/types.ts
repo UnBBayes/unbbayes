@@ -119,7 +119,7 @@ export interface OpAnswer {
   clientOpId: string | null;
   logged: boolean;
   duplicate: boolean;
-  result?: { ok: boolean; action: string; summary?: string; data?: Record<string, unknown> };
+  result?: { ok: boolean; action: string; summary?: string; data?: Record<string, unknown>; inverse?: { action: string; args: Record<string, unknown> } };
   error?: OpError;
 }
 

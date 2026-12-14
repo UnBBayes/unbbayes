@@ -1,0 +1,48 @@
+{
+  "name": "uw-cse-like",
+  "tables": {
+    "person": {
+      "primary_key": [
+        "p_id"
+      ],
+      "columns": {}
+    },
+    "course": {
+      "primary_key": [
+        "course_id"
+      ]
+    },
+    "advisedBy": {},
+    "taughtBy": {}
+  },
+  "foreign_keys": [
+    {
+      "table": "advisedBy",
+      "columns": [
+        "p_id"
+      ],
+      "references": "person"
+    },
+    {
+      "table": "advisedBy",
+      "columns": [
+        "p_id_dummy"
+      ],
+      "references": "person"
+    },
+    {
+      "table": "taughtBy",
+      "columns": [
+        "course_id"
+      ],
+      "references": "course"
+    },
+    {
+      "table": "taughtBy",
+      "columns": [
+        "p_id"
+      ],
+      "references": "person"
+    }
+  ]
+}

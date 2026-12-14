@@ -159,10 +159,6 @@ este site. Em resumo:
   probabilidades errado: a correção de Laplace é somada uma vez por valor em vez de uma vez por atributo, e
   P(classe) e P(atributo | classe) não somam 1 (P(play = yes) dá 0,625 e P(play = no) 0,333 nestes dados).
   As classificações ficam distorcidas.
-- [#517](https://github.com/UnBBayes/unbbayes/issues/517): os textos do UnBMiner estão meio traduzidos: o
-  pré-processador se chama *InitializePreprocessors*, algumas ferramentas estão sempre em inglês (C4.5,
-  Bayesian Learning, as redes neurais, o título *Id3 Decision Tree*, a *root* da árvore), *Discretizar* está
-  sempre em português e a lista de atributos diz *Attributos =*.
 - [#519](https://github.com/UnBBayes/unbbayes/issues/519): a **Escolha dos Tipos de Atributos** é estreita
   demais: corta os rótulos e os tipos (*nomi...*) e esconde a última coluna; role-a.
 - [#523](https://github.com/UnBBayes/unbbayes/issues/523): os botões de **Ajuda** abrem a referência de

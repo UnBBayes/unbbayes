@@ -23,9 +23,38 @@ public class ExtensionManifestTest {
 
 	private static final File EXTENSION = new File(System.getProperty("basedir", "."), "extension");
 
+	/** The repo's brand mark, the files build.sh packs as the extension's icon. */
+	private static final File BRAND_512 = new File(EXTENSION, "../../src/main/resources/icons/brand/unbbayes-512.png");
+	private static final File BRAND_SVG = new File(EXTENSION, "../../src/main/resources/icons/brand/unbbayes-mark.svg");
+
 	private static JSONObject manifest() throws Exception {
 		return new JSONObject(new String(Files.readAllBytes(new File(EXTENSION, "manifest.json").toPath()),
 				StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * The extension's icon is the UnBBayes brand mark (logo C, issue #1273): the repo's 512 px export of
+	 * unbbayes-mark.svg, which has the brand's three colours (verde, azul, amarelo) and is not the old logo.
+	 */
+	@Test
+	public void iconIsTheBrandMark() throws Exception {
+		assertEquals("icon.png", manifest().getString("icon"));
+		java.awt.image.BufferedImage png = javax.imageio.ImageIO.read(BRAND_512);
+		assertEquals(512, png.getWidth());
+		assertEquals(512, png.getHeight());
+		// the centre of the mark is the yellow dot, the top is green, the bottom is blue (alpha ignored)
+		assertEquals(0xFEDF00, png.getRGB(256, 256) & 0xFFFFFF);
+		assertEquals(0x009C3B, png.getRGB(100, 80) & 0xFFFFFF);
+		assertEquals(0x002776, png.getRGB(100, 400) & 0xFFFFFF);
+		// the corner is outside the circle: transparent, not the old logo's background
+		assertEquals(0, png.getRGB(2, 2) >>> 24);
+		// build.sh packs exactly this file, not the desktop app's image
+		String build = new String(Files.readAllBytes(new File(EXTENSION, "build.sh").toPath()), StandardCharsets.UTF_8);
+		assertTrue(build.contains("icons/brand/unbbayes-512.png\" \"$STAGE/icon.png\""));
+		String svg = new String(Files.readAllBytes(BRAND_SVG.toPath()), StandardCharsets.UTF_8);
+		for (String colour : new String[] {"#009C3B", "#002776", "#FEDF00"}) {
+			assertTrue(colour, svg.contains(colour));
+		}
 	}
 
 	/** The listed tools are exactly the tools the server offers without --read-only. */

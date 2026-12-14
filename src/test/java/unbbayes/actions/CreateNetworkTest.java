@@ -142,7 +142,7 @@ public class CreateNetworkTest extends ActionTestSupport {
 	public void malformedSpecs() {
 		fails(ActionException.INVALID_ARGUMENTS, "create_network", "{'name': 'X', 'nodes': []}");
 		fails(ActionException.INVALID_ARGUMENTS, "create_network", "{'name': 'X'}");
-		fails(ActionException.INVALID_ARGUMENTS, "create_network", "{'name': 'bad name', 'nodes': [{'name': 'A', 'states': ['y', 'n']}]}");
+		fails(ActionException.INVALID_ARGUMENTS, "create_network", "{'name': '" + "x".repeat(101) + "', 'nodes': [{'name': 'A', 'states': ['y', 'n']}]}");
 		fails(ActionException.INVALID_ARGUMENTS, "create_network", "{'name': 'X', 'nodes': ['A']}");
 		ActionException unknownField = fails(ActionException.INVALID_ARGUMENTS, "create_network",
 				"{'name': 'X', 'nodes': [{'name': 'A', 'states': ['y', 'n'], 'parent': ['B']}]}");

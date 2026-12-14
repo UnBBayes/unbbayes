@@ -13,6 +13,12 @@ public class DecisiontreeResource extends ListResourceBundle
 	
 	static final Object[][] contents = 
 	{
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","C4.5 Classifier"},
+		{"treeWindowTitle","C4.5 Decision Tree - "},
+		{"modelWindowTitle","C4.5 Decision Tree - Model "},
+		{"operationCancelled","Operation cancelled"},
+
 		// Decision Tree Main
 		{"open","Open ..."},
 		{"build","Learn Decision Tree"},

@@ -34,7 +34,8 @@ OUT=${OUT:-"$ROOT/target/mcp-release"}
 # Charsets: the core reads UTF-8, ISO-8859-1 and windows-1252 (DneIO), all in java.base. Add a
 # module here only with the feature that needs it. jdk.httpserver (--http, #725) needs no entry:
 # HttpTransport imports com.sun.net.httpserver, so jdeps finds it.
-EXTRA_MODULES="jdk.localedata"
+# java.instrument: so a Java agent in JAVA_TOOL_OPTIONS (APM, corporate tools) can load in the bundled runtime (#1597)
+EXTRA_MODULES="jdk.localedata,java.instrument"
 
 die() {
 	echo "package.sh: $*" >&2

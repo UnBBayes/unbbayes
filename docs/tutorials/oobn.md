@@ -173,13 +173,10 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
 
 ## Known issues
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* is in English in every language.
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): the drawing's tooltip says *left* click to change a
   node's type (it is a right click), and the status bar says *editting*.
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): four texts of the Japanese translation are missing.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): the order of the sections changes between runs.
-- [#538](https://github.com/UnBBayes/unbbayes/issues/538): in the dark theme, the names of the nodes in the OOBN
-  drawings are not readable.
 
 ## Next steps
 

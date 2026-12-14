@@ -82,7 +82,7 @@ public class PrmTable extends JPanel {
 		gbc_panel.gridy = 2;
 		add(panel, gbc_panel);
 
-		JButton btnNewButton = new JButton("Accept");
+		JButton btnNewButton = new JButton(unbbayes.prm.view.resources.Texts.get("accept"));
 		btnNewButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent arg0) {
 				dialogParent.dispose();

@@ -72,6 +72,34 @@ def compare(a_file, b_file):
     return problems
 
 
+def collect(root):
+    """The count TSVs under root, found recursively (#1703), and an error if there are none.
+
+    download-artifact puts each artifact in its own folder when several match the pattern, but a single
+    matching artifact (one modules shard) straight into the folder itself, so a `root/*/` glob finds nothing.
+    """
+    found = sorted(str(p) for p in Path(root).rglob('surefire-counts.tsv'))
+    if not found:
+        raise SystemExit('no surefire-counts.tsv under %s: no shard uploaded its counts' % root)
+    return found
+
+
+def adopt_single(root, shards):
+    """With one shard selected, download-artifact leaves its files loose in root (#1703): move them into the
+    `surefire-counts-<shard>` folder the other commands expect. Does nothing when root has no loose files or does not exist."""
+    if not Path(root).is_dir():
+        return  # nothing was downloaded: `merge-dir` reports that clearly (#1704)
+    loose = [e for e in Path(root).iterdir() if e.is_file()]
+    if not loose:
+        return
+    if len(shards) != 1:
+        raise SystemExit('files directly under %s but %d shards were selected' % (root, len(shards)))
+    target = Path(root) / ('surefire-counts-%s' % shards[0])
+    target.mkdir(exist_ok=True)
+    for entry in loose:
+        entry.rename(target / entry.name)
+
+
 def latest(root):
     """Keep the newest attempt of each shard (#1604): `surefire-counts-<shard>-a<N>` folders become
     `surefire-counts-<shard>`, the highest N winning and the older attempts removed.
@@ -140,6 +168,10 @@ def main(argv):
         print(tsv(count(argv[2])))
     elif len(argv) == 5 and argv[1] == 'count' and argv[3] == '--part':
         print(tsv(count(argv[2], argv[4])))
+    elif len(argv) == 3 and argv[1] == 'merge-dir':
+        print(tsv(merge(collect(argv[2])), total_row=True))
+    elif len(argv) == 4 and argv[1] == 'adopt-single':
+        adopt_single(argv[2], [name for name in argv[3].split(',') if name])
     elif len(argv) >= 3 and argv[1] == 'merge':
         print(tsv(merge(argv[2:]), total_row=True))
     elif len(argv) == 4 and argv[1] == 'compare':
