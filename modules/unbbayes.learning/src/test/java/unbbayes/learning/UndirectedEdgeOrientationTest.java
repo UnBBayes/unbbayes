@@ -5,15 +5,12 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
-import java.util.Arrays;
-import java.util.List;
 
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
-import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -63,18 +60,7 @@ public class UndirectedEdgeOrientationTest {
 		assertNotEquals("P(Bronquite = " + bronquite.getStateAt(0) + ")", before, bronquite.getMarginalAt(0), 0.005);
 	}
 
-	private static int next;
-
-	/** @return a variable; the second argument of LearningNode is its column. */
-	private static LearningNode node(String name) {
-		return new LearningNode(name, next++);
-	}
-
-	private static void mutual(LearningNode a, LearningNode b) {
-		a.getParents().add(b);
-		b.getParents().add(a);
-	}
-
+	/** @return the index of the state called {@code name} of {@code node}; fails if there is none. */
 	private static int state(ProbabilisticNode node, String name) {
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (node.getStateAt(i).equals(name)) {
