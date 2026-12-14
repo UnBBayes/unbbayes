@@ -52,7 +52,7 @@ Measured from the artifacts themselves on 2026-12-14 (class-file versions, POMs,
 | Row | JPF 1.5 (today) | ServiceLoader + own manager | PF4J 3.16.1 | Felix 8.1.0 (7.0.5) |
 |---|---|---|---|---|
 | Java floor (UnBBayes is `--release 8`) | 8 (class files 50) | JDK itself, 8 | **8** (all 97 classes major 52; multi-release jar) | **11** (339 classes major 55); **7.0.5 is 8** (321 classes major 52) but dates from 2022-05 |
-| Jar / dependency weight | 202 KB, no deps | 0 (JDK) + our loader code | 143 KB + slf4j-api + java-semver + asm (3 compile deps) | 822 KB (778 KB for 7.0.5), no deps; plug-ins become bundles with OSGi manifests |
+| Jar / dependency weight | 202 KB, no deps | 0 (JDK) + our loader code | 143 KB + slf4j-api (62 KB) + java-semver (52 KB) = 257 KB resolved (`asm` is in the POM but not pulled in by a plain `pf4j` dependency) | 822 KB (778 KB for 7.0.5), no deps; plug-ins become bundles with OSGi manifests |
 | Install/remove at runtime | publish/unpublish by location | URLClassLoader per plug-in: install and remove work, unload only when the loader is released | `loadPlugin`/`unloadPlugin`/`deletePlugin`, built in | full bundle lifecycle (install, update, uninstall) built in |
 | Existing `plugin.xml` | native | a converter (plugin.xml to `META-INF/services` plus a small manifest) | a converter to `plugin.properties`/manifest + `@Extension` | a converter to `MANIFEST.MF` bundles (Import/Export-Package: the largest change) |
 | Licence | LGPL (JPF project page; to confirm) | n/a | Apache-2.0 (project page; the POM has no licence element, to double-check before the ADR) | Apache-2.0 (manifest `Bundle-License`) |
@@ -117,3 +117,30 @@ imported by a third. What the prototype does not do: a verified plug-in list wit
 (drop the loader), the `ServiceLoader` lookup by interface (needs the core interfaces of #1003), and a JPF compatibility
 bridge (the converter above is the bridge for descriptors; third-party code using `org.java.plugin` classes would still need
 JPF on the class path or a shim for the ~15 JPF classes UnBBayes' own managers use).
+
+## Option 2 prototype: PF4J 3.16.1 (measured 2026-12-14)
+
+`spikes/pf4j/Pf4jBaseline.java` (compiled with `javac --release 11` against pf4j; not in the Maven build). Converter first:
+each `plugin.xml` folder becomes a PF4J plug-in folder (`plugin.properties` with `plugin.id`, `plugin.version` and
+`plugin.dependencies` from the `<import>`s; every jar into `lib/`; `META-INF/extensions.idx` listing the extension
+classes). Then `DefaultPluginManager.loadPlugins()` + `startPlugins()`, and each extension class loaded through the
+plug-in class loader PF4J built. Same folders, cold JVM, 3 runs.
+
+| Plug-in set | converter (build-time) | PF4J load + start | resolve + load | JPF baseline (publish / resolve+load) | own loader |
+|---|---|---|---|---|---|
+| PR-OWL 2 | 79, 36, 36 ms (copies 58 jars) | 35, 25, 25 ms | 15, 13, 14 ms | 77-82 / 15 ms | 6-9 / 12-26 ms |
+| LPE | 16, 14, 15 ms | 22, 22, 22 ms | 6, 4, 4 ms | 70-75 / 6 ms | 4-6 / 5-6 ms |
+
+All 18 extension classes load, no failure; 6 plug-ins start in each set. Findings:
+- **Descriptor conversion is mechanical** for what the 18 extensions use: id, version, imports and the `class`
+  parameters map directly (the extensions' other string parameters, name, description, icon, category and builder, have
+  no PF4J place: they would stay in a small file read by our managers or become `@Extension` ordinals/attributes). Imports
+  with versions (`plugin-version`, a minimum) need PF4J's `id@version` syntax and fail on `-SNAPSHOT` versions, so the
+  prototype drops the versions; a real converter must translate them.
+- **Extension points are not first-class in PF4J**: extensions are found by a Java interface (`ExtensionPoint`), while ours
+  are named points with string parameters (`class`, `name`, `builder`, `category`). The prototype used the legacy
+  `extensions.idx` list; the real design in the CoS's scope (plain interfaces in core, found by ServiceLoader) maps onto
+  PF4J's `ServiceProviderExtensionFinder` cleanly, but the 14 existing named points would each become an interface.
+- **Start-up** is between JPF and the hand-rolled loader, with no JPF-style logging; it does more than the prototype of
+  option 1 (dependency graph, start order, state) at about 4x its cost on PR-OWL 2.
+- **Weight:** 257 KB of jars (pf4j, slf4j-api, java-semver) against JPF's 202 KB.
