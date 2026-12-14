@@ -63,6 +63,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` | networks in Neon; listen inside the container |
 | `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
+| `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows only example copies nobody edited (#1332, from Web 1.0.0-rc3) |
 | `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
