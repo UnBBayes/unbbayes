@@ -497,3 +497,63 @@ def test_h6c_confirm_is_refused_with_unregistered_sizes_under_freeze(monkeypatch
     assert "--theories 5" in capsys.readouterr().err
     assert cli.main(["measure", "h6c-confirm"]) == 1  # needs --freeze or --dev-seed0
     assert "--freeze" in capsys.readouterr().err
+
+
+def test_run_json_has_no_hostname_user_or_absolute_path(tmp_path):
+    """Records are published with the report: nothing that names the machine, the user or a folder goes into run.json."""
+    import getpass
+    import json
+    import os
+    import platform
+
+    res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100, test_sizes=(20,))
+    confirm.write_records([res], DEV, tmp_path, f"measure h1 --dev-seed0 1 --out {tmp_path}")
+    text = (tmp_path / "run.json").read_text()
+    for private in (platform.node(), getpass.getuser(), os.path.expanduser("~"), str(tmp_path)):
+        assert private not in text
+    run = json.loads(text)
+    assert "node" not in run and "<path>" in run["command"]
+    assert run["machine"].startswith(platform.system())
+
+
+def test_planted_share_outside_mode_is_of_the_aggregated_column():
+    """Plan 2.1: the share of child groundings whose aggregated column is outside its most frequent value."""
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
+
+    gs = generate_config(DEV.base("G-main/30"), preset("G-main", root_entities=30))
+    g = gs.train
+    gr = Grounder(g.schema, g.skeleton)
+    checked = 0
+    for child in g.theory.order:
+        fam = g.theory.families[child]
+        if not fam.features:
+            continue
+        facts = confirm._planted_facts(fam, [], gr, g.schema.attr(child).etype, g.values)
+        for f in fam.features:
+            col, _ = gr.column(g.schema.attr(child).etype, f, g.values)
+            expected = 1 - np.bincount(col).max() / len(col)
+            assert facts["planted_share_outside_mode"][confirm._slot_key(f.slot)] == pytest.approx(expected)
+            checked += 1
+    assert checked > 0
+
+
+def test_k_counts_ties_by_the_rule_and_the_files_are_valid_json(tmp_path):
+    import json
+
+    iv = bs.Interval(0.7, 0.7, 0.8, np.array([0.7, 0.7, 0.8, 0.6]))
+    assert iv.wrong_count(0.70, "above", inclusive=True) == 1  # recovery supports at lo >= 0.70: ties are right
+    assert iv.wrong_count(0.70, "above") == 3  # a strict rule counts them as wrong
+    iv = bs.Interval(0.05, 0.0, 0.05, np.array([0.05, 0.04, 0.06]))
+    assert iv.wrong_count(0.05, "below", inclusive=True) == 1  # false gates support at hi <= 0.05
+    assert iv.wrong_count(0.05, "below") == 2
+    assert iv.wrong_side(0.05, "below", inclusive=True) == pytest.approx(1 / 3)
+    # an empty data set gives NaN in the tests; the file holds null, not a bare NaN
+    nan = float("nan")
+    t = confirm.Test("x", nan, nan, nan, "above", 0.0, "inconclusive", nan, 0)
+    res = confirm.Result("H1", [t], [], "inconclusive", [], 0, 0, {}, {})
+    confirm.write_records([res], DEV, tmp_path)
+    assert (
+        json.loads((tmp_path / "tests.json").read_text(), parse_constant=lambda c: pytest.fail(c))[0]["point"] is None
+    )
