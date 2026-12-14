@@ -54,3 +54,20 @@ False calls (should-not-use prompts n01, n02, n04, n10): 0 in every row that ran
 > quote the numbers they return. Load the tools first if they are not available yet.
 
 Raw results: `results/chat-*.jsonl` and `results/defer-*.jsonl`.
+
+## The fix: the `unbbayes-probability` skill (#1778)
+
+A skill's name and description are always in Claude's context, whether or not the extension's tools are visible. The skill
+(`mcp/extension/skill/unbbayes-probability/SKILL.md`, packed by `extension/build.sh` as `unbbayes-probability-skill.zip`)
+tells Claude to use UnBBayes on a probability question, to load the tools if they are hidden, and to quote their numbers.
+
+The run sheet's 12 prompts (8 should-use u01, u02, u03, u06, u08, u09, u13, u17; 4 should-not-use n01, n02, n04, n10), tools
+deferred, server instructions hidden (the failing combination), one run each:
+
+| | Haiku 5.5 should-use | Sonnet 5.5 should-use | should-not-use calls |
+|---|---|---|---|
+| before (no skill) | **0/8** | **0/8** | 0/4, 0/4 |
+| after (skill) | **7/8** (u09 missed) | **8/8** | 0/4, 0/4 |
+
+Raw: `results/before-noinstr-defer-*.jsonl`, `results/fix-skill-noinstr-defer-*.jsonl`. The harness reads the skill from
+`.claude/skills` and has no Claude Desktop skill upload, so Rommel's second hand run is what shows it works there.

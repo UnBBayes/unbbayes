@@ -161,13 +161,15 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
 - **O Claude não usou o UnBBayes** (sem a linha "Used UnBBayes", sem linhas `[tool]`). O Claude decide quando
   chamar uma ferramenta. Numa pergunta conhecida (a mamografia, um exame antidoping) ele pode responder de memória, e
   alguns aplicativos de chat mantêm as ferramentas de uma extensão fora de vista até o modelo pedi-las. A resposta
-  costuma estar certa, mas não veio do UnBBayes. Na 1.1, o Claude Code usa o UnBBayes em todas as perguntas de
-  probabilidade que testamos (#1496); no Claude Desktop é um **problema conhecido** (estamos trabalhando na correção,
-  #1496). Enquanto isso, peça ("use o UnBBayes para ...") ou acrescente isto às suas preferências (Configurações >
-  Perfil) ou às instruções de um Projeto: *"Quando uma pergunta precisar de uma probabilidade (taxas de base, exames de
-  triagem ou diagnóstico, atualizar uma crença com novas evidências, risco de vários fatores, uma decisão sob
-  incerteza), use as ferramentas do UnBBayes em vez de calcular você mesmo, e cite os números que elas devolvem.
-  Carregue as ferramentas primeiro se ainda não estiverem disponíveis."*
+  costuma estar certa, mas não veio do UnBBayes. **Solução: instale a skill `unbbayes-probability`**
+  (`unbbayes-probability-skill.zip`, na página da versão, ao lado do `.mcpb`): no Claude Desktop, Configurações >
+  Recursos > Skills > Enviar skill. O Claude sempre vê o nome e a descrição de uma skill, então uma pergunta de
+  probabilidade o leva ao UnBBayes, e ele carrega as ferramentas se estiverem ocultas (#1778). Sem a skill, peça
+  ("use o UnBBayes para ..."), ou acrescente isto às suas preferências (Configurações > Perfil) ou às instruções de um
+  Projeto: *"Quando uma pergunta precisar de uma probabilidade (taxas de base, exames de triagem ou diagnóstico,
+  atualizar uma crença com novas evidências, risco de vários fatores, uma decisão sob incerteza), use as ferramentas
+  do UnBBayes em vez de calcular você mesmo, e cite os números que elas devolvem. Carregue as ferramentas primeiro se
+  ainda não estiverem disponíveis."*
 - **O macOS diz que não pode abrir o arquivo porque veio da internet** (os zips ainda não são assinados nem
   notarizados). Execute `xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
   passa pela verificação do próprio Claude Desktop.

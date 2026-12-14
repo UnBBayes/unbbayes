@@ -17,7 +17,7 @@ contain the computed value, as a percentage or a fraction), cost_usd, turns.
 DIR is an unpacked release zip (it holds unbbayes-mcp, the launcher). Needs the `claude` command (Claude Code) logged in:
 every run spends tokens, about a cent each on a small model. summarize.py turns the file into the table.
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -54,11 +54,11 @@ CHAT_PROMPT = ("You are Claude, an AI assistant made by Anthropic, talking with 
                "Answer helpfully and concisely. The person may have connected tools; use them when they help.")
 
 
-def run_one(prompt, arm, model, mcp_json, cwd, defer=False):
+def run_one(prompt, arm, model, mcp_json, cwd, defer=False, skill=None):
     # defer: the MCP tools are not in the prompt but behind Claude Code's ToolSearch, as a client with many connectors
     # does it (the model sees the server's instructions and tool names, and has to ask for a tool before using it)
     cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-           "--tools", "ToolSearch" if defer else "", "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model]
+           "--tools", ",".join(t for t, on in (("ToolSearch", defer), ("Skill", skill)) if on), "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model]
     env = dict(os.environ, ENABLE_TOOL_SEARCH=defer) if defer else None
     if EXTRA:
         # what a user can add in Claude Desktop (Settings > Profile preferences, or a Project's instructions)
@@ -100,6 +100,7 @@ def main():
                     help="MCP tools behind ToolSearch: always (true), or only when they are many (auto, Claude Code's 10%% of the context)")
     ap.add_argument("--key", default="unbbayes", help="the name the client gives the server (tools are mcp__<key>__...)")
     ap.add_argument("--extra-system", help="text added to the system prompt, like a user preference or project instruction in Claude Desktop")
+    ap.add_argument("--skill", help="a skill folder (with SKILL.md) put in the run's .claude/skills, with the Skill tool on")
     ap.add_argument("--chat", action="store_true", help="a chat assistant system prompt instead of Claude Code's (closer to Claude Desktop)")
     args = ap.parse_args()
     global CHAT, EXTRA
@@ -113,6 +114,9 @@ def main():
     srv = server_version(args.server)
     root = tempfile.mkdtemp(prefix="toolsel-nets-")
     cwd = tempfile.mkdtemp(prefix="toolsel-cwd-")
+    if args.skill:
+        dest = os.path.join(cwd, ".claude", "skills", os.path.basename(os.path.abspath(args.skill)))
+        shutil.copytree(args.skill, dest)
     mcp_json = json.dumps({"mcpServers": {args.key: {"command": os.path.join(os.path.abspath(args.server), "unbbayes-mcp"),
                                                        "args": ["--root", root]}}})
     out = os.path.join(HERE, "results", args.name + ".jsonl")
@@ -128,7 +132,7 @@ def main():
             for pr in prompts:
                 if (arm, pr["id"], rep) in done:
                     continue
-                tools, answer, cost, turns, code, err = run_one(pr["prompt"], arm, args.model, mcp_json, cwd, args.defer)
+                tools, answer, cost, turns, code, err = run_one(pr["prompt"], arm, args.model, mcp_json, cwd, args.defer, args.skill)
                 used = [t for t in tools if t.startswith("mcp__" + args.key + "__")]
                 rec = {"model": args.model, "provider": "anthropic", "client": "claude-code", "client_version": client_version,
                        "server_version": srv if arm == "mcp" else None, "arm": arm, "prompt_id": pr["id"], "label": pr["label"],

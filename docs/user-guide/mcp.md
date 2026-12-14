@@ -162,12 +162,14 @@ A network too big to compile within the limits is refused with a message that sa
 - **Claude did not use UnBBayes** (no "Used UnBBayes" row, no `[tool]` lines). Claude decides when to call a
   tool. For a well-known question (the mammogram, a drug test) it can answer from memory, and some chat apps keep an
   extension's tools out of sight until the model asks for them. The answer is usually right, but it did not come from
-  UnBBayes. In 1.1, Claude Code uses UnBBayes on every probability question we tried (#1496); in Claude Desktop this
-  is a **known issue** (a fix is being worked on, #1496). Meanwhile, ask ("use UnBBayes to ..."), or add this to your
-  preferences (Settings > Profile) or a Project's instructions: *"When a question needs a probability (base rates,
-  screening or diagnostic tests, updating a belief on new evidence, risk from several factors, a decision under
-  uncertainty), use the UnBBayes tools instead of calculating it yourself, and quote the numbers they return. Load the
-  tools first if they are not available yet."*
+  UnBBayes. **Fix: install the `unbbayes-probability` skill** (`unbbayes-probability-skill.zip`, on the release page
+  next to the `.mcpb`): in Claude Desktop, Settings > Capabilities > Skills > Upload skill. Claude always sees a
+  skill's name and description, so a probability question sends it to UnBBayes, and it loads the tools if they are
+  hidden (#1778). Without the skill you can ask ("use UnBBayes to ..."), or add this to your preferences
+  (Settings > Profile) or a Project's instructions: *"When a question needs a probability (base rates, screening or
+  diagnostic tests, updating a belief on new evidence, risk from several factors, a decision under uncertainty), use
+  the UnBBayes tools instead of calculating it yourself, and quote the numbers they return. Load the tools first if
+  they are not available yet."*
 - **macOS says it cannot open the file because it came from the internet** (the zips are not signed or
   notarized yet). Run `xattr -dr com.apple.quarantine <folder>` once, then start the launcher again. The
   `.mcpb` goes through Claude Desktop's own check instead.
