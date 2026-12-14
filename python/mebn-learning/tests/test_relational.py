@@ -277,3 +277,19 @@ def test_fixtures_match_their_generator(tmp_path):
     for f in sorted((tmp_path / "f").rglob("*")):
         if f.is_file():
             assert f.read_bytes() == (FIXTURES / f.relative_to(tmp_path / "f")).read_bytes(), f
+
+
+def test_sqlite_keeps_user_tables_whose_names_start_with_sqlite(tmp_path):
+    """Only SQLite's own ``sqlite_`` tables are skipped; ``SqliteOrders`` and ``sqlite1data`` are user tables."""
+    db = tmp_path / "s.sqlite"
+    con = sqlite3.connect(db)
+    for name in ("SqliteOrders", "sqlite1data"):
+        con.execute(f'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY, v TEXT)')
+        con.execute(f"INSERT INTO \"{name}\" VALUES (1, 'a')")
+    con.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, o INTEGER REFERENCES SqliteOrders(id))")
+    con.execute("CREATE TABLE u (id INTEGER PRIMARY KEY AUTOINCREMENT)")  # makes SQLite's own sqlite_sequence
+    con.execute("INSERT INTO u DEFAULT VALUES")
+    con.commit()
+    con.close()
+    raw = load_sqlite(db)
+    assert set(raw.tables) == {"SqliteOrders", "sqlite1data", "t", "u"}  # sqlite_sequence is skipped
