@@ -1,0 +1,155 @@
+# Publishes the Learning plug-ins (org.unbbayes:unbbayes.learning and
+# org.unbbayes:unbbayes.learning.incrementalLearning) to Maven Central (#1482, docs/design/maven-central.md).
+# Same rules as maven-central-mcp.yml, for the Learning tag and branch:
+#
+#   git push origin learning-v1.15.0
+#   gh workflow run maven-central-learning.yml --ref learning-v1.15.0
+#
+# The job refuses anything but a final tag learning-v<major>.<minor>.<patch>, a Learning pom.xml whose
+# version is not that tag's, and a tagged commit that is not the tip of release/learning-<version>
+# (tools/release/central/check-tag.sh). No tag-push trigger and no release trigger: a mistaken or
+# candidate tag must not start an upload. Both modules' release profiles refuse a SNAPSHOT anywhere but
+# the core's tests jar at test scope, and the published POMs leave the test scope out (flatten).
+#
+# It waits in the GitHub environment `maven-central` (Rommel is the required reviewer; it accepts the tags
+# v*, mcp-v*, learning-v* and thirdparty-jpf-v*) and reads only that environment's four secrets. Each
+# upload stays in the Central Portal until Rommel presses Publish there (autoPublish is off). Agents never
+# hold the key or the tokens. The dry run (maven-central-dry-run.yml, dry-run-learning.sh) builds the same
+# bundles with a throwaway key.
+name: Maven Central (Learning)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-learning-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: maven-central
+    env:
+      LEARNING_POM: modules/unbbayes.learning/pom.xml
+      INCREMENTAL_POM: modules/unbbayes.learning.incrementalLearning/pom.xml
+    steps:
+      # the dispatch ref is the tag, so the checkout is the tagged commit
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # a final Learning tag, on the tip of release/learning-<version>
+      - name: Tag is final and on the tip of its release branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::dispatched on $REF_TYPE $REF_NAME; run it on the tag: gh workflow run maven-central-learning.yml --ref learning-v<version>"
+            exit 1
+          fi
+          case "$REF_NAME" in learning-v*) ;; *) echo "::error::$REF_NAME is not a Learning tag (learning-v<version>)"; exit 1 ;; esac
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+          tools/release/central/check-tag.sh learning "$REF_NAME" "$GITHUB_SHA"
+
+      # setup-java writes a settings.xml whose server `central` reads the two token variables
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ''
+          server-id: central
+          server-username: CENTRAL_TOKEN_USER
+          server-password: CENTRAL_TOKEN_PASSWORD
+
+      # Read from the XML, without Maven (#1639). The tag names Learning's version; incrementalLearning has
+      # its own, which must be final too, and must depend on exactly this Learning; both pin the same core.
+      - name: Versions
+        timeout-minutes: 2
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          here=tools/release/central
+          learning=$("$here/pom-version.sh" "$LEARNING_POM")
+          incremental=$("$here/pom-version.sh" "$INCREMENTAL_POM")
+          test "learning-v$learning" = "$TAG" || { echo "::error::tag $TAG but $LEARNING_POM is $learning"; exit 1; }
+          case "$incremental" in
+            *-SNAPSHOT|'') echo "::error::$INCREMENTAL_POM is '$incremental'; the release commit gives it a final version"; exit 1 ;;
+          esac
+          core=$("$here/pom-version.sh" "$LEARNING_POM" unbbayes.core.release)
+          test "$core" = "$("$here/pom-version.sh" "$INCREMENTAL_POM" unbbayes.core.release)" || {
+            echo "::error::the two modules pin different cores"; exit 1; }
+          python3 - "$INCREMENTAL_POM" "$learning" <<'PY'
+          import re, sys
+          s = open(sys.argv[1], encoding='utf-8').read()
+          m = re.search(r'<artifactId>unbbayes\.learning</artifactId>\s*<version>([^<]*)</version>', s)
+          if not m or m.group(1) != sys.argv[2]:
+              sys.exit('::error::incrementalLearning depends on Learning %s, not %s' % (m.group(1) if m else None, sys.argv[2]))
+          PY
+          echo "Learning $learning and incrementalLearning $incremental, on core $core"
+
+      # Everything Learning's published POM names must resolve from Central alone (the core and what it
+      # needs, #1657). incrementalLearning is not checked here: it depends on this Learning, which reaches
+      # Central only when Rommel presses Publish; its other dependency is the same core.
+      - name: Learning's dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          tools/release/central/check-deps-on-central.sh "$LEARNING_POM"
+
+      # The core's tests jar (TutorialPage for the page tests), test scope only, is not on Central until
+      # #1642, and Maven resolves test-scope dependencies even when tests are skipped. It is built here from
+      # the tagged commit into this runner's local repository; nothing compiled against it is published (the
+      # plug-ins compile against the released core from Central) and the published POMs do not name it.
+      - name: Core tests jar for the build (test scope, never published)
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          mvn -B -q -DskipTests install
+
+      # Two steps per module, so that each upload happens at most once per run (#1639): `verify` through
+      # the retry shim (nothing leaves the runner), then `deploy` with MVN_SHIM_RETRIES=0. Learning first:
+      # incrementalLearning's build finds it in this runner's local repository. Tests ran on the release
+      # branch for this commit (Build workflow), so they are skipped here. If an upload step fails, a person
+      # checks the Central Portal before any re-dispatch (docs/design/maven-central.md).
+      - name: Resolve and package both bundles (retried on a failed download, nothing uploaded)
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          mvn -B -f "$LEARNING_POM" -P release -DskipTests install
+          mvn -B -f "$INCREMENTAL_POM" -P release -DskipTests verify
+
+      # The POMs Central users will get: no SNAPSHOT, no test-scope dependency, the released core.
+      - name: Published POMs are clean
+        run: |
+          here=tools/release/central
+          core=$("$here/pom-version.sh" "$LEARNING_POM" unbbayes.core.release)
+          for pom in modules/unbbayes.learning/target/.flattened-pom.xml modules/unbbayes.learning.incrementalLearning/target/.flattened-pom.xml; do
+            "$here/check-published-pom.sh" "$pom" "$core"
+          done
+
+      - name: Upload the Learning bundle (one attempt, never retried)
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          MVN_SHIM_RETRIES=0 mvn -B -f "$LEARNING_POM" -P release -DskipTests deploy
+
+      - name: Upload the incrementalLearning bundle (one attempt, never retried)
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          MVN_SHIM_RETRIES=0 mvn -B -f "$INCREMENTAL_POM" -P release -DskipTests deploy
