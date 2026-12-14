@@ -10,7 +10,11 @@ CI or docs are not listed.
 
 Nothing yet.
 
-## 1.0.0-rc2 (unreleased until it is published)
+## 1.0.0-rc3 (unreleased until it is published)
+
+Same code as the rc2 that was tagged but never built (its release build stopped at a tag guard that only
+accepted commits of main, #1389), so the tag `web-v1.0.0-rc2` has no release; rc3 is the first published
+candidate. The release workflow now also accepts commits of a `release/web-*` branch.
 
 A security release candidate. The public server listed every network (#1332); a server now lists only
 its gallery on request. Operators of public servers: read the

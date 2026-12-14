@@ -6,7 +6,7 @@
 
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
-# The released versions this build is made from (Web rc2, versioning.md section 8): the core and the MCP
+# The released versions this build is made from (Web rc3, versioning.md section 8): the core and the MCP
 # module are built from their release tags, not from this branch's tree. Each tag is pinned to its commit
 # too, because a tag can move: the build fails if a tag no longer points at CORE_SHA / MCP_SHA.
 # tools/release/web/install-pinned.sh reads these same lines, so CI and the image use one source.
