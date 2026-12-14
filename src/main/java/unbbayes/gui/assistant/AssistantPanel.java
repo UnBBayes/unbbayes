@@ -35,6 +35,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -182,6 +183,8 @@ public class AssistantPanel extends JPanel {
 	private AssistantSettings settings;
 	private Assistant assistant;
 	private Target target;
+	/** This conversation, for Save (#1724); cleared by New chat. */
+	private final unbbayes.assistant.ConversationLog log = new unbbayes.assistant.ConversationLog();
 	private boolean busy;
 
 	// setup card
@@ -505,6 +508,12 @@ public class AssistantPanel extends JPanel {
 		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
+		// an icon, not a word: the header is already full and the model's name must stay readable
+		JButton save = quietButton("");
+		save.setIcon(unbbayes.gui.SvgIcons.lucide("save"));
+		save.setToolTipText(text("saveChatHint"));
+		save.getAccessibleContext().setAccessibleName(text("saveChatMenu"));
+		save.addActionListener(e -> saveConversation());
 		dockButton.addActionListener(e -> {
 			if (dock != null) {
 				dock.toggle();
@@ -522,6 +531,7 @@ public class AssistantPanel extends JPanel {
 		closeButton.setVisible(false);
 		headerButtons.add(lessons);
 		headerButtons.add(newChat);
+		headerButtons.add(save);
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
 		headerButtons.add(closeButton);
@@ -536,6 +546,12 @@ public class AssistantPanel extends JPanel {
 				link(e.getDescription());
 			}
 		});
+		// the same Save as a menu item, on the conversation's context menu (#1724)
+		javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+		javax.swing.JMenuItem saveItem = new javax.swing.JMenuItem(text("saveChatMenu"));
+		saveItem.addActionListener(e -> saveConversation());
+		menu.add(saveItem);
+		conversation.setComponentPopupMenu(menu);
 		conversationScroll.setBorder(BorderFactory.createEmptyBorder());
 		panel.add(conversationScroll, BorderLayout.CENTER);
 
@@ -846,6 +862,7 @@ public class AssistantPanel extends JPanel {
 		}
 		assistant = null;
 		target = null;
+		log.clear();
 		parts.clear();
 		hideProposal();
 		nextPanel.setVisible(false);
@@ -890,6 +907,8 @@ public class AssistantPanel extends JPanel {
 		}
 		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
 		input.setText("");
+		log.networkBefore(current.getWorkspace().networkText()); // kept once, before the first message
+		log.user(question);
 		userMessage(question);
 		run(new Work() {
 			public Assistant.Turn call() throws ChatClient.ChatException {
@@ -1105,8 +1124,10 @@ public class AssistantPanel extends JPanel {
 	private void finish(Assistant.Turn turn, String error) {
 		setBusy(false);
 		if (error != null) {
+			log.error(error);
 			note(text("error", error));
 		} else if (turn != null) {
+			log.answer(turn);
 			show(turn);
 		}
 	}
@@ -1916,6 +1937,143 @@ public class AssistantPanel extends JPanel {
 		return c != null ? c : new Color(0xb0, 0x00, 0x20);
 	}
 
+	/**
+	 * Save conversation (#1724): asks which parts to include and where, writes the files, then
+	 * says where they are and offers to open the folder or report to the team. Nothing is sent:
+	 * the report opens a GitHub issue form in the browser and asks the user to attach the files.
+	 */
+	void saveConversation() {
+		if (busy) {
+			return;
+		}
+		if (log.isEmpty()) {
+			JOptionPane.showMessageDialog(this, text("saveNothing"), text("saveTitle"), JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		JCheckBox networks = new JCheckBox(text("saveNetworks"), true);
+		JCheckBox sources = new JCheckBox(text("saveSources"), true);
+		JCheckBox prompt = new JCheckBox(text("saveSystemPrompt"), false);
+		final File[] folder = { conversationsFolder() };
+		final JLabel where = new JLabel(homeRelative(folder[0]));
+		JButton change = new JButton(text("saveChange"));
+		change.addActionListener(e -> {
+			javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(folder[0]);
+			chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+			if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+				folder[0] = chooser.getSelectedFile();
+				where.setText(homeRelative(folder[0]));
+			}
+		});
+		JPanel form = saveForm(networks, sources, prompt, where, change);
+		int answer = JOptionPane.showOptionDialog(this, form, text("saveTitle"), JOptionPane.OK_CANCEL_OPTION,
+				JOptionPane.PLAIN_MESSAGE, null, new Object[] { text("saveDo"), text("cancel") }, text("saveDo"));
+		if (answer != 0) {
+			return;
+		}
+		unbbayes.assistant.ConversationExport.Parts parts = new unbbayes.assistant.ConversationExport.Parts();
+		parts.networks = networks.isSelected();
+		parts.sources = sources.isSelected();
+		parts.systemPrompt = prompt.isSelected();
+		unbbayes.assistant.ConversationExport.Saved saved;
+		try {
+			saved = saveConversationTo(folder[0], parts);
+		} catch (IOException e) {
+			JOptionPane.showMessageDialog(this, text("saveFailed", e.getMessage()), text("saveTitle"),
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		Object[] options = { text("savedOpen"), text("savedReport"), text("savedClose") };
+		int next = JOptionPane.showOptionDialog(this,
+				text("saved", saved.files().size(), homeRelative(folder[0])), text("savedTitle"),
+				JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, options, options[2]);
+		if (next == 0) {
+			try {
+				Desktop.getDesktop().open(folder[0]);
+			} catch (Exception e) {
+				// no file manager: the path is in the message above
+			}
+		} else if (next == 1) {
+			browse(reportUrl(saved));
+		}
+	}
+
+	/** The save dialog's body: what the export holds, a box per optional part, and the folder. */
+	private JPanel saveForm(JCheckBox networks, JCheckBox sources, JCheckBox prompt, JLabel where, JButton change) {
+		JPanel form = new JPanel();
+		form.setLayout(new javax.swing.BoxLayout(form, javax.swing.BoxLayout.Y_AXIS));
+		JLabel intro = new JLabel("<html><body style='width: 320px'>" + escape(text("saveIntro")) + "</body></html>");
+		intro.setAlignmentX(0f);
+		form.add(intro);
+		form.add(javax.swing.Box.createVerticalStrut(8));
+		for (JCheckBox box : new JCheckBox[] { networks, sources, prompt }) {
+			box.setAlignmentX(0f);
+			form.add(box);
+		}
+		form.add(javax.swing.Box.createVerticalStrut(8));
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+		row.setAlignmentX(0f);
+		row.add(new JLabel(text("saveFolder") + ":"));
+		row.add(where);
+		row.add(change);
+		form.add(row);
+		return form;
+	}
+
+	/**
+	 * Writes the conversation into {@code folder} (#1724): the network now is read from the
+	 * conversation's workspace, the key and the home folder are kept out.
+	 */
+	unbbayes.assistant.ConversationExport.Saved saveConversationTo(File folder,
+			unbbayes.assistant.ConversationExport.Parts parts) throws IOException {
+		String after = target == null ? null : target.getWorkspace().networkText();
+		String prompt = assistant == null ? null : assistant.getMessages().get(0).optString("content", null);
+		unbbayes.assistant.ConversationExport export = new unbbayes.assistant.ConversationExport(log,
+				unbbayes.assistant.ConversationExport.Info.of(settings, stepBox.isSelected(), unbbayesVersion(), locale),
+				parts, prompt, after, settings);
+		return export.save(folder, unbbayes.assistant.ConversationExport.baseName(System.currentTimeMillis()));
+	}
+
+	/** Where conversations are saved unless the user picks another folder. */
+	static File conversationsFolder() {
+		return new File(AssistantSettings.defaultFolder(), "conversations");
+	}
+
+	/** The UnBBayes version from application.properties, or null. */
+	private static String unbbayesVersion() {
+		try {
+			return unbbayes.util.ApplicationPropertyHolder.getProperty().getProperty("version");
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	/** {@code path} with the home folder written as {@code ~}, for messages. */
+	static String homeRelative(File path) {
+		String home = System.getProperty("user.home");
+		String p = path.getPath();
+		return home != null && p.startsWith(home) ? "~" + p.substring(home.length()) : p;
+	}
+
+	/**
+	 * A prefilled GitHub issue form for a saved conversation (#1724). It names the model and the
+	 * files to attach, never their folder; the user writes what happened and attaches the files.
+	 */
+	String reportUrl(unbbayes.assistant.ConversationExport.Saved saved) {
+		StringBuilder names = new StringBuilder();
+		for (File f : saved.files()) {
+			names.append(names.length() == 0 ? "" : ", ").append(f.getName());
+		}
+		String body = text("reportBody", settings.getModel(), String.valueOf(unbbayesVersion()), names.toString());
+		try {
+			return "https://github.com/UnBBayes/unbbayes/issues/new?labels="
+					+ java.net.URLEncoder.encode("found:user,project:assistant", "UTF-8") + "&title="
+					+ java.net.URLEncoder.encode(text("reportTitle"), "UTF-8").replace("+", "%20") + "&body="
+					+ java.net.URLEncoder.encode(body, "UTF-8").replace("+", "%20");
+		} catch (java.io.UnsupportedEncodingException e) {
+			throw new IllegalStateException(e); // UTF-8 is always there
+		}
+	}
+
 	private static void browse(String url) {
 		if (url == null) {
 			return;
@@ -1925,6 +2083,13 @@ public class AssistantPanel extends JPanel {
 		} catch (Exception e) {
 			// no browser: nothing to do; the address is visible in the panel
 		}
+	}
+
+	/** For screenshots (#1724): the save dialog's body as it first appears. */
+	JPanel saveFormForTest() {
+		JLabel where = new JLabel(homeRelative(conversationsFolder()));
+		return saveForm(new JCheckBox(text("saveNetworks"), true), new JCheckBox(text("saveSources"), true),
+				new JCheckBox(text("saveSystemPrompt"), false), where, new JButton(text("saveChange")));
 	}
 
 	/** For tests and screenshots: the conversation as HTML, change cards as they are now. */

@@ -213,6 +213,41 @@ follows](../assets/user-guide/assistant-lesson-light.png#only-light)
 ![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
 follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
 
+## Save and share a conversation
+
+When an answer goes wrong, or you'd like the team to see how a conversation went, save it:
+click the save icon at the top of the panel, or right-click the conversation and choose
+**Save conversation...**.
+
+![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-light.png#only-light)
+![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-dark.png#only-dark)
+
+It writes two files side by side, named after the date and time:
+
+- a **Markdown** file (`.md`) to read: each message, each answer, and each tool call the
+  assistant made, with its arguments and its result or error;
+- a **JSON** file (`.json`) with the same, plus the times, for tools.
+
+Both also say which model and service answered, the settings that change how the assistant
+works (asking before changes, step by step, thinking), and the UnBBayes version. Before saving,
+choose what else goes in:
+
+- **The network before and after**, as text in the files and as two `.net` files that open in
+  UnBBayes. On by default.
+- **The help pages each answer used.** On by default.
+- **The assistant's instructions to the model.** Off by default: they are long and the same
+  for everyone.
+
+The files go to `~/.unbbayes/conversations` unless you pick another folder. When they're saved,
+**Open folder** shows them, and **Report to the team...** opens a new GitHub issue in your
+browser, with the model and the file names filled in. Write what happened, then drag the files
+into the issue.
+
+**Privacy.** Nothing is sent by itself: saving is always your choice, and so is sharing. Your
+API key, any key or token in your environment, and your home folder's path (written as `~`)
+are never in the files. They can contain your network and your questions, so read them before
+you share.
+
 ## Known limits
 
 - Asked for a new network while one is open ("open a new network", "start over with a different

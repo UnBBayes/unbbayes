@@ -124,6 +124,40 @@ janela, e suas evidências continuam como estavam.
 
 ![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
 
+## Salvar e compartilhar uma conversa
+
+Quando uma resposta dá errado, ou quando você quer que a equipe veja como foi uma conversa,
+salve-a: clique no ícone de salvar no alto do painel, ou clique com o botão direito na conversa e
+escolha **Salvar conversa...**.
+
+![A janela de salvar: o que ela salva, uma caixa para cada parte opcional e a pasta](../assets/user-guide/assistant-save-dialog-pt-light.png)
+
+Ela grava dois arquivos lado a lado, com a data e a hora no nome:
+
+- um arquivo **Markdown** (`.md`) para ler: cada mensagem, cada resposta e cada ferramenta que o
+  assistente usou, com os argumentos e o resultado ou o erro;
+- um arquivo **JSON** (`.json`) com o mesmo e os horários, para ferramentas.
+
+Os dois dizem também qual modelo e qual serviço responderam, as configurações que mudam o
+comportamento do assistente (perguntar antes de mudar, passo a passo, raciocínio) e a versão do
+UnBBayes. Antes de salvar, escolha o que mais entra:
+
+- **A rede antes e depois**, como texto nos arquivos e como dois arquivos `.net` que abrem no
+  UnBBayes. Marcada de início.
+- **As páginas de ajuda que cada resposta usou.** Marcada de início.
+- **As instruções do assistente para o modelo.** Desmarcada de início: são longas e iguais para
+  todos.
+
+Os arquivos vão para `~/.unbbayes/conversations`, a menos que você escolha outra pasta. Depois de
+salvar, **Abrir pasta** mostra os arquivos, e **Relatar à equipe...** abre uma nova *issue* no
+GitHub, no navegador, com o modelo e os nomes dos arquivos já preenchidos. Escreva o que
+aconteceu e arraste os arquivos para a *issue*.
+
+**Privacidade.** Nada é enviado sozinho: salvar é sempre escolha sua, e compartilhar também. A sua
+chave de API, qualquer chave ou *token* no seu ambiente e o caminho da sua pasta pessoal (escrito
+como `~`) nunca vão para os arquivos. Eles podem conter a sua rede e as suas perguntas; leia-os
+antes de compartilhar.
+
 ## Limites conhecidos
 
 - Se você pedir uma rede nova com outra aberta ("abra uma rede nova", "vamos começar de novo com
