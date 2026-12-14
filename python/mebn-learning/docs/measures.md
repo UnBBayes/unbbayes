@@ -62,11 +62,11 @@ With `--out DIR` a run writes, beside `report.md`:
 
 - `records.jsonl`: one line per family (key `dataset` names the data set). Besides the counts each measure uses, a G-main family
   carries `a0_nogate` (A0 without gate search, every family), `recovered_aggs` (the learned and the planted aggregator of each
-  recovered planted slot), `planted_to_many` and `planted_share_outside_mode` (per planted parent, the share of groundings outside
+  recovered planted slot), `planted_to_many` and `planted_share_outside_mode` (per planted parent, the share of child groundings whose aggregated column is outside
   its most frequent value). Every test of the report is computed from these lines.
 - `tests.json`: per test the estimate, the interval, `k` (the resamples not on the claimed side, ruling R10) and `resamples`;
   the report's "share on the wrong side" is `k / resamples`.
-- `run.json`: the command, the commit or development seed, the versions of Python, numpy and scipy, the machine and the time, the
+- `run.json`: the command, the commit or development seed, the versions of Python, numpy and scipy, the machine (system, architecture, CPU count; no host name) and the time, the
   numbers of theories and resamples, and the dropped theories.
 
 ## Run sizes with `--freeze`

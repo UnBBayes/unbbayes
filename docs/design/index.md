@@ -15,6 +15,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
 | [Learning dialog flow](learning-dialog.md) | One five-step Learning dialog (data, variables, learner, options, review) with a benchmark-chosen default | In review | #1082 |
+| [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works

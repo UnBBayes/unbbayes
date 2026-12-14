@@ -308,6 +308,9 @@ public class TextModeConstructionController {
 		cols.wordChars('a', '}');
 		cols.wordChars('_', '_');
 		cols.wordChars('-', '-');
+		// '+' too, so that a signed value such as +1 is one word like -1 (issue #1539); without it '+' was
+		// an ordinary character and +1 became the state "0.0" followed by a stray "1".
+		cols.wordChars('+', '+');
 		cols.wordChars('0', '9');
 		cols.wordChars('.', '.');
 		cols.wordChars('?', '?');
