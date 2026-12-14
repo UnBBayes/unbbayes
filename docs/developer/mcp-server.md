@@ -14,6 +14,24 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
+## What's new in 1.1.0
+
+An assistant now reaches for UnBBayes on its own, and says what it used.
+
+- **It picks UnBBayes for probability questions.** Every tool's description opens with when to use it, and the server's
+  instructions name the shortest path. A new tool, `bayes_update`, answers the "base rate, test, result" question in one
+  call (36 tools now).
+- **Ready-made starts.** Clients that show MCP prompts (Claude Desktop's "+" menu) offer *build_network*,
+  *explain_belief* and *compare_decisions*.
+- **Results with a declared shape.** Every tool lists an `outputSchema`, and a finding can be a Jeffrey-rule target,
+  `{"soft": [0.7, 0.3]}`.
+- **Fewer ways to get stuck.** A Java agent in `JAVA_TOOL_OPTIONS` no longer reads as "no Java 17"; `"network": null`
+  means the last network; the Claude Desktop extension has the UnBBayes icon; `--http` tokens are checked
+  (at least 8 different characters, printable ASCII).
+- **Tried with a local model.** `mcp/eval/ollama-e2e/` runs the zip against an Ollama model (see below).
+
+Every change, with its issue: [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md).
+
 ## 1. Get it
 
 **Download (no Maven).** Release `mcp-v1.0.0` and later have these zips on the

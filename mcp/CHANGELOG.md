@@ -7,6 +7,11 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.1.0)
 
+An assistant now reaches for UnBBayes on its own. Every tool says when to use it, a new tool answers the
+"base rate, test, result" question in one call, three prompts start the common jobs, and every tool declares the
+shape of its result. 36 tools (1.0.0 had 35). Also: a brand icon for the Claude Desktop extension, a launcher that
+survives a Java agent in `JAVA_TOOL_OPTIONS`, a security check of `--http`, and a check against a local Ollama model.
+
 ### Features
 
 | Issue | Summary |
@@ -28,6 +33,11 @@ on the "Unreleased" heading.
 |---|---|
 | 1541 | The `.mcpb` and the zips keep an (otherwise empty) `lib/plugins` folder, with a note in it, so the core no longer prints "plug-in folder not found" on start. The package smoke test fails if it does. |
 | 1202 | `"network": null` in a tool call now means "not given": the network used last, as when the argument is left out. It was refused as an unknown network called "null". Callers that send `null` for optional arguments, language models above all, no longer fail. |
+
+Tests, CI and docs only: #1496 (the tool-selection eval, `mcp/eval/tool-selection/`: 30 prompts, a Claude Code runner,
+a Claude Desktop hand-run sheet; Claude Code calls UnBBayes on 100% of the should-use prompts with the new
+descriptions, Claude Desktop's numbers come from a hand run), #1673 (the `mcp-v*` publish trigger in
+`maven-central.yml`), #1007 (design note: how learning reaches the MCP tools, input for 1.2.0).
 
 ## 1.0.0 (2026-12-12)
 
