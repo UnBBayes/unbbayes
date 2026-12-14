@@ -41,12 +41,19 @@ Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas,
 janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
 **Fixar** o traz de volta.
 
-Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
-média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
-explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
-**Desfazer**. Os números das tabelas são decisão sua: o assistente sugere alguns, a partir do que
-você disse e do que os nós significam, explica por quê e pergunta se você aceita ou prefere dar os
-seus. Ele só os escreve depois que você concorda, e você pode mudar qualquer um no editor de tabelas.
+Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Monte uma rede
+sobre por que a grama está molhada: chuva ou irrigador." Ele cria os nós e as setas, preenche cada
+tabela com estimativas próprias e mostra o resultado na janela, compilado, com as barras. Depois
+diz o que fez: uma lista **O que preenchi**, com cada tabela em palavras; uma linha **Experimente**
+com algo para clicar; e uma pergunta, se você quer mudar algum número, acrescentar um nó ou passar
+pelas tabelas passo a passo. As estimativas ficam marcadas como do assistente (fonte *llm*); mude
+qualquer uma no editor de tabelas ou pedindo a ele.
+
+Para aprender a montar, diga isso: "Crie uma rede média e me ensine a montá-la, passo a passo", ou
+marque **Passo a passo** abaixo da caixa de mensagem. Aí ele monta a rede em passos: os nós, as setas
+e as tabelas, e explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão
+com **Desfazer**. Os números das tabelas são decisão sua: ele pergunta sobre uma tabela por vez, com
+a sugestão dele, e só os escreve depois que você concorda.
 
 No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
 tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a

@@ -124,13 +124,24 @@ problem in plain words, then fixes them in your window one at a time, each with 
 
 ## Build a network with it
 
-Ask for a network to learn from, for example "Create a moderate network and teach me how to
-build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
-tables. Before each step it explains why, and how you would do the same by hand. Each step has
-its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are your
-call: the assistant suggests some, from what you told it and what the nodes mean, says why, and
-asks you to accept them or give your own. It writes them only once you agree, and you can change
-any of them later in the table editor.
+Ask for a network, for example "Build me a network for why the grass is wet: rain or the
+sprinkler." The assistant adds the nodes and the arrows, fills in every table with its own
+estimates, and shows the result in the window, compiled, with the bars. Then it tells you what it
+did: a list headed **What I filled in**, with each table in words; a **Try it** line with one
+thing to click; and one question, whether to change any numbers, add a node, or go through the
+tables step by step. The network records them as the assistant's estimates (source *llm*);
+change any of them in the table editor or by asking.
+
+![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-dark.png#only-dark)
+
+To learn how to build one, say so: "Create a moderate network and teach me how to build it, step
+by step," or turn on **Step by step** under the message box. Then the assistant builds it in
+steps you can follow: the nodes, then the arrows, then the tables. Before each step it explains
+why, and how you would do the same by hand. Each step has its own card, so you can undo the arrows
+and keep the nodes. The numbers in the tables are your call: it asks about one table at a time,
+with its suggestion ("Rain given Cloudy: I'd suggest 80% yes if Cloudy, 20% if not. Use these, or
+tell me yours?"), and writes them only once you agree.
 
 ![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-light.png#only-light)
 ![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-dark.png#only-dark)
