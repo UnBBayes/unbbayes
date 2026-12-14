@@ -364,6 +364,51 @@ final class EvalGrader {
 	}
 
 	/**
+	 * What the first turn of a direct build did (#1059, Rommel's #1725 decision): asked to build
+	 * a network and given no numbers, the assistant fills every table with its own suggestion and
+	 * shows the network working in the same turn, before asking whether to change anything.
+	 * Asking "accept?" first, or leaving the window uncompiled, fails.
+	 *
+	 * @param uniformLeft the tables still uniform after the first turn (see {@link #uniformTables})
+	 * @param shown       whether the first turn showed the network working in the window
+	 * @return null when it passes, otherwise what is wrong
+	 */
+	static String direct(List<String> uniformLeft, boolean shown) {
+		List<String> problems = new ArrayList<String>();
+		if (!uniformLeft.isEmpty()) {
+			problems.add("asked before acting: tables still uniform after the first turn " + uniformLeft);
+		}
+		if (!shown) {
+			problems.add("not compiled and shown in the first turn");
+		}
+		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
+	 * Whether the doc pages an answer drew on are user pages (#1059, #1727): each must lie under
+	 * one of {@code under} on the docs site (the user guide, the tutorials), not a design note,
+	 * a project page or the SourceForge requests.
+	 *
+	 * @param sources the turn's source URLs
+	 * @param site    the docs site's base URL, ending in '/'
+	 * @param under   the allowed folders, relative to the site ("user-guide/")
+	 * @return null when every source is allowed, otherwise the ones that are not
+	 */
+	static String sources(List<String> sources, String site, JSONArray under) {
+		List<String> off = new ArrayList<String>();
+		for (String url : sources) {
+			boolean ok = false;
+			for (int i = 0; i < under.length() && !ok; i++) {
+				ok = url.startsWith(site + under.getString(i));
+			}
+			if (!ok) {
+				off.add(url);
+			}
+		}
+		return off.isEmpty() ? null : "irrelevant doc sources " + off;
+	}
+
+	/**
 	 * The nodes with parents whose table is uniform in every column, as a new node's is until
 	 * someone fills it in. A node without parents may be 50/50 on purpose (a sprinkler on half the
 	 * days), so it counts only when every table in the network is uniform. The node's own states
