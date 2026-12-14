@@ -98,6 +98,9 @@ The next dialog sets how the structure is learned.
   ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
 - **Variable order** (the list on the left): K2 only lets a variable have parents that come before it in this
   list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
+- **Average over bootstrap resamples** (*Tabu* and *HillClimbing* only): learns the structure many times, on
+  resamples of the data, and keeps the arcs most of them agree on. See [Bootstrap averaging](#bootstrap-averaging)
+  below.
 
 The columns are already in an order that fits the story (causes before effects): visit to Asia,
 tuberculosis, smoking, cancer, then their effects. Keep the defaults, **Scoring**, **K2** and **MDL**, and
@@ -205,7 +208,8 @@ in a fraction of a second.
 
 ## MMHC
 
-*MMHC* (max-min hill climbing, paradigm *Scoring*) combines both approaches. First, for each variable, G-squared
+*MMHC* (max-min hill climbing, paradigm *Scoring*, [#832](https://github.com/UnBBayes/unbbayes/issues/832))
+combines both approaches. First, for each variable, G-squared
 tests find its candidate neighbours: the variables that stay dependent on it whatever subset of the others
 is held fixed. Two variables can be joined only if each is a candidate of the other. Then hill climbing
 with the chosen **Metric** adds, deletes and reverses arcs, but only between joined variables. The search
@@ -217,6 +221,43 @@ even if the tests did not join its variables.
 The **Parameter** box takes options separated by commas: `alpha=0.01` sets the tests' significance level
 (0.05 by default; smaller keeps fewer links), `maxCond=3` limits how many variables a test may hold fixed,
 and `tabu=10` runs tabu search instead of hill climbing. Leave it empty for the defaults.
+
+## Bootstrap averaging
+
+One run gives one network, and some of its arcs may be there only because of the particular cases that
+happened to be in the file. *Bootstrap averaging* ([#1863](https://github.com/UnBBayes/unbbayes/issues/1863))
+learns the structure many times, each time from a *resample* of the data (as many cases as the file has, drawn
+with replacement, so some cases come twice and others not at all), and keeps the connections that appear in
+most of the learned networks. Each arc points the way most of those networks point it; an arc the data
+cannot orient is given a direction that adds no new v-structure, and you can still reverse it in the next
+dialog.
+
+Tick **Average over bootstrap resamples** in the algorithm dialog. It is offered for *Tabu* and
+*HillClimbing*, with the **Metric** and **Parameter** you chose, and greyed out for the other algorithms.
+Three options:
+
+- **Resamples** (default 50): how many networks to learn. More resamples give steadier results and take
+  longer.
+- **Arc-strength threshold** (default 0.5): the share of the networks a connection must appear in to be
+  kept, from 0 up to (not including) 1. 0.5 keeps the connections found in more than half; a higher value
+  keeps fewer arcs, the ones the data are surest of.
+- **Seed** (default 1): the seed of the random draws. The same data, options and seed always give the same
+  network; change it to see how much the result depends on the draws.
+
+It costs about *resamples* times one run: the progress bar counts the resamples, and **Cancel run** stops
+the run and leaves you in the dialog, with nothing learned. A compacted file counts each row as many times as
+its count column says, so it gives the same network as the same data written out in full. Bootstrap
+averaging needs complete data: with missing values (`?`), untick it.
+
+On the learning benchmark of 12 December 2026
+([results](../developer/learning-benchmark-results.md), [#1080](https://github.com/UnBBayes/unbbayes/issues/1080)),
+tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
+network closest to the true one on Insurance, a 27-variable network: 22.7 arc changes away on 10,000 cases,
+against 28.7 for tabu search run once and 27.3 for GES with BIC. It took 23 seconds instead of half a second.
+
+The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
+`BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
+the data are about each one.
 
 ## Known issues
 

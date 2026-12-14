@@ -448,6 +448,8 @@ happened to be in the file. The bootstrap answers that ([#833](https://github.co
 a structure from each, and counts how often each pair of variables is connected (the *strength*) and, when it
 is, how often the arc points each way (the *direction*). These are the numbers of R bnlearn's `boot.strength`.
 The connections found in more than half of the networks make the *averaged network*.
+The algorithm dialog of Tools > Learning learns the averaged network too, for tabu search and hill climbing
+([Bootstrap averaging](learning.md#bootstrap-averaging)); `AveragedNetworkLearner` gives the same network from code.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=BootstrapArcs args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 
