@@ -29,8 +29,8 @@ uv run mebn-learning measure h6a --dev-seed0 8400000 --theories 5 --resamples 50
 |---|---|---|---|---|
 | `h1` | G-main at 100, 200, 500 root entities | slot F1 of A0 minus `ONE`, micro-averaged over families, per size | interval above +0.05 at each size | interval reaches 0 at any size |
 | `h2` | G-main at 50, 100, 200, 500 | (a) exact recovery of a planted gate at 200; false gates on families with parents and no planted gate, from 50 up. (b) held-out log-likelihood on gated families: A0 with gate search minus A0 without (100, 200, 500), and minus the context as an ordinary parent (pooled over the three sizes) | recovery at least 0.70, false gates at most 5%, gain over "no context" above 0 at each size, pooled difference to "as a parent" above -0.005 nats | any of these fails |
-| `h6a` | G-shift at 200 root entities, trained at fan-in 3 | excess log-loss of `ONE` minus that of A0 at fan-in 1, 6, 12, over families with a planted to-many parent | each interval above 0 | the lead is lost: an interval at or below 0 |
-| `h6b` | the same run | excess of A0 at fan-in 6 and at 12 minus its excess at 3 | each interval below +0.01 nats | an interval at or above +0.01 |
+| `h6a` | G-shift at 200 root entities, trained at fan-in 3 | excess log-loss of `ONE` minus that of A0 at fan-in 1, 6, 12, over families with a planted to-many parent | each interval above 0 | any fails (an interval whose lower end is at or below 0) |
+| `h6b` | the same run | excess of A0 at fan-in 6 and at 12 minus its excess at 3 | each interval below +0.01 nats | any fails (an interval whose upper end reaches +0.01) |
 
 `FLAT` (the join-flattened table) is printed as a secondary of H1. A0 is the package's learner (`learn.map_family`, the
 exact family posterior with a uniform inclusion prior, gate search on); `ONE` picks, with the same prior and the same
@@ -47,6 +47,11 @@ verdict by rule 5 (supported, refuted, inconclusive) and the share of resamples 
 the study report needs for Holm's correction (rule 6). **These intervals are uncorrected** and the report says so. A part
 with several tests is supported if all are, refuted if any is, inconclusive otherwise.
 
-Two choices follow the wording of the plan: the recovery and false-gate tests of H2 state a floor and a cap on a rate, so
-they are decided on the point estimate (the interval is printed); and the pooled comparison with "as a parent" is the mean
-over sizes of the sizes' mean differences, with theories resampled inside each size.
+For H2 and H6 section 5 says "refuted if any of these fails", so a test that is not supported is refuted and these tests
+never come out inconclusive; H1 has its own refute condition (the interval reaches 0) and can be inconclusive. The
+recovery and false-gate rates of H2 (a) are pooled rates (hits over families, recomputed on every resample of theories),
+decided on their intervals (lower end at least 0.70; upper end at most 0.05). The pooled comparison with "as a parent" is
+the mean over sizes of the sizes' mean differences, with theories resampled inside each size.
+
+A theory that gives no records (the generator fails for its seed, or it has no family the test needs) is dropped, counted
+and listed with its reason under "Theories dropped" in every report.

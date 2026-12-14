@@ -67,6 +67,13 @@ def mean_stat(x: np.ndarray) -> np.ndarray:
     return x[..., 0].mean(axis=1)
 
 
+def ratio_stat(x: np.ndarray) -> np.ndarray:
+    """Columns: hits, count. The pooled rate (sum of hits over sum of counts) over the resampled clusters."""
+    s = x.sum(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(s[:, 1] > 0, s[:, 0] / s[:, 1], np.nan)
+
+
 def micro_f1(tp: np.ndarray, fp: np.ndarray, fn: np.ndarray) -> np.ndarray:
     """Micro-averaged F1 from summed counts, 0 when nothing is predicted and nothing is true."""
     with np.errstate(divide="ignore", invalid="ignore"):

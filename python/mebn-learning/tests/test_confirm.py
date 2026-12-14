@@ -109,7 +109,7 @@ def test_freeze_equal_to_head_runs_and_the_report_header_names_it(monkeypatch, t
     monkeypatch.setattr(confirm, "h6", fake_h6)
     assert cli.main(["measure", "h6a", "--freeze", FAKE_COMMIT]) == 1
     assert seen["plan"].commit == FAKE_COMMIT and seen["plan"].base("G-shift/200") == 200889611
-    assert f"`{FAKE_COMMIT}` (given with `--freeze`" in "\n".join(seen["plan"].describe(["G-shift/200"]))
+    assert f"`{FAKE_COMMIT}`, given with `--freeze`" in "\n".join(seen["plan"].describe(["G-shift/200"]))
 
 
 # --- bootstrap and verdicts ----------------------------------------------------------------------
@@ -216,9 +216,11 @@ def test_h2_has_the_four_conditions_and_pools_the_as_a_parent_comparison():
     assert sum("gate search minus no context" in n for n in names) == 2
     assert sum("as an ordinary parent, pooled" in n for n in names) == 1
     rec = next(t for t in res.tests if "recovery" in t.name)
-    assert rec.verdict == ("supported" if rec.point >= 0.70 else "refuted")  # decided on the point estimate
-    fg = next(t for t in res.tests if "false gates" in t.name)
-    assert fg.verdict == ("supported" if fg.point <= 0.05 else "refuted")
+    assert rec.lo <= rec.point <= rec.hi  # the interval is of the same pooled statistic as the estimate
+    assert rec.verdict == ("supported" if rec.lo >= 0.70 else "refuted")  # rule 5 on the interval, not the point
+    for fg in (t for t in res.tests if "false gates" in t.name):
+        assert fg.lo <= fg.point <= fg.hi
+        assert fg.verdict == ("supported" if fg.hi <= 0.05 else "refuted")
     assert res.verdict in ("supported", "refuted", "inconclusive")
 
 
@@ -239,3 +241,66 @@ def test_cli_runs_a_development_h6a_and_says_so(tmp_path, capsys):
     )
     assert code == 0 and "DEVELOPMENT RUN" in (out / "report.md").read_text()
     assert "H6 A" in (out / "report.md").read_text()
+
+
+def _t(lo, hi, claim, threshold, supported, refuted):
+    return confirm._test(
+        "x", bs.Interval((lo + hi) / 2, lo, hi, np.array([lo, hi])), claim, threshold, supported, refuted, 3
+    )
+
+
+def test_h2_h6_refute_rules_are_not_supported_plan_section_5():
+    """Section 5 says "refuted if any of these fails" for H2 and H6: an interval that straddles its threshold refutes."""
+    # H2 (b), gain over no context: supported if lo > 0, refuted otherwise (the interval straddles 0)
+    iv = bs.Interval(0.01, -0.004, 0.02, np.array([0.0]))
+    assert confirm._test("g", iv, "above", 0.0, iv.lo > 0, iv.lo <= 0, 3).verdict == "refuted"
+    # H2 (b), as a parent: lo > -0.005 supports; an interval reaching below -0.005 refutes
+    iv = bs.Interval(0.0, -0.01, 0.01, np.array([0.0]))
+    assert confirm._test("p", iv, "above", -0.005, iv.lo > -0.005, iv.lo <= -0.005, 3).verdict == "refuted"
+    # H6 (A), lead over ONE, straddling 0: refuted (the example the reviewer gave)
+    iv = bs.Interval(0.03, -0.004, 0.06, np.array([0.0]))
+    assert confirm._test("a", iv, "above", 0.0, iv.lo > 0, iv.lo <= 0, 3).verdict == "refuted"
+    # H6 (B), straddling +0.01: refuted
+    iv = bs.Interval(0.005, -0.01, 0.02, np.array([0.0]))
+    assert confirm._test("b", iv, "below", 0.01, iv.hi < 0.01, iv.hi >= 0.01, 3).verdict == "refuted"
+
+
+def test_the_measures_never_report_inconclusive_for_h2_and_h6():
+    """The tests of H2 and H6 give supported or refuted only; H1 alone can be inconclusive."""
+    res = confirm.h2(
+        DEV, theories=4, sizes=(20, 40), resamples=200, recovery_size=40, gain_sizes=(20, 40), false_gate_from=20
+    )
+    assert {t.verdict for t in res.tests} <= {"supported", "refuted"}
+    a, b = confirm.h6(DEV, theories=3, size=30, resamples=200)
+    assert {t.verdict for t in a.tests + b.tests} <= {"supported", "refuted"}
+    for t in a.tests:
+        assert t.verdict == ("supported" if t.lo > 0 else "refuted")
+    for t in b.tests:
+        assert t.verdict == ("supported" if t.hi < 0.01 else "refuted")
+
+
+def test_ratio_statistic_is_the_pooled_rate():
+    x = np.array([[[1, 1], [3, 9]]], dtype=float).reshape(1, 2, 2)  # theory 1: 1 of 1; theory 2: 3 of 9
+    assert bs.ratio_stat(x)[0] == pytest.approx(4 / 10)  # not the mean of 1.0 and 1/3
+
+
+def test_dropped_theories_are_counted_and_reported(monkeypatch):
+    """A theory the generator cannot produce is dropped with its reason, and the report says how many."""
+    real = confirm.generate_config
+
+    def flaky(seed, cfg):
+        if seed % 2 == 0:
+            raise ValueError("no template can take the mechanism")
+        return real(seed, cfg)
+
+    monkeypatch.setattr(confirm, "generate_config", flaky)
+    res = confirm.h1(DEV, theories=4, sizes=(20,), resamples=100)
+    assert len(res.drops["G-main/20"]) == 2
+    text = confirm.render(res, DEV)
+    assert "## Theories dropped" in text and "| G-main/20 | 4 | 2 |" in text and "the generator failed" in text
+    assert res.tests[0].n_clusters == 2
+
+
+def test_a_run_without_drops_says_none():
+    res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100)
+    assert "| G-main/20 | 2 | 0 | none |" in confirm.render(res, DEV)

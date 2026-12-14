@@ -75,7 +75,10 @@ class SeedPlan:
         """Report lines: what the seeds come from and the base seed of every data set used."""
         if self.commit is not None:
             head = [
-                f"Run-freeze commit: `{self.commit}` (given with `--freeze`, equal to the checked-out commit; seeds by rule 2 of the plan)."
+                (
+                    f"Commit `{self.commit}`, given with `--freeze` and equal to the checked-out commit "
+                    "(for a confirmation it must be the run-freeze commit; seeds by rule 2 of the plan)."
+                )
             ]
         else:
             head = [

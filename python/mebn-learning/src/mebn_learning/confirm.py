@@ -170,8 +170,8 @@ def gmain_theory(args) -> list[dict]:
     cfg = preset("G-main", root_entities=size, test_root_entities=size, test_fan_ins=(3,))
     try:
         gs = generate_config(seed, cfg)
-    except ValueError:  # not expected for G-main; kept so that one bad seed cannot stop a run
-        return []
+    except ValueError as e:  # not expected for G-main; the theory is dropped and the report says so
+        return [_dropped(seed, size, f"the generator failed: {e}")]
     train, test = gs.train, gs.tests[3]
     gr = Grounder(train.schema, train.skeleton)
     gt = Grounder(test.schema, test.skeleton)
@@ -211,7 +211,7 @@ def gmain_theory(args) -> list[dict]:
             rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs)
             rec["ll_true"] = _planted_loglik(fam, gt, a, test.values, child)
         rows.append(rec)
-    return rows
+    return rows or [_dropped(seed, size, "no family with candidate slots")]
 
 
 def gshift_theory(args) -> list[dict]:
@@ -224,8 +224,8 @@ def gshift_theory(args) -> list[dict]:
     cfg = preset("G-shift", root_entities=size, test_fan_ins=FAN_INS)
     try:
         gs = generate_config(seed, cfg)
-    except ValueError:
-        return []
+    except ValueError as e:
+        return [_dropped(seed, size, f"the generator failed: {e}")]
     train = gs.train
     gr = Grounder(train.schema, train.skeleton)
     rng = np.random.default_rng([seed, 1])
@@ -253,17 +253,27 @@ def gshift_theory(args) -> list[dict]:
             ex_a0[str(k)] = ll_true - ll_a0
             ex_one[str(k)] = ll_true - ll_one
         rows.append({"seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one})
-    return rows
+    return rows or [_dropped(seed, size, "no family with a planted to-many parent")]
 
 
-def _run(fn, jobs_args: list, jobs: int) -> list[dict]:
-    """Run ``fn`` over the argument tuples (in processes when ``jobs`` > 1) and concatenate the records."""
+def _dropped(seed: int, size: int, reason: str) -> dict:
+    """The marker a worker returns for a theory that gives no records; the report counts it with its reason."""
+    return {"seed": seed, "size": size, "dropped": reason}
+
+
+def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict) -> list[dict]:
+    """Run ``fn`` over the argument tuples (in processes when ``jobs`` > 1); concatenate the records.
+
+    Theories that gave no records are not hidden: ``drops[name]`` collects (seed, reason) for the report.
+    """
     if jobs <= 1:
         out = [fn(a) for a in jobs_args]
     else:
         with ProcessPoolExecutor(max_workers=jobs) as ex:
             out = list(ex.map(fn, jobs_args, chunksize=2))
-    return [r for rows in out for r in rows]
+    rows = [r for part in out for r in part]
+    drops[name] = [(r["seed"], r["dropped"]) for r in rows if "dropped" in r]
+    return [r for r in rows if "dropped" not in r]
 
 
 # ----------------------------------------------------------------------------------------------
@@ -337,19 +347,20 @@ class Result:
     streams: list[str]
     theories: int
     resamples: int
+    drops: dict | None = None  # data set -> [(seed, reason)] of theories that gave no records
 
 
 def h1(
     plan: SeedPlan, theories: int = THEORIES, sizes=H1_SIZES, jobs: int = 1, resamples: int = bs.RESAMPLES
 ) -> Result:
     """H1: slot F1 of A0 minus ONE at each size (primary); FLAT as a secondary."""
-    tests, extra, streams = [], [], ["bootstrap/H1"]
+    tests, extra, streams, drops = [], [], ["bootstrap/H1"], {}
     boot = plan.base("bootstrap/H1")
     for si, size in enumerate(sizes):
         name = f"G-main/{size}"
         streams.append(name)
         base = plan.base(name)
-        rows = _run(gmain_theory, [(base + i, size, {"h1"}) for i in range(theories)], jobs)
+        rows = _run(gmain_theory, [(base + i, size, {"h1"}) for i in range(theories)], jobs, name, drops)
         _, arr = _per_theory_counts(rows, ("a0", "one", "flat"))
         for tag, cols in (("ONE", [0, 1, 2, 3, 4, 5]), ("FLAT", [0, 1, 2, 6, 7, 8])):
             iv = bs.cluster_bootstrap(arr[:, cols], bs.f1_difference_stat, boot + si, resamples)
@@ -372,7 +383,7 @@ def h1(
         "|---|---|---|---|---|---|",
         *extra,
     ]
-    return Result("H1", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples)
+    return Result("H1", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops)
 
 
 def _per_theory_counts(rows: list[dict], keys: tuple[str, ...]) -> tuple[list[int], np.ndarray]:
@@ -396,20 +407,22 @@ def h2(
     false_gate_from: int = 50,
 ) -> Result:
     """H2: gate recovery, false gates, and the held-out gain of gate search over no context and over the context as a parent."""
-    tests, streams = [], ["bootstrap/H2"]
+    tests, streams, drops = [], ["bootstrap/H2"], {}
     boot = plan.base("bootstrap/H2")
     recs: dict[int, list[dict]] = {}
     for size in sizes:
         streams.append(f"G-main/{size}")
         base = plan.base(f"G-main/{size}")
-        recs[size] = _run(gmain_theory, [(base + i, size, {"h2"}) for i in range(theories)], jobs)
+        recs[size] = _run(
+            gmain_theory, [(base + i, size, {"h2"}) for i in range(theories)], jobs, f"G-main/{size}", drops
+        )
     extras = [
         "## Gate recovery and false gates",
         "",
         "| root entities | gated families | recovered exactly | ungated families with parents | false gates |",
         "|---|---|---|---|---|",
     ]
-    for size in sizes:
+    for si, size in enumerate(sizes):
         rows = recs[size]
         gated = [r for r in rows if r["gate_true"] is not None]
         ungated = [r for r in rows if r["gate_true"] is None and r["n_true"] > 0]
@@ -417,26 +430,24 @@ def h2(
         fg = np.mean([r["gate_pred"] is not None for r in ungated]) if ungated else float("nan")
         extras.append(f"| {size} | {len(gated)} | {rec:.3f} | {len(ungated)} | {fg:.3f} |")
         if size == recovery_size:
-            _seeds, arr = _per_theory(rows, _recovery_rate)
-            iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 1, resamples)
-            # decided on the point estimate, as the plan states it ("recovery at least 0.70"); the interval is reported
+            # the pooled rate (hits over gated families) is the statistic, and its interval decides (rule 5)
+            _seeds, arr = _per_theory(rows, _recovery_counts)
+            iv = bs.cluster_bootstrap(arr, bs.ratio_stat, boot + 1, resamples)
             tests.append(
                 _test(
-                    f"H2 (a): exact gate recovery, {size} root entities", iv, "above", 0.70,
-                    rec >= 0.70, rec < 0.70, len(arr), "decided on the point estimate (all gated families pooled)",
+                    f"H2 (a): exact gate recovery, {size} root entities",
+                    iv, "above", 0.70, iv.lo >= 0.70, iv.lo < 0.70, len(arr),
                 )
             )  # fmt: skip
-            tests[-1].point = float(rec)
         if size >= false_gate_from:
-            _seeds, arr = _per_theory(rows, _false_gate_rate)
-            iv = bs.cluster_bootstrap(arr, bs.mean_stat, boot + 2, resamples)
+            _seeds, arr = _per_theory(rows, _false_gate_counts)
+            iv = bs.cluster_bootstrap(arr, bs.ratio_stat, boot + 30 + si, resamples)
             tests.append(
                 _test(
-                    f"H2 (a): false gates on ungated families, {size} root entities", iv, "below", 0.05,
-                    fg <= 0.05, fg > 0.05, len(arr), "decided on the point estimate (all such families pooled)",
+                    f"H2 (a): false gates on ungated families, {size} root entities",
+                    iv, "below", 0.05, iv.hi <= 0.05, iv.hi > 0.05, len(arr),
                 )
             )  # fmt: skip
-            tests[-1].point = float(fg)
     gain_sizes = [s for s in sizes if s in gain_sizes]
     pooled = []
     for si, size in enumerate(gain_sizes):
@@ -450,7 +461,7 @@ def h2(
                 "above",
                 0.0,
                 iv.lo > 0,
-                iv.hi <= 0,
+                iv.lo <= 0,
                 len(arr),
             )
         )
@@ -462,16 +473,11 @@ def h2(
         tests.append(
             _test(
                 "H2 (b): gate search minus the context as an ordinary parent, pooled over sizes", iv, "above", -0.005,
-                iv.lo > -0.005, iv.hi < -0.005, sum(len(p) for p in pooled),
+                iv.lo > -0.005, iv.lo <= -0.005, sum(len(p) for p in pooled),
             )
         )  # fmt: skip
-    # H2: refuted if any of the four fails (a test the plan states as a floor or a cap on a point estimate fails or holds)
-    return Result("H2", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples)
-
-
-def _hit_rate(rows, select, hit):
-    chosen = [r for r in rows if select(r)]
-    return float(np.mean([hit(r) for r in chosen])) if chosen else None
+    # plan section 5, H2: "refuted if any of the four fails": a test that is not supported is refuted
+    return Result("H2", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops)
 
 
 def _is_gated(r: dict) -> bool:
@@ -482,14 +488,16 @@ def _is_ungated_with_parents(r: dict) -> bool:
     return r["gate_true"] is None and r["n_true"] > 0
 
 
-def _recovery_rate(rows: list[dict]):
-    """Share of one theory's gated families whose planted gate A0 found exactly (None: the theory has none)."""
-    return _hit_rate(rows, _is_gated, lambda r: r["gate_pred"] == r["gate_true"])
+def _recovery_counts(rows: list[dict]):
+    """(hits, gated families) of one theory for gate recovery; None when the theory has no gated family."""
+    chosen = [r for r in rows if _is_gated(r)]
+    return [sum(r["gate_pred"] == r["gate_true"] for r in chosen), len(chosen)] if chosen else None
 
 
-def _false_gate_rate(rows: list[dict]):
-    """Share of one theory's families with parents and no planted gate to which A0 added a gate."""
-    return _hit_rate(rows, _is_ungated_with_parents, lambda r: r["gate_pred"] is not None)
+def _false_gate_counts(rows: list[dict]):
+    """(false gates, families with parents and no planted gate) of one theory; None when it has none."""
+    chosen = [r for r in rows if _is_ungated_with_parents(r)]
+    return [sum(r["gate_pred"] is not None for r in chosen), len(chosen)] if chosen else None
 
 
 def _pooled_bootstrap(arrays: list[np.ndarray], seed: int, resamples: int) -> bs.Interval:
@@ -516,7 +524,8 @@ def h6(
     name = f"G-shift/{size}"
     base = plan.base(name)
     boot = plan.base("bootstrap/H6")
-    rows = _run(gshift_theory, [(base + i, size) for i in range(theories)], jobs)
+    drops: dict = {}
+    rows = _run(gshift_theory, [(base + i, size) for i in range(theories)], jobs, name, drops)
     streams = ["bootstrap/H6", name]
     a_tests, b_tests = [], []
     for k in (1, 6, 12):
@@ -529,7 +538,7 @@ def h6(
                 "above",
                 0.0,
                 iv.lo > 0,
-                iv.hi <= 0,
+                iv.lo <= 0,
                 len(arr),
             )
         )
@@ -543,7 +552,7 @@ def h6(
                 "below",
                 0.01,
                 iv.hi < 0.01,
-                iv.lo >= 0.01,
+                iv.hi >= 0.01,
                 len(arr),
             )
         )
@@ -558,8 +567,8 @@ def h6(
         one = np.mean([r["ex_one"][str(k)] for r in rows]) if rows else float("nan")
         extras.append(f"| {k} | {a0:.4f} | {one:.4f} |")
     return (
-        Result("H6 A", a_tests, extras, bs.combine([t.verdict for t in a_tests]), streams, theories, resamples),
-        Result("H6 B", b_tests, extras, bs.combine([t.verdict for t in b_tests]), streams, theories, resamples),
+        Result("H6 A", a_tests, extras, bs.combine([t.verdict for t in a_tests]), streams, theories, resamples, drops),
+        Result("H6 B", b_tests, extras, bs.combine([t.verdict for t in b_tests]), streams, theories, resamples, drops),
     )
 
 
@@ -591,5 +600,18 @@ def render(res: Result, plan: SeedPlan) -> str:
             f"{t.claim} | {t.threshold:+g} | {t.wrong_side:.4f} | **{t.verdict}** |"
         )
     out += ["", f"**{res.name} overall (rule 5, all tests of the part): {res.verdict}.**", ""]
+    if res.drops is not None:
+        out += [
+            "## Theories dropped",
+            "",
+            "A theory that gives no records is dropped from the analysis, never silently (plan section 1, rule 8).",
+            "",
+            "| data set | theories | dropped | reasons |",
+            "|---|---|---|---|",
+        ]
+        for name, items in res.drops.items():
+            reasons = "; ".join(sorted({r for _, r in items})) or "none"
+            out.append(f"| {name} | {res.theories} | {len(items)} | {reasons} |")
+        out.append("")
     out += res.extras
     return "\n".join(out) + "\n"
