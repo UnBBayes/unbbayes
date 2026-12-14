@@ -561,7 +561,7 @@ def test_k_counts_ties_by_the_rule_and_the_files_are_valid_json(tmp_path):
 
 def test_scrub_removes_paths_after_an_equals_sign_too():
     assert (
-        confirm._scrub("measure h1 --out=/Users/x/run --dev-seed0 1 --out2 ~/y")
+        confirm._scrub("measure h1 --out=/Users/you/run --dev-seed0 1 --out2 ~/y")
         == "measure h1 --out=<path> --dev-seed0 1 --out2 <path>"
     )
     assert confirm._scrub("measure h1 --theories=200") == "measure h1 --theories=200"

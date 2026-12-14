@@ -848,7 +848,7 @@ def _scrub(command: str) -> str:
     def one(t: str) -> str:
         if t.startswith(("/", "~")):
             return "<path>"
-        if t.startswith("--") and "=" in t:  # --out=/Users/x/...
+        if t.startswith("--") and "=" in t:  # --out=/Users/you/...
             opt, _, val = t.partition("=")
             return f"{opt}={one(val)}"
         return t
