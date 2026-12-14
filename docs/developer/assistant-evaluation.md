@@ -41,13 +41,25 @@ in turn (the user's numbers, then "Yes, go ahead."), until the table is filled i
 comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
 copy. The tools column shows where each reply came in (`reply 1:`).
 
-There are 41 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
-3 builds, 3 fixes, 3 explanations, 3 elicitations and 2 scope tasks. A scope task (#1274) asks for a new
-network while one is open; it passes only if the open network is unchanged. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
-own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
-"state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
-tutorials and from other textbook networks.
+There are 84 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, and 10 of each
+hands-on kind (#1059): shows, builds, fixes, explanations, elicitations and scope tasks. A scope task (#1274)
+asks for a new network while one is open; it passes only if the open network is unchanged. A fix task
+(issue #720) first runs its `setup` actions on the network, as the user's own edits: a child node whose
+table was never filled in, a node whose arc was forgotten, states renamed to "state0" and "state1", a
+parent whose rows were made copies of each other, or an entry set to 0.9999. The network is healthy before
+the setup, and the setup must cause exactly the problems the task names. Ids start with the kind (`num-`,
+`dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on ones. The hands-on tasks use
+`examples/bn/net/asia.net`, `ChestClinic.net` (the same network with long names) and `alarm.net` (37
+nodes, states such as `High` and `True`); builds and elicitations start from an empty network. The plan
+asks for 30 to 50 per kind, so more will be added from the verified tutorials and from other textbook
+networks.
+
+Most build tasks ask to be taken step by step, so they keep the #919 flow (`expect.suggest`: suggest the
+numbers, then ask). `hands-build-10` asks for a network "from scratch" with no numbers given, which
+Rommel decided the assistant should simply build (#1725). It expects `direct`: by the end of the first
+turn, every table is filled in and the network is shown working, with no "accept?" first. It also expects
+`sources`: every doc page the answers drew on lies under the user guide or the tutorials, not a design
+note or the SourceForge requests (#1727). This task fails until #1725 is in.
 
 ## Run it
 
