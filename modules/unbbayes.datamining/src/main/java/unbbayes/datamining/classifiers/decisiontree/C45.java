@@ -265,7 +265,7 @@ public class C45 extends DecisionTreeLearning implements Serializable
 		Object obj;
 		Stack<Object> stackObj = new Stack<Object>();
 		Stack<DefaultMutableTreeNode> stackTree = new Stack<DefaultMutableTreeNode>();
-		DefaultMutableTreeNode text2 = new DefaultMutableTreeNode("root");
+		DefaultMutableTreeNode text2 = new DefaultMutableTreeNode(treeRootText());
 		DefaultMutableTreeNode treeNode = text2;
 
 
@@ -502,4 +502,13 @@ public class C45 extends DecisionTreeLearning implements Serializable
 		}
 	 }
 
+
+	/**
+	 * The text of the tree's top node in the user's language (#517). Read here rather than from
+	 * the transient {@code resource} field, which is null in a model opened from a file.
+	 */
+	public static String treeRootText() {
+		return unbbayes.util.ResourceController.newInstance().getBundle(
+				unbbayes.datamining.classifiers.resources.ClassifiersResource.class.getName()).getString("treeRoot");
+	}
 }

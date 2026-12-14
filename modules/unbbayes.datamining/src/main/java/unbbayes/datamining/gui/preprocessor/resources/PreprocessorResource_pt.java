@@ -8,6 +8,25 @@ public class PreprocessorResource_pt extends ListResourceBundle {
 		return contents;
 	}
 	static final Object[][] contents = {
+		// Discretize window, which used to be in Portuguese in every language (#517)
+		{"discretizeWindowTitle","Discretizar"},
+		{"chooseFile","Escolher arquivo"},
+		{"discretizeButton","Discretizar"},
+		{"saveNewFile","Salvar arquivo novo..."},
+		{"discretizationType","Tipo de discretização"},
+		{"dependentVariable","Variável dependente"},
+		{"discretizationTypeTip","Escolha o tipo de discretização a ser aplicada"},
+		{"considerWeight","Considerar peso"},
+		{"overallWeight","Peso geral"},
+		{"acceptLossUpTo","Aceitar perda de até"},
+		{"discretizeIdle","Parado"},
+		{"discretizeDone","Concluído"},
+		{"multipleDiscretization","Múltipla"},
+
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","Pré-processador de instâncias"},
+		{"operationCancelled","Operação cancelada"},
+
 	// PreprocessorMain
 		{"selectProgram","Selecione Programa"},
 		{"help","Ajuda"},
@@ -30,7 +49,7 @@ public class PreprocessorResource_pt extends ListResourceBundle {
 	{"fileOpened","Arquivo aberto com sucesso"},
 	{"fileTestTrainingCreated","Arquivos de treinamento e avaliação criados com sucesso"},
 	{"sampleCreated","Amostra criada com sucesso"},
-	{"preprocessorTitle","InitializePreprocessors - "},
+	{"preprocessorTitle","Pré-processador de instâncias - "},
 	{"errorDB","Erro na base de dados: "},
 	{"fileNotFound","Arquivo não encontrado: "},
 	{"errorOpen","Erro ao abrir arquivo: "},

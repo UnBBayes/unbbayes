@@ -7,7 +7,11 @@
 name: MCP packages
 
 on:
+  # Pushes to main and release/* only; a PR branch is built by its pull_request run, so it is not built twice
+  # (#1589). "release/**-commit" branches are PR branches. Tags are never filtered.
   push:
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
       - 'mcp/**'
       - 'tools/release/mcp/**'
@@ -34,10 +38,7 @@ jobs:
   # jmods, when its own JDK is the same Temurin release. fetch-jdk.sh downloads the JDKs pinned,
   # with their SHA-256, in tools/release/mcp/jdks.txt.
   package:
-    # as in build.yml: PRs from this repository are already built by their push
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name != github.repository
+    # Every PR runs this job (#1589): a PR branch has no push run of its own any more.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -57,12 +58,12 @@ jobs:
       - name: Build the core
         run: |
           set -o pipefail
-          # tail -n 1: after a retried download the shim has passed on the failed attempt's output too
-          core=$(mvn -B -q -f mcp/pom.xml help:evaluate -Dexpression=unbbayes.version -DforceStdout | tail -n 1)
+          # read from the poms, not with Maven's help plugin, which hung downloading itself (#1639)
+          core=$(tools/release/central/pom-version.sh mcp/pom.xml unbbayes.version)
           case "$core" in
           *-SNAPSHOT)
             mvn -B -q -DskipTests install
-            core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+            core=$(tools/release/central/pom-version.sh pom.xml)
             ;;
           *)
             git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
@@ -129,9 +130,20 @@ jobs:
           unzip -q target/mcp-release/unbbayes-mcp-extension.mcpb -d "$RUNNER_TEMP/mcpb"
           chmod +x "$RUNNER_TEMP/mcpb/server/unbbayes-mcp"
           "$RUNNER_TEMP/mcpb/server/unbbayes-mcp" --help > /dev/null
+          # lib/plugins must survive the zip (an empty folder does not: #1541), and the unpacked
+          # launcher must answer a real session without the core's "plug-in folder not found" warning
+          [ -f "$RUNNER_TEMP/mcpb/server/lib/plugins/README.txt" ] || { echo "no lib/plugins in the .mcpb" >&2; exit 1; }
+          tools/release/mcp/smoke-test.sh "$RUNNER_TEMP/mcpb/server"
           # and it works as Claude Desktop uses it: the manifest has no required setting, and the server
           # starts and lists its tools both with the defaults and with nothing saved (#1022)
           python3 mcp/extension/check-mcpb.py target/mcp-release/unbbayes-mcp-extension.mcpb
+
+      # the skill that sends Claude to UnBBayes on a probability question (#1778): a release asset next to the .mcpb
+      - name: Probability skill (.zip)
+        run: |
+          cp mcp/target/unbbayes-probability-skill.zip target/mcp-release/
+          unzip -l target/mcp-release/unbbayes-probability-skill.zip | grep -q " unbbayes-probability/SKILL.md$" ||
+            { echo "no SKILL.md in the skill zip" >&2; exit 1; }
 
       - name: Checksums
         run: (cd target/mcp-release && shasum -a 256 *.zip *.mcpb > SHA256SUMS && cat SHA256SUMS)

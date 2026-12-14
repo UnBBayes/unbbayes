@@ -7,7 +7,7 @@ redes que guarda: `GET /api/networks`, a lista "Redes neste servidor" da página
 o token, `resources/list`. O servidor web não tem login, então uma rede é tão privada quanto o seu id, e a lista
 entregava todos os ids a quem alcançasse o servidor. Em um servidor que outras pessoas alcançam, como a cópia
 pública em <https://web.unbbayes.org> antes de ser atualizada, qualquer pessoa podia achar, abrir e editar as
-redes de qualquer outra. A correção sai na **Web 1.0.0-rc2**, com uma configuração que servidores hospedados
+redes de qualquer outra. A correção sai na **Web 1.0.0-rc3**, a primeira versão publicada com ela (a rc2 recebeu a tag, mas nunca foi construída), com uma configuração que servidores hospedados
 devem ligar: `UNBBAYES_WEB_LIST_NETWORKS=gallery`. **Quem opera um servidor que outras pessoas alcançam:
 atualize e configure.**
 
@@ -17,7 +17,7 @@ atualize e configure.**
 |---|---|
 | Afetado | Um servidor web **1.0.0-rc1 ou mais antigo** que outras pessoas além de você alcançam: roda com `unbbayes.web.allow-remote=true`, ou está atrás de um proxy reverso ou de um serviço de hospedagem. |
 | Não afetado | Um servidor que você roda no seu computador e acessa só dele (o jar e o `docker compose` escutam em `127.0.0.1`). O programa desktop e o servidor MCP por stdio. |
-| Corrigido em | **Web 1.0.0-rc2.** A configuração é `unbbayes.web.list-networks` (variável de ambiente `UNBBAYES_WEB_LIST_NETWORKS`). |
+| Corrigido em | **Web 1.0.0-rc3** (a rc2 recebeu a tag, mas nunca foi construída). A configuração é `unbbayes.web.list-networks` (variável de ambiente `UNBBAYES_WEB_LIST_NETWORKS`). |
 
 ## O que pode acontecer
 
@@ -27,7 +27,7 @@ tem). Nada mais fica exposto: o servidor não tem contas nem arquivos.
 
 ## O que fazer
 
-1. **Atualize** para a Web 1.0.0-rc2 ou posterior, na
+1. **Atualize** para a Web 1.0.0-rc3 ou posterior, na
    [página de versões](https://github.com/UnBBayes/unbbayes/releases).
 2. **Configure `UNBBAYES_WEB_LIST_NETWORKS=gallery`** em todo servidor que outras pessoas alcançam. O padrão,
    `all`, é para o seu computador. Com `gallery` a lista mostra só cópias de exemplos que ninguém editou;

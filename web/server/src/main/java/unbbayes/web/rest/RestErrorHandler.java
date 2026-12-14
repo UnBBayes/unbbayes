@@ -22,6 +22,10 @@ public class RestErrorHandler {
 
 	@ExceptionHandler(ApiException.class)
 	public ResponseEntity<ApiError> api(ApiException e) {
+		// a 503 (busy, closed, not_committed) always says when to try again (ADR #1315 section 3, #1464)
+		if (e.getStatus() == HttpStatus.SERVICE_UNAVAILABLE && e.getRetryAfterSeconds() <= 0) {
+			e.retryAfter(ErrorCodes.BUSY_RETRY_SECONDS);
+		}
 		ResponseEntity.BodyBuilder answer = ResponseEntity.status(e.getStatus());
 		if (e.getRetryAfterSeconds() > 0) {
 			answer.header("Retry-After", Long.toString(e.getRetryAfterSeconds()));

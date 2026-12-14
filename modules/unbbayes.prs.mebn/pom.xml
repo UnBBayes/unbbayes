@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.20.20-SNAPSHOT</version>
+	<version>1.20.20</version>
 	<url>https://unbbayes.github.io/unbbayes/</url>
 	<licenses>
 		<license>
@@ -201,6 +201,10 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<properties>
+		<!-- The released core this MEBN release is pinned to (versioning.md section 8, #1504), from Maven
+		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
+		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	<build>
@@ -358,13 +362,15 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0-SNAPSHOT</version>
+			<version>${unbbayes.core.release}</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/mebn.md (#420, #443) -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
+			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
+			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
 			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
@@ -447,4 +453,53 @@
   		</site>
 	</distributionManagement>
 	<description>Multi-Entity Bayesian Network, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
+	<!--
+		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
+		MEBN release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
+		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final MEBN release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- the one exception (Uber TL ruling, #1504/#1642): core's test helpers (TutorialPage) at
+											     test scope, which consumers never see; the 4.49.0 tests jar is not on Maven Central -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

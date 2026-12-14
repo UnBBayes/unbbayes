@@ -160,13 +160,13 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.20-SNAPSHOT</version>
+				<version>1.20.20</version>
 			</dependency>
 			<!-- The PROWL2 plug-in -->
 			 <dependency>
 			    <groupId>org.unbbayes</groupId>
 			    <artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			    <version>1.2.13-SNAPSHOT</version>
+			    <version>1.2.13</version>
 			</dependency>
 			
 			<!-- Protege 4.1 (it handles OWL2) -->

@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
 import java.text.MessageFormat;
@@ -14,6 +15,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.swing.JOptionPane;
+
+import unbbayes.learning.io.CsvDataSet;
 
 import unbbayes.controller.MainController;
 import unbbayes.gui.UnBBayesFrame;
@@ -76,13 +79,12 @@ public class ConstructionController {
 	@Deprecated
 	public ConstructionController(File file, ProbabilisticNetwork pn) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -107,13 +109,12 @@ public class ConstructionController {
 	@Deprecated
 	public ConstructionController(File file) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -154,13 +155,12 @@ public class ConstructionController {
 	 */
 	public ConstructionController(File file, MainController controller) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -216,13 +216,12 @@ public class ConstructionController {
 			int classei, boolean cbg) throws InvalidParentException {
 		int classex = 0;
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -299,13 +298,12 @@ public class ConstructionController {
 			int classei) throws InvalidParentException {
 		int classex = 0;
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -388,6 +386,19 @@ public class ConstructionController {
 	}
 
 	/**
+	 * Opens a data set for reading: a whitespace {@code .txt} as it is, or a CSV file with a header row
+	 * converted to that table (#1084). An empty CSV field becomes {@link #DEFAULT_MISSING_VALUE_TOKEN}.
+	 *
+	 * @param file the data set
+	 * @return its whitespace table
+	 * @throws IOException if it can't be read
+	 * @see CsvDataSet
+	 */
+	static InputStream openDataSet(File file) throws IOException {
+		return CsvDataSet.open(file, DEFAULT_MISSING_VALUE_TOKEN);
+	}
+
+	/**
 	 * Sets the constraints of the StreamTokenizer. These constraint separates
 	 * the tokens
 	 * 
@@ -406,6 +417,9 @@ public class ConstructionController {
 		cols.wordChars('a', '}');
 		cols.wordChars('_', '_');
 		cols.wordChars('-', '-');
+		// '+' too, so that a signed value such as +1 is one word like -1 (issue #1539); without it '+' was
+		// an ordinary character and +1 became the state "0.0" followed by a stray "1".
+		cols.wordChars('+', '+');
 		cols.wordChars('0', '9');
 		cols.wordChars('.', '.');
 		cols.wordChars('?', '?');

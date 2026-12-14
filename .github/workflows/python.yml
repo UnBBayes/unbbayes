@@ -1,19 +1,65 @@
 # The Python package under python/ (issue #1354): lint, tests on Linux, macOS and Windows for the
 # supported Pythons, and an sdist build. Nothing is uploaded to PyPI from here: Rommel owns the
 # PyPI project, and publishing comes with python-0.2.0 (#1322).
+#
+# This is the full matrix (11 jobs). It runs when the package can change, on python-v* tags, weekly
+# and by hand (#1583). A change that only feeds the package data (examples/, testdata/, the Java parity
+# runner, build files) runs python-quick.yml instead: the same tests on one Python, one job. The filter is
+# "everything except what is known to need only one Python", so a file nobody classified still runs the
+# full matrix. Tests pin both lists: tools/ci/test_workflow_paths.py.
 name: Python
 
 on:
+  # Pushes to main and release/* use the same list as a PR ("release/**-commit" branches are PR branches,
+  # so they are left out; #1566).
   push:
-    branches: [main]
-  # The package, the shared parity corpus its tests read (#1321), and this workflow. Like
-  # mcp-tests.yml, PRs from this repository are checked here, because the push trigger only
-  # covers main.
-  pull_request:
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['python-v*']
     paths:
-      - 'python/**'
-      - 'testdata/parity/**'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!python/mebn-learning/**'
+      - '!pom.xml'
+      - '!.github/**'
       - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+  # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
+  # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
+  pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!python/mebn-learning/**'
+      - '!pom.xml'
+      - '!.github/**'
+      - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+  # Weekly, so the Pythons and OSes the quick job skips are still exercised when nothing in python/ changes.
+  schedule:
+    - cron: '23 5 * * 1'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -23,7 +69,7 @@ permissions:
 # One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled or replaced
 # (each has its own group: a group keeps one pending run, and a newer push would replace it; #1508).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -32,7 +78,7 @@ defaults:
     shell: bash
 
 env:
-  # The uv release the lock file was written with; bump both together.
+  # The uv release the lock file was written with; bump both together (and python-quick.yml's).
   UV_VERSION: '0.13.12'
   # Fail instead of silently re-resolving when pyproject.toml and uv.lock disagree.
   UV_LOCKED: '1'
@@ -58,6 +104,8 @@ jobs:
   test:
     # Every supported Python on Linux; the oldest and newest on macOS and Windows, where the
     # differences are about paths and line endings rather than the interpreter.
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
@@ -86,6 +134,8 @@ jobs:
         run: uv run --python "${{ matrix.python }}" --managed-python pytest
 
   sdist:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

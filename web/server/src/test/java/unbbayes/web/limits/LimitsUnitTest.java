@@ -69,6 +69,8 @@ class LimitsUnitTest {
 				ClientAddress.of("10.0.0.5", "forged-1, 203.0.113.7", true));
 		assertEquals(ClientAddress.of("10.0.0.5", "203.0.113.7", true),
 				ClientAddress.of("10.0.0.5", "9.9.9.9, forged-2,203.0.113.7", true));
+		// behind Cloud Run: the client wrote the left entries, the proxy appended the right one (#1866 review)
+		assertEquals("9.9.9.9", ClientAddress.of("10.0.0.5", "1.2.3.4, 9.9.9.9", true));
 		assertEquals("10.0.0.5", ClientAddress.of("10.0.0.5", null, true));
 		assertEquals("10.0.0.5", ClientAddress.of("10.0.0.5", " ", true));
 		assertEquals("unknown", ClientAddress.of(null, null, false));

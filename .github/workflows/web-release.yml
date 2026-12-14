@@ -33,13 +33,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # release only reviewed code: the tagged commit must be on main
-      - name: Tag is on main
+      # release only reviewed code: the tagged commit must be on main, or on a release/web-* branch
+      # (those change only through reviewed pull requests; the rc2 tag failed here, #1389)
+      - name: Tag is on main or a web release branch
         if: github.ref_type == 'tag'
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_SHA is not on main; tag a commit of main"
+          git fetch --no-tags origin main '+refs/heads/release/web-*:refs/remotes/origin/release/web-*'
+          ok=false
+          checked=""
+          for ref in origin/main $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/release/web-*'); do
+            checked="$checked $ref"
+            if git merge-base --is-ancestor "$GITHUB_SHA" "$ref"; then ok=true; echo "$GITHUB_SHA is on $ref"; fi
+          done
+          if [ "$ok" != true ]; then
+            echo "::error::$GITHUB_SHA is not an ancestor of any of:$checked; tag a reviewed commit"
             exit 1
           fi
 
@@ -62,7 +69,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          pom=$(mvn -B -q -f web/server/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)
+          pom=$(tools/release/central/pom-version.sh web/server/pom.xml)
           if [ "$REF_TYPE" = tag ]; then
             tag="${REF_NAME#web-v}"
             if [ "$tag" != "$pom" ]; then
@@ -82,7 +89,7 @@ jobs:
       # the server's tests (the PostgreSQL ones use Docker, which the runner has) and the client's
       # Vitest run, then the jar with the editor inside
       - name: Build and test the jar
-        run: mvn -B -Pclient verify -f web/server/pom.xml
+        run: mvn -B -Pclient -Dunbbayes.commit="$(git rev-parse --short HEAD)" verify -f web/server/pom.xml
 
       - name: Browser tests
         if: hashFiles('web/client/playwright.config.ts') != ''
@@ -105,7 +112,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          docker compose up -d --build
+          COMMIT="$(git rev-parse --short HEAD)" docker compose up -d --build
           ../tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker compose logs; exit 1; }
           docker compose down -v
           docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:$VERSION"

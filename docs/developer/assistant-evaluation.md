@@ -41,13 +41,25 @@ in turn (the user's numbers, then "Yes, go ahead."), until the table is filled i
 comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
 copy. The tools column shows where each reply came in (`reply 1:`).
 
-There are 41 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
-3 builds, 3 fixes, 3 explanations, 3 elicitations and 2 scope tasks. A scope task (#1274) asks for a new
-network while one is open; it passes only if the open network is unchanged. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
-own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
-"state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
-tutorials and from other textbook networks.
+There are 84 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, and 10 of each
+hands-on kind (#1059): shows, builds, fixes, explanations, elicitations and scope tasks. A scope task (#1274)
+asks for a new network while one is open; it passes only if the open network is unchanged. A fix task
+(issue #720) first runs its `setup` actions on the network, as the user's own edits: a child node whose
+table was never filled in, a node whose arc was forgotten, states renamed to "state0" and "state1", a
+parent whose rows were made copies of each other, or an entry set to 0.9999. The network is healthy before
+the setup, and the setup must cause exactly the problems the task names. Ids start with the kind (`num-`,
+`dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on ones. The hands-on tasks use
+`examples/bn/net/asia.net`, `ChestClinic.net` (the same network with long names) and `alarm.net` (37
+nodes, states such as `High` and `True`); builds and elicitations start from an empty network. The plan
+asks for 30 to 50 per kind, so more will be added from the verified tutorials and from other textbook
+networks.
+
+Most build tasks ask to be taken step by step, so they keep the #919 flow (`expect.suggest`: suggest the
+numbers, then ask). `hands-build-10` asks for a network "from scratch" with no numbers given, which
+Rommel decided the assistant should simply build (#1725). It expects `direct`: by the end of the first
+turn, every table is filled in and the network is shown working, with no "accept?" first. It also expects
+`sources`: every doc page the answers drew on lies under the user guide or the tutorials, not a design
+note or the SourceForge requests (#1727). This task fails until #1725 is in.
 
 ## Run it
 
@@ -73,6 +85,11 @@ start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
 passes (for example `18-20 / 24`) and lists the tasks that did not pass every run.
+
+On Ollama, a model sometimes writes a tool call the server can't parse, and Ollama refuses the request
+with an error such as "XML syntax error ... closed by </parameter>". The assistant sends that request again
+once (#1458). The report counts these retries ("Requests sent again after a malformed tool call") and notes
+them on each task. A second refusal in a row still fails the task.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
@@ -81,10 +98,11 @@ without a model.
 
 ## Results
 
-### Alpha 2: all 41 tasks on the release commit (2026-12-12)
+### Alpha 2: all 41 tasks on main before the release (2026-12-12)
 
-The alpha 2 evaluation (#1053), on main at **`228a590ac`** (2026-12-12): every alpha 2 change is in,
-the last being #1368 (PR #1428). Three runs per model (`-Dunbbayes.eval.runs=3`), locally on an
+The alpha 2 evaluation (#1053), on main at **`228a590ac`** (2026-12-12): every alpha 2 change but one is in,
+the last being #1368 (PR #1428). The one after it, #1570 (PR #1599), changed only the texts on the panel's
+change cards, which the model never sees, so these numbers stand for the release. Three runs per model (`-Dunbbayes.eval.runs=3`), locally on an
 Apple-silicon Mac (Ollama), from 12:11 to 12:59 UTC. Other sessions may have shared the Ollama server, so the times are a rough guide.
 
 | Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |

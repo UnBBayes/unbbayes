@@ -19,7 +19,8 @@ public class PRMWindowBuilder extends NamedWindowBuilder {
 	 * @see unbbayes.util.extension.UnBBayesModuleBuilder#buildUnBBayesModule()
 	 */
 	public UnBBayesModule buildUnBBayesModule() {
-		MainInternalFrame ret = new MainInternalFrame(PLUGIN_NAME);
+		// the window title follows the interface language (#560); getName() keeps the plug-in's name
+		MainInternalFrame ret = new MainInternalFrame(unbbayes.prm.view.resources.Texts.get("windowTitle"));
 		return ret;
 	}
 

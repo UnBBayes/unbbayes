@@ -1,0 +1,238 @@
+"""Command line: ``mebn-learning generate``, ``learn`` and ``report``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__, confirm
+from . import bootstrap as bs
+from .configs import MECHANISMS, PRESET_NAMES, preset
+from .dataio import read_dataset
+from .datasets import describe
+from .generate import generate_to_folder
+from .importer import import_database
+from .learn import learn_theory
+from .measure import Settings, run_h6c
+from .measure import render as render_h6c
+from .noisy_or import REGISTERED_MARGIN
+from .relational import RULE_SETS
+from .report import render_report
+from .seeds import SeedPlan, checked_out_commit
+
+
+def _confirmatory(args: argparse.Namespace) -> int:
+    """Run h1, h2, h6a, h6b or h6c-confirm: seeds from the checked-out commit (clean tree) or, for a development run, a number."""
+    if args.dev_seed0 is not None:
+        plan = SeedPlan(dev_seed0=args.dev_seed0)
+    else:
+        if args.freeze is None:
+            raise ValueError(
+                "a confirmatory run needs --freeze <sha of the run-freeze commit> (or --dev-seed0 for a development run)"
+            )
+        if args.theories not in (None, confirm.THEORIES):
+            raise ValueError(
+                f"--theories {args.theories} is refused with --freeze: the registered run has {confirm.THEORIES} "
+                "theories per data set (leave the option out)"
+            )
+        if args.resamples != bs.RESAMPLES:
+            raise ValueError(
+                f"--resamples {args.resamples} is refused with --freeze: the registered run has {bs.RESAMPLES} "
+                "resamples (leave the option out)"
+            )
+        head = checked_out_commit()  # raises RuntimeError on a dirty tree
+        if args.freeze != head:
+            raise RuntimeError(
+                f"--freeze {args.freeze} is not the checked-out commit {head}: check out the run-freeze commit"
+            )
+        plan = SeedPlan(commit=head)
+    theories = args.theories or confirm.THEORIES
+    kw = {"theories": theories, "jobs": args.jobs, "resamples": args.resamples}
+    if args.what == "h1":
+        results = [confirm.h1(plan, **kw)]
+    elif args.what == "h2":
+        results = [confirm.h2(plan, **kw)]
+    elif args.what == "h6c-confirm":
+        results = [confirm.h6c(plan, **kw)]
+    else:
+        a, b = confirm.h6(plan, **kw)
+        results = [a if args.what == "h6a" else b]
+    text = "\n".join(confirm.render(r, plan) for r in results)
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "report.md").write_text(text)
+        written = confirm.write_records(results, plan, args.out, " ".join(sys.argv))
+        print(f"wrote {args.out / 'report.md'} and {', '.join(p.name for p in written)}")
+    else:
+        print(text)
+    return 0
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="mebn-learning", description="Reference learner and generator for MEBN learning.")
+    p.add_argument("--version", action="version", version=f"mebn-learning {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    g = sub.add_parser("generate", help="write a generated data set with its planted theory to a folder")
+    g.add_argument("folder", type=Path)
+    g.add_argument("--seed", type=int, required=True, help="no default: every run names its seed")
+    g.add_argument(
+        "--config", default="G-main", choices=PRESET_NAMES, help="a set of the evaluation plan (default G-main)"
+    )
+    g.add_argument("--mechanism", choices=MECHANISMS, help="the G-out mechanism (G-out defaults to noisy-or)")
+    g.add_argument("--root-entities", type=int, help="entities of the first type")
+    g.add_argument("--test-fan-ins", help="comma-separated fan-ins of extra test sets, for example 1,3,6,12")
+    g.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="override any setting of docs/generator.md (VALUE is JSON, e.g. max_parents=3); repeatable",
+    )
+
+    m = sub.add_parser(
+        "measure",
+        help="measure a hypothesis of the evaluation plan on generated data (h1, h2, h6a, h6b: confirmatory; h6c: development)",
+    )
+    m.add_argument(
+        "what",
+        choices=["h1", "h2", "h6a", "h6b", "h6c", "h6c-confirm"],
+        help="h1, h2, h6a, h6b, h6c-confirm: the confirmatory measures (seeds from the checked-out commit, clean tree required); "
+        "h6c: the noisy-or candidate, a development run",
+    )
+    m.add_argument("--seed0", type=int, help="h6c only: first seed; no default: every run names its seeds")
+    m.add_argument(
+        "--dev-seed0",
+        type=int,
+        help="h1, h2, h6a, h6b: a DEVELOPMENT run with seeds from this number instead of the commit (not a confirmation)",
+    )
+    m.add_argument(
+        "--freeze",
+        metavar="SHA",
+        help="h1, h2, h6a, h6b: the run-freeze commit (40 hex digits); required unless --dev-seed0, and it must equal "
+        "the checked-out commit, so that a run on any other commit is refused",
+    )
+    m.add_argument("--theories", type=int, default=None, help="theories per data set (default 200; h6c 30)")
+    m.add_argument("--jobs", type=int, default=1, help="worker processes for h1, h2, h6a, h6b")
+    m.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
+    m.add_argument("--root-entities", type=int, default=200)
+    m.add_argument("--test-root-entities", type=int, default=150)
+    m.add_argument("--out", type=Path, help="folder for report.md and raw.json (default: print the report)")
+
+    i = sub.add_parser(
+        "import", help="read a relational database (CSV folder with database.json, or SQLite) into a data folder"
+    )
+    i.add_argument("source", type=Path)
+    i.add_argument("out", type=Path)
+    i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+
+    d = sub.add_parser(
+        "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
+    )
+    d.add_argument("name", nargs="?")
+
+    l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
+    l.add_argument("folder", type=Path)
+    l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
+    l.add_argument("--max-parents", type=int, default=2)
+    l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    l.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
+    l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
+    l.add_argument(
+        "--noisy-or-margin",
+        type=float,
+        default=REGISTERED_MARGIN,
+        help="nats of BIC the noisy-or must win by to be chosen (default 5, the plan's margin; 0 = plain BIC; needs --noisy-or)",
+    )
+
+    r = sub.add_parser("report", help="render report.md from a theory.json")
+    r.add_argument("theory", type=Path)
+    r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
+    return p
+
+
+def _overrides(args: argparse.Namespace) -> dict:
+    """The settings given on the command line as keyword overrides of the preset."""
+    out: dict = {}
+    for item in args.set:
+        name, sep, raw = item.partition("=")
+        if not sep:
+            raise ValueError(f"--set expects NAME=VALUE, got '{item}'")
+        try:
+            value = json.loads(raw)
+        except json.JSONDecodeError:
+            raise ValueError(f"--set {name}: value is not JSON: {raw}") from None
+        out[name] = tuple(value) if isinstance(value, list) else value
+    if args.mechanism:
+        out["mechanism"] = args.mechanism
+    if args.root_entities:
+        out["root_entities"] = args.root_entities
+    if args.test_fan_ins:
+        out["test_fan_ins"] = tuple(int(x) for x in args.test_fan_ins.split(","))
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point; returns the process exit code."""
+    args = _build_parser().parse_args(argv)
+    try:
+        if args.command == "generate":
+            cfg = preset(args.config, **_overrides(args))
+            gs = generate_to_folder(args.folder, args.seed, cfg)
+            extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
+            print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
+        elif args.command == "measure" and args.what != "h6c":  # h6c alone is the development run
+            return _confirmatory(args)
+        elif args.command == "measure":
+            if args.seed0 is None:
+                raise SystemExit("measure h6c: --seed0 is required (every run names its seeds)")
+            res = run_h6c(Settings(args.seed0, args.theories or 30, args.root_entities, args.test_root_entities))
+            text = render_h6c(res)
+            if args.out:
+                args.out.mkdir(parents=True, exist_ok=True)
+                (args.out / "report.md").write_text(text)
+                (args.out / "raw.json").write_text(json.dumps(res, indent=2) + "\n")
+                print(f"wrote {args.out / 'report.md'} and raw.json")
+            else:
+                print(text)
+
+        elif args.command == "import":
+            ld = import_database(args.source, args.out, RULE_SETS[args.rules])
+            print(
+                f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
+            )
+        elif args.command == "datasets":
+            print(describe(args.name))
+        elif args.command == "learn":
+            schema, order, skel, values = read_dataset(args.folder)
+            theory = learn_theory(
+                schema,
+                order,
+                skel,
+                values,
+                max_parents=args.max_parents,
+                search_gates=not args.no_gates,
+                noisy_or_candidate=args.noisy_or,
+                noisy_or_margin=args.noisy_or_margin,
+                min_support=args.min_support,
+            )
+            out = args.out or args.folder / "learned"
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
+            (out / "report.md").write_text(render_report(theory))
+            print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+        elif args.command == "report":
+            theory = json.loads(args.theory.read_text())
+            out = args.out or args.theory.with_name("report.md")
+            out.write_text(render_report(theory))
+            print(f"wrote {out}")
+    except (OSError, ValueError, KeyError, RuntimeError) as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

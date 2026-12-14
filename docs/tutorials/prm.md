@@ -145,8 +145,6 @@ stops at the schema.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): a person whose parents are unknown gets the first
   column of the table (B and AB impossible), and impossible evidence gives 0 % everywhere without a message.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): the compiled network places its nodes at random.
-- [#560](https://github.com/UnBBayes/unbbayes/issues/560): both PRM windows are in English in every
-  language.
 
 ## Next steps
 

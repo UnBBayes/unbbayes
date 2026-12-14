@@ -662,7 +662,7 @@ public class Assistant {
 
 	/** Rewrites the instructions (the first message) from the settings and the lesson, if any. */
 	private void updateInstructions() {
-		String base = systemPrompt(locale, askFirst, windowOpener != null);
+		String base = systemPrompt(locale, askFirst, windowOpener != null, stepByStep);
 		messages.get(0).put("content", lessonContext == null ? base : base + "\n" + lessonContext);
 	}
 
@@ -698,11 +698,17 @@ public class Assistant {
 	/**
 	 * Pauses each turn after a model reply that changed the network or showed evidence (issue
 	 * #723), so a walkthrough or a build goes at the user's speed: the turn ends with
-	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. Has no effect with
-	 * askFirst, where every change waits for the user anyway.
+	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. The pauses have no
+	 * effect with askFirst, where every change waits for the user anyway. It also rewrites the
+	 * instructions so that a build asks for each table's numbers instead of writing its own
+	 * estimates (#1725).
 	 */
 	public void setStepByStep(boolean stepByStep) {
-		this.stepByStep = stepByStep;
+		if (this.stepByStep != stepByStep) {
+			this.stepByStep = stepByStep;
+			// #1725: step by step also means the build asks for the numbers, so the rules follow
+			updateInstructions();
+		}
 	}
 
 	/** True if turns pause after each step; see {@link #setStepByStep}. */
@@ -746,6 +752,17 @@ public class Assistant {
 	 * @param newWindow true if {@link #NEW_WINDOW} is offered (#1274)
 	 */
 	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow) {
+		return systemPrompt(locale, askFirst, newWindow, false);
+	}
+
+	/**
+	 * The system prompt: a tutor that takes its numbers from UnBBayes.
+	 *
+	 * @param newWindow  true if {@link #NEW_WINDOW} is offered (#1274)
+	 * @param stepByStep true if the panel's "Step by step" setting is on: every build asks for the
+	 *                   table numbers (#1725)
+	 */
+	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow, boolean stepByStep) {
 		return "You are the UnBBayes Assistant, a hands-on helper inside UnBBayes, a tool for Bayesian networks "
 				+ "and influence diagrams. You work in the user's editor window, where they watch you: you build and "
 				+ "fix their network, fill in tables, and show how evidence changes beliefs, explaining each step as "
@@ -766,8 +783,9 @@ public class Assistant {
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to; to "
-				+ "offer your own, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
+				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to, except "
+				+ "in a build (rule 5), where you write your own estimates with source \"llm\"; to offer your own "
+				+ "otherwise, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
 				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
@@ -798,11 +816,7 @@ public class Assistant {
 				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
 				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
 				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
-				+ "the numbers are the user's call, so ask for them, with a suggestion. Call suggest_cpt for "
-				+ "every table, all in one reply, with realistic numbers from what you know so far (what the "
-				+ "user said, what the nodes mean); then say in a sentence why each makes sense and ask the "
-				+ "user to accept them or give their own. When they answer, write the agreed numbers with "
-				+ "set_cpt and show it working with show_in_window.\n"
+				+ buildTables(stepByStep)
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				// #720: one place, so the sessions editing the other rules don't collide
@@ -810,6 +824,43 @@ public class Assistant {
 				+ "words, then fix them in the window with the edit tools, one problem at a time.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
 				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
+	}
+
+	/**
+	 * How a build fills in its tables (#1725, Rommel's decision of 2026-12-14). A build request
+	 * wants a working network: the model writes its own estimates, marked {@code source "llm"}
+	 * (#735), shows the result in the window, and only then lists what it guessed and offers
+	 * changes, in the Product designer's four-part shape. A step-by-step request wants to decide
+	 * each number, so it keeps the ask-first flow of #919, one table at a time.
+	 *
+	 * @param stepByStep true if the user turned on "Step by step", which makes every build ask
+	 * @return the end of rule 5's build paragraph, after "Then the tables: "
+	 */
+	static String buildTables(boolean stepByStep) {
+		return "two kinds of request need different flows. A build (\"build\", \"create\", \"make\", \"a "
+				+ "network for\", \"from scratch\") wants a working network. A step-by-step request (\"step by "
+				+ "step\", \"walk me through\", \"teach me\", \"explain as you go\", \"let me choose the "
+				+ "numbers\") wants to decide each number. If it is not clear, it is a build. "
+				+ (stepByStep ? "The user turned on Step by step, so treat every build as a step-by-step request. " : "")
+				+ "In a build, never ask before the first working network: in one reply, call set_cpt for every "
+				+ "table with your realistic estimates (from what the user said and what the nodes mean) and "
+				+ "source \"llm\", then call show_in_window with no evidence, so the window compiles and shows "
+				+ "the bars. Only then answer, in four parts: one line on what you built (its name, how many "
+				+ "nodes, that it is compiled, and that the bars are the beliefs with no evidence); the heading "
+				+ "\"What I filled in (my estimates, not data; change any of them):\" with one bullet per node, "
+				+ "causes first, giving its table in words, in percentages, with the network's state names; a line "
+				+ "starting \"Try it:\" with one thing to click in the window; and, as the last line and the only "
+				+ "question, whether to change any numbers, add a node, or go through the tables step by step. "
+				+ "Never ask the user to accept numbers in a build. If a table or the compile still fails after "
+				+ "one retry, say first what failed, in plain words, then what was done, then one fix you can try. "
+				+ "In a step-by-step request the numbers are the user's call: ask about one table at a time, "
+				+ "with your suggestion run through suggest_cpt and named in the question (\"Rain given Cloudy: I'd "
+				+ "suggest 80% yes if Cloudy, 20% if not. Use these, or tell me yours?\"). Write the agreed numbers "
+				+ "with set_cpt, then go to the next table; when all are in, show it working with show_in_window. "
+				+ "If the user says to stop or to let them do the tables during a build, switch to this from the "
+				+ "next table. Once the network works and the user asks for a change (\"make Rain less likely\"), "
+				+ "change only that, call show_in_window again, and answer with one line per changed table, old "
+				+ "to new.\n";
 	}
 
 	/** The tool definitions sent to the model, in the chat-completions form. */

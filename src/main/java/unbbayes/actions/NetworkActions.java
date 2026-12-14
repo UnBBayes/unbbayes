@@ -67,14 +67,14 @@ public final class NetworkActions {
 							+ "(unsaved changes to it are lost, and so are its evidence and undo history). "
 							+ "Use this before add_node when building a network from a description.",
 					Schema.object().required("name", Schema.string(
-							"The network's name: letters, digits and _, starting with a letter")),
+							"The network's name: 1 to " + MAX_NETWORK_NAME + " characters, trimmed; it may hold spaces "
+									+ "and accents (the same names rename_network takes)")),
 					false);
 		}
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			String name = args.string("name");
-			checkName("network", name);
+			String name = checkNetworkName(args.string("name"));
 			session.replaceNetwork(new ProbabilisticNetwork(name), null);
 			session.refresh();
 			return ok("Started an empty network named " + name + ".", new JSONObject().put("name", name), false);

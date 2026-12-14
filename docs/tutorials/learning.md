@@ -40,6 +40,12 @@ No_Visit    Absent     Smoker         Absent         False          Normal      
 ...
 ```
 
+The plug-in also reads **CSV with a header row** (`.csv`, or any file whose first line has commas), as a
+spreadsheet saves it. An empty cell is a missing value, and spaces inside a value become `_`, so the state
+`No visit` is read as `No_visit`. A code such as `-99` for "unknown" is read as a state, not as missing: blank it
+out first, or, from Java, declare it with `CsvDataSet.read(reader, "?", Set.of("-99"))`, which also counts each
+column's missing values ([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)).
+
 | Column | Variable of *Asia* | States |
 |---|---|---|
 | Asia | A, visit to Asia | `No_Visit`, `Visit` |
@@ -57,7 +63,7 @@ The variables are those of the *Asia* network, so you can compare what UnBBayes 
 
 1. Choose **Tools > Learning**.
 2. In the file dialog, open `Chest_Clinic.txt`.
-3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **Ok**.
+3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **OK**.
 
 ![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/light/01-variables.png#only-light)
 ![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
@@ -76,8 +82,8 @@ The next dialog sets how the structure is learned.
 ![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
-  independence instead (algorithms CBL-A, CBL-B, PC-stable and PC-stable-DAG; see
-  [PC-stable](#pc-stable) below).
+  independence instead (algorithms PC-stable and PC-stable-DAG; see [PC-stable](#pc-stable) below). The
+  older CBL-A and CBL-B are no longer in this list; they remain in the [API](learning-api.md).
 - **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
   best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
   order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
@@ -90,7 +96,7 @@ The next dialog sets how the structure is learned.
   *K2* is GH in natural logarithms. The algorithm K2 keeps a parent only if it raises the score by more
   than 10 to the power of its parameter (1 by default). The natural-log scores are 2.3 times the base-10
   ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
-- **Ordenation** (the list on the left): K2 only lets a variable have parents that come before it in this
+- **Variable order** (the list on the left): K2 only lets a variable have parents that come before it in this
   list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
 
 The columns are already in an order that fits the story (causes before effects): visit to Asia,
@@ -178,7 +184,7 @@ values, so the numbers above don't change.
 independent given some of their neighbours, then orients arcs only where the data decide the direction
 (v-structures and Meek's rules). The **Parameter** box is the significance level: leave it empty for 0.05,
 or type a smaller value such as 0.01 to keep more arcs. The result is the *equivalence class*: an arc whose
-direction the data cannot tell is drawn without a direction, as CBL-B does, so orient it yourself before
+direction the data cannot tell is drawn without a direction, so orient it yourself before
 compiling. *PC-stable-DAG* orients those arcs for you, picking one network of the class. The result does not
 depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
@@ -216,8 +222,6 @@ and `tabu=10` runs tabu search instead of hill climbing. Leave it empty for the 
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
   the network and cuts node names; scroll or enlarge it.
-- [#492](https://github.com/UnBBayes/unbbayes/issues/492): the Learning dialogs are in English in every
-  language, and say *Ordenation* for the variable order.
 
 ## Next steps
 

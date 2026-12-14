@@ -36,6 +36,13 @@ public class AssistantScreenshots {
 	public static void main(String[] args) throws Exception {
 		File out = new File(args.length > 0 ? args[0] : "target/assistant-screenshots");
 		out.mkdirs();
+		if (args.length > 1 && "build".equals(args[1])) {
+			// only the build scenario (#1725), for a quick retake
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				build(theme, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+			}
+			System.exit(0);
+		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			String suffix = theme == Theme.DARK ? "dark" : "light";
 			shoot(theme, Locale.ENGLISH, false, new File(out, "assistant-setup-" + suffix + ".png"));
@@ -62,9 +69,16 @@ public class AssistantScreenshots {
 			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			build(theme, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		lesson(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-lesson-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
+		}
+		save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -132,9 +146,6 @@ public class AssistantScreenshots {
 					return new SessionWorkspace(session, registry);
 				}
 
-				public boolean isEditable() {
-					return true;
-				}
 			}, settings, model, locale);
 			frame[0] = new JFrame();
 			frame[0].setContentPane(panel[0]);
@@ -418,6 +429,46 @@ public class AssistantScreenshots {
 	}
 
 	/**
+	 * A build request (issue #1725): from an empty network, the assistant adds the nodes and
+	 * edges, writes its own estimates for every table with source llm, and shows the result, so
+	 * the window ends in run mode with bars before any question. The answer has the Product
+	 * designer's four parts: what was built, "What I filled in", "Try it:" and one closing
+	 * question. The percentages are the tables' own numbers.
+	 */
+	private static void build(Theme theme, File file) throws Exception {
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls("First the three nodes, causes above their effect, and the two arrows.",
+				"add_node", "{'name': 'Rain', 'states': ['yes', 'no'], 'x': 120, 'y': 90}",
+				"add_node", "{'name': 'Sprinkler', 'states': ['on', 'off'], 'x': 380, 'y': 90}",
+				"add_node", "{'name': 'WetGrass', 'states': ['yes', 'no'], 'x': 250, 'y': 260}",
+				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}",
+				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
+		model.calls("Now my estimates for the three tables, then the result in the window.",
+				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}",
+				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [0.3, 0.7], 'source': 'llm'}",
+				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.05, 0.95]], "
+						+ "'source': 'llm'}",
+				"show_in_window", "{}");
+		model.text("I built **Sprinkler** with 3 nodes and compiled it. The bars in the window are the beliefs "
+				+ "with no evidence.\n\n**What I filled in** (my estimates, not data; change any of them):\n\n"
+				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
+				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 80% if only Rain, 90% if only the Sprinkler, "
+				+ "5% if neither\n\n"
+				+ "Try it: in the evidence tree on the left, double-click **yes** under WetGrass, then click "
+				+ "**Propagate evidence**, and watch Rain and Sprinkler move.\n\n"
+				+ "Want me to change any of these numbers, add a node, or go through the tables step by step?");
+		Object[] opened = open(theme, Locale.ENGLISH, model, new unbbayes.prs.bn.ProbabilisticNetwork("Sprinkler"));
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), "Build me a network for why the grass is wet: rain or the sprinkler.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
+	}
+
+	/**
 	 * Why a probability changed (issue #722): after a walkthrough of a smoker with an abnormal
 	 * X-ray and dyspnoea, the user asks why lung cancer rose; the assistant calls
 	 * evidence_impact, names the biggest mover and its path, and the path's nodes are selected
@@ -587,6 +638,53 @@ public class AssistantScreenshots {
 	 * Paints the main window's content into {@code file} at twice the size (printAll, no screen
 	 * capture); with a null file, closes the windows instead.
 	 */
+	/**
+	 * Save conversation (#1724), on asia: the panel after one question, with Save in its
+	 * header ({@code assistant-save-<suffix>.png}), and the save dialog's body, painted on its
+	 * own ({@code assistant-save-dialog-<suffix>.png}).
+	 */
+	private static void save(Theme theme, Locale locale, File out, String suffix) throws Exception {
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(null, "query", "{'targets': ['L']}");
+		model.text(locale.getLanguage().equals("pt") ? "P(L = yes) é **5,5%** antes de qualquer evidência."
+				: "P(L = yes) is **5.5%** before any evidence.");
+		Object[] opened = openAsia(theme, locale, model);
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), locale.getLanguage().equals("pt") ? "Qual a chance de câncer de pulmão?"
+				: "How likely is lung cancer?");
+		capture(frame, assistant, new File(out, "assistant-save-" + suffix + ".png"));
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JPanel form = assistant.getPanel().saveFormForTest();
+			form.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 16, 16));
+			form.setOpaque(true);
+			form.setSize(form.getPreferredSize());
+			layout(form);
+			BufferedImage image = new BufferedImage(form.getWidth() * 2, form.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			form.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", new File(out, "assistant-save-dialog-" + suffix + ".png"));
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		capture(frame, assistant, null);
+	}
+
+	/** Lays out a component and its children that is not in a window, so printAll draws them. */
+	private static void layout(java.awt.Component c) {
+		c.doLayout();
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+				layout(child);
+			}
+		}
+	}
+
 	private static void capture(unbbayes.gui.UnBBayesFrame frame, AssistantWindow assistant, File file)
 			throws Exception {
 		SwingUtilities.invokeAndWait(() -> {

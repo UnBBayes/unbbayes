@@ -44,8 +44,20 @@ public abstract class AbstractAction implements Action {
 	}
 
 	public final ActionResult execute(NetworkSession session, Args args) throws ActionException {
-		args.allowOnly(schema.names());
+		checkArgumentNames(args);
 		return run(session, args);
+	}
+
+	/**
+	 * Refuses any argument the schema doesn't name. An action can override this to explain a
+	 * mistake models make often (issue #1457: suggest_cpt refusing set_cpt's 'source') before
+	 * falling back to this check.
+	 *
+	 * @param args the call's arguments
+	 * @throws ActionException {@link ActionException#INVALID_ARGUMENTS} for an unknown name
+	 */
+	protected void checkArgumentNames(Args args) throws ActionException {
+		args.allowOnly(schema.names());
 	}
 
 	/** Does the work, after the argument names were checked. */

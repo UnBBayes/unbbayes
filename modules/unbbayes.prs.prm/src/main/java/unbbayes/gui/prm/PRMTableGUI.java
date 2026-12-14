@@ -470,8 +470,8 @@ public class PRMTableGUI extends JTable {
 						if (!valueText.trim().equals("")) {
 							JOptionPane.showMessageDialog(
 									null, 
-									"Invalid number format", 
-									"Number format error",
+									unbbayes.gui.prm.resources.Texts.get("invalidNumber"), 
+									unbbayes.gui.prm.resources.Texts.get("numberFormatError"),
 									JOptionPane.ERROR_MESSAGE);
 						}
 						PRMTableGUI.this.revalidate();

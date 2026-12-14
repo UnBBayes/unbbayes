@@ -70,7 +70,7 @@ public class McpServer {
 	static final long TOOLS_TTL_MS = 3600000L;
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
-	public static final String SERVER_VERSION = "1.0.0-SNAPSHOT";
+	public static final String SERVER_VERSION = "1.1.0-SNAPSHOT";
 
 	static final int PARSE_ERROR = -32700;
 	static final int INVALID_REQUEST = -32600;
@@ -87,15 +87,22 @@ public class McpServer {
 	/** Longest message read, in bytes; longer lines are refused (a guard against memory exhaustion). */
 	static final int MAX_LINE_BYTES = 4 * 1024 * 1024;
 
-	private static final String INSTRUCTIONS = "UnBBayes builds and queries Bayesian networks with exact"
-			+ " inference. Use it whenever a question needs a probability: diagnosis, base rates, explaining away,"
-			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
-			+ " open_network, or build one: create_network builds a whole network in one call (or step by step:"
-			+ " new_network, add_node, add_edge, set_cpt). Ask the user for numbers you do not have; never invent"
-			+ " them. Say where each table's numbers come from with set_cpt's source (data, literature, llm, user),"
-			+ " reference and range; set_cpt_from_counts takes counts such as a SQL GROUP BY. Then run"
-			+ " check_network and query with evidence. describe_network shows what is there;"
-			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
+	/**
+	 * What the client shows the model first (#1495). It says when to use UnBBayes before how: a model that
+	 * answers a base-rate question in its head makes no tool call at all.
+	 */
+	static final String INSTRUCTIONS = "Use UnBBayes whenever a question needs a probability, and do not work it out"
+			+ " yourself: base rates, a diagnostic or screening test (mammogram, drug test, rare disease), the risk"
+			+ " from several factors, updating a belief when new evidence arrives, explaining away, or a decision"
+			+ " under uncertainty. It builds and queries Bayesian networks with exact inference. The shortest path:"
+			+ " create_network builds a whole network (variables, causes and probability tables) in one call, then"
+			+ " query with the evidence. Or open a .net, .dne or .xml file inside the allowed folders with"
+			+ " open_network, or build step by step: new_network, add_node, add_edge, set_cpt. Every number you give"
+			+ " a probability table comes from the user, a file or a source you name: ask for the numbers you do not"
+			+ " have, and never invent them. Say where each table's numbers come from with set_cpt's source (data,"
+			+ " literature, llm, user), reference and range; set_cpt_from_counts takes counts such as a SQL GROUP BY."
+			+ " Then run check_network and query with evidence. describe_network shows what is there; batch runs"
+			+ " several build steps as one. Every number in your answer comes from UnBBayes: quote the numbers the"
 			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 
 	private final ToolBackend tools;
@@ -228,6 +235,10 @@ public class McpServer {
 						TOOLS_TTL_MS, "public"));
 			case "resources/read":
 				return readResource(id, params, stateless);
+			case "prompts/list":
+				return result(id, complete(stateless, new JSONObject().put("prompts", McpPrompts.list()), TOOLS_TTL_MS, "public"));
+			case "prompts/get":
+				return getPrompt(id, params, stateless);
 			default:
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
@@ -286,12 +297,13 @@ public class McpServer {
 	/** The result of {@code server/discover}: what a stateless client needs instead of {@code initialize}. */
 	private JSONObject discover() {
 		JSONObject result = new JSONObject().put("supportedVersions", new JSONArray(STATELESS_VERSIONS))
-				.put("capabilities", capabilities()).put("instructions", INSTRUCTIONS);
+				.put("capabilities", capabilities()).put("instructions", tools.instructions());
 		return complete(true, result, TOOLS_TTL_MS, "public");
 	}
 
 	private static JSONObject capabilities() {
 		return new JSONObject().put("tools", new JSONObject().put("listChanged", false))
+				.put("prompts", new JSONObject().put("listChanged", false))
 				// no notifications are sent: the list changes as networks are opened, without notice
 				.put("resources", new JSONObject().put("subscribe", false).put("listChanged", false));
 	}
@@ -304,7 +316,7 @@ public class McpServer {
 				.put("capabilities", capabilities())
 				.put("serverInfo", new JSONObject().put("name", SERVER_NAME).put("title", "UnBBayes")
 						.put("version", SERVER_VERSION))
-				.put("instructions", INSTRUCTIONS);
+				.put("instructions", tools.instructions());
 	}
 
 	private JSONObject callTool(Object id, JSONObject params, boolean stateless) {
@@ -337,6 +349,26 @@ public class McpServer {
 					+ ": " + error.optString("message")));
 		}
 		return result(id, result);
+	}
+
+	private JSONObject getPrompt(Object id, JSONObject params, boolean stateless) {
+		if (params == null || !(params.opt("name") instanceof String)) {
+			return error(id, INVALID_PARAMS, "prompts/get needs params.name");
+		}
+		String name = params.getString("name");
+		if (!McpPrompts.has(name)) {
+			return error(id, INVALID_PARAMS, "unknown prompt: " + name + " (see prompts/list)");
+		}
+		Object arguments = params.opt("arguments");
+		if (arguments != null && arguments != JSONObject.NULL && !(arguments instanceof JSONObject)) {
+			return error(id, INVALID_PARAMS, "params.arguments must be an object");
+		}
+		String[] missing = new String[1];
+		JSONObject prompt = McpPrompts.get(name, arguments instanceof JSONObject ? (JSONObject) arguments : null, missing);
+		if (prompt == null) {
+			return error(id, INVALID_PARAMS, "prompt " + name + " needs the argument '" + missing[0] + "'");
+		}
+		return result(id, complete(stateless, prompt, TOOLS_TTL_MS, "public"));
 	}
 
 	private JSONObject readResource(Object id, JSONObject params, boolean stateless) {

@@ -118,8 +118,10 @@ public final class InferenceActions {
 			super("set_evidence",
 					"Enters evidence (findings) that stays in this session for later queries: for each "
 							+ "node, a state that was observed (\"yes\"), a state ruled out ({\"not\": "
-							+ "\"yes\"}), or soft evidence ({\"likelihood\": [0.8, 0.2]}, one weight per "
-							+ "state), or a conditional likelihood that depends on other nodes ({\"conditional\": "
+							+ "\"yes\"}), or likelihood (virtual) evidence ({\"likelihood\": [0.8, 0.2]}, one "
+							+ "weight per state), or soft evidence by Jeffrey's rule ({\"soft\": [0.7, 0.3]}: the "
+							+ "probability the node should end up with, given the other findings; normalised, and "
+							+ "refused where the other findings make a state impossible), or a conditional likelihood that depends on other nodes ({\"conditional\": "
 							+ "[{\"given\": {\"Disease\": \"yes\"}, \"weights\": [0.9, 0.1]}, {\"given\": "
 							+ "{\"Disease\": \"no\"}, \"weights\": [0.2, 0.8]}]}: one row per combination of the "
 							+ "given nodes' states, which must share a clique with the node). Replaces earlier "

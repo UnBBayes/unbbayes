@@ -22,7 +22,7 @@
 
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.gui.mebn.ontology.protege.libs</artifactId>
-	<version>1.2.7-SNAPSHOT</version>
+	<version>1.2.7</version>
 	<packaging>pom</packaging>
 	<name>Protege 4.1 jars for the Protege based ontology editor</name>
 
@@ -240,4 +240,48 @@
 		<url>https://github.com/UnBBayes/unbbayes</url>
 		<tag>HEAD</tag>
 	</scm>
+	<!--
+		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
+		protege-libs release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
+		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final protege-libs release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

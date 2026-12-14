@@ -63,7 +63,7 @@ public class McpServerTest {
 	public void testToolsList() {
 		JSONArray tools = ((JSONObject) server.handleLine(request(1, "tools/list", null).toString()))
 				.getJSONObject("result").getJSONArray("tools");
-		ActionRegistry registry = ActionRegistry.standard();
+		ActionRegistry registry = McpTools.standardRegistry();
 		List<String> names = new ArrayList<String>();
 		List<String> readOnlyNames = new ArrayList<String>();
 		for (int i = 0; i < tools.length(); i++) {
@@ -72,7 +72,7 @@ public class McpServerTest {
 			names.add(name);
 			JSONObject schema = tool.getJSONObject("inputSchema");
 			assertEquals("object", schema.getString("type"));
-			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network");
+			boolean starter = name.equals("new_network") || name.equals("create_network") || name.equals("open_network") || name.equals("bayes_update");
 			assertEquals(name, !starter, schema.getJSONObject("properties").has("network"));
 			// the hint comes from the action's own flag, not a hard-coded list that every new
 			// read-only action would break (#1017)
@@ -387,7 +387,7 @@ public class McpServerTest {
 	@Test
 	public void testProtocolErrors() {
 		assertEquals(McpServer.PARSE_ERROR, ((JSONObject) server.handleLine("{not json")).getJSONObject("error").getInt("code"));
-		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "prompts/list", null).toString()))
+		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "completion/complete", null).toString()))
 				.getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_PARAMS, call(2, "no_such_tool", new JSONObject()).getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_REQUEST, ((JSONObject) server.handleLine("{\"id\":4,\"method\":\"ping\"}"))

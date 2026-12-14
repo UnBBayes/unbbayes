@@ -32,7 +32,9 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
+import unbbayes.assistant.ChatClient;
 import unbbayes.assistant.Provider;
 import unbbayes.assistant.SessionWorkspace;
 import unbbayes.assistant.Workspace;
@@ -79,10 +81,6 @@ public class AssistantPanelTest {
 
 					public Workspace getWorkspace() {
 						return workspace;
-					}
-
-					public boolean isEditable() {
-						return true;
 					}
 				};
 			}
@@ -443,10 +441,6 @@ public class AssistantPanelTest {
 				public Workspace getWorkspace() {
 					return firstWorkspace;
 				}
-
-				public boolean isEditable() {
-					return firstWorkspace.isEditable();
-				}
 			};
 			selected = first;
 		}
@@ -476,10 +470,6 @@ public class AssistantPanelTest {
 
 				public Workspace getWorkspace() {
 					return workspace;
-				}
-
-				public boolean isEditable() {
-					return true;
 				}
 			};
 			return selected;
@@ -1095,5 +1085,131 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("Stopped."));
 		assertFalse(html, html.contains("explain everything"));
 		assertFalse(html, html.contains("class='draft'"));
+	}
+	/** A panel in {@code locale}, for the card texts (#1570). */
+	private AssistantPanel panel(Locale locale) throws Exception {
+		final AssistantPanel[] ret = new AssistantPanel[1];
+		final File settings = folder.newFolder();
+		SwingUtilities.invokeAndWait(() -> ret[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+		return ret[0];
+	}
+
+	/** The card text of {@code tool} called with {@code args} (single quotes for double). */
+	private static String card(AssistantPanel panel, String tool, String args) {
+		return panel.describe(new ChatClient.ToolCall("1", tool, new JSONObject(args.replace('\'', '"'))), null);
+	}
+
+	/**
+	 * Every edit tool the model is offered has a card in plain words of its own, in English and
+	 * Portuguese: not the fallback and not the raw arguments. Since #862 a new action reaches the
+	 * model without a change here, so this fails until it gets its text (#1570).
+	 */
+	@Test
+	public void everyOfferedEditToolHasACardInPlainWords() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			AssistantPanel panel = panel(locale);
+			for (String tool : Assistant.EDIT_TOOLS) {
+				String text = card(panel, tool, "{'name': 'L', 'node': 'L', 'from': 'S', 'to': 'L'}");
+				// the fallback names the tool, and raw arguments have braces: neither may show
+				assertFalse(locale + " " + tool + ": " + text, text.contains("{") || text.contains(tool));
+			}
+		}
+	}
+
+	/** The new tools' cards say what changed, with the arguments that matter (#1570). */
+	@Test
+	public void theNewToolsCardsSayWhatChanged() throws Exception {
+		AssistantPanel panel = panel(Locale.ENGLISH);
+		assertEquals("Coloured node L #FF0000", card(panel, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
+		assertEquals("Gave node L its default colour", card(panel, "set_node_color", "{'name': 'L'}"));
+		assertEquals("Renamed the network to Chest clinic", card(panel, "rename_network", "{'name': 'Chest clinic'}"));
+		assertEquals("Made E an explanation node", card(panel, "set_explanation", "{'name': 'E', 'explanation': true}"));
+		assertEquals("Made E a plain node", card(panel, "set_explanation", "{'name': 'E', 'explanation': false}"));
+		assertEquals("Arranged the nodes in folders",
+				card(panel, "set_hierarchy", "{'hierarchy': [{'folder': 'Causes', 'items': ['S', 'A']}]}"));
+		assertEquals("Removed the node folders", card(panel, "set_hierarchy", "{'hierarchy': []}"));
+		assertEquals("Filled in the table of L from counts", card(panel, "set_cpt_from_counts", "{'node': 'L', 'counts': []}"));
+		AssistantPanel pt = panel(new Locale("pt", "BR"));
+		assertEquals("Cor do nó L mudada para #FF0000", card(pt, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
+		assertEquals("Tabela de L preenchida a partir de contagens", card(pt, "set_cpt_from_counts", "{'node': 'L'}"));
+	}
+
+	/**
+	 * A tool with no text of its own, such as an action added later, still reads in plain words:
+	 * its name and node, never the raw arguments (#1570).
+	 */
+	@Test
+	public void aToolWithNoTextOfItsOwnNeverShowsItsRawArguments() throws Exception {
+		AssistantPanel panel = panel(Locale.ENGLISH);
+		assertEquals("Ran future_tool on L", card(panel, "future_tool", "{'node': 'L', 'x': 1}"));
+		assertEquals("Ran future_tool", card(panel, "future_tool", "{'x': 1}"));
+		assertEquals("future_tool executado em L", card(panel(new Locale("pt", "BR")), "future_tool", "{'name': 'L'}"));
+	}
+
+	/**
+	 * Save conversation (#1724), in process: a short conversation with a tool call that works
+	 * and one that fails, saved. The JSON parses and has the model and every tool call; the
+	 * networks before and after reopen in UnBBayes; the key from the settings is in no file.
+	 */
+	@Test
+	public void aConversationIsSavedWithoutTheKey() throws Exception {
+		String key = "sk-TEST-0123456789abcdef";
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, key);
+		saved.setModel("qwen3.5:9b");
+		saved.save(settings);
+		run("new_network", "{'name': 'Flu'}");
+		run("add_node", "{'name': 'Flu', 'states': ['yes', 'no']}");
+		session.getUndoManager().discardAllEdits();
+		AssistantPanel panel = panel(settings);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls(null, "add_edge", "{'from': 'Flu', 'to': 'Nope'}")
+				.text("Fever added; Nope does not exist.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Add fever and link it."));
+		settle(panel);
+
+		File out = folder.newFolder();
+		final unbbayes.assistant.ConversationExport.Saved[] files = new unbbayes.assistant.ConversationExport.Saved[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				files[0] = panel.saveConversationTo(out, new unbbayes.assistant.ConversationExport.Parts());
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		assertEquals(4, files[0].files().size());
+		JSONObject json = new JSONObject(new String(java.nio.file.Files.readAllBytes(files[0].json.toPath()), "UTF-8"));
+		assertEquals("qwen3.5:9b", json.getJSONObject("assistant").getString("model"));
+		assertTrue(json.getJSONObject("assistant").has("unbbayesVersion"));
+		org.json.JSONArray entries = json.getJSONArray("entries");
+		assertEquals("Add fever and link it.", entries.getJSONObject(0).getString("text"));
+		org.json.JSONArray calls = entries.getJSONObject(1).getJSONArray("toolCalls");
+		assertEquals(entries.toString(2), 2, calls.length());
+		// the failed call is a step, the edit that ran a change: the log keeps steps first
+		JSONObject failed = calls.getJSONObject(0);
+		JSONObject added = calls.getJSONObject(1);
+		assertFalse(failed.getBoolean("ok"));
+		assertTrue(failed.getString("error"), failed.getString("error").contains("Nope"));
+		assertEquals("add_node", added.getString("tool"));
+		assertTrue(added.getBoolean("ok"));
+		assertEquals("Fever", added.getJSONObject("arguments").getString("name"));
+
+		unbbayes.prs.bn.ProbabilisticNetwork before = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(files[0].before);
+		unbbayes.prs.bn.ProbabilisticNetwork after = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(files[0].after);
+		assertNotNull(before.getNode("Flu"));
+		assertNull(before.getNode("Fever"));
+		assertNotNull(after.getNode("Fever"));
+
+		for (File f : files[0].files()) {
+			String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+			assertFalse(f.getName(), text.contains(key));
+			assertFalse(f.getName(), text.contains(System.getProperty("user.home") + File.separator));
+		}
+		String url = panel.reportUrl(files[0]);
+		assertTrue(url, url.startsWith("https://github.com/UnBBayes/unbbayes/issues/new?labels=project%3Aassistant&"));
+		assertTrue(url, url.contains(files[0].json.getName()));
+		assertFalse("the report names files, not their folder", url.contains(java.net.URLEncoder.encode(out.getPath(), "UTF-8")));
 	}
 }

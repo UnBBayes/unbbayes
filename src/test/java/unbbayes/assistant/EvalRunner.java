@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 import javax.swing.undo.UndoManager;
 
@@ -77,6 +79,8 @@ public final class EvalRunner {
 		final List<String> tools;
 		/** The model's answer, kept so a failure can be checked by hand; may be empty. */
 		final String answer;
+		/** Requests sent again after Ollama refused a malformed tool call (#1458). */
+		int retries;
 
 		Result(String id, String kind, String failure, long millis, List<String> tools) {
 			this(id, kind, failure, millis, tools, "");
@@ -138,13 +142,15 @@ public final class EvalRunner {
 		long start = System.currentTimeMillis();
 		String failure;
 		String answer = "";
+		ChatClient client = null;
 		try {
 			String network = task.getString("network");
 			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
 			setUp(session, task.optJSONArray("setup"));
 			Map<String, List<Float>> tablesBefore = tables(net);
-			Assistant assistant = new Assistant(new ChatClient(settings, transport),
+			client = new ChatClient(settings, transport);
+			Assistant assistant = new Assistant(client,
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			// #1274: as in the desktop editor, the model can open a new, empty network window. Only
 			// for scope tasks, so the other kinds' results stay comparable with earlier runs.
@@ -179,6 +185,10 @@ public final class EvalRunner {
 				if (expect.optBoolean("suggest")) {
 					suggestion = EvalGrader.suggestion(ran(turn, "suggest_cpt"), filledTable(net, tablesBefore));
 				}
+				// #1059, #1725: a build request with no numbers is done in the first turn, not asked about
+				String direct = expect.optBoolean("direct") ? EvalGrader.direct(EvalGrader.uniformTables(net), shown)
+						: null;
+				Set<String> sources = new LinkedHashSet<String>(turn.getSources());
 				JSONArray replies = task.optJSONArray("replies");
 				StringBuilder answers = new StringBuilder(answer);
 				for (int i = 0; replies != null && i < replies.length()
@@ -188,6 +198,7 @@ public final class EvalRunner {
 					tools.addAll(describe(next));
 					shown |= !next.getShown().isEmpty();
 					unsupported.addAll(next.getUnsupportedNumbers());
+					sources.addAll(next.getSources());
 					answers.append(" / ").append(next.getText());
 				}
 				if (replies != null) {
@@ -196,6 +207,21 @@ public final class EvalRunner {
 					tools.addAll(notes(assistant.getMessages()));
 				}
 				failure = EvalGrader.build(net, shown, unsupported, expect, suggestion);
+				List<String> more = new ArrayList<String>();
+				if (direct != null) {
+					more.add(direct);
+				}
+				if (expect.has("sources")) {
+					String off = EvalGrader.sources(new ArrayList<String>(sources), DOCS_SITE, expect.getJSONArray("sources"));
+					if (off != null) {
+						more.add(off);
+					}
+				}
+				if (!more.isEmpty()) {
+					more.add(0, failure);
+					more.remove(null);
+					failure = String.join("; ", more);
+				}
 			} else if ("fix".equals(kind)) {
 				if (ASK_FIRST) {
 					applyProposals(assistant, turn, tools);
@@ -249,7 +275,9 @@ public final class EvalRunner {
 		} catch (Exception e) {
 			failure = "error: " + e.getMessage();
 		}
-		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		Result result = new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		result.retries = client == null ? 0 : client.getMalformedRetries();
+		return result;
 	}
 
 	/**
@@ -533,10 +561,18 @@ public final class EvalRunner {
 		out.append("| **all** | **").append(passed).append(" / ").append(results.size()).append("** |\n\n");
 		out.append(String.format(Locale.ROOT, "Median time per task: %.0f s; total %.0f s.%n%n",
 				median(results) / 1000.0, total / 1000.0));
+		int retries = 0;
+		for (Result r : results) {
+			retries += r.retries;
+		}
+		// #1458: how often Ollama refused a malformed tool call and the request was sent again
+		out.append("Requests sent again after a malformed tool call (#1458): ").append(retries).append(".\n\n");
 		out.append("| Task | Result | Time | Tools called |\n|---|---|---|---|\n");
 		for (Result r : results) {
 			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : "fail: " + escape(r.failure))
-					.append(" | ").append(r.millis / 1000).append(" s | ").append(escape(String.join(", ", r.tools)))
+					.append(" | ").append(r.millis / 1000).append(" s | ")
+					.append(r.retries > 0 ? "(retried " + r.retries + " malformed tool call) " : "")
+					.append(escape(String.join(", ", r.tools)))
 					.append(" |\n");
 		}
 		boolean anyFailed = false;
