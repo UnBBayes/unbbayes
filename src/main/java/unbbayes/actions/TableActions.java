@@ -289,8 +289,10 @@ public final class TableActions {
 		}
 		Schema ret = Schema.object().required("node", Schema.string("The chance node (or, for set_cpt, utility node)"))
 				.optional("probabilities", Schema.list(
-						"Numbers (no parents) or one list of numbers per row, in get_cpt's order",
-						new JSONObject()))
+						"One list of numbers per row, in get_cpt's order, for example [[0.9, 0.1], [0.3, 0.7]] "
+								+ "for two rows of two states; or one flat list of every number, row after row "
+								+ "(for a node without parents, just one number per state)",
+						probabilityItem()))
 				.optional("rows", Schema.list("Rows keyed by the parents' states",
 						new JSONObject().put("type", "object").put("properties", rowProperties)
 								.put("required", new JSONArray().put("given").put("probabilities"))))
@@ -304,6 +306,45 @@ public final class TableActions {
 		return ret;
 	}
 
+	/**
+	 * The schema of one item of 'probabilities' (#1457): a number (the flat form) or a list of
+	 * numbers (one row). An empty item schema left models guessing, and they sent a flat list
+	 * for a node with parents, which was refused.
+	 */
+	static JSONObject probabilityItem() {
+		return new JSONObject().put("anyOf", new JSONArray()
+				.put(new JSONObject().put("type", "number"))
+				.put(new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "number"))));
+	}
+
+	/**
+	 * A worked example of the nested 'probabilities' shape for this node (#1457), put in the
+	 * hint when a table has the wrong shape: one list per row, each row named by its parents'
+	 * states, with a placeholder per state rather than numbers (an example number could be
+	 * copied into a table the user never gave).
+	 */
+	static String nestedExample(CptLayout layout) {
+		StringBuilder ret = new StringBuilder("For example 'probabilities': [");
+		int rows = layout.getRowCount();
+		int shown = Math.min(rows, 2);
+		for (int r = 0; r < shown; r++) {
+			ret.append(r > 0 ? ", [" : "[");
+			for (int s = 0; s < layout.getStateCount(); s++) {
+				ret.append(s > 0 ? ", " : "").append("p").append(s + 1);
+			}
+			ret.append("]");
+		}
+		if (rows > shown) {
+			ret.append(", ...");
+		}
+		ret.append("], ").append(rows).append(" lists of ").append(layout.getStateCount())
+				.append(" numbers; the first is ").append(layout.describeRow(0));
+		if (rows > 1) {
+			ret.append(", the second ").append(layout.describeRow(1));
+		}
+		return ret.append(". See get_cpt for the order.").toString();
+	}
+
 	/** {@code set_cpt}. */
 	static final class SetCpt extends AbstractAction {
 		SetCpt() {
@@ -312,7 +353,8 @@ public final class TableActions {
 							+ "of a utility node (one number per row, the utility, any finite value: no sum, "
 							+ "and 'normalize' and 'range' are refused). Give either "
 							+ "'probabilities' (for a node without parents, one number per state; otherwise "
-							+ "one list per row in get_cpt's row order) or 'rows' (each with 'given', the "
+							+ "one list per row in get_cpt's row order, such as [[0.9, 0.1], [0.3, 0.7]], or "
+							+ "all the numbers in one flat list, row after row) or 'rows' (each with 'given', the "
 							+ "parents' states, and 'probabilities'; every combination exactly once). Each row "
 							+ "must sum to 1 unless 'normalize' is true. With 'rows' and 'partial': true, only the "
 							+ "rows given change and the others keep their values: use it to write one row at a "
@@ -339,7 +381,9 @@ public final class TableActions {
 			JSONArray rows = args.optArray("rows");
 			if ((probabilities == null) == (rows == null)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
-						"set_cpt needs exactly one of 'probabilities' and 'rows'");
+						"set_cpt needs exactly one of 'probabilities' and 'rows'",
+						"Give the table once: 'probabilities', one list of numbers per row in get_cpt's order, "
+								+ "or 'rows', each with 'given' and 'probabilities'; not both.");
 			}
 			boolean partial = args.optBoolean("partial", false);
 			if (partial && rows == null) {
@@ -452,11 +496,30 @@ public final class TableActions {
 			if (rows == 1 && probabilities.length() > 0 && !(probabilities.get(0) instanceof JSONArray)) {
 				return new double[][] { row(layout, probabilities, "probabilities") };
 			}
+			// a flat list of every number, row after row in get_cpt's order (#1457): models send it
+			int states = layout.getStateCount();
+			if (rows > 1 && isFlat(probabilities)) {
+				if (probabilities.length() != rows * states) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							layout.getNode().getName() + " needs " + rows + " rows of " + states + " numbers ("
+									+ rows * states + " in a flat list); 'probabilities' has " + probabilities.length()
+									+ " numbers",
+							nestedExample(layout));
+				}
+				double[][] ret = new double[rows][states];
+				for (int r = 0; r < rows; r++) {
+					for (int s = 0; s < states; s++) {
+						int index = r * states + s;
+						ret[r][s] = Args.number(probabilities.get(index), "probabilities[" + index + "]");
+					}
+				}
+				return ret;
+			}
 			if (probabilities.length() != rows) {
 				throw new ActionException(ActionException.INVALID_TABLE,
 						layout.getNode().getName() + " needs " + rows + " rows; 'probabilities' has " + probabilities.length(),
 						rows == 1 ? "Give one number per state." : "Give one list per combination of "
-								+ NetworkSession.names(layout.getParents()) + "; see get_cpt for the order.");
+								+ NetworkSession.names(layout.getParents()) + ". " + nestedExample(layout));
 			}
 			double[][] ret = new double[rows][];
 			for (int r = 0; r < rows; r++) {
@@ -468,6 +531,19 @@ public final class TableActions {
 				ret[r] = row(layout, (JSONArray) item, "probabilities[" + r + "]");
 			}
 			return ret;
+		}
+
+		/** Whether every item is a number, not a list: the flat form of 'probabilities' (#1457). */
+		private static boolean isFlat(JSONArray probabilities) {
+			if (probabilities.length() == 0) {
+				return false;
+			}
+			for (int i = 0; i < probabilities.length(); i++) {
+				if (probabilities.get(i) instanceof JSONArray) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		/**
@@ -676,7 +752,9 @@ public final class TableActions {
 			JSONArray rows = args.optArray("rows");
 			if ((probabilities == null) == (rows == null)) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
-						"suggest_cpt needs exactly one of 'probabilities' and 'rows'");
+						"suggest_cpt needs exactly one of 'probabilities' and 'rows'",
+						"Give the table once: 'probabilities', one list of numbers per row in get_cpt's order, "
+								+ "or 'rows', each with 'given' and 'probabilities'; not both.");
 			}
 			double[][] values = probabilities != null ? SetCpt.fromProbabilities(layout, probabilities)
 					: SetCpt.fromRows(layout, rows, false);

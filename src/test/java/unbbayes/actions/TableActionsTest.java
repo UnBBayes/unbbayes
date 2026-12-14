@@ -429,4 +429,76 @@ public class TableActionsTest extends ActionTestSupport {
 		assertTrue(other.toJSON().toString(), other.toJSON().toString().contains("has no argument 'colour'"));
 		assertFalse(other.toJSON().toString().contains("set_cpt"));
 	}
+
+	/** Builds Rain → Grass, two rows of two states, for the #1457 shape tests. */
+	private void rainAndGrass() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Grass', 'states': ['wet', 'dry']}");
+		ok("add_edge", "{'from': 'Rain', 'to': 'Grass'}");
+	}
+
+	/**
+	 * A flat list of every number, row after row, fills a node with parents (#1457): the shape
+	 * nemotron sent twice in Rommel's alpha 2 test, which was refused before.
+	 */
+	@Test
+	public void flatListFillsATableWithParents() {
+		rainAndGrass();
+		ok("set_cpt", "{'node': 'Grass', 'probabilities': [0.9, 0.1, 0.2, 0.8]}");
+		JSONArray rows = ok("get_cpt", "{'node': 'Grass'}").getJSONArray("rows");
+		assertEquals(0.9, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertEquals(0.8, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(1), EPS);
+		// suggest_cpt takes the same shape and returns the nested table
+		JSONObject suggested = ok("suggest_cpt", "{'node': 'Grass', 'probabilities': [0.7, 0.3, 0.4, 0.6]}");
+		assertEquals(0.4, suggested.getJSONArray("rows").getJSONObject(1).getJSONArray("probabilities").getDouble(0), EPS);
+		// and a flat list that does not sum per row is still refused by row
+		ActionResult bad = actions.run(session, "set_cpt", json("{'node': 'Grass', 'probabilities': [0.9, 0.2, 0.1, 0.8]}"));
+		assertFalse(bad.isOk());
+		assertTrue(bad.toJSON().toString(), bad.toJSON().toString().contains("Rain=yes"));
+	}
+
+	/**
+	 * A flat list of the wrong length is refused with a worked example of the nested shape,
+	 * naming the rows (#1457), and writes nothing.
+	 */
+	@Test
+	public void wrongShapeShowsTheNestedExample() {
+		rainAndGrass();
+		for (String tool : new String[] { "set_cpt", "suggest_cpt" }) {
+			ActionResult result = actions.run(session, tool, json("{'node': 'Grass', 'probabilities': [0.9, 0.1, 0.2]}"));
+			assertFalse(tool, result.isOk());
+			String text = result.toJSON().toString();
+			assertTrue(text, text.contains("needs 2 rows of 2 numbers (4 in a flat list)"));
+			assertTrue(text, text.contains("[[p1, p2], [p1, p2]]"));
+			assertTrue(text, text.contains("the first is the row given Rain=yes, the second the row given Rain=no"));
+		}
+		// a nested list with too few rows gets the same example
+		ActionResult rows = actions.run(session, "set_cpt", json("{'node': 'Grass', 'probabilities': [[0.9, 0.1]]}"));
+		assertTrue(rows.toJSON().toString(), rows.toJSON().toString().contains("[[p1, p2], [p1, p2]]"));
+		assertTrue(ok("get_cpt", "{'node': 'Grass'}").getBoolean("defaultTable"));
+	}
+
+	/** Giving both or neither of the table forms gets a hint that says how to give one (#1457). */
+	@Test
+	public void bothOrNeitherFormGetsAHint() {
+		rainAndGrass();
+		ActionResult neither = actions.run(session, "suggest_cpt", json("{'node': 'Grass'}"));
+		assertFalse(neither.isOk());
+		assertTrue(neither.toJSON().toString(), neither.toJSON().toString().contains("Give the table once"));
+	}
+
+	/**
+	 * The schema types the items of 'probabilities' (#1457): a number or a list of numbers, not
+	 * the empty schema that left models guessing.
+	 */
+	@Test
+	public void probabilitiesItemsAreTyped() {
+		JSONObject items = TableActions.cptSchema(true, true).toJSON().getJSONObject("properties")
+				.getJSONObject("probabilities").getJSONObject("items");
+		JSONArray anyOf = items.getJSONArray("anyOf");
+		assertEquals("number", anyOf.getJSONObject(0).getString("type"));
+		assertEquals("array", anyOf.getJSONObject(1).getString("type"));
+		assertEquals("number", anyOf.getJSONObject(1).getJSONObject("items").getString("type"));
+	}
 }
