@@ -45,6 +45,10 @@ Verificamos em 13/12/2026 com o servidor MCP 1.0.0 do UnBBayes, usando `open_net
 - **A Pathfinder não abre.** O leitor de NET do núcleo rejeita números em notação científica (`0.000e+00`, linha 462). É um bug conhecido ([#1684](https://github.com/UnBBayes/unbbayes/issues/1684)); quando ele for corrigido, a Pathfinder pode ser importada como as outras.
 - **A Barley abre, mas o `query` a recusa.** A sua árvore de junção tem 25.948.259 entradas nas tabelas dos cliques, e o limite do servidor MCP é 20.000.000. Por isso a Barley está listada como **só no desktop: grande demais para o limite de consultas da web**.
 
+## Créditos dos valores de teste
+
+Os testes da galeria comparam o UnBBayes com marginais de referência calculadas com o pgmpy 1.1.2 a partir dos arquivos BIF do [Repositório de Redes Bayesianas do bnlearn](https://www.bnlearn.com/bnrepository/) (páginas licenciadas sob CC BY-SA 3.0) para a Asia (Lauritzen & Spiegelhalter 1988), a ALARM (Beinlich et al. 1989), a CHILD (Spiegelhalter & Cowell 1992) e o Câncer (Korb & Nicholson 2010). São números derivados, não cópias das redes; detalhes em `tools/gallery/tests/fixtures/README.md`.
+
 ## A lista
 
 Cada linha dá o tamanho da rede em nós / arcos, com o número de parâmetros quando a página de origem o informa.

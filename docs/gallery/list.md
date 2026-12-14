@@ -45,6 +45,10 @@ We checked this on 2026-12-13 with UnBBayes MCP 1.0.0, using `open_network`, the
 - **Pathfinder doesn't open.** The core's NET reader rejects numbers written in scientific notation (`0.000e+00`, line 462). This is a known bug ([#1684](https://github.com/UnBBayes/unbbayes/issues/1684)); once it's fixed, Pathfinder can be imported like the others.
 - **Barley opens, but `query` refuses it.** Its junction tree has 25,948,259 clique-table entries, and the MCP server's limit is 20,000,000. So Barley is listed as **desktop only: too large for the web query limit**.
 
+## Credits for the test values
+
+The gallery's tests compare UnBBayes with reference marginals computed with pgmpy 1.1.2 from the [bnlearn Bayesian Network Repository](https://www.bnlearn.com/bnrepository/)'s BIF files (pages licensed under CC BY-SA 3.0) for Asia (Lauritzen & Spiegelhalter 1988), ALARM (Beinlich et al. 1989), CHILD (Spiegelhalter & Cowell 1992) and Cancer (Korb & Nicholson 2010). These are derived numbers, not copies of the networks; details in `tools/gallery/tests/fixtures/README.md`.
+
 ## The list
 
 Each row gives the network's size as nodes / arcs, with the parameter count where the source page states it.
