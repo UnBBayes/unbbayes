@@ -360,8 +360,9 @@ public final class TableActions {
 							+ "rows given change and the others keep their values: use it to write one row at a "
 							+ "time as the user answers. Say where the numbers come from with 'source' (data, "
 							+ "literature, llm or user), and optionally 'reference' and 'range', for the whole table "
-							+ "or per row; rows override the table. Use only numbers the user gave or agreed to: to "
-							+ "offer your own, run them through suggest_cpt first and ask.",
+							+ "or per row; rows override the table. Use numbers the user gave or agreed to or, when "
+							+ "building a network the user asked for, your own estimates with source llm; to "
+							+ "offer your own otherwise, run them through suggest_cpt first and ask.",
 					cptSchema(true, true),
 					false);
 		}
