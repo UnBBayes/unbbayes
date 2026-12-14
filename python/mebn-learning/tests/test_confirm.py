@@ -604,9 +604,34 @@ def test_part_c_choice_equals_the_learners_on_development_theories():
     assert compared >= 4
 
 
-def test_part_c_a0_uses_the_gate_held_out():
-    """The held-out log-likelihood of a gated A0 uses its gate (the default row outside it)."""
-    import inspect
+def test_part_c_a0_runs_gate_search_and_the_learner_disagrees_with_the_old_slot_only_rule():
+    """R12: A0 is learned with gate search. R13: one pinned family where the old rule and the learner differ."""
+    from mebn_learning import noisy_or
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
 
-    assert "gate_mask" in inspect.getsource(h6c_dev._table_loglik)
-    assert "map_family(train.schema, gr, train.values, child, cand, 2, True)" in inspect.getsource(h6c_dev.benefit_one)
+    calls = []
+    real = h6c_dev.map_family
+
+    def spy(schema, g, values, child, cand, max_parents=2, search_gates=True):
+        calls.append((max_parents, search_gates))
+        return real(schema, g, values, child, cand, max_parents, search_gates)
+
+    h6c_dev.map_family, saved = spy, h6c_dev.map_family
+    try:
+        s = h6c_dev.Settings(seed0=0, theories=1, root_entities=40, test_root_entities=30)
+        h6c_dev.benefit_one(DEV.base("G-out/noisy-or/40"), s)
+        seed = 8400011  # G-shift, 100 root entities, family A10 (found on development seeds)
+        rows = h6c_dev.false_selection_one(seed, h6c_dev.Settings(seed0=0, root_entities=100))
+    finally:
+        h6c_dev.map_family = saved
+    assert calls and all(c == (2, True) for c in calls)  # at most two parents, gate search on
+    row = next(r for r in rows if r["family"] == "A10")
+    g = generate_config(seed, preset("G-shift", root_entities=100, test_fan_ins=())).train
+    slots = h6c_dev._candidates(g, "A10")
+    old = noisy_or.best_candidate(g.schema, Grounder(g.schema, g.skeleton), g.values, "A10", slots, None, 5.0)
+    assert old["chosen"] and old["bic_gain"] > 5  # the old rule (slots only) would count it as a false selection
+    assert (
+        not row["chosen"] and row["gain"] < row["gain_slots"]
+    )  # A0's own table is better: the learner keeps the table
