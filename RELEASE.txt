@@ -1,3 +1,12 @@
+UNBBAYES VERSION 4.50.0
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+BUG LIST
+Number	Request ID	Summary
+1	1735		log4j 1.2 (end of life since 2015, with open CVEs) is removed. The core logs through SLF4J with Log4j 2 as the backend, the zip's log4j2.xml (next to the launchers) sets the levels, and plug-ins that call org.apache.log4j keep working through log4j-1.2-api. A log4j.properties or log4j.xml file is no longer read; see README.txt.
+
+
 UNBBAYES VERSION 4.49.0
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
