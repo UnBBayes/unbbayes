@@ -64,6 +64,40 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
         self.assertIn("refs/tags/", checkout["with"]["ref"])
 
+    def test_docs_release_must_be_on_main_or_a_release_branch(self):
+        """#1032: a docs-v* release deploys, but only from a commit on main or release/* (the guard runs before the build)."""
+        steps = self.jobs["build"]["steps"]
+        guard = [s for s in steps if s.get("name") == "A docs release is on main or a release branch"]
+        self.assertEqual(len(guard), 1)
+        self.assertEqual(guard[0]["if"], "startsWith(env.DEPLOY_TAG, 'docs-v')")
+        self.assertIn("origin/(main|release/.+)", guard[0]["run"])
+        self.assertIn("exit 1", guard[0]["run"])
+        # it comes right after the checkout, so nothing is built from an unchecked commit, and the checkout
+        # has the full history for a docs release
+        self.assertEqual(steps.index(guard[0]), 1)
+        self.assertIn("docs-v", steps[0]["with"]["fetch-depth"])
+        # no bundled-module prefix catches docs-v, so its release deploys
+        self.assertFalse(any("docs-v".startswith(p) for p in BUNDLED))
+
+    # Workflows that run on every tag push (`tags: ['**']`), and so on a docs-v* tag too. They only build and
+    # test: none publishes, and none reads `release`. A new one must be added here on purpose.
+    EVERY_TAG = {"maven-central-dry-run.yml", "mcp-packages.yml", "mcp-tests.yml", "web.yml", "docs.yml", "python-quick.yml"}
+
+    def test_no_other_workflow_publishes_on_a_docs_tag(self):
+        """#1032: the docs-v* tag and its release start Docs. Only `release: published` deploys, and only Docs has it;
+        the workflows that run on every tag push are the known build-and-test ones."""
+        every_tag = set()
+        for path in sorted(WORKFLOW.parent.glob("*.yml")):
+            on = yaml.safe_load(path.read_text())
+            on = on.get("on", on.get(True)) or {}
+            if not isinstance(on, dict):
+                continue
+            if path.name != "docs.yml":
+                self.assertNotIn("release", on, path.name + " reacts to a published release, so to docs-v* too")
+            if any(p in ("**", "*") for p in (on.get("push") or {}).get("tags", [])):
+                every_tag.add(path.name)
+        self.assertEqual(self.EVERY_TAG, every_tag)
+
 
 if __name__ == "__main__":
     unittest.main()

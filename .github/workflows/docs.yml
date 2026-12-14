@@ -6,6 +6,8 @@
 # - A published GitHub release of any component (core v*, web-v*, mcp-v*, ...,
 #   pre-releases included) builds the docs from that release's tag and
 #   deploys them. The live site therefore always matches a tagged commit.
+# - A docs release (tag docs-v<core version>, published with --latest=false, #1032) deploys the docs of
+#   a core release whose own tag predates its pages; it must be on main or a release/* branch.
 # - A manual run with a `tag` input redeploys from an existing, published
 #   release tag (for example to roll back, or to republish after a failed
 #   deploy). A manual run without `tag` only builds and checks links.
@@ -122,6 +124,21 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.DEPLOY_TAG != '' && format('refs/tags/{0}', env.DEPLOY_TAG) || '' }}
+          # A docs release needs the branches too, to check where its commit is (next step).
+          fetch-depth: ${{ startsWith(env.DEPLOY_TAG, 'docs-v') && 0 || 1 }}
+
+      # A docs release (docs-v<core version>, #1032 step 3) carries the pages of a core release whose own tag
+      # was cut before its docs were written. Its commit must be on main or on a release/* branch, so the live
+      # site never shows an unreviewed side branch. Other release tags are not checked here.
+      - name: A docs release is on main or a release branch
+        if: startsWith(env.DEPLOY_TAG, 'docs-v')
+        run: |
+          if git branch -r --contains HEAD | grep -Eq '^[[:space:]]*origin/(main|release/.+)$'; then
+            echo "Docs release $DEPLOY_TAG is on: $(git branch -r --contains HEAD | tr -d ' ' | tr '\n' ' ')"
+          else
+            echo "::error::$DEPLOY_TAG is not on main or a release/* branch; the docs release must be cut from one."
+            exit 1
+          fi
 
       # A manual deploy must name a tag that has a published (not draft)
       # GitHub release, so the live docs always belong to a real release.
