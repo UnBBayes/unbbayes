@@ -106,6 +106,7 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
 3. **The cancel flag in `HillClimbing` and `K2` is a core change before 1.2.0,** filed for the core's
    active release, with a test that a cancelled search returns within one iteration and frees its
    data. Once it lands, the "one learning call at a time" rule goes or becomes a configurable limit.
+   **Landed (#1687):** `HillClimbing` and `K2` take a `CancelFlag` (or stop when their thread is interrupted); they check before every score, throw `LearningCancelledException`, and put every parent list back as it was, so no half-learned network is returned. It ships with the next Learning release.
 
 ## Follow-ups (not in this issue)
 
