@@ -184,15 +184,15 @@ def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
 
 
 def test_h1_reports_each_size_a_verdict_and_the_flat_secondary_and_is_reproducible():
-    a = confirm.h1(DEV, theories=3, sizes=(20, 40), resamples=200)
-    b = confirm.h1(DEV, theories=3, sizes=(20, 40), resamples=200)
+    a = confirm.h1(DEV, theories=3, sizes=(20, 40), resamples=200, test_sizes=(20, 40))
+    b = confirm.h1(DEV, theories=3, sizes=(20, 40), resamples=200, test_sizes=(20, 40))
     assert confirm.render(a, DEV) == confirm.render(b, DEV)
     assert [t.name for t in a.tests] == [f"H1: slot F1, A0 minus ONE, {s} root entities" for s in (20, 40)]
     assert all(t.verdict in ("supported", "refuted", "inconclusive") and t.claim == "above" for t in a.tests)
     text = confirm.render(a, DEV)
     assert "DEVELOPMENT RUN" in text and "uncorrected" in text and "against FLAT" in text
     assert "G-main/20" in text and "bootstrap/H1" in text
-    other = confirm.h1(SeedPlan(dev_seed0=8500000), theories=3, sizes=(20, 40), resamples=200)
+    other = confirm.h1(SeedPlan(dev_seed0=8500000), theories=3, sizes=(20, 40), resamples=200, test_sizes=(20, 40))
     assert confirm.render(other, SeedPlan(dev_seed0=8500000)) != text
 
 
@@ -294,7 +294,7 @@ def test_dropped_theories_are_counted_and_reported(monkeypatch):
         return real(seed, cfg)
 
     monkeypatch.setattr(confirm, "generate_config", flaky)
-    res = confirm.h1(DEV, theories=4, sizes=(20,), resamples=100)
+    res = confirm.h1(DEV, theories=4, sizes=(20,), resamples=100, test_sizes=(20,))
     assert len(res.drops["G-main/20"]) == 2
     text = confirm.render(res, DEV)
     assert "## Theories dropped" in text and "| G-main/20 | 4 | 2 |" in text and "the generator failed" in text
@@ -302,7 +302,7 @@ def test_dropped_theories_are_counted_and_reported(monkeypatch):
 
 
 def test_a_run_without_drops_says_none():
-    res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100)
+    res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100, test_sizes=(20,))
     assert "| G-main/20 | 2 | 0 | none |" in confirm.render(res, DEV)
 
 
@@ -338,3 +338,17 @@ def _iv(lo, hi):
 def test_decision_rule_boundaries(rule, iv, expected):
     """The thresholds of plan section 5, at and next to each boundary, for every hypothesis part."""
     assert bs.rule5(*rule(iv)) == expected
+
+
+def test_six_gmain_sizes_and_rows_without_a_test():
+    """W4: sizes 10, 20 (and 50 for H1) are generated and reported, but only the primary sizes carry a test."""
+    assert confirm.GMAIN_SIZES == (10, 20, 50, 100, 200, 500)
+    assert confirm.H1_SIZES == confirm.GMAIN_SIZES and confirm.H1_TEST_SIZES == (100, 200, 500)
+    res = confirm.h1(DEV, theories=2, sizes=(10, 20, 50), resamples=100, test_sizes=(50,))
+    assert [t.name.split(",")[-1].strip() for t in res.tests] == ["50 root entities"]
+    text = "\n".join(res.extras)
+    assert "Sizes without a test" in text and "| 10 | 2 |" in text and "| 20 | 2 |" in text
+    assert set(res.drops) == {"G-main/10", "G-main/20", "G-main/50"}
+    h = confirm.h2(DEV, theories=2, sizes=(10, 20, 50), resamples=100, recovery_size=50, gain_sizes=(50,))
+    assert all("10 root" not in t.name and "20 root" not in t.name for t in h.tests)
+    assert "| 10 |" in "\n".join(h.extras) and "| 20 |" in "\n".join(h.extras)

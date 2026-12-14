@@ -27,8 +27,8 @@ uv run mebn-learning measure h6a --dev-seed0 8400000 --theories 5 --resamples 50
 
 | measure | data | primary tests | supported if | refuted if |
 |---|---|---|---|---|
-| `h1` | G-main at 100, 200, 500 root entities | slot F1 of A0 minus `ONE`, micro-averaged over families, per size | interval above +0.05 at each size | interval reaches 0 at any size |
-| `h2` | G-main at 50, 100, 200, 500 | (a) exact recovery of a planted gate at 200; false gates on families with parents and no planted gate, from 50 up. (b) held-out log-likelihood on gated families: A0 with gate search minus A0 without (100, 200, 500), and minus the context as an ordinary parent (pooled over the three sizes) | recovery at least 0.70, false gates at most 5%, gain over "no context" above 0 at each size, pooled difference to "as a parent" above -0.005 nats | any of these fails |
+| `h1` | G-main at 10, 20, 50, 100, 200, 500 root entities (tests at 100, 200, 500; the other three are rows without a test) | slot F1 of A0 minus `ONE`, micro-averaged over families, per size | interval above +0.05 at each size | interval reaches 0 at any size |
+| `h2` | G-main at 10, 20, 50, 100, 200, 500 (10 and 20 are rows without a test) | (a) exact recovery of a planted gate at 200; false gates on families with parents and no planted gate, from 50 up. (b) held-out log-likelihood on gated families: A0 with gate search minus A0 without (100, 200, 500), and minus the context as an ordinary parent (pooled over the three sizes) | recovery at least 0.70, false gates at most 5%, gain over "no context" above 0 at each size, pooled difference to "as a parent" above -0.005 nats | any of these fails |
 | `h6a` | G-shift at 200 root entities, trained at fan-in 3 | excess log-loss of `ONE` minus that of A0 at fan-in 1, 6, 12, over families with a planted to-many parent | each interval above 0 | any fails (an interval whose lower end is at or below 0) |
 | `h6b` | the same run | excess of A0 at fan-in 6 and at 12 minus its excess at 3 | each interval below +0.01 nats | any fails (an interval whose upper end reaches +0.01) |
 

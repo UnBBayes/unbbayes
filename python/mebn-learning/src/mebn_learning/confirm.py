@@ -45,8 +45,10 @@ from .generate import Generated, generate_config
 from .learn import map_family
 from .seeds import SeedPlan
 
-GMAIN_SIZES = (50, 100, 200, 500)  # H2 false gates use all four; H1 and H2 (b) the last three
-H1_SIZES = (100, 200, 500)
+GMAIN_SIZES = (10, 20, 50, 100, 200, 500)  # the six G-main sizes of plan sections 2.1 and 8
+H1_SIZES = GMAIN_SIZES  # H1 is measured at all six; only the primary sizes carry a test
+H1_TEST_SIZES = (100, 200, 500)  # H1's primary tests
+H2_FALSE_GATE_FROM = 50  # H2 false gates are tested from 50; 10 and 20 are rows for the curves
 H2_GAIN_SIZES = (100, 200, 500)
 H2_RECOVERY_SIZE = 200
 SHIFT_SIZE = 200
@@ -386,10 +388,15 @@ class Result:
 
 
 def h1(
-    plan: SeedPlan, theories: int = THEORIES, sizes=H1_SIZES, jobs: int = 1, resamples: int = bs.RESAMPLES
+    plan: SeedPlan,
+    theories: int = THEORIES,
+    sizes=H1_SIZES,
+    jobs: int = 1,
+    resamples: int = bs.RESAMPLES,
+    test_sizes=H1_TEST_SIZES,
 ) -> Result:
     """H1: slot F1 of A0 minus ONE at each size (primary); FLAT as a secondary."""
-    tests, extra, streams, drops = [], [], ["bootstrap/H1"], {}
+    tests, extra, rows_only, streams, drops = [], [], [], ["bootstrap/H1"], {}
     boot = plan.base("bootstrap/H1")
     for si, size in enumerate(sizes):
         name = f"G-main/{size}"
@@ -399,7 +406,12 @@ def h1(
         _, arr = _per_theory_counts(rows, ("a0", "one", "flat"))
         for tag, cols in (("ONE", [0, 1, 2, 3, 4, 5]), ("FLAT", [0, 1, 2, 6, 7, 8])):
             iv = bs.cluster_bootstrap(arr[:, cols], bs.f1_difference_stat, boot + si, resamples)
-            if tag == "ONE":
+            if tag == "ONE" and size not in test_sizes:
+                rows_only.append(
+                    f"| {size} | {len(arr)} | {iv.point:+.3f} | [{iv.lo:+.3f}, {iv.hi:+.3f}] | "
+                    f"{bs.f1_stat(arr[:, [0, 1, 2]][None])[0]:.3f} | {bs.f1_stat(arr[:, [3, 4, 5]][None])[0]:.3f} |"
+                )
+            elif tag == "ONE":
                 tests.append(
                     _test(
                         f"H1: slot F1, A0 minus ONE, {size} root entities",
@@ -412,6 +424,12 @@ def h1(
                     f"{bs.f1_stat(arr[:, [0, 1, 2]][None])[0]:.3f} | {bs.f1_stat(arr[:, [6, 7, 8]][None])[0]:.3f} |"
                 )
     extras = [
+        "## Sizes without a test (for the report's curves)",
+        "",
+        "| root entities | theories | F1 A0 minus ONE | 95% interval | F1 A0 | F1 ONE |",
+        "|---|---|---|---|---|---|",
+        *rows_only,
+        "",
         "## Secondary: against FLAT (the join-flattened table)",
         "",
         "| root entities | theories | F1 A0 minus FLAT | 95% interval | F1 A0 | F1 FLAT |",
@@ -439,7 +457,7 @@ def h2(
     resamples: int = bs.RESAMPLES,
     recovery_size: int = H2_RECOVERY_SIZE,
     gain_sizes=H2_GAIN_SIZES,
-    false_gate_from: int = 50,
+    false_gate_from: int = H2_FALSE_GATE_FROM,
 ) -> Result:
     """H2: gate recovery, false gates, and the held-out gain of gate search over no context and over the context as a parent."""
     tests, streams, drops = [], ["bootstrap/H2"], {}
