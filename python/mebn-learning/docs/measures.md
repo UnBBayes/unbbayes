@@ -104,7 +104,7 @@ test `test_check_one_worked_value` pins these numbers.
 
 - Check (1), `cnt4_minus_best_one_parent`: the table over the planted count (binned 0, 1, 2, 3 or more) minus the best table with one
   parent on the same slot, over its aggregations; no gate. On G-shift for each planted to-many parent aggregated by `ANY(v)` (the count
-  of state `v`), the largest; null for a family whose planted to-many parents are all `MODE`. `cnt4_minus_a0` stays beside it.
+  of state `v`), the largest; null for a family whose planted to-many parents are all `MODE`. `cnt4_minus_a0` stays beside it: the same count tables minus A0's own table, the largest over the same parents (null when there are none).
 - Check (2), `degree_bf`: "more related instances than the median" as one more parent of A0's own table, with A0's gate on both
   sides; on G-shift over the to-many slots A0 chose (null if none), on G-out the planted slot.
 - Every H6 family record (`planted_parents`) names its planted to-many parents (slot, aggregation, or the counted state of the

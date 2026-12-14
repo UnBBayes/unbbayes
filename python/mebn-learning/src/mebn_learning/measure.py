@@ -100,7 +100,7 @@ def to_many_parents(fam, a, worlds: dict) -> list[dict]:
     return out
 
 
-def training_checks(g: Grounder, a, y, m: dict, count: np.ndarray, degree_slots: list, parents: list = ()) -> dict:
+def training_checks(g: Grounder, a, y, m: dict, degree_slots: list, parents: list = ()) -> dict:
     """Experiment 6's training-data checks (1) and (2) for one family (``m`` is A0's ``map_family`` result), as
     the research lead ruled them (R15). Check (3), the noisy-or's BIC gain over the best table with no parent or one
     to-many parent, is ``bic_gain_slots``.
@@ -112,19 +112,21 @@ def training_checks(g: Grounder, a, y, m: dict, count: np.ndarray, degree_slots:
     * ``degree_bf`` (check 2): the log Bayes factor of adding "more related instances than the median" over a slot of
       ``degree_slots`` as one more parent of A0's own table, both sides with A0's gate; the largest over the slots;
       ``None`` without a slot that varies. The median is over all groundings of the child's type.
-    * ``cnt4_minus_a0``: kept from the first form of R14: the count table (of ``count``) minus A0's own table.
+    * ``cnt4_minus_a0``: the same count tables minus A0's own table (R15: the count table of check (1)); the largest
+      over ``parents``, ``None`` when there are none.
     """
-    cnt4 = np.minimum(np.asarray(count), 3).astype(np.int64)
-    cnt4_minus = float(log_ml(y, a.r, [cnt4], [4]) - m["fs"].logml[m["best"]])
-    one_parent = None
+    one_parent, minus_a0 = None, None
     for slot, cnt in parents:
         c4 = np.minimum(np.asarray(cnt), 3).astype(np.int64)
         best_single = max(
             log_ml(y, a.r, [col], [card])
             for col, card in (g.column(a.etype, f, m["values"]) for f in variants(g.schema, slot))
         )
-        v = float(log_ml(y, a.r, [c4], [4]) - best_single)
+        count_table = log_ml(y, a.r, [c4], [4])
+        v = float(count_table - best_single)
         one_parent = v if one_parent is None else max(one_parent, v)
+        w = float(count_table - m["fs"].logml[m["best"]])
+        minus_a0 = w if minus_a0 is None else max(minus_a0, w)
     cols, cards = zip(*[g.column(a.etype, f, m["values"]) for f in m["feats"]]) if m["feats"] else ((), ())
     cols, cards = list(cols), list(cards)
     mask = m.get("mask")
@@ -137,7 +139,7 @@ def training_checks(g: Grounder, a, y, m: dict, count: np.ndarray, degree_slots:
             continue
         bf = float(log_ml(y, a.r, cols + [hi], cards + [2], 1.0, mask) - base)
         best = bf if best is None else max(best, bf)
-    return {"cnt4_minus_a0": cnt4_minus, "cnt4_minus_best_one_parent": one_parent, "degree_bf": best}
+    return {"cnt4_minus_a0": minus_a0, "cnt4_minus_best_one_parent": one_parent, "degree_bf": best}
 
 
 def _table_loglik(g_train: Generated, g_test: Generated, child: str, m: dict) -> float:
@@ -184,7 +186,7 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     ll_a0 = _table_loglik(train, test, child, m)
     tr_slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     tr_count = gr.counts(a.etype, tr_slot, train.values)[:, p["on_state"]]
-    checks = training_checks(gr, a, train.values[child], m, tr_count, [tr_slot], [(tr_slot, tr_count)])
+    checks = training_checks(gr, a, train.values[child], m, [tr_slot], [(tr_slot, tr_count)])
     worlds = {"train": (gr, train.values), f"test{s.test_fan_in}": (gt, test.values)}
     parent = {
         "slot": slot_key(tr_slot),
@@ -206,13 +208,6 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
         "excess_no": None if ll_no is None else ll_true - ll_no, "excess_with": ll_true - ll_with,
         "difference": (ll_true - ll_with) - (ll_true - ll_a0), "test_entities": len(y),
     }  # fmt: skip
-
-
-def _planted_count(gr: Grounder, g: Generated, name: str, fam) -> np.ndarray:
-    """Per grounding, the count of the planted to-many parent: of its state ``v`` for ``ANY(v)``, else of all instances."""
-    f = next(f for f in fam.features if any(not st.fwd for st in f.slot.path))
-    c = gr.counts(g.schema.attr(name).etype, f.slot, g.values)
-    return c[:, f.agg[1]] if f.agg[0] == "ANY" else c.sum(axis=1)
 
 
 def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
@@ -241,9 +236,7 @@ def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
                     "chosen": bool(cand["chosen"]),
                     "gain": float(cand["bic_gain"]),
                     "gain_slots": float(cand["bic_gain_slots"]),
-                    "checks": training_checks(
-                        gr, g.schema.attr(name), g.values[name], m, _planted_count(gr, g, name, fam), *dsl
-                    ),
+                    "checks": training_checks(gr, g.schema.attr(name), g.values[name], m, *dsl),
                     "planted_parents": to_many_parents(fam, g.schema.attr(name), {"train": (gr, g.values)}),
                 }
             )

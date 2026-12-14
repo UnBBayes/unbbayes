@@ -686,7 +686,7 @@ def test_experiment_6_checks_are_recorded():
     assert rows
     for r in rows:
         c = r["checks"]
-        assert np.isfinite(c["cnt4_minus_a0"]) and set(c) == {
+        assert set(c) == {
             "cnt4_minus_a0", "cnt4_minus_best_one_parent", "degree_bf", "bic_gain_slots"
         }  # fmt: skip
     out = confirm.gout_theory((DEV.base("G-out/noisy-or/40"), 40, 5.0))
@@ -710,9 +710,24 @@ def test_check_one_worked_value():
     y = np.array([0, 0, 0, 1, 0, 1, 1, 1])
     count = np.array([0, 0, 1, 1, 2, 2, 5, 5])
     m = {"fs": SimpleNamespace(logml=np.array([log_ml(y, 2, [], [])])), "best": 0, "feats": [], "values": {}}
-    out = h6c_dev.training_checks(None, SimpleNamespace(r=2, etype="T"), y, m, count, [])
+    g = SimpleNamespace(
+        schema=None,
+        column=lambda et, f, vals: (np.zeros(8, dtype=np.int64), 1),  # one-parent tables: a constant column = no parent
+    )
+    monkeypatch_variants = [SimpleNamespace(slot="s")]
+    import mebn_learning.measure as measure_mod
+
+    real_variants = measure_mod.variants
+    measure_mod.variants = lambda schema, slot: monkeypatch_variants
+    try:
+        out = h6c_dev.training_checks(g, SimpleNamespace(r=2, etype="T"), y, m, [], [("s", count)])
+    finally:
+        measure_mod.variants = real_variants
     assert out["cnt4_minus_a0"] == pytest.approx(-7.5885 - (-6.8419), abs=1e-3)
     assert out["cnt4_minus_a0"] == pytest.approx(-0.7466, abs=1e-3)
+    assert out["cnt4_minus_best_one_parent"] == pytest.approx(
+        -0.7466, abs=1e-3
+    )  # the best one-parent table here is no parent
     assert out["degree_bf"] is None  # no slot given: nothing to add
 
 
@@ -744,7 +759,7 @@ def test_r15_check_one_compares_with_the_best_one_parent_table_on_the_same_slot(
             m = map_family(g.schema, gr, g.values, child, cand, 2, True)
             m["values"] = g.values
             parents, deg = h6c_dev.shift_inputs(gr, a, fam, g.values, m)
-            out = h6c_dev.training_checks(gr, a, g.values[child], m, np.zeros(len(g.values[child]), int), deg, parents)
+            out = h6c_dev.training_checks(gr, a, g.values[child], m, deg, parents)
             anys = [f for f in fam.features if f.agg[0] == "ANY" and any(not st.fwd for st in f.slot.path)]
             if not anys:  # MODE-only (or VALUE-only) to-many parents: no single state to count
                 assert out["cnt4_minus_best_one_parent"] is None
@@ -758,7 +773,7 @@ def test_r15_check_one_compares_with_the_best_one_parent_table_on_the_same_slot(
                 )
                 expected.append(log_ml(g.values[child], a.r, [c4], [4]) - best)
             assert out["cnt4_minus_best_one_parent"] == pytest.approx(max(expected))
-            assert np.isfinite(out["cnt4_minus_a0"])  # kept beside it
+            assert np.isfinite(out["cnt4_minus_a0"])  # kept beside it, from the same count tables
             seen += 1
     assert seen > 0
 
@@ -784,11 +799,11 @@ def test_r15_check_two_carries_a0s_gate_on_both_sides():
     hi = (d > np.median(d)).astype(np.int64)
     with_gate = log_ml(y, a.r, cols + [hi], cards + [2], 1.0, m["mask"]) - log_ml(y, a.r, cols, cards, 1.0, m["mask"])
     no_gate = log_ml(y, a.r, cols + [hi], cards + [2]) - log_ml(y, a.r, cols, cards)
-    out = h6c_dev.training_checks(gr, a, y, m, np.zeros(len(y), int), [slot], [])
+    out = h6c_dev.training_checks(gr, a, y, m, [slot], [])
     assert out["degree_bf"] == pytest.approx(with_gate) and with_gate != pytest.approx(no_gate)
     m["feats"] = []  # and null when A0 chose no to-many parent (shift_inputs gives no slot)
     assert h6c_dev.shift_inputs(gr, a, gs.train.theory.families[child], g.values, m)[1] == []
-    assert h6c_dev.training_checks(gr, a, y, m, np.zeros(len(y), int), [], [])["degree_bf"] is None
+    assert h6c_dev.training_checks(gr, a, y, m, [], [])["degree_bf"] is None
 
 
 def test_r16_records_name_the_planted_to_many_parents_and_their_reach():
@@ -810,3 +825,35 @@ def test_r16_records_name_the_planted_to_many_parents_and_their_reach():
     if rec is not None:
         pp = rec["planted_parents"][0]
         assert "counted_state" in pp and set(pp["mean_related"]) == {"train", "test12"}
+
+
+def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent():
+    """R15: with a MODE first parent and an ANY second parent, the check follows the ANY count (the old value differed)."""
+    from mebn_learning.core import Feature, log_ml
+    from mebn_learning.learn import map_family
+
+    gs, gr = _gshift_world()
+    g = gs.train
+    child = next(c for c, f in g.theory.families.items() if any(not st.fwd for x in f.features for st in x.slot.path))
+    fam = g.theory.families[child]
+    a = g.schema.attr(child)
+    slot = next(x.slot for x in fam.features if any(not st.fwd for st in x.slot.path))
+    stub = type("F", (), {"features": [Feature(slot, ("MODE",)), Feature(slot, ("ANY", 1))]})()
+    cand = h6c_dev._candidates(g, child)
+    m = map_family(g.schema, gr, g.values, child, cand, 2, True)
+    m["values"] = g.values
+    parents, deg = h6c_dev.shift_inputs(gr, a, stub, g.values, m)
+    assert len(parents) == 1  # the MODE parent has no count state
+    out = h6c_dev.training_checks(gr, a, g.values[child], m, deg, parents)
+    y = g.values[child]
+    any_count = np.minimum(gr.counts(a.etype, slot, g.values)[:, 1], 3)
+    total = np.minimum(
+        gr.counts(a.etype, slot, g.values).sum(axis=1), 3
+    )  # what the old code counted for a MODE first parent
+    a0 = m["fs"].logml[m["best"]]
+    assert out["cnt4_minus_a0"] == pytest.approx(log_ml(y, a.r, [any_count], [4]) - a0)
+    assert out["cnt4_minus_a0"] != pytest.approx(log_ml(y, a.r, [total], [4]) - a0)
+    only_mode = type("F", (), {"features": [Feature(slot, ("MODE",))]})()
+    none_parents, _ = h6c_dev.shift_inputs(gr, a, only_mode, g.values, m)
+    nothing = h6c_dev.training_checks(gr, a, y, m, deg, none_parents)
+    assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None

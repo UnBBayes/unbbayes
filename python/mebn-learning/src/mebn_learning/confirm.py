@@ -50,7 +50,7 @@ from .core import (
 )
 from .generate import Generated, generate_config
 from .learn import family_noisy_or, map_family
-from .measure import _planted_count, shift_inputs, slot_key, to_many_parents, training_checks
+from .measure import shift_inputs, slot_key, to_many_parents, training_checks
 from .noisy_or import REGISTERED_MARGIN
 from .seeds import SeedPlan
 
@@ -329,7 +329,7 @@ def gshift_theory(args) -> list[dict]:
         m["values"] = train.values
         parents, deg = shift_inputs(gr, a, fam, train.values, m)
         checks = {
-            **training_checks(gr, a, y, m, _planted_count(gr, train, child, fam), deg, parents),
+            **training_checks(gr, a, y, m, deg, parents),
             "bic_gain_slots": None,
         }
         wgr = {"train": (gr, train.values)}
