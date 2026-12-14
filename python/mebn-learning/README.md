@@ -67,12 +67,23 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
-- The numbers of the pilot (`reports/mebn-learning-research/poc/` in the research notes) come from
-  generated data only; no confirmation run has been made with this package.
+- The numbers of the pilot (`pilot/`) come from generated data only; no confirmation run has been made
+  with this package.
+
+## Evaluation plan and pilot
+
+- `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen at version 1.0 on
+  13 December 2026**: the hypotheses, the result that would refute each, the data and the thresholds,
+  fixed before the confirmation runs. Its SHA-256 is in `docs/evaluation-plan.sha256`.
+  `docs/evaluation-plan-freeze.md` says how to check it, how a change becomes an amendment, and how
+  the confirmation seeds follow from the hash. A test fails if the text changes without its hash.
+- `pilot/` is the research lead's pilot code with its results, as handed over: seven experiments and
+  the re-run by model tier. It has its own uv project and is not part of the package, its lint or its
+  tests. None of its numbers is a confirmation.
 
 ## Provenance
 
-`src/mebn_learning/core.py` is the pilot core of the research lead, copied unchanged except for the
+`src/mebn_learning/core.py` is the pilot core of the research lead (`pilot/mebnlearn/core.py`), copied unchanged except for the
 documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
 holds one generated data set (`generate --seed 7342103 --config G-main --root-entities 60 --set p_gated_theories=0`;
 a test regenerates it and compares byte for byte).

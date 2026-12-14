@@ -1,0 +1,832 @@
+# Evaluation plan — pre-registered
+
+**Version 1.0, frozen on 13 December 2026** (local date; 14 December UTC). Written by the
+research lead of the MEBN Learning project. Rommel approved the plan that day. The changes made
+after his approval and before this freeze are the four rows of §11 above the last: they carry
+out his answers of the same day (who writes the confirmation domains, and at what cost) and
+settle points the implementers raised. If he objects to one, it becomes amendment 1.1; no
+confirmatory data exist yet.
+
+**What this file is.** The claims of this program, written as hypotheses with the result that
+would refute each, fixed before the confirmatory runs. Everything in `pilot/` is the **pilot**:
+it shaped the method and the thresholds below, so none of its numbers counts as confirmation.
+
+**Status.** Frozen. The SHA-256 of this file is in `evaluation-plan.sha256` beside it. From this
+version on a change is an **amendment**: a new version number and a dated row in §11 with the
+reason and with whether any confirmatory data existed when it was made. Four things are not
+fixed yet and are named where they occur: which real databases enter (§2.3, by a rule that looks
+at licences only), the list of published models of C-pub (§2.2, by a rule), the larger
+open-weight model (§3.3, by a rule), and the brief for the authors of C-indep (§2.2, fixed by
+hash at the seal). Fixing each is an amendment made before the data it concerns are seen.
+
+**Where things are.** `pilot/` is the pilot code beside this file's package (the research notes
+call the same folder `poc`). `approach.md`, `problem-formulation.md`, `related-work.md`,
+`value-proposition.md`, `roadmap.md`, `pr-owl-extension.md`, `use-cases-and-benchmarks.md` and
+`domain-isolation.md` are research notes: they give the reasons, and they are not in the
+repository yet. No test below depends on them: every test is defined by this file and the code.
+
+---
+
+## 0. The plan on one page
+
+```mermaid
+flowchart LR
+    P["Pilot (done)<br/>seven experiments, one re-run by model tier,<br/>generated data, four design domains"] --> F["Freeze<br/>code, seeds, prompts,<br/>thresholds, this file"]
+    F --> C1["Confirmation 1<br/>generated theories<br/>H1, H2, H6"]
+    F --> C2["Confirmation 2<br/>new domains, real data<br/>H3, H4, H5, H10<br/>by model tier"]
+    F --> C3["Engine<br/>export to UnBBayes<br/>H9"]
+    C1 --> R["Report<br/>every primary result,<br/>negative ones included"]
+    C2 --> R
+    C3 --> R
+    R --> L["Later, second study<br/>H7 head-to-head<br/>H8 first-order questions"]
+```
+
+| # | claim | primary measure | refuted if | pilot |
+|---|---|---|---|---|
+| **H1** | the relational score recovers parents and aggregators better than a fair flat baseline | slot F1, relational minus one-row baseline, at 100, 200 and 500 root entities | the 95% interval reaches 0 at any of the three sizes | 0.894 against 0.723 at 200; 0.938 against 0.776 at 500 |
+| **H2** | context nodes can be learned and pay for themselves | exact recovery of a planted gate; held-out log-likelihood against "no context" and "context as a parent" | recovery below 0.70 at 200 root entities, false gates above 5% from 50 up, no gain over "no context", or worse than "as a parent" by more than 0.005 nats | 0.83 recovery, 0% false gates; −0.5855 against −0.6941 and −0.5918 |
+| **H3** | an elicited prior with learned, capped trust is safe and useful **on domains that played no part in the design** | slot F1, recommended arm minus uniform prior | safety: for any elicitor the pooled loss exceeds 0.02 (0.05 on twins). Benefit, **tested for each model tier apart**: pooled gain of the tier's independent elicitors at the two smallest sizes below 0.02 | worst case −0.009. Gain at the two smallest sizes: +0.028 small local models, +0.025 mid-size open weights, +0.169 one frontier model of the author's family (not independent) |
+| **H4** | the trust is learned correctly and travels between domains | learned trust against the calibration slope; gain of carried-over trust | learned and oracle trust differ by more than 0.75; carrying trust over adds nothing at small sizes | within 0.75 for all seven models; carried trust adds +0.005 (small local), +0.006 (mid-size) and +0.028 (frontier) at the two smallest sizes |
+| **H5** | on real relational databases the learner predicts no worse than flat baselines | held-out log-loss per attribute value | worse than the one-row baseline by more than 0.01 nats on more than one database in four | none |
+| **H6** | what is learned at one domain size holds at another | excess log-loss at 1, 6 and 12 related instances after training at 3 | the lead over the flat baseline is lost at any fan-in, or the loss at 6 and 12 exceeds the loss at 3 by more than 0.01 nats | lead +0.06 to +0.11; 0.009 and 0.010 against 0.013 |
+| **H7** | an explicit model loses on column prediction and wins on diagnostic and aggregate queries over small databases | AUROC (prediction); log-loss and absolute error (other queries) | a network trained with masking matches it on diagnostic and aggregate queries | none |
+| **H8** | a kept model answers sets of related first-order questions more accurately and more coherently than a model drafted per question | share of answers within 0.05 of the exact value; violation of probability identities | the per-question system matches on both | none |
+| **H9** | a learned theory runs in UnBBayes and gives the same answers | absolute difference between engine and reference posteriors | any difference above 1e-6 that is not a documented limit of the engine | none; one limit found by reading the source (§5, H9) |
+| **H10** | **model tier:** the learned trust follows the measured quality of the language model, a model with nothing to say is ignored, and the cap protects the small local tier | rank correlation of learned trust with statement quality over all elicitors; trust and loss of an elicitor at chance; recommended arm against the same arm without the cap and against a fixed weight, in the small tier | correlation below 0.5; trust above 1 or a loss beyond 0.01 for the elicitor at chance; the cap makes the small tier worse by more than 0.005 | correlation 1.00 over seven models (0.31 with size); the 3B model at chance: trust 0, loss 0.001; small tier: +0.009 against no cap, +0.043 against a fixed weight |
+
+**First study:** H1 to H6, H9 and H10. **Second study:** H7 and H8, which need the engine and more
+baselines. H7 and H8 turn two of the three absences named in `related-work.md`, §8.11, into
+experiments; a full study of an agent using a first-order engine stays open.
+
+**Every result that involves a language model is reported by model and by tier** (small local,
+mid-size open weights, frontier lab models; §3.3). No number pools tiers.
+
+---
+
+## 1. Rules
+
+1. **Two freezes.** *The plan freeze* is this file at version 1.0, with its hash. *The run
+   freeze* comes before any confirmatory run of a part of the study: one commit holds the code,
+   the prompts, the list of language models with their tier, exact versions and settings (§3.3),
+   and the version of this file; its hash goes into the report. For the named domains it also
+   holds the hash of the sealed confirmation domains (§2.2), which stay private until the
+   report. The confirmatory scripts read no file that is not in that commit, apart from the
+   sealed domains and cached model answers produced after it.
+2. **Pilot and confirmation never mix.** The four design domains of Experiment 3 and every seed
+   used in `pilot/` or in a development run of the package are pilot data. Confirmation uses new
+   domains and **seeds nobody chose**: the base seed of a data set *S* is the integer given by the
+   first eight hexadecimal digits of the SHA-256 of the text `<h>:<S>` (UTF-8), where `<h>` is the
+   SHA-256 of this file at version 1.0 in lower-case hexadecimal and *S* is the set's name
+   followed by whatever distinguishes the data set inside it, joined by `/` (for example
+   `G-main/200` for G-main at 200 root entities, or `C-indep/areas`). Item *i* of the data set,
+   counted from 0, uses base + *i*. The run freeze lists every *S* it uses.
+3. **One primary test per hypothesis part**, named in §5. Everything else is secondary or
+   exploratory and is reported as such.
+4. **Intervals.** Paired differences on the same datasets. 95% percentile intervals from a
+   cluster bootstrap with 10,000 resamples; the cluster is the unit that generalises: the random
+   theory for generated data, the domain for named domains, the database for real data. Datasets
+   are resampled inside clusters.
+5. **Outcomes.** *Supported:* the interval lies on the claimed side of the threshold.
+   *Refuted:* the condition in the "refuted if" column holds. *Inconclusive:* neither; reported
+   as inconclusive, never as support.
+6. **Multiplicity.** The primary tests of one study form one family; Holm's correction at 0.05 is
+   reported beside the uncorrected intervals.
+7. **Negative results are published.** `approach.md`, §6, says what each failure changes. The
+   report carries every primary result.
+8. **Deviations** from this file are listed in the report with the reason and whether they were
+   made before or after seeing confirmatory data.
+9. **Language models by tier.** Each model belongs to one tier, fixed in the freeze by its size
+   and hosting and never by its results (§3.3). Every result that involves a language model is
+   given per model and per tier. A tier line pools the models of one tier and always stands
+   beside their separate lines. No figure, table or sentence pools models of different tiers.
+
+---
+
+## 2. Data
+
+### 2.1 Generated theories (the generator of the package, `docs/generator.md`; first written as `pilot/mebnlearn/core.py`)
+
+| set | what it is | used for |
+|---|---|---|
+| **G-main** | 4 entity types, 4 or 5 relations, 3 or 4 attributes per type with 2 to 4 states, paths up to length 2, up to 2 parents per template, aggregators `VALUE`, `ANY`, `MODE`; a gating context on 40% of families with parents in half of the theories. Root entities: 10, 20, 50, 100, 200, 500, with three times as many entities at each further level. 200 theories per size | H1, H2 |
+| **G-large** | as G-main with up to 3 parents and paths up to length 3, searched greedily; 50 theories at 100 and 500 root entities | scaling, exploratory |
+| **G-shift** | G-main without gates, trained at fan-in 3 and tested at fan-in 1, 3, 6 and 12 | H6 |
+| **G-out** | mechanisms outside the model class, one at a time: a noisy-or over a count; a hidden attribute of the parent entity; a three-bin discretisation of a latent Gaussian; 5% of relation ends rewired after sampling; 10% of values missing at random and coded as a state | H6 part C; robustness of H1 and H2, exploratory |
+
+The pilot generator had 3 types, 3 relations, 2 or 3 attributes per type and 60 theories per
+size. G-main is larger on every axis, so the pilot numbers are a guide to the thresholds and not
+a forecast.
+
+**Settings the first version left unstated** (fixed on 13 December 2026, when the implementer of
+issue #1716 asked; `docs/generator.md` of the package explains each one):
+
+| setting | registered value | source |
+|---|---|---|
+| rows of a probability table | each row from a Dirichlet(0.6), plus 0.04 per state, renormalised; the rows of one table at least 0.15 apart in total variation (the best of 200 draws; tables with more than 12 rows are exempt) | the pilot |
+| number of parents | weights 0.2, 0.4, 0.4 for none, one and two; G-large adds 0.2 for three and normalises | the pilot |
+| relations | a relation is a function from its source entity to one target entity, drawn uniformly. The first three relations form a tree in which a later type points at an earlier one; the others join random pairs the same way. So every relation is to-one forwards and to-many backwards, and no share of to-many relations is set | the pilot |
+| fan-in | the ratio of entity counts between consecutive types, 3. A relation that joins types $k$ positions apart has $3^k$ related instances on average (9 or 27). The realised mean per relation is recorded with every data set, and H6 is analysed against the realised numbers | a clarification |
+| subclasses and gates | one subclass per type; an entity is a member with probability 0.5; a gate is the subclass in 70% of cases and its negation in 30% | the pilot |
+| G-out, sizes | 200 root entities for part (C) of H6; 50 and 200 for the robustness tables; gates as in G-main | new |
+| G-out, noisy-or | leak 0.05; activation $q$ uniform between 0.15 and 0.40 | the pilot (Experiment 6) |
+| G-out, hidden attribute | binary, with probability 0.4; it drives one attribute of its own type and one of a type that points at it. An arc learned between those two is counted apart, not as an error | new |
+| G-out, discretised Gaussian | latent $= \beta z + \varepsilon$, with $z$ the mean state index of the related instances standardised on the training world, $\beta$ uniform between 0.8 and 1.5, and $\varepsilon$ standard normal; cut at the training terciles, which are reused in the test worlds. The parent then explains 39% to 69% of the latent's variance | new. The first implementation added noise of 1.0 to the raw index, which leaves the parent under 10% of the variance when it has two states or many related instances (computed for independent related instances) |
+| G-out, rewiring and missing values | 5% of relation ends redrawn uniformly after sampling; 10% of values replaced by a state "missing" | new |
+
+**Two sensitivity settings, secondary** (threat T1: the generator's sharpness is a lever nobody
+sees). *Weak tables:* rows from a Dirichlet(1.0) with no minimum distance. *Rare subclass:*
+membership 0.2. Each with 50 theories at 50 and 200 root entities, reported apart from H1 and
+H2 and never pooled with them. Also secondary for H1: recall of planted parents by how much the
+parent's column varies in the training world (the share of groundings outside its most frequent
+value: under 5%, 5 to 20%, above 20%). An `ANY` over 27 related instances can be almost
+constant, and no learner finds such a parent.
+
+### 2.2 Named domains, for the elicited prior
+
+| set | what it is | used for |
+|---|---|---|
+| **Design** | the four domains of Experiment 3 and their twins | pilot only |
+| **C-indep** (called C-people before 13 December 2026) | 40 new domains (at least 32): eight from each of five authors (at least four), every author a language model of a different maker. A domain has three entity types, two to four relations and 9 to 12 attributes. An author receives one brief and nothing else, and writes a domain in two calls: first the schema with its names; then, for each attribute, which of the listed candidate slots really influence it (at most two). **No person and no Claude model writes a domain.** The files are sealed, and the hash of their manifest is merged into the repository before any elicitor or learner runs on them. They are published with the report | H3, H4, H10 |
+| **C-twin** | for each C-indep domain, the twin: same names, every parent set redrawn at random among the slots that are not plausible parents | H3 safety |
+| **C-cross** | no longer a set of its own: the cells of C-indep in which elicitor and author are the same model or two models of one maker. They enter no benefit test. Their gain minus the gain of the same elicitor on its other domains is the measured size of threat T3 | H10, secondary |
+| **C-pub** | person-written models published before December 2022: ten expert-built networks from bnRep, drawn by seed among those with at most 20 discrete nodes whose record or paper says that experts built the structure; and the relational models of the PRM and MEBN literature that the language can express, transcribed arc by arc, with the page of the source, by an agent outside the research. Original and paraphrased names (§2.4). Before elicitation every elicitor is asked to recall each model from its citation alone. The list is fixed by an amendment before any elicitor sees a model on it | secondary: the one person-written truth in the study. Reported apart and never pooled with C-indep |
+
+Data are sampled from each structure with random local distributions, 20 datasets per domain,
+world and size (10, 20, 50, 100, 200 root entities).
+
+**Who writes, and why no person.** In the pilot the same model family wrote the plausible
+structures and gave the best statements, so its score includes agreement of a family with
+itself. Rommel's decisions of 13 December 2026: an author independent of the research writes
+the confirmation domains, and no person does, he included, because whoever knows the hypotheses
+is not blind. A language model that is given one brief through an API or a temporary chat can
+read nothing else, so it is blind by construction. Five rules follow.
+
+1. *Authors.* Block O: ChatGPT, the model its application offers as the most capable on the day,
+   by hand in a temporary chat outside any project (OpenAI). Block G: `gemma4:12b` (Google). Block
+   N: `nemotron-3.5-lightning:30b` (NVIDIA). Block Q: `qwen3.5:9b` (Alibaba). Block X: the larger
+   open-weight model of §3.3, of a maker with no other model in the study. The local models are
+   called by a script. Every author gets the same eight areas, drawn by seed from the 21 sections
+   of the United Nations' industrial classification (ISIC, revision 4); two further areas, drawn
+   first, serve a rehearsal of the brief and are left out. A validator accepts or rejects an
+   answer by its form only; nobody edits an answer; every accepted domain is analysed. An author
+   with fewer than four valid domains after 24 schemas is dropped. With fewer than four authors or
+   32 domains the run waits, and the change is an amendment. A script completes each domain: for
+   an influence that reaches several entities it draws the aggregator by seed, and it draws the
+   twin.
+2. *Isolation and order.* The brief has no example from a real area and names no method,
+   hypothesis or result. The method is frozen before the first author is called (§1, rule 1). A
+   steward session that has not read the research runs the script and handles the block written
+   by hand. The research lead does not open the sealed folder before the confirmation run and
+   is told the manifest hash and the counts per author, nothing else. Every raw answer,
+   accepted or not, is hashed when it is written. The steward's isolation is a rule, not a
+   technical wall (T15). The working protocol, the brief and the validator are the research
+   lead's `domain-isolation.md`; their hashes are recorded with the seal, and they are published
+   with the report.
+3. *Who is scored.* No elicitor is scored for benefit on a domain written by a model of its
+   maker. Claude Fable 5.2, the frontier elicitor, is therefore scored on every domain.
+   `gpt-oss:20b` is not scored on block O, `gemma4:12b` on G, `nemotron-3.5-lightning:30b` on N,
+   the two qwen models on Q, the larger model on X.
+4. *Habits of form.* An author and an elicitor can agree for reasons that have nothing to do
+   with meaning: both may prefer the first candidates listed, short paths, or attributes of the
+   same entity. Candidates are therefore listed in an order drawn by seed, apart for the author
+   and for every elicitor (§3.3, rule 7), and the *renamed* arm of §2.4 is run on C-indep. What
+   an elicitor gains with opaque names is habit of form; the gain with names is reported beside
+   it (H3, secondary).
+5. *What the result is called.* Benefit on C-indep is *agreement with structures written by
+   models of other makers*. Models of different makers have read much of the same text, so this
+   can overstate what a prior is worth on real data (T14). The check against the world is the
+   real-data arm (§2.3), and H3 needs it for the unqualified claim. C-pub shows, on a small set
+   that the models may have read, how far the result moves when people wrote the truth.
+
+**Who wrote what is recorded.** Every named domain carries its author: the model, its maker and
+its version or digest. The pilot breaks rule 3 for its one frontier model
+(`pilot/exp3b_model_tiers/README.md`, finding 7), which is why its +0.21 is never quoted without
+that warning.
+
+### 2.3 Real relational databases
+
+| database | size | why | licence |
+|---|---|---|---|
+| UW-CSE, Mutagenesis, Hepatitis, Financial (CTU repository, from the mirror `stanford-star/redelex`) | 4 to 8 tables; 712 to 1,079,680 rows | the classic statistical relational sets; small enough for scarce-data curves; the bar of the earlier note asks for at least two | not found stated; to be read per database before any download |
+| rel-f1 (RelBench) | 9 tables; 97,606 rows | the one RelBench database under a million rows, with published neural results | CC BY-NC-SA 3.0 |
+| one database with an ontology, built from notices published after the elicitors' training cut-offs: EU procurement notices as RDF with the eProcurement ontology, joined to GLEIF company records | to be sized | no model can have read a study of these rows; it is the audit use case of `value-proposition.md` | TED's legal notice and GLEIF's terms of use to be read (the repository's ontology note, #1517, records CC0 from GLEIF's open-data page) |
+
+**Which databases enter.** A database enters only if its licence has been read and allows
+research use; the licence, the source and the size are recorded with the download. The rule
+looks at licences and at nothing else, so it cannot follow results. H5 is tested on those of
+the classic four that enter. If fewer than three enter, RelBench databases take the free
+places, rel-f1 first and then the next smallest by rows, and the amendment that fixes the list
+is made before any of them is loaded.
+
+None has a ground-truth structure. They are used in three ways (the tasks for the procurement
+database and for a RelBench database with an ontology layer are worked out as benchmarks B2 and
+B3 in `use-cases-and-benchmarks.md`, §5; nothing there changes a registered test):
+
+- **held-out prediction** (H5, H7): entities of the root type are split into five folds with
+  their dependants; for databases with dates, the last fifth in time is the test set;
+- **scarce-data curves** (H3, benefit): the learner sees a random 2%, 5%, 10%, 25% or 100% of the
+  root entities with their dependants;
+- **silver standard** (H3, benefit): the structure learned with the uniform prior from all the
+  data is the reference; statements never saw the data, so recovering that reference from a small
+  sample with their help is a gain no author can have planted.
+
+**Preprocessing, fixed here.** Numeric columns: three bins at the terciles of the training fold;
+a numeric column with at most six distinct values is treated as categorical, one state per
+value. Categorical columns with more than six values: the five most frequent and "other".
+Missing values: a state of their own. Free text, identifiers and columns with one value:
+dropped. Dates: dropped, except to order a temporal split. Which columns are identifiers, text
+or dates is declared per database in a file written from the database's documentation before
+any learning run; that file is part of the run freeze. A second rule set (two bins; top three
+values; a numeric column with at most four values is categorical) is run as a sensitivity check.
+
+**Relations.** A relation of the language is a function: every row points at exactly one row. A
+table that links two entity types therefore stays an entity type with one relation to each,
+whether or not it has attributes of its own. (The draft said that a link table without
+attributes "becomes a relation"; the language cannot express that.) A dependence across such a
+table is a path of two steps, which the primary runs allow. Whether two entities are linked at
+all is taken as given: the learner does not model the existence of a link. A reference that is
+empty in some rows, or that is made of several columns, is not used as a relation, and the
+report lists every reference left out.
+
+**Order on real data.** Real data come with no template order, and the first study learns none
+(T10). The order is fixed before any learning: tables from referenced to referencing, ties by
+name; inside a table, the columns in the order of the source. A dependence between a row and
+the row it points at can then be learned in the forward direction, which loses nothing by
+aggregation; an attribute of a referenced row cannot have an aggregate of its referencing rows
+as a parent. Every system gets the same order. Secondary: the reverse table order, and 20
+orders drawn by seed.
+
+### 2.4 Schemas the models cannot have read (threat T2)
+
+| arm | what changes | what it shows |
+|---|---|---|
+| **renamed** | every type, relation and attribute name becomes an opaque code; descriptions are removed | what the elicitor gets from structure alone. Expected: nothing; learned trust near 0; results equal to the uniform prior. On C-indep it also measures what author and elicitor share in habits of form (§2.2, rule 4) |
+| **paraphrased** | names and descriptions rewritten with synonyms by one language model from a fixed prompt (the larger open-weight model of §3.3) and checked by script: as many names as before, none kept. That model's own results in this arm are reported apart | whether a gain on a public database or a published model is recall of it. A large drop means recall |
+| **corrupted** | 25%, 50% or 100% of the statements permuted among the candidates of the same family | that the learner degrades towards the uniform prior and not below it |
+| **unread** | C-indep domains and the post-cut-off database of §2.3 | results that cannot be recall. Of these, only the real database is reported as what a language model's prior is worth in practice; C-indep carries the label of §2.2, rule 5 |
+
+Results on the CTU classics are reported apart from the "unread" arm. Structures learned on
+them appear in papers, so a model may have read an answer that was derived from the very data we
+test on. That breaks the assumption that statements are independent of the data
+(`problem-formulation.md`, §8).
+
+**By tier.** What a model has memorised depends on the model, so every arm of this table is run
+for every elicitor and reported per tier. Published evidence, from a lookup on 13 December 2026
+(read in part unless marked): verbatim recall of well-known tables is strong in one large
+hosted model and weaker in its smaller sibling (125 against 35 of 136 rows of Iris completed),
+and absent for a larger well-known table (Adult, 0 of 250) and for new data (Bordt et al. 2024, arXiv
+2404.06209); only a small share of the identifier-to-label pairs of the Gene Ontology, Uberon,
+Wikidata and ICD-10 is recalled exactly, more by the largest model tested and more for
+concepts that are frequent on the web (Bombieri et al., arXiv 2401.14931, abstract only);
+replacing entity and relation names by invented ones lowers link-prediction scores of language
+models (arXiv 2311.09109). No controlled published comparison of small local and frontier
+models on memorised schemas or ontologies was found. The project's own MCP evaluation is
+first-hand evidence at pilot size: two hosted models of one lab gave the eight posteriors of
+the Asia network right to three decimals from names and descriptions alone, in six runs of six,
+and two open-weight models (20 and 8 billion parameters) showed no recall on any network
+(`docs/research/evaluation/llm-memorization.md` in the repository, #1318). The same note warns
+that a random twin mixes recall with plausibility, which is why the *unread* arm, and not the
+twin, is the baseline here. Registered expectation, secondary: on public schemas
+the drop from original to paraphrased names is largest in the frontier tier; on *unread* data
+no tier drops. A public ontology used as input (`pr-owl-extension.md`) is treated the same way:
+its class and property names are paraphrased in one arm, and results on a public ontology are
+not reported as what a model's prior is worth.
+
+### 2.5 First-order questions (H8)
+
+Built from G-main theories with named-domain vocabulary. For each theory: a text that states the
+model in English with its numbers; cases with 3, 10 and 30 entities; for each case, a set of 12
+related questions (marginals, conditionals in both directions, a joint and its two factors, a
+question about an entity added to the case) with exact answers computed from the theory. The
+generator of the questions and their answers is part of the freeze.
+
+---
+
+## 3. Systems
+
+### 3.1 Ours
+
+| name | what it is |
+|---|---|
+| **A0** (`UNIF`) | the relational learner with a uniform structure prior: typed candidate slots, aggregators, exact family posterior, gate search, BDeu with equivalent sample size 1, template order given |
+| **A** (`EB+T`, cap 0.5) | A0 plus the elicited prior: separate trust for assertions and denials, learned in the domain around the value carried from other domains, capped at half the complexity penalty of each family. **The recommended arm** |
+| ablations | `EB` (no carried trust), `TRANSFER` (no revision), `FACE` (trust 1), `HARD` (constraints), cap 0.25, 0.75 and none |
+
+**Carried trust in the confirmation.** The trust carried into a domain is learned from data
+alone, with no use of the truth, on three datasets at 200 root entities from every other
+confirmation domain that was written by another author and by no model of the elicitor's maker.
+The pilot carried it from the other three design domains.
+
+### 3.2 Baselines
+
+| family | system | role | note |
+|---|---|---|---|
+| flat | `ONE`: one row per entity, one random related instance per to-many slot | **the bar for H1 and H5** | the join-flattened table (`FLAT`) is the bar of the earlier note and is too low: it adds a false parent to almost every family (Experiment 1) |
+| flat, external | hill climbing with BDeu in pgmpy and in bnlearn on the same two tables | checks that our own flat baseline is not the weak part | bnlearn is GPL: run as a separate program |
+| prior forms inside our score | fixed noisy channel; channel with fitted error rates (Richardson and Domingos 2003); energy prior with integrated strength (Werhli and Husmeier 2007); one learned temperature (the form of Shan and Zhou 2026) | H4 | re-implemented forms, not the original systems |
+| published trust systems | HB-NoisyKG (Xu and Corter 2026b) and PRCD-MAP (Shan and Zhou 2026), if their code is available | H4, on ordinary networks only | they learn a graph without a given order; ours needs the order-free variant of §7 for this comparison |
+| language model only | structure from the statements alone (`HARD`); and proposals only: the asserted slots are the candidates, scored with a uniform prior, in the spirit of Mathur et al. (2026), where the model proposes and the data refit | H3 | same statements as A |
+| first-order learners | SLIPCOVER in cplint for structure; ProbLog `lfi` for parameters of a given structure | H2, descriptive | clause bodies are mapped to parents and contexts by a rule fixed before the run |
+| | relational boosting (BoostSRL or srlearn) | H7, prediction | GPL: separate program |
+| | FactorBase | H1, if it runs and its authors agree | no licence file |
+| prediction | gradient boosting on the one-row table with count and mode features; a relational graph network through `relbench`; a relational foundation model with released weights; a tabular foundation model on the one-row table | H7 | released weights only, no pretraining by us; licences in `related-work.md`, §9.4 |
+| question answering | the language model alone; the language model writing a program per question; the language model translating the text once into a kept theory queried through a tool | H8 | the same language model in all three; run once per tier with one model of each tier (§3.3), reported per tier |
+
+Each baseline gets the same schema, the same candidate slots where it can use them, and the same
+tuning budget: defaults, plus at most ten settings chosen on a validation fold.
+
+### 3.3 Language models, by tier
+
+The language model is a factor of the design, not a constant. A small model on the user's laptop
+and a frontier model of a research lab are different instruments, and a result for one says
+little about the other.
+
+```mermaid
+flowchart LR
+    subgraph S["S · small local"]
+        s1["open weights, up to 12B<br/>laptop, private, offline, free"]
+    end
+    subgraph M["M · mid-size open weights"]
+        m1["open weights, 20B and more<br/>workstation, private, free"]
+    end
+    subgraph F["F · frontier lab models"]
+        f1["hosted, paid, can change;<br/>the schema leaves the machine"]
+    end
+    S --> Q["measured for every model:<br/>statement quality, learned trust,<br/>gain, worst loss, time, cost"]
+    M --> Q
+    F --> Q
+    Q --> R["reported per model and per tier,<br/>never pooled across tiers"]
+```
+
+| tier | definition (fixed before the runs) | in the pilot (13 December 2026) | in the confirmation, at least |
+|---|---|---|---|
+| **S** small local | open weights, up to about 12 billion parameters | `llama3.2` 3.2B, `qwen3:8b` 8.2B, `qwen3.5:9b` 9.7B, `gemma4:12b` 12.4B | the four of the pilot, from three makers |
+| **M** mid-size open weights | open weights, 20 billion parameters and more | `gpt-oss:20b` 20.9B, `nemotron-3.5-lightning:30b` 32.9B | the two of the pilot, and the larger open-weight model of the approved download: 70 billion parameters or more, of a maker with no other model in the study, the one with the most pulls on the Ollama library on the day it is chosen. Its name is recorded by an amendment before it is run |
+| **F** frontier lab models | hosted by a research lab | Claude Fable 5.2, of the family that wrote the test structures | Claude Fable 5.2, run by script through a subscription as in the pilot, and scored on every C-indep domain because no Claude model writes one (§2.2). A frontier model of a second lab is added only if it costs nothing per token: by hand in a chat application, one combined message per domain, on 12 domains drawn by seed among those its maker did not write. It is reported beside the tier and is not part of the tier's primary test. With one model, every statement about tier F says "one model" |
+
+Names, digests, quantisation and settings of the pilot models are in
+`pilot/exp3b_model_tiers/README.md`.
+
+**Rules.**
+
+1. **A tier is set by size and hosting, never by results.** Quality is measured apart: the
+   calibration slope and the ranking quality of the statements against the truth, and the trust
+   the learner gives them. In the pilot quality did not follow size among six open-weight models
+   (rank correlation 0.31), so H10 is stated on measured quality and the tier is the way results
+   are grouped.
+2. **Nothing is pooled across tiers** (§1, rule 9).
+3. **Recorded for every model and stored with its cached answers:** name; version or digest;
+   maker; number of parameters if published; quantisation; context length; thinking mode;
+   temperature and seed; the date and the prompt hash; tokens in and out; seconds per prompt; the
+   price on that date for a hosted model; whether the schema left the machine.
+4. **One prompt for every tier** in the primary runs. Each local model that can reason runs in
+   two settings, thinking off (the pilot's setting) and thinking on; the primary result of a
+   model is the setting its maker documents as the default, and the other is secondary and runs
+   on 8 domains drawn by seed. Local models answer every prompt three times. The hosted model
+   answers once on every domain and three times on those 8, where its renamed arm is also run.
+   The primary analysis uses the first answer; the mean of three is an arm of §7.
+   A prompt adapted to small models is exploratory (§7).
+5. **Hosted models change and are withdrawn.** The cached answers are the record. Each hosted
+   model is asked again when the report is written, and the share of statements that changed is
+   reported; a changed model never replaces cached answers silently.
+6. **The author's family.** No elicitor is scored for benefit on structures written by its own
+   family (§2.2); a family is a maker. The pilot's frontier number breaks this and is always
+   shown with that warning.
+7. **Order of candidates.** In every prompt the candidates are listed in an order drawn by seed,
+   apart for every elicitor and every repetition (the pilot listed them by path length), so that
+   a habit of position cannot pass for knowledge.
+
+---
+
+## 4. Measures
+
+| measure | definition | where |
+|---|---|---|
+| **slot F1** | a predicted parent is right if its typed path and attribute are right; precision, recall and F1 micro-averaged over families. Structure = the most probable parent set of each family | H1, H2, H3, H4 |
+| aggregator accuracy | among recovered true slots, the share with the planted aggregator | H1 |
+| gate recovery, false gates | planted gate found exactly; gate added where none was planted | H2 |
+| template-level structural Hamming distance | slots and gates added, missed or wrong | H1, to compare with the bar of the earlier note |
+| calibration of inclusion probabilities | log-loss and reliability curve of the posterior inclusion probability of each slot against the truth | H3, H4 |
+| **held-out log-loss** | minus the mean log probability of each held-out attribute value given its parents as observed; on generated data, the excess over the planted theory | H2, H5, H6 |
+| worth of the prior in entities | the number of root entities the uniform prior needs to reach the F1 that the recommended arm reaches at a given size | H3; no published work measures this for a structure prior (`related-work.md`, §6.5) |
+| trust | the two learned slopes; the oracle slopes computed from statements and truth alone | H4 |
+| query error | absolute difference to the exact posterior; share within 0.05 | H7 on generated data, H8, H9 |
+| coherence | mean absolute violation of four identities over a set of related answers: complements sum to one; the law of total probability; the product rule; Bayes' rule in both directions | H8 |
+| prediction | AUROC and log-loss; expected calibration error with 10 bins | H7 |
+| cost | wall time, peak memory, language-model calls and tokens | all |
+
+---
+
+## 5. Hypotheses
+
+Each block gives the claim, the test, what refutes it, the pilot value, and what a refutation
+changes.
+
+### H1 — parents and aggregators (level L1)
+
+- **Claim.** On G-main, the relational score recovers the planted parents better than the
+  one-row baseline.
+- **Primary test.** Slot F1 of A0 minus `ONE` on the same theories, at 100, 200 and 500 root
+  entities.
+- **Supported if** the interval lies above +0.05 at each of the three sizes. **Refuted if** it
+  reaches 0 at any of them.
+- **Secondary.** Against `FLAT`; false parents per 100 families (at most 5 from 50 root entities up);
+  aggregator accuracy (at least 0.95 at 500); families with a to-many parent apart from the rest;
+  the external flat learners; G-out.
+- **Pilot.** 0.756, 0.894 and 0.938 against 0.553, 0.723 and 0.776 at 50, 200 and 500; false
+  parents 2.5, 1.0 and 0.8 per 100 families; aggregator accuracy 0.995 at 500.
+- **If refuted.** The track stops, as the earlier note decided for a missed stage-A bar.
+
+### H2 — context nodes (level L2)
+
+- **Claim.** A gating context is a structural choice the score can make, and making it improves
+  the model.
+- **Primary tests.** (a) Exact recovery of the planted gate at 200 root entities; false gates on
+  ungated families from 50 root entities up. (b) Held-out log-likelihood on gated families at
+  100, 200 and 500: A0 with gate search against A0 without it, at each size; and against the
+  context used as an ordinary parent, pooled over the three sizes.
+- **Supported if** recovery is at least 0.70 at 200, false gates are at most 5%, the gain over
+  "no context" has an interval above 0 at each size, and the pooled difference to "as a parent"
+  lies above −0.005 nats. **Refuted if** any of the four fails.
+- **Secondary.** Slot F1 with and without gate search; SLIPCOVER on the same data, reported
+  without a claim of superiority.
+- **Pilot.** Recovery 0.74, 0.83, 0.94 at 100, 200, 500; false gates 2.5% at the smallest size,
+  0.8% at 20 and 50, 0% from 100 on. Log-likelihood at 100, 200, 500: −0.5891, −0.5855, −0.5694
+  with the gate; −0.7003, −0.6941, −0.6849 without; −0.5967, −0.5918, −0.5725 as a parent. So a
+  gate and "as a parent" predict about equally well (0.003 to 0.008 nats apart), and below 50
+  root entities "as a parent" predicts better. What the gate adds is the structure: slot F1
+  0.923 against 0.866 at 500, and a model that says when a fragment applies. The registered
+  claim against "as a parent" is therefore "not worse", not "better".
+- **If refuted.** Contexts stay hand-written or read off the schema, as in Park and Laskey
+  (2019); the method is published for parents only.
+
+### H3 — the elicited prior, on domains outside the design
+
+- **Claim.** With learned and capped trust, statements from a language model (a) never cost more
+  than a small margin, whatever the model and the domain, and (b) help when data are scarce.
+- **Primary test, safety.** For each elicitor, slot F1 of A minus A0 pooled over the five sizes,
+  on C-indep (the domains its maker did not write) and on C-twin (every domain) apart. Margins:
+  −0.02 on C-indep, −0.05 on C-twin.
+- **Primary test, benefit, one per tier.** For each tier of §3.3 apart, the same difference pooled
+  over the two smallest sizes and over the elicitors of that tier that are run by script, each on
+  the C-indep domains that no model of its maker wrote; and against the silver standard on the
+  real databases, at the sample fractions where A0 scores between 0.5 and 0.8. The three tests are
+  part of the family corrected in §1, rule 6.
+- **Supported if** every safety interval lies above its margin, in every tier. Benefit is
+  **supported for a tier** if its gain is at least +0.02 with an interval above 0 on C-indep, and
+  **refuted for a tier** if its interval includes 0 or its estimate is below +0.02. The report
+  says for which tiers the prior pays; the claim "a local model is enough" is the result for tier
+  S and nothing else. Because the author of C-indep is a language model (§2.2, T14), support on
+  C-indep alone is reported as *supported on model-written domains*. The unqualified statement
+  that the prior helps in a tier is made only if the silver-standard test on the real databases
+  also shows a gain whose interval lies above 0; otherwise the report gives the two results side
+  by side under their own names. **Refuted, safety,** if for any elicitor of any tier the interval
+  lies wholly below the margin.
+- **Secondary.** Every elicitor, size and world as a cell (no cell wholly below its margin); the
+  gain per author block; the gain with names beside the gain in the renamed arm on C-indep (if the
+  renamed arm alone shows a gain whose interval lies above 0, every C-indep gain is also reported
+  net of it); the same-maker cells; C-pub, with each elicitor's recall of each model beside its
+  result; the renamed, paraphrased and corrupted arms of §2.4; held-out log-loss on the real
+  databases at the small fractions; the worth of the prior in entities; the share of slots held
+  only by the prior that are true; `FACE`, `HARD`, `TRANSFER` and the cap at 0.25, 0.75 and none;
+  "proposals only" on held-out log-loss (if it matches A, the language model is repositioned as a
+  source of candidates, `approach.md`, §6).
+- **Pilot (design domains, seven models, `pilot/exp3b_model_tiers/`).** Recommended arm against
+  the uniform prior, worst cell: −0.009 on plausible worlds (a 33B open-weight model); on twins
+  −0.034 (the frontier model, smallest size) and at most −0.011 for the six open-weight models.
+  Gain at the two smallest sizes, by tier: **S** +0.028 [+0.018, +0.039] (four models; at 10 root
+  entities −0.004, +0.041, +0.040 and +0.052); **M** +0.025 [+0.011, +0.038] (two models; +0.051
+  and +0.009); **F** +0.169 [+0.146, +0.192] (one model, +0.205 at 10 root entities, of the
+  family that wrote the structures: not an independent elicitor, so not a pilot value of this
+  test).
+- **If refuted, safety.** Statements become proposals only: shown to the user, kept out of the
+  model until confirmed; if safety fails in one tier only, for that tier only. **If refuted,
+  benefit, in every tier.** The paper is the learner, the generator and the theory, with the
+  prior as a negative result (`approach.md`, §6). **If benefit holds in tier F only,** the
+  product says so: the prior is offered with a frontier model as an option the user turns on,
+  and local models supply proposals only.
+
+### H4 — where the trust comes from
+
+- **Claims.** (a) The trust learned from data, with no ground truth, equals the calibration slope
+  of the elicitor (Proposition 4). (b) Trust carried from other domains adds to trust learned in
+  the domain when data are scarce. (c) The form of the prior matters less than the source of the
+  trust.
+- **Primary tests.** (a) For each elicitor, the assertion slope learned at 200 root entities
+  (median over the C-indep domains its maker did not write) against the oracle slope from
+  statements and truth. (b) Slot F1
+  of `EB+T` minus `EB`, both capped, pooled over the two smallest sizes, for each tier apart.
+- **Supported if** (a) the two slopes differ by at most 0.75 for every elicitor and rank the
+  elicitors in the same order, and (b) the interval lies above 0 in a tier; (b) is reported per
+  tier. **Refuted if** (a) any difference exceeds 0.75 or the rank correlation is below 0.8, or
+  (b) the interval includes 0 in every tier.
+- **Secondary, (c).** A against each prior form of §3.2 with the same carried trust and cap;
+  A against the published systems on ordinary networks from bnRep with renamed variables.
+- **Pilot.** Learned assertion slopes against oracle slopes: tier F 3 against 3.75 (the pilot
+  grid stopped at 3); tier M 1.5 and 0.75 against 1.75 and 0.75; tier S 1.5, 1.25, 0.75 and 0
+  against 1.75, 1.25, 0.75 and 0. Carried trust added, at the two smallest sizes: S +0.005
+  [+0.001, +0.009], M +0.006 [+0.001, +0.012], F +0.028 [+0.016, +0.041]. Prior forms: at most
+  0.04 F1 apart (five models).
+- **If refuted.** (a) The trust is reported as a tuning number, not as a calibration, and
+  Proposition 4 is re-examined. (b) The default becomes `EB` with the cap. (c) If a simpler form
+  matches with the same carried trust and cap, the two-slope form leaves the claims.
+
+### H5 — real relational data
+
+- **Claim.** On real databases, where nothing guarantees that the data come from the model class,
+  the learned theory predicts held-out attribute values no worse than flat models.
+- **Primary test.** Held-out log-loss per attribute value, A0 minus `ONE`, per database (five
+  folds, all attributes), on the databases that enter by the rule of §2.3: UW-CSE, Mutagenesis,
+  Hepatitis and Financial if their licences allow.
+- **Supported if** on at least three quarters of them (three of four) the interval lies below
+  +0.01 nats and on none wholly above it. **Refuted if** on half of them or more it lies wholly
+  above +0.01.
+- **Secondary.** Against `FLAT`, with one prediction per entity made by averaging over its joined
+  rows (the comparison the earlier note asked for); the second preprocessing rule set; the share
+  of learned parents that use a to-many slot; a list of the learned fragments for a reader.
+- **Pilot.** None. No real database has been loaded.
+- **If refuted.** The learner is restricted to schemas whose attributes are discrete by nature,
+  and continuous local distributions move up in the roadmap.
+
+### H6 — domain size
+
+- **Claims.** (A) Inside the model class, a theory trained at one fan-in keeps its lead over the
+  flat baseline at any other. (B) More related instances than in training cost nothing; fewer
+  cost more, and the cost is carried by thinly supported table rows. (C) Outside the class, a
+  count-sensitive mechanism is handled only when a parametric combination rule is a candidate.
+- **Primary tests.** On G-shift at 200 root entities, families with a to-many parent: (A) excess
+  log-loss of `ONE` minus that of A0 at fan-in 1, 6 and 12; (B) excess log-loss of A0 at 6 and at
+  12 minus its excess at 3. On G-out, noisy-or: (C) excess log-loss at fan-in 12 of A0 with a
+  noisy-or candidate, minus that of A0 without it. The noisy-or replaces the best table of a
+  family only if its BIC score (the log-likelihood minus half the number of parameters times the
+  log of the number of groundings) exceeds the table's by at least 5 nats: a Bayes factor of about
+  150, "very strong" evidence on the scale of Kass and Raftery (1995). The table is the default
+  because it is what the engine runs, and it stays right when the mechanism does not depend on the
+  count.
+- **Supported if** (A) each interval lies above 0; (B) each lies below +0.01 nats; (C) the
+  interval lies below −0.10 nats and, on G-shift, the noisy-or candidate is chosen for at most 5%
+  of families whose planted mechanism is a table. **Refuted if** any of these fails.
+- **Secondary.** The share of the excess at fan-in 1 that falls on rows fitted on fewer than 20
+  training groundings; the three checks of Experiment 6 on the training data; part (C) with a
+  margin of 0, 2 and 10 nats.
+- **Pilot (Experiment 6).** (A) +0.109, +0.064, +0.072. (B) 0.009 and 0.010 against 0.013; at
+  fan-in 1, 0.075. (C) the table loses 0.308 at fan-in 12, the fitted noisy-or 0.004; BIC chooses
+  the noisy-or in 95% of count-sensitive runs; its false selection rate was not measured. A
+  development run of the package (30 theories, seeds from 8200000, PR #1732, as reported by the
+  implementer; not a confirmation): with no margin the noisy-or was chosen for 13.8% of table
+  families (34 of 247), above the 5% bar, and the gain was −0.248 nats [−0.304, −0.191], chosen
+  in 28 of 30 count-sensitive theories; with a margin of 5 nats, 2.0% and −0.244, chosen in 25
+  of 30; with 10 nats, 0% and 18 of 30. The margin of 5 was set after this run, on development
+  seeds, before any confirmation seed existed.
+- **If refuted.** (A) or (B): learned theories are stated to hold for the neighbourhood sizes
+  seen in training only, and the tool refuses or warns outside that range. (C): count-sensitive
+  domains are out of scope until the engine has a combination rule the learner can score.
+
+### H7 — against relational deep learning (second study)
+
+- **Claims.** (a) On predicting a column with all other columns observed, the best neural
+  baseline is at least as good as the learned theory. *We expect to lose or tie.* (b) On
+  questions the predictors were not trained for, at small training sizes, the theory is better.
+- **Questions.** Q1, prediction with full evidence. Q2, prediction with half of the other values
+  hidden at test time. Q3, diagnostic: an attribute of an entity from the attributes of the
+  entities that depend on it, everything else hidden. Q4, aggregate: the share of a group of
+  entities with a hidden attribute in a given state. Truth comes from the hidden values. On
+  G-main and G-out there is a fifth, Q5: the exact posterior of the planted theory.
+- **Data.** The databases of H5 at 2%, 10% and 100% of the root entities; G-main and G-out at
+  20, 100 and 500 root entities.
+- **Primary test, (b).** Macro-average over databases and tasks at the two smaller training
+  sizes: log-loss on Q3, absolute error on Q4, theory minus the best neural baseline. Each neural
+  baseline is also trained with random masking, so that it is not punished for a setup it was
+  never given.
+- **Supported if** both intervals lie below 0. **Refuted if** either includes 0 or lies above
+  it. For (a), the result is reported whatever it is.
+- **Inference.** Exact where the hidden values do not interact; otherwise Gibbs sampling in the
+  ground network, checked against enumeration on small cases.
+- **If refuted.** The claim of `value-proposition.md`, §3.1, shrinks to "when a readable model is
+  required" (its §8).
+
+### H8 — a kept model against a model per question (second study)
+
+- **Claim.** Given the same text and the same language model, translating the text once into a
+  theory and querying an engine gives answers that are (a) at least as accurate as drafting a
+  program per question and (b) more coherent across a set of related questions.
+- **Primary tests.** On the question sets of §2.5 with 10 and 30 entities: (a) share of answers
+  within 0.05 of the exact value, kept minus per-question; (b) mean violation of the four
+  identities by the per-question system.
+- **Supported if** (a) the interval lies above −0.02 and (b) the violation is at least 0.02 with
+  an interval above 0. **Refuted if** (a) lies wholly below −0.02, or (b) the per-question
+  answers violate the identities by less than 0.02: then coherence is not a selling point.
+- **Model tier.** The three arms run with one model of each tier of §3.3, and (a) and (b) are
+  tested per tier. Expected, not registered as a claim: the kept model helps a small model most,
+  because the arithmetic leaves the model; a frontier model may already be coherent.
+- **Secondary.** A fourth arm where the text is incomplete or has wrong numbers and a database
+  sampled from the true theory is given: the kept theory is corrected by A once, the per-question
+  system may read the data each time. Cost per question after the first; variance over three
+  repetitions; the language model alone.
+- **If refuted.** `value-proposition.md`, §8: drop coherence, keep review and reuse.
+
+### H9 — the learned theory runs in UnBBayes
+
+- **Claim.** A theory learned by A0 exports to an MTheory that UnBBayes loads, and the posterior
+  of its situation-specific network equals the reference computed in Python.
+- **Test.** 20 learned theories from G-main, restricted to `VALUE` and `ANY`; for each, 10 cases
+  with at most 8 related instances per entity and 5 queries with evidence. The engine is driven
+  headless through `TextModeRunner`; the reference is exact enumeration or variable elimination
+  on the ground network.
+- **Supported if** every posterior agrees within 1e-6, the tolerance of the MEBN golden tests.
+  **Refuted if** any differs by more and the cause is not a documented limit of the engine.
+- **Secondary.** The largest fan-in at which a query still compiles, with and without the
+  engine's chain option for Boolean nodes; `MODE` written with `CARDINALITY`; time and memory.
+- **What is known already (source read on 2026-12-13, commit 62e2a3909, nothing run).** The
+  script compiler fills the table of a ground node cell by cell over every combination of parent
+  instance states (`Compiler.getCPT`), so a node with n two-state parent instances has 2^n
+  columns. A chain option for Boolean nodes exists and is set from code
+  (`ResidentNode.setToLimitQuantityOfParentsInstances`); it covers an `any` rule and not a count.
+  This is risk R3 of `roadmap.md`.
+- **If refuted.** Exported theories are limited to what the engine computes exactly, the limit is
+  shown to the user, and the missing piece is written up as an engine proposal.
+
+### H10 — model tier: the trust follows quality, and the safeguards hold for small models
+
+Added on 13 December 2026 after Rommel's remark that small local models and frontier models
+should give quite different results. In symbols: an elicitor $e$ has an oracle slope
+$\lambda^{*}_{e}$ (from its statements and the truth) and a learned slope $\hat\lambda_{e}$
+(from its statements and data, no truth). The claims are about $\hat\lambda_{e}$ as a measure
+of the model, and about what stops a weak model from doing harm.
+
+- **Claims.** (a) *Trust follows quality.* Across elicitors of all tiers, $\hat\lambda_{e}$
+  rises with $\lambda^{*}_{e}$. (b) *A model with nothing to say is ignored.* An elicitor whose
+  statements are at chance gets trust near 0 and changes nothing. (c) *The cap protects the small
+  tier.* In tier S the recommended arm is not worse than the same arm without the cap, and is
+  better than statements at a fixed weight. (d) *Tiers differ.* The gain at small sizes is larger
+  in tier F than in tier S.
+- **Primary tests.** (a) Spearman rank correlation, over all elicitors (at least seven), between
+  the assertion trust learned at 200 root entities (median over the C-indep domains its maker did
+  not write) and the oracle
+  assertion slope. (b) For a planted elicitor at chance (the statements of one tier S model
+  permuted among the candidates of each family) and for any real model whose statements rank the
+  true slots no better than 0.55 (AUROC) on C-indep: the assertion trust learned at 200 root
+  entities, and slot F1 of A minus A0 pooled over the five sizes. (c) In tier S on C-indep,
+  pooled over the five sizes: slot F1 of A minus the same arm without the cap; and of A minus
+  `FACE`. (d) Gain of A over A0 at the two smallest sizes, tier F minus tier S, on cross-maker
+  cells only.
+- **Supported if** (a) the correlation is at least 0.8; (b) the trust is at most 0.5 and the
+  interval of the difference lies above −0.01; (c) the interval of A minus the uncapped arm lies
+  above −0.005 and the interval of A minus `FACE` lies above 0; (d) the interval lies above 0.
+  **Refuted if** (a) the correlation is below 0.5; (b) the trust exceeds 1, or the interval lies
+  wholly below −0.01; (c) the interval of A minus the uncapped arm lies wholly below −0.005;
+  (d) the interval includes 0 or lies below it. Each part is reported on its own.
+- **Secondary.** The same correlation with the number of parameters; tier M against tier S; median
+  trust per tier; the largest loss on C-twin per tier; **the size of the same-family effect** (the
+  gain in the same-maker cells of C-indep minus the gain of the same elicitor on its other
+  domains; for the same model on both sides and for two models of one maker apart); thinking on
+  against thinking off, and one model at two quantisations; a prompt adapted to small models; the
+  drop from original to paraphrased names per tier (§2.4); time and cost per tier (§8); the share
+  of a hosted model's statements that changed between the run and the report.
+- **Pilot (design domains, `pilot/exp3b_model_tiers/`, 13 December 2026).** (a) 1.00 over seven
+  models; 0.31 between trust and number of parameters over the six open-weight models. (b) A 3B
+  model whose statements were at chance (AUROC 0.48): trust 0, difference −0.001. (c) Tier S,
+  four models: +0.009 [+0.007, +0.010] against the uncapped arm, which loses 0.009 at the largest
+  size; +0.043 [+0.036, +0.050] against `FACE`. (d) +0.140 [+0.121, +0.160], with the one tier F
+  model of the author's family: **not a pilot value of this test**. Tier M minus tier S: −0.004
+  [−0.012, +0.003]. Other observations: on twins the learned trust, not the cap, did the
+  protecting (loss 0.003 to 0.009 with or without the cap, against 0.05 to 0.08 for `FACE`); the
+  largest loss on twins was in tier F (−0.034 at the smallest size), which carries the most
+  trust; `FACE` lost 0.034 and 0.023 in tiers S and M on plausible worlds and gained 0.028 in
+  tier F.
+- **If refuted.** (a) The trust is a tuning number and is not shown to the user as a measure of
+  their model; defaults per tier replace it. (b) or (c) Statements from local models become
+  proposals only. (d) The paper says that a local model was as good a source as a frontier one
+  on domains neither had read, and that the pilot's difference between tiers was agreement of a
+  family with itself. That result is as useful to a user as its opposite.
+
+---
+
+## 6. Threats to validity
+
+| # | threat | what we do | what remains |
+|---|---|---|---|
+| **T1** | the generator produces data from the class the learner searches | G-out; real databases (H5, H7) | real data have no ground-truth structure |
+| **T2** | **memorised benchmarks**: a language model recites a public network or schema, or has read a structure that was learned from the test data | generated structures; twins; the renamed, paraphrased and corrupted arms; C-indep and a database of post-cut-off notices; CTU results reported apart (§2.4) | a model trained later may have read anything public; the arms are re-run for each new model |
+| **T3** | the author of the structures and the elicitor are the same model family. In the pilot this holds for the one frontier model, whose +0.21 is therefore inflated by an unknown amount | no elicitor is scored on a domain that a model of its maker wrote; no Claude model writes a domain, so the pilot's frontier model is cross-maker on every confirmation domain; the same-maker cells of C-indep measure the effect (H10, secondary); twins; the silver standard on real data | an author of any kind shares common sense with the elicitors (T14); tier F has one model unless a second is added by hand |
+| **T4** | the cap and the defaults were chosen after seeing the pilot | the freeze; confirmation on new domains and seeds (H3) | none if H3 holds; if it fails, the pilot result was overfitting and is reported as such |
+| **T5** | weak baselines: our own re-implementations, untuned | external flat learners; original systems where they run; equal tuning budget | published trust systems may not be runnable; then only their forms are compared |
+| **T6** | answers of one language model are correlated, and models change | temperature 0 where it can be set; three repetitions to measure variation (the hosted model: on 8 domains); exact model versions, settings and cached answers in the repository (§3.3, rule 3); hosted models asked again at report time and the share of changed statements reported | hosted models are withdrawn; cached answers keep the result reproducible, not the elicitation. The hosted model runs through a subscription client, where temperature cannot be set. Open-weight models with a recorded digest can be re-run |
+| **T7** | groundings of one database are not independent, so naive intervals are too narrow | the cluster is the theory, domain or database, never the row | few real databases: intervals over four databases are wide |
+| **T8** | many comparisons | one primary test per hypothesis part; Holm's correction | secondary results are not corrected and are labelled |
+| **T9** | discretisation and other preprocessing decide the result on real data | rules fixed in §2.3; a second rule set as a sensitivity check | information lost by binning counts against us in H7 and is reported |
+| **T10** | the template order is given, which hides the hardest part of structure learning | an ablation without the order (§7); orders elicited from the language model, with their errors counted; on real data one fixed order for every system, with the reverse order and 20 random orders as secondary (§2.3) | the first study claims results for a given order only; on real data the fixed order rules out aggregates of referencing rows as parents |
+| **T11** | slot F1 of the single best structure hides uncertainty | log-loss of inclusion probabilities; held-out log-loss | — |
+| **T12** | evaluation at the training fan-in hides extrapolation errors | H6 | one kind of shift |
+| **T13** | **a tier is not a quality.** Between tiers, size, maker, training date, quantisation, thinking mode and fit of the prompt change together, and one to four models stand for a tier | tiers fixed by size and hosting before the runs; three makers in tier S, three in M; every model reported beside its tier; quality measured and used as the explanatory variable (H10 a); thinking, quantisation and prompt as secondary arms | a claim about a tier holds for the models run, on the date run; tier F is one model of one lab unless a second is added by hand; the report says so in every table |
+| **T14** | **author and elicitor are both language models.** By Rommel's decision no person writes a confirmation domain, he included: whoever knows the hypotheses is not blind. Models of different makers have read much of the same text, so an elicitor can agree with an author of another maker more than with the world, and the two can share habits of form | authors of five makers crossed with the elicitors; no elicitor scored on its maker's domains; candidates in random order and the renamed arm for habits of form; the silver standard on real data is the check against the world, and the unqualified benefit claim needs it (H3); C-pub is the one person-written truth | no domain is written by a person blind to the study; agreement across makers cannot be told from true plausibility without real data, so a gain on C-indep can overstate the gain on real domains and carries that label; C-pub is small and may have been read |
+| **T15** | **the isolation of the domain steward is a rule, not a technical wall:** agent sessions on one machine can read any file | the authors are model calls that receive the brief only, which is a wall; the method is frozen before the first domain exists; every raw answer is hashed when written; the seal is merged before any learner runs | a breach of the rule would show in the steward's transcript; it would not be prevented |
+
+---
+
+## 7. Ablations and sensitivity (exploratory, listed in advance)
+
+- **Parameter prior.** BDeu with equivalent sample size 0.1, 1 and 10; BDs. The thresholds of
+  Proposition 2 move by a factor of about 2,000 between 0.1 and 10 (Experiment 2), so structure
+  results at one value do not carry over.
+- **Without the template order.** Greedy search over template graphs and order sampling with the
+  same family scores; orders proposed by the language model, counting the true parents that a
+  wrong order removes. `approach.md`, §6: if a proposed order removes more true parents than the
+  prior adds, the default becomes sampled orders.
+- **Trust.** Statements centred within a family, or an intercept learned beside the slopes;
+  trust per entity type; trust per number of candidates; a saturating link.
+- **Cap.** 0.25, 0.5, 0.75, none. 0.5 is primary.
+- **Clipping of stated probabilities** at 0.02, 0.1 and 0.2.
+- **Inclusion probabilities** at trust 0, learned trust and trust 1, as a display for the user.
+- **Trust at its bound** as a warning: how often it fires, and what the F1 is when it does.
+- **Number of statements.** One answer per candidate against three answers and their mean.
+- **Model settings, per tier.** Thinking on against off for local models that can reason; one
+  local model at its default quantisation and at a higher precision; a prompt with one candidate
+  per question for tier S; the default temperature of each model against temperature 0.
+- **Larger searches.** G-large.
+
+---
+
+## 8. Compute and cost
+
+| part | runs | cost |
+|---|---|---|
+| H1, H2 on G-main | 6 sizes × 200 theories, about 14 families each | minutes on a laptop (the pilot: 6 × 60 theories in about 2 minutes on 18 cores) |
+| H6 | 2 sizes × 200 theories × 4 fan-ins | under a minute (the pilot: 10 seconds) |
+| H3, H4, H10 elicitation | 40 domains (twins reuse the statements) × about 10 attributes × 8 elicitors run by script. Seven local models: three repetitions and the renamed arm on every domain, about 11,000 prompts of 1 to 2 thousand tokens, and about 500 more for the thinking-on setting on 8 domains. The hosted model: one pass on every domain (about 400 prompts), two more repetitions and the renamed arm on 8 domains (about 240) | per tier, below |
+| H3, H4, H10 learning | 40 domains × 2 worlds × 5 sizes × 20 datasets × 8 elicitors × about 12 arms | three to four hours (scaled from the pilot: 4 domains, 12 datasets and 7 elicitors in about 10 minutes for all arms, on a machine that other work was loading) |
+| H5 and the real-data part of H3 | 4 to 6 databases × 5 folds × 5 fractions | the largest database has a million rows; counts are sparse matrix products; under an hour expected, not measured |
+| H9 | 20 theories × 10 cases × 5 queries through the Java engine | minutes; needs a built UnBBayes, run outside the shared Maven repository |
+| H7 | neural baselines on 4 small databases and generated data; released weights only | a laptop with MPS for the graph network; the foundation models are stated to run locally and were not tried |
+| H8 | 20 theories × 3 case sizes × 12 questions × 3 arms × 3 repetitions: about 6,500 model calls | hours of a hosted model; ProbLog and the engine run locally |
+
+Nothing in the first study needs a GPU or a cluster, and nothing is paid per token: the hosted
+model runs through the subscription. People's time is the scarce resource: Rommel's review, and
+about 16 pastes for the block of C-indep that ChatGPT writes (§2.2). The other blocks are
+written by local models and cost nothing.
+
+**Cost and time per tier.** They are results of the study, because they decide what a user can
+run.
+
+| tier | where it runs | pilot, 13 December 2026 | to record in the confirmation |
+|---|---|---|---|
+| **S** small local | the user's laptop; files of 2 to 8 GB | 37 prompts per model in under about 75 seconds on an Apple M5 Max with thinking off (read from file times, not a benchmark); no money; nothing leaves the machine | seconds per attribute on the M5 Max and on a 16 GB laptop; with thinking on |
+| **M** mid-size open weights | a workstation; files of 13 to 19 GB in the pilot | as tier S, under about 75 seconds per model | the same; memory needed |
+| **F** frontier lab models | the lab's service | not recorded in the pilot | tokens in and out, seconds per attribute, the list price per domain on the date of the run (the run itself goes through a subscription and pays nothing per token), and the statement that the schema and descriptions were sent to the provider |
+
+A domain of 11 attributes costs 11 prompts. Elicitation is done once per schema, not per
+dataset, so its cost does not grow with the data.
+
+---
+
+## 9. Order of work and stopping rules
+
+1. Plan freeze (done: version 1.0). Run freeze for the generated-data part: the package with
+   the generator settings of §2.1 and the noisy-or rule of H6.
+2. H9 on five hand-checked theories first: a week. If the export does not work, the engine
+   limit is known before anything is promised.
+3. H1, H2, H6 on generated data. **Stop** if H1 is refuted.
+4. Run freeze for the named domains: the elicitation prompt, the models, and the brief,
+   validator and runner of the domain protocol. Then the rehearsal, the authoring and the seal
+   (§2.2).
+5. H3, H4 and H10 on C-indep and twins, by tier; C-pub; then H5 and the real-data part of H3.
+6. Report of the first study, with every primary result.
+7. Second study: H7, then H8.
+
+The go and no-go bars of `roadmap.md` are the "supported" conditions of H1, H2, H3 and H9.
+
+---
+
+## 10. What the report will contain whatever the outcome
+
+- the freeze hash, the seeds, the prompts, the cached answers of every language model with its
+  version, and one command per table;
+- every primary test with its interval, and the corrected verdict;
+- the worth of the prior in entities, per elicitor;
+- every language-model result per model and per tier, with the model's version, settings and
+  date; no figure pooled across tiers; time and cost per tier;
+- the measured size of the same-family effect (the same-maker cells of C-indep), and every
+  C-indep gain with names beside the gain with opaque names;
+- the seal record of the confirmation domains with its time, the audit log, and the sealed
+  folder whole: the brief, every raw answer, the domains and the twins;
+- the learned fragments on the real databases, readable, for a domain reader;
+- the list of deviations.
+
+---
+
+## 11. Changes to this file
+
+| date | change | reason |
+|---|---|---|
+| 2026-12-13 | first draft | — |
+| 2026-12-13 | H6 rewritten in three parts after Experiment 6; a noisy-or candidate scored by BIC added to the plan for G-out | the pilot showed that the loss inside the class comes with fewer related instances, and that tables cannot detect a count-sensitive mechanism |
+| 2026-12-13 | pointer added: the ontology hypotheses HO1 to HO7 are in `pr-owl-extension.md`, §8, as exploratory work; they are not part of the registered set H1 to H9 | Rommel's question on PR-OWL; Experiment 7 |
+| 2026-12-13 | **model tier made a factor of the design:** rule 9 (§1); tiers S, M and F and what is recorded per model (§3.3); the benefit test of H3 and part (b) of H4 are now one test per tier and no longer pooled over elicitors; new hypothesis H10; threat T13; T3 and T6 extended; C-model replaced by C-cross, written by frontier models of two labs, to measure the same-family effect; leakage by tier (§2.4); cost and time per tier (§8); elicitors raised from 5 to 8 | Rommel's remark that small local models and frontier models give quite different results; Experiment 3b (`pilot/exp3b_model_tiers/`), which added two small models and reported the pilot by tier |
+| 2026-12-13 | pointer added in §2.3 to benchmarks B2 and B3 of `use-cases-and-benchmarks.md`; the licence note for GLEIF corrected to "terms to be read"; the project's own memorisation result (#1318) cited in §2.4 | Rommel's request on use cases and benchmarks; the two lookups differ on GLEIF's licence |
+| 2026-12-13 | **C-people renamed C-indep:** the confirmation domains are written by an agent session isolated from the research, of another model family than the elicitors scored on them; isolation rules in §2.2; new threat T14 (author and elicitor are both language models); the unqualified benefit claim of H3 now also needs the real-data test | Rommel's decision of 13 December, as recorded in the project's notes. The rules of §2.2, T14 and the change to H3 are the research lead's proposal and wait for his approval |
+| 2026-12-13 | §2.1: the generator settings that were unstated are now written (table rows, parent counts, relations and fan-in, subclasses, the five G-out mechanisms); the discretised Gaussian is given a controlled effect size; two secondary sensitivity settings and one secondary breakdown of H1 added | the implementer of #1716 asked what to use; a registered generator needs its settings written |
+| 2026-12-13 | **C-indep redesigned: no person and no Claude model writes a domain.** 40 domains by language models of five makers, in two calls from one brief, crossed with the elicitors (§2.2); C-cross becomes the same-maker cells of C-indep; new secondary set C-pub of published person-written models; candidates in random order (§3.3, rule 7); the renamed arm also measures habits of form; carried trust defined for the confirmation (§3.1); tier F is Claude, cross-maker on every domain, and a second lab is added only by hand (§3.3); the paraphrased arm no longer needs a person (§2.4); T3, T6, T13 and T14 rewritten, T15 added; costs redone (§8) | Rommel's answers of 13 December: no person as author, he included, since he knows the hypotheses too; and little money beyond the subscription. The working protocol is the research lead's `domain-isolation.md` |
+| 2026-12-13 | §2.3: the loader's choices are registered (few-valued numbers are categorical; a link table stays an entity type with two relations, which corrects the draft; references that are empty in some rows or made of several columns are not used; identifiers are declared per database; one fixed order on real data). Which databases enter is decided by a licence rule, and the counts of H5 follow it | the implementer of #1715 listed what the draft left open; the licences of the four classic databases were not found stated |
+| 2026-12-13 | H6, part (C): the noisy-or replaces a table only with a BIC margin of 5 nats | a development run of the package (PR #1732) chose the noisy-or for 13.8% of table families with no margin, above the 5% bar. Five nats is the conventional threshold for very strong evidence; it was set on development seeds, before any confirmation seed existed |
+| 2026-12-13 | §1: the plan freeze and the run freeze are told apart; confirmation seeds are derived from this file's hash; the sealed domains are named by hash in the run freeze and published with the report; the pilot folder (`poc` in the research notes) is called `pilot/` here, as in the repository | the freeze, and the hand-over of the pilot to the repository |
+| 2026-12-13 | **version 1.0, frozen** | approved by Rommel ("approve"), as relayed by the Chief of Staff |

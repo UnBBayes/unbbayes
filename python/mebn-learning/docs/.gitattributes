@@ -1,0 +1,4 @@
+# The frozen evaluation plan is identified by its SHA-256 (evaluation-plan.sha256), so git must hand
+# out the same bytes on every system: no end-of-line conversion for the two files.
+evaluation-plan.md -text
+evaluation-plan.sha256 -text

@@ -1,0 +1,1106 @@
+{
+ "fleet": {
+  "Workload": {
+   "pi": [
+    0.1
+   ],
+   "answered": 1,
+   "n": 1,
+   "slots": [
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the same Depot"
+   ]
+  },
+  "AgeBand": {
+   "pi": [
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 4,
+   "n": 4,
+   "slots": [
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of this Vehicle",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of this Vehicle",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "UsageIntensity": {
+   "pi": [
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 6,
+   "n": 6,
+   "slots": [
+    "`AgeBand` (the age of the vehicle) of the same Vehicle",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of this Vehicle",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of this Vehicle",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "BreakdownProne": {
+   "pi": [
+    0.8,
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 8,
+   "n": 8,
+   "slots": [
+    "`AgeBand` (the age of the vehicle) of the same Vehicle",
+    "`UsageIntensity` (how hard the vehicle is driven) of the same Vehicle",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of this Vehicle",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of this Vehicle",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Severity": {
+   "pi": [
+    0.1,
+    0.8,
+    0.7,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 10,
+   "n": 10,
+   "slots": [
+    "`AgeBand` (the age of the vehicle) of the vehicle repaired in this Repair",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicle repaired in this Repair",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicle repaired in this Repair",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where this Repair was performed",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where this Repair was performed",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of the vehicle repaired in this Repair",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of the vehicle repaired in this Repair",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "PartsDelayed": {
+   "pi": [
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 13,
+   "n": 13,
+   "slots": [
+    "`Severity` (how serious the fault repaired was) of the same Repair",
+    "`AgeBand` (the age of the vehicle) of the vehicle repaired in this Repair",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicle repaired in this Repair",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicle repaired in this Repair",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where this Repair was performed",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where this Repair was performed",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of the vehicle repaired in this Repair",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of the vehicle repaired in this Repair",
+    "`Severity` (how serious the fault repaired was) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Duration": {
+   "pi": [
+    0.95,
+    0.8,
+    0.05,
+    0.05,
+    0.02,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 16,
+   "n": 16,
+   "slots": [
+    "`Severity` (how serious the fault repaired was) of the same Repair",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the same Repair",
+    "`AgeBand` (the age of the vehicle) of the vehicle repaired in this Repair",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicle repaired in this Repair",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicle repaired in this Repair",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where this Repair was performed",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where this Repair was performed",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of the vehicle repaired in this Repair",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of the vehicle repaired in this Repair",
+    "`Severity` (how serious the fault repaired was) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "ReworkNeeded": {
+   "pi": [
+    0.8,
+    0.1,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.4,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 19,
+   "n": 19,
+   "slots": [
+    "`Severity` (how serious the fault repaired was) of the same Repair",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the same Repair",
+    "`Duration` (how long the repair job took) of the same Repair",
+    "`AgeBand` (the age of the vehicle) of the vehicle repaired in this Repair",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicle repaired in this Repair",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicle repaired in this Repair",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where this Repair was performed",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where this Repair was performed",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of the vehicle repaired in this Repair",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of the vehicle repaired in this Repair",
+    "`Severity` (how serious the fault repaired was) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs on the vehicle repaired in this Repair (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at the depot where this Repair was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs performed at the depot where this Repair was performed (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Retired": {
+   "pi": [
+    0.6,
+    0.4,
+    0.8,
+    0.02,
+    0.02,
+    0.3,
+    0.02,
+    0.02,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 18,
+   "n": 18,
+   "slots": [
+    "`AgeBand` (the age of the vehicle) of the same Vehicle",
+    "`UsageIntensity` (how hard the vehicle is driven) of the same Vehicle",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the same Vehicle",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the home depot of this Vehicle",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the home depot of this Vehicle",
+    "`Severity` (how serious the fault repaired was) of the repair jobs on this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs on this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs on this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReworkNeeded` (whether the job had to be redone) of the repair jobs on this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at the home depot of this Vehicle (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs performed at the home depot of this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs performed at the home depot of this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs performed at the home depot of this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReworkNeeded` (whether the job had to be redone) of the repair jobs performed at the home depot of this Vehicle [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the depot where the repair jobs on this Vehicle was performed [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Backlog": {
+   "pi": [
+    0.1,
+    0.9,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 18,
+   "n": 18,
+   "slots": [
+    "`ToolingLevel` (how well equipped the depot's workshop is) of the same Depot",
+    "`Workload` (how heavily the depot's vehicles are scheduled) of the same Depot",
+    "`AgeBand` (the age of the vehicle) of the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Retired` (whether the vehicle was taken out of service) of the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReworkNeeded` (whether the job had to be redone) of the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Severity` (how serious the fault repaired was) of the repair jobs on the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PartsDelayed` (whether spare parts arrived late for the job) of the repair jobs on the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Duration` (how long the repair job took) of the repair jobs on the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReworkNeeded` (whether the job had to be redone) of the repair jobs on the vehicles based at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vehicle) of the vehicle repaired in the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`UsageIntensity` (how hard the vehicle is driven) of the vehicle repaired in the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BreakdownProne` (whether the vehicle tends to break down) of the vehicle repaired in the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Retired` (whether the vehicle was taken out of service) of the vehicle repaired in the repair jobs performed at this Depot [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  }
+ },
+ "procurement": {
+  "BudgetPressure": {
+   "pi": [
+    0.1
+   ],
+   "answered": 1,
+   "n": 1,
+   "slots": [
+    "`OversightStrength` (how strong the agency's internal controls are) of the same Agency"
+   ]
+  },
+  "MarketShare": {
+   "pi": [
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 4,
+   "n": 4,
+   "slots": [
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where this Supplier is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where this Supplier is registered as a vendor",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "PoliticallyConnected": {
+   "pi": [
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 6,
+   "n": 6,
+   "slots": [
+    "`MarketShare` (the supplier's share of its market) of the same Supplier",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where this Supplier is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where this Supplier is registered as a vendor",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency where this Supplier is registered as a vendor (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "ShortDeadline": {
+   "pi": [
+    0.05,
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 8,
+   "n": 8,
+   "slots": [
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded this Contract",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded this Contract",
+    "`MarketShare` (the supplier's share of its market) of the supplier that won this Contract",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the supplier that won this Contract",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where the supplier that won this Contract is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where the supplier that won this Contract is registered as a vendor"
+   ]
+  },
+  "SingleBidder": {
+   "pi": [
+    0.9,
+    0.05,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 11,
+   "n": 11,
+   "slots": [
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the same Contract",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded this Contract",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded this Contract",
+    "`MarketShare` (the supplier's share of its market) of the supplier that won this Contract",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the supplier that won this Contract",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where the supplier that won this Contract is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where the supplier that won this Contract is registered as a vendor"
+   ]
+  },
+  "PriceOverrun": {
+   "pi": [
+    0.8,
+    0.7,
+    0.1,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 14,
+   "n": 14,
+   "slots": [
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the same Contract",
+    "`SingleBidder` (whether only one bid was received) of the same Contract",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded this Contract",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded this Contract",
+    "`MarketShare` (the supplier's share of its market) of the supplier that won this Contract",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the supplier that won this Contract",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where the supplier that won this Contract is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where the supplier that won this Contract is registered as a vendor"
+   ]
+  },
+  "Amended": {
+   "pi": [
+    0.8,
+    0.7,
+    0.4,
+    0.1,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 17,
+   "n": 17,
+   "slots": [
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the same Contract",
+    "`SingleBidder` (whether only one bid was received) of the same Contract",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the same Contract",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded this Contract",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded this Contract",
+    "`MarketShare` (the supplier's share of its market) of the supplier that won this Contract",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the supplier that won this Contract",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts awarded by the agency that awarded this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with the agency that awarded this Contract [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts won by the supplier that won this Contract (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where the supplier that won this Contract is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where the supplier that won this Contract is registered as a vendor"
+   ]
+  },
+  "PastSanction": {
+   "pi": [
+    0.02,
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 16,
+   "n": 16,
+   "slots": [
+    "`MarketShare` (the supplier's share of its market) of the same Supplier",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the same Supplier",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Amended` (whether the contract was amended after award) of the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency where this Supplier is registered as a vendor",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency where this Supplier is registered as a vendor",
+    "`OversightStrength` (how strong the agency's internal controls are) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the agency that awarded the contracts won by this Supplier [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts awarded by the agency where this Supplier is registered as a vendor [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts awarded by the agency where this Supplier is registered as a vendor [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts awarded by the agency where this Supplier is registered as a vendor [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Amended` (whether the contract was amended after award) of the contracts awarded by the agency where this Supplier is registered as a vendor [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with the agency where this Supplier is registered as a vendor (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with the agency where this Supplier is registered as a vendor (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "AuditFinding": {
+   "pi": [
+    0.9,
+    0.4,
+    0.1,
+    0.1,
+    0.05,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 16,
+   "n": 16,
+   "slots": [
+    "`OversightStrength` (how strong the agency's internal controls are) of the same Agency",
+    "`BudgetPressure` (whether the agency must spend its budget quickly) of the same Agency",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Amended` (whether the contract was amended after award) of the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PastSanction` (whether the supplier was later sanctioned) of the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`MarketShare` (the supplier's share of its market) of the supplier that won the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PoliticallyConnected` (whether the supplier has political ties) of the supplier that won the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PastSanction` (whether the supplier was later sanctioned) of the supplier that won the contracts awarded by this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ShortDeadline` (whether the time to submit bids was unusually short) of the contracts won by the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`SingleBidder` (whether only one bid was received) of the contracts won by the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`PriceOverrun` (whether the final price exceeded the estimate) of the contracts won by the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Amended` (whether the contract was amended after award) of the contracts won by the suppliers registered with this Agency [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  }
+ },
+ "opensource": {
+  "ReviewPolicy": {
+   "pi": [
+    0.9
+   ],
+   "answered": 1,
+   "n": 1,
+   "slots": [
+    "`Funding` (whether the organisation has paid maintainers) of the same Org"
+   ]
+  },
+  "Popularity": {
+   "pi": [
+    0.8,
+    0.1,
+    0.02,
+    0.02
+   ],
+   "answered": 4,
+   "n": 4,
+   "slots": [
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains this Repo",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains this Repo",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "TestCoverage": {
+   "pi": [
+    0.8,
+    0.1,
+    0.05,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 6,
+   "n": 6,
+   "slots": [
+    "`Popularity` (how widely the repository is used) of the same Repo",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains this Repo",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains this Repo",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that maintains this Repo (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "ChangeSize": {
+   "pi": [
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.02,
+    0.02
+   ],
+   "answered": 8,
+   "n": 8,
+   "slots": [
+    "`Popularity` (how widely the repository is used) of the repository this PullRequest was sent to",
+    "`TestCoverage` (how much of the code is covered by tests) of the repository this PullRequest was sent to",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of this PullRequest",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of this PullRequest",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains the repository this PullRequest was sent to",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "FromNewcomer": {
+   "pi": [
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 11,
+   "n": 11,
+   "slots": [
+    "`ChangeSize` (how many lines the pull request changes) of the same PullRequest",
+    "`Popularity` (how widely the repository is used) of the repository this PullRequest was sent to",
+    "`TestCoverage` (how much of the code is covered by tests) of the repository this PullRequest was sent to",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of this PullRequest",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of this PullRequest",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "CIFailed": {
+   "pi": [
+    0.8,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 14,
+   "n": 14,
+   "slots": [
+    "`ChangeSize` (how many lines the pull request changes) of the same PullRequest",
+    "`FromNewcomer` (whether the author had never contributed before) of the same PullRequest",
+    "`Popularity` (how widely the repository is used) of the repository this PullRequest was sent to",
+    "`TestCoverage` (how much of the code is covered by tests) of the repository this PullRequest was sent to",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of this PullRequest",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of this PullRequest",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "ReviewRounds": {
+   "pi": [
+    0.9,
+    0.1,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 17,
+   "n": 17,
+   "slots": [
+    "`ChangeSize` (how many lines the pull request changes) of the same PullRequest",
+    "`FromNewcomer` (whether the author had never contributed before) of the same PullRequest",
+    "`CIFailed` (whether the automated checks failed on first run) of the same PullRequest",
+    "`Popularity` (how widely the repository is used) of the repository this PullRequest was sent to",
+    "`TestCoverage` (how much of the code is covered by tests) of the repository this PullRequest was sent to",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of this PullRequest",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of this PullRequest",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Merged": {
+   "pi": [
+    0.05,
+    0.05,
+    0.9,
+    0.1,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 20,
+   "n": 20,
+   "slots": [
+    "`ChangeSize` (how many lines the pull request changes) of the same PullRequest",
+    "`FromNewcomer` (whether the author had never contributed before) of the same PullRequest",
+    "`CIFailed` (whether the automated checks failed on first run) of the same PullRequest",
+    "`ReviewRounds` (how many rounds of review it took) of the same PullRequest",
+    "`Popularity` (how widely the repository is used) of the repository this PullRequest was sent to",
+    "`TestCoverage` (how much of the code is covered by tests) of the repository this PullRequest was sent to",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of this PullRequest",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of this PullRequest",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains the repository this PullRequest was sent to",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewRounds` (how many rounds of review it took) of the pull requests sent to the repository this PullRequest was sent to (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that employs the author of this PullRequest [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewRounds` (how many rounds of review it took) of the pull requests written by employees of the organisation that employs the author of this PullRequest (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "ReleaseCadence": {
+   "pi": [
+    0.8,
+    0.1,
+    0.4,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 18,
+   "n": 18,
+   "slots": [
+    "`Popularity` (how widely the repository is used) of the same Repo",
+    "`TestCoverage` (how much of the code is covered by tests) of the same Repo",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that maintains this Repo",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that maintains this Repo",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewRounds` (how many rounds of review it took) of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Merged` (whether the pull request was accepted) of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Popularity` (how widely the repository is used) of the repositories maintained by the organisation that maintains this Repo (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`TestCoverage` (how much of the code is covered by tests) of the repositories maintained by the organisation that maintains this Repo (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ChangeSize` (how many lines the pull request changes) of the pull requests written by employees of the organisation that maintains this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FromNewcomer` (whether the author had never contributed before) of the pull requests written by employees of the organisation that maintains this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`CIFailed` (whether the automated checks failed on first run) of the pull requests written by employees of the organisation that maintains this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewRounds` (how many rounds of review it took) of the pull requests written by employees of the organisation that maintains this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Merged` (whether the pull request was accepted) of the pull requests written by employees of the organisation that maintains this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Funding` (whether the organisation has paid maintainers) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`ReviewPolicy` (how demanding the organisation's code review rules are) of the organisation that employs the author of the pull requests sent to this Repo [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  }
+ },
+ "portcalls": {
+  "Congestion": {
+   "pi": [
+    0.02
+   ],
+   "answered": 1,
+   "n": 1,
+   "slots": [
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the same Port"
+   ]
+  },
+  "FlagRisk": {
+   "pi": [
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 4,
+   "n": 4,
+   "slots": [
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of this Vessel",
+    "`Congestion` (how busy the port is) of the home port of this Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Congestion` (how busy the port is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "AgeBand": {
+   "pi": [
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 6,
+   "n": 6,
+   "slots": [
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the same Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of this Vessel",
+    "`Congestion` (how busy the port is) of the home port of this Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Congestion` (how busy the port is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "OwnershipOpaque": {
+   "pi": [
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 8,
+   "n": 8,
+   "slots": [
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the same Vessel",
+    "`AgeBand` (the age of the vessel) of the same Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of this Vessel",
+    "`Congestion` (how busy the port is) of the home port of this Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Congestion` (how busy the port is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "DocsIncomplete": {
+   "pi": [
+    0.8,
+    0.1,
+    0.4,
+    0.7,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 10,
+   "n": 10,
+   "slots": [
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessel that made this PortCall",
+    "`AgeBand` (the age of the vessel) of the vessel that made this PortCall",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessel that made this PortCall",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where this PortCall took place",
+    "`Congestion` (how busy the port is) of the port where this PortCall took place",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of the vessel that made this PortCall",
+    "`Congestion` (how busy the port is) of the home port of the vessel that made this PortCall",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Inspected": {
+   "pi": [
+    0.9,
+    0.3,
+    0.02,
+    0.02,
+    0.8,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 13,
+   "n": 13,
+   "slots": [
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the same PortCall",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessel that made this PortCall",
+    "`AgeBand` (the age of the vessel) of the vessel that made this PortCall",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessel that made this PortCall",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where this PortCall took place",
+    "`Congestion` (how busy the port is) of the port where this PortCall took place",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of the vessel that made this PortCall",
+    "`Congestion` (how busy the port is) of the home port of the vessel that made this PortCall",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "DeficiencyFound": {
+   "pi": [
+    0.9,
+    0.8,
+    0.3,
+    0.1,
+    0.1,
+    0.4,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 16,
+   "n": 16,
+   "slots": [
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the same PortCall",
+    "`Inspected` (whether the vessel was inspected during this call) of the same PortCall",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessel that made this PortCall",
+    "`AgeBand` (the age of the vessel) of the vessel that made this PortCall",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessel that made this PortCall",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where this PortCall took place",
+    "`Congestion` (how busy the port is) of the port where this PortCall took place",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of the vessel that made this PortCall",
+    "`Congestion` (how busy the port is) of the home port of the vessel that made this PortCall",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "StayExtended": {
+   "pi": [
+    0.8,
+    0.1,
+    0.1,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.9,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 19,
+   "n": 19,
+   "slots": [
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the same PortCall",
+    "`Inspected` (whether the vessel was inspected during this call) of the same PortCall",
+    "`DeficiencyFound` (whether a safety deficiency was recorded at this call) of the same PortCall",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessel that made this PortCall",
+    "`AgeBand` (the age of the vessel) of the vessel that made this PortCall",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessel that made this PortCall",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where this PortCall took place",
+    "`Congestion` (how busy the port is) of the port where this PortCall took place",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`DeficiencyFound` (whether a safety deficiency was recorded at this call) of the port calls made by the vessel that made this PortCall (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of the vessel that made this PortCall",
+    "`Congestion` (how busy the port is) of the home port of the vessel that made this PortCall",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`DeficiencyFound` (whether a safety deficiency was recorded at this call) of the port calls at the port where this PortCall took place (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessels whose home port is the port where this PortCall took place [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  },
+  "Detained": {
+   "pi": [
+    0.1,
+    0.05,
+    0.1,
+    0.02,
+    0.02,
+    0.9,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "answered": 18,
+   "n": 18,
+   "slots": [
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the same Vessel",
+    "`AgeBand` (the age of the vessel) of the same Vessel",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the same Vessel",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls made by this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls made by this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`DeficiencyFound` (whether a safety deficiency was recorded at this call) of the port calls made by this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`StayExtended` (whether the vessel stayed longer than planned) of the port calls made by this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the home port of this Vessel",
+    "`Congestion` (how busy the port is) of the home port of this Vessel",
+    "`InspectionRegime` (how rigorous the port's inspection authority is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Congestion` (how busy the port is) of the port where the port calls made by this Vessel took place [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`DocsIncomplete` (whether the vessel's papers were incomplete at this call) of the port calls at the home port of this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`Inspected` (whether the vessel was inspected during this call) of the port calls at the home port of this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`DeficiencyFound` (whether a safety deficiency was recorded at this call) of the port calls at the home port of this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`StayExtended` (whether the vessel stayed longer than planned) of the port calls at the home port of this Vessel [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`FlagRisk` (whether the vessel's flag state is on a risk list) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`AgeBand` (the age of the vessel) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']",
+    "`OwnershipOpaque` (whether the vessel's real owner is hard to identify) of the vessels whose home port is the home port of this Vessel (other than this one) [several entities: think of a summary such as 'any of them' or 'most of them']"
+   ]
+  }
+ }
+}
