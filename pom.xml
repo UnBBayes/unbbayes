@@ -717,16 +717,18 @@
 		    <artifactId>log4j-1.2-api</artifactId>
 		    <version>${log4j2.version}</version>
 		</dependency>
-		<!-- The one backend, for the desktop's zip and for the tests: Log4j 2 behind SLF4J. Optional, so they are not
-		     passed on to a project that depends on the core (it chooses its own backend); the zip assembly still takes
-		     them (runtime scope). -->
+		<!-- log4j-core is NOT optional: the log4j-1.2-api bridge above needs it at run time (its Logger and Category call
+		     org.apache.logging.log4j.core.LogEvent), so a project that depends on the core and runs without it fails
+		     with NoClassDefFoundError (MCP server, plug-in modules: found by CI on the first push of #1735). -->
 		<dependency>
 		    <groupId>org.apache.logging.log4j</groupId>
 		    <artifactId>log4j-core</artifactId>
 		    <version>${log4j2.version}</version>
 		    <scope>runtime</scope>
-		    <optional>true</optional>
 		</dependency>
+		<!-- The SLF4J binding for the desktop's zip and the tests: Log4j 2 behind SLF4J. Optional, so it is not passed on to a
+		     project that depends on the core (SLF4J's own choice of provider stays theirs); the zip assembly still takes it
+		     (runtime scope). -->
 		<dependency>
 		    <groupId>org.apache.logging.log4j</groupId>
 		    <artifactId>log4j-slf4j2-impl</artifactId>
