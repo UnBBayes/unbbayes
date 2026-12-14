@@ -65,7 +65,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
 | `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
-| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows only example copies nobody edited (#1332, from Web 1.0.0-rc3) |
+| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |

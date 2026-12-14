@@ -8,7 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-Nothing yet.
+- The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser (#1882).
 
 ## 1.0.0-rc4 (unreleased until it is published)
 
