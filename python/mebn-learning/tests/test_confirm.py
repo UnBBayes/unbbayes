@@ -692,3 +692,23 @@ def test_experiment_6_checks_are_recorded():
     if rec is not None:  # a development seed may not take the mechanism
         assert np.isfinite(rec["checks"]["cnt4_minus_a0"]) and rec["bic_gain_slots"] is not None
         assert "world_stats" not in rec
+
+
+def test_check_one_worked_value():
+    """Experiment 6, check (1) on eight groundings by hand: count table minus A0's table (here A0 has no parent).
+
+    y = 0 0 0 1 0 1 1 1, count of the planted parent = 0 0 1 1 2 2 5 5, binned 0 0 1 1 2 2 3 3. BDeu with equivalent sample
+    size 1: the count table has log marginal likelihood -7.5885, the table with no parent -6.8419, so check (1) is -0.7466
+    (the count table is worse: eight cases do not pay for four rows).
+    """
+    from types import SimpleNamespace
+
+    from mebn_learning.core import log_ml
+
+    y = np.array([0, 0, 0, 1, 0, 1, 1, 1])
+    count = np.array([0, 0, 1, 1, 2, 2, 5, 5])
+    m = {"fs": SimpleNamespace(logml=np.array([log_ml(y, 2, [], [])])), "best": 0, "feats": [], "values": {}}
+    out = h6c_dev.training_checks(None, SimpleNamespace(r=2, etype="T"), y, m, count, [])
+    assert out["cnt4_minus_a0"] == pytest.approx(-7.5885 - (-6.8419), abs=1e-3)
+    assert out["cnt4_minus_a0"] == pytest.approx(-0.7466, abs=1e-3)
+    assert out["degree_bf"] is None  # no slot given: nothing to add

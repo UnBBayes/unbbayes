@@ -92,3 +92,10 @@ With `--out DIR` a run writes, beside `report.md`:
 
 With `--freeze` the run is the registered one: `--theories` and `--resamples` are refused (an error naming the option) unless they
 equal 200 and 10,000, and nothing is generated before the refusal. Both stay free with `--dev-seed0`.
+
+## Experiment 6's checks, one worked value
+
+Check (1), `cnt4_minus_a0`, on eight groundings: child 0 0 0 1 0 1 1 1, count of the planted parent 0 0 1 1 2 2 5 5 (binned 0 0 1 1 2 2 3 3).
+With BDeu (equivalent sample size 1) the table over the binned count has log marginal likelihood -7.5885; the table with no
+parent, here A0's, has -6.8419; the check is -0.7466 (the count table is worse: eight cases do not pay for four rows). The
+test `test_check_one_worked_value` pins these numbers.
