@@ -1,3 +1,11 @@
+UNBBAYES PLUGIN - LEARNING VERSION 1.14.12
+----------------------------
+Replaces 1.14.11 and has exactly its fixes (the lists under 1.14.11 below), on core 4.49.0. The tag learning-v1.14.11
+was placed on a commit that also held Learning 1.15.0 work in progress (GES as the default learner, the new dialogs),
+so its download is not the fixes-only patch its notes describe; with it the tutorial's learned network did not open
+(#1503, #1672). 1.14.12 is built from the reviewed fixes-only commit. No other change.
+
+
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
