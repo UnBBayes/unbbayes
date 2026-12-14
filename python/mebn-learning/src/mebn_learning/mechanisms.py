@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import noisy_or
 from .configs import GeneratorConfig
 from .core import FK, Attr, Family, Grounder, Schema, Skeleton, Slot, Step, Theory, _table
 
@@ -173,12 +174,8 @@ def _sample_replaced(rng, mech, g, a: Attr, n, values, hidden, schema: Schema, s
     slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     if mech.kind == "noisy-or":
         count = g.counts(a.etype, slot, values)[:, p["on_state"]]
-        p1 = 1.0 - (1.0 - p["leak"]) * (1.0 - p["q"]) ** count
-        probs = np.empty((n, a.r))
-        probs[:, 1] = p1  # state 1 is the "on" state; the rest of the mass follows off_weights
-        others = [k for k in range(a.r) if k != 1]
-        for k, w in zip(others, p["off_weights"]):
-            probs[:, k] = (1.0 - p1) * w
+        # state 1 is the "on" state; the rest of the mass follows off_weights
+        probs = noisy_or.probabilities(count, p["leak"], p["q"], p["off_weights"], a.r, 1)
         return _sample_rows(rng, probs, a.r)
     # gaussian-bins: latent U = mean of the related states (0 when none) + noise, cut into a.r bins
     c = g.counts(a.etype, slot, values)

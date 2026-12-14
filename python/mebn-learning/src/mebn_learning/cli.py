@@ -14,6 +14,8 @@ from .datasets import describe
 from .generate import generate_to_folder
 from .importer import import_database
 from .learn import learn_theory
+from .measure import Settings, run_h6c
+from .measure import render as render_h6c
 from .relational import RULE_SETS
 from .report import render_report
 
@@ -40,6 +42,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="override any setting of docs/generator.md (VALUE is JSON, e.g. max_parents=3); repeatable",
     )
 
+    m = sub.add_parser("measure", help="measure a hypothesis on generated data (development run, not the confirmation)")
+    m.add_argument("what", choices=["h6c"], help="h6c: the noisy-or candidate (benefit and false selection)")
+    m.add_argument("--seed0", type=int, required=True, help="first seed; no default: every run names its seeds")
+    m.add_argument("--theories", type=int, default=30)
+    m.add_argument("--root-entities", type=int, default=200)
+    m.add_argument("--test-root-entities", type=int, default=150)
+    m.add_argument("--out", type=Path, help="folder for report.md and raw.json (default: print the report)")
+
     i = sub.add_parser(
         "import", help="read a relational database (CSV folder with database.json, or SQLite) into a data folder"
     )
@@ -57,6 +67,13 @@ def _build_parser() -> argparse.ArgumentParser:
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
     l.add_argument("--max-parents", type=int, default=2)
     l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
+    l.add_argument(
+        "--noisy-or-margin",
+        type=float,
+        default=0.0,
+        help="nats of BIC the noisy-or must win by to be chosen (default 0 = plain BIC; needs --noisy-or)",
+    )
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
@@ -94,6 +111,17 @@ def main(argv: list[str] | None = None) -> int:
             gs = generate_to_folder(args.folder, args.seed, cfg)
             extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
             print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
+        elif args.command == "measure":
+            res = run_h6c(Settings(args.seed0, args.theories, args.root_entities, args.test_root_entities))
+            text = render_h6c(res)
+            if args.out:
+                args.out.mkdir(parents=True, exist_ok=True)
+                (args.out / "report.md").write_text(text)
+                (args.out / "raw.json").write_text(json.dumps(res, indent=2) + "\n")
+                print(f"wrote {args.out / 'report.md'} and raw.json")
+            else:
+                print(text)
+
         elif args.command == "import":
             ld = import_database(args.source, args.out, RULE_SETS[args.rules])
             print(
@@ -104,7 +132,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(
-                schema, order, skel, values, max_parents=args.max_parents, search_gates=not args.no_gates
+                schema,
+                order,
+                skel,
+                values,
+                max_parents=args.max_parents,
+                search_gates=not args.no_gates,
+                noisy_or_candidate=args.noisy_or,
+                noisy_or_margin=args.noisy_or_margin,
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)

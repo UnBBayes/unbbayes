@@ -13,6 +13,13 @@ from mebn_learning.report import render_report
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "example"
 
 
+@pytest.fixture(scope="module")
+def example_theory():
+    """The theory learned from the bundled example, computed once for the module."""
+    schema, order, skel, values = read_dataset(EXAMPLE)
+    return learn_theory(schema, order, skel, values)
+
+
 def _planted_slots(folder):
     schema, *_ = read_dataset(folder)
     truth = read_truth(folder, schema)
@@ -23,9 +30,8 @@ def _planted_slots(folder):
     }
 
 
-def test_learn_recovers_the_planted_arcs_of_the_example():
-    schema, order, skel, values = read_dataset(EXAMPLE)
-    theory = learn_theory(schema, order, skel, values)
+def test_learn_recovers_the_planted_arcs_of_the_example(example_theory):
+    theory = example_theory
     prob = {
         (c, a["attr"], tuple((s["fk"], s["fwd"]) for s in a["path"])): a["probability"]
         for c, fam in theory["families"].items()
@@ -42,9 +48,8 @@ def test_learn_recovers_the_planted_arcs_of_the_example():
     assert len(false) <= 0.2 * len(prob)
 
 
-def test_every_arc_has_a_probability_and_a_source():
-    schema, order, skel, values = read_dataset(EXAMPLE)
-    theory = learn_theory(schema, order, skel, values)
+def test_every_arc_has_a_probability_and_a_source(example_theory):
+    theory = example_theory
     for fam in theory["families"].values():
         for a in fam["arcs"]:
             assert 0.0 <= a["probability"] <= 1.0 and a["source"] == "data"
@@ -52,15 +57,14 @@ def test_every_arc_has_a_probability_and_a_source():
         assert all(abs(sum(row) - 1) < 1e-9 for row in fam["map"]["table"])
 
 
-def test_first_template_has_no_arcs_and_a_marginal():
-    schema, order, skel, values = read_dataset(EXAMPLE)
-    fam = learn_theory(schema, order, skel, values)["families"][order[0]]
+def test_first_template_has_no_arcs_and_a_marginal(example_theory):
+    order = example_theory["schema"]["order"]
+    fam = example_theory["families"][order[0]]
     assert fam["arcs"] == [] and len(fam["map"]["table"]) == 1
 
 
-def test_report_lists_every_arc():
-    schema, order, skel, values = read_dataset(EXAMPLE)
-    theory = learn_theory(schema, order, skel, values)
+def test_report_lists_every_arc(example_theory):
+    theory = example_theory
     md = render_report(theory)
     n_arcs = sum(len(f["arcs"]) for f in theory["families"].values())
     assert md.count("| data |") == n_arcs and "| arc | probability | source |" in md
