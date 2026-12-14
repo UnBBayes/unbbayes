@@ -301,19 +301,22 @@ and R15 and R16 in
     had seen no result of the confirmatory measures.
     - Every theory of every data set runs at the plan's sizes. No theory is skipped, cut short or
       dropped for memory or time, and no size, fan-in or path length is lowered.
-    - Two ways out were offered and refused: fewer root entities in the test worlds at fan-in 6
-      and 12, and a cap on the path length for the G-shift test worlds. Both change what H6
-      measures, and the cap changes a registered setting.
+    - Three ways out were offered and refused. Fewer root entities in the test worlds at fan-in 6
+      and 12, and a cap on the path length for the G-shift test worlds: both change what H6
+      measures, and the cap changes a registered setting. One job with peaks above 20 GB: it
+      changes nothing in the measures, but it breaks the project's rule on memory.
     - The remedy is a change of the grounding code that keeps every number: the counts of a
       two-step path that goes forward and then back are computed without the matrix of pairs.
       Its conditions are a test that the new counts equal the old ones, and records that are the
       same byte for byte before and after, wherever the old code can run.
     - A command stopped for memory after the run freeze may be started again as it is, with the
-      same commit and the same seeds. Nothing of the stopped run is read. A code change is a
-      second run freeze.
+      same commit and the same seeds, and with fewer jobs if needed. Nothing of the stopped run
+      is read. A code change is a second run freeze.
     - The records do not depend on the number of jobs.
     - If a command cannot finish at the plan's sizes, the run stops. The remedy is then an
       amendment, never a quiet change.
+    - Paths of three steps, which the G-large set has, are not covered by this ruling. They need
+      their own look before G-large runs.
 25. **R18 (ruling): one run on one named platform is the confirmation.** Ruled on 14 December
     2026 at 07:53 UTC on issue #1719, after a test gave last-digit differences between macOS and
     Linux (https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7691537615). The research
@@ -330,8 +333,13 @@ and R15 and R16 in
     - A run on another platform is a reproduction, which the plan does not require. Every discrete
       field must be equal, and every real-valued field equal within a tolerance that
       `run-freeze.md` states before the run. The tolerance has an absolute and a relative part. It
-      may differ by kind of field, because the noisy-or is fitted by an optimiser.
+      may differ by kind of field, because the noisy-or is fitted by an optimiser. It is set from
+      development runs on the two platforms, and it stays small against the last digit the
+      report prints. The report names the other platform and gives the number of fields compared
+      and every difference.
     - A flip is a discrete field or a test decision that differs although the real-valued inputs
       agree within the tolerance. It is a reported difference, and the reference platform decides.
-      It is not a failure, and it gives no ground for another run. If it changes the outcome of a
-      registered test, the report says so wherever it states that outcome.
+      It is not a failure, and it gives no ground for another run. The report lists each flip:
+      data set, theory seed, family and field. If a flip changes the outcome of a registered
+      test, the report says so wherever it states that outcome. Nothing is changed in the code
+      after the run to make a flip go away.
