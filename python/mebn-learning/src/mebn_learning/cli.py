@@ -50,7 +50,8 @@ def _confirmatory(args: argparse.Namespace) -> int:
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "report.md").write_text(text)
-        print(f"wrote {args.out / 'report.md'}")
+        written = confirm.write_records(results, plan, args.out, " ".join(sys.argv))
+        print(f"wrote {args.out / 'report.md'} and {', '.join(p.name for p in written)}")
     else:
         print(text)
     return 0

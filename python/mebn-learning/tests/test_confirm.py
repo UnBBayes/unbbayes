@@ -352,3 +352,57 @@ def test_six_gmain_sizes_and_rows_without_a_test():
     h = confirm.h2(DEV, theories=2, sizes=(10, 20, 50), resamples=100, recovery_size=50, gain_sizes=(50,))
     assert all("10 root" not in t.name and "20 root" not in t.name for t in h.tests)
     assert "| 10 |" in "\n".join(h.extras) and "| 20 |" in "\n".join(h.extras)
+
+
+def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path):
+    """W3: records.jsonl, tests.json and run.json come beside the report, and its numbers follow from the records."""
+    import json
+    import re
+
+    res = confirm.h1(DEV, theories=3, sizes=(20,), resamples=300, test_sizes=(20,))
+    paths = confirm.write_records([res], DEV, tmp_path, "measure h1 --dev-seed0 8400000")
+    assert {p.name for p in paths} == {"records.jsonl", "tests.json", "run.json"}
+    run = json.loads((tmp_path / "run.json").read_text())
+    assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
+    assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
+    lines = [json.loads(x) for x in (tmp_path / "records.jsonl").read_text().splitlines()]
+    assert lines and all(r["dataset"] == "G-main/20" for r in lines)
+    for r in lines:  # what W5 needs, for every family
+        assert {
+            "a0",
+            "a0_nogate",
+            "one",
+            "flat",
+            "recovered_aggs",
+            "planted_to_many",
+            "planted_share_outside_mode",
+        } <= set(r)
+        assert len(r["a0_nogate"]) == 3
+        assert all(v is None or 0.0 <= v <= 1.0 for v in r["planted_share_outside_mode"].values())
+        for ra in r["recovered_aggs"]:
+            assert ra["agg"][0] in ("VALUE", "ANY", "MODE")
+    # recompute the test's estimate from the records alone
+    by = {}
+    for r in lines:
+        by.setdefault(r["seed"], []).append(r)
+    arr = np.array(
+        [[x for k in ("a0", "one") for x in np.sum([r[k] for r in rs], axis=0)] for rs in by.values()], float
+    )
+    est = bs.f1_difference_stat(arr[None])[0]
+    tests = json.loads((tmp_path / "tests.json").read_text())
+    assert tests[0]["point"] == pytest.approx(est)
+    t = res.tests[0]
+    assert tests[0]["k"] == t.k and tests[0]["resamples"] == 300 == t.resamples
+    assert t.k / t.resamples == pytest.approx(t.wrong_side)
+    row = confirm.render(res, DEV).splitlines()
+    shown = next(x for x in row if x.startswith("| H1: slot F1"))
+    assert f"{t.point:+.4f}" in shown and re.search(rf"\| {t.wrong_side:.4f} \|", shown)
+
+
+def test_cli_dev_run_writes_the_records(tmp_path):
+    from mebn_learning import cli
+
+    code = cli.main(
+        ["measure", "h1", "--dev-seed0", "8400000", "--theories", "2", "--resamples", "100", "--out", str(tmp_path)]
+    )
+    assert code == 0 and (tmp_path / "records.jsonl").exists() and (tmp_path / "run.json").exists()

@@ -26,6 +26,14 @@ class Interval:
     hi: float
     draws: np.ndarray
 
+    def wrong_count(self, threshold: float, claim: str) -> int:
+        """Number k of resamples that are not on the claimed side of ``threshold`` (the exact count for Holm)."""
+        if claim == "above":
+            return int((self.draws <= threshold).sum())
+        if claim == "below":
+            return int((self.draws >= threshold).sum())
+        raise ValueError(claim)
+
     def wrong_side(self, threshold: float, claim: str) -> float:
         """Share of resamples that are not on the claimed side of ``threshold`` (``claim`` is "above" or "below")."""
         if claim == "above":

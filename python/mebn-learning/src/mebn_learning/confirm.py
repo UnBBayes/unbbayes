@@ -22,10 +22,15 @@ of resamples on the wrong side of each threshold is printed for Holm's correctio
 
 from __future__ import annotations
 
+import datetime
 import itertools
+import json
 import math
+import platform
+import sys
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.special import gammaln
@@ -153,6 +158,31 @@ def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_s
     return float(np.log(table[cfg, test.values[child]]).mean())
 
 
+def _slot_key(slot: Slot) -> str:
+    """A stable text for a slot: ``fk>`` forwards, ``<fk`` backwards, then ``.attr``."""
+    return "".join((f"{st.fk}>" if st.fwd else f"<{st.fk}") for st in slot.path) + "." + slot.attr
+
+
+def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict:
+    """What the records carry for W5: the aggregator of each recovered planted slot, whether a planted parent is to-many,
+    and for each planted parent the share of groundings outside its most frequent value."""
+    planted = {f.slot: f for f in fam.features}
+    recovered = [
+        {"slot": _slot_key(f.slot), "agg": list(f.agg), "planted_agg": list(planted[f.slot].agg)}
+        for f in learned_feats
+        if f.slot in planted
+    ]
+    outside = {}
+    for slot in planted:
+        c = gr.counts(etype, slot, values).sum(axis=0)
+        outside[_slot_key(slot)] = float(1.0 - c.max() / c.sum()) if c.sum() > 0 else None
+    return {
+        "recovered_aggs": recovered,
+        "planted_to_many": bool(any(not st.fwd for f in fam.features for st in f.slot.path)),
+        "planted_share_outside_mode": outside,
+    }
+
+
 def _gate_key(gate: Gate | None):
     return None if gate is None else [gate.sub, bool(gate.positive)]
 
@@ -197,6 +227,10 @@ def gmain_theory(args) -> list[dict]:
             "gate_pred": _gate_key(m["gate"]),
             "a0": [len(pred & true_slots), len(pred - true_slots), len(true_slots - pred)],
         }
+        nog = map_family(train.schema, gr, train.values, child, cand, 2, False)  # A0 without gate search, every family
+        pred_nog = {f.slot for f in nog["feats"]}
+        rec["a0_nogate"] = [len(pred_nog & true_slots), len(pred_nog - true_slots), len(true_slots - pred_nog)]
+        rec.update(_planted_facts(fam, m["feats"], gr, a.etype, train.values))
         if "h1" in flags:
             y = train.values[child]
             base = math.log(1.0 / len(cand))
@@ -207,7 +241,6 @@ def gmain_theory(args) -> list[dict]:
             rec["flat"] = [len(flat & true_slots), len(flat - true_slots), len(true_slots - flat)]
         if "h2" in flags and fam.gate is not None:
             subs = train.schema.subs.get(a.etype, [])
-            nog = map_family(train.schema, gr, train.values, child, cand, 2, False)  # A0 without gate search
             rec["ll_gate"] = _heldout(train, test, child, m["feats"], m["gate"])
             rec["ll_nogate"] = _heldout(train, test, child, nog["feats"], None)
             rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs)
@@ -263,7 +296,7 @@ def _dropped(seed: int, size: int, reason: str) -> dict:
     return {"seed": seed, "size": size, "dropped": reason}
 
 
-def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict) -> list[dict]:
+def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict, records: dict) -> list[dict]:
     """Run ``fn`` over the argument tuples (in processes when ``jobs`` > 1); concatenate the records.
 
     Theories that gave no records are not hidden: ``drops[name]`` collects (seed, reason) for the report.
@@ -275,7 +308,8 @@ def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict) -> list[dict]:
             out = list(ex.map(fn, jobs_args, chunksize=2))
     rows = [r for part in out for r in part]
     drops[name] = [(r["seed"], r["dropped"]) for r in rows if "dropped" in r]
-    return [r for r in rows if "dropped" not in r]
+    records[name] = [r for r in rows if "dropped" not in r]
+    return records[name]
 
 
 # ----------------------------------------------------------------------------------------------
@@ -332,6 +366,8 @@ class Test:
     wrong_side: float
     n_clusters: int
     note: str = ""
+    k: int = 0  # resamples not on the claimed side (ruling R10); with ``resamples`` it gives wrong_side exactly
+    resamples: int = 0
 
 
 def _per_theory(rows: list[dict], value) -> tuple[list[int], np.ndarray]:
@@ -360,6 +396,8 @@ def _test(name, iv: bs.Interval, claim, threshold, supported, refuted, n, note="
         iv.wrong_side(threshold, claim),
         n,
         note,
+        iv.wrong_count(threshold, claim),
+        len(iv.draws),
     )
 
 
@@ -385,6 +423,7 @@ class Result:
     theories: int
     resamples: int
     drops: dict | None = None  # data set -> [(seed, reason)] of theories that gave no records
+    records: dict | None = None  # data set -> the family records every test was computed from
 
 
 def h1(
@@ -397,12 +436,13 @@ def h1(
 ) -> Result:
     """H1: slot F1 of A0 minus ONE at each size (primary); FLAT as a secondary."""
     tests, extra, rows_only, streams, drops = [], [], [], ["bootstrap/H1"], {}
+    records: dict = {}
     boot = plan.base("bootstrap/H1")
     for si, size in enumerate(sizes):
         name = f"G-main/{size}"
         streams.append(name)
         base = plan.base(name)
-        rows = _run(gmain_theory, [(base + i, size, {"h1"}) for i in range(theories)], jobs, name, drops)
+        rows = _run(gmain_theory, [(base + i, size, {"h1"}) for i in range(theories)], jobs, name, drops, records)
         _, arr = _per_theory_counts(rows, ("a0", "one", "flat"))
         for tag, cols in (("ONE", [0, 1, 2, 3, 4, 5]), ("FLAT", [0, 1, 2, 6, 7, 8])):
             iv = bs.cluster_bootstrap(arr[:, cols], bs.f1_difference_stat, boot + si, resamples)
@@ -436,7 +476,9 @@ def h1(
         "|---|---|---|---|---|---|",
         *extra,
     ]
-    return Result("H1", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops)
+    return Result(
+        "H1", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops, records
+    )
 
 
 def _per_theory_counts(rows: list[dict], keys: tuple[str, ...]) -> tuple[list[int], np.ndarray]:
@@ -461,13 +503,14 @@ def h2(
 ) -> Result:
     """H2: gate recovery, false gates, and the held-out gain of gate search over no context and over the context as a parent."""
     tests, streams, drops = [], ["bootstrap/H2"], {}
+    records: dict = {}
     boot = plan.base("bootstrap/H2")
     recs: dict[int, list[dict]] = {}
     for size in sizes:
         streams.append(f"G-main/{size}")
         base = plan.base(f"G-main/{size}")
         recs[size] = _run(
-            gmain_theory, [(base + i, size, {"h2"}) for i in range(theories)], jobs, f"G-main/{size}", drops
+            gmain_theory, [(base + i, size, {"h2"}) for i in range(theories)], jobs, f"G-main/{size}", drops, records
         )
     extras = [
         "## Gate recovery and false gates",
@@ -529,7 +572,9 @@ def h2(
             )
         )  # fmt: skip
     # plan section 5, H2: "refuted if any of the four fails": a test that is not supported is refuted
-    return Result("H2", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops)
+    return Result(
+        "H2", tests, extras, bs.combine([t.verdict for t in tests]), streams, theories, resamples, drops, records
+    )
 
 
 def _is_gated(r: dict) -> bool:
@@ -577,7 +622,8 @@ def h6(
     base = plan.base(name)
     boot = plan.base("bootstrap/H6")
     drops: dict = {}
-    rows = _run(gshift_theory, [(base + i, size) for i in range(theories)], jobs, name, drops)
+    records: dict = {}
+    rows = _run(gshift_theory, [(base + i, size) for i in range(theories)], jobs, name, drops, records)
     streams = ["bootstrap/H6", name]
     a_tests, b_tests = [], []
     for k in (1, 6, 12):
@@ -617,8 +663,28 @@ def h6(
         one = np.mean([r["ex_one"][str(k)] for r in rows]) if rows else float("nan")
         extras.append(f"| {k} | {a0:.4f} | {one:.4f} |")
     return (
-        Result("H6 A", a_tests, extras, bs.combine([t.verdict for t in a_tests]), streams, theories, resamples, drops),
-        Result("H6 B", b_tests, extras, bs.combine([t.verdict for t in b_tests]), streams, theories, resamples, drops),
+        Result(
+            "H6 A",
+            a_tests,
+            extras,
+            bs.combine([t.verdict for t in a_tests]),
+            streams,
+            theories,
+            resamples,
+            drops,
+            records,
+        ),
+        Result(
+            "H6 B",
+            b_tests,
+            extras,
+            bs.combine([t.verdict for t in b_tests]),
+            streams,
+            theories,
+            resamples,
+            drops,
+            records,
+        ),
     )
 
 
@@ -665,3 +731,57 @@ def render(res: Result, plan: SeedPlan) -> str:
         out.append("")
     out += res.extras
     return "\n".join(out) + "\n"
+
+
+def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
+    """Write the records beside ``report.md`` (W3): the run record, the tests with their counts and every family record.
+
+    * ``records.jsonl``: one line per family, with its data set (``dataset``); the exact input of every test.
+    * ``tests.json``: per test the estimate, the interval, ``k`` (resamples not on the claimed side, ruling R10) and
+      the number of resamples, so that the report's share on the wrong side is ``k / resamples``.
+    * ``run.json``: the versions of Python, numpy and scipy, the machine, the time, the commit or development seed,
+      the number of theories and resamples, and the theories dropped.
+    """
+    import scipy
+
+    out.mkdir(parents=True, exist_ok=True)
+    records: dict = {}
+    for res in results:
+        for name, rows in (res.records or {}).items():
+            records.setdefault(name, rows)
+    rec_path = out / "records.jsonl"
+    with rec_path.open("w") as f:
+        for name, rows in records.items():
+            for r in rows:
+                f.write(json.dumps({"dataset": name, **r}, sort_keys=True) + "\n")
+    tests_path = out / "tests.json"
+    tests_path.write_text(
+        json.dumps(
+            [{"part": res.name, **asdict(t), "verdict_of_part": res.verdict} for res in results for t in res.tests],
+            indent=2,
+        )
+        + "\n"
+    )
+    run_path = out / "run.json"
+    run_path.write_text(
+        json.dumps(
+            {
+                "command": command,
+                "commit": plan.commit,
+                "dev_seed0": plan.dev_seed0,
+                "python": sys.version.split()[0],
+                "numpy": np.__version__,
+                "scipy": scipy.__version__,
+                "machine": f"{platform.system()} {platform.release()} {platform.machine()}",
+                "node": platform.node(),
+                "time": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+                "theories": results[0].theories if results else None,
+                "resamples": results[0].resamples if results else None,
+                "streams": results[0].streams if results else [],
+                "dropped": {n: [list(x) for x in v] for n, v in ((results[0].drops or {}) if results else {}).items()},
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    return [rec_path, tests_path, run_path]
