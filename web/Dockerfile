@@ -57,3 +57,5 @@ ENV SERVER_ADDRESS=0.0.0.0
 ENV UNBBAYES_WEB_ALLOW_REMOTE=true
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/opt/unbbayes/unbbayes-web.jar"]
+
+RUN false  # #1733 demo: the image build must fail
