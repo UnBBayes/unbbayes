@@ -24,7 +24,7 @@ from .seeds import SeedPlan, checked_out_commit
 
 
 def _confirmatory(args: argparse.Namespace) -> int:
-    """Run h1, h2, h6a or h6b: seeds from the checked-out commit (clean tree) or, for a development run, a number."""
+    """Run h1, h2, h6a, h6b or h6c-confirm: seeds from the checked-out commit (clean tree) or, for a development run, a number."""
     if args.dev_seed0 is not None:
         plan = SeedPlan(dev_seed0=args.dev_seed0)
     else:
@@ -54,6 +54,8 @@ def _confirmatory(args: argparse.Namespace) -> int:
         results = [confirm.h1(plan, **kw)]
     elif args.what == "h2":
         results = [confirm.h2(plan, **kw)]
+    elif args.what == "h6c-confirm":
+        results = [confirm.h6c(plan, **kw)]
     else:
         a, b = confirm.h6(plan, **kw)
         results = [a if args.what == "h6a" else b]
@@ -96,8 +98,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     m.add_argument(
         "what",
-        choices=["h1", "h2", "h6a", "h6b", "h6c"],
-        help="h1, h2, h6a, h6b: the confirmatory measures (seeds from the checked-out commit, clean tree required); "
+        choices=["h1", "h2", "h6a", "h6b", "h6c", "h6c-confirm"],
+        help="h1, h2, h6a, h6b, h6c-confirm: the confirmatory measures (seeds from the checked-out commit, clean tree required); "
         "h6c: the noisy-or candidate, a development run",
     )
     m.add_argument("--seed0", type=int, help="h6c only: first seed; no default: every run names its seeds")
@@ -181,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             gs = generate_to_folder(args.folder, args.seed, cfg)
             extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
             print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
-        elif args.command == "measure" and args.what != "h6c":
+        elif args.command == "measure" and args.what != "h6c":  # h6c alone is the development run
             return _confirmatory(args)
         elif args.command == "measure":
             if args.seed0 is None:
