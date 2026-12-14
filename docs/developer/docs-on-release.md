@@ -1,14 +1,14 @@
 # When the docs go live
 
 The docs site (unbbayes.org/unbbayes/) is published **only when a release is published** (#1487; Rommel,
-2026-12-12: "Docs only on release"). **Publishing a release now also publishes the docs.**
+2026-12-12: "Docs only on release"). **Publishing a core release or a docs release publishes the docs; no other release does.**
 
 | Event | Builds and checks | Deploys |
 |---|---|---|
 | Pull request, push to `main` | yes (strict build, release-page check) | no |
 | Weekly run | yes, plus external links | no |
-| A GitHub release of any other component is published (core `v*`, `web-v*`, `mcp-v*`, …, pre-releases included) | yes, from the release's tag | **yes, from that tag** |
-| A release of a module that a Core release carries (`learning-v*`, `plugins-v*`, `assistant-v*`; #1506, decision 8) | yes | no: its docs go live with the next Core release |
+| A **core** release (`v*`, pre-releases included) | yes, from the release's tag | **yes, from that tag**, but only if no `docs-v*` tag of its version or a newer one exists (#1859) |
+| A release of any other component (`web-v*`, `mcp-v*`, `python-v*`, …) or of a module that a Core release carries (`learning-v*`, `plugins-v*`, `assistant-v*`; #1506, decision 8) | yes, from the release's tag | no: a release cut from an older commit must not roll the site back (#1859) |
 | A **docs release** (`docs-v<core version>`, published with `--latest=false`, #1032) | yes, from its tag, after a check that the commit is on `main` or a `release/*` branch | **yes**, from that tag |
 | Manual run of the **Docs** workflow with `tag` set | yes, from that tag | **yes**, if the tag has a published release |
 | Manual run without `tag` | yes, plus external links | no |
@@ -17,13 +17,15 @@ What this means in practice:
 
 - **Merge docs with the code, as before** ([Contributing to the docs](../project/contributing-docs.md)). A merged page
   stays off the live site until the next release of any component is published.
-- **The live site is the docs at the tag published last.** If the MCP server is released before the core,
-  the core's merged but unreleased pages go live with it. Mark pages for work that is not released yet
-  ("Coming in the next release"), or keep them on a branch.
-- **A release cut from an older release branch publishes that branch's docs**, which can be older than
-  `main`. After such a release, redeploy the newest release tag: **Actions → Docs → Run workflow**, with `tag`
-  set to it.
-- **Roll back** the same way: run the workflow with an earlier release tag.
+- **The live site is the docs of the last docs release or core release.** The MCP server's or the web editor's
+  release no longer touches it (#1859): their pages go live with the next core or docs release. Mark pages for work that
+  is not released yet ("Coming in the next release"), or keep them on a branch.
+- **Docs go live through `docs-v*` only, in practice.** A core release's tree predates its own pages when the core is cut in
+  three steps (versioning §8), so publish the docs release right after it. Once `docs-v<version>` exists, a later publication of
+  that core tag, or of an older core tag, no longer deploys: the Docs run for it builds and checks, and its "Decide whether this
+  run deploys" step says why.
+- **A manual run is the way back.** To redeploy an older tag, or to put the site back after a bad deploy: **Actions → Docs →
+  Run workflow**, with `tag` set to a published release's tag. A manual run with a tag always deploys it.
 
 ## A docs release (when a core release's tag predates its pages)
 
@@ -48,5 +50,6 @@ GitHub Pages deploys through the `github-pages` environment. Its deployment rule
 `main`: Settings → Environments → github-pages → Deployment branches and tags → add a tag rule (`*`, or
 `v*`, `web-v*`, `mcp-v*`). Without it the deploy job is rejected.
 
-The rule lives in `.github/workflows/docs.yml`, and `tools/mkdocs/test_docs_workflow.py` fails if a later edit
-lets a push to `main` deploy again.
+The rule lives in `.github/workflows/docs.yml`; which releases deploy is decided by `tools/mkdocs/docs_deploy.py`.
+`tools/mkdocs/test_docs_workflow.py` fails if a later edit lets a push to `main` deploy again, and
+`tools/mkdocs/test_docs_deploy.py` pins which release tags deploy (#1859).
