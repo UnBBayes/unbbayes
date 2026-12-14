@@ -117,9 +117,36 @@ PY
   # deploy passes through install (into the throwaway repository): incrementalLearning then finds Learning
   mvn -B -f "$pom" -P release -DskipTests -DskipUpload=true deploy
   check_bundle "$pom" "$artifact" "$version"
+  built_version=$version
 }
 
 # 3. and 4. Learning first: incrementalLearning depends on it.
 dry_run_module "$learning" unbbayes.learning
+# incrementalLearning depends on Learning. Between releases that dependency is Learning's SNAPSHOT (main
+# after a release bump, #1631), which the release check rightly refuses; the release commit points it at
+# the released Learning, so the dry run points it at the Learning version it just built and installed in
+# the throwaway repository (the POM is put back at the end).
+learning_dependency=$(python3 - "$incremental" <<'PY'
+import re, sys
+s = open(sys.argv[1], 'rb').read().decode('utf-8')
+m = re.search(r'<artifactId>unbbayes\.learning</artifactId>\s*<version>([^<]*)</version>', s)
+print(m.group(1) if m else '')
+PY
+)
+test -n "$learning_dependency" || { echo "::error::$incremental has no versioned unbbayes.learning dependency"; exit 1; }
+case "$learning_dependency" in
+  *-SNAPSHOT)
+    python3 - "$incremental" "$built_version" <<'PY'
+import re, sys, pathlib
+p = pathlib.Path(sys.argv[1])
+s = p.read_bytes().decode('utf-8')
+s, n = re.subn(r'(<artifactId>unbbayes\.learning</artifactId>\s*<version>)[^<]*(</version>)',
+               lambda m: m.group(1) + sys.argv[2] + m.group(2), s, count=1)
+assert n == 1, 'no unbbayes.learning dependency in ' + sys.argv[1]
+p.write_bytes(s.encode('utf-8'))
+PY
+    echo "incrementalLearning's dependency on Learning $learning_dependency set to $built_version for the dry run"
+    ;;
+esac
 dry_run_module "$incremental" unbbayes.learning.incrementalLearning
 echo "Learning dry run complete: two bundles, nothing uploaded, nothing written outside $work"
