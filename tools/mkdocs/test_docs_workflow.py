@@ -75,7 +75,11 @@ class DocsOnReleaseTest(unittest.TestCase):
         # it comes right after the checkout, so nothing is built from an unchecked commit, and the checkout
         # has the full history for a docs release
         self.assertEqual(steps.index(guard[0]), 1)
-        self.assertIn("docs-v", steps[0]["with"]["fetch-depth"])
+        depth = steps[0]["with"]["fetch-depth"]
+        self.assertIn("docs-v", depth)
+        # 0 is falsy in an expression: `x && 0 || 1` is 1 (a shallow checkout that cannot see the branches). Use strings.
+        self.assertIn("&& '0' || '1'", depth)
+        self.assertNotIn("&& 0 ||", depth)
         # no bundled-module prefix catches docs-v, so its release deploys
         self.assertFalse(any("docs-v".startswith(p) for p in BUNDLED))
 
