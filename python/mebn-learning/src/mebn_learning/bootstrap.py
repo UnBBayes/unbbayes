@@ -26,13 +26,23 @@ class Interval:
     hi: float
     draws: np.ndarray
 
-    def wrong_side(self, threshold: float, claim: str) -> float:
-        """Share of resamples that are not on the claimed side of ``threshold`` (``claim`` is "above" or "below")."""
+    def wrong_count(self, threshold: float, claim: str, inclusive: bool = False) -> int:
+        """Number k of resamples that are not on the claimed side of ``threshold`` (the exact count for Holm).
+
+        ``inclusive`` says that the rule supports the claim at the threshold itself (``lo >= t`` or ``hi <= t``), so a
+        resample landing exactly on it is on the claimed side; otherwise it counts as not (``lo > t`` or ``hi < t``).
+        """
         if claim == "above":
-            return float((self.draws <= threshold).mean())
+            return int((self.draws < threshold).sum() if inclusive else (self.draws <= threshold).sum())
         if claim == "below":
-            return float((self.draws >= threshold).mean())
+            return int((self.draws > threshold).sum() if inclusive else (self.draws >= threshold).sum())
         raise ValueError(claim)
+
+    def wrong_side(self, threshold: float, claim: str, inclusive: bool = False) -> float:
+        """Share of resamples that are not on the claimed side of ``threshold`` (``claim`` is "above" or "below")."""
+        if claim not in ("above", "below"):
+            raise ValueError(claim)
+        return self.wrong_count(threshold, claim, inclusive) / len(self.draws) if len(self.draws) else float("nan")
 
 
 def cluster_bootstrap(

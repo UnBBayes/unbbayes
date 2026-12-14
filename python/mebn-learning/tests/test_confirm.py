@@ -352,3 +352,117 @@ def test_six_gmain_sizes_and_rows_without_a_test():
     h = confirm.h2(DEV, theories=2, sizes=(10, 20, 50), resamples=100, recovery_size=50, gain_sizes=(50,))
     assert all("10 root" not in t.name and "20 root" not in t.name for t in h.tests)
     assert "| 10 |" in "\n".join(h.extras) and "| 20 |" in "\n".join(h.extras)
+
+
+def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path):
+    """W3: records.jsonl, tests.json and run.json come beside the report, and its numbers follow from the records."""
+    import json
+    import re
+
+    res = confirm.h1(DEV, theories=3, sizes=(20,), resamples=300, test_sizes=(20,))
+    paths = confirm.write_records([res], DEV, tmp_path, "measure h1 --dev-seed0 8400000")
+    assert {p.name for p in paths} == {"records.jsonl", "tests.json", "run.json"}
+    run = json.loads((tmp_path / "run.json").read_text())
+    assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
+    assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
+    lines = [json.loads(x) for x in (tmp_path / "records.jsonl").read_text().splitlines()]
+    assert lines and all(r["dataset"] == "G-main/20" for r in lines)
+    for r in lines:  # what W5 needs, for every family
+        assert {
+            "a0",
+            "a0_nogate",
+            "one",
+            "flat",
+            "recovered_aggs",
+            "planted_to_many",
+            "planted_share_outside_mode",
+        } <= set(r)
+        assert len(r["a0_nogate"]) == 3
+        assert all(v is None or 0.0 <= v <= 1.0 for v in r["planted_share_outside_mode"].values())
+        for ra in r["recovered_aggs"]:
+            assert ra["agg"][0] in ("VALUE", "ANY", "MODE")
+    # recompute the test's estimate from the records alone
+    by = {}
+    for r in lines:
+        by.setdefault(r["seed"], []).append(r)
+    arr = np.array(
+        [[x for k in ("a0", "one") for x in np.sum([r[k] for r in rs], axis=0)] for rs in by.values()], float
+    )
+    est = bs.f1_difference_stat(arr[None])[0]
+    tests = json.loads((tmp_path / "tests.json").read_text())
+    assert tests[0]["point"] == pytest.approx(est)
+    t = res.tests[0]
+    assert tests[0]["k"] == t.k and tests[0]["resamples"] == 300 == t.resamples
+    assert t.k / t.resamples == pytest.approx(t.wrong_side)
+    row = confirm.render(res, DEV).splitlines()
+    shown = next(x for x in row if x.startswith("| H1: slot F1"))
+    assert f"{t.point:+.4f}" in shown and re.search(rf"\| {t.wrong_side:.4f} \|", shown)
+
+
+def test_cli_dev_run_writes_the_records(tmp_path):
+    from mebn_learning import cli
+
+    code = cli.main(
+        ["measure", "h1", "--dev-seed0", "8400000", "--theories", "2", "--resamples", "100", "--out", str(tmp_path)]
+    )
+    assert code == 0 and (tmp_path / "records.jsonl").exists() and (tmp_path / "run.json").exists()
+
+
+def test_run_json_has_no_hostname_user_or_absolute_path(tmp_path):
+    """Records are published with the report: nothing that names the machine, the user or a folder goes into run.json."""
+    import getpass
+    import json
+    import os
+    import platform
+
+    res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100, test_sizes=(20,))
+    confirm.write_records([res], DEV, tmp_path, f"measure h1 --dev-seed0 1 --out {tmp_path}")
+    text = (tmp_path / "run.json").read_text()
+    for private in (platform.node(), getpass.getuser(), os.path.expanduser("~"), str(tmp_path)):
+        assert private not in text
+    run = json.loads(text)
+    assert "node" not in run and "<path>" in run["command"]
+    assert run["machine"].startswith(platform.system())
+
+
+def test_planted_share_outside_mode_is_of_the_aggregated_column():
+    """Plan 2.1: the share of child groundings whose aggregated column is outside its most frequent value."""
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
+
+    gs = generate_config(DEV.base("G-main/30"), preset("G-main", root_entities=30))
+    g = gs.train
+    gr = Grounder(g.schema, g.skeleton)
+    checked = 0
+    for child in g.theory.order:
+        fam = g.theory.families[child]
+        if not fam.features:
+            continue
+        facts = confirm._planted_facts(fam, [], gr, g.schema.attr(child).etype, g.values)
+        for f in fam.features:
+            col, _ = gr.column(g.schema.attr(child).etype, f, g.values)
+            expected = 1 - np.bincount(col).max() / len(col)
+            assert facts["planted_share_outside_mode"][confirm._slot_key(f.slot)] == pytest.approx(expected)
+            checked += 1
+    assert checked > 0
+
+
+def test_k_counts_ties_by_the_rule_and_the_files_are_valid_json(tmp_path):
+    import json
+
+    iv = bs.Interval(0.7, 0.7, 0.8, np.array([0.7, 0.7, 0.8, 0.6]))
+    assert iv.wrong_count(0.70, "above", inclusive=True) == 1  # recovery supports at lo >= 0.70: ties are right
+    assert iv.wrong_count(0.70, "above") == 3  # a strict rule counts them as wrong
+    iv = bs.Interval(0.05, 0.0, 0.05, np.array([0.05, 0.04, 0.06]))
+    assert iv.wrong_count(0.05, "below", inclusive=True) == 1  # false gates support at hi <= 0.05
+    assert iv.wrong_count(0.05, "below") == 2
+    assert iv.wrong_side(0.05, "below", inclusive=True) == pytest.approx(1 / 3)
+    # an empty data set gives NaN in the tests; the file holds null, not a bare NaN
+    nan = float("nan")
+    t = confirm.Test("x", nan, nan, nan, "above", 0.0, "inconclusive", nan, 0)
+    res = confirm.Result("H1", [t], [], "inconclusive", [], 0, 0, {}, {})
+    confirm.write_records([res], DEV, tmp_path)
+    assert (
+        json.loads((tmp_path / "tests.json").read_text(), parse_constant=lambda c: pytest.fail(c))[0]["point"] is None
+    )
