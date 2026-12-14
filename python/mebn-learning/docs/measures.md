@@ -68,3 +68,8 @@ With `--out DIR` a run writes, beside `report.md`:
   the report's "share on the wrong side" is `k / resamples`.
 - `run.json`: the command, the commit or development seed, the versions of Python, numpy and scipy, the machine and the time, the
   numbers of theories and resamples, and the dropped theories.
+
+## Run sizes with `--freeze`
+
+With `--freeze` the run is the registered one: `--theories` and `--resamples` are refused (an error naming the option) unless they
+equal 200 and 10,000, and nothing is generated before the refusal. Both stay free with `--dev-seed0`.

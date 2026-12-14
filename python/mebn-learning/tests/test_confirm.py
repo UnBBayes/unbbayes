@@ -112,6 +112,41 @@ def test_freeze_equal_to_head_runs_and_the_report_header_names_it(monkeypatch, t
     assert f"`{FAKE_COMMIT}`, given with `--freeze`" in "\n".join(seen["plan"].describe(["G-shift/200"]))
 
 
+def test_freeze_refuses_unregistered_theories_and_resamples_before_generating(monkeypatch, capsys):
+    """W1: on the run-freeze commit, --theories and --resamples other than 200 and 10,000 are refused, nothing generated."""
+    monkeypatch.setattr(cli, "checked_out_commit", lambda: FAKE_COMMIT)
+
+    def must_not_run(*a, **k):
+        raise AssertionError("data were generated although a run size was refused")
+
+    for name in ("h1", "h2", "h6"):
+        monkeypatch.setattr(confirm, name, must_not_run)
+    for what in ("h1", "h2", "h6a", "h6b"):
+        assert cli.main(["measure", what, "--freeze", FAKE_COMMIT, "--theories", "5"]) == 1
+        err = capsys.readouterr().err
+        assert "--theories 5" in err and "refused" in err
+        assert cli.main(["measure", what, "--freeze", FAKE_COMMIT, "--resamples", "100"]) == 1
+        err = capsys.readouterr().err
+        assert "--resamples 100" in err and "refused" in err
+
+
+def test_freeze_accepts_the_registered_values_and_dev_runs_stay_free(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "checked_out_commit", lambda: FAKE_COMMIT)
+    seen = {}
+
+    def fake_h1(plan, **kw):
+        seen.update(kw)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(confirm, "h1", fake_h1)
+    cli.main(["measure", "h1", "--freeze", FAKE_COMMIT, "--theories", "200", "--resamples", "10000"])
+    assert seen["theories"] == 200 and seen["resamples"] == 10_000
+    cli.main(["measure", "h1", "--freeze", FAKE_COMMIT])
+    assert seen["theories"] == 200 and seen["resamples"] == 10_000
+    cli.main(["measure", "h1", "--dev-seed0", "8400000", "--theories", "3", "--resamples", "50"])
+    assert seen["theories"] == 3 and seen["resamples"] == 50
+
+
 # --- bootstrap and verdicts ----------------------------------------------------------------------
 
 
