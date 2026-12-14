@@ -6,6 +6,9 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1084		Comma-separated files with a header row load in the Learning plug-in (io.CsvDataSet): the header names the variables.
 2	1308		Declared missing-value markers (such as -99 or NA) in CSV files: each marker is read as a missing value, and the reader reports how many each column has.
+3	1083		The learning dialog's default learner is GES with BIC, the best single learner on the benchmark; running K2 without a chosen variable order shows a warning that offers the recommended learner.
+4	492		The learning windows are in English and Portuguese, owned by the UnBBayes window and centred on it.
+5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and is removed in 2.0.0.
 
 BUG LIST
 Number	Request ID	Summary
