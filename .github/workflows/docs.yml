@@ -124,8 +124,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.DEPLOY_TAG != '' && format('refs/tags/{0}', env.DEPLOY_TAG) || '' }}
-          # A docs release needs the branches too, to check where its commit is (next step).
-          fetch-depth: ${{ startsWith(env.DEPLOY_TAG, 'docs-v') && 0 || 1 }}
+          # A docs release needs the branches too, to check where its commit is (next step). Strings: 0 is falsy in an expression, so `x && 0 || 1` is 1.
+          fetch-depth: ${{ startsWith(env.DEPLOY_TAG, 'docs-v') && '0' || '1' }}
 
       # A docs release (docs-v<core version>, #1032 step 3) carries the pages of a core release whose own tag
       # was cut before its docs were written. Its commit must be on main or on a release/* branch, so the live
