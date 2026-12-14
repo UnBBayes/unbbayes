@@ -30,7 +30,7 @@ tem). Nada mais fica exposto: o servidor não tem contas nem arquivos.
 1. **Atualize** para a Web 1.0.0-rc3 ou posterior, na
    [página de versões](https://github.com/UnBBayes/unbbayes/releases).
 2. **Configure `UNBBAYES_WEB_LIST_NETWORKS=gallery`** em todo servidor que outras pessoas alcançam. O padrão,
-   `all`, é para o seu computador. Com `gallery` a lista mostra só cópias de exemplos que ninguém editou;
+   `all`, é para o seu computador. Com `gallery` a lista não mostra nada até existirem modelos curados (a partir da rc5; na rc3 e na rc4 ela listava a cópia de exemplo não editada de qualquer visitante, e qualquer pessoa podia abri-la e editá-la: atualize para a rc5 ou use `none`);
    `none` não mostra nada. Um valor desconhecido não lista nada, então um erro de digitação não publica tudo.
 3. **Até atualizar**, bloqueie `GET /api/networks` (exatamente esse caminho, não `/api/networks/<id>`) no
    seu proxy reverso. A página inicial fica sem a lista, mas as redes continuam abrindo pelos links.
@@ -48,4 +48,4 @@ achando o seu trabalho. Uma rede ainda abre pelo link: isto **não** é controle
 
 - Quem descobre o id de uma rede ainda pode abri-la e editá-la. Não compartilhe links de redes que você quer
   privadas. Controle de acesso de verdade exige login, que o servidor web ainda não tem.
-- A galeria lista a cópia de um exemplo até alguém editá-la. Elas têm só dados de exemplo.
+- **Só rc3 e rc4:** `gallery` listava a cópia de exemplo não editada de qualquer visitante, e um estranho podia abrir e editar uma rede que você acabara de abrir a partir de um exemplo (#1882). **A rc5 é a primeira versão em que `gallery` não lista nada.** Num servidor rc3 ou rc4, atualize para a rc5 ou use `UNBBAYES_WEB_LIST_NETWORKS=none`.

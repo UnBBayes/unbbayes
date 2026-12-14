@@ -29,7 +29,7 @@ the browser that made the network holds). Nothing else is exposed: there are no 
 1. **Upgrade** to Web 1.0.0-rc3 or later, from the
    [releases page](https://github.com/UnBBayes/unbbayes/releases).
 2. **Set `UNBBAYES_WEB_LIST_NETWORKS=gallery`** on every server that others can reach. The default, `all`,
-   is for your own computer. With `gallery` the list shows only example copies that nobody edited;
+   is for your own computer. With `gallery` the list shows nothing until curated gallery models exist (from rc5; on rc3 and rc4 it listed every visitor's unedited example copy, so anyone could open and edit it: upgrade to rc5, or set `none`);
    `none` shows nothing. A value the server doesn't know lists nothing, so a typo can't publish everything.
 3. **Until you upgrade**, block `GET /api/networks` (the exact path, not `/api/networks/<id>`) at your reverse
    proxy. The start page then shows no list, but networks still open by their links.
@@ -47,4 +47,4 @@ in `web/server`.
 
 - Anyone who learns a network's id can still open and edit it. Don't share links to networks you want private.
   Real access control needs logins, which the web server doesn't have yet.
-- The gallery lists an example copy until someone edits it. Those hold example data only.
+- **rc3 and rc4 only:** `gallery` listed every visitor's unedited example copy, so a stranger could open and edit a network you had just opened from an example (#1882). **rc5 is the first version where `gallery` lists nothing.** On an rc3 or rc4 server, upgrade to rc5 or set `UNBBAYES_WEB_LIST_NETWORKS=none`.
