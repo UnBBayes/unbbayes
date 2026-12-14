@@ -50,7 +50,7 @@ Each shipped on its own on 14 December 2026 (UTC), pinned to the core {{core}} o
   diagrams. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v{{core}}-alpha2).
 - **Learning {{plugin:unbbayes.learning}}**: compressed data files, `.net` files open without the module question, algorithm B
   learns the same network on macOS and Linux, values like `2-4` are read as one value, and PC-stable never returns a
-  directed cycle. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
+  directed cycle. 1.14.11 was published first with unrelated work inside and is superseded: use {{plugin:unbbayes.learning}}. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
 - **Plug-ins P1**: PRM (RU) {{plugin:unbbayes.prs.prm2}} (**security**: SQL parameters; MySQL 5.7 is no longer supported, use 8.0 or
   later), PR-OWL 2 (Protégé) {{plugin:unbbayes.gui.mebn.ontology.protege}} (stale examples removed) and SBN {{plugin:unbbayes.prs.sbn.plugin}}
   (reproducible Monte Carlo with `setSeed`). [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v{{core}}-p1).

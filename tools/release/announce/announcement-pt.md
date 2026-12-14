@@ -18,7 +18,7 @@ O que há de novo:
 - O núcleo está no Maven Central como `org.unbbayes:unbbayes:4.49.0`, com a dependência do Java Plug-in Framework.
 - Apagar um nó com evidência permanente definida não deixa mais probabilidades erradas na propagação seguinte.
 - Ajuda > Sobre mostra um Build ID de verdade; o `Pathfinder.net` está no download.
-- Acompanham, cada um lançado por conta própria: Learning 1.14.11, o conjunto P1 dos plug-ins (o PRM (RU) 0.2.5 corrige um problema de segurança nos parâmetros SQL) e o Assistente 4.49.0-alpha2.
+- Acompanham, cada um lançado por conta própria: Learning 1.14.12, o conjunto P1 dos plug-ins (o PRM (RU) 0.2.5 corrige um problema de segurança nos parâmetros SQL) e o Assistente 4.49.0-alpha2.
 - O servidor REST antigo em Spring Boot está obsoleto e será removido na 4.50.0; use a API REST v1 do servidor web.
 
 Notas da versão: https://unbbayes.org/unbbayes/pt/novidades/4.49.0/
@@ -51,7 +51,7 @@ pouco depois da 4.48.85.
 
 [Frase pessoal opcional do Rommel.] O núcleo agora está no Maven Central, em `org.unbbayes`, e um projeto Java depende dele
 com uma linha. A versão também corrige probabilidades erradas depois de apagar um nó com evidência permanente definida, e
-vem com o Learning 1.14.11, o conjunto P1 dos plug-ins e a segunda alfa do Assistente.
+vem com o Learning 1.14.12, o conjunto P1 dos plug-ins e a segunda alfa do Assistente.
 
 Detalhes: https://unbbayes.org/unbbayes/pt/novidades/4.49.0/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v4.49.0

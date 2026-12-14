@@ -18,7 +18,7 @@ What is new:
 - The core is on Maven Central as `org.unbbayes:unbbayes:4.49.0`, with its Java Plug-in Framework dependency.
 - Deleting a node while permanent evidence was set no longer leaves wrong probabilities after the next propagation.
 - Help > About shows a real Build ID; `Pathfinder.net` is in the download.
-- Carried with it, each released on its own: Learning 1.14.11, the plug-ins' P1 set (PRM (RU) 0.2.5 fixes a SQL-parameter security problem), and Assistant 4.49.0-alpha2.
+- Carried with it, each released on its own: Learning 1.14.12, the plug-ins' P1 set (PRM (RU) 0.2.5 fixes a SQL-parameter security problem), and Assistant 4.49.0-alpha2.
 - The early Spring Boot REST server is deprecated and will be removed in 4.50.0; use the web server's REST API v1.
 
 Announcement: https://unbbayes.org/news/
@@ -51,7 +51,7 @@ UnBBayes, the open-source Bayesian network editor started at the University of B
 
 [Optional personal line from Rommel.] The core is now on Maven Central under `org.unbbayes`, so a Java project can depend on it
 with one line. It also fixes wrong probabilities after deleting a node while permanent evidence was set, and comes with
-Learning 1.14.11, the plug-ins' P1 set and the Assistant's second alpha.
+Learning 1.14.12, the plug-ins' P1 set and the Assistant's second alpha.
 
 Details: https://unbbayes.org/unbbayes/project/whats-new/4.49.0/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v4.49.0
