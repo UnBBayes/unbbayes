@@ -48,7 +48,7 @@ Cada uma saiu por conta própria em 14 de dezembro de 2026 (UTC), fixada no núc
 - **Assistente {{core}}-alpha2**: mais ferramentas para o modelo, "abrir uma nova rede" abre uma nova janela, uma opção de
   raciocínio do modelo, respostas sempre depois dos cartões do turno, desfazer e refazer exatos e a probabilidade da
   evidência em diagramas de influência. [Notas](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v{{core}}-alpha2).
-- **Learning {{plugin:unbbayes.learning}}**: arquivos de dados compactados, arquivos `.net` abrem sem a pergunta do módulo, o algoritmo B
+- **Learning {{plugin:unbbayes.learning}}**: arquivos de dados compactados, o módulo Virtual Evidence Learning não reivindica mais arquivos `.net` (#565; com o Learning instalado, Arquivo > Abrir ainda pergunta qual leitor NET usar, #1852), o algoritmo B
   aprende a mesma rede no macOS e no Linux, valores como `2-4` são lidos como um valor e o PC-stable nunca devolve um
   ciclo dirigido. A 1.14.11 foi publicada antes, com trabalho alheio dentro, e foi substituída: use a {{plugin:unbbayes.learning}}. [Notas](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
 - **Plug-ins P1**: PRM (RU) {{plugin:unbbayes.prs.prm2}} (**segurança**: parâmetros SQL; o MySQL 5.7 deixa de ser suportado, use 8.0 ou
@@ -65,6 +65,7 @@ Cada uma saiu por conta própria em 14 de dezembro de 2026 (UTC), fixada no núc
 
 - O módulo `unbbayes.io.xmlbif.version7` tem o mesmo padrão XXE dos leitores corrigidos na 4.48.85 e não está nos
   ZIPs desta versão ([nota de segurança](../seguranca-xmlbif.md)).
+- Com o plug-in Learning instalado, Arquivo > Abrir num arquivo `.net` ainda pergunta qual leitor NET usar (#1852): o plug-in traz um segundo leitor.
 - O PRM (RU) não suporta mais o MySQL 5.7.
 - Cada versão que acompanha lista seus próprios limites conhecidos nas notas.
 

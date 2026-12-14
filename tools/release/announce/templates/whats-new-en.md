@@ -48,7 +48,7 @@ Each shipped on its own on 14 December 2026 (UTC), pinned to the core {{core}} o
 - **Assistant {{core}}-alpha2**: more tools for the model, "open a new network" opens a new window, a model-thinking
   setting, answers always after the turn's cards, exact undo and redo, and the probability of evidence in influence
   diagrams. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v{{core}}-alpha2).
-- **Learning {{plugin:unbbayes.learning}}**: compressed data files, `.net` files open without the module question, algorithm B
+- **Learning {{plugin:unbbayes.learning}}**: compressed data files, the Virtual Evidence Learning module no longer claims `.net` files (#565; with Learning installed, File > Open still asks which NET reader to use, #1852), algorithm B
   learns the same network on macOS and Linux, values like `2-4` are read as one value, and PC-stable never returns a
   directed cycle. 1.14.11 was published first with unrelated work inside and is superseded: use {{plugin:unbbayes.learning}}. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
 - **Plug-ins P1**: PRM (RU) {{plugin:unbbayes.prs.prm2}} (**security**: SQL parameters; MySQL 5.7 is no longer supported, use 8.0 or
@@ -65,6 +65,7 @@ Each shipped on its own on 14 December 2026 (UTC), pinned to the core {{core}} o
 
 - The `unbbayes.io.xmlbif.version7` plug-in module has the same XXE pattern as the readers fixed in 4.48.85 and is not
   in this release's ZIPs ([security note](../security-xmlbif-xxe.md)).
+- With the Learning plug-in installed, File > Open on a `.net` file still asks which NET reader to use (#1852): the plug-in ships a second reader.
 - PRM (RU) no longer supports MySQL 5.7.
 - Each carried release lists its own known limits in its notes.
 
