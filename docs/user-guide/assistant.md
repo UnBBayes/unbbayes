@@ -130,7 +130,7 @@ estimates, and shows the result in the window, compiled, with the bars. Then it 
 did: a list headed **What I filled in**, with each table in words; a **Try it** line with one
 thing to click; and one question, whether to change any numbers, add a node, or go through the
 tables step by step. The network records them as the assistant's estimates (source *llm*);
-provenance; change any of them in the table editor or by asking.
+change any of them in the table editor or by asking.
 
 ![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-light.png#only-light)
 ![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-dark.png#only-dark)
