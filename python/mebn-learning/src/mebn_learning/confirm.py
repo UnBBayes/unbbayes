@@ -281,6 +281,41 @@ def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict) -> list[dict]:
 # ----------------------------------------------------------------------------------------------
 
 
+# The decision rules, one per kind of primary test, each returning (supported, refuted) for rule 5 (plan section 1).
+# H1 has its own refute condition; for H2 and H6 section 5 says "refuted if any of these fails", so refuted is
+# "not supported". They are functions so that the boundaries can be tested.
+
+
+def h1_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H1: supported if the interval lies above +0.05; refuted if it reaches 0 (lower end at or below 0)."""
+    return iv.lo > 0.05, iv.lo <= 0
+
+
+def recovery_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H2 (a) recovery: supported if the interval lies at or above 0.70; otherwise refuted."""
+    return iv.lo >= 0.70, iv.lo < 0.70
+
+
+def false_gate_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H2 (a) false gates: supported if the interval lies at or below 0.05; otherwise refuted."""
+    return iv.hi <= 0.05, iv.hi > 0.05
+
+
+def gain_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H2 (b) gain over no context, and H6 (A) lead over ONE: supported if the interval lies above 0; else refuted."""
+    return iv.lo > 0, iv.lo <= 0
+
+
+def as_parent_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H2 (b) against the context as a parent: supported if the interval lies above -0.005 nats; else refuted."""
+    return iv.lo > -0.005, iv.lo <= -0.005
+
+
+def excess_rule(iv: bs.Interval) -> tuple[bool, bool]:
+    """H6 (B): supported if the interval lies below +0.01 nats; otherwise refuted."""
+    return iv.hi < 0.01, iv.hi >= 0.01
+
+
 @dataclass
 class Test:
     """One primary test: its name, the statistic with interval, the threshold and the outcome of rule 5."""
@@ -368,7 +403,7 @@ def h1(
                 tests.append(
                     _test(
                         f"H1: slot F1, A0 minus ONE, {size} root entities",
-                        iv, "above", 0.05, iv.lo > 0.05, iv.lo <= 0, len(arr),
+                        iv, "above", 0.05, *h1_rule(iv), len(arr),
                     )
                 )  # fmt: skip
             else:
@@ -436,7 +471,7 @@ def h2(
             tests.append(
                 _test(
                     f"H2 (a): exact gate recovery, {size} root entities",
-                    iv, "above", 0.70, iv.lo >= 0.70, iv.lo < 0.70, len(arr),
+                    iv, "above", 0.70, *recovery_rule(iv), len(arr),
                 )
             )  # fmt: skip
         if size >= false_gate_from:
@@ -445,7 +480,7 @@ def h2(
             tests.append(
                 _test(
                     f"H2 (a): false gates on ungated families, {size} root entities",
-                    iv, "below", 0.05, iv.hi <= 0.05, iv.hi > 0.05, len(arr),
+                    iv, "below", 0.05, *false_gate_rule(iv), len(arr),
                 )
             )  # fmt: skip
     gain_sizes = [s for s in sizes if s in gain_sizes]
@@ -460,8 +495,7 @@ def h2(
                 iv,
                 "above",
                 0.0,
-                iv.lo > 0,
-                iv.lo <= 0,
+                *gain_rule(iv),
                 len(arr),
             )
         )
@@ -473,7 +507,7 @@ def h2(
         tests.append(
             _test(
                 "H2 (b): gate search minus the context as an ordinary parent, pooled over sizes", iv, "above", -0.005,
-                iv.lo > -0.005, iv.lo <= -0.005, sum(len(p) for p in pooled),
+                *as_parent_rule(iv), sum(len(p) for p in pooled),
             )
         )  # fmt: skip
     # plan section 5, H2: "refuted if any of the four fails": a test that is not supported is refuted
@@ -537,8 +571,7 @@ def h6(
                 iv,
                 "above",
                 0.0,
-                iv.lo > 0,
-                iv.lo <= 0,
+                *gain_rule(iv),
                 len(arr),
             )
         )
@@ -551,8 +584,7 @@ def h6(
                 iv,
                 "below",
                 0.01,
-                iv.hi < 0.01,
-                iv.hi >= 0.01,
+                *excess_rule(iv),
                 len(arr),
             )
         )

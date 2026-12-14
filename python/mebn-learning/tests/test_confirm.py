@@ -304,3 +304,37 @@ def test_dropped_theories_are_counted_and_reported(monkeypatch):
 def test_a_run_without_drops_says_none():
     res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100)
     assert "| G-main/20 | 2 | 0 | none |" in confirm.render(res, DEV)
+
+
+def _iv(lo, hi):
+    return bs.Interval((lo + hi) / 2, lo, hi, np.array([lo, hi]))
+
+
+@pytest.mark.parametrize(
+    "rule, iv, expected",
+    [
+        # H1: supported needs lo strictly above 0.05; refuted when lo reaches 0; in between inconclusive
+        (confirm.h1_rule, _iv(0.0501, 0.3), "supported"),
+        (confirm.h1_rule, _iv(0.05, 0.3), "inconclusive"),
+        (confirm.h1_rule, _iv(0.0001, 0.3), "inconclusive"),
+        (confirm.h1_rule, _iv(0.0, 0.3), "refuted"),
+        # H2 (a): floor 0.70 on the lower end (at the floor still supported), cap 0.05 on the upper end
+        (confirm.recovery_rule, _iv(0.70, 0.9), "supported"),
+        (confirm.recovery_rule, _iv(0.6999, 0.9), "refuted"),
+        (confirm.false_gate_rule, _iv(0.0, 0.05), "supported"),
+        (confirm.false_gate_rule, _iv(0.0, 0.0501), "refuted"),
+        # H2 (b) gain over no context and H6 (A): lower end strictly above 0; at 0 refuted
+        (confirm.gain_rule, _iv(1e-9, 0.1), "supported"),
+        (confirm.gain_rule, _iv(0.0, 0.1), "refuted"),
+        (confirm.gain_rule, _iv(-0.1, -0.05), "refuted"),
+        # H2 (b) against "as a parent": lower end strictly above -0.005
+        (confirm.as_parent_rule, _iv(-0.0049, 0.01), "supported"),
+        (confirm.as_parent_rule, _iv(-0.005, 0.01), "refuted"),
+        # H6 (B): upper end strictly below +0.01; at +0.01 refuted
+        (confirm.excess_rule, _iv(-0.02, 0.0099), "supported"),
+        (confirm.excess_rule, _iv(-0.02, 0.01), "refuted"),
+    ],
+)
+def test_decision_rule_boundaries(rule, iv, expected):
+    """The thresholds of plan section 5, at and next to each boundary, for every hypothesis part."""
+    assert bs.rule5(*rule(iv)) == expected
