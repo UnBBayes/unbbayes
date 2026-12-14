@@ -8,6 +8,7 @@ from scipy import integrate
 
 from mebn_learning.core import (
     Grounder,
+    Slot,
     Step,
     candidate_slots,
     config_index,
@@ -101,3 +102,29 @@ def test_prior_is_normalised_and_inclusion_probabilities_are_probabilities():
     w, pip, _ = posterior(fs, np.full(len(slots), -2.0))
     assert w.sum() == pytest.approx(1.0, abs=1e-9)
     assert (pip >= -1e-12).all() and (pip <= 1 + 1e-12).all()
+
+
+def test_up_then_down_counts_equal_the_pair_matrix_counts_and_form_no_pairs():
+    rng = np.random.default_rng(3)
+    schema = random_schema(rng, n_types=4, extra_fks=3)
+    skel = random_skeleton(rng, schema, {"T0": 20, "T1": 80, "T2": 300, "T3": 900})
+    g = Grounder(schema, skel)
+    vals = {a.name: rng.integers(0, a.r, skel.n[a.etype]) for a in schema.attrs}
+    checked = 0
+    for up in schema.fks:
+        for down in schema.fks:
+            if up.dst != down.dst:
+                continue
+            path = (Step(up.name, True), Step(down.name, False))
+            for a in schema.attrs:
+                if a.etype != down.src:
+                    continue
+                onehot = np.zeros((skel.n[a.etype], a.r), dtype=np.int32)
+                onehot[np.arange(skel.n[a.etype]), vals[a.name]] = 1
+                expected = np.asarray(g.path_matrix(up.src, path) @ onehot)
+                g2 = Grounder(schema, skel)
+                got = g2.counts(up.src, Slot(path, a.name), vals)
+                assert np.array_equal(got, expected)
+                assert not g2._pm  # the pairs were never formed
+                checked += 1
+    assert checked >= 4
