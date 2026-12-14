@@ -247,6 +247,8 @@ class Grounder:
         """
         up, down = self.schema.fk(path[0].fk), self.schema.fk(path[1].fk)
         up_idx, down_idx = self.skel.fk[up.name], self.skel.fk[down.name]
+        if (up_idx < 0).any() or (down_idx < 0).any():  # numpy would wrap -1 to the last row; the matrix route raised
+            raise ValueError("a foreign key index is negative")
         by_target = np.zeros((self.skel.n[up.dst], onehot.shape[1]), dtype=np.int32)
         np.add.at(by_target, down_idx, onehot)  # states of the instances that point at each target
         c = by_target[up_idx]
