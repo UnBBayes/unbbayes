@@ -31,7 +31,7 @@ From {{core}} every component uses plain semantic versions, `major.minor.patch` 
 
 **Carried releases, each with its own notes**
 - [Assistant {{core}}-alpha2](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v{{core}}-alpha2): more tools for the model, a new window for "open a new network", a model-thinking setting, exact undo and redo, and the probability of evidence in influence diagrams.
-- [Learning {{plugin:unbbayes.learning}}](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}): compressed data files, `.net` files open without the module question, algorithm B learns the same network on macOS and Linux, values like `2-4` read as one value, and PC-stable never returns a directed cycle. (1.14.11 was published first and is superseded by this one.)
+- [Learning {{plugin:unbbayes.learning}}](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}): compressed data files, the Virtual Evidence Learning module no longer claims `.net` files (#565; with Learning installed, File > Open still asks which NET reader to use, #1852), algorithm B learns the same network on macOS and Linux, values like `2-4` read as one value, and PC-stable never returns a directed cycle. (1.14.11 was published first and is superseded by this one.)
 - [Plug-ins P1](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v{{core}}-p1): PRM (RU) {{plugin:unbbayes.prs.prm2}} (security: SQL parameters; MySQL 5.7 is no longer supported), PR-OWL 2 (Protégé) {{plugin:unbbayes.gui.mebn.ontology.protege}}. SBN 0.2.0 (reproducible Monte Carlo with `setSeed`) is not part of P1: it ships as an experimental ZIP with this release.
 
 ## Plug-ins in this release
@@ -44,6 +44,7 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
 - The `unbbayes.io.xmlbif.version7` plug-in module has the same XXE pattern as the readers fixed in 4.48.85 and is not fixed (it does not build today); it is not in this release's ZIPs. See the [security note](https://unbbayes.org/unbbayes/project/security-xmlbif-xxe/).
+- With the Learning plug-in installed, **File > Open** on a `.net` file still asks which NET reader to use: the plug-in ships a second reader, `CountCompatibleNetIO` ([#1852](https://github.com/UnBBayes/unbbayes/issues/1852)).
 - Module tests are green in CI ([#500](https://github.com/UnBBayes/unbbayes/issues/500)); a few flaky or failing tests are tracked ([#882](https://github.com/UnBBayes/unbbayes/issues/882), [#887](https://github.com/UnBBayes/unbbayes/issues/887)).
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
