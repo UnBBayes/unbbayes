@@ -19,7 +19,7 @@ import unbbayes.gui.UnBBayesFrame;
  * #503 and #443. Run it with the MLN plug-in installed (see {@code capture.sh}, {@code UNBBAYES_HOME}). Each step
  * is the one the page describes, through the same menus, buttons and file choosers a reader uses:
  * <ol>
- * <li>{@code 01-window.png}: Tools &gt; MLN, the empty Tuffy-UnBBayes window;</li>
+ * <li>{@code 01-window.png}: Tools &gt; MLN, the empty MLN window;</li>
  * <li>{@code 02-loaded.png}: the program, the evidence and the query of the smoke example loaded with the three
  * Load buttons; on the left the tree of predicates, formulas and evidence, opened; on the right the MLN tab with
  * the program's text;</li>
@@ -84,7 +84,7 @@ public final class MlnTutorial {
 		}
 
 		// 2. The three Load buttons: program, evidence, query
-		List<AbstractButton> load = buttons(window, "Load");
+		List<AbstractButton> load = buttons(window, "Load", "Abrir"); // the window follows the language (#512)
 		String[] files = { "prog.mln", "evidence.db", "query.db" };
 		for (int i = 0; i < files.length; i++) {
 			Dialogs.clickLater(load.get(i));
@@ -112,7 +112,7 @@ public final class MlnTutorial {
 			Shots.shoot(frame, out, "02-loaded.png");
 
 			// 3. Infer needs PostgreSQL: without a server, a message that says so and where the settings are
-			Dialogs.click(window, "Infer");
+			Dialogs.click(window, "Infer", "Inferir");
 			JDialog error = waitForMlnMessage();
 			Dialogs.shootWithDialog(frame, error, out, "03-no-database.png");
 			Dialogs.click(error, "OK");
@@ -121,13 +121,13 @@ public final class MlnTutorial {
 			// 4. With a server: Infer (Dual) fills the Inference tab; Tuffy runs on the event thread
 			Shots.onEdt(() -> {
 				for (JTabbedPane tabs : components(window, JTabbedPane.class)) {
-					int index = tabs.indexOfTab("Inference");
+					int index = Math.max(tabs.indexOfTab("Inference"), tabs.indexOfTab("Inferência"));
 					if (index >= 0) {
 						tabs.setSelectedIndex(index);
 					}
 				}
 			});
-			Dialogs.click(window, "Infer");
+			Dialogs.click(window, "Infer", "Inferir");
 			waitForAnswer(window);
 			Shots.shoot(frame, out, "04-infer.png");
 		}
@@ -177,12 +177,23 @@ public final class MlnTutorial {
 	}
 
 	/** Closes the "MLN Plugin Directory not found" error, if it appears within a few seconds (#509). */
+	/**
+	 * Whether a dialog title is the plug-in's error title: "Operation Error" before #512, then "Operation error"
+	 * in English and "Erro na operação" in Portuguese.
+	 *
+	 * @param title a dialog's title, or {@code null}
+	 * @return {@code true} for the error title in any of its forms
+	 */
+	static boolean isErrorTitle(String title) {
+		return "Operation Error".equalsIgnoreCase(title) || "Erro na operação".equals(title);
+	}
+
 	private static void closeErrorIfShown() throws Exception {
 		for (int i = 0; i < 25; i++) {
 			JDialog[] found = new JDialog[1];
 			Shots.onEdt(() -> {
 				for (Window w : Window.getWindows()) {
-					if (w instanceof JDialog && w.isShowing() && "Operation Error".equals(((JDialog) w).getTitle())) {
+					if (w instanceof JDialog && w.isShowing() && isErrorTitle(((JDialog) w).getTitle())) {
 						found[0] = (JDialog) w;
 					}
 				}
@@ -196,13 +207,13 @@ public final class MlnTutorial {
 		}
 	}
 
-	/** Waits for the MLN window (its title is Tuffy-UnBBayes) and maximizes it. */
+	/** Waits for the MLN window (its title is MLN since #512, Tuffy-UnBBayes before) and maximizes it. */
 	private static JInternalFrame waitForMlnWindow(UnBBayesFrame frame) throws Exception {
 		for (int i = 0; i < 300; i++) {
 			JInternalFrame[] found = new JInternalFrame[1];
 			Shots.onEdt(() -> {
 				for (JInternalFrame f : components(frame.getContentPane(), JInternalFrame.class)) {
-					if ("Tuffy-UnBBayes".equals(f.getTitle())) {
+					if ("MLN".equals(f.getTitle()) || "Tuffy-UnBBayes".equals(f.getTitle())) {
 						found[0] = f;
 					}
 				}
@@ -228,10 +239,10 @@ public final class MlnTutorial {
 	 * @param text the buttons' text
 	 * @return every button with that text, in the order of the component tree
 	 */
-	private static List<AbstractButton> buttons(Container root, String text) {
+	private static List<AbstractButton> buttons(Container root, String... texts) {
 		List<AbstractButton> found = new ArrayList<AbstractButton>();
 		for (AbstractButton b : components(root, AbstractButton.class)) {
-			if (text.equals(b.getText())) {
+			if (java.util.Arrays.asList(texts).contains(b.getText())) {
 				found.add(b);
 			}
 		}
