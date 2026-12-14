@@ -19,8 +19,10 @@
     "p_gated_theories": 0,
     "p_gate": 0.4,
     "min_tv": 0.15,
+    "dirichlet_concentration": 0.6,
     "root_entities": 60,
     "fan_in": 3,
+    "subclass_probability": 0.5,
     "test_root_entities": 150,
     "test_fan_ins": [],
     "mechanism": "",
@@ -31,6 +33,10 @@
     ],
     "hidden_prior": 0.4,
     "gaussian_noise": 1.0,
+    "gaussian_beta": [
+      0.8,
+      1.5
+    ],
     "rewire_rate": 0.05,
     "missing_rate": 0.1
   }

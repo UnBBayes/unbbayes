@@ -27,9 +27,11 @@ class GeneratorConfig:
     p_gated_theories: float = 0.5  # share of theories that have gating contexts at all
     p_gate: float = 0.4  # in a gated theory: chance that a family with parents has a gate
     min_tv: float = 0.15  # least total-variation distance between rows of a probability table
+    dirichlet_concentration: float = 0.6  # every table row is drawn from a symmetric Dirichlet with this concentration
     # --- data
     root_entities: int = 100  # entities of T0
     fan_in: int = 3  # entities of T{i+1} per entity of T{i} (the training fan-in)
+    subclass_probability: float = 0.5  # chance that an entity belongs to its type's subclass (what gates test)
     test_root_entities: int = 150  # entities of T0 in each shifted test set
     test_fan_ins: tuple[int, ...] = ()  # fan-ins of extra test sets drawn from the same theory (G-shift)
     # --- outside the model class (G-out); "" means none
@@ -38,6 +40,7 @@ class GeneratorConfig:
     noisy_or_q: tuple[float, float] = (0.15, 0.40)  # per-instance activation, drawn uniformly in this range
     hidden_prior: float = 0.4  # P(hidden attribute = 1)
     gaussian_noise: float = 1.0  # standard deviation of the latent Gaussian's noise
+    gaussian_beta: tuple[float, float] = (0.8, 1.5)  # slope of the latent on the standardised mean, drawn per theory
     rewire_rate: float = 0.05  # share of relation ends rewired after sampling
     missing_rate: float = 0.10  # share of attribute values replaced by the missing state
 
@@ -69,6 +72,9 @@ class GeneratorConfig:
             0.0 <= self.noisy_or_leak < 1.0 and 0.0 < self.noisy_or_q[0] <= self.noisy_or_q[1] < 1.0,
             "bad noisy-or settings",
         )
+        need(0.0 < self.gaussian_beta[0] <= self.gaussian_beta[1], "gaussian_beta must be a range 0 < lo <= hi")
+        need(self.dirichlet_concentration > 0.0, "dirichlet_concentration must be positive")
+        need(0.0 <= self.subclass_probability <= 1.0, "subclass_probability must be in [0, 1]")
         need(0.0 < self.hidden_prior < 1.0 and self.gaussian_noise > 0.0, "bad hidden or gaussian settings")
 
 

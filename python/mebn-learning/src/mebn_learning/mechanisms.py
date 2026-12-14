@@ -28,6 +28,10 @@ from .configs import GeneratorConfig
 from .core import FK, Attr, Family, Grounder, Schema, Skeleton, Slot, Step, Theory, _table
 
 
+class CannotAttach(ValueError):
+    """The mechanism cannot be attached to this world (for example a Gaussian latent with no variance)."""
+
+
 @dataclass
 class Mechanism:
     """A chosen G-out mechanism with its parameters (JSON-ready) and the templates it replaces."""
@@ -88,7 +92,17 @@ def choose_mechanism(rng: np.random.Generator, cfg: GeneratorConfig, theory: The
                     "off_weights": weights,
                 }
                 return Mechanism(kind, params, (child,))
-            params = {"child": child, "slot": slot, "noise": cfg.gaussian_noise, "cutpoints": None}
+            # beta is drawn once per theory; mean and sd of the related states' mean index and the cut points are
+            # fixed by the first (training) world and reused in every test world
+            params = {
+                "child": child,
+                "slot": slot,
+                "noise": cfg.gaussian_noise,
+                "beta": round(float(rng.uniform(*cfg.gaussian_beta)), 9),
+                "mean": None,
+                "sd": None,
+                "cutpoints": None,
+            }
             return Mechanism(kind, params, (child,))
         raise ValueError(f"no template can take the {kind} mechanism in this theory; try another seed")
     if kind == "hidden":
@@ -97,10 +111,11 @@ def choose_mechanism(rng: np.random.Generator, cfg: GeneratorConfig, theory: The
             child = [a.name for a in schema.attrs if a.etype == f.src]
             if parent and child:
                 z, y = parent[int(rng.integers(len(parent)))], child[int(rng.integers(len(child)))]
-                tz = _table(rng, 2, schema.attr(z).r, 0.3).round(9).tolist()
-                ty = _table(rng, 2, schema.attr(y).r, 0.3).round(9).tolist()
+                tz = _table(rng, 2, schema.attr(z).r, 0.3, concentration=cfg.dirichlet_concentration).round(9).tolist()
+                ty = _table(rng, 2, schema.attr(y).r, 0.3, concentration=cfg.dirichlet_concentration).round(9).tolist()
                 params = {
                     "relation": f.name,
+                    "drives": [z, y],  # the two templates the hidden attribute drives
                     "parent_template": z,
                     "child_template": y,
                     "prior": cfg.hidden_prior,
@@ -177,11 +192,18 @@ def _sample_replaced(rng, mech, g, a: Attr, n, values, hidden, schema: Schema, s
         # state 1 is the "on" state; the rest of the mass follows off_weights
         probs = noisy_or.probabilities(count, p["leak"], p["q"], p["off_weights"], a.r, 1)
         return _sample_rows(rng, probs, a.r)
-    # gaussian-bins: latent U = mean of the related states (0 when none) + noise, cut into a.r bins
+    # gaussian-bins: latent U = beta * z + noise, z = the mean state index of the related instances (0 when none)
+    # standardised with the training world's mean and sd, cut into a.r bins at the training world's terciles
     c = g.counts(a.etype, slot, values)
     related = c.sum(axis=1)
     mean = (c * np.arange(c.shape[1])).sum(axis=1) / np.maximum(related, 1)
-    u = mean + p["noise"] * rng.standard_normal(n)
+    if p["sd"] is None:
+        sd = float(mean.std())
+        if sd <= 1e-12:
+            raise CannotAttach("gaussian-bins cannot attach: the related states' mean index has zero variance")
+        p["mean"], p["sd"] = round(float(mean.mean()), 9), round(sd, 9)
+    z = (mean - p["mean"]) / p["sd"]
+    u = p["beta"] * z + p["noise"] * rng.standard_normal(n)
     if p["cutpoints"] is None:
         p["cutpoints"] = [round(float(x), 9) for x in np.quantile(u, [k / a.r for k in range(1, a.r)])]
     return np.searchsorted(np.array(p["cutpoints"]), u, side="right").astype(np.int64)
