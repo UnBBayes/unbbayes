@@ -77,7 +77,7 @@ Flyway creates the tables on the first start. Networks live in Neon, so they sur
 
 ## Deploy a release
 
-Replace `web-v1.0.0-rc2` with the release's tag. The release must be published first (the tag is pushed, the
+Replace `web-v1.0.0-rc3` with the release's tag. The release must be published first (the tag is pushed, the
 workflow made the draft, Rommel published it).
 
 1. **Look first.** Check the running revision has every setting of the table above, in particular
@@ -93,7 +93,7 @@ workflow made the draft, Rommel published it).
    running revision's; `describe` above shows them):
 
     ```bash
-    git fetch --tags && git checkout web-v1.0.0-rc2
+    git fetch --tags && git checkout web-v1.0.0-rc3
     PROJECT=unbbayes DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' \
     DATABASE_USER=USER deploy/cloudrun/deploy.sh
     ```
@@ -104,7 +104,7 @@ workflow made the draft, Rommel published it).
     Cloud Run can't pull it); applies `service.yaml`; and prints the URL. Nothing is deployed if a check fails.
 
     **First deploy with this script:** the tag check was tested only for its refusals (no tag, no release). Its
-    success path runs for the first time with the first release deployed this way, **web-v1.0.0-rc2**. Watch the
+    success path runs for the first time with the first release deployed this way, **web-v1.0.0-rc3**. Watch the
     output, and if it fails before `gcloud builds submit`, nothing changed on the service.
 
 3. **Verify** against <https://web.unbbayes.org>:
