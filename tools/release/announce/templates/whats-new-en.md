@@ -53,7 +53,7 @@ Each shipped on its own on 14 December 2026 (UTC), pinned to the core {{core}} o
   directed cycle. 1.14.11 was published first with unrelated work inside and is superseded: use {{plugin:unbbayes.learning}}. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v{{plugin:unbbayes.learning}}).
 - **Plug-ins P1**: PRM (RU) {{plugin:unbbayes.prs.prm2}} (**security**: SQL parameters; MySQL 5.7 is no longer supported, use 8.0 or
   later), PR-OWL 2 (Protégé) {{plugin:unbbayes.gui.mebn.ontology.protege}} (stale examples removed).
-  SBN 0.2.0 is not in P1; it follows in the next plug-ins release. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v{{core}}-p1).
+  SBN 0.2.0 (reproducible Monte Carlo with `setSeed`) is not part of P1: it ships as an experimental ZIP with the core release. [Notes](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v{{core}}-p1).
 
 ## Requirements
 
