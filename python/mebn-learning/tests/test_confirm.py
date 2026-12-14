@@ -209,6 +209,7 @@ def test_one_and_flat_choose_the_planted_parent_on_clear_data():
 
 def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
     rows = confirm.gmain_theory((8400001, 30, {"h1", "h2"}))
+    rows = [r for r in rows if "world" not in r]  # the worker also returns its worlds
     assert rows and {"a0", "one", "flat", "gate_true", "gate_pred"} <= set(rows[0])
     for r in rows:
         for k in ("a0", "one", "flat"):
@@ -216,7 +217,7 @@ def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
             assert min(tp, fp, fn) >= 0 and tp + fn == r["n_true"]
     assert any("ll_gate" in r for r in rows) == any(r["gate_true"] is not None for r in rows)
     # the same seed gives the same records
-    assert rows == confirm.gmain_theory((8400001, 30, {"h1", "h2"}))
+    assert rows == [r for r in confirm.gmain_theory((8400001, 30, {"h1", "h2"})) if "world" not in r]
 
 
 def test_h1_reports_each_size_a_verdict_and_the_flat_secondary_and_is_reproducible():
@@ -397,7 +398,7 @@ def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path
 
     res = confirm.h1(DEV, theories=3, sizes=(20,), resamples=300, test_sizes=(20,))
     paths = confirm.write_records([res], DEV, tmp_path, "measure h1 --dev-seed0 8400000")
-    assert {p.name for p in paths} == {"records.jsonl", "tests.json", "run.json"}
+    assert {p.name for p in paths} == {"records.jsonl", "worlds.jsonl", "tests.json", "run.json"}
     run = json.loads((tmp_path / "run.json").read_text())
     assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
     assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
@@ -635,3 +636,224 @@ def test_part_c_a0_runs_gate_search_and_the_learner_disagrees_with_the_old_slot_
     assert (
         not row["chosen"] and row["gain"] < row["gain_slots"]
     )  # A0's own table is better: the learner keeps the table
+
+
+def test_worlds_are_recorded_for_every_data_set(tmp_path):
+    """R14: the realised related instances per relation, per theory and world, for G-main, G-shift and G-out."""
+    import json
+
+    r1 = confirm.h1(DEV, theories=2, sizes=(20,), resamples=50, test_sizes=(20,))
+    a, _b = confirm.h6(DEV, theories=2, size=30, resamples=50)
+    c = confirm.h6c(DEV, theories=2, size=40, resamples=50)
+    for res, expected in ((r1, {"G-main/20"}), (a, {"G-shift/30"}), (c, {"G-out/noisy-or/40", "G-shift/40"})):
+        out = tmp_path / res.name.replace(" ", "")
+        confirm.write_records([res], DEV, out)
+        lines = [json.loads(x) for x in (out / "worlds.jsonl").read_text().splitlines()]
+        assert {r["dataset"] for r in lines} == expected
+        for r in lines:
+            assert r["world"] == "train" or r["world"].startswith("test")
+            for st in r["stats"].values():
+                assert {"mean_related", "min", "max", "share_zero"} <= set(st)
+        assert "worlds" not in (out / "records.jsonl").read_text().replace("worlds.jsonl", "")
+        assert all("world" not in json.loads(x) for x in (out / "records.jsonl").read_text().splitlines())
+    # every theory has its train world and each of its test worlds (G-shift: fan-ins 1, 3, 6, 12)
+    gs = confirm._world_rows(
+        1,
+        30,
+        confirm.generate_config(
+            DEV.base("G-shift/30"), confirm.preset("G-shift", root_entities=30, test_fan_ins=confirm.FAN_INS)
+        ),
+    )
+    assert [w["world"] for w in gs] == ["train", "test1", "test3", "test6", "test12"]
+
+
+def test_low_support_part_of_the_excess_partitions_ex_a0(monkeypatch):
+    """R14: the part of ex_a0 on rows fitted on fewer than 20 groundings, and the share of groundings there."""
+    monkeypatch.setattr(confirm, "LOW_SUPPORT", 10**9)  # every row counts as low: the part is all of ex_a0
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "ex_a0" in r]
+    assert rows
+    for r in rows:
+        for k, v in r["low_support"].items():
+            assert v["share_low"] == 1.0 and v["excess_low"] == pytest.approx(r["ex_a0"][k])
+    monkeypatch.setattr(confirm, "LOW_SUPPORT", 0)  # no row is low
+    for r in (r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "ex_a0" in r):
+        assert all(v == {"excess_low": 0.0, "share_low": 0.0} for v in r["low_support"].values())
+
+
+def test_experiment_6_checks_are_recorded():
+    """R14: the three training-data checks per G-shift family and for the noisy-or child."""
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "checks" in r]
+    assert rows
+    for r in rows:
+        c = r["checks"]
+        assert set(c) == {
+            "cnt4_minus_a0", "cnt4_minus_best_one_parent", "degree_bf", "bic_gain_slots"
+        }  # fmt: skip
+    out = confirm.gout_theory((DEV.base("G-out/noisy-or/40"), 40, 5.0))
+    rec = next((r for r in out if "checks" in r), None)
+    if rec is not None:  # a development seed may not take the mechanism
+        assert np.isfinite(rec["checks"]["cnt4_minus_a0"]) and rec["bic_gain_slots"] is not None
+        assert "world_stats" not in rec
+
+
+def test_check_one_worked_value():
+    """Experiment 6, check (1) on eight groundings by hand: count table minus A0's table (here A0 has no parent).
+
+    y = 0 0 0 1 0 1 1 1, count of the planted parent = 0 0 1 1 2 2 5 5, binned 0 0 1 1 2 2 3 3. BDeu with equivalent sample
+    size 1: the count table has log marginal likelihood -7.5885, the table with no parent -6.8419, so check (1) is -0.7466
+    (the count table is worse: eight cases do not pay for four rows).
+    """
+    from types import SimpleNamespace
+
+    from mebn_learning.core import log_ml
+
+    y = np.array([0, 0, 0, 1, 0, 1, 1, 1])
+    count = np.array([0, 0, 1, 1, 2, 2, 5, 5])
+    m = {"fs": SimpleNamespace(logml=np.array([log_ml(y, 2, [], [])])), "best": 0, "feats": [], "values": {}}
+    g = SimpleNamespace(
+        schema=None,
+        column=lambda et, f, vals: (np.zeros(8, dtype=np.int64), 1),  # one-parent tables: a constant column = no parent
+    )
+    monkeypatch_variants = [SimpleNamespace(slot="s")]
+    import mebn_learning.measure as measure_mod
+
+    real_variants = measure_mod.variants
+    measure_mod.variants = lambda schema, slot: monkeypatch_variants
+    try:
+        out = h6c_dev.training_checks(g, SimpleNamespace(r=2, etype="T"), y, m, [], [("s", count)])
+    finally:
+        measure_mod.variants = real_variants
+    assert out["cnt4_minus_a0"] == pytest.approx(-7.5885 - (-6.8419), abs=1e-3)
+    assert out["cnt4_minus_a0"] == pytest.approx(-0.7466, abs=1e-3)
+    assert out["cnt4_minus_best_one_parent"] == pytest.approx(
+        -0.7466, abs=1e-3
+    )  # the best one-parent table here is no parent
+    assert out["degree_bf"] is None  # no slot given: nothing to add
+
+
+def _gshift_world(size=60, seed_offset=0):
+    from mebn_learning.configs import preset
+    from mebn_learning.core import Grounder
+    from mebn_learning.generate import generate_config
+
+    gs = generate_config(
+        DEV.base(f"G-shift/{size}") + seed_offset, preset("G-shift", root_entities=size, test_fan_ins=(1, 3))
+    )
+    return gs, Grounder(gs.train.schema, gs.train.skeleton)
+
+
+def test_r15_check_one_compares_with_the_best_one_parent_table_on_the_same_slot():
+    """The count table minus the best table with one parent on that slot (no gate); null for MODE-only families."""
+    from mebn_learning.core import log_ml, variants
+    from mebn_learning.learn import map_family
+
+    seen = 0
+    for off in range(4):
+        gs, gr = _gshift_world(seed_offset=off)
+        g = gs.train
+        for child, fam in g.theory.families.items():
+            if not any(not st.fwd for f in fam.features for st in f.slot.path):
+                continue
+            a = g.schema.attr(child)
+            cand = h6c_dev._candidates(g, child)
+            m = map_family(g.schema, gr, g.values, child, cand, 2, True)
+            m["values"] = g.values
+            parents, deg = h6c_dev.shift_inputs(gr, a, fam, g.values, m)
+            out = h6c_dev.training_checks(gr, a, g.values[child], m, deg, parents)
+            anys = [f for f in fam.features if f.agg[0] == "ANY" and any(not st.fwd for st in f.slot.path)]
+            if not anys:  # MODE-only (or VALUE-only) to-many parents: no single state to count
+                assert out["cnt4_minus_best_one_parent"] is None
+                continue
+            expected = []
+            for f in anys:
+                c4 = np.minimum(gr.counts(a.etype, f.slot, g.values)[:, f.agg[1]], 3)
+                best = max(
+                    log_ml(g.values[child], a.r, [c], [cd])
+                    for c, cd in (gr.column(a.etype, v, g.values) for v in variants(g.schema, f.slot))
+                )
+                expected.append(log_ml(g.values[child], a.r, [c4], [4]) - best)
+            assert out["cnt4_minus_best_one_parent"] == pytest.approx(max(expected))
+            assert np.isfinite(out["cnt4_minus_a0"])  # kept beside it, from the same count tables
+            seen += 1
+    assert seen > 0
+
+
+def test_r15_check_two_carries_a0s_gate_on_both_sides():
+    from mebn_learning.core import log_ml
+    from mebn_learning.learn import map_family
+
+    gs, gr = _gshift_world()
+    g = gs.train
+    child = next(c for c, f in g.theory.families.items() if any(not st.fwd for x in f.features for st in x.slot.path))
+    a = g.schema.attr(child)
+    cand = h6c_dev._candidates(g, child)
+    m = map_family(g.schema, gr, g.values, child, cand, 2, False)  # no gate found by search: force one
+    m["values"] = g.values
+    rng = np.random.default_rng(3)
+    m["mask"] = rng.random(len(g.values[child])) < 0.6
+    slot = next(sl for sl in cand if any(not st.fwd for st in sl.path))
+    y = g.values[child]
+    cols = [gr.column(a.etype, f, g.values)[0] for f in m["feats"]]
+    cards = [gr.column(a.etype, f, g.values)[1] for f in m["feats"]]
+    d = gr.counts(a.etype, slot, g.values).sum(axis=1)
+    hi = (d > np.median(d)).astype(np.int64)
+    with_gate = log_ml(y, a.r, cols + [hi], cards + [2], 1.0, m["mask"]) - log_ml(y, a.r, cols, cards, 1.0, m["mask"])
+    no_gate = log_ml(y, a.r, cols + [hi], cards + [2]) - log_ml(y, a.r, cols, cards)
+    out = h6c_dev.training_checks(gr, a, y, m, [slot], [])
+    assert out["degree_bf"] == pytest.approx(with_gate) and with_gate != pytest.approx(no_gate)
+    m["feats"] = []  # and null when A0 chose no to-many parent (shift_inputs gives no slot)
+    assert h6c_dev.shift_inputs(gr, a, gs.train.theory.families[child], g.values, m)[1] == []
+    assert h6c_dev.training_checks(gr, a, y, m, [], [])["degree_bf"] is None
+
+
+def test_r16_records_name_the_planted_to_many_parents_and_their_reach():
+    rows = [r for r in confirm.gshift_theory((DEV.base("G-shift/40"), 40)) if "planted_parents" in r]
+    assert rows
+    for r in rows:
+        assert r["planted_parents"]
+        for pp in r["planted_parents"]:
+            assert pp["slot"].startswith("<") or "<" in pp["slot"]  # a backward step: to-many
+            assert pp["agg"][0] in ("VALUE", "ANY", "MODE")
+            assert set(pp["mean_related"]) == {"train", "test1", "test3", "test6", "test12"}
+            assert all(v >= 0 for v in pp["mean_related"].values())
+            # the reach grows with the test fan-in (the shift the part is about)
+            assert pp["mean_related"]["test12"] > pp["mean_related"]["test1"]
+    s = h6c_dev.Settings(seed0=0, theories=1, root_entities=40, test_root_entities=30)
+    frows = h6c_dev.false_selection_one(DEV.base("G-shift/40"), s)
+    assert all(r["planted_parents"] and set(r["planted_parents"][0]["mean_related"]) == {"train"} for r in frows)
+    rec = h6c_dev.benefit_one(DEV.base("G-out/noisy-or/40"), s)
+    if rec is not None:
+        pp = rec["planted_parents"][0]
+        assert "counted_state" in pp and set(pp["mean_related"]) == {"train", "test12"}
+
+
+def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent():
+    """R15: with a MODE first parent and an ANY second parent, the check follows the ANY count (the old value differed)."""
+    from mebn_learning.core import Feature, log_ml
+    from mebn_learning.learn import map_family
+
+    gs, gr = _gshift_world()
+    g = gs.train
+    child = next(c for c, f in g.theory.families.items() if any(not st.fwd for x in f.features for st in x.slot.path))
+    fam = g.theory.families[child]
+    a = g.schema.attr(child)
+    slot = next(x.slot for x in fam.features if any(not st.fwd for st in x.slot.path))
+    stub = type("F", (), {"features": [Feature(slot, ("MODE",)), Feature(slot, ("ANY", 1))]})()
+    cand = h6c_dev._candidates(g, child)
+    m = map_family(g.schema, gr, g.values, child, cand, 2, True)
+    m["values"] = g.values
+    parents, deg = h6c_dev.shift_inputs(gr, a, stub, g.values, m)
+    assert len(parents) == 1  # the MODE parent has no count state
+    out = h6c_dev.training_checks(gr, a, g.values[child], m, deg, parents)
+    y = g.values[child]
+    any_count = np.minimum(gr.counts(a.etype, slot, g.values)[:, 1], 3)
+    total = np.minimum(
+        gr.counts(a.etype, slot, g.values).sum(axis=1), 3
+    )  # what the old code counted for a MODE first parent
+    a0 = m["fs"].logml[m["best"]]
+    assert out["cnt4_minus_a0"] == pytest.approx(log_ml(y, a.r, [any_count], [4]) - a0)
+    assert out["cnt4_minus_a0"] != pytest.approx(log_ml(y, a.r, [total], [4]) - a0)
+    only_mode = type("F", (), {"features": [Feature(slot, ("MODE",))]})()
+    none_parents, _ = h6c_dev.shift_inputs(gr, a, only_mode, g.values, m)
+    nothing = h6c_dev.training_checks(gr, a, y, m, deg, none_parents)
+    assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None

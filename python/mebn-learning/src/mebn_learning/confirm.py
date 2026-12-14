@@ -49,7 +49,8 @@ from .core import (
     log_ml,
 )
 from .generate import Generated, generate_config
-from .learn import map_family
+from .learn import family_noisy_or, map_family
+from .measure import shift_inputs, slot_key, to_many_parents, training_checks
 from .noisy_or import REGISTERED_MARGIN
 from .seeds import SeedPlan
 
@@ -143,6 +144,39 @@ def _planted_loglik(fam, gt: Grounder, a, tvals, child) -> float:
     return float(np.log(p[np.arange(len(cfg)), tvals[child]]).mean())
 
 
+def _planted_ll_vec(fam, gt: Grounder, a, tvals, child) -> np.ndarray:
+    """Log-likelihood of the child under the planted family, per grounding of a (test) world."""
+    cols, cards = zip(*[gt.column(a.etype, f, tvals) for f in fam.features]) if fam.features else ((), ())
+    cfg, _ = config_index(list(cols), list(cards), gt.skel.n[a.etype])
+    p = fam.table[cfg]
+    if fam.gate is not None:
+        p = np.where(gt.gate_mask(fam.gate, a.etype)[:, None], p, fam.default[None, :])
+    return np.log(p[np.arange(len(cfg)), tvals[child]])
+
+
+def _a0_ll_rows(train: Generated, test: Generated, child: str, feats, gate):
+    """A0's table on a test world: the log-likelihood per test grounding, the table row of each, and the training
+    groundings behind each row (the default row of a gated table is one more row)."""
+    a = train.schema.attr(child)
+    g = Grounder(train.schema, train.skeleton)
+    gt = Grounder(test.schema, test.skeleton)
+    cols, cards = zip(*[g.column(a.etype, f, train.values) for f in feats]) if feats else ((), ())
+    cols, cards = list(cols), list(cards)
+    mask = None if gate is None else g.gate_mask(gate, a.etype)
+    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask)
+    tcols = [gt.column(a.etype, f, test.values)[0] for f in feats]
+    tcfg, q = config_index(tcols, cards, test.skeleton.n[a.etype])
+    cfg, _ = config_index(cols, cards, train.skeleton.n[a.etype])
+    if gate is not None:
+        tcfg = np.where(gt.gate_mask(gate, a.etype), tcfg, q)
+        cfg = np.where(mask, cfg, q)
+    cases = np.bincount(cfg, minlength=len(table))
+    return np.log(table[tcfg, test.values[child]]), tcfg, cases
+
+
+LOW_SUPPORT = 20  # H6 secondary: rows fitted on fewer training groundings than this
+
+
 def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_subs=()) -> float:
     """Mean held-out log-likelihood of a table (parents ``feats``, optional ``gate``, optional extra context columns)."""
     a = train.schema.attr(child)
@@ -163,9 +197,7 @@ def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_s
     return float(np.log(table[cfg, test.values[child]]).mean())
 
 
-def _slot_key(slot: Slot) -> str:
-    """A stable text for a slot: ``fk>`` forwards, ``<fk`` backwards, then ``.attr``."""
-    return "".join((f"{st.fk}>" if st.fwd else f"<{st.fk}") for st in slot.path) + "." + slot.attr
+_slot_key = slot_key
 
 
 def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict:
@@ -188,6 +220,15 @@ def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict
         "planted_to_many": bool(any(not st.fwd for f in fam.features for st in f.slot.path)),
         "planted_share_outside_mode": outside,
     }
+
+
+WORLDS = "#worlds"  # suffix of the key of a data set's world records (realised related instances)
+
+
+def _world_rows(seed: int, size: int, gs) -> list[dict]:
+    """One marker per world of a theory with its realised related instances per relation (``generate.world_stats``)."""
+    worlds = {"train": gs.train, **{f"test{k}": t for k, t in gs.tests.items()}}
+    return [{"seed": seed, "size": size, "world": w, "stats": g.stats} for w, g in worlds.items()]
 
 
 def _gate_key(gate: Gate | None):
@@ -253,7 +294,7 @@ def gmain_theory(args) -> list[dict]:
             rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs)
             rec["ll_true"] = _planted_loglik(fam, gt, a, test.values, child)
         rows.append(rec)
-    return rows or [_dropped(seed, size, "no family with candidate slots")]
+    return (rows or [_dropped(seed, size, "no family with candidate slots")]) + _world_rows(seed, size, gs)
 
 
 def gshift_theory(args) -> list[dict]:
@@ -284,18 +325,42 @@ def gshift_theory(args) -> list[dict]:
         cols, cards = _one_columns(rng, gr, a.etype, cand, train.values)
         one_set = _best_one_set(y, a.r, cols, cards, base)
         one_table = fitted_table(y, a.r, [cols[j] for j in one_set], [cards[j] for j in one_set], 1.0, None)
-        ex_a0, ex_one = {}, {}
+        ex_a0, ex_one, low = {}, {}, {}
+        m["values"] = train.values
+        parents, deg = shift_inputs(gr, a, fam, train.values, m)
+        checks = {
+            **training_checks(gr, a, y, m, deg, parents),
+            "bic_gain_slots": None,
+        }
+        wgr = {"train": (gr, train.values)}
+        wgr.update({f"test{k}": (Grounder(t.schema, t.skeleton), t.values) for k, t in gs.tests.items()})
+        planted_parents = to_many_parents(fam, a, wgr)
+        no = family_noisy_or(train.schema, gr, train.values, child, cand, m, REGISTERED_MARGIN)
+        if no is not None:
+            checks["bic_gain_slots"] = float(no["bic_gain_slots"])
         for k, test in gs.tests.items():
             gt = Grounder(test.schema, test.skeleton)
-            ll_true = _planted_loglik(fam, gt, a, test.values, child)
-            ll_a0 = _heldout(train, test, child, m["feats"], m["gate"])
+            ll_true_vec = _planted_ll_vec(fam, gt, a, test.values, child)
+            ll_true = float(ll_true_vec.mean())
+            ll_vec, rows_of, cases = _a0_ll_rows(train, test, child, m["feats"], m["gate"])
+            ll_a0 = float(ll_vec.mean())
+            on_low = cases[rows_of] < LOW_SUPPORT  # test groundings whose row had few training groundings
+            low[str(k)] = {
+                "excess_low": float((ll_true_vec - ll_vec)[on_low].sum() / len(ll_vec)),
+                "share_low": float(on_low.mean()),
+            }
             ocols, _ = _one_columns(rng, gt, a.etype, [cand[j] for j in one_set], test.values)
             ocfg, _ = config_index(ocols, [cards[j] for j in one_set], test.skeleton.n[a.etype])
             ll_one = float(np.log(one_table[ocfg, test.values[child]]).mean())
             ex_a0[str(k)] = ll_true - ll_a0
             ex_one[str(k)] = ll_true - ll_one
-        rows.append({"seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one})
-    return rows or [_dropped(seed, size, "no family with a planted to-many parent")]
+        rows.append(
+            {
+                "seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one,
+                "low_support": low, "checks": checks, "planted_parents": planted_parents,
+            }
+        )  # fmt: skip
+    return (rows or [_dropped(seed, size, "no family with a planted to-many parent")]) + _world_rows(seed, size, gs)
 
 
 def gout_theory(args) -> list[dict]:
@@ -311,7 +376,8 @@ def gout_theory(args) -> list[dict]:
                 "the generator could not make the theory (no template takes the mechanism, or another generator error)",
             )
         ]
-    return [r]
+    worlds = [{"seed": seed, "size": size, "world": w, "stats": st} for w, st in r.pop("world_stats").items()]
+    return [r, *worlds]
 
 
 def gshift_false_theory(args) -> list[dict]:
@@ -319,10 +385,13 @@ def gshift_false_theory(args) -> list[dict]:
     seed, size, margin = args
     s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, margin=margin)
     try:
-        rows = h6c_dev.false_selection_one(seed, s)
+        gs = generate_config(seed, preset("G-shift", root_entities=size, test_fan_ins=()))
     except ValueError as e:
         return [_dropped(seed, size, f"the generator failed: {e}")]
-    return rows or [_dropped(seed, size, "no family with a planted to-many parent and a noisy-or candidate")]
+    rows = h6c_dev.false_selection_one(seed, s, gs)
+    return (rows or [_dropped(seed, size, "no family with a planted to-many parent and a noisy-or candidate")]) + (
+        _world_rows(seed, size, gs)
+    )
 
 
 def _dropped(seed: int, size: int, reason: str) -> dict:
@@ -342,7 +411,8 @@ def _run(fn, jobs_args: list, jobs: int, name: str, drops: dict, records: dict) 
             out = list(ex.map(fn, jobs_args, chunksize=2))
     rows = [r for part in out for r in part]
     drops[name] = [(r["seed"], r["dropped"]) for r in rows if "dropped" in r]
-    records[name] = [r for r in rows if "dropped" not in r]
+    records[name + WORLDS] = [r for r in rows if "world" in r]
+    records[name] = [r for r in rows if "dropped" not in r and "world" not in r]
     return records[name]
 
 
@@ -873,8 +943,15 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
         for name, rows in (res.records or {}).items():
             records.setdefault(name, rows)
     rec_path = out / "records.jsonl"
-    with rec_path.open("w") as f:
+    worlds_path = out / "worlds.jsonl"
+    with worlds_path.open("w") as f:  # realised related instances per relation, for every world of every data set
         for name, rows in records.items():
+            for r in rows if name.endswith(WORLDS) else []:
+                f.write(
+                    json.dumps(_no_nan({"dataset": name[: -len(WORLDS)], **r}), sort_keys=True, allow_nan=False) + "\n"
+                )
+    with rec_path.open("w") as f:
+        for name, rows in (kv for kv in records.items() if not kv[0].endswith(WORLDS)):
             for r in rows:
                 f.write(json.dumps(_no_nan({"dataset": name, **r}), sort_keys=True, allow_nan=False) + "\n")
     tests_path = out / "tests.json"
@@ -909,4 +986,4 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
         )
         + "\n"
     )
-    return [rec_path, tests_path, run_path]
+    return [rec_path, worlds_path, tests_path, run_path]
