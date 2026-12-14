@@ -1,0 +1,31 @@
+account_id,district_id,frequency,date
+ac1,d14,issuance after transaction,1998-06-21
+ac2,d14,monthly issuance,1996-11-28
+ac3,d2,monthly issuance,1995-11-01
+ac4,d12,weekly issuance,1993-01-26
+ac5,d13,issuance after transaction,1997-03-14
+ac6,d15,issuance after transaction,1997-08-19
+ac7,d15,issuance after transaction,1994-02-11
+ac8,d12,issuance after transaction,1993-10-27
+ac9,d14,weekly issuance,1995-01-26
+ac10,d14,issuance after transaction,1993-12-28
+ac11,d4,weekly issuance,1993-09-26
+ac12,d6,issuance after transaction,1996-11-13
+ac13,d10,monthly issuance,1995-07-06
+ac14,d12,weekly issuance,1995-06-02
+ac15,d9,issuance after transaction,1995-03-21
+ac16,d3,monthly issuance,1994-03-14
+ac17,d2,issuance after transaction,1994-05-07
+ac18,d13,monthly issuance,1997-03-23
+ac19,d7,weekly issuance,1998-10-26
+ac20,d11,monthly issuance,1995-03-11
+ac21,d5,issuance after transaction,1994-01-10
+ac22,d3,issuance after transaction,1995-03-23
+ac23,d13,issuance after transaction,1995-05-09
+ac24,d3,issuance after transaction,1994-03-05
+ac25,d14,monthly issuance,1993-08-03
+ac26,d3,monthly issuance,1996-03-02
+ac27,d2,weekly issuance,1996-03-13
+ac28,d13,issuance after transaction,1993-06-05
+ac29,d2,issuance after transaction,1998-04-12
+ac30,d10,monthly issuance,1993-05-28

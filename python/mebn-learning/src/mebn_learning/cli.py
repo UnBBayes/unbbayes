@@ -10,10 +10,13 @@ from pathlib import Path
 from . import __version__
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
+from .datasets import describe
 from .generate import generate_to_folder
+from .importer import import_database
 from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
+from .relational import RULE_SETS
 from .report import render_report
 
 
@@ -46,6 +49,18 @@ def _build_parser() -> argparse.ArgumentParser:
     m.add_argument("--root-entities", type=int, default=200)
     m.add_argument("--test-root-entities", type=int, default=150)
     m.add_argument("--out", type=Path, help="folder for report.md and raw.json (default: print the report)")
+
+    i = sub.add_parser(
+        "import", help="read a relational database (CSV folder with database.json, or SQLite) into a data folder"
+    )
+    i.add_argument("source", type=Path)
+    i.add_argument("out", type=Path)
+    i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+
+    d = sub.add_parser(
+        "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
+    )
+    d.add_argument("name", nargs="?")
 
     l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
     l.add_argument("folder", type=Path)
@@ -99,6 +114,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"wrote {args.out / 'report.md'} and raw.json")
             else:
                 print(text)
+
+        elif args.command == "import":
+            ld = import_database(args.source, args.out, RULE_SETS[args.rules])
+            print(
+                f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
+            )
+        elif args.command == "datasets":
+            print(describe(args.name))
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(
