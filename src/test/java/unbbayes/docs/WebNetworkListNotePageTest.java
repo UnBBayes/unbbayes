@@ -37,7 +37,7 @@ public class WebNetworkListNotePageTest {
 			String text = read(page);
 			assertTrue(page + " names the setting", text.contains("unbbayes.web.list-networks"));
 			assertTrue(page + " names the environment variable", text.contains("UNBBAYES_WEB_LIST_NETWORKS=gallery"));
-			assertTrue(page + " names the fixed version", text.contains("1.0.0-rc2"));
+			assertTrue(page + " names the fixed version", text.contains("1.0.0-rc3"));
 			assertTrue(page + " names the test", text.contains("ListNetworksModeRestTest"));
 			assertTrue(page + " refers to issue #1332", text.contains("#1332"));
 		}
