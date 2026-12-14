@@ -1,0 +1,153 @@
+"""A noisy-or over a count as a candidate local distribution, scored by BIC.
+
+A table over the aggregators VALUE, ANY and MODE cannot say "each related instance in state v independently turns
+the child on": its input is a summary, and the summary's distribution moves with the number of related instances
+(pilot Experiment 6; hypothesis H6, part C). The noisy-or has two parameters whatever the number of instances::
+
+    P(child = on | c) = 1 - (1 - leak) * (1 - q) ** c
+
+where ``c`` is the number of related instances (through one many-valued slot) in parent state ``v``. The rest of the
+probability, ``1 - P(on)``, is split over the child's other states by fixed weights (their share among the rows where
+the child is not on, with a half-count added to each so that no state gets probability zero).
+
+``best_candidate`` tries every many-valued slot, every parent state ``v`` and every child state ``on``, and compares the
+best noisy-or by BIC with the tables the learner could use instead: no parents, a table over one aggregator of the same
+slot, and the learner's own most probable table. It is chosen only if its BIC is higher than all of them.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from scipy.optimize import minimize
+from scipy.special import expit
+
+from .core import Grounder, Schema, Slot, config_index, is_single_valued, variants
+
+LEAK_Q_BOUNDS = (0.001, 0.999)  # both parameters stay inside, so that no outcome gets probability zero
+
+
+def probabilities(count: np.ndarray, leak: float, q: float, weights: list[float], r: int, on: int) -> np.ndarray:
+    """Rows of P(child | count): ``on`` gets the noisy-or, the other states share the rest by ``weights``."""
+    p1 = 1.0 - (1.0 - leak) * (1.0 - q) ** np.asarray(count)
+    probs = np.empty((len(p1), r))
+    probs[:, on] = p1
+    for k, w in zip([s for s in range(r) if s != on], weights, strict=True):
+        probs[:, k] = (1.0 - p1) * w
+    return probs
+
+
+def _unpack(theta) -> tuple[float, float]:
+    lo, hi = LEAK_Q_BOUNDS
+    leak, q = (lo + (hi - lo) * float(expit(np.clip(t, -8.0, 8.0))) for t in theta)
+    return leak, q
+
+
+def fit(y: np.ndarray, r: int, count: np.ndarray, on: int) -> dict:
+    """Maximum-likelihood noisy-or for child values ``y`` given related-instance counts ``count``.
+
+    The likelihood separates: (leak, q) from whether the child is on, the weights from the rows where it is not.
+    Rows with the same count are pooled, so the fit costs the same on 100 rows or 100 thousand.
+    """
+    is_on = y == on
+    cs, inv = np.unique(count, return_inverse=True)
+    n_c = np.bincount(inv, minlength=len(cs)).astype(float)
+    on_c = np.bincount(inv, weights=is_on.astype(float), minlength=len(cs))
+
+    def nll(theta) -> float:
+        leak, q = _unpack(theta)
+        p1 = np.clip(1.0 - (1.0 - leak) * (1.0 - q) ** cs, 1e-12, 1.0 - 1e-12)
+        return -float((on_c * np.log(p1) + (n_c - on_c) * np.log1p(-p1)).sum())
+
+    starts = ([-2.0, -1.0], [-3.0, 0.0], [0.0, -2.0])
+    best = min((minimize(nll, np.array(s), method="Nelder-Mead") for s in starts), key=lambda o: o.fun)
+    leak, q = _unpack(best.x)
+    others = [s for s in range(r) if s != on]
+    share = np.array([(y == s).sum() + 0.5 for s in others], dtype=float)
+    weights = (share / share.sum()).tolist()
+    probs = probabilities(count, leak, q, weights, r, on)
+    loglik = float(np.log(probs[np.arange(len(y)), y]).sum())
+    n_par = 2 + (r - 2)  # leak, q, and the free weights over the other states
+    return {"leak": leak, "q": q, "weights": weights, "loglik": loglik, "n_params": n_par}
+
+
+def upper_bound(y: np.ndarray, r: int, count: np.ndarray, on: int) -> float:
+    """The BIC no noisy-or on this count and on-state can exceed (a pruning test; it never changes the result).
+
+    The Bernoulli part of the likelihood cannot beat a free probability per distinct count, and the weights part is the
+    same for every noisy-or with this on-state, so the bound is that saturated likelihood with the noisy-or's penalty.
+    """
+    is_on = y == on
+    cs, inv = np.unique(count, return_inverse=True)
+    n_c = np.bincount(inv, minlength=len(cs)).astype(float)
+    on_c = np.bincount(inv, weights=is_on.astype(float), minlength=len(cs))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        bern = float(
+            np.where(on_c > 0, on_c * np.log(on_c / n_c), 0.0).sum()
+            + np.where(n_c - on_c > 0, (n_c - on_c) * np.log((n_c - on_c) / n_c), 0.0).sum()
+        )
+    others = [s for s in range(r) if s != on]
+    share = np.array([(y == s).sum() + 0.5 for s in others], dtype=float)
+    w = share / share.sum()
+    off = np.array([(y == s).sum() for s in others], dtype=float)
+    weights_ll = float((off * np.log(w)).sum())
+    return bic(bern + weights_ll, 2 + (r - 2), len(y))
+
+
+def bic(loglik: float, n_params: int, n: int) -> float:
+    """BIC as a score to maximise: log-likelihood minus half the parameters times log n."""
+    return loglik - 0.5 * n_params * math.log(max(n, 1))
+
+
+def bic_table(y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int]) -> float:
+    """BIC of the maximum-likelihood table over the given columns (every row of the table counts as parameters)."""
+    cfg, q = config_index(cols, cards, len(y))
+    counts = np.bincount(cfg * r + y, minlength=q * r).reshape(q, r).astype(float)
+    totals = counts.sum(axis=1, keepdims=True)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        loglik = float(np.where(counts > 0, counts * np.log(counts / totals), 0.0).sum())
+    return bic(loglik, q * (r - 1), len(y))
+
+
+def best_candidate(
+    schema: Schema,
+    g: Grounder,
+    values: dict[str, np.ndarray],
+    child: str,
+    slots: list[Slot],
+    map_bic: float | None = None,
+) -> dict | None:
+    """The best noisy-or candidate of ``child`` and whether BIC prefers it to every table; ``None`` if no slot is many-valued.
+
+    ``map_bic`` is the BIC of the learner's own table for the child (``None``: compare with the tables of the slots only).
+    The result holds the fit, the slot, both states, ``bic``, ``table_bic`` (the best table) and ``bic_gain`` (their
+    difference); ``chosen`` is true when the gain is positive.
+    """
+    a = schema.attr(child)
+    y = values[child]
+    many = [s for s in slots if not is_single_valued(s.path)]
+    if not many:
+        return None
+    table_bic = bic_table(y, a.r, [], [])
+    if map_bic is not None:
+        table_bic = max(table_bic, map_bic)
+    best: dict | None = None
+    for slot in many:
+        counts = g.counts(a.etype, slot, values)
+        for f in variants(schema, slot):
+            col, card = g.column(a.etype, f, values)
+            table_bic = max(table_bic, bic_table(y, a.r, [col], [card]))
+        for v in range(counts.shape[1]):
+            for on in range(a.r):
+                if best is not None and upper_bound(y, a.r, counts[:, v], on) <= best["bic"]:
+                    continue
+                fit_ = fit(y, a.r, counts[:, v], on)
+                score = bic(fit_["loglik"], fit_["n_params"], len(y))
+                if best is None or score > best["bic"]:
+                    best = {**fit_, "slot": slot, "parent_state": v, "on_state": on, "bic": score}
+    assert best is not None
+    best["table_bic"] = table_bic
+    best["bic_gain"] = best["bic"] - table_bic
+    best["chosen"] = bool(best["bic_gain"] > 0)
+    return best

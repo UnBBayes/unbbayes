@@ -52,4 +52,15 @@ def render_report(theory: dict, title: str = "Learned theory") -> str:
             out += ["| arc | probability | source |", "|---|---|---|"]
             out += [f"| {a['description']} | {a['probability']:.3f} | {a['source']} |" for a in fam["arcs"]]
             out.append("")
+        no = fam.get("noisy_or")
+        if no:
+            verdict = (
+                "chosen: BIC prefers it to every table" if no["chosen"] else "not chosen: a table has the higher BIC"
+            )
+            line = (
+                f"Noisy-or candidate: {no['description']}, child state {no['on_state']} as the 'on' state "
+                f"(leak {no['leak']:.3f}, q {no['q']:.3f}). BIC {no['bic']:.1f} against {no['table_bic']:.1f} for the best "
+                f"table (gain {no['bic_gain']:+.1f}): {verdict}."
+            )
+            out += [line, ""]
     return "\n".join(out) + "\n"

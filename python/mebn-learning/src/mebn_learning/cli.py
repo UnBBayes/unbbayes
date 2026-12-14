@@ -12,6 +12,8 @@ from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
 from .generate import generate_to_folder
 from .learn import learn_theory
+from .measure import Settings, run_h6c
+from .measure import render as render_h6c
 from .report import render_report
 
 
@@ -36,6 +38,14 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="NAME=VALUE",
         help="override any setting of docs/generator.md (VALUE is JSON, e.g. max_parents=3); repeatable",
     )
+
+    m = sub.add_parser("measure", help="measure a hypothesis on generated data (development run, not the confirmation)")
+    m.add_argument("what", choices=["h6c"], help="h6c: the noisy-or candidate (benefit and false selection)")
+    m.add_argument("--seed0", type=int, required=True, help="first seed; no default: every run names its seeds")
+    m.add_argument("--theories", type=int, default=30)
+    m.add_argument("--root-entities", type=int, default=200)
+    m.add_argument("--test-root-entities", type=int, default=150)
+    m.add_argument("--out", type=Path, help="folder for report.md and raw.json (default: print the report)")
 
     l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
     l.add_argument("folder", type=Path)
@@ -79,6 +89,16 @@ def main(argv: list[str] | None = None) -> int:
             gs = generate_to_folder(args.folder, args.seed, cfg)
             extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
             print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
+        elif args.command == "measure":
+            res = run_h6c(Settings(args.seed0, args.theories, args.root_entities, args.test_root_entities))
+            text = render_h6c(res)
+            if args.out:
+                args.out.mkdir(parents=True, exist_ok=True)
+                (args.out / "report.md").write_text(text)
+                (args.out / "raw.json").write_text(json.dumps(res, indent=2) + "\n")
+                print(f"wrote {args.out / 'report.md'} and raw.json")
+            else:
+                print(text)
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(
