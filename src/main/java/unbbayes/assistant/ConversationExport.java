@@ -274,7 +274,7 @@ public final class ConversationExport {
 		return new Saved(md, json, before, after);
 	}
 
-	/** A file name for a save at {@code time}: {@code unbbayes-assistant-2026-12-14-0930}. */
+	/** A file name for a save at {@code time}: {@code unbbayes-assistant-2026-12-14-093015}. */
 	public static String baseName(long time) {
 		SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT);
 		return "unbbayes-assistant-" + format.format(new Date(time));

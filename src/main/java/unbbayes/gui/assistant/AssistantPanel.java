@@ -2066,7 +2066,7 @@ public class AssistantPanel extends JPanel {
 		String body = text("reportBody", settings.getModel(), String.valueOf(unbbayesVersion()), names.toString());
 		try {
 			return "https://github.com/UnBBayes/unbbayes/issues/new?labels="
-					+ java.net.URLEncoder.encode("found:user,project:assistant", "UTF-8") + "&title="
+					+ java.net.URLEncoder.encode("project:assistant", "UTF-8") + "&title="
 					+ java.net.URLEncoder.encode(text("reportTitle"), "UTF-8").replace("+", "%20") + "&body="
 					+ java.net.URLEncoder.encode(body, "UTF-8").replace("+", "%20");
 		} catch (java.io.UnsupportedEncodingException e) {

@@ -31,7 +31,7 @@ public class ConversationExportTest {
 
 	private static final String KEY = "AIzaTEST-not-a-real-key-123456";
 	private static final String TOKEN = "ghp_TESTTOKEN0000111122223333";
-	private static final String HOME = "/Users/someone";
+	private static final String HOME = "/Users/you";
 
 	/** A log with one question, an answer with a good and a failed tool call, at fixed times. */
 	private static ConversationLog log() {
