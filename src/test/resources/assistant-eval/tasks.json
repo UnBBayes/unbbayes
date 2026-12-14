@@ -138,7 +138,7 @@
      "expect": {"minNodes": 3, "minEdges": 2, "tables": true, "shown": true, "suggest": true},
      "replies": ["Yes, use your suggested numbers."]},
     {"id": "hands-build-8", "kind": "build", "network": "empty",
-     "question": "Let's build a weather network together, step by step, explaining each part: Cloudy causes Rain and affects the Sprinkler, and both wet the grass. Then show it working.",
+     "question": "Let's build a weather network together, step by step, explaining each part: Cloudy causes Rain and affects the Sprinkler, and both cause WetGrass. Then show it working.",
      "expect": {"nodes": ["Cloudy", "Rain", "Sprinkler", "WetGrass"], "minEdges": 4, "tables": true, "shown": true, "suggest": true},
      "replies": ["Yes, use your suggested numbers."]},
     {"id": "hands-build-9", "kind": "build", "network": "empty",
