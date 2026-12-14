@@ -252,7 +252,8 @@ averaging needs complete data: with missing values (`?`), untick it.
 On the learning benchmark of 12 December 2026
 ([results](../developer/learning-benchmark-results.md), [#1080](https://github.com/UnBBayes/unbbayes/issues/1080)),
 tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
-network closest to the true one on Insurance, a 27-variable network: 22.7 arc changes away on 10,000 cases,
+network closest to the true one on Insurance, a 27-variable network, among the learners not given the true
+variable order: 22.7 arc changes away on 10,000 cases,
 against 28.7 for tabu search run once and 27.3 for GES with BIC. It took 23 seconds instead of half a second.
 
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs

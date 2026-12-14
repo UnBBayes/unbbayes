@@ -290,7 +290,7 @@ No benchmark de aprendizagem de 12 de dezembro de 2026
 ([resultados](../developer/learning-benchmark-results.md), em inglês;
 [#1080](https://github.com/UnBBayes/unbbayes/issues/1080)), a busca tabu com BIC e média bootstrap sobre 50
 reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
-27 variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
+27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
 com BIC. Levou 23 segundos em vez de meio segundo.
 
 ## Problemas conhecidos
