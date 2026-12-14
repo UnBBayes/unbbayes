@@ -295,3 +295,43 @@ and R15 and R16 in
       records of part C, and the record of the noisy-or child.
     - Without this, later code would have to generate the theories again from confirmation seeds
       to tell which relation a family's result belongs to.
+24. **R17 (ruling): memory and time never change a setting or leave a theory out.** Ruled on 14
+    December 2026 at 05:22 UTC on issue #1779, after the rehearsal of the run failed on memory
+    (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7688536812). The research lead
+    had seen no result of the confirmatory measures.
+    - Every theory of every data set runs at the plan's sizes. No theory is skipped, cut short or
+      dropped for memory or time, and no size, fan-in or path length is lowered.
+    - Two ways out were offered and refused: fewer root entities in the test worlds at fan-in 6
+      and 12, and a cap on the path length for the G-shift test worlds. Both change what H6
+      measures, and the cap changes a registered setting.
+    - The remedy is a change of the grounding code that keeps every number: the counts of a
+      two-step path that goes forward and then back are computed without the matrix of pairs.
+      Its conditions are a test that the new counts equal the old ones, and records that are the
+      same byte for byte before and after, wherever the old code can run.
+    - A command stopped for memory after the run freeze may be started again as it is, with the
+      same commit and the same seeds. Nothing of the stopped run is read. A code change is a
+      second run freeze.
+    - The records do not depend on the number of jobs.
+    - If a command cannot finish at the plan's sizes, the run stops. The remedy is then an
+      amendment, never a quiet change.
+25. **R18 (ruling): one run on one named platform is the confirmation.** Ruled on 14 December
+    2026 at 07:53 UTC on issue #1719, after a test gave last-digit differences between macOS and
+    Linux (https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7691537615). The research
+    lead had seen no result of the confirmatory measures.
+    - `run-freeze.md` names the reference platform before the run: the machine's architecture,
+      the operating system with its version, and Python. The other packages come from the lock
+      file of the frozen commit. `run.json` records what each command used, and a difference from
+      `run-freeze.md` is a deviation that the report lists.
+    - The records of that run are the registered results. No output of another platform replaces
+      them.
+    - On the reference platform the records are a function of the commit and the seeds: the same
+      byte for byte with any number of jobs and at every start. A difference there is a failure,
+      and the run stops.
+    - A run on another platform is a reproduction, which the plan does not require. Every discrete
+      field must be equal, and every real-valued field equal within a tolerance that
+      `run-freeze.md` states before the run. The tolerance has an absolute and a relative part. It
+      may differ by kind of field, because the noisy-or is fitted by an optimiser.
+    - A flip is a discrete field or a test decision that differs although the real-valued inputs
+      agree within the tolerance. It is a reported difference, and the reference platform decides.
+      It is not a failure, and it gives no ground for another run. If it changes the outcome of a
+      registered test, the report says so wherever it states that outcome.
