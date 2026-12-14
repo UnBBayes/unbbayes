@@ -110,6 +110,20 @@ when `ops` holds only `set_evidence` steps with findings the desktop path enters
   (`docs/research/algorithms/junction-tree/asia_enumeration.py`).
 - A bug fix that changes numbers adds or updates a case in the same PR.
 
+## Runners and seed set
+
+- **Java:** `src/test/java/unbbayes/parity/ParityCorpusTest.java`, through `ActionRegistry` in process (and the recorder).
+- **REST:** `web/server/src/test/java/unbbayes/web/parity/ParityCorpusRestTest.java` (#1467). It imports
+  each case's network with `POST /api/v1/networks/import`, sends `ops` as one
+  `POST /api/v1/networks/{id}/actions/batch`, and runs each `expect` entry with
+  `POST …/actions/{action}`. It reads these files itself, as the Python runner will.
+- **Python:** pytest through the client, with python-0.1.0 (#1320).
+
+The seed set covers Asia (the ADR-001 anchor, X-ray and dyspnoea, merged evidence), ALARM, Cardio and the car-buyer
+influence diagram, with hard findings, ruled-out states (`not`), likelihood (virtual) findings and, in `asia-jeffrey`, a
+Jeffrey-rule finding (`{"soft": [0.7, 0.3]}`, a target marginal; #1680). The Java runner checks that case
+against the desktop with its "use soft evidence instead of likelihood evidence" option.
+
 ## Finding the corpus
 
 Runners look for the folder in this order: their own setting (Java: the system property

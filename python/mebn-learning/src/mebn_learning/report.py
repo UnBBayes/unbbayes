@@ -1,0 +1,55 @@
+"""Markdown report of a learned theory: every arc with its probability and source."""
+
+from __future__ import annotations
+
+from .dataio import schema_from_dict
+
+
+def _feature_text(schema, child: str, f: dict) -> str:
+    """One-line reading of a feature: aggregator, template and path."""
+    from .core import Step, describe_path
+
+    etype = schema.attr(child).etype
+    path = tuple(Step(s["fk"], s["fwd"]) for s in f["path"])
+    agg = f["agg"]
+    name = {
+        "VALUE": "value",
+        "MODE": "most frequent value",
+        "ANY": f"any instance in state {agg[1] if len(agg) > 1 else ''}",
+    }[agg[0]]
+    return f"{name} of {f['attr']} via {describe_path(schema, etype, path)}"
+
+
+def render_report(theory: dict, title: str = "Learned theory") -> str:
+    """Render the dict returned by ``learn_theory`` as Markdown.
+
+    Per template: the parents of the most probable set (with aggregators and gate), then a table of
+    every candidate arc with its posterior probability and source.
+    """
+    schema, order = schema_from_dict(theory["schema"])
+    note = (
+        "Arc probability = posterior inclusion probability of the slot under the relational "
+        "Bayesian-Dirichlet score (uniform inclusion prior). Source `data` means the arc is supported "
+        "by the counts alone; no elicited statement was used."
+    )
+    out = [f"# {title}", "", note, ""]
+    for child in order:
+        fam = theory["families"][child]
+        m = fam["map"]
+        out += [f"## {child} ({fam['entity_type']}, {fam['states']} states)", ""]
+        if m["features"]:
+            out.append("Most probable parents (posterior weight " + f"{m['posterior_weight']:.3f}):")
+            out += [f"- {_feature_text(schema, child, f)}" for f in m["features"]]
+        else:
+            out.append(f"No parents (posterior weight {m['posterior_weight']:.3f}).")
+        if m["gate"]:
+            g = m["gate"]
+            out.append(
+                f"- gate: {'' if g['positive'] else 'not '}{g['sub']} (probability of some gate {m['gate_probability']:.3f})"
+            )
+        out.append("")
+        if fam["arcs"]:
+            out += ["| arc | probability | source |", "|---|---|---|"]
+            out += [f"| {a['description']} | {a['probability']:.3f} | {a['source']} |" for a in fam["arcs"]]
+            out.append("")
+    return "\n".join(out) + "\n"

@@ -24,6 +24,11 @@
 	<description>The web platform's service: networks, ops and queries over the action layer.</description>
 
 	<properties>
+		<!--
+			The short git sha this jar is built from, shown by GET /api/info (#1392). A build with no git
+			leaves "unknown"; CI and the Dockerfile pass it as -Dunbbayes.commit=SHA (the web README shows how)
+		-->
+		<unbbayes.commit>unknown</unbbayes.commit>
 		<java.version>21</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core this service is built against; keep it at the root pom's version -->
@@ -126,6 +131,8 @@
 						<configuration>
 							<additionalProperties>
 								<core.version>${unbbayes.version}</core.version>
+								<!-- the git commit this was built from, for /api/info (#1392); see unbbayes.commit -->
+								<commit>${unbbayes.commit}</commit>
 							</additionalProperties>
 						</configuration>
 					</execution>

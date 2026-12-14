@@ -46,12 +46,14 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_checks_still_run_the_same_scripts(self):
         for script in ("tools/checks/private_paths.py", "tools/checks/doc_links.py", "tools/checks/release_kit.py",
-                       "unittest discover tools/checks", "tools/ci/test_workflow_paths.py", "mkdocs build --strict"):
+                       "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
     def test_the_private_paths_step_runs_all_three_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
         self.assertEqual(3, block.count("|| status=1"))
+        # every tools/ci test runs by discovery, so a new one is never forgotten (#1704)
+        self.assertIn("python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1", block)
         self.assertIn('exit "$status"', block)
 
 

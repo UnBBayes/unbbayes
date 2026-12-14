@@ -32,7 +32,7 @@ public final class ServerConfig {
 			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
 			"                          (0 picks a free port)",
 			"  --host HOST             address to listen on with --http (default 127.0.0.1, this computer only)",
-			"  --token TOKEN           bearer token clients must send with --http (at least 16 characters);",
+			"  --token TOKEN           bearer token clients must send with --http (16+ characters, 8+ different, printable ASCII);",
 			"                          better: set UNBBAYES_MCP_TOKEN. Without either, one is made and printed",
 			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
 			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
@@ -66,6 +66,9 @@ public final class ServerConfig {
 
 	/** Shortest token accepted: a guessable token over a tunnel would expose the allowed folders. */
 	static final int MIN_TOKEN_LENGTH = 16;
+
+	/** Fewest different characters in a token: "aaaaaaaaaaaaaaaa" has the length but no strength. */
+	static final int MIN_TOKEN_DISTINCT = 8;
 
 	private ServerConfig(List<Path> roots) {
 		this.roots = roots;
@@ -223,8 +226,33 @@ public final class ServerConfig {
 		if (token == null) {
 			token = HttpTransport.randomToken();
 			tokenGenerated = true;
-		} else if (token.length() < MIN_TOKEN_LENGTH) {
+		} else {
+			checkTokenStrength(token);
+		}
+	}
+
+	/**
+	 * Refuses a token a person could not use or an attacker would guess. The message never repeats
+	 * the token: it would end up in a terminal, a log or a launcher's error dialog.
+	 *
+	 * @throws IllegalArgumentException if the token is short, has few different characters, or has
+	 * a character that cannot travel in an {@code Authorization} header unchanged (a space, a
+	 * control character, anything outside printable ASCII)
+	 */
+	static void checkTokenStrength(String token) {
+		if (token.length() < MIN_TOKEN_LENGTH) {
 			throw new IllegalArgumentException("the token must have at least " + MIN_TOKEN_LENGTH + " characters");
+		}
+		for (int i = 0; i < token.length(); i++) {
+			char c = token.charAt(i);
+			if (c <= ' ' || c >= 127) {
+				// a space at either end would also be trimmed off by the header check, so it could never match
+				throw new IllegalArgumentException("the token may only have printable ASCII characters, no spaces");
+			}
+		}
+		if (token.chars().distinct().count() < MIN_TOKEN_DISTINCT) {
+			throw new IllegalArgumentException("the token is too easy to guess: use at least " + MIN_TOKEN_DISTINCT
+					+ " different characters, for example the output of: openssl rand -hex 24");
 		}
 	}
 

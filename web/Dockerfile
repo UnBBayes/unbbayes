@@ -37,8 +37,11 @@ RUN tools/release/web/install-pinned.sh
 COPY examples/bn examples/bn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
+# COMMIT is the short git sha shown by /api/info (#1392). The build context has no .git, so it comes in as a
+# build argument: docker build --build-arg COMMIT=$(git rev-parse --short HEAD) ...; "unknown" without it.
+ARG COMMIT=unknown
 RUN cd web/server \
-    && mvn -B -q -DskipTests -Pclient package \
+    && mvn -B -q -DskipTests -Pclient -Dunbbayes.commit="$COMMIT" package \
     && cp target/unbbayes-web-server-*.jar /unbbayes-web.jar
 # how many files the build added to the seeded repository (the installed core and MCP module are about 40)
 RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
