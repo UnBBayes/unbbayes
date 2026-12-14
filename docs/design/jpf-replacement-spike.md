@@ -45,6 +45,23 @@ JPF registry calls in the managers: `isPluginDescriptorAvailable` 24, `getPlugin
 one plug-in where an OSGi host might remove an adaptation layer, and also the one most likely to show class-loader
 clashes under ServiceLoader or PF4J.
 
+## Rows answerable from Maven Central (the Uber TL's comparison rows, agent-org#218)
+
+Measured from the artifacts themselves on 2026-12-14 (class-file versions, POMs, release dates), not from memory.
+
+| Row | JPF 1.5 (today) | ServiceLoader + own manager | PF4J 3.16.1 | Felix 8.1.0 (7.0.5) |
+|---|---|---|---|---|
+| Java floor (UnBBayes is `--release 8`) | 8 (class files 50) | JDK itself, 8 | **8** (all 97 classes major 52; multi-release jar) | **11** (339 classes major 55); **7.0.5 is 8** (321 classes major 52) but dates from 2022-05 |
+| Jar / dependency weight | 202 KB, no deps | 0 (JDK) + our loader code | 143 KB + slf4j-api + java-semver + asm (3 compile deps) | 822 KB (778 KB for 7.0.5), no deps; plug-ins become bundles with OSGi manifests |
+| Install/remove at runtime | publish/unpublish by location | URLClassLoader per plug-in: install and remove work, unload only when the loader is released | `loadPlugin`/`unloadPlugin`/`deletePlugin`, built in | full bundle lifecycle (install, update, uninstall) built in |
+| Existing `plugin.xml` | native | a converter (plugin.xml to `META-INF/services` plus a small manifest) | a converter to `plugin.properties`/manifest + `@Extension` | a converter to `MANIFEST.MF` bundles (Import/Export-Package: the largest change) |
+| Licence | CPL/LGPL-style (JPF) | n/a | Apache-2.0 (project page; the POM has no licence element, to double-check before the ADR) | Apache-2.0 (manifest `Bundle-License`) |
+| Maintenance (last releases on Central) | none since 2007; republished by us (#1657) | ours | 3.14.0 2025-11, 3.14.1 2026-01, 3.15.0 2026-01, 3.15.1 2026-08, 3.16.0 2026-09, 3.16.1 2026-11 | 8.0.0 2026-10-26, 8.1.0 2026-12-08 (7.0.5 is the last 7.x, 2022) |
+
+Reading: **Felix 8.x raises the Java floor to 11** while UnBBayes still targets 8 (#1440); using Felix 7.0.5 keeps 8 but
+is unmaintained since 2022. PF4J keeps 8 and is active, at the cost of 3 small dependencies. Those two facts are
+independent of the prototypes; the prototypes measure the rest (start-up time, isolation, code changed).
+
 ## Fixed in all three options (from the CoS's comment on #1734)
 
 The plug-in API is plain Java interfaces in the core (actions #1003, inference algorithms, file formats, modules), found
