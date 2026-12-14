@@ -117,12 +117,13 @@ def best_candidate(
     child: str,
     slots: list[Slot],
     map_bic: float | None = None,
+    margin: float = 0.0,
 ) -> dict | None:
     """The best noisy-or candidate of ``child`` and whether BIC prefers it to every table; ``None`` if no slot is many-valued.
 
     ``map_bic`` is the BIC of the learner's own table for the child (``None``: compare with the tables of the slots only).
     The result holds the fit, the slot, both states, ``bic``, ``table_bic`` (the best table) and ``bic_gain`` (their
-    difference); ``chosen`` is true when the gain is positive.
+    difference); ``chosen`` is true when the gain exceeds ``margin`` nats of BIC (default 0: plain BIC).
     """
     a = schema.attr(child)
     y = values[child]
@@ -149,5 +150,5 @@ def best_candidate(
     assert best is not None
     best["table_bic"] = table_bic
     best["bic_gain"] = best["bic"] - table_bic
-    best["chosen"] = bool(best["bic_gain"] > 0)
+    best["chosen"] = bool(best["bic_gain"] > margin)
     return best

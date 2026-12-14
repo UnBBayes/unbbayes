@@ -67,6 +67,13 @@ def _build_parser() -> argparse.ArgumentParser:
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
     l.add_argument("--max-parents", type=int, default=2)
     l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
+    l.add_argument(
+        "--noisy-or-margin",
+        type=float,
+        default=0.0,
+        help="nats of BIC the noisy-or must win by to be chosen (default 0 = plain BIC; needs --noisy-or)",
+    )
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
@@ -125,7 +132,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(
-                schema, order, skel, values, max_parents=args.max_parents, search_gates=not args.no_gates
+                schema,
+                order,
+                skel,
+                values,
+                max_parents=args.max_parents,
+                search_gates=not args.no_gates,
+                noisy_or_candidate=args.noisy_or,
+                noisy_or_margin=args.noisy_or_margin,
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)

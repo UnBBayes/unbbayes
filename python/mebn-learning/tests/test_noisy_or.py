@@ -107,11 +107,24 @@ def test_no_many_valued_slot_gives_no_candidate():
 
 def test_learn_theory_reports_the_candidate_and_the_report_prints_it():
     g = noisy_or_worlds(7342500, 1, root_entities=120)[0]
-    theory = learn_theory(g.schema, g.theory.order, g.skeleton, g.values)
+    theory = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True)
     child = g.mechanism.params["child"]
     fam = theory["families"][child]
     assert fam["local_distribution"] in ("table", "noisy-or") and "noisy_or" in fam
     assert all("local_distribution" in f for f in theory["families"].values())
     assert "Noisy-or candidate:" in render_report(theory)
-    off = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=False)
+    off = learn_theory(g.schema, g.theory.order, g.skeleton, g.values)  # off by default
     assert all("noisy_or" not in f for f in off["families"].values())
+
+
+def test_margin_can_only_unchoose_and_cli_flags_exist():
+    g = noisy_or_worlds(7342500, 1, root_entities=120)[0]
+    plain = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True)
+    huge = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=1e9)
+    assert all(not f["noisy_or"]["chosen"] for f in huge["families"].values() if "noisy_or" in f)
+    assert any(f["noisy_or"]["chosen"] for f in plain["families"].values() if "noisy_or" in f)
+    from mebn_learning.cli import _build_parser
+
+    ns = _build_parser().parse_args(["learn", "x", "--noisy-or", "--noisy-or-margin", "5"])
+    assert ns.noisy_or and ns.noisy_or_margin == 5.0
+    assert not _build_parser().parse_args(["learn", "x"]).noisy_or

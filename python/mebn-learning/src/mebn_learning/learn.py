@@ -39,7 +39,8 @@ def learn_theory(
     max_len: int = 2,
     max_parents: int = 2,
     search_gates: bool = True,
-    noisy_or_candidate: bool = True,
+    noisy_or_candidate: bool = False,
+    noisy_or_margin: float = 0.0,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -47,6 +48,7 @@ def learn_theory(
     MAP parent set with its aggregators and gate, the fitted probability table, and the log evidence.
     With ``noisy_or_candidate`` a family that has a many-valued candidate slot also gets a ``noisy_or`` entry: the best
     noisy-or over a count (see ``noisy_or.py``), its BIC against the best table, and whether BIC chooses it.
+    The candidate is off by default until the research lead sets the BIC margin (``noisy_or_margin``, nats; 0 = plain BIC).
     """
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
@@ -80,7 +82,7 @@ def learn_theory(
         )
         if noisy_or_candidate:
             map_bic = _map_bic(schema, g, values, child, feats, mask)
-            cand_no = noisy_or.best_candidate(schema, g, values, child, cand, map_bic)
+            cand_no = noisy_or.best_candidate(schema, g, values, child, cand, map_bic, noisy_or_margin)
             if cand_no is not None:
                 families[child]["noisy_or"] = _noisy_or_json(schema, child, cand_no)
         families[child]["local_distribution"] = (

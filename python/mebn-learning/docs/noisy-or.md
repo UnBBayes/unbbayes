@@ -25,6 +25,8 @@ learned noisy-or to a probability table for export.
 Limits: one slot per noisy-or (a count of one state through one path); a table's parameters are counted for all its
 rows, observed or not (as in the pilot); the candidate does not change the arcs or their probabilities.
 
+The candidate is **off by default** (`learn --noisy-or` turns it on, `--noisy-or-margin` sets the BIC margin, default 0) until the research lead sets the margin; `measure h6c` calls the candidate directly, so it does not depend on the default.
+
 ## Measuring it
 
 ```bash
