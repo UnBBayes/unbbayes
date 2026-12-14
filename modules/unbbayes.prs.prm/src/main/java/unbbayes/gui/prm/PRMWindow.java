@@ -132,7 +132,7 @@ public class PRMWindow extends UnBBayesModule {
 		topPanel.add(tabPanel, BorderLayout.CENTER);
 
 		// adding status label
-		status = (new JLabel("Ready"));
+		status = (new JLabel(unbbayes.gui.prm.resources.Texts.get("ready")));
 		topPanel.add(status, BorderLayout.SOUTH);
 
 		this.getContentPane().add(topPanel);
@@ -140,14 +140,14 @@ public class PRMWindow extends UnBBayesModule {
 		// adding schema panel
 		schemaPanel=(SchemaPanel.newInstance(this, controller,
 				this.getPrm()));
-		tabPanel.addTab("Schema",
+		tabPanel.addTab(unbbayes.gui.prm.resources.Texts.get("schema"),
 				iconController.getTableIcon(), schemaPanel);
 
 		// Adding skeleton panel using the same prm class list (the list is a
 		// tree because we've foreseen PRM class hierarchy)
 		skeletonPanel= SkeletonPanel.newInstance(this, controller,
 				this.getPrm());
-		tabPanel.addTab("Skeleton",
+		tabPanel.addTab(unbbayes.gui.prm.resources.Texts.get("skeleton"),
 				iconController.getCompileIcon(),
 				skeletonPanel);
 	}
@@ -209,7 +209,7 @@ public class PRMWindow extends UnBBayesModule {
 			String[] possibleValues = FileExtensionIODelegator
 					.getNamesFromIOs(e.getIOs());
 			String selectedValue = (String) JOptionPane.showInputDialog(this,
-					"Select I/O handler", "Conflict",
+					unbbayes.gui.prm.resources.Texts.get("selectIoHandler"), unbbayes.gui.prm.resources.Texts.get("conflict"),
 					JOptionPane.INFORMATION_MESSAGE, null, possibleValues,
 					possibleValues[0]);
 			if (selectedValue != null) {
@@ -228,7 +228,7 @@ public class PRMWindow extends UnBBayesModule {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(
 					arg0);
 			window = PRMWindow.newInstance((IPRM) g);
-			window.setName(arg0.getName().toLowerCase());
+			window.setName(arg0.getName()); // the real file name, not lower-cased (#560)
 		} catch (Exception e) {
 			throw new RuntimeException("Unsupported graph format", e);
 		}

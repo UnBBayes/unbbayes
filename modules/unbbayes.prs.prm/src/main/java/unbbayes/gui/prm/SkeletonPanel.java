@@ -95,7 +95,7 @@ public class SkeletonPanel extends SchemaPanel {
 								repaint();
 							} else {
 								getEditionScrollPane().setViewportView(
-										new JLabel("Error reading class "
+										new JLabel(unbbayes.gui.prm.resources.Texts.get("errorReadingClass")
 												+ className));
 								updateUI();
 								repaint();

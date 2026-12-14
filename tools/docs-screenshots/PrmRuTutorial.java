@@ -44,7 +44,7 @@ public final class PrmRuTutorial {
 
 		// 1. The plug-in's item asks for a data source: the JDBC URL of the database
 		Dialogs.clickLater(Dialogs.menuItem(frame, "PRM - RU"));
-		JDialog source = Dialogs.waitForDialog("New data source");
+		JDialog source = Dialogs.waitForDialogOfClass("DialogNewDBSchema"); // its title follows the language (#560)
 		JTextField url = Dialogs.component(source, JTextField.class);
 		// the reader's URL is relative to the UnBBayes folder; here Derby resolves it against derby.system.home
 		String path = new File(args[1]).getAbsolutePath();
