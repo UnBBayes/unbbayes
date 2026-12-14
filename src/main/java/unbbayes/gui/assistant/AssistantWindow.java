@@ -205,11 +205,17 @@ public class AssistantWindow {
 	public static final String ENABLED_PROPERTY = "unbbayes.assistant";
 
 	/**
+	 * The pre-release versions that show the assistant: a version ending in {@code -alpha} or
+	 * {@code -beta}, optionally followed by a dot and a number ({@code -alpha1}, {@code -beta.2}).
+	 */
+	static final String PRE_RELEASE = ".*-(alpha|beta)[.]?\\d*";
+
+	/**
 	 * Whether the Help menu offers the assistant. It is left out of releases until it works well
 	 * enough (Rommel's decision of 2026-12-05, issues #488 and #489): development builds, whose
-	 * version ends in {@code -SNAPSHOT}, and alpha builds, such as {@code 4.46.66-alpha1}
-	 * (#918), show it; other releases (final and release candidates) don't, unless
-	 * {@link #ENABLED_PROPERTY} turns it on.
+	 * version ends in {@code -SNAPSHOT}, alpha builds, such as {@code 4.46.66-alpha1}
+	 * (#918), and beta builds, such as {@code 4.49.0-beta1} (#1056), show it; other releases
+	 * (final and release candidates) don't, unless {@link #ENABLED_PROPERTY} turns it on.
 	 */
 	public static boolean isOffered() {
 		return isOffered(unbbayes.util.ApplicationPropertyHolder.getProperty().getProperty("version"),
@@ -222,7 +228,7 @@ public class AssistantWindow {
 	 * @param version the core's version, from application.properties (may be null)
 	 * @param property the value of {@link #ENABLED_PROPERTY}; null or blank when not set
 	 * @return the property's value when it is set, otherwise whether {@code version} is a snapshot
-	 *         or an alpha
+	 *         , an alpha or a beta
 	 */
 	static boolean isOffered(String version, String property) {
 		if (property != null && !property.trim().isEmpty()) {
@@ -232,8 +238,10 @@ public class AssistantWindow {
 			return false;
 		}
 		String v = version.trim();
-		// "-alpha", "-alpha1", "-alpha.2": the assistant is what an alpha is for (#918)
-		return v.endsWith("-SNAPSHOT") || v.matches(".*-alpha[.]?\\d*");
+		// "-alpha", "-alpha1", "-alpha.2": the assistant is what an alpha is for (#918).
+		// "-beta", "-beta1", "-beta.2": a beta is the assistant's next public step (#1056).
+		// The whole suffix must match, so "-alphabet" or "-betamax" don't count.
+		return v.endsWith("-SNAPSHOT") || v.matches(PRE_RELEASE);
 	}
 
 	/** The Help menu item that opens the assistant. */

@@ -32,7 +32,7 @@ UnBBayes.
   todo serviço aceita todos os níveis.
 - **Ele cita a documentação** deste site.
 
-Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
+Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa e beta (como a
 4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
 inicie o UnBBayes com `-Dunbbayes.assistant=true`.
 
