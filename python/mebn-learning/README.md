@@ -16,10 +16,11 @@ Learn from the bundled example: writes `theory.json` and `report.md` to `example
 uv run mebn-learning learn examples/example
 ```
 
-Generate a data set with a planted theory (the seed is required; there is no default):
+Generate a data set with a planted theory (the seed is required; there is no default). The sets G-main, G-large,
+G-shift and G-out and every setting are described in [docs/generator.md](docs/generator.md):
 
 ```bash
-uv run mebn-learning generate /tmp/my-data --seed 1234 --root-entities 100 --p-gate 0.5
+uv run mebn-learning generate /tmp/my-data --seed 1234 --config G-main --root-entities 100
 ```
 
 Render the report again from a theory file:
@@ -63,4 +64,5 @@ data bases with keys and foreign keys, and SQLite, come with issue #1715.
 
 `src/mebn_learning/core.py` is the pilot core of the research lead, copied unchanged except for the
 documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
-holds one generated data set (seed 7342103, 100 root entities).
+holds one generated data set (`generate --seed 7342103 --config G-main --root-entities 60 --set p_gated_theories=0`;
+a test regenerates it and compares byte for byte).
