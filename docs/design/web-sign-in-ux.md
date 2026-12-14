@@ -314,15 +314,19 @@ it.
   disabled, with its cookies listed. `Analytics` is off by default.
 - **Changing your mind:** a `Cookies` link in the footer, next to `Privacy`, reopens the settings
   at any time.
-- **The choice is stored** in a necessary cookie (`ubb_consent`, the category list and a version) for
-  12 months, then the bar asks again.
+- **The choice is stored** in a necessary cookie, `__Host-ubb_consent` (the category list and a
+  version), for 12 months, then the bar asks again. It has the `__Host-` prefix like the other
+  cookies (`Secure`, `Path=/`, no `Domain`). It isn't `HttpOnly`, because the page's script reads it
+  to decide whether to load analytics.
 - **The notice** (§11) gains a cookie table: name, who sets it (UnBBayes or Google's front end), its
   purpose, its lifetime, and whether it's necessary.
 
 **Before analytics ship:** the ADR (§7, "No analytics on identities. Site analytics stay cookieless
 and aggregate") must change, and adding Google Analytics needs the legal check the ADR requires
-before identity-linked analytics. GAESA's exact purpose and lifetime are unverified here: the
-implementer confirms them from the host's documentation for the notice.
+before identity-linked analytics. GAESA's exact purpose and lifetime are unverified here. The
+notice doesn't list it until the implementer has confirmed both from the host's documentation; until
+then, the bar's wording ("the cookies it needs to work") covers it, and the notice names no cookie
+it can't describe.
 
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
