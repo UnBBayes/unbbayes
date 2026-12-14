@@ -1208,7 +1208,7 @@ public class AssistantPanelTest {
 			assertFalse(f.getName(), text.contains(System.getProperty("user.home") + File.separator));
 		}
 		String url = panel.reportUrl(files[0]);
-		assertTrue(url, url.startsWith("https://github.com/UnBBayes/unbbayes/issues/new?labels=found%3Auser"));
+		assertTrue(url, url.startsWith("https://github.com/UnBBayes/unbbayes/issues/new?labels=project%3Aassistant&"));
 		assertTrue(url, url.contains(files[0].json.getName()));
 		assertFalse("the report names files, not their folder", url.contains(java.net.URLEncoder.encode(out.getPath(), "UTF-8")));
 	}
