@@ -414,7 +414,8 @@ public final class EvalRunner {
 	 * What the conversation says about how it went: the model was sent back for numbers no
 	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
 	 * ({@link Assistant#NO_TOOLS_NOTE}) or for a step it announced and did not take
-	 * ({@link Assistant#PROMISE_NOTE}), or it reached the round limit.
+	 * ({@link Assistant#PROMISE_NOTE}), for tool names or JSON in its answer
+	 * ({@link Assistant#NAMES_NOTE}, #1728), or it reached the round limit.
 	 */
 	static List<String> notes(List<JSONObject> messages) {
 		List<String> ret = new ArrayList<String>();
@@ -427,6 +428,9 @@ public final class EvalRunner {
 				ret.add("sent back for an announced step");
 			} else if (content.equals(Assistant.NO_TOOLS_NOTE)) {
 				ret.add("sent back for no tools");
+			} else if (content.startsWith(Assistant.NAMES_NOTE.substring(0, Assistant.NAMES_NOTE.indexOf("(%s)")))) {
+				// #1728: checked before the numbers note, which starts the same way
+				ret.add("sent back for tool names");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {
