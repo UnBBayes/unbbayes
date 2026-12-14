@@ -90,17 +90,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         if args.command == "generate":
-<<<<<<< HEAD
-            generate_to_folder(
-                args.folder,
-                args.seed,
-                n_types=args.types,
-                extra_fks=args.extra_relations,
-                root_entities=args.root_entities,
-                p_gate=args.p_gate,
-                fanout=args.fanout,
-            )
-            print(f"wrote data and truth.json to {args.folder}")
+            cfg = preset(args.config, **_overrides(args))
+            gs = generate_to_folder(args.folder, args.seed, cfg)
+            extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
+            print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
         elif args.command == "import":
             ld = import_database(args.source, args.out, RULE_SETS[args.rules])
             print(
@@ -108,12 +101,6 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "datasets":
             print(describe(args.name))
-=======
-            cfg = preset(args.config, **_overrides(args))
-            gs = generate_to_folder(args.folder, args.seed, cfg)
-            extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
-            print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
->>>>>>> origin/main
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(
