@@ -70,7 +70,7 @@ public class McpServer {
 	static final long TOOLS_TTL_MS = 3600000L;
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
-	public static final String SERVER_VERSION = "1.0.0-SNAPSHOT";
+	public static final String SERVER_VERSION = "1.1.0-SNAPSHOT";
 
 	static final int PARSE_ERROR = -32700;
 	static final int INVALID_REQUEST = -32600;
@@ -235,6 +235,10 @@ public class McpServer {
 						TOOLS_TTL_MS, "public"));
 			case "resources/read":
 				return readResource(id, params, stateless);
+			case "prompts/list":
+				return result(id, complete(stateless, new JSONObject().put("prompts", McpPrompts.list()), TOOLS_TTL_MS, "public"));
+			case "prompts/get":
+				return getPrompt(id, params, stateless);
 			default:
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
@@ -299,6 +303,7 @@ public class McpServer {
 
 	private static JSONObject capabilities() {
 		return new JSONObject().put("tools", new JSONObject().put("listChanged", false))
+				.put("prompts", new JSONObject().put("listChanged", false))
 				// no notifications are sent: the list changes as networks are opened, without notice
 				.put("resources", new JSONObject().put("subscribe", false).put("listChanged", false));
 	}
@@ -344,6 +349,26 @@ public class McpServer {
 					+ ": " + error.optString("message")));
 		}
 		return result(id, result);
+	}
+
+	private JSONObject getPrompt(Object id, JSONObject params, boolean stateless) {
+		if (params == null || !(params.opt("name") instanceof String)) {
+			return error(id, INVALID_PARAMS, "prompts/get needs params.name");
+		}
+		String name = params.getString("name");
+		if (!McpPrompts.has(name)) {
+			return error(id, INVALID_PARAMS, "unknown prompt: " + name + " (see prompts/list)");
+		}
+		Object arguments = params.opt("arguments");
+		if (arguments != null && arguments != JSONObject.NULL && !(arguments instanceof JSONObject)) {
+			return error(id, INVALID_PARAMS, "params.arguments must be an object");
+		}
+		String[] missing = new String[1];
+		JSONObject prompt = McpPrompts.get(name, arguments instanceof JSONObject ? (JSONObject) arguments : null, missing);
+		if (prompt == null) {
+			return error(id, INVALID_PARAMS, "prompt " + name + " needs the argument '" + missing[0] + "'");
+		}
+		return result(id, complete(stateless, prompt, TOOLS_TTL_MS, "public"));
 	}
 
 	private JSONObject readResource(Object id, JSONObject params, boolean stateless) {

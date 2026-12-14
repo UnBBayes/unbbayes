@@ -14,6 +14,7 @@ import java.io.StreamTokenizer;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.learning.io.CsvDataSet;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -56,7 +57,8 @@ public class TextModeConstructionController {
 	 * @throws IOException
 	 */
 	public TextModeConstructionController(File file, ProbabilisticNetwork net) throws IOException {
-		this(new FileInputStream(file), net);
+		// a .csv file is read as CSV whatever its first line; another file is checked again below (#1084)
+		this(CsvDataSet.open(file, ConstructionController.DEFAULT_MISSING_VALUE_TOKEN), net);
 	}
 	
 	/**
@@ -76,6 +78,9 @@ public class TextModeConstructionController {
 	 * @throws IOException
 	 */
 	public TextModeConstructionController(InputStream inputData, ProbabilisticNetwork net) throws IOException {
+		// CSV with a header row (#1084): converted to the whitespace table this reader parses. The stream
+		// that comes back supports mark and reset, so the code below no longer needs to copy it.
+		inputData = CsvDataSet.open(readAll(inputData), false, ConstructionController.DEFAULT_MISSING_VALUE_TOKEN);
 		
 		// make sure inputData can use mark and reset
 		if (inputData.markSupported()) {
@@ -273,6 +278,17 @@ public class TextModeConstructionController {
 		return (int) Double.parseDouble(cols.sval);
 	}
 
+	/** @return every byte of the stream; the caller's stream is read to its end, not closed. */
+	private static byte[] readAll(InputStream in) throws IOException {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		byte[] buffer = new byte[8192];
+		int n;
+		while ((n = in.read(buffer)) != -1) {
+			out.write(buffer, 0, n);
+		}
+		return out.toByteArray();
+	}
+
 	/**
 	 * Sets the constraints of the StreamTokenizer. These constraint separates the
 	 * tokens
@@ -292,6 +308,9 @@ public class TextModeConstructionController {
 		cols.wordChars('a', '}');
 		cols.wordChars('_', '_');
 		cols.wordChars('-', '-');
+		// '+' too, so that a signed value such as +1 is one word like -1 (issue #1539); without it '+' was
+		// an ordinary character and +1 became the state "0.0" followed by a stray "1".
+		cols.wordChars('+', '+');
 		cols.wordChars('0', '9');
 		cols.wordChars('.', '.');
 		cols.wordChars('?', '?');

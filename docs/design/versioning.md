@@ -201,8 +201,8 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 
 Shou is the principal maintainer of core and most plug-ins: MEBN, PR-OWL 1 and 2, SBN, learning,
 sampling, LPE, NoisyMax, MEDG and datamining. That's from the SVN history since 2019, where he made
-most human commits in each of them. His current work is PR-OWL 2 text mode and the Spring Boot server
-(`unbbayes.server.springframework.boot`, which this repo doesn't touch). Decisions that change
+most human commits in each of them. His current work is PR-OWL 2 text mode. (The early Spring Boot server,
+`unbbayes.server.springframework.boot`, was retired in 4.50.0, #1564; REST API v1 replaces it.) Decisions that change
 contracts in his areas need his agreement, as `core-5.0` said.
 
 **His agreement is given.** Rommel recorded it on 2026-12-12, after talking with him. It covers the
@@ -271,6 +271,11 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
        bundle attached. That publication deploys the docs from the tag, and the news follows.
+       The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
+       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
+       `--latest=false`, after the core's release, so the live docs are the ones of that commit
+       (`docs/developer/docs-on-release.md`).
 
     Core 4.49.0 counts as **released** only at step 3, when its GitHub release is published. Between
     steps 1 and 3 it stays active in the portfolio ("library tagged; final waits on its bundled

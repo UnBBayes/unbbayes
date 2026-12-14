@@ -1,0 +1,297 @@
+# The evaluation plan's freeze
+
+`evaluation-plan.md` is the pre-registered evaluation plan of the MEBN Learning project. This page
+is the record of its freeze, the rule for changing it, and the list of deviations and readings.
+Issues: #1719 (the confirmation run) and #1721 (the release).
+
+| version | date | SHA-256 of `evaluation-plan.md` | commit on `main` | what |
+|---|---|---|---|---|
+| 1.0 | 13 December 2026 (14 December UTC) | `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | `7d7fa59acf53e30858cf18bf62e046f33d0bf756` (#1755) | the freeze, after Rommel's approval of that day; he confirmed its four later rows after the freeze (#1719) |
+| 1.1 | written 13 December 2026; in force since its merge on 14 December 2026 UTC | `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | `e3bf858de6c791c5c6310ffa000032b9e5ddf0fc` (#1791) | amendment 1, after the review of the hand-over (#1755): seeds derived from the run-freeze commit; the run freeze and the seal told apart; the brief rehearsed before the run freeze. Rommel approved it before the merge (#1719) |
+
+The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
+from anywhere in a clone that has the history:
+
+```bash
+git cat-file blob 7d7fa59acf53e30858cf18bf62e046f33d0bf756:python/mebn-learning/docs/evaluation-plan.md | shasum -a 256
+```
+
+No confirmation data existed at either version.
+
+## Check it
+
+From this folder:
+
+```bash
+shasum -a 256 -c evaluation-plan.sha256
+```
+
+`tests/test_evaluation_plan_freeze.py` makes the same check in CI. `.gitattributes` in this folder
+turns off end-of-line conversion for the two files, so a checkout has the same bytes on every system.
+
+## Two freezes, and a seal
+
+The **plan freeze** (this page) fixes the hypotheses, the data, the systems, the measures, the
+thresholds and the analysis. The **run freeze** comes later, before the confirmation run of each
+part of the study: one commit holds the code, the prompts, the exact models, the list of data sets
+and the version of the plan. It is the commit that the merge of the run-freeze pull request creates
+on `main`, and someone other than the author of the frozen code merges it (plan, section 1, rule 1).
+For the named domains a **seal** follows the run freeze: a later commit holds the hash of the sealed
+confirmation domains, merged before any model is asked about them.
+
+## Changing the plan
+
+A change after version 1.0 is an **amendment**, made in one pull request:
+
+1. edit `evaluation-plan.md`: a new version number at the top, and a dated row in its section 11
+   with the reason and with whether any confirmation data existed when the change was made;
+2. write the new hash to `evaluation-plan.sha256` (`shasum -a 256 evaluation-plan.md`);
+3. add a row to the table above, and the version with its hash to `VERSIONS` in the test. The rows
+   of earlier versions stay;
+4. the test fails until the plan, the sidecar, this page and `VERSIONS` agree;
+5. after the merge, add the merge commit of the new version to the table and to `PINS` in the test. A
+   pull request cannot know its own merge commit, so the first pull request after the merge does it,
+   and the next amendment at the latest: the test asks for the pin of every version but the newest.
+
+**What the reviewer of such a pull request checks.** The diff only adds: a version, a hash, a pin, a
+row of the table, a row of section 11 of the plan. A version, hash, pin or row that exists never
+changes. A pull request that changes one is refused, whatever its reason: the way to correct a frozen
+text is a new version.
+
+**What the test adds to that check.** In a clone with history it reads the text of each version at its
+pinned commit, compares the hash, and requires the commit to be on `main`. So a version cannot be
+rewritten in place by changing the text, the sidecar, this page and `VERSIONS` together, and a pin
+cannot be moved to a commit of the pull request itself. CI is such a clone: the test job of
+`.github/workflows/mebn-learning.yml` checks out the whole commit graph (`fetch-depth: 0` with
+`filter: blob:none`, so file contents are fetched only when read). There the test fails when a pinned
+commit or the remote's `main` is missing; it is skipped only in a local clone without history.
+
+Three things are named in the plan as not fixed yet, each to be fixed by an amendment before the data
+it concerns are seen: which real databases enter (section 2.3), the list of published models of C-pub
+(section 2.2), and the larger open-weight model (section 3.3). The brief for the authors of C-indep
+(section 2.2) is fixed by the run freeze of the named domains.
+
+## Seeds that do not exist before the run freeze
+
+Plan, section 1, rule 2, since version 1.1: the base seed of a confirmation data set *S* is the first
+eight hexadecimal digits, read as an integer, of the SHA-256 of the text `<c>:<S>` in UTF-8, where
+`<c>` is the SHA of the run-freeze commit of the part *S* belongs to, as 40 lower-case hexadecimal
+digits. Item *i* of the data set, counted from 0, uses base + *i*.
+
+```python
+import hashlib
+
+
+def seed_base(run_freeze_commit: str, data_set: str) -> int:
+    return int(hashlib.sha256(f"{run_freeze_commit}:{data_set}".encode()).hexdigest()[:8], 16)
+```
+
+Nobody picks the SHA of a merge, so nobody picks a seed. And because the seeds follow from the commit
+that freezes the code, nobody can generate confirmation data, or run on them, while the code can
+still change. Development runs use seeds of their own (for example `--seed0 8200000`), which are
+pilot data.
+
+Examples for checking an implementation, with an invented commit,
+`0123456789abcdef0123456789abcdef01234567`. They register nothing:
+
+| *S* | base seed |
+|---|---|
+| `G-main/200` | 3194605989 |
+| `G-shift/200` | 200889611 |
+| `C-indep/areas` | 1939927546 |
+
+A base seed can be close to 2^32, so base + *i* can pass it; `numpy.random.default_rng`, which the
+package uses, takes such a seed. The run freeze lists every *S* it uses; the report gives the commit
+and the base seeds. If a part is frozen more than once, every freeze and what was run on it is
+reported.
+
+Version 1.0 derived the seeds from the plan's hash, so anyone could compute them before the code was
+frozen. The review of #1755 found it. No seed of that rule was used.
+
+## The two rehearsal areas
+
+Plan, section 2.2, since version 1.1: the authors of the confirmation domains get areas drawn from
+the 21 sections of the United Nations' industrial classification (ISIC, revision 4, lettered A to
+U). Two sections are set apart for trying and rehearsing the authors' brief before the run freeze,
+and they are never test areas. They are the sections whose letters give the two smallest SHA-256
+values of the text `<h>:C-indep/rehearsal:<letter>`, where `<h>` is the hash of version 1.0 above:
+**J and C**. The eight test areas are drawn from the other 19 after the run freeze, so nobody knows
+them before it.
+
+## Deviations and readings
+
+Rule 8 of the plan: deviations are listed in the report with the reason and with whether they were
+made before or after seeing confirmatory data. They are recorded here when they are made, together
+with the readings of passages where the plan's text leaves two meanings open. None of them changes
+the plan's text, so none changes its hash. A reading enters the text with the next amendment of the
+part it concerns.
+
+An entry of this section, once merged, never changes; a correction is a new entry that names the one
+it corrects. A reviewer refuses a pull request that rewords or removes an entry: the report must list
+each deviation as it was made.
+
+1. **Deviation 1 (14 December 2026 UTC; no confirmatory data existed).** Steps 2 and 3 of section 9
+   change places: the run of H1, H2 and H6 on generated data comes before the early check of the
+   export, H9 on five hand-checked theories.
+   - Why: no test, threshold or stopping rule of H1, H2 or H6 uses the outcome of that check. A failed
+     export limits the export; a refuted H1 stops the track. The release plan puts the export work in
+     release 0.2.0.
+   - Condition: until the check is done, no release text says that a learned theory runs in UnBBayes.
+   - Recorded first on [#1719](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7684838642).
+2. **Reading (14 December 2026 UTC; none existed): resampling seeds.** Section 1, rule 2 speaks of
+   the seeds of data sets. The resampling seed of each registered table is derived in the same way,
+   from a name that the run freeze lists (for example `bootstrap/H1`), so nobody chooses it either.
+   Recorded first on #1719, same comment.
+3. **Reading (14 December 2026 UTC; none existed): Holm's correction.** Section 1, rule 6 takes the
+   primary tests of one study as one family. So the corrected verdicts come with the report of the
+   whole first study. The report of a part gives the uncorrected intervals and says so, and for each
+   primary test the code keeps the share of resamples on the wrong side of its threshold. Recorded
+   first on #1719, same comment.
+4. **Reading (14 December 2026 UTC; none existed): theories for H6.** Section 8 counts 200 theories
+   for H6, and section 2.1 gives no count for G-shift and G-out. The run freeze states 200 for both.
+   Recorded first on #1719, same comment.
+5. **Reading (14 December 2026 UTC; no real database had been loaded): "ties by name".** Section 2.3
+   orders the tables of a real database "from referenced to referencing, ties by name".
+   - At each step the next table is the first by name among those whose referenced tables are already
+     placed. It is not an order level by level.
+   - Names are compared by Unicode code point, with no locale.
+   - Every declared reference counts, also one that is not used as a relation afterwards. A table's
+     reference to itself does not count.
+   - When no table is ready, the references that are left form a cycle, and the first remaining table
+     by name is placed.
+   - The primary analysis of a registered run uses no `"order"` list.
+   - Recorded first on [#1776](https://github.com/UnBBayes/unbbayes/pull/1776#issuecomment-7684842948);
+     `loaders.md` has the rule as the package applies it.
+
+Entries 6 to 23 are the rulings made on #1719 for the measures of H1, H2 and H6 on generated
+data. Issues, pull requests and code cite them by their tags: item 6a, item 6b, and R1 to R16. All
+were made on 14 December 2026 UTC, before the run freeze of that part, so before any of its
+confirmation seeds existed. The research lead, who made them, had seen no result of the confirmatory
+measures on any seed, and for part C of H6 knew only the development run that the plan quotes. Items
+6a and 6b and R1 to R11 were recorded first in
+[this comment](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685348798) (02:15 UTC),
+R12 to R14 in
+[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685770125) (02:40 UTC),
+and R15 and R16 in
+[this one](https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7686361570) (03:15 UTC).
+
+6. **Item 6a (reading): "as a parent" in H2.** The comparison arm "the context as a parent" is the
+   parents A0 chooses without gate search, plus the subclass indicator of the child's type as one
+   more parent. It can have three parents: the cap of two is a cap on the search. It is the arm of
+   the pilot whose numbers set the bar of −0.005 nats, and the harder arm to match.
+7. **Item 6b (reading): the size of H6's test worlds.** "G-shift at 200 root entities" is the
+   training size, as every size in section 2.1 is. Each test world has 150 root entities, as in the
+   pilot and in the development run of part C. By the same reading the test world of part C, on
+   G-out at fan-in 12, has 150 root entities; that last sentence is recorded first here.
+8. **R1 (reading): "refuted if any of these fails" (H2, H6).** A condition fails when it is not met.
+   So H2 and each part of H6 end as supported or refuted, never as inconclusive. H1 has its own
+   rule and can be inconclusive. Reason: the plan writes "wholly" where it means an interval wholly
+   on the other side (H5, H8, H10), and it says so where an interval that includes 0 refutes (H3,
+   H4, H7). H2 and H6 say "fails" with neither.
+9. **R2 (reading): "at least 0.70" and "at most 5%" (H2 (a), H6 (C)).** Gate recovery, false gates
+   and the false selection of the noisy-or are decided on the 95% interval of the pooled rate, as
+   rule 5 decides every primary test. Recovery is supported if the lower end is at least 0.70. False
+   gates and false selection are supported if the upper end is at most 0.05. The estimate is printed
+   beside the interval. The sentences alone would also allow the estimate. This is the stricter
+   reading, and it makes H2 harder to support. Another reading would be an amendment, made before
+   the run freeze.
+10. **R3 (reading): which average.** Slot F1 and the rates are pooled over the families of the
+    resampled theories. Differences of log-likelihood and of excess log-loss are the mean per theory
+    over the families the test names, then the mean over theories (rule 4: paired differences on the
+    same data sets). "Pooled over the three sizes" is the mean of the three sizes' means, with
+    theories resampled inside each size.
+11. **R4 (reading): "ungated families" (H2 (a)).** Families with at least one planted parent and no
+    planted gate, in every theory. False gates are tested at each of 50, 100, 200 and 500 root
+    entities.
+12. **R5 (reading): candidate slots.** Every typed path of length up to 2 to a template earlier in
+    the order, the same for A0, `ONE` and `FLAT`. This is harder than the pilot, where a family had
+    its planted slots and four others.
+13. **R6 (reading): held-out worlds of H1 and H2.** A fresh world of the same theory with the same
+    number of root entities, at fan-in 3.
+14. **R7 (reading): H6, parts A and B.** The families are those whose planted table has a to-many
+    parent. A0 searches gates here too, as section 3.1 defines it. `ONE` sees one random related
+    instance in the test world as well. There is one test per test world.
+15. **R8 (reading): a theory that gives no records.** It is dropped, counted and listed with its
+    reason, and no other seed takes its place. For `G-out/noisy-or/200` the items are 0 to 199, and
+    a theory that cannot take the mechanism is dropped in the same way.
+16. **R9 (reading): random draws inside one item.** They use a stream derived from that item's seed.
+    This concerns the related instances that `ONE` draws.
+17. **R10 (reading): the p-value for Holm's correction (rule 6).** For a primary test it is
+    min(1, 2(k + 1)/(B + 1)), where k is the number of resamples that are not on the claimed side of
+    the test's threshold and B is 10,000. It is doubled because the uncorrected rule is a two-sided
+    95% interval. A resample that lands on the threshold is on the claimed side where the test
+    supports at the threshold ("at least", "at most") and is not where it does not ("above",
+    "below"); that sentence was recorded first with R12 to R14.
+18. **R11 (reading): H1 with gate search on one side.** H1 stays as registered: A0 searches gates,
+    and `ONE` has no subclass column. The report also gives, as secondary outputs, H1 apart for
+    theories with and without a planted gate, and A0 without gate search against `ONE`.
+19. **R12 (ruling): in part C of H6, A0 is the registered arm.** Section 3.1 gives A0 gate search.
+    So in part C A0 is learned as in the other tests, with at most two parents and gate search, and
+    its held-out log-likelihood uses its gate. The development measure that existed when this was
+    ruled learned it without gate search.
+20. **R13 (reading): "the best table of a family" (H6 (C)).** The noisy-or is compared, by BIC, with
+    the best of these tables: A0's own table for the family, with its parents and its gate; the
+    table with no parent; and every table with one to-many parent, in each of its aggregations. That
+    is the rule of the learner (`learn_theory` with the noisy-or candidate and a margin of 5 nats).
+    For every family it counts, the confirmatory measure makes the learner's choice.
+    - The families counted are the noisy-or child on G-out and, on G-shift, the families with a
+      planted to-many parent for which a noisy-or candidate exists.
+    - The development measure that existed when this was ruled left A0's own table out of the
+      comparison. The development numbers in the plan's H6 paragraph come from that narrower
+      comparison, and they stay what they are: a development run.
+    - The margin of 5 nats does not change.
+21. **R14 (ruling): what the frozen code writes.** Every record that a registered output needs is
+    written by the code of the run freeze, so that no later code has to run on confirmation seeds.
+    - For every data set, per theory and world: the realised mean number of related instances of
+      each relation (section 2.1).
+    - For H6, per family and fan-in: the part of A0's excess log-loss that falls on test groundings
+      whose table row was fitted on fewer than 20 training groundings, and the share of test
+      groundings on such rows. The default row of a gated table counts as a row.
+    - For H6, the three training-data checks of Experiment 6, for each G-shift family with a planted
+      to-many parent and for the noisy-or child on G-out: (1) the log marginal likelihood of the
+      table over the count binned as 0, 1, 2, 3 or more, minus that of A0's table; (2) the log Bayes
+      factor for adding "more related instances than the median" as a parent next to A0's parents;
+      (3) the noisy-or's BIC gain over the best of the table with no parent and the tables with one
+      to-many parent.
+    - Check (3) and the two items before the checks are not optional. If porting checks (1) and (2)
+      would hold the run freeze for long, the TL can leave these two out of the frozen run. The
+      report then says that they were computed after the run freeze by later code, as a listed
+      deviation. They carry no bar.
+22. **R15 (ruling; it corrects the comparison of check (1) in R14): what the three checks of
+    Experiment 6 compare.** The plan names the checks by the experiment, so each is computed as the
+    pilot's code computes it (`pilot/exp6_fanin_shift/run.py`): in the form of its Part B for the
+    noisy-or child on G-out, and in the form of its Part A for a G-shift family with a planted
+    to-many parent. Where Part A did not compute a check, the form of Part B is applied to the
+    planted to-many parent. The pilot's learner had no gate.
+    - Check (1), the count table: the log marginal likelihood of the table over the count binned as
+      0, 1, 2, 3 or more, minus the largest log marginal likelihood of a table with one parent on
+      the same slot, over that slot's aggregations. Neither table has a gate. On G-out the count is
+      that of the planted state over the planted slot. On G-shift the check is computed for each
+      planted to-many parent whose aggregation is `ANY(v)`, with the count of state `v`, and the
+      largest value is taken. It is null for a family whose planted to-many parents are all `MODE`.
+    - What this corrects: R14 described check (1) as the count table "minus that of A0's table".
+      The pilot does not compare with A0's table. Where A0's table has a second parent or a gate,
+      the count table loses against it whatever the count does, and the check fires less often. The
+      comparison with A0's own table, parents and gate, stays in the records under its own name,
+      with the same count table, and the report gives it as an extra.
+    - Check (2), the number of related instances: the log Bayes factor for adding "more related
+      instances over the slot than the median" as one more parent of A0's own table. Both sides
+      carry A0's parents and A0's gate (R12). The median is taken over all groundings of the
+      child's type. On G-out the slot is the planted one. On G-shift it is each to-many slot among
+      the parents A0 chose, and the largest value is taken; the check is null if A0 chose none.
+    - Check (3) is as R14 says.
+    - The report gives, for each of the two data sets, the share of families where a check is above
+      0, which is the pilot's threshold, and for check (3) also above the registered margin of 5
+      nats. A family where a check is null is left out of that check's share, and the report gives
+      the number left out.
+    - The allowance of R14 for checks (1) and (2) stands.
+23. **R16 (ruling): what an H6 record says about its planted to-many parents.** Section 2.1 has H6
+    analysed against the realised numbers of related instances, and a relation that joins types
+    further apart reaches many more of them. So every family record of H6 names its planted to-many
+    parents: the slot and the aggregation, and for the noisy-or child the slot and the counted
+    state. For each of them it gives the mean number of related instances the slot reaches, in the
+    training world and in each test world of the record.
+    - The records meant are those of the G-shift families of parts A and B, the false-selection
+      records of part C, and the record of the noisy-or child.
+    - Without this, later code would have to generate the theories again from confirmation seeds
+      to tell which relation a family's result belongs to.

@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -42,21 +41,22 @@ public class CompactFileWindow extends JDialog
      * @see JDialog
      */
     CompactFileWindow(ArrayList<Node> variablesVector){
-        super(new Frame(), "UnBBayes - Learning Module", true);
+        super(LearningWindows.owner(), LearningWindows.title(), true);
         Container container = getContentPane();
         this.variablesVector = variablesVector;
-        container.add(new JLabel("Do you want to use compacted file? "),BorderLayout.NORTH);
+        container.add(new JLabel(LearningWindows.text("compactFileQuestion")),BorderLayout.NORTH);
         container.add(getCenterPanel(),BorderLayout.CENTER);
         compactController = new CompactInterationController(this);
         setResizable(false);
         pack();
+        setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
         setVisible(true);        
     }
 
     private JPanel getCenterPanel(){
         centerPanel         = new JPanel(new GridLayout(1,2,5,5));
-        yes                 = new JButton("Yes");
-        no                  = new JButton("No");
+        yes                 = new JButton(LearningWindows.text("yes"));
+        no                  = new JButton(LearningWindows.text("no"));
         centerPanel.add(yes);
         centerPanel.add(no);
         yes.addActionListener(ActionYes);

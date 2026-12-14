@@ -159,9 +159,17 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
 ## Problemas e soluções
 
 - **O Claude não usou o UnBBayes** (sem a linha "Used UnBBayes", sem linhas `[tool]`). O Claude decide quando
-  chamar uma ferramenta e pode responder de cabeça. Peça ("use o UnBBayes") ou acrescente "Para perguntas de
-  probabilidade, use as ferramentas do UnBBayes." às suas preferências do Claude ou às instruções de um projeto.
-  É um problema conhecido da 1.0, com correção prevista para a 1.1 (#1494, #1495, #1496).
+  chamar uma ferramenta. Numa pergunta conhecida (a mamografia, um exame antidoping) ele pode responder de memória, e
+  alguns aplicativos de chat mantêm as ferramentas de uma extensão fora de vista até o modelo pedi-las. A resposta
+  costuma estar certa, mas não veio do UnBBayes. **Solução: instale a skill `unbbayes-probability`**
+  (`unbbayes-probability-skill.zip`, na página da versão, ao lado do `.mcpb`): no Claude Desktop, Configurações >
+  Recursos > Skills > Enviar skill. O Claude sempre vê o nome e a descrição de uma skill, então uma pergunta de
+  probabilidade o leva ao UnBBayes, e ele carrega as ferramentas se estiverem ocultas (#1778). Sem a skill, peça
+  ("use o UnBBayes para ..."), ou acrescente isto às suas preferências (Configurações > Perfil) ou às instruções de um
+  Projeto: *"Quando uma pergunta precisar de uma probabilidade (taxas de base, exames de triagem ou diagnóstico,
+  atualizar uma crença com novas evidências, risco de vários fatores, uma decisão sob incerteza), use as ferramentas
+  do UnBBayes em vez de calcular você mesmo, e cite os números que elas devolvem. Carregue as ferramentas primeiro se
+  ainda não estiverem disponíveis."*
 - **O macOS diz que não pode abrir o arquivo porque veio da internet** (os zips ainda não são assinados nem
   notarizados). Execute `xattr -dr com.apple.quarantine <pasta>` uma vez e inicie o lançador de novo. O `.mcpb`
   passa pela verificação do próprio Claude Desktop.
@@ -173,8 +181,8 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
 - **`path_not_allowed`.** O arquivo está fora da pasta de redes. Mova-o para dentro ou acrescente outro `--root`.
 - **A pasta da extensão está vazia.** É normal na primeira vez: a pasta `~/Documents/UnBBayes` é criada nesse
   momento. Copie suas redes para ela, ou peça ao assistente que monte e salve uma.
-- **`"network": null` é recusado como rede desconhecida** (#1202). Deixe o argumento de fora para significar a
-  última rede usada. Corrigido na 1.1.
+- **`"network": null` é recusado como rede desconhecida** (#1202). Corrigido na 1.1: `null` agora significa a
+  última rede usada, como deixar o argumento de fora. Na 1.0, deixe o argumento de fora.
 - **`timeout` ou `busy`.** A rede é grande demais para o limite de tempo, ou uma chamada anterior ainda roda em
   segundo plano. Tente depois, aumente `--timeout-seconds` ou reinicie o servidor.
 - **`401` ou `403` por HTTP.** O token falta ou está errado (`Authorization: Bearer <token>`), ou o pedido veio de

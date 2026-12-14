@@ -7,18 +7,38 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.1.0)
 
+An assistant now reaches for UnBBayes on its own. Every tool says when to use it, a new tool answers the
+"base rate, test, result" question in one call, three prompts start the common jobs, and every tool declares the
+shape of its result. 36 tools (1.0.0 had 35). Also: a brand icon for the Claude Desktop extension, a launcher that
+survives a Java agent in `JAVA_TOOL_OPTIONS`, a security check of `--http`, and a check against a local Ollama model.
+
 ### Features
 
 | Issue | Summary |
 |---|---|
+| 1778 | Claude Desktop answered probability questions by hand, without calling UnBBayes: a chat app can keep an extension's tools out of sight, and then the model never reaches for them. The release now ships a skill, `unbbayes-probability-skill.zip` (upload it in Claude Desktop: Settings > Capabilities > Skills), whose name and description Claude always sees: on a probability question it uses UnBBayes, loading the tools if they are hidden. In the test harness with the tools deferred and the server instructions hidden, calls on the 12-prompt sheet went from 0 of 8 should-use prompts to 15 of 16 (Haiku and Sonnet), with no calls on the should-not-use prompts. The user guide (EN, PT) says how to install it and gives a preference text as an alternative. |
+| 1680 | `set_evidence`'s description now names the Jeffrey-rule finding, `{"soft": [0.7, 0.3]}` (the probability a node should end up with, given the other findings), so a model sees it in `tools/list`; it had worked since the core's #967 but no client could discover it. A parity case, `asia-jeffrey`, checks it against the desktop's propagation. |
+| 1273 | The Claude Desktop extension uses the new UnBBayes brand mark as its icon (the pie with the Plano Piloto wings), taken from the repository's own brand files instead of the desktop app's old logo; the extension check fails a bundle whose icon is missing or not a 512 px PNG. |
+| 1013 | A local-model check of the release zip: `mcp/eval/ollama-e2e/run_ollama.py` starts the unzipped server, lets an Ollama model use its tools and checks that the answer quotes the number UnBBayes computes; the install guide (EN and PT) says how to use Ollama and what to expect from small models. |
+| 1012 | Three prompts (`prompts/list`, `prompts/get`): *build_network* (a situation in your words becomes a network, asking for the numbers it lacks), *explain_belief* (why a node has its probability, one finding at a time) and *compare_decisions* (the choices ranked by expected utility, with and without the evidence). Clients that show prompts (for example Claude Desktop's "+" menu) offer them as ready-made starts. |
+| 1597 | A Java agent in `JAVA_TOOL_OPTIONS` (an APM or corporate tool) no longer makes the launcher say "no Java 17 or later found": the bundled runtime now carries `java.instrument`, and if Java still does not start with the options in your environment the launcher shows the JVM's own message and names `JAVA_TOOL_OPTIONS`. |
 | 1495, 1254 | Every tool's description opens with when to use it, in the user's terms (a base rate, a screening test, a finding, a decision), so a model reaches for UnBBayes instead of working a probability out by hand. The server instructions say so plainly and name the shortest path (`create_network`, then `query`); the web server's `/mcp` has its own, without files. |
+| 1011 | Every tool declares an `outputSchema` in `tools/list`: the shape of the result in `structuredContent` (the `ok` / `summary` / `data` / `error` envelope, with each tool's own `data`), so clients and models see what a call returns before making it. A test runs every tool and checks its real result, success and failure, against its schema. |
 | 1494 | New tool `bayes_update`: the "base rate, test, result" question in one call. Give the prior and each test's sensitivity, false-positive rate and result; it returns the posterior after each result, computed by UnBBayes exact inference on a small network it builds, and leaves that network open. Missing numbers are an error, never a default. 36 tools. |
+| 1477 | The module is ready for Maven Central: `mcp/pom.xml` has the same `release` profile as the core (released dependencies only, sources and javadoc jars, signatures), and a dry run (`tools/release/central/dry-run-mcp.sh`, in CI) builds and checks a signed bundle with a throwaway key and uploads nothing. The real publish waits for the release go and for the JPF jar to be on Central. |
+| 1014 | Security check of `--http` before a public tunnel, as tests (`HttpSecurityTest`). Two changes came out of it: a token must now have at least 8 different characters and only printable ASCII with no spaces (a token like `aaaaaaaaaaaaaaaa` or one with a space at its end, which could never match, is refused at start-up, without printing it); and a request with a missing or wrong token is logged on stderr (without the token, and at most ten lines then one in a hundred) while a refused `Origin` is shortened in the log and no longer repeated in the answer. |
 
 ### Bugs fixed
 
 | Issue | Summary |
 |---|---|
 | 1541 | The `.mcpb` and the zips keep an (otherwise empty) `lib/plugins` folder, with a note in it, so the core no longer prints "plug-in folder not found" on start. The package smoke test fails if it does. |
+| 1202 | `"network": null` in a tool call now means "not given": the network used last, as when the argument is left out. It was refused as an unknown network called "null". Callers that send `null` for optional arguments, language models above all, no longer fail. |
+
+Tests, CI and docs only: #1496 (the tool-selection eval, `mcp/eval/tool-selection/`: 30 prompts, a Claude Code runner,
+a Claude Desktop hand-run sheet; Claude Code calls UnBBayes on 100% of the should-use prompts with the new
+descriptions, Claude Desktop's numbers come from a hand run), #1673 (the `mcp-v*` publish trigger in
+`maven-central.yml`), #1007 (design note: how learning reaches the MCP tools, input for 1.2.0).
 
 ## 1.0.0 (2026-12-12)
 

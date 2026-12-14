@@ -58,12 +58,12 @@ jobs:
       - name: Build the core
         run: |
           set -o pipefail
-          # tail -n 1: after a retried download the shim has passed on the failed attempt's output too
-          core=$(mvn -B -q -f mcp/pom.xml help:evaluate -Dexpression=unbbayes.version -DforceStdout | tail -n 1)
+          # read from the poms, not with Maven's help plugin, which hung downloading itself (#1639)
+          core=$(tools/release/central/pom-version.sh mcp/pom.xml unbbayes.version)
           case "$core" in
           *-SNAPSHOT)
             mvn -B -q -DskipTests install
-            core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+            core=$(tools/release/central/pom-version.sh pom.xml)
             ;;
           *)
             git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
@@ -137,6 +137,13 @@ jobs:
           # and it works as Claude Desktop uses it: the manifest has no required setting, and the server
           # starts and lists its tools both with the defaults and with nothing saved (#1022)
           python3 mcp/extension/check-mcpb.py target/mcp-release/unbbayes-mcp-extension.mcpb
+
+      # the skill that sends Claude to UnBBayes on a probability question (#1778): a release asset next to the .mcpb
+      - name: Probability skill (.zip)
+        run: |
+          cp mcp/target/unbbayes-probability-skill.zip target/mcp-release/
+          unzip -l target/mcp-release/unbbayes-probability-skill.zip | grep -q " unbbayes-probability/SKILL.md$" ||
+            { echo "no SKILL.md in the skill zip" >&2; exit 1; }
 
       - name: Checksums
         run: (cd target/mcp-release && shasum -a 256 *.zip *.mcpb > SHA256SUMS && cat SHA256SUMS)

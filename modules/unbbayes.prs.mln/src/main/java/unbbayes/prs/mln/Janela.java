@@ -234,19 +234,19 @@ public class Janela extends JPanel implements KeyListener{
 //		inferPanel.add(new JLabel("Infer Results"), c);
 		
 		c.gridx = 0; c.gridy = 0;
-		loadPanel.add(new JLabel("MLN File: "), c);
+		loadPanel.add(new JLabel(Texts.get("mlnFile")), c);
 		
 		c.gridx = 0; c.gridy = 1;
-		loadPanel.add(new JLabel("Evidency File: "), c);
+		loadPanel.add(new JLabel(Texts.get("evidenceFile")), c);
 		
 		c.gridx = 0; c.gridy = 2;
-		loadPanel.add(new JLabel("Query File: "), c);
+		loadPanel.add(new JLabel(Texts.get("queryFile")), c);
 
 		c.gridx = 0; c.gridy = 3;
-		loadPanel.add(new JLabel("Query: "), c);
+		loadPanel.add(new JLabel(Texts.get("query")), c);
 		
 		c.gridx = 0; c.gridy = 4;
-		loadPanel.add(new JLabel("Search: "), c);
+		loadPanel.add(new JLabel(Texts.get("search")), c);
 		
 	}
 	
@@ -313,7 +313,7 @@ public class Janela extends JPanel implements KeyListener{
 	    
 		} catch (IOException ex) {
 			JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-					"Operation Error",
+					Texts.get("operationError"),
 					JOptionPane.ERROR_MESSAGE);
 	    }
 	}
@@ -346,11 +346,11 @@ public class Janela extends JPanel implements KeyListener{
 		int x = 0, y = 0;
 		c.gridx = x; c.gridy = y;
 //		parametersPanel.setBorder(BorderFactory.createBevelBorder(1)); 
-		parametersPanel.add(new JLabel("Parameter"), c);
+		parametersPanel.add(new JLabel(Texts.get("parameter")), c);
 		c.gridx = ++x;
 //		parametersPanel.add(new JLabel("Description"), c);
 //		c.gridx = ++x;
-		parametersPanel.add(new JLabel("Value"), c);
+		parametersPanel.add(new JLabel(Texts.get("value")), c);
 		x = 0; y++;
 		
 		for (Parameter param : parameters) {
@@ -359,7 +359,7 @@ public class Janela extends JPanel implements KeyListener{
 			c.gridx = x; c.gridy = y;
 			JLabel labelParameter = new JLabel(param.getLabel()); 
 			parametersPanel.add(labelParameter, c);
-			labelParameter.setToolTipText(param.getDescription());
+			labelParameter.setToolTipText(Texts.parameterDescription(param.getLabel(), param.getDescription()));
 //			c.gridx = ++x; 
 //			parametersPanel.add(new JLabel(param.getDescription()), c);
 			c.gridx = ++x; 
@@ -385,12 +385,12 @@ public class Janela extends JPanel implements KeyListener{
 		}
 		
 		c.gridx = 0; c.gridy = y;
-		paramApplyButton = getJButton("Apply");
+		paramApplyButton = getJButton(Texts.get("apply"));
 		paramApplyButton.setEnabled(true);
 		parametersPanel.add(paramApplyButton, c);
 		
 		c.gridx = 1; c.gridy = y;
-		paramSaveButton = getJButton("Save");
+		paramSaveButton = getJButton(Texts.get("save"));
 		paramSaveButton.setEnabled(true);
 		parametersPanel.add(paramSaveButton, c);
 		
@@ -402,7 +402,7 @@ public class Janela extends JPanel implements KeyListener{
 	private void createInferTypeComboBoxes() {
 		
 		JPanel panelComboBox = new JPanel(); 
-		panelComboBox.add(new JLabel("Inference Type: ")); 
+		panelComboBox.add(new JLabel(Texts.get("inferenceType"))); 
 		panelComboBox.add(getInferenceTypeComboBox()); 
 		inferPanel.add(panelComboBox);
 		
@@ -446,7 +446,7 @@ public class Janela extends JPanel implements KeyListener{
 	
 	private void createButtons() {
 		
-		inferButton = getJButton("Infer");
+		inferButton = getJButton(Texts.get("infer"));
 		inferButton.setEnabled(false);
 		
 		JPanel buttonPanel =  new JPanel();
@@ -456,54 +456,54 @@ public class Janela extends JPanel implements KeyListener{
 		inferPanel.add(buttonPanel);
 		
 		c.gridx = 5; c.gridy = 0;
-		mLNLoadButton = getJButton("Load");
+		mLNLoadButton = getJButton(Texts.get("load"));
 		loadPanel.add(mLNLoadButton, c);
 
 		c.gridx = 5; c.gridy = 1;
-		evdLoadButton = getJButton("Load");
+		evdLoadButton = getJButton(Texts.get("load"));
 		loadPanel.add(evdLoadButton, c);
 		
 		c.gridx = 5; c.gridy = 2;
-		qryLoadButton = getJButton("Load");
+		qryLoadButton = getJButton(Texts.get("load"));
 		loadPanel.add(qryLoadButton, c);
 		
 		c.gridx = 5; c.gridy = 3;
-		sendQryButton = getJButton("Send");
+		sendQryButton = getJButton(Texts.get("send"));
 		loadPanel.add(sendQryButton, c);
 		
 		c.gridx = 6; c.gridy = 0;
-		mlnSaveButton = getJButton("Save");
+		mlnSaveButton = getJButton(Texts.get("save"));
 		loadPanel.add(mlnSaveButton, c);
 		
 		c.gridx = 6; c.gridy = 1;
-		EvdSaveButton = getJButton("Save");
+		EvdSaveButton = getJButton(Texts.get("save"));
 		loadPanel.add(EvdSaveButton, c);
 		
 		c.gridx = 6; c.gridy = 2;
-		QrySaveButton = getJButton("Save");
+		QrySaveButton = getJButton(Texts.get("save"));
 		loadPanel.add(QrySaveButton, c);
 		
-		addPredButton = getJButton("Add Pred");
+		addPredButton = getJButton(Texts.get("addPredicate"));
 		addPredButton.setEnabled(false);
 		buttonsPanel.add(addPredButton);
 		
-		rmvPredButton = getJButton("Rmv Pred");
+		rmvPredButton = getJButton(Texts.get("removePredicate"));
 		rmvPredButton.setEnabled(false);
 		buttonsPanel.add(rmvPredButton);
 		
-		addFormButton = getJButton("Add Form");
+		addFormButton = getJButton(Texts.get("addFormula"));
 		addFormButton.setEnabled(false);
 		buttonsPanel.add(addFormButton);
 		
-		rmvFormButton = getJButton("Rmv Form");
+		rmvFormButton = getJButton(Texts.get("removeFormula"));
 		rmvFormButton.setEnabled(false);
 		buttonsPanel.add(rmvFormButton);
 		
-		addEvidButton = getJButton("Add Evid");
+		addEvidButton = getJButton(Texts.get("addEvidence"));
 		addEvidButton.setEnabled(false);
 		buttonsPanel.add(addEvidButton);
 		
-		rmvEvidButton = getJButton("Rmv Evid");
+		rmvEvidButton = getJButton(Texts.get("removeEvidence"));
 		rmvEvidButton.setEnabled(false);
 		buttonsPanel.add(rmvEvidButton);
 		
@@ -511,19 +511,19 @@ public class Janela extends JPanel implements KeyListener{
 	
 	private void createTabbedPane(){
 		
-		tabbedPane1.addTab("tree", null, jSPMLNTree,	"mln");
+		tabbedPane1.addTab(Texts.get("textTab"), null, jSPMLNTree,	Texts.get("textTabTip"));
 		tabbedPane1.setMnemonicAt(0, KeyEvent.VK_2);
 		
-		tabbedPane1.addTab("tree2", null, jSPMLNTree2, "mln2");
+		tabbedPane1.addTab(Texts.get("modelTab"), null, jSPMLNTree2, Texts.get("modelTabTip"));
 		tabbedPane1.setMnemonicAt(0, KeyEvent.VK_3);
 		
-		tabbedPane2.addTab("Inference", null, jSPinfer, "inference");
+		tabbedPane2.addTab(Texts.get("inferenceTab"), null, jSPinfer, Texts.get("inferenceTab"));
 		tabbedPane2.setMnemonicAt(0, KeyEvent.VK_1);
 
-		tabbedPane2.addTab("MLN", null, jSPMLNLoad, "mln");
+		tabbedPane2.addTab("MLN", null, jSPMLNLoad, "MLN");
 		tabbedPane2.setMnemonicAt(0, KeyEvent.VK_4);
 		
-		tabbedPane2.addTab("Parameters", null, jSPParameters, "parameters");
+		tabbedPane2.addTab(Texts.get("parametersTab"), null, jSPParameters, Texts.get("parametersTab"));
 		tabbedPane2.setMnemonicAt(0, KeyEvent.VK_5);
 		
 	}
@@ -533,9 +533,9 @@ public class Janela extends JPanel implements KeyListener{
 			this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
 			DefaultMutableTreeNode parent = new DefaultMutableTreeNode("MLN", true); 
-			DefaultMutableTreeNode pred = new DefaultMutableTreeNode("Predicates");
-			DefaultMutableTreeNode form = new DefaultMutableTreeNode("Formulas");
-			DefaultMutableTreeNode evid = new DefaultMutableTreeNode("Evidences");
+			DefaultMutableTreeNode pred = new DefaultMutableTreeNode(Texts.get("predicates"));
+			DefaultMutableTreeNode form = new DefaultMutableTreeNode(Texts.get("formulas"));
+			DefaultMutableTreeNode evid = new DefaultMutableTreeNode(Texts.get("evidence"));
 			parent.add(pred);
 			parent.add(form);
 			parent.add(evid);
@@ -587,7 +587,7 @@ public class Janela extends JPanel implements KeyListener{
 		    } catch (IOException ex) {
 //		    	ex.printStackTrace(); 
 //				JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-//						"Operation Error",
+//						Texts.get("operationError"),
 //						JOptionPane.ERROR_MESSAGE);
 //				return; 
 		    }
@@ -615,7 +615,7 @@ public class Janela extends JPanel implements KeyListener{
 			} catch (IOException ex) {
 //				ex.printStackTrace(); 
 //				JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-//						"Operation Error",
+//						Texts.get("operationError"),
 //						JOptionPane.ERROR_MESSAGE);
 //				return; 
 		    }
@@ -625,7 +625,7 @@ public class Janela extends JPanel implements KeyListener{
 			
 			tabbedPane1.remove(jSPMLNTree2);
 			jSPMLNTree2 = new JScrollPane(tree);
-			tabbedPane1.add("tree2", jSPMLNTree2);
+			tabbedPane1.add(Texts.get("modelTab"), jSPMLNTree2);
 			
 			int index = tabbedPane1.indexOfComponent(jSPMLNTree2);
 	        tabbedPane1.setSelectedIndex(index);
@@ -694,10 +694,10 @@ public class Janela extends JPanel implements KeyListener{
 				TuffyCompatibility.install();
 				
 				
-				if(jCB.getSelectedItem().equals("Marginal")){
+				if(jCB.getSelectedIndex() == MARGINAL){
 					options.marginal = true;
 				}
-				if(jCB.getSelectedItem().equals("Dual")){
+				if(jCB.getSelectedIndex() == DUAL){
 					options.dual = true;
 				}
 				
@@ -736,7 +736,7 @@ public class Janela extends JPanel implements KeyListener{
 					} catch (SQLException e1) {
 						e1.printStackTrace();
 						JOptionPane.showMessageDialog(jpanel, e1.getMessage(), 
-								"Operation Error",
+								Texts.get("operationError"),
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 					}
@@ -936,7 +936,7 @@ public class Janela extends JPanel implements KeyListener{
 				JTextArea inputTA = new javax.swing.JTextArea("");  
 				JScrollPane scrollPane = new javax.swing.JScrollPane(inputTA);
 				scrollPane.setPreferredSize(new Dimension(350, 150));
-		        JOptionPane.showMessageDialog(null, scrollPane, "Input the new Predicates(s): ", 3);
+		        JOptionPane.showMessageDialog(null, scrollPane, Texts.get("inputPredicates"), 3);
 		        input = inputTA.getText();
 		        
 		        if(!input.equals("")){
@@ -961,7 +961,7 @@ public class Janela extends JPanel implements KeyListener{
 				    }
 			        
 			        simpleTree(PRED_ROW);
-			        JOptionPane.showMessageDialog(null, "Predicate was successfully added!");
+			        JOptionPane.showMessageDialog(null, Texts.get("predicateAdded"));
 		        }
 		        index = tabbedPane1.indexOfComponent(jSPMLNTree2);
 		        tabbedPane1.setSelectedIndex(index);
@@ -973,13 +973,12 @@ public class Janela extends JPanel implements KeyListener{
 				int index;
 				String input = "";
 				JComboBox inputCB = new JComboBox(predicates.toArray());
-				JOptionPane.showMessageDialog(null, inputCB, "Choose the predicate to be removed: ", 3);
+				JOptionPane.showMessageDialog(null, inputCB, Texts.get("choosePredicate"), 3);
 				String lines = "";
 				String line;
 				int answer;
 				
-				answer = JOptionPane.showConfirmDialog(null, "Are you sure you want to remove: \n" +
-						"Predicate: \"" + inputCB.getSelectedItem() + "\"?\nThis action cannot be undone!");
+				answer = JOptionPane.showConfirmDialog(null, Texts.get("confirmRemovePredicate", inputCB.getSelectedItem()));
 				if(answer == 0){
 					try {
 	//			        BufferedReader in = new BufferedReader(new FileReader("samples/smoke/prog.mln"));
@@ -1000,11 +999,11 @@ public class Janela extends JPanel implements KeyListener{
 				    	rmv.write(lines);
 				    	rmv.close();
 				    	simpleTree(PRED_ROW);
-						JOptionPane.showMessageDialog(null, "Formula was successfully removed!");
+						JOptionPane.showMessageDialog(null, Texts.get("predicateRemoved"));
 				    } catch (IOException ex) {
 				    	ex.printStackTrace();
 						JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-								"Operation Error",
+								Texts.get("operationError"),
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 				    }
@@ -1022,7 +1021,7 @@ public class Janela extends JPanel implements KeyListener{
 				JTextArea inputTA = new JTextArea("");  
 				JScrollPane scrollPane = new javax.swing.JScrollPane(inputTA);
 				scrollPane.setPreferredSize(new Dimension(350, 150));
-		        JOptionPane.showMessageDialog(null, scrollPane, "Input the new Formula(s):", 3);
+		        JOptionPane.showMessageDialog(null, scrollPane, Texts.get("inputFormulas"), 3);
 		        input = inputTA.getText();
 		        
 		        if(!input.equals("")){
@@ -1034,13 +1033,13 @@ public class Janela extends JPanel implements KeyListener{
 					} catch (IOException ex) {
 						ex.printStackTrace(); 
 						JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-								"Operation Error",
+								Texts.get("operationError"),
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 					}
 					
 					simpleTree(FORM_ROW);
-					JOptionPane.showMessageDialog(null, "Formula was successfully added!");
+					JOptionPane.showMessageDialog(null, Texts.get("formulaAdded"));
 		        }
 //		        tabbedPane1.setFocusable(true);
 				index = tabbedPane1.indexOfComponent(jSPMLNTree2);
@@ -1053,13 +1052,12 @@ public class Janela extends JPanel implements KeyListener{
 				int index;
 				String input = "";
 				JComboBox inputCB = new JComboBox(formulas.toArray());
-				JOptionPane.showMessageDialog(null, inputCB, "Choose the formula to be removed: ", 3);
+				JOptionPane.showMessageDialog(null, inputCB, Texts.get("chooseFormula"), 3);
 				String lines = "";
 				String line;
 				int answer;
 				
-				answer = JOptionPane.showConfirmDialog(null, "Are you sure you want to remove: \n" +
-						"Formula: \"" + inputCB.getSelectedItem() + "\"?\nThis action cannot be undone!");
+				answer = JOptionPane.showConfirmDialog(null, Texts.get("confirmRemoveFormula", inputCB.getSelectedItem()));
 				if(answer == 0){
 					try {
 	//			        BufferedReader in = new BufferedReader(new FileReader("samples/smoke/prog.mln"));
@@ -1080,7 +1078,7 @@ public class Janela extends JPanel implements KeyListener{
 				    	rmv.write(lines);
 				    	rmv.close();
 				    	simpleTree(FORM_ROW);
-						JOptionPane.showMessageDialog(null, "Formula was successfully removed!");
+						JOptionPane.showMessageDialog(null, Texts.get("formulaRemoved"));
 				    } catch (IOException ex) {
 				    	System.out.println("File Not Found!");
 				    }
@@ -1100,7 +1098,7 @@ public class Janela extends JPanel implements KeyListener{
 				JTextArea inputTA = new javax.swing.JTextArea("");  
 				JScrollPane scrollPane = new javax.swing.JScrollPane(inputTA);
 				scrollPane.setPreferredSize(new Dimension(350, 150));
-				JOptionPane.showMessageDialog(null, scrollPane, "Input the new Evidence(s): ", 3);
+				JOptionPane.showMessageDialog(null, scrollPane, Texts.get("inputEvidence"), 3);
 				input = inputTA.getText();
 				
 				if(!input.equals("")){
@@ -1123,13 +1121,13 @@ public class Janela extends JPanel implements KeyListener{
 					} catch (IOException ex) {
 						ex.printStackTrace();
 						JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-								"Operation Error",
+								Texts.get("operationError"),
 								JOptionPane.ERROR_MESSAGE);
 						return; 
 					}
 					
 					simpleTree(EVID_ROW);
-					JOptionPane.showMessageDialog(null, "Predicate was successfully added!");
+					JOptionPane.showMessageDialog(null, Texts.get("evidenceAdded"));
 				}
 				index = tabbedPane1.indexOfComponent(jSPMLNTree2);
 				tabbedPane1.setSelectedIndex(index);
@@ -1141,13 +1139,12 @@ public class Janela extends JPanel implements KeyListener{
 				int index;
 				String input = "";
 				JComboBox inputCB = new JComboBox(evidences.toArray());
-				JOptionPane.showMessageDialog(null, inputCB, "Choose the evidence to be removed: ", 3);
+				JOptionPane.showMessageDialog(null, inputCB, Texts.get("chooseEvidence"), 3);
 				String lines = "";
 				String line;
 				int answer;
 				
-				answer = JOptionPane.showConfirmDialog(null, "Are you sure you want to remove: \n" +
-						"Evidence: \"" + inputCB.getSelectedItem() + "\"?\nThis action cannot be undone!");
+				answer = JOptionPane.showConfirmDialog(null, Texts.get("confirmRemoveEvidence", inputCB.getSelectedItem()));
 				if(answer == 0){
 					try {
 						BufferedReader in = new BufferedReader(new FileReader(EvdFile));
@@ -1167,7 +1164,7 @@ public class Janela extends JPanel implements KeyListener{
 						rmv.write(lines);
 						rmv.close();
 						simpleTree(EVID_ROW);
-						JOptionPane.showMessageDialog(null, "Evidence was successfully removed!");
+						JOptionPane.showMessageDialog(null, Texts.get("evidenceRemoved"));
 					} catch (IOException ex) {
 						System.out.println("File Not Found!");
 					}
@@ -1191,7 +1188,7 @@ public class Janela extends JPanel implements KeyListener{
 			    } catch (IOException ex) {
 			    	ex.printStackTrace();
 					JOptionPane.showMessageDialog(jpanel, ex.getMessage(), 
-							"Operation Error",
+							Texts.get("operationError"),
 							JOptionPane.ERROR_MESSAGE);
 					return; 
 			    }
@@ -1430,13 +1427,17 @@ public class Janela extends JPanel implements KeyListener{
 		return jSP;
 	}
 	
+	/** Positions of the inference types in the combo box (#512). */
+	static final int DUAL = 0, MARGINAL = 1, MAP = 2;
+
 	private JComboBox getInferenceTypeComboBox() {
 		if (jCB == null) {
 			jCB = new JComboBox();
 			
-			jCB.addItem("Dual");
-			jCB.addItem("Marginal");
-			jCB.addItem("MAP Inference");
+			// in the order of DUAL, MARGINAL and MAP: the inference reads the selected index (#512)
+			jCB.addItem(Texts.get("dual"));
+			jCB.addItem(Texts.get("marginal"));
+			jCB.addItem(Texts.get("map"));
 		}
 		return jCB;
 	}
@@ -1612,7 +1613,7 @@ public class Janela extends JPanel implements KeyListener{
 		} catch (ClassNotFoundException e) {
 			e.printStackTrace();
 			JOptionPane.showMessageDialog(jpanel, e.getMessage(), 
-					"Operation Error",
+					Texts.get("operationError"),
 					JOptionPane.ERROR_MESSAGE);
 			return; 
 		}

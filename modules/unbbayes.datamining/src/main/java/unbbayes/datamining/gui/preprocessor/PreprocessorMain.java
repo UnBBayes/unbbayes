@@ -76,9 +76,10 @@ public class PreprocessorMain extends JInternalFrame
 
 	/**Construct the frame*/
 	public PreprocessorMain()
-	{ super("InitializePreprocessors",true,true,true,true);
+	{ super("",true,true,true,true);
 		resource = unbbayes.util.ResourceController.newInstance().getBundle(
 				unbbayes.datamining.gui.preprocessor.resources.PreprocessorResource.class.getName());
+		setTitle(resource.getString("windowTitle")); // was hard-coded "InitializePreprocessors" (#517)
 		enableEvents(AWTEvent.WINDOW_EVENT_MASK);
 		try
 		{
@@ -510,7 +511,7 @@ public class PreprocessorMain extends JInternalFrame
 				jMenuFileTestTrainingSet.setEnabled(true);
 				jMenuBuildSample.setEnabled(true);
 			} else {
-				statusBar.setText("Opera��o cancelada");
+				statusBar.setText(resource.getString("operationCancelled"));
 			}
 
 //		} catch (NullPointerException npe) {

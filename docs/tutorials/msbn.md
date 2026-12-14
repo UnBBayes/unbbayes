@@ -146,7 +146,6 @@ one big network with all the nodes would give.
 
 ## Known issues
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* is in English in every language.
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): the order of the sections depends on the operating
   system.
 

@@ -184,6 +184,58 @@ public class ChatClient {
 	 * @throws ChatException      if the request fails or the reply cannot be read
 	 */
 	public Reply complete(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
+		try {
+			return completeOnce(messages, tools, progress);
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			if (!isMalformedToolCall(e)) {
+				throw e;
+			}
+			// #1458: Ollama couldn't parse the model's tool call. The conversation is fine, and the
+			// same request is sampled again, so it usually comes back well-formed. Once only: if it
+			// fails again, the turn ends with that error, as before.
+			malformedRetries++;
+			return completeOnce(messages, tools, progress);
+		}
+	}
+
+	/**
+	 * The texts Ollama puts in its error when its parser can't read a model's tool call (#1458):
+	 * {@code XML syntax error on line 12: element <function> closed by </parameter>} for models
+	 * that write XML-style calls (qwen3.5), {@code error parsing tool call} for JSON-style ones.
+	 */
+	static final java.util.regex.Pattern MALFORMED_TOOL_CALL = java.util.regex.Pattern
+			.compile("XML syntax error|closed by </parameter>|error parsing tool call");
+
+	/** How many requests were sent again after a malformed tool call (#1458), for the evaluation report. */
+	private int malformedRetries;
+
+	/**
+	 * The number of times {@link #complete} sent a request again because Ollama refused the
+	 * model's malformed tool call (#1458). The evaluation report shows it, so later runs tell how
+	 * often it happens.
+	 */
+	public int getMalformedRetries() {
+		return malformedRetries;
+	}
+
+	/**
+	 * True for Ollama's refusal of a tool call it couldn't parse, which one retry usually fixes
+	 * (#1458): an error 500, or an error inside a streamed answer, whose text matches
+	 * {@link #MALFORMED_TOOL_CALL}. Every other failure (another 500, 4xx, a timeout, another
+	 * provider) is not retried: a retry would only double the wait.
+	 */
+	boolean isMalformedToolCall(ChatException e) {
+		if (settings.getProvider() != Provider.OLLAMA || e.getMessage() == null) {
+			return false;
+		}
+		boolean refused = e.getStatus() == 500 || (e.getStatus() >= 200 && e.getStatus() < 300);
+		return refused && MALFORMED_TOOL_CALL.matcher(e.getMessage()).find();
+	}
+
+	/** One attempt: streamed if streaming is on, falling back to a plain request once (#767). */
+	private Reply completeOnce(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
 		if (streaming) {
 			try {
 				return send(messages, tools, progress, true);

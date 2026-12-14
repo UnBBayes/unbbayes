@@ -1,0 +1,39 @@
+# mebn-learning: reference learner and generator for MEBN / PR-OWL learning (UnBBayes project
+# mebn-learning, release 0.1.0). Its own uv project, released apart from the client package in ../.
+[project]
+name = "mebn-learning"
+version = "0.1.0.dev0"
+description = "Reference learner and generator of relational data with planted structure (MEBN learning research code)"
+readme = "README.md"
+license = "LGPL-3.0-or-later"  # confirmed by Rommel, 2026-12-13 (#1714)
+authors = [{ name = "The UnBBayes developers" }]
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0", "scipy>=1.13"]
+
+[project.scripts]
+mebn-learning = "mebn_learning.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mebn_learning"]
+
+# pilot/ is the research lead's pilot code, kept as handed over (pilot/README.md). It has its own uv
+# project; it is not shipped, linted or formatted with the package.
+[tool.hatch.build.targets.sdist]
+exclude = ["/pilot"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["pilot"]
+
+[tool.ruff.lint.per-file-ignores]
+# core.py is the pilot code, kept as handed over (its checks and numbers are the reference): math-style
+# names (l, n, q, r) and compact lines stay.
+"src/mebn_learning/core.py" = ["E741", "E731", "E701", "E702", "E501", "UP", "B"]
+"tests/*" = ["E731", "E741"]

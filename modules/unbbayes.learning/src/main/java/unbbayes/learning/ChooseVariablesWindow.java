@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -42,7 +41,7 @@ public class ChooseVariablesWindow extends JDialog {
 	 *            A NodeList with the variable read on the file
 	 */
 	public ChooseVariablesWindow(ArrayList<Node> variables) {
-		super(new Frame(), "UnBBayes - Learning Module", true);
+		super(LearningWindows.owner(), LearningWindows.title(), true);
 		setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		Container container = getContentPane();
 		variablesVector = variables;
@@ -56,7 +55,7 @@ public class ChooseVariablesWindow extends JDialog {
 			variable = (LearningNode) variables.get(i);
 			choosePanel.add(new JCheckBox(variable.getName(), true));
 		}
-		ok = new JButton("Ok");
+		ok = new JButton(LearningWindows.text("ok"));
 		centerPanel = new JPanel(new GridLayout(1, 2, 10, 10));
 		scrollPane = new JScrollPane(choosePanel);
 		buttonPanel = new JPanel();
@@ -64,18 +63,19 @@ public class ChooseVariablesWindow extends JDialog {
 		buttonPanel.add(ok);
 		centerPanel.add(buttonPanel);
 		container.add(new JLabel(
-				"Check the fields to include on the believe network"),
+				LearningWindows.text("chooseVariablesLabel")),
 				BorderLayout.NORTH);
 		ok.addActionListener(okListener);
 		container.add(centerPanel, BorderLayout.CENTER);
 		chooseController = new ChooseInterationController(this);
 		setResizable(false);
 		pack();
+		setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
 		setVisible(true);
 	}
 
 	public ChooseVariablesWindow(ArrayList<Node> variables, int classe) {
-		super(new Frame(), "", true);
+		super(LearningWindows.owner(), LearningWindows.title(), true);
 		classei = -1;
 		setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		Container container = getContentPane();
@@ -91,20 +91,21 @@ public class ChooseVariablesWindow extends JDialog {
 			choosePanel.add(new JRadioButton(variable.getName(), false));
 		}
 
-		ok = new JButton("Ok");
+		ok = new JButton(LearningWindows.text("ok"));
 		centerPanel = new JPanel(new GridLayout(1, 2, 10, 10));
 		scrollPane = new JScrollPane(choosePanel);
 		buttonPanel = new JPanel();
 		centerPanel.add(scrollPane);
 		buttonPanel.add(ok);
 		centerPanel.add(buttonPanel);
-		container.add(new JLabel("Escolha a variável de Classe"),
+		container.add(new JLabel(LearningWindows.text("chooseClassVariableLabel")),
 				BorderLayout.NORTH);
 		ok.addActionListener(okListener2);
 		container.add(centerPanel, BorderLayout.CENTER);
 		chooseController = new ChooseInterationController(this);
 		setResizable(false);
 		pack();
+		setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
 		setVisible(true);
 	}
 
@@ -128,8 +129,8 @@ public class ChooseVariablesWindow extends JDialog {
 			if (classei != -1) {
 				dispose();
 			} else {
-				String msg = "Escolha a variável a ser predita!";
-				JOptionPane.showMessageDialog(null, msg, "ERROR",
+				String msg = LearningWindows.text("chooseClassVariableError");
+				JOptionPane.showMessageDialog(ChooseVariablesWindow.this, msg, LearningWindows.text("errorTitle"),
 						JOptionPane.ERROR_MESSAGE);
 			}
 		}

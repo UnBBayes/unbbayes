@@ -17,7 +17,7 @@ class InfoAnalyticsTest {
 				org.springframework.boot.info.BuildProperties.class);
 		ObjectProvider<unbbayes.web.network.NetworkService> networks = none.getBeanProvider(
 				unbbayes.web.network.NetworkService.class);
-		return new InfoController(build, networks, analytics);
+		return new InfoController(build, networks, analytics, true);
 	}
 
 	@Test

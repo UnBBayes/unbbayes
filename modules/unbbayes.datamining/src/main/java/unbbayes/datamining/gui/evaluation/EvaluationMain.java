@@ -236,7 +236,7 @@ public class EvaluationMain extends JInternalFrame
 				}
 				else
 				{
-					statusBar.setText("Opera��o cancelada");
+					statusBar.setText(resource.getString("operationCancelled"));
 				}
 
 			}

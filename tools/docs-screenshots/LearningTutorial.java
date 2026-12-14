@@ -37,19 +37,19 @@ public final class LearningTutorial {
 		// 1. Tools > Learning opens a file chooser; then the variables to use
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Learning", "Aprendizagem"));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
-		JDialog variables = Dialogs.waitForDialog("Ok");
+		JDialog variables = Dialogs.waitForDialogOfClass("ChooseVariablesWindow");
 		Dialogs.shootWithDialog(frame, variables, out, "01-variables.png");
-		Dialogs.click(variables, "Ok");
+		Dialogs.click(variables, "OK");
 
 		// 2. Not a compacted file (no count column)
-		JDialog compacted = Dialogs.waitForDialog("No");
+		JDialog compacted = Dialogs.waitForDialogOfClass("CompactFileWindow");
 		Dialogs.shootWithDialog(frame, compacted, out, "02-compacted.png");
-		Dialogs.click(compacted, "No");
+		Dialogs.click(compacted, "No", "N\u00e3o"); // EN, PT (#492)
 
 		// 3. Keep the column order and the defaults: Scoring, K2, MDL
-		JDialog algorithm = Dialogs.waitForDialog("Continue");
+		JDialog algorithm = Dialogs.waitForDialogOfClass("OrdenationWindow");
 		Dialogs.shootWithDialog(frame, algorithm, out, "03-algorithm.png");
-		Dialogs.click(algorithm, "Continue");
+		Dialogs.click(algorithm, "Continue", "Continuar"); // EN, PT (#492)
 
 		// 4. The learned structure, which can still be changed; the second toolbar button learns the
 		// probabilities and opens the network

@@ -52,7 +52,7 @@ public class NetworkActionsTest extends ActionTestSupport {
 		assertEquals(0, d.getJSONArray("nodes").length());
 		assertEquals(0, d.getJSONObject("evidence").length());
 		assertTrue(d.isNull("undo"));
-		fails(ActionException.INVALID_ARGUMENTS, "new_network", "{'name': 'has space'}");
+		fails(ActionException.INVALID_ARGUMENTS, "new_network", "{'name': '" + "x".repeat(101) + "'}");
 	}
 
 	/** describe_network lists nodes, arcs and the data notice. */

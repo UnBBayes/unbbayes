@@ -43,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -116,6 +116,41 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: web/client
+
+  openapi:
+    # REST API v1's compatibility check (ADR #1315 section 4, #1463): oasdiff compares the checked-in
+    # web/server/api/openapi-v1.json on the PR's base with the PR's, and fails a breaking change (a breaking
+    # change needs /api/v2). The server job's OpenApiV1DocumentTest keeps the checked-in file equal to what
+    # the server generates, so an additive change shows up here as a change to that file. Light: no Maven,
+    # so it runs on a draft too (#1625).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DOC: web/server/api/openapi-v1.json
+      BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compare the v1 document with the base branch's
+        run: |
+          mkdir -p "$RUNNER_TEMP/oas"
+          if ! git show "$BASE:$DOC" > "$RUNNER_TEMP/oas/base.json" 2>/dev/null; then
+            echo "::notice::the base branch has no $DOC yet; nothing to compare (#1463)"
+            exit 0
+          fi
+          cp "$DOC" "$RUNNER_TEMP/oas/head.json"
+          # A new error code is additive in v1: the document lists every code as the enum of
+          # ApiError.code, and clients treat an unknown code as unknown (ADR #1315 section 3). oasdiff
+          # counts a value added to a response enum as breaking, so that one rule is a warning (#1465).
+          echo 'response-property-enum-value-added warn' > "$RUNNER_TEMP/oas/levels.txt"
+          # oasdiff pinned by digest (the image publishes no version tags we track)
+          docker run --rm -v "$RUNNER_TEMP/oas:/s" -w /s \
+            tufin/oasdiff@sha256:d4a2f32767f4e8599ebc09355e35a51dc792cd512ed9c71e1b6a99322ba3e211 \
+            breaking base.json head.json --fail-on ERR --severity-levels levels.txt --format githubactions
 
   e2e:
     # The editor in a real browser against the service's jar (#959).
@@ -233,7 +268,7 @@ jobs:
       - name: Build the image
         run: |
           set -o pipefail
-          docker build --progress=plain -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
       # repository, and how many files the build added to it (about 40 are the installed core and MCP module).

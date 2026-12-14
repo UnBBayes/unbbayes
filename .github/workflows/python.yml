@@ -28,6 +28,7 @@ on:
       - '!examples/**'
       - '!testdata/**'
       - '!tools/**'
+      - '!python/mebn-learning/**'
       - '!pom.xml'
       - '!.github/**'
       - '.github/workflows/python.yml'
@@ -51,6 +52,7 @@ on:
       - '!examples/**'
       - '!testdata/**'
       - '!tools/**'
+      - '!python/mebn-learning/**'
       - '!pom.xml'
       - '!.github/**'
       - '.github/workflows/python.yml'
@@ -67,7 +69,7 @@ permissions:
 # One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled or replaced
 # (each has its own group: a group keeps one pending run, and a newer push would replace it; #1508).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:

@@ -20,7 +20,9 @@ STAGE="$TARGET/extension"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/server"
 cp "$HERE/manifest.json" "$STAGE/"
-cp "$MCP/../src/main/resources/img/logo_512.png" "$STAGE/icon.png"
+# the UnBBayes brand mark (logo C), the repo's own 512 px export of unbbayes-mark.svg, so the icon does not depend on the
+# desktop app's image (#1273)
+cp "$MCP/../src/main/resources/icons/brand/unbbayes-512.png" "$STAGE/icon.png"
 cp "$HERE/server/unbbayes-mcp" "$HERE/server/unbbayes-mcp.cmd" "$STAGE/server/"
 chmod 755 "$STAGE/server/unbbayes-mcp"
 cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"
@@ -36,3 +38,10 @@ cp "$MCP/../tools/release/mcp/plugins-README.txt" "$STAGE/server/lib/plugins/REA
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" validate "$STAGE/manifest.json"
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" pack "$STAGE" "$TARGET/unbbayes.mcpb"
 echo "build.sh: wrote $TARGET/unbbayes.mcpb"
+
+# the skill that makes Claude reach for UnBBayes on a probability question (#1778). Skills put their name and description
+# in Claude's context at all times, even when a chat app keeps an extension's tools out of sight. Upload this zip in
+# Claude Desktop: Settings > Capabilities > Skills.
+rm -f "$TARGET/unbbayes-probability-skill.zip"
+(cd "$HERE/skill" && zip -qr "$TARGET/unbbayes-probability-skill.zip" unbbayes-probability)
+echo "build.sh: wrote $TARGET/unbbayes-probability-skill.zip"

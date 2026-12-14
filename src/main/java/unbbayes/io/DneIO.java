@@ -274,8 +274,12 @@ public class DneIO implements BaseIO {
 //		}
 
 		// start treating body
+		boolean foundNetwork = false; // a DNE file has a "bnet <name> {" declaration (#1200)
 		while (getNextDeclaration(st) != StreamTokenizer.TT_EOF) {
 			
+			if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("bnet")) {
+				foundNetwork = true;
+			}
 			if (st.ttype == '"') {
 				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
 				continue;
@@ -307,6 +311,11 @@ public class DneIO implements BaseIO {
 		}
 		
 		r.close();
+		
+		if (!foundNetwork) {
+			// an empty file or garbage is not an empty network (#1200): it used to load as one with 0 nodes
+			throw new LoadException(ERROR_NET + resource.getString("dneNoNetwork"));
+		}
 		
 		// colours of the UnBBayes_Color_* properties, if any, apply to this network only (issue #130)
 		ProbabilisticNode.setNetworkColors(net, this.fileDescriptionRGB, this.fileExplanationRGB);

@@ -47,7 +47,7 @@ permissions:
 # One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled or replaced
 # (each has its own group: a group keeps one pending run, and a newer push would replace it; #1508).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -76,8 +76,8 @@ jobs:
       - name: Test the MCP server
         run: |
           set -o pipefail   # so a failing mvn is not hidden by the tail below
-          # tail -n 1: after a retried download the wrapper has passed on the failed attempt's output too
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+          # read from the pom, not with Maven's help plugin, which hung downloading itself (#1639)
+          core=$(tools/release/central/pom-version.sh pom.xml)
           mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
 
       - name: Upload test reports
