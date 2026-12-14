@@ -104,7 +104,7 @@ workflow made the draft, Rommel published it).
     Cloud Run can't pull it); applies `service.yaml`; and prints the URL. Nothing is deployed if a check fails.
 
     **First deploy with this script:** the tag check was tested only for its refusals (no tag, no release). Its
-    success path runs for the first time with the first release deployed this way, **web-v1.0.0-rc3**. Watch the
+    success path runs for the first time with the first release deployed this way. Watch the
     output, and if it fails before `gcloud builds submit`, nothing changed on the service.
 
 3. **Verify** against <https://web.unbbayes.org>:
