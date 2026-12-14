@@ -122,6 +122,16 @@ public class UnBBayesLearner implements StructureLearner {
 				new String[] { "IC", AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB, "", "0.01" }, false);
 	}
 
+	/**
+	 * Called with the variables just before the search, after they were made from the task's data
+	 * (issue #1863). Does nothing here; a subclass may give them options of the learning window, such
+	 * as each variable's maximum number of parents or arcs to start from.
+	 *
+	 * @param variables the variables in the order the search sees them, with no parents yet.
+	 */
+	protected void beforeSearch(List<Node> variables) {
+	}
+
 	@Override
 	public String getName() {
 		return name;
@@ -152,6 +162,7 @@ public class UnBBayesLearner implements StructureLearner {
 		}
 		int[] repetitions = new int[data.size()];
 		Arrays.fill(repetitions, 1);
+		beforeSearch(variables);
 		new AlgorithmController(variables, matrix, repetitions, data.size(), pamp.clone(), false);
 		Dag ret = new Dag(data.getNames());
 		for (int k = 0; k < order.length; k++) {
