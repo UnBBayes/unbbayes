@@ -10,13 +10,17 @@ id to anyone who could reach the server. On a server that others can reach, such
 ships in **Web 1.0.0-rc3**, the first published release with it (rc2 was tagged but never built), with a setting that hosted servers must turn on:
 `UNBBAYES_WEB_LIST_NETWORKS=gallery`. **Operators of a server that others can reach: upgrade and set it.**
 
+**Update (Web 1.0.0-rc5, #1882).** On rc3 and rc4, `gallery` still listed every visitor's unedited example
+copy, so anyone could open and edit a stranger's copy from the list. In rc5, `gallery` lists only curated
+gallery models, and there are none yet. **Upgrade to rc5.**
+
 ## Who is affected
 
 | | |
 |---|---|
 | Affected | A web server **1.0.0-rc1 or older** that people other than you can reach: it runs with `unbbayes.web.allow-remote=true`, or sits behind a reverse proxy or a hosting service. |
 | Not affected | A server you run on your own computer and reach only from it (the jar and `docker compose` listen on `127.0.0.1`). The desktop program and the MCP server over stdio. |
-| Fixed in | **Web 1.0.0-rc3** (rc2 was tagged but never built). The setting is `unbbayes.web.list-networks` (environment variable `UNBBAYES_WEB_LIST_NETWORKS`). |
+| Fixed in | **Web 1.0.0-rc3** (rc2 was tagged but never built). The setting is `unbbayes.web.list-networks` (environment variable `UNBBAYES_WEB_LIST_NETWORKS`). The gallery listing is fixed in **1.0.0-rc5** (#1882). |
 
 ## What can happen
 
@@ -26,10 +30,10 @@ the browser that made the network holds). Nothing else is exposed: there are no 
 
 ## What to do
 
-1. **Upgrade** to Web 1.0.0-rc3 or later, from the
+1. **Upgrade** to Web 1.0.0-rc5 or later, from the
    [releases page](https://github.com/UnBBayes/unbbayes/releases).
 2. **Set `UNBBAYES_WEB_LIST_NETWORKS=gallery`** on every server that others can reach. The default, `all`,
-   is for your own computer. With `gallery` the list shows only example copies that nobody edited;
+   is for your own computer. With `gallery` the list shows only curated gallery models (none yet; rc3 and rc4 showed unedited example copies);
    `none` shows nothing. A value the server doesn't know lists nothing, so a typo can't publish everything.
 3. **Until you upgrade**, block `GET /api/networks` (the exact path, not `/api/networks/<id>`) at your reverse
    proxy. The start page then shows no list, but networks still open by their links.
@@ -47,4 +51,5 @@ in `web/server`.
 
 - Anyone who learns a network's id can still open and edit it. Don't share links to networks you want private.
   Real access control needs logins, which the web server doesn't have yet.
-- The gallery lists an example copy until someone edits it. Those hold example data only.
+- From rc5 the gallery lists only curated models, never a visitor's network. On rc3 and rc4 it listed each
+  example copy until someone edited it, and anyone could open and edit those copies from the list.
