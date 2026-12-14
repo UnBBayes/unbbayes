@@ -152,4 +152,26 @@ public class ExtensionManifestTest {
 		assertEquals("${user_config.read_only}", manifest.getJSONObject("server").getJSONObject("mcp_config")
 				.getJSONObject("env").getString("UNBBAYES_MCP_READ_ONLY"));
 	}
+
+	/**
+	 * The skill that sends Claude to UnBBayes on a probability question (#1778) is packed by build.sh into
+	 * unbbayes-probability-skill.zip. Claude Desktop rejects a skill without a name that matches its folder and
+	 * a description, so check both, and that the description carries the words a probability question uses.
+	 */
+	@Test
+	public void probabilitySkillHasNameAndDescription() throws Exception {
+		File skill = new File(EXTENSION, "skill/unbbayes-probability/SKILL.md");
+		assertTrue("SKILL.md exists", skill.isFile());
+		String text = new String(Files.readAllBytes(skill.toPath()), StandardCharsets.UTF_8);
+		assertTrue("front matter", text.startsWith("---\n"));
+		assertTrue("name matches the folder", text.contains("\nname: unbbayes-probability\n"));
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\ndescription: (.+)\n").matcher(text);
+		assertTrue("has a description", m.find());
+		String description = m.group(1);
+		assertTrue("under the 1024 characters skills allow", description.length() <= 1024);
+		for (String word : new String[] { "base rate", "false positive", "Bayes" }) {
+			assertTrue("description mentions " + word, description.contains(word));
+		}
+		assertTrue("names the tool to call", text.contains("`bayes_update`") && text.contains("`create_network`"));
+	}
 }
