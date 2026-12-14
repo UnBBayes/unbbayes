@@ -34,9 +34,9 @@ def test_learn_recovers_the_planted_arcs_of_the_example():
     planted = _planted_slots(EXAMPLE)
     assert planted
     found = [p for p in planted if prob.get(p, 0.0) > 0.5]
-    # A regression threshold for this one example (5 of 7 planted arcs found when it was made), not a
+    # A regression threshold for this one example (12 of 22 planted arcs found when it was made), not a
     # result: recall on small data is partial because weak planted tables are not detectable.
-    assert len(found) >= 0.6 * len(planted), (len(found), len(planted))
+    assert len(found) >= 0.45 * len(planted), (len(found), len(planted))
     # arcs that are not planted stay improbable (none above 0.5 when the example was made)
     false = [k for k, v in prob.items() if k not in planted and v > 0.5]
     assert len(false) <= 0.2 * len(prob)
@@ -76,7 +76,23 @@ def test_cli_learn_writes_json_and_markdown(tmp_path, capsys):
 
 def test_cli_generate_then_learn_then_report(tmp_path):
     d = tmp_path / "d"
-    assert main(["generate", str(d), "--seed", "9", "--root-entities", "30"]) == 0
+    assert (
+        main(
+            [
+                "generate",
+                str(d),
+                "--seed",
+                "9",
+                "--root-entities",
+                "30",
+                "--set",
+                "n_types=3",
+                "--set",
+                "relations=[3,3]",
+            ]
+        )
+        == 0
+    )
     assert main(["learn", str(d)]) == 0
     (d / "learned" / "report.md").unlink()
     assert main(["report", str(d / "learned" / "theory.json")]) == 0
@@ -91,3 +107,12 @@ def test_cli_generate_requires_a_seed(tmp_path):
 def test_cli_reports_a_missing_folder_with_exit_code_1(tmp_path, capsys):
     assert main(["learn", str(tmp_path / "nope")]) == 1
     assert "error" in capsys.readouterr().err
+
+
+def test_bundled_example_is_what_its_command_generates(tmp_path):
+    """The README's command regenerates the committed example byte for byte."""
+    out = tmp_path / "example"
+    cmd = ["generate", str(out), "--seed", "7342103", "--config", "G-main", "--root-entities", "60"]
+    assert main([*cmd, "--set", "p_gated_theories=0"]) == 0
+    for f in sorted(p.name for p in out.iterdir()):
+        assert (out / f).read_bytes() == (EXAMPLE / f).read_bytes(), f

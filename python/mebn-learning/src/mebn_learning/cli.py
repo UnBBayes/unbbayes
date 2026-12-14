@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
 from .datasets import describe
 from .generate import generate_to_folder
@@ -25,11 +26,19 @@ def _build_parser() -> argparse.ArgumentParser:
     g = sub.add_parser("generate", help="write a generated data set with its planted theory to a folder")
     g.add_argument("folder", type=Path)
     g.add_argument("--seed", type=int, required=True, help="no default: every run names its seed")
-    g.add_argument("--types", type=int, default=3, help="number of entity types (default 3)")
-    g.add_argument("--extra-relations", type=int, default=1)
-    g.add_argument("--root-entities", type=int, default=100, help="entities of the first type (default 100)")
-    g.add_argument("--fanout", type=int, default=3, help="each type has this many times more entities than the last")
-    g.add_argument("--p-gate", type=float, default=0.0, help="chance of a gating context per family with parents")
+    g.add_argument(
+        "--config", default="G-main", choices=PRESET_NAMES, help="a set of the evaluation plan (default G-main)"
+    )
+    g.add_argument("--mechanism", choices=MECHANISMS, help="the G-out mechanism (G-out defaults to noisy-or)")
+    g.add_argument("--root-entities", type=int, help="entities of the first type")
+    g.add_argument("--test-fan-ins", help="comma-separated fan-ins of extra test sets, for example 1,3,6,12")
+    g.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="override any setting of docs/generator.md (VALUE is JSON, e.g. max_parents=3); repeatable",
+    )
 
     i = sub.add_parser(
         "import", help="read a relational database (CSV folder with database.json, or SQLite) into a data folder"
@@ -55,11 +64,33 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _overrides(args: argparse.Namespace) -> dict:
+    """The settings given on the command line as keyword overrides of the preset."""
+    out: dict = {}
+    for item in args.set:
+        name, sep, raw = item.partition("=")
+        if not sep:
+            raise ValueError(f"--set expects NAME=VALUE, got '{item}'")
+        try:
+            value = json.loads(raw)
+        except json.JSONDecodeError:
+            raise ValueError(f"--set {name}: value is not JSON: {raw}") from None
+        out[name] = tuple(value) if isinstance(value, list) else value
+    if args.mechanism:
+        out["mechanism"] = args.mechanism
+    if args.root_entities:
+        out["root_entities"] = args.root_entities
+    if args.test_fan_ins:
+        out["test_fan_ins"] = tuple(int(x) for x in args.test_fan_ins.split(","))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
     args = _build_parser().parse_args(argv)
     try:
         if args.command == "generate":
+<<<<<<< HEAD
             generate_to_folder(
                 args.folder,
                 args.seed,
@@ -77,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "datasets":
             print(describe(args.name))
+=======
+            cfg = preset(args.config, **_overrides(args))
+            gs = generate_to_folder(args.folder, args.seed, cfg)
+            extra = f" and {len(gs.tests)} test sets" if gs.tests else ""
+            print(f"wrote {args.config} (seed {args.seed}) data, truth.json{extra} to {args.folder}")
+>>>>>>> origin/main
         elif args.command == "learn":
             schema, order, skel, values = read_dataset(args.folder)
             theory = learn_theory(

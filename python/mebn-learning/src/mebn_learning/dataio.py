@@ -102,8 +102,14 @@ def write_dataset(
     skel: Skeleton,
     values: dict[str, np.ndarray],
     theory: Theory | None = None,
+    truth_extra: dict | None = None,
 ) -> None:
-    """Write a data set (and the planted theory, if given) to ``folder`` (created if missing)."""
+    """Write a data set (and the planted theory, if given) to ``folder`` (created if missing).
+
+    ``schema`` is the schema of the *data* (what the learner sees). ``truth.json`` also carries the schema
+    of the planted theory (it differs when a G-out mechanism adds a state for missing values) and the
+    optional ``truth_extra`` entries (for example the G-out mechanism).
+    """
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     (out / "schema.json").write_text(json.dumps(schema_to_dict(schema, order), indent=2) + "\n")
@@ -122,7 +128,10 @@ def write_dataset(
                     + [int(skel.sub[s][i]) for s in subs]
                 )
     if theory is not None:
-        (out / "truth.json").write_text(json.dumps(theory_to_dict(theory), indent=2) + "\n")
+        truth = theory_to_dict(theory)
+        truth["schema"] = schema_to_dict(theory.schema, theory.order)
+        truth.update(truth_extra or {})
+        (out / "truth.json").write_text(json.dumps(truth, indent=2) + "\n")
 
 
 def read_dataset(folder: str | Path) -> tuple[Schema, list[str], Skeleton, dict[str, np.ndarray]]:
@@ -172,6 +181,20 @@ def read_dataset(folder: str | Path) -> tuple[Schema, list[str], Skeleton, dict[
 
 
 def read_truth(folder: str | Path, schema: Schema) -> Theory | None:
-    """The planted theory of a generated folder, or ``None`` when ``truth.json`` is absent."""
+    """The planted theory of a generated folder, or ``None`` when ``truth.json`` is absent.
+
+    The theory is read against the planted schema stored in ``truth.json`` when there is one (it can differ
+    from the data schema: a G-out mechanism may add a state for missing values), else against ``schema``.
+    """
     p = Path(folder) / "truth.json"
-    return theory_from_dict(schema, json.loads(p.read_text())) if p.exists() else None
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    planted = schema_from_dict(d["schema"])[0] if "schema" in d else schema
+    return theory_from_dict(planted, d)
+
+
+def read_mechanism(folder: str | Path) -> dict | None:
+    """The G-out mechanism recorded in ``truth.json``, or ``None`` when the data has none."""
+    p = Path(folder) / "truth.json"
+    return json.loads(p.read_text()).get("mechanism") if p.exists() else None
