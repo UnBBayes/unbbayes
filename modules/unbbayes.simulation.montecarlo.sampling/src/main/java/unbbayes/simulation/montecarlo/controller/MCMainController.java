@@ -1,5 +1,6 @@
 package unbbayes.simulation.montecarlo.controller;
 
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.IOException;
@@ -7,6 +8,7 @@ import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 import unbbayes.gui.LongTaskProgressBar;
 import unbbayes.gui.SimpleFileFilter;
@@ -34,6 +36,8 @@ public class MCMainController {
 	private BaseIO io;
 	private ProbabilisticNetwork pn;
 	private IMonteCarloSampling mc;
+	/** The UnBBayes window the dialogs belong to (#552); may be null. */
+	private Window owner;
 	
 	/**
 	 * Constructs this controller and run immediately
@@ -49,7 +53,18 @@ public class MCMainController {
 	 * @param run : if true, tells this controller to run the program immediately
 	 */
 	public MCMainController(IMonteCarloSampling mc, boolean run){	
+		this(mc, run, null);
+	}	
+	
+	/**
+	 * Constructor with the window the file chooser and the sample size dialog belong to (#552).
+	 * @param mc : the sampling to be used by thread
+	 * @param run : if true, tells this controller to run the program immediately
+	 * @param owner : the UnBBayes window; null gives dialogs without owner
+	 */
+	public MCMainController(IMonteCarloSampling mc, boolean run, Window owner){	
 		this.mc = mc;
+		this.owner = owner;
 		// start only once a network is loaded: cancelling the file chooser ends quietly,
 		// and a file that fails to load has already been reported by loadNet (#477)
 		if (run && loadNet()) {
@@ -70,7 +85,7 @@ public class MCMainController {
 			chooser.setMultiSelectionEnabled(false);				
 			chooser.addChoosableFileFilter(
 				new SimpleFileFilter(nets, resource.getString("netFileFilter")));
-			int option = chooser.showOpenDialog(null);
+			int option = chooser.showOpenDialog(owner);
 			if (option == JFileChooser.APPROVE_OPTION) {
 				if (chooser.getSelectedFile() != null) {
 					String fileName = chooser.getSelectedFile().getName();
@@ -136,6 +151,7 @@ public class MCMainController {
 				JOptionPane.showMessageDialog(paramPane, resource
 						.getString("saveSuccess"), resource
 						.getString("success"), JOptionPane.INFORMATION_MESSAGE);
+				closeParameters(); // done: the dialog no longer stays open after saving (#552)
 			} catch (IOException e) {
 				JOptionPane.showMessageDialog(paramPane, resource
 						.getString("saveException"), resource
@@ -187,8 +203,39 @@ public class MCMainController {
 		if (getPn() == null) {
 			throw new IllegalStateException(resource.getString("selectFile"));
 		}
-		paramPane = new MCParametersPane();
+		paramPane = new MCParametersPane(owner);
 		addListeners();
+		// shown later on the event thread: the dialog is modal, and showing it here would block the caller
+		// (a module being added to the desktop) until it closes
+		final MCParametersPane pane = paramPane;
+		SwingUtilities.invokeLater(new Runnable() {
+			public void run() {
+				pane.setVisible(true);
+			}
+		});
+	}
+	
+	/** Closes the sample size dialog, on the event thread. */
+	protected void closeParameters() {
+		final MCParametersPane pane = paramPane;
+		if (pane == null) {
+			return;
+		}
+		SwingUtilities.invokeLater(new Runnable() {
+			public void run() {
+				pane.dispose();
+			}
+		});
+	}
+	
+	/** @return the UnBBayes window the dialogs belong to, or null */
+	public Window getOwner() {
+		return owner;
+	}
+	
+	/** @param owner the UnBBayes window the next dialogs belong to */
+	public void setOwner(Window owner) {
+		this.owner = owner;
 	}
 
 }

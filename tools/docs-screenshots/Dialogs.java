@@ -107,6 +107,17 @@ final class Dialogs {
 	}
 
 	/**
+	 * Waits until a message box ({@link javax.swing.JOptionPane}) is showing, for steps where another dialog
+	 * with the same button text is open behind it (the sample size dialog of the sampling plug-ins, #552).
+	 *
+	 * @return the message box
+	 * @throws Exception if none appears within a minute
+	 */
+	static JDialog waitForMessage() throws Exception {
+		return waitForDialog("a message", w -> component((Container) w, javax.swing.JOptionPane.class) != null);
+	}
+
+	/**
 	 * Waits until a dialog is showing that contains a file chooser.
 	 *
 	 * @return the dialog

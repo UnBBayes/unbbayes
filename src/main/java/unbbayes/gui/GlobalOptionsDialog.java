@@ -28,7 +28,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
@@ -95,7 +95,9 @@ public class GlobalOptionsDialog extends JDialog {
 
 	private JComponent algorithmOptionPane;
 
-	private Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithmToOptionMap = new LinkedHashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
+	/** The algorithms and their option panels. Radio buttons, not radio menu items: a menu item shows its dot only
+	 * when selected, so the other choices looked like plain labels (#552). */
+	private Map<JRadioButton, InferenceAlgorithmOptionPanel> algorithmToOptionMap = new LinkedHashMap<JRadioButton, InferenceAlgorithmOptionPanel>();
 
 //    private String pluginDirectory = "plugins";
 //    private PluginManager pluginManager;
@@ -366,7 +368,7 @@ public class GlobalOptionsDialog extends JDialog {
 
 		// adding radio buttons to the same radio button group (algorithmGroup)
 		// and same panel (algorithmRadioPanel)
-		for (JRadioButtonMenuItem radioItem : this.getAlgorithmToOptionMap()
+		for (JRadioButton radioItem : this.getAlgorithmToOptionMap()
 				.keySet()) {
 			algorithmGroup.add(radioItem);
 			algorithmRadioPanel.add(radioItem);
@@ -411,10 +413,10 @@ public class GlobalOptionsDialog extends JDialog {
 	 */
 	protected void reloadPlugins() {
 		// load new algorithms as new map
-		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> newMap = loadAlgorithmsAsPlugins();
+		Map<JRadioButton, InferenceAlgorithmOptionPanel> newMap = loadAlgorithmsAsPlugins();
 
 		// adding the plugins if they were not already added
-		for (JRadioButtonMenuItem radioItem : newMap.keySet()) {
+		for (JRadioButton radioItem : newMap.keySet()) {
 			if (!this.isAlreadyLoaded(newMap.get(radioItem))) {
 				// if this plugin was not loaded before, add it
 				this.algorithmGroup.add(radioItem);
@@ -473,9 +475,9 @@ public class GlobalOptionsDialog extends JDialog {
 	 * 
 	 * @return
 	 */
-	protected Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> loadAlgorithmsAsPlugins() {
+	protected Map<JRadioButton, InferenceAlgorithmOptionPanel> loadAlgorithmsAsPlugins() {
 
-		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
+		Map<JRadioButton, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButton, InferenceAlgorithmOptionPanel>();
 
 		// we assume the plugins are already published at
 		// UnBBayesFrame#loadPlugins(), so, we do not have to republish them.
@@ -519,7 +521,7 @@ public class GlobalOptionsDialog extends JDialog {
 					// we assume algorithm equality as class equality (if 2
 					// algorithms uses the same class, we assume they are the
 					// same algorithm)
-					JRadioButtonMenuItem radio = new JRadioButtonMenuItem(
+					JRadioButton radio = new JRadioButton(
 							algorithmOptionPanel.getInferenceAlgorithm()
 									.getName(),
 							(controller.getInferenceAlgorithm() != null)
@@ -541,7 +543,7 @@ public class GlobalOptionsDialog extends JDialog {
 
 			// creating action listener for each radio buttons in order to open
 			// the option panel when a radio button is choosen
-			for (JRadioButtonMenuItem radio : ret.keySet()) {
+			for (JRadioButton radio : ret.keySet()) {
 				radio.addActionListener(
 						new PluginRadioButtonListener(ret.get(radio)));
 			}
@@ -559,15 +561,15 @@ public class GlobalOptionsDialog extends JDialog {
 	 *         names (ignoring case and accents), so the dialog lists them in the same order
 	 *         in every run (#532).
 	 */
-	static Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sortByName(
-			Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithms) {
+	static Map<JRadioButton, InferenceAlgorithmOptionPanel> sortByName(
+			Map<JRadioButton, InferenceAlgorithmOptionPanel> algorithms) {
 		final java.text.Collator collator = java.text.Collator.getInstance();
 		collator.setStrength(java.text.Collator.PRIMARY);
-		List<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>> entries = new ArrayList<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>(
+		List<Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel>> entries = new ArrayList<Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel>>(
 				algorithms.entrySet());
-		Collections.sort(entries, new Comparator<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>() {
-			public int compare(Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> a,
-					Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> b) {
+		Collections.sort(entries, new Comparator<Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel>>() {
+			public int compare(Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel> a,
+					Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel> b) {
 				int byName = collator.compare(String.valueOf(a.getKey().getText()),
 						String.valueOf(b.getKey().getText()));
 				if (byName != 0) {
@@ -577,8 +579,8 @@ public class GlobalOptionsDialog extends JDialog {
 				return className(a.getValue()).compareTo(className(b.getValue()));
 			}
 		});
-		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sorted = new LinkedHashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
-		for (Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> entry : entries) {
+		Map<JRadioButton, InferenceAlgorithmOptionPanel> sorted = new LinkedHashMap<JRadioButton, InferenceAlgorithmOptionPanel>();
+		for (Map.Entry<JRadioButton, InferenceAlgorithmOptionPanel> entry : entries) {
 			sorted.put(entry.getKey(), entry.getValue());
 		}
 		return sorted;
@@ -601,10 +603,10 @@ public class GlobalOptionsDialog extends JDialog {
 	 *             {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
 	@Deprecated
-	protected Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> getDefaultAlgorithms() {
+	protected Map<JRadioButton, InferenceAlgorithmOptionPanel> getDefaultAlgorithms() {
 
-		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
-		JRadioButtonMenuItem radio = null; // key of the map
+		Map<JRadioButton, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButton, InferenceAlgorithmOptionPanel>();
+		JRadioButton radio = null; // key of the map
 		InferenceAlgorithmOptionPanel algorithmOptionPanel = null; // the mapped
 																	// object
 
@@ -623,7 +625,7 @@ public class GlobalOptionsDialog extends JDialog {
 				t.printStackTrace();
 			}
 		}
-		radio = new JRadioButtonMenuItem(
+		radio = new JRadioButton(
 				algorithmOptionPanel.getInferenceAlgorithm().getName(),
 				(controller.getInferenceAlgorithm() != null)
 						&& (controller.getInferenceAlgorithm().getClass()
@@ -635,14 +637,14 @@ public class GlobalOptionsDialog extends JDialog {
 
 		// likelihood weighting
 //    	algorithmOptionPanel = new LikelihoodWeightingOptionPanel();
-//    	radio = new JRadioButtonMenuItem(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
+//    	radio = new JRadioButton(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
 //				(controller.getInferenceAlgorithm()!= null) && (controller.getInferenceAlgorithm().getClass().equals(algorithmOptionPanel.getInferenceAlgorithm().getClass())));
 //		radio.setToolTipText(algorithmOptionPanel.getInferenceAlgorithm().getDescription());
 //		ret.put(radio, algorithmOptionPanel);
 
 		// gibbs
 //    	algorithmOptionPanel = new GibbsSamplingOptionPanel();
-//    	radio = new JRadioButtonMenuItem(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
+//    	radio = new JRadioButton(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
 //				(controller.getInferenceAlgorithm()!= null) && (controller.getInferenceAlgorithm().getClass().equals(algorithmOptionPanel.getInferenceAlgorithm().getClass())));
 //		radio.setToolTipText(algorithmOptionPanel.getInferenceAlgorithm().getDescription());
 //		ret.put(radio, algorithmOptionPanel);
@@ -651,7 +653,7 @@ public class GlobalOptionsDialog extends JDialog {
 //		@deprecated Continuous node is no longer supported in UnBBayes core. It has 
 //		now been replaced by the CPS plugin available at http://sourceforge.net/projects/prognos/.
 //    	algorithmOptionPanel = new GaussianMixtureOptionPanel();
-//    	radio = new JRadioButtonMenuItem(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
+//    	radio = new JRadioButton(algorithmOptionPanel.getInferenceAlgorithm().getName(), 
 //				(controller.getInferenceAlgorithm()!= null) && (controller.getInferenceAlgorithm().getClass().equals(algorithmOptionPanel.getInferenceAlgorithm().getClass())));
 //		radio.setToolTipText(algorithmOptionPanel.getInferenceAlgorithm().getDescription());
 //		ret.put(radio, algorithmOptionPanel);
@@ -669,7 +671,7 @@ public class GlobalOptionsDialog extends JDialog {
 		if (this.getAlgorithmToOptionMap() == null) {
 			return null;
 		}
-		for (JRadioButtonMenuItem option : this.getAlgorithmToOptionMap()
+		for (JRadioButton option : this.getAlgorithmToOptionMap()
 				.keySet()) {
 			if (option.isSelected()) {
 				return this.getAlgorithmToOptionMap().get(option);
@@ -696,7 +698,7 @@ public class GlobalOptionsDialog extends JDialog {
 	/**
 	 * @return the algorithmToOptionMap
 	 */
-	public Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> getAlgorithmToOptionMap() {
+	public Map<JRadioButton, InferenceAlgorithmOptionPanel> getAlgorithmToOptionMap() {
 		return algorithmToOptionMap;
 	}
 
@@ -705,7 +707,7 @@ public class GlobalOptionsDialog extends JDialog {
 	 *            the algorithmToOptionMap to set
 	 */
 	public void setAlgorithmToOptionMap(
-			Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithmToOptionMap) {
+			Map<JRadioButton, InferenceAlgorithmOptionPanel> algorithmToOptionMap) {
 		this.algorithmToOptionMap = algorithmToOptionMap;
 	}
 

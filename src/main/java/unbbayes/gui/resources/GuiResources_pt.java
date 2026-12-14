@@ -535,7 +535,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		/* Inference Algorithm Option Pane */
 		{"algorithmTab" , "Algoritmo de Inferência"},
 		{"junctionTreeAlgorithmName" , "Árvore de Junção"},
-		{"likelihoodWeightingAlgorithmName" , "Likelihood Weighting"},
+		{"likelihoodWeightingAlgorithmName" , "Ponderação pela verossimilhança"}, // #552
 		{"gibbsAlgorithmName" , "Gibbs"},
 		{"gaussianMixtureAlgorithmName" , "Gaussian Mixture"},
 		

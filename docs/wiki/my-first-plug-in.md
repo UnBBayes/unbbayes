@@ -71,6 +71,24 @@ class `unbbayes.plugin.module.stub.StubModule` (a subclass of `unbbayes.util.ext
 The extension points, and the parameters each one takes, are described in the comments of
 [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml) in the core.
 
+### The menu name in other languages
+
+`name` and `description` are one text each, in one language. From core 4.50.0, a plug-in can translate them
+([#552](https://github.com/UnBBayes/unbbayes/issues/552)): put a resource bundle named after the plug-in id,
+`<plugin id>.PluginResources`, in the plug-in's jar, with the keys `<extension id>.name` (the menu item) and
+`<extension id>.description` (its tool tip). For the stub above, `src/main/resources/unbbayes/plugin/module/stub/PluginResources_pt.properties`:
+
+```properties
+stub.name=Esbo\u00e7o
+stub.description=Um m\u00f3dulo de exemplo
+```
+
+UnBBayes shows the text for the language it runs in, and `plugin.xml`'s text when the bundle has
+none. Keep the English bundle, if you add one, equal to `plugin.xml`: older cores show `plugin.xml`. It is a
+naming convention, not a `plugin.xml` parameter, because the plug-in framework rejects an extension with a
+parameter its extension point does not declare. Write letters outside ASCII as `\u` escapes, so Java 8 reads
+them too.
+
 To test the plug-in, run the program from the stub test class called `UnBBayesMainDelegator`, with the plug-in project's folder as working directory, so that UnBBayes finds its `plugins` folder (see [Running the plug-in from its source code](building-a-plug-in-with-eclipse.md#running-the-plug-in-from-its-source-code)). See its code below:
 
 ```java

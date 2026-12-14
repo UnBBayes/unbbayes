@@ -34,7 +34,7 @@ public class UtilResources_pt extends ListResourceBundle {
 		
 		// algoritmos de inferencia
 		{"junctionTreeAlgorithmName" , "Árvore de Junção"},
-		{"likelihoodWeightingAlgorithmName" , "Likelihood"},
+		{"likelihoodWeightingAlgorithmName" , "Ponderação pela verossimilhança"}, // was just "Likelihood" (#552)
 		{"gibbsAlgorithmName" , "Gibbs"},
 		{"gaussianMixtureAlgorithmName" , "Gaussian Mixture"},
 		{"junctionTreeAlgorithmDescription" , "Compila a rede usando árvores de junção (padrão)"},

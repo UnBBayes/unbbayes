@@ -29,7 +29,7 @@ public class MCResources_pt extends ListResourceBundle {
 		{"textFileFilter","Text (.txt)"},
 		
 		{"mcTitle", "Simulação Monte Carlo"},
-		{"sampleSizeLbl", "Número de casos :"},
+		{"sampleSizeLbl", "Número de casos:"}, // no space before the colon (#552)
 		{"ok", "OK"},
 		
 		{"success", "Sucesso"},
