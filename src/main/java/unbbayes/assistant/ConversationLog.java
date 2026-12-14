@@ -33,6 +33,8 @@ public class ConversationLog {
 		private final List<String> sources;
 		private final List<String> unsupportedNumbers;
 		private final List<String> notes;
+		/** What UnBBayes rewrote in the answer (#1728); see {@link Assistant.Turn#getRewritten()}. */
+		private List<JSONObject> events = Collections.emptyList();
 
 		Entry(Kind kind, long time, String text, List<JSONObject> toolCalls, List<String> sources,
 				List<String> unsupportedNumbers, List<String> notes) {
@@ -82,6 +84,14 @@ public class ConversationLog {
 			return unsupportedNumbers;
 		}
 
+		/**
+		 * Events of the answer: {@code answer_rewritten} when UnBBayes put plain words in place of
+		 * tool names or JSON (#1728). Empty if none.
+		 */
+		public List<JSONObject> getEvents() {
+			return events;
+		}
+
 		/** The assistant's own notes on the turn (a stop, a pause, a note to the user). */
 		public List<String> getNotes() {
 			return notes;
@@ -114,8 +124,10 @@ public class ConversationLog {
 
 	/** Records the assistant's answer and the tool calls behind it. */
 	public synchronized void answer(Assistant.Turn turn) {
-		entries.add(new Entry(Kind.ANSWER, clock.now(), turn.getText(), toolCalls(turn), turn.getSources(),
-				turn.getUnsupportedNumbers(), turn.getNotes()));
+		Entry entry = new Entry(Kind.ANSWER, clock.now(), turn.getText(), toolCalls(turn), turn.getSources(),
+				turn.getUnsupportedNumbers(), turn.getNotes());
+		entry.events = Entry.copy(turn.getRewritten());
+		entries.add(entry);
 	}
 
 	/**
