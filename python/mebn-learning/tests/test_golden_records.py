@@ -35,3 +35,10 @@ def _records(jobs):
 
 def test_records_are_the_same_with_one_job_and_with_two_jobs():
     assert _records(1) == _records(2)
+
+
+def test_h6_records_are_the_same_with_one_job_and_with_two_jobs():
+    plan = SeedPlan(dev_seed0=8400000)
+    one = confirm.h6(plan, theories=2, size=30, resamples=100, jobs=1)
+    two = confirm.h6(plan, theories=2, size=30, resamples=100, jobs=2)
+    assert [r.records for r in one] == [r.records for r in two]
