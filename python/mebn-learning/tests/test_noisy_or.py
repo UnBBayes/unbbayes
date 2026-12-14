@@ -119,7 +119,7 @@ def test_learn_theory_reports_the_candidate_and_the_report_prints_it():
 
 def test_margin_can_only_unchoose_and_cli_flags_exist():
     g = noisy_or_worlds(7342500, 1, root_entities=120)[0]
-    plain = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True)
+    plain = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=0.0)
     huge = learn_theory(g.schema, g.theory.order, g.skeleton, g.values, noisy_or_candidate=True, noisy_or_margin=1e9)
     assert all(not f["noisy_or"]["chosen"] for f in huge["families"].values() if "noisy_or" in f)
     assert any(f["noisy_or"]["chosen"] for f in plain["families"].values() if "noisy_or" in f)
@@ -128,3 +128,26 @@ def test_margin_can_only_unchoose_and_cli_flags_exist():
     ns = _build_parser().parse_args(["learn", "x", "--noisy-or", "--noisy-or-margin", "5"])
     assert ns.noisy_or and ns.noisy_or_margin == 5.0
     assert not _build_parser().parse_args(["learn", "x"]).noisy_or
+
+
+def test_default_margin_is_the_registered_5_nats():
+    import inspect
+
+    from mebn_learning.cli import _build_parser
+
+    assert noisy_or.REGISTERED_MARGIN == 5.0
+    assert inspect.signature(learn_theory).parameters["noisy_or_margin"].default == 5.0
+    assert _build_parser().parse_args(["learn", "x", "--noisy-or"]).noisy_or_margin == 5.0
+    assert not inspect.signature(learn_theory).parameters["noisy_or_candidate"].default  # still opt-in
+
+
+def test_margin_is_a_minimum_gain_and_a_larger_margin_never_chooses_more():
+    g = noisy_or_worlds(7342500, 1, root_entities=120)[0]
+    gr = Grounder(g.schema, g.skeleton)
+    child = g.mechanism.params["child"]
+    order = g.theory.order
+    slots = candidate_slots(g.schema, child, 2, allowed=set(order[: order.index(child)]))
+    base = noisy_or.best_candidate(g.schema, gr, g.values, child, slots, None, 0.0)
+    gain = base["bic_gain"]
+    assert noisy_or.best_candidate(g.schema, gr, g.values, child, slots, None, gain)["chosen"]  # at least
+    assert not noisy_or.best_candidate(g.schema, gr, g.values, child, slots, None, gain + 1e-6)["chosen"]

@@ -297,3 +297,26 @@ def test_sqlite_table_name_with_a_double_quote_and_a_path_with_special_character
     assert raw.tables['we"ird'].data["kind"] == ["a", "b"]
     assert [(f.table, f.references) for f in raw.foreign_keys] == [("child", 'we"ird')]
     assert db.read_bytes() == before  # opened read-only
+
+
+def test_table_order_is_referenced_first_with_ties_by_name_whatever_the_file_order(tmp_path):
+    """Two schema files that list the same tables in different orders give the same template order."""
+    import shutil
+
+    orders = []
+    for k, reverse in enumerate((False, True)):
+        folder = tmp_path / f"f{k}"
+        shutil.copytree(FIXTURES / "uw-cse-like", folder)
+        spec = json.loads((folder / "database.json").read_text())
+        spec["tables"] = dict(reversed(list(spec["tables"].items()))) if reverse else spec["tables"]
+        (folder / "database.json").write_text(json.dumps(spec))
+        loaded = preprocess(load_csv_database(folder))
+        orders.append(loaded.order)
+        tables = [a.split(".")[0] for a in loaded.order]
+        first = {t: tables.index(t) for t in dict.fromkeys(tables)}
+        for f in load_csv_database(folder).foreign_keys:
+            if f.references != f.table and f.table in first and f.references in first:
+                assert first[f.references] < first[f.table]
+        # among tables that are not in the way of each other the order is alphabetical at each step
+        assert tables == sorted(tables, key=lambda t: first[t])
+    assert orders[0] == orders[1]

@@ -26,7 +26,7 @@ every dropped or skipped column with the reason).
 - `columns`: only to declare a kind that should not be inferred: `numeric`, `categorical`, `text`, `date`, `id` or
   `drop`. A column of digits that is an identifier, or a coded category such as an atom type, must be declared.
 - `order` (optional): the order of the templates (`table.column`), which the learner takes as given. Default: tables
-  sorted so that referenced tables come first, then column order.
+  sorted so that referenced tables come first, ties by table name, then column order as in the source.
 
 **A SQLite file** (`.sqlite`, `.sqlite3`, `.db`), opened read-only. Keys come from its `PRIMARY KEY` and `FOREIGN KEY`
 declarations; there is nothing to declare, so identifiers of digits and coded categories follow the inference below.
