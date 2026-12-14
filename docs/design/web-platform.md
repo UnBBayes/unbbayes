@@ -311,3 +311,4 @@ the op stream changes the network.
 | 3. Collaboration | Presence, per-author undo, roles, history | Two browsers and an MCP agent edit one network with no invalid state |
 | 4. AI in the app | Assistant panel (#488, #489), suggestions | The assistant proposes a network, and the user accepts it op by op |
 | 5. Breadth | Influence diagrams, learning, MEBN | Each runs within time limits |
+
