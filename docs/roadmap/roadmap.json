@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-13",
   "generated_from": "portfolio.yaml",
-  "source_commit": "1f79a76",
+  "source_commit": "2438a69",
   "projects": [
     {
       "id": "web",
@@ -177,6 +177,13 @@
       "latest_by": "May 2027"
     },
     {
+      "id": "learning-2.0.0",
+      "project": "learning",
+      "name": "Learning 2.0.0 · Guided learning wizard",
+      "column": "Later",
+      "tracking": 1160
+    },
+    {
       "id": "mcp-1.2.0",
       "project": "mcp",
       "name": "MCP 1.2.0 · Learning tools",
@@ -195,6 +202,13 @@
       "name": "Zero-install desktop app · Unzip and run, no Java to install",
       "column": "Later",
       "tracking": 1789
+    },
+    {
+      "id": "docs-gallery-2",
+      "project": "docs-infra",
+      "name": "Docs gallery 2 · Download or open any model in one click",
+      "column": "Later",
+      "tracking": 1803
     },
     {
       "id": "docs-2026.12",
