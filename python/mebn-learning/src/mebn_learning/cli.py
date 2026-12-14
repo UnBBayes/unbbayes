@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, confirm
+from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
 from .datasets import describe
@@ -30,6 +31,16 @@ def _confirmatory(args: argparse.Namespace) -> int:
         if args.freeze is None:
             raise ValueError(
                 "a confirmatory run needs --freeze <sha of the run-freeze commit> (or --dev-seed0 for a development run)"
+            )
+        if args.theories not in (None, confirm.THEORIES):
+            raise ValueError(
+                f"--theories {args.theories} is refused with --freeze: the registered run has {confirm.THEORIES} "
+                "theories per data set (leave the option out)"
+            )
+        if args.resamples != bs.RESAMPLES:
+            raise ValueError(
+                f"--resamples {args.resamples} is refused with --freeze: the registered run has {bs.RESAMPLES} "
+                "resamples (leave the option out)"
             )
         head = checked_out_commit()  # raises RuntimeError on a dirty tree
         if args.freeze != head:
