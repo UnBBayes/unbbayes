@@ -1,0 +1,16 @@
+[project]
+name = "mebn-learning-poc"
+version = "0.1.0"
+description = "Research proof-of-concept code for the MEBN learning research program (not product code)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "matplotlib>=3.9",
+]
+
+[project.optional-dependencies]
+neural = ["torch>=2.4"]
+
+[tool.uv]
+package = false

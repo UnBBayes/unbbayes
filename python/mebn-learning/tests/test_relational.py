@@ -293,3 +293,23 @@ def test_sqlite_keeps_user_tables_whose_names_start_with_sqlite(tmp_path):
     con.close()
     raw = load_sqlite(db)
     assert set(raw.tables) == {"SqliteOrders", "sqlite1data", "t", "u"}  # sqlite_sequence is skipped
+
+
+def test_sqlite_table_name_with_a_double_quote_and_a_path_with_special_characters(tmp_path):
+    """A quote in a table name is doubled; a path with ?, # and % opens through the read-only URI."""
+    odd = tmp_path / "dir with #, ? and %25"
+    odd.mkdir()
+    db = odd / "a#b?c.sqlite"
+    con = sqlite3.connect(db)
+    con.execute('CREATE TABLE "we""ird" (id INTEGER PRIMARY KEY, kind TEXT)')
+    con.executemany('INSERT INTO "we""ird" VALUES (?, ?)', [(1, "a"), (2, "b")])
+    con.execute('CREATE TABLE "child" (id INTEGER PRIMARY KEY, parent INTEGER REFERENCES "we""ird"(id))')
+    con.execute('INSERT INTO "child" VALUES (1, 2)')
+    con.commit()
+    con.close()
+    before = db.read_bytes()
+    raw = load_sqlite(db)
+    assert set(raw.tables) == {'we"ird', "child"}
+    assert raw.tables['we"ird'].data["kind"] == ["a", "b"]
+    assert [(f.table, f.references) for f in raw.foreign_keys] == [("child", 'we"ird')]
+    assert db.read_bytes() == before  # opened read-only

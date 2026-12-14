@@ -23,8 +23,14 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/mebn_learning"]
 
+# pilot/ is the research lead's pilot code, kept as handed over (pilot/README.md). It has its own uv
+# project; it is not shipped, linted or formatted with the package.
+[tool.hatch.build.targets.sdist]
+exclude = ["/pilot"]
+
 [tool.ruff]
 line-length = 120
+extend-exclude = ["pilot"]
 
 [tool.ruff.lint.per-file-ignores]
 # core.py is the pilot code, kept as handed over (its checks and numbers are the reference): math-style
