@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -13,6 +15,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
+
+import unbbayes.actions.ActionException;
+import unbbayes.web.network.NetworkService;
 
 /**
  * The ADR's error status table (docs/design/rest-v1.md, section 3) is the v1 contract, and
@@ -73,6 +78,28 @@ class ErrorCodesDocTest {
 			int status = ErrorCodes.status(code).value();
 			if (status != 400) {
 				assertEquals(Integer.valueOf(status), table.get(code), code + " answers " + status + " but the table says otherwise");
+			}
+		}
+	}
+
+	/**
+	 * Every error code constant of the action layer, the network service and ErrorCodes is registered, so
+	 * a code added to one of them cannot be missing from the table check and the OpenAPI enum (review of
+	 * #1636). NetworkService's string constants that are not codes are named here.
+	 */
+	@Test
+	void everyCodeConstantIsRegistered() throws Exception {
+		Map<Class<?>, Set<String>> notCodes = Map.of(ActionException.class, Set.of(), ErrorCodes.class, Set.of(),
+				NetworkService.class, Set.of("ANONYMOUS", "IMPORT"));
+		for (Map.Entry<Class<?>, Set<String>> owner : notCodes.entrySet()) {
+			for (Field field : owner.getKey().getFields()) {
+				int modifiers = field.getModifiers();
+				if (field.getType() == String.class && Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers)
+						&& !owner.getValue().contains(field.getName())) {
+					String code = (String) field.get(null);
+					assertTrue(ErrorCodes.CODES.contains(code), owner.getKey().getSimpleName() + "." + field.getName()
+							+ " (" + code + ") is not in ErrorCodes.CODES");
+				}
 			}
 		}
 	}

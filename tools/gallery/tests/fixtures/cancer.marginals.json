@@ -1,0 +1,79 @@
+{
+ "model": "cancer",
+ "pgmpy_version": "1.1.2",
+ "queries": [
+  {
+   "evidence": {},
+   "marginals": {
+    "Cancer": {
+     "False": 0.98837,
+     "True": 0.01163
+    },
+    "Dyspnoea": {
+     "False": 0.6959295,
+     "True": 0.3040705
+    },
+    "Pollution": {
+     "high": 0.1,
+     "low": 0.9
+    },
+    "Smoker": {
+     "False": 0.7,
+     "True": 0.3
+    },
+    "Xray": {
+     "negative": 0.7918590000000001,
+     "positive": 0.20814100000000002
+    }
+   }
+  },
+  {
+   "evidence": {
+    "Xray": "positive"
+   },
+   "marginals": {
+    "Cancer": {
+     "False": 0.949711974094484,
+     "True": 0.05028802590551597
+    },
+    "Dyspnoea": {
+     "False": 0.6823991909330693,
+     "True": 0.31760080906693056
+    },
+    "Pollution": {
+     "high": 0.10584171306950577,
+     "low": 0.8941582869304943
+    },
+    "Smoker": {
+     "False": 0.6794480664549511,
+     "True": 0.3205519335450488
+    }
+   }
+  },
+  {
+   "evidence": {
+    "Smoker": "False",
+    "Xray": "positive"
+   },
+   "marginals": {
+    "Cancer": {
+     "False": 0.9870811265653616,
+     "True": 0.012918873434638422
+    },
+    "Dyspnoea": {
+     "False": 0.6954783942978765,
+     "True": 0.30452160570212344
+    },
+    "Pollution": {
+     "high": 0.10592486264416176,
+     "low": 0.8940751373558382
+    }
+   }
+  }
+ ],
+ "reference": "reference marginals computed with pgmpy 1.1.2 (exact variable elimination) on the bnlearn BIF file",
+ "source": {
+  "sha256": "dcfafbaadabcd1b8c9ec531e16721a19fc06829e980a3967d6345496ea081818",
+  "url": "https://www.bnlearn.com/bnrepository/cancer/cancer.bif.gz"
+ }
+}

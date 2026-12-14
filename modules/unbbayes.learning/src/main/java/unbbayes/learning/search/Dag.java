@@ -13,6 +13,10 @@ public final class Dag {
 	private final boolean[][] arc;
 	private final int[] parentCount;
 	private int arcCount;
+	/** {@code added[from][to]}: when the arc was added, by {@link #clock}; 0 if absent (#889). */
+	private final long[][] added;
+	/** Counts arc additions, so parents can be listed in the order they were added. */
+	private long clock;
 
 	/**
 	 * @param variables the number of variables; the graph starts without arcs.
@@ -20,6 +24,7 @@ public final class Dag {
 	public Dag(int variables) {
 		arc = new boolean[variables][variables];
 		parentCount = new int[variables];
+		added = new long[variables][variables];
 	}
 
 	/**
@@ -43,9 +48,11 @@ public final class Dag {
 		Dag copy = new Dag(size());
 		for (int i = 0; i < size(); i++) {
 			copy.arc[i] = arc[i].clone();
+			copy.added[i] = added[i].clone();
 		}
 		System.arraycopy(parentCount, 0, copy.parentCount, 0, parentCount.length);
 		copy.arcCount = arcCount;
+		copy.clock = clock;
 		return copy;
 	}
 
@@ -80,6 +87,7 @@ public final class Dag {
 		}
 		if (!arc[from][to]) {
 			arc[from][to] = true;
+			added[from][to] = ++clock;
 			parentCount[to]++;
 			arcCount++;
 		}
@@ -94,6 +102,7 @@ public final class Dag {
 	public void removeArc(int from, int to) {
 		if (arc[from][to]) {
 			arc[from][to] = false;
+			added[from][to] = 0;
 			parentCount[to]--;
 			arcCount--;
 		}
@@ -120,6 +129,30 @@ public final class Dag {
 			}
 		}
 		return parents;
+	}
+
+	/**
+	 * The parents of a variable in the order their arcs were added: the order the old
+	 * {@code unbbayes.learning.HillClimbing} gave them, appending each new parent (#889). A node's parent
+	 * order is the variable order of its probability table, so it is visible to the user.
+	 *
+	 * @param child the variable.
+	 * @return its parents, the earliest added first.
+	 */
+	public int[] getParentsInOrderAdded(int child) {
+		Integer[] parents = new Integer[parentCount[child]];
+		int next = 0;
+		for (int from = 0; from < arc.length; from++) {
+			if (arc[from][child]) {
+				parents[next++] = from;
+			}
+		}
+		Arrays.sort(parents, (a, b) -> Long.compare(added[a][child], added[b][child]));
+		int[] ordered = new int[parents.length];
+		for (int p = 0; p < parents.length; p++) {
+			ordered[p] = parents[p];
+		}
+		return ordered;
 	}
 
 	/**

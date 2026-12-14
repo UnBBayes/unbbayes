@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -62,7 +61,7 @@ public class OrdenationWindow extends JDialog {
 	private OrdenationInterationController ordenationController;
 	
 	public OrdenationWindow(ArrayList<Node> variables){
-	    super(new Frame(),"UnBBayes - Learning Module",true);	    
+	    super(LearningWindows.owner(),LearningWindows.title(),true);	    
 	    this.variables = variables;
 	    Container container = getContentPane();	    
         container.add(getCenterPanel(), BorderLayout.CENTER);                
@@ -70,6 +69,7 @@ public class OrdenationWindow extends JDialog {
         ordenationController = new OrdenationInterationController(variables,this);   
         setResizable(false);
         pack();
+        setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
         setVisible(true); 
         
 	}
@@ -125,7 +125,7 @@ public class OrdenationWindow extends JDialog {
 	
 	private JPanel getSouthPanel(){
 		southPanel = new JPanel(new GridLayout(2,1,5,5));
-		label      = new JLabel("Variable : ");
+		label      = new JLabel(LearningWindows.text("progressVariableLabel"));
         progress   = new JProgressBar(JProgressBar.HORIZONTAL,0,100);
         progress.setStringPainted(true);
         southPanel.add(label);
@@ -148,7 +148,7 @@ public class OrdenationWindow extends JDialog {
        JScrollPane ordenationJLScrollPane = new JScrollPane(ordenationJL);
        ordenationJL.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
        ordenationJL.setSelectedIndex(0);
-       ordenationPanel.add(new JLabel("Ordenation"), BorderLayout.NORTH);
+       ordenationPanel.add(new JLabel(LearningWindows.text("variableOrderLabel")), BorderLayout.NORTH);
        ordenationPanel.add(ordenationJLScrollPane, BorderLayout.CENTER);
        ordenationJL.addMouseListener(doubleClickEvent);
        return ordenationPanel;
@@ -164,14 +164,16 @@ public class OrdenationWindow extends JDialog {
 	private JPanel getNorthPanel(){
 		northPanel = new JPanel(new GridLayout(3,2,3,3));
 		paradigmList = new JComboBox(paradigms);		
-		northPanel.add(new JLabel("Choose a Paradigm : "));		
+		northPanel.add(new JLabel(LearningWindows.text("paradigmLabel")));		
 		northPanel.add(paradigmList);
-		northPanel.add(new JLabel("Choose an Algorithm : "));		
+		northPanel.add(new JLabel(LearningWindows.text("algorithmLabel")));		
 		algorithmsList = new JComboBox(scoringAlgorithms);
         northPanel.add(algorithmsList);  
-        northPanel.add(new JLabel("Choose a Metric : "));
+        northPanel.add(new JLabel(LearningWindows.text("metricLabel")));
 	    metricList = new JComboBox(metrics);
 	    northPanel.add(metricList);			        			
+	    // the benchmark's best learner, GES with BIC, not the first items (K2 and MDL) (#1083, D2)
+	    LearnerDefaults.select(algorithmsList, metricList);
 		paradigmList.addItemListener(paradigmEvent);		
 		return northPanel;		
 	}
@@ -179,14 +181,14 @@ public class OrdenationWindow extends JDialog {
 	private JPanel getButtonPanel(){
 		buttonPanel     = new JPanel(new GridLayout(8,1,5,5));        
         txtParam        = new JTextField();
-        upButton        = new JButton("Up");
-        downButton      = new JButton("Down");
-        continueButton  = new JButton("Continue");
-        relationsButton = new JButton("Relations");       
+        upButton        = new JButton(LearningWindows.text("up"));
+        downButton      = new JButton(LearningWindows.text("down"));
+        continueButton  = new JButton(LearningWindows.text("continue"));
+        relationsButton = new JButton(LearningWindows.text("relations"));       
         buttonPanel.add(upButton);
         buttonPanel.add(downButton);
         buttonPanel.add(relationsButton);        
-        buttonPanel.add(new  JLabel("Parameter :"));
+        buttonPanel.add(new  JLabel(LearningWindows.text("parameterLabel")));
         buttonPanel.add(txtParam);
         buttonPanel.add(continueButton);
         continueButton.addActionListener(continueEvent);

@@ -1,0 +1,102 @@
+# Publishes the JPF jar that core depends on to Maven Central (#1657, docs/design/maven-central.md).
+#
+# Core 4.49.0 is on Central and names org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1, which only lib/repository
+# had, so nobody could resolve core. This uploads the same jar, its sources, its POM and a README javadoc jar,
+# signed, as one bundle (tools/release/central/jpf-bundle.sh). No new core release.
+#
+# Run by hand, ON A TAG, like maven-central.yml; there is no tag-push trigger, so a stray tag cannot start an
+# upload:
+#
+#   git tag -a thirdparty-jpf-v1.5.0-unbbayes.1 <commit on main that holds the lib/repository files>
+#   git push origin thirdparty-jpf-v1.5.0-unbbayes.1
+#   gh workflow run maven-central-jpf.yml --ref thirdparty-jpf-v1.5.0-unbbayes.1
+#
+# Why a new tag prefix and not a v* tag: a v* tag is a core release tag. It would start Build and the docs
+# deploy as a release, and check-tag.sh would hold it to core's rules. v4.49.0 itself cannot carry this
+# workflow (a tag is fixed). The cost: two settings only the maintainer can change, listed in the pull request
+# of #1657: the maven-central environment must accept the tag pattern thirdparty-*, and the "release tags: no move
+# or deletion" ruleset must cover refs/tags/thirdparty-*.
+#
+# The job waits in the environment `maven-central` (Rommel is the required reviewer) and reads the same four
+# secrets as maven-central.yml. The upload is ONE attempt, never retried: Central cannot take a version twice,
+# and a slow answer after it accepted the bundle must not become a second upload. The bundle waits in the Central
+# Portal until Rommel presses Publish (publishingType USER_MANAGED). If the upload step fails, a person checks the
+# Portal before any re-dispatch. Agents never hold the key or the tokens.
+name: Maven Central (JPF)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-jpf-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # the tag names the version of lib/repository's JPF, and its commit is on main
+      - name: Tag matches lib/repository and is on main
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::dispatched on $REF_TYPE $REF_NAME; run it on the tag: gh workflow run maven-central-jpf.yml --ref thirdparty-jpf-v<version>"
+            exit 1
+          fi
+          version=$(ls lib/repository/org/unbbayes/thirdparty/jpf)
+          if [ "$REF_NAME" != "thirdparty-jpf-v$version" ]; then
+            echo "::error::tag $REF_NAME but lib/repository holds JPF $version (the tag must be thirdparty-jpf-v$version)"
+            exit 1
+          fi
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || {
+            echo "::error::$GITHUB_SHA is not on main; tag a reviewed commit"; exit 1; }
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ''
+
+      # the maintainer's key goes into a keyring that lives only in this run
+      - name: Build and sign the bundle
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$MAVEN_GPG_KEY" | gpg --batch --import
+          tools/release/central/jpf-bundle.sh "$RUNNER_TEMP/jpf" | tail -1 > "$RUNNER_TEMP/bundle-path"
+          cat "$RUNNER_TEMP/bundle-path"
+
+      - name: Upload the bundle (one attempt, never retried)
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          bundle=$(cat "$RUNNER_TEMP/bundle-path")
+          token=$(printf '%s:%s' "$CENTRAL_TOKEN_USER" "$CENTRAL_TOKEN_PASSWORD" | base64 | tr -d '\n')
+          # the base64 form of the two secrets is a new value GitHub does not know to hide: mask it
+          echo "::add-mask::$token"
+          # no --retry: a second attempt could create a second deployment of the same version
+          curl --fail-with-body --silent --show-error --max-time 600 \
+            -H "Authorization: Bearer $token" \
+            -F "bundle=@$bundle" \
+            "https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=$REF_NAME" \
+            | tee "$RUNNER_TEMP/deployment-id"
+          echo
+          echo "Uploaded as deployment $(cat "$RUNNER_TEMP/deployment-id"). Rommel checks it in the Central Portal and presses Publish."
