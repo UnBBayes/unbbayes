@@ -187,7 +187,7 @@ Nodes that a result is about are ringed on the canvas.
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
   can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
   10 new networks a minute. Its network list shows only example copies nobody edited
-  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc2), so no one can find your networks by listing,
+  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc3), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run
   a server that others can reach, set it too: see the
   [security note](../project/security-web-network-list.md).
