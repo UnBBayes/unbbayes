@@ -33,7 +33,7 @@ From 4.49.0 every component uses plain semantic versions, `major.minor.patch` ([
 **Carried releases, each with its own notes**
 - [Assistant 4.49.0-alpha2](https://github.com/UnBBayes/unbbayes/releases/tag/assistant-v4.49.0-alpha2): more tools for the model, a new window for "open a new network", a model-thinking setting, exact undo and redo, and the probability of evidence in influence diagrams.
 - [Learning 1.14.12](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.14.12): compressed data files, `.net` files open without the module question, algorithm B learns the same network on macOS and Linux, values like `2-4` read as one value, and PC-stable never returns a directed cycle. (1.14.11 was published first and is superseded by this one.)
-- [Plug-ins P1](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.49.0-p1): PRM (RU) 0.2.5 (security: SQL parameters; MySQL 5.7 is no longer supported), PR-OWL 2 (Protégé) 1.2.13 and SBN 0.2.0 (reproducible Monte Carlo with `setSeed`).
+- [Plug-ins P1](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.49.0-p1): PRM (RU) 0.2.5 (security: SQL parameters; MySQL 5.7 is no longer supported), PR-OWL 2 (Protégé) 1.2.13. SBN 0.2.0 (reproducible Monte Carlo with `setSeed`) is not part of P1: it ships as an experimental ZIP with this release.
 
 ## Plug-ins in this release
 
