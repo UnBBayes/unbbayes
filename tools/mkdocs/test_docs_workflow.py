@@ -2,7 +2,9 @@
 
 Rommel decided on 2026-12-12 that the docs site goes live only when a release is
 published. These tests fail if a later edit lets a push to main, a pull request or
-the weekly run deploy again, or lets a deploy build anything but a release tag.
+the weekly run deploy again, or lets a deploy build anything but a release tag. Since #1859 only a docs-v* release,
+a core v* release with no docs release of its version or newer, and a manual run with a tag deploy; the decision is
+tools/mkdocs/docs_deploy.py (tested in test_docs_deploy.py) and these tests check that the workflow uses it.
 
 Run: python3 -m unittest discover tools/mkdocs   (needs PyYAML, installed with MkDocs)
 """
@@ -10,6 +12,8 @@ import unittest
 from pathlib import Path
 
 import yaml
+
+import docs_deploy
 
 # Modules a Core release carries: their releases never deploy the docs (#1506, decision 8).
 BUNDLED = ("learning-v", "plugins-v", "assistant-v")
@@ -28,36 +32,49 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertEqual(self.on["release"]["types"], ["published"])
         self.assertIn("tag", self.on["workflow_dispatch"]["inputs"])
 
-    def test_deploy_job_runs_only_for_a_release_or_a_named_tag(self):
+    def test_deploy_job_runs_only_when_the_decision_says_so(self):
+        """#1859: the deploy job reads the build job's `deploy` output, which only the Decide step sets."""
         cond = " ".join(self.jobs["deploy"]["if"].split())
-        self.assertEqual(cond, "(github.event_name == 'release' && "
-                               + " && ".join(f"!startsWith(github.event.release.tag_name, '{p}')"
-                                             for p in BUNDLED) + ") || "
-                               "(github.event_name == 'workflow_dispatch' && inputs.tag != '')")
+        self.assertEqual(cond, "needs.build.outputs.deploy == 'true'")
+        self.assertEqual(self.jobs["deploy"]["needs"], "build")
         for word in ("push", "refs/heads/main", "schedule", "pull_request"):
             self.assertNotIn(word, cond)
+        self.assertEqual(self.jobs["build"]["outputs"]["deploy"], "${{ steps.decide.outputs.deploy }}")
 
-    def test_pages_upload_only_with_a_deploy_tag(self):
+    def test_pages_upload_only_when_the_decision_says_so(self):
         steps = self.jobs["build"]["steps"]
         upload = [s for s in steps if "upload-pages-artifact" in s.get("uses", "")]
         self.assertEqual(len(upload), 1)
-        self.assertEqual(upload[0]["if"], "env.DEPLOY_TAG != ''")
+        self.assertEqual(upload[0]["if"], "steps.decide.outputs.deploy == 'true'")
 
     def test_deploy_tag_comes_only_from_a_release_or_the_manual_input(self):
         tag = " ".join(self.jobs["build"]["env"]["DEPLOY_TAG"].split())
-        self.assertTrue(tag.startswith("${{ github.event_name == 'release' && "))
-        self.assertIn("&& github.event.release.tag_name ||", tag)
-        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.tag", tag)
+        self.assertEqual(tag, "${{ github.event_name == 'release' && github.event.release.tag_name || "
+                              "github.event_name == 'workflow_dispatch' && inputs.tag || '' }}")
         self.assertNotIn("github.ref", tag)
 
-    def test_bundled_module_releases_do_not_deploy(self):
-        tag = " ".join(self.jobs["build"]["env"]["DEPLOY_TAG"].split())
-        for prefix in BUNDLED:
-            guard = f"!startsWith(github.event.release.tag_name, '{prefix}')"
-            self.assertIn(guard, tag)
-            self.assertIn(guard, self.jobs["deploy"]["if"].replace("\n", " "))
-        # The manual input has no prefix guard: a dispatch with such a tag still deploys.
-        self.assertTrue(tag.endswith("github.event_name == 'workflow_dispatch' && inputs.tag || '' }}"))
+    def test_the_decide_step_runs_the_script_for_a_run_that_has_a_tag(self):
+        """#1859: which releases deploy is decided by docs_deploy.py, from the event and the tag, after the checkout and the docs guard."""
+        steps = self.jobs["build"]["steps"]
+        decide = [s for s in steps if s.get("id") == "decide"]
+        self.assertEqual(len(decide), 1)
+        self.assertEqual(decide[0]["if"], "env.DEPLOY_TAG != ''")
+        self.assertEqual(decide[0]["env"], {"EVENT": "${{ github.event_name }}"})
+        self.assertEqual(decide[0]["run"], 'python3 tools/mkdocs/docs_deploy.py --event "$EVENT" --tag "$DEPLOY_TAG"')
+        guard = [s for s in steps if s.get("name") == "A docs release is on main or a release branch"][0]
+        self.assertGreater(steps.index(decide[0]), steps.index(guard))
+        self.assertLess(steps.index(decide[0]), [i for i, s in enumerate(steps) if "upload-pages-artifact" in s.get("uses", "")][0])
+
+    def test_which_releases_deploy(self):
+        """#1859: mcp-v*, web-v* and the bundled modules never deploy from a release; docs-v* does; v* only with no docs release."""
+        def deploys(tag, docs=()):
+            return docs_deploy.decide("release", tag, list(docs))[0]
+        for tag in ("mcp-v1.1.0", "web-v1.0.0") + tuple(p + "1.0.0" for p in BUNDLED):
+            self.assertFalse(deploys(tag), tag)
+        self.assertTrue(deploys("docs-v4.49.0"))
+        self.assertTrue(deploys("v4.49.0"))
+        self.assertFalse(deploys("v4.49.0", docs=["docs-v4.49.0"]))
+        self.assertTrue(docs_deploy.decide("workflow_dispatch", "mcp-v1.1.0", [])[0])      # a manual run with a tag still deploys
 
     def test_checkout_builds_the_tag_not_a_branch(self):
         checkout = self.jobs["build"]["steps"][0]
@@ -75,7 +92,12 @@ class DocsOnReleaseTest(unittest.TestCase):
         # it comes right after the checkout, so nothing is built from an unchecked commit, and the checkout
         # has the full history for a docs release
         self.assertEqual(steps.index(guard[0]), 1)
-        self.assertIn("docs-v", steps[0]["with"]["fetch-depth"])
+        depth = steps[0]["with"]["fetch-depth"]
+        self.assertIn("docs-v", depth)
+        self.assertIn("startsWith(env.DEPLOY_TAG, 'v')", depth)           # a core release needs the tags too
+        # 0 is falsy in an expression: `x && 0 || 1` is 1 (a shallow checkout that cannot see the branches). Use strings.
+        self.assertIn("&& '0' || '1'", depth)
+        self.assertNotIn("&& 0 ||", depth)
         # no bundled-module prefix catches docs-v, so its release deploys
         self.assertFalse(any("docs-v".startswith(p) for p in BUNDLED))
 
