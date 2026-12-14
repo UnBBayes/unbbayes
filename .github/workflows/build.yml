@@ -837,7 +837,10 @@ jobs:
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
   # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
   nightly-report:
-    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    # A job that never got a runner (macOS capacity, "not acquired even after multiple attempts") ends as
+    # cancelled, not failure, and fails the run all the same (#1613: the first nightly, 2026-12-14). !cancelled()
+    # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
     runs-on: ubuntu-latest
     timeout-minutes: 5
