@@ -304,7 +304,13 @@ def gout_theory(args) -> list[dict]:
     s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, test_root_entities=H6C_TEST_SIZE, margin=margin)
     r = h6c_dev.benefit_one(seed, s)
     if r is None:
-        return [_dropped(seed, size, "the generator has no template that takes the mechanism")]
+        return [
+            _dropped(
+                seed,
+                size,
+                "the generator could not make the theory (no template takes the mechanism, or another generator error)",
+            )
+        ]
     return [r]
 
 
