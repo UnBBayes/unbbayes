@@ -124,6 +124,7 @@ def test_up_then_down_counts_equal_the_pair_matrix_counts_and_form_no_pairs():
                 expected = np.asarray(g.path_matrix(up.src, path) @ onehot)
                 g2 = Grounder(schema, skel)
                 got = g2.counts(up.src, Slot(path, a.name), vals)
+                assert got.dtype == expected.dtype == np.int32
                 assert np.array_equal(got, expected)
                 assert not g2._pm  # the pairs were never formed
                 checked += 1
