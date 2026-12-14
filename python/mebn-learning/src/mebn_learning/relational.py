@@ -195,7 +195,8 @@ def load_sqlite(path: str | Path) -> RawDatabase:
         names = [
             r[0]
             for r in con.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+                # substr compares case-sensitively and has no wildcard: LIKE 'sqlite_%' would also drop SqliteOrders
+                "SELECT name FROM sqlite_master WHERE type='table' AND substr(name, 1, 7) != 'sqlite_' ORDER BY rowid"
             )
         ]
         tables: dict[str, RawTable] = {}
