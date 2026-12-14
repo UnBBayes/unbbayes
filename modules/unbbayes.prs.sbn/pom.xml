@@ -140,7 +140,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.learning</artifactId>
-			<version>1.14.11-SNAPSHOT</version>
+			<version>1.14.11</version>
 			<scope>compile</scope>
 		</dependency>
 
