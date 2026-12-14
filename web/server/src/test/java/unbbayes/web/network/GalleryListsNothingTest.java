@@ -1,15 +1,12 @@
 package unbbayes.web.network;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -19,11 +16,11 @@ import org.junit.jupiter.api.Test;
 import unbbayes.web.CoreSetup;
 
 /**
- * The gallery list reads each network's log at most once, however often it is called (#1343):
- * whether a network started as an example copy never changes, so {@link NetworkService#list} must
- * not repeat the query for every network on every request.
+ * The gallery list is empty until curated gallery models exist (#1882), and listing it reads no
+ * network's log, whether the networks are fresh example copies or edited ones. It replaces #1343's
+ * reads-once test, whose scan-and-cache path #1882 removed.
  */
-class GalleryListReadsOnceTest {
+class GalleryListsNothingTest {
 
 	private final Map<String, Integer> reads = new HashMap<>();
 	private NetworkService service;
@@ -53,7 +50,7 @@ class GalleryListReadsOnceTest {
 	}
 
 	private static byte[] asia() throws Exception {
-		try (InputStream in = GalleryListReadsOnceTest.class.getResourceAsStream("/networks/asia.net")) {
+		try (InputStream in = GalleryListsNothingTest.class.getResourceAsStream("/networks/asia.net")) {
 			return in.readAllBytes();
 		}
 	}
@@ -65,37 +62,35 @@ class GalleryListReadsOnceTest {
 	}
 
 	@Test
-	void eachNetworkIsReadAtMostOnceHoweverOftenTheGalleryIsListed() throws Exception {
+	void theGalleryListsNothingAndReadsNoLog() throws Exception {
 		service = new NetworkService(counting(new InMemoryOpLog()), new CoreSetup(), 64);
 		service.setListNetworks("gallery");
-		Set<String> ids = Set.of(openExample("one"), openExample("two"), openExample("three"));
+		openExample("one");
+		openExample("two");
 		synchronized (reads) {
 			reads.clear();
 		}
 
 		for (int i = 0; i < 5; i++) {
-			assertEquals(ids, service.list(50).stream().map(NetworkService.Listed::id).collect(Collectors.toSet()));
+			assertTrue(service.list(50).isEmpty(), "no curated gallery model exists, and a visitor's copy is not one (#1882)");
 		}
 
 		synchronized (reads) {
-			for (String id : ids) {
-				assertTrue(reads.getOrDefault(id, 0) <= 1, id + " was read " + reads.get(id) + " times by 5 lists");
-			}
+			assertTrue(reads.isEmpty(), "listing the gallery must not read any network's log: " + reads);
 		}
 	}
 
 	@Test
-	void anEditedCopyLeavesTheListEvenWhenItsFlagIsRemembered() throws Exception {
+	void withAnEditedCopyAndAFreshImportPresentTheGalleryStillListsNothing() throws Exception {
 		service = new NetworkService(counting(new InMemoryOpLog()), new CoreSetup(), 64);
 		service.setListNetworks("gallery");
-		String id = openExample("one");
-		assertEquals(1, service.list(50).size());
-
-		OpResult edited = service.submit(id, new Op("ana", "c1", 1, "add_node",
+		String edited = openExample("one");
+		openExample("two");
+		OpResult result = service.submit(edited, new Op("ana", "c1", 1, "add_node",
 				new JSONObject().put("name", "Extra").put("states", new JSONArray().put("yes").put("no"))))
 				.get(30, TimeUnit.SECONDS);
-		assertTrue(edited.isAccepted(), String.valueOf(edited.message()));
+		assertTrue(result.isAccepted(), String.valueOf(result.message()));
 
-		assertTrue(service.list(50).isEmpty(), "the first edit takes it off the gallery");
+		assertTrue(service.list(50).isEmpty(), "neither the edited copy nor the fresh import is a gallery model (#1882)");
 	}
 }

@@ -30,7 +30,7 @@ import unbbayes.web.network.OpResult;
 /**
  * {@code unbbayes.web.list-networks} (#1332): with no login a network is as private as its id, so a
  * public instance must not hand every id out. {@code all} lists everything (your own computer),
- * {@code gallery} only the example copies nobody has edited, {@code none} nothing; whatever the
+ * {@code gallery} the curated gallery models (none yet, #1882), {@code none} nothing; whatever the
  * list shows, every network stays reachable by its id, and a typo lists nothing.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -99,22 +99,18 @@ class ListNetworksModeRestTest {
 	}
 
 	@Test
-	void galleryListsOnlyUneditedExampleCopiesAndEveryNetworkStaysReachableById() throws Exception {
+	void galleryListsNoVisitorsNetworkAndEveryNetworkStaysReachableById() throws Exception {
 		String mine = createNetwork("Private_model");
 		String example = openExample();
 		networks.setListNetworks("gallery");
 
+		// #1882: an unedited example copy belongs to the visitor who opened it, so it is not a gallery
+		// entry; listing it would let any visitor open and edit someone else's network
 		Set<String> ids = listed();
-		assertTrue(ids.contains(example), "an unedited example copy is the gallery");
-		assertTrue(!ids.contains(mine), "a user's network is not listed");
+		assertTrue(ids.isEmpty(), "no curated gallery model exists yet: " + ids);
 		// unlisted is not locked: its link still opens it
 		assertEquals(200, send(request("/api/networks/" + mine).GET().build()).statusCode());
-
-		// the first edit takes an example's copy off the list too
-		OpResult edited = networks.submit(example, new Op("test", "c1", 1, "add_node",
-				new JSONObject().put("name", "Extra").put("states", new JSONArray().put("yes").put("no")))).get(30, TimeUnit.SECONDS);
-		assertTrue(edited.isAccepted(), String.valueOf(edited.message()));
-		assertTrue(!listed().contains(example), "an edited example copy is no longer listed");
+		assertEquals(200, send(request("/api/networks/" + example).GET().build()).statusCode());
 	}
 
 	@Test
