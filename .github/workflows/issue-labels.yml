@@ -30,6 +30,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: tools/ci/issue_labels.py
+          sparse-checkout-cone-mode: false      # cone mode takes directories: a single-file path would not be checked out
       - name: Apply the label rules
         env:
           GH_TOKEN: ${{ github.token }}

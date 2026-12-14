@@ -5,9 +5,9 @@ Why: closed issues kept `status:claimed`, `status:in-review`, `agent-ready` and 
 as claimed or ready (146 such issues on 2026-12-14), and `status:in-review` was set before a PR was ready for review.
 
 Rules, one action per event:
-  * issue closed        -> remove every `status:*`, `agent-ready` and `gate:*` label from it.
+  * issue closed        -> remove every `status:*`, `agent-ready` and `gate:*` label from it, except `gate:rommel`.
   * PR opened (not a draft), reopened or marked ready for review -> add `status:in-review` to each OPEN issue the PR
-    closes (Fixes/Closes/Resolves #n in its title or body).
+    closes (Fixes/Closes/Resolves #n, or owner/repo#n of this repository, in its title or body). A PR from a fork is ignored.
   * PR converted to draft or closed -> nothing is changed here (another PR may still fix the issue; the org's
     consistency check lists `status:in-review` without an open, ready PR for the owner to fix).
 
@@ -24,25 +24,29 @@ import re
 import subprocess
 import sys
 
-CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
+CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+((?:[\w.-]+/[\w.-]+)?)#(\d+)", re.I)
+KEEP = "gate:rommel"      # Rommel's own gate: no tool strips it, the Chief of Staff lifts it once his answer is posted
 IN_REVIEW = "status:in-review"
 
 
 def stale(labels):
     """Labels a closed issue must not keep."""
-    return sorted(l for l in labels if l.startswith(("status:", "gate:")) or l == "agent-ready")
+    return sorted(l for l in labels if (l.startswith(("status:", "gate:")) and l != KEEP) or l == "agent-ready")
 
 
-def closes(text):
-    """Issue numbers a PR title or body closes, in order, once each."""
+def closes(text, repo=""):
+    """Issue numbers a PR title or body closes, in order, once each. Only a bare #n or `repo`'s own owner/repo#n counts:
+    a link to another repository's issue must not label an issue here."""
     out = []
-    for n in CLOSES.findall(text or ""):
+    for owner_repo, n in CLOSES.findall(text or ""):
+        if owner_repo and owner_repo.lower() != repo.lower():
+            continue
         if int(n) not in out:
             out.append(int(n))
     return out
 
 
-def plan(event_name, ev):
+def plan(event_name, ev, repo=""):
     """The actions for one event: [("remove", issue, [labels]) | ("add", issue, [labels])]."""
     action = ev.get("action")
     if event_name == "issues" and action == "closed":
@@ -51,9 +55,10 @@ def plan(event_name, ev):
         return [("remove", i["number"], drop)] if drop else []
     if event_name in ("pull_request", "pull_request_target") and action in ("opened", "reopened", "ready_for_review"):
         pr = ev["pull_request"]
-        if pr.get("draft"):
+        head_repo = ((pr.get("head") or {}).get("repo") or {}).get("full_name", "")
+        if pr.get("draft") or head_repo.lower() != repo.lower():       # a fork's PR text is not ours to act on
             return []
-        return [("add", n, [IN_REVIEW]) for n in closes(pr.get("title", "") + "\n" + (pr.get("body") or ""))]
+        return [("add", n, [IN_REVIEW]) for n in closes(pr.get("title", "") + "\n" + (pr.get("body") or ""), repo)]
     return []
 
 
@@ -76,7 +81,8 @@ def run(actions, repo, dry=False):
 
 def main(argv):
     ev = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
-    run(plan(os.environ["GITHUB_EVENT_NAME"], ev), os.environ["GITHUB_REPOSITORY"], dry="--dry-run" in argv)
+    repo = os.environ["GITHUB_REPOSITORY"]
+    run(plan(os.environ["GITHUB_EVENT_NAME"], ev, repo), repo, dry="--dry-run" in argv)
     return 0
 
 
