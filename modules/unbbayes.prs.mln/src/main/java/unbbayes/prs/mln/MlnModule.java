@@ -29,7 +29,7 @@ public class MlnModule extends UnBBayesModule {
 	private void initialize() {
 		this.setSize(1200, 700);
 		this.setResizable(false);
-		this.setTitle("Tuffy-UnBBayes");
+		this.setTitle("MLN"); // the menu item's name; was "Tuffy-UnBBayes" (#512)
 		this.setContentPane(getJanela());
 	}
 
