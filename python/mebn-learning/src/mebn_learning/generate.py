@@ -1,55 +1,128 @@
 """Generating relational data with a planted structure (the generator behind ``mebn-learning generate``).
 
-The configurations of the evaluation plan (G-main, G-large, G-shift, G-out) arrive with issue #1716; this
-module is the pilot generator behind a seeded entry point: one seed gives one schema, one planted theory
-and one data set, identically on every machine that has the same numpy.
+One seed and one :class:`~mebn_learning.configs.GeneratorConfig` give one schema, one planted theory and one
+data set, identically on every machine with the same numpy: the tables of the planted theory are rounded to
+nine decimals before sampling, so a last-bit difference of a platform's math library cannot move a draw.
+For G-shift, further test sets are drawn from the *same* theory at other fan-ins; for G-out the chosen
+mechanism is applied (see ``mechanisms``). ``docs/generator.md`` explains every setting.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
 
-from .core import Schema, Skeleton, Theory, random_schema, random_skeleton, random_theory, sample
+from .configs import GeneratorConfig, preset
+from .core import FK, Attr, Schema, Skeleton, Theory, random_skeleton, random_theory
 from .dataio import write_dataset
+from .mechanisms import Mechanism, choose_mechanism, observe, placeholder_theory, sample_world
 
 
 @dataclass
 class Generated:
-    """A generated data set with its ground truth."""
+    """One generated data set (what the learner sees) with its ground truth.
+
+    ``schema``, ``skeleton`` and ``values`` are the observed data. ``planted_*`` are the world the values
+    were drawn in; they differ from the observed ones only under the ``rewire`` and ``missing`` mechanisms.
+    """
 
     schema: Schema
     theory: Theory
     skeleton: Skeleton
     values: dict[str, np.ndarray]
+    mechanism: Mechanism | None = None
+    planted_skeleton: Skeleton | None = None
+    planted_values: dict[str, np.ndarray] | None = None
 
 
-def generate(
-    seed: int, n_types: int = 3, extra_fks: int = 1, root_entities: int = 100, p_gate: float = 0.0, fanout: int = 3
-) -> Generated:
-    """Generate a schema, a planted theory and a data set from ``seed``.
+@dataclass
+class GeneratedSet:
+    """The training data set and the shifted test sets (keyed by fan-in) drawn from one theory."""
 
-    Entity type ``T{i}`` has ``root_entities * fanout**i`` entities, so deeper types have more entities
-    (more related instances per root entity). ``p_gate`` is the chance that a family with parents gets a
-    gating context on a subclass.
-    """
-    if n_types < 2:
-        raise ValueError("n_types must be at least 2")
-    if root_entities < 1 or fanout < 1:
-        raise ValueError("root_entities and fanout must be positive")
+    config: GeneratorConfig
+    seed: int
+    train: Generated
+    tests: dict[int, Generated] = field(default_factory=dict)
+
+
+def _random_schema(rng: np.random.Generator, cfg: GeneratorConfig) -> Schema:
+    """Entity types, a spanning tree of relations plus extra ones, attributes and one subclass per type."""
+    types = [f"T{i}" for i in range(cfg.n_types)]
+    fks = []
+    for i in range(1, cfg.n_types):  # a spanning tree: later types point at earlier ones
+        fks.append(FK(f"f{len(fks)}", types[i], types[int(rng.integers(0, i))]))
+    n_rel = int(rng.integers(cfg.relations[0], cfg.relations[1] + 1))
+    for _ in range(max(0, n_rel - len(fks))):
+        i, j = rng.choice(cfg.n_types, size=2, replace=False)
+        fks.append(FK(f"f{len(fks)}", types[max(i, j)], types[min(i, j)]))
+    attrs = []
+    for t in types:
+        for _ in range(int(rng.integers(cfg.attrs_per_type[0], cfg.attrs_per_type[1] + 1))):
+            attrs.append(Attr(f"A{len(attrs)}", t, int(rng.integers(cfg.states[0], cfg.states[1] + 1))))
+    return Schema(types, fks, attrs, {t: [f"{t}_s"] for t in types})
+
+
+def _sizes(schema: Schema, root: int, fan_in: int) -> dict[str, int]:
+    return {t: root * fan_in**i for i, t in enumerate(schema.types)}
+
+
+def _round_tables(theory: Theory) -> None:
+    """Round every probability table to nine decimals (platform-independent sampling)."""
+    for fam in theory.families.values():
+        fam.table = np.round(fam.table, 9)
+        if fam.default is not None:
+            fam.default = np.round(fam.default, 9)
+
+
+def _world(rng: np.random.Generator, theory: Theory, mech: Mechanism | None, root: int, fan_in: int) -> Generated:
+    skel = random_skeleton(rng, theory.schema, _sizes(theory.schema, root, fan_in))
+    values = sample_world(rng, theory, skel, mech)
+    schema, obs_skel, obs_values = observe(rng, theory.schema, skel, values, mech)
+    return Generated(schema, theory, obs_skel, obs_values, mech, skel, values)
+
+
+def generate_config(seed: int, cfg: GeneratorConfig) -> GeneratedSet:
+    """Generate the data set of ``cfg`` from ``seed`` (plus the shifted test sets of ``cfg.test_fan_ins``)."""
+    cfg.validate()
     rng = np.random.default_rng(seed)
-    schema = random_schema(rng, n_types=n_types, extra_fks=extra_fks)
-    theory = random_theory(rng, schema, p_gate=p_gate)
-    sizes = {t: root_entities * fanout**i for i, t in enumerate(schema.types)}
-    skel = random_skeleton(rng, schema, sizes)
-    values = sample(rng, theory, skel)
-    return Generated(schema, theory, skel, values)
+    schema = _random_schema(rng, cfg)
+    gated = rng.random() < cfg.p_gated_theories
+    theory = random_theory(
+        rng,
+        schema,
+        max_len=cfg.max_len,
+        max_parents=cfg.max_parents,
+        p_gate=cfg.p_gate if gated else 0.0,
+        min_tv=cfg.min_tv,
+    )
+    _round_tables(theory)
+    mech = choose_mechanism(rng, cfg, theory)
+    theory = placeholder_theory(theory, mech)
+    train = _world(rng, theory, mech, cfg.root_entities, cfg.fan_in)
+    tests = {k: _world(rng, theory, mech, cfg.test_root_entities, k) for k in sorted(set(cfg.test_fan_ins))}
+    return GeneratedSet(cfg, seed, train, tests)
 
 
-def generate_to_folder(folder: str | Path, seed: int, **kwargs) -> Generated:
-    """:func:`generate`, then write the data and ``truth.json`` to ``folder``."""
-    g = generate(seed, **kwargs)
-    write_dataset(folder, g.schema, g.theory.order, g.skeleton, g.values, g.theory)
-    return g
+def _write(folder: Path, g: Generated) -> None:
+    extra = {} if g.mechanism is None else {"mechanism": g.mechanism.to_dict()}
+    write_dataset(folder, g.schema, g.theory.order, g.skeleton, g.values, g.theory, extra)
+
+
+def generate_to_folder(folder: str | Path, seed: int, cfg: GeneratorConfig | None = None) -> GeneratedSet:
+    """:func:`generate_config`, then write the folder.
+
+    The training data goes to ``folder`` itself (``schema.json``, ``<Type>.csv``, ``truth.json``) and each
+    shifted test set to ``folder/test-fan-in-<k>/``; ``config.json`` records the seed and every setting.
+    """
+    cfg = cfg or preset("G-main")
+    out = Path(folder)
+    gs = generate_config(seed, cfg)
+    _write(out, gs.train)
+    for k, g in gs.tests.items():
+        _write(out / f"test-fan-in-{k}", g)
+    meta = {"seed": seed, "config": asdict(cfg)}
+    (out / "config.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return gs
