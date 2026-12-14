@@ -6,7 +6,7 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.14.11</version>
+	<version>1.15.0-SNAPSHOT</version>
 	<url>https://unbbayes.github.io/unbbayes/</url>
 	
 	<licenses>
@@ -387,6 +387,92 @@
 								</configuration>
 							</execution>
 						</executions>
+					</plugin>
+					<!-- Central requires a sources jar, a javadoc jar and signatures (#1482, as the core's release
+					     profile, docs/design/maven-central.md). Doclint is off: the old Javadoc has comments it rejects. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-source-plugin</artifactId>
+						<version>3.3.1</version>
+						<executions>
+							<execution>
+								<id>attach-sources</id>
+								<goals>
+									<goal>jar-no-fork</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-javadoc-plugin</artifactId>
+						<version>3.12.0</version>
+						<configuration>
+							<doclint>none</doclint>
+							<source>8</source>
+							<encoding>UTF-8</encoding>
+							<quiet>true</quiet>
+						</configuration>
+						<executions>
+							<execution>
+								<id>attach-javadocs</id>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<version>3.2.8</version>
+						<configuration>
+							<signer>bc</signer>
+						</configuration>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- The published POM (#1482): flatten writes the POM that goes into the bundle, with the properties
+					     resolved and the test-scope dependencies left out. Central users never run these tests, and the core's
+					     tests jar is a SNAPSHOT that is not on Central; the release check lets it through at test scope only. -->
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>flatten-maven-plugin</artifactId>
+						<version>1.10.1</version>
+						<configuration>
+							<flattenMode>ossrh</flattenMode>
+							<updatePomFile>true</updatePomFile>
+							<outputDirectory>${project.build.directory}</outputDirectory>
+						</configuration>
+						<executions>
+							<execution>
+								<id>flatten</id>
+								<phase>process-resources</phase>
+								<goals>
+									<goal>flatten</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- One bundle to the Central Portal; autoPublish is off, so it waits there until Rommel presses
+					     Publish (a release on Central cannot be deleted or replaced). -->
+					<plugin>
+						<groupId>org.sonatype.central</groupId>
+						<artifactId>central-publishing-maven-plugin</artifactId>
+						<version>0.12.0</version>
+						<extensions>true</extensions>
+						<configuration>
+							<publishingServerId>central</publishingServerId>
+							<autoPublish>false</autoPublish>
+							<deploymentName>${project.groupId}:${project.artifactId}:${project.version}</deploymentName>
+						</configuration>
 					</plugin>
 				</plugins>
 			</build>

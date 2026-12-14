@@ -1,0 +1,57 @@
+# The confirmatory measures: H1, H2, H6 A and H6 B
+
+`mebn-learning measure h1 | h2 | h6a | h6b` computes the primary tests of the evaluation plan (`docs/evaluation-plan.md`,
+sections 3.1, 4 and 5) on generated data, ported from the pilot scripts (`pilot/exp1_generator_l1`,
+`pilot/exp6_fanin_shift`). The noisy-or part, `measure h6c`, is a development measurement and is described in
+`docs/noisy-or.md`.
+
+## Running
+
+```bash
+uv run mebn-learning measure h1 --freeze <sha> --jobs 8 --out /tmp/h1   # confirmatory: a clean checkout of the run-freeze commit
+uv run mebn-learning measure h6a --dev-seed0 8400000 --theories 5 --resamples 500   # a development run
+```
+
+* **Seeds.** A confirmatory run needs `--freeze <sha>`, the run-freeze commit, which must equal the checked-out commit
+  (a run on any other commit is refused, so a later commit cannot give valid-looking reports with other seeds). Every seed
+  derives from it (plan, section 1, rule 2): the base seed of data set *S* is the first eight hex digits of SHA-256(`<c>:<S>`), item *i* uses base + *i*.
+  The data sets are `G-main/<root entities>` and `G-shift/200`; the resampling streams are `bootstrap/H1`,
+  `bootstrap/H2` and `bootstrap/H6`. The command **refuses to start when the working tree has changes** (also untracked
+  files), because the code that runs must be the code of that commit. The report prints the commit and every base seed.
+* **Development runs.** `--dev-seed0 N` takes the seeds from a number instead; the report says "DEVELOPMENT RUN, not a
+  confirmation". Tests and any trial of the code use only this. Nothing here picks or lists a confirmation seed.
+* **Size.** `--theories` is 200 by default, the plan's number; `--resamples` is 10,000; `--jobs` is the number of
+  worker processes.
+
+## What each measure computes
+
+| measure | data | primary tests | supported if | refuted if |
+|---|---|---|---|---|
+| `h1` | G-main at 100, 200, 500 root entities | slot F1 of A0 minus `ONE`, micro-averaged over families, per size | interval above +0.05 at each size | interval reaches 0 at any size |
+| `h2` | G-main at 50, 100, 200, 500 | (a) exact recovery of a planted gate at 200; false gates on families with parents and no planted gate, from 50 up. (b) held-out log-likelihood on gated families: A0 with gate search minus A0 without (100, 200, 500), and minus the context as an ordinary parent (pooled over the three sizes) | recovery at least 0.70, false gates at most 5%, gain over "no context" above 0 at each size, pooled difference to "as a parent" above -0.005 nats | any of these fails |
+| `h6a` | G-shift at 200 root entities, trained at fan-in 3 | excess log-loss of `ONE` minus that of A0 at fan-in 1, 6, 12, over families with a planted to-many parent | each interval above 0 | any fails (an interval whose lower end is at or below 0) |
+| `h6b` | the same run | excess of A0 at fan-in 6 and at 12 minus its excess at 3 | each interval below +0.01 nats | any fails (an interval whose upper end reaches +0.01) |
+
+`FLAT` (the join-flattened table) is printed as a secondary of H1. A0 is the package's learner (`learn.map_family`, the
+exact family posterior with a uniform inclusion prior, gate search on); `ONE` picks, with the same prior and the same
+candidate slots, the best parent set of at most two slots on one row per entity with one random related instance per
+to-many slot. The candidate slots are all typed paths of length up to 2 to earlier templates (not the pilot's planted
+slots plus four distractors). The held-out data are a fresh draw from the same theory (H1, H2: the same number of root
+entities at fan-in 3; H6: 150 root entities at each fan-in).
+
+## Statistics and verdicts
+
+Paired differences per theory; a cluster bootstrap over theories with 10,000 resamples and 95% percentile intervals
+(rule 4). For F1 the statistic is the micro-averaged F1 recomputed on each resample of theories. Each test prints its
+verdict by rule 5 (supported, refuted, inconclusive) and the share of resamples on the wrong side of the threshold, which
+the study report needs for Holm's correction (rule 6). **These intervals are uncorrected** and the report says so. A part
+with several tests is supported if all are, refuted if any is, inconclusive otherwise.
+
+For H2 and H6 section 5 says "refuted if any of these fails", so a test that is not supported is refuted and these tests
+never come out inconclusive; H1 has its own refute condition (the interval reaches 0) and can be inconclusive. The
+recovery and false-gate rates of H2 (a) are pooled rates (hits over families, recomputed on every resample of theories),
+decided on their intervals (lower end at least 0.70; upper end at most 0.05). The pooled comparison with "as a parent" is
+the mean over sizes of the sizes' mean differences, with theories resampled inside each size.
+
+A theory that gives no records (the generator fails for its seed, or it has no family the test needs) is dropped, counted
+and listed with its reason under "Theories dropped" in every report.

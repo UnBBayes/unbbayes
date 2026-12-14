@@ -106,3 +106,21 @@ def test_write_dataset_without_a_theory_writes_no_truth(tmp_path):
     g = generate_config(4, small()).train
     write_dataset(tmp_path, g.schema, g.theory.order, g.skeleton, g.values)
     assert not (tmp_path / "truth.json").exists() and read_truth(tmp_path, g.schema) is None
+
+
+@pytest.mark.parametrize("bad", ["2", "-1"])
+def test_reader_rejects_a_subclass_value_outside_0_1(tmp_path, bad):
+    """A subclass cell other than 0 or 1 (for example a -1 'missing' marker) is an error naming file and column."""
+    generate_to_folder(tmp_path, 4, small())
+    schema, *_ = read_dataset(tmp_path)
+    t = schema.types[0]
+    sub = schema.subs[t][0]
+    path = tmp_path / f"{t}.csv"
+    lines = path.read_text().splitlines()
+    col = lines[0].split(",").index(sub)
+    cells = lines[1].split(",")
+    cells[col] = bad
+    lines[1] = ",".join(cells)
+    path.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError, match=rf"{t}.csv.*subclass column '{sub}'"):
+        read_dataset(tmp_path)

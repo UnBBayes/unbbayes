@@ -13,12 +13,16 @@ on:
     tags: ['**']
     paths:
       - 'pom.xml'
+      - 'modules/unbbayes.learning/pom.xml'
+      - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
   pull_request:
     paths:
       - 'pom.xml'
+      - 'modules/unbbayes.learning/pom.xml'
+      - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -55,6 +59,10 @@ jobs:
       - name: Version reader
         run: tools/release/central/test-pom-version.sh
 
+      # a published Learning POM with a SNAPSHOT or a test-scope dependency is refused (#1482)
+      - name: Published-POM check refuses SNAPSHOT and test-scope dependencies
+        run: tools/release/central/test-check-published-pom.sh
+
       # the JPF bundle (#1657): every file Central needs, valid signatures, the same bytes as lib/repository
       - name: JPF bundle with a throwaway key
         run: tools/release/central/test-jpf-bundle.sh
@@ -74,6 +82,19 @@ jobs:
         with:
           name: central-bundle-dry-run
           path: target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The Learning plug-ins (#1482): both bundles built, signed with a throwaway key and checked; nothing uploaded
+      - name: Build and sign the Learning bundles with a throwaway key, upload nothing
+        run: tools/release/central/dry-run-learning.sh "$HOME/.m2/repository"
+
+      - name: Keep the Learning bundles for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-learning-dry-run
+          path: modules/unbbayes.learning*/target/central-publishing/central-bundle.zip
           if-no-files-found: ignore
           retention-days: 7
 

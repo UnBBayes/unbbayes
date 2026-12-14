@@ -26,7 +26,7 @@ Choices the plan's text does not make (each is also written to ``notes`` or the 
 * a relation whose foreign key has missing values is skipped (a row must point at exactly one row);
 * composite keys are not supported: such a relation is skipped;
 * the order of the templates, which the learner takes as given, is the table order sorted so that referenced tables
-  come first, then the column order; a ``"order"`` list in the schema file overrides it.
+  come first (ties by table name), then the column order in the source; a ``"order"`` list in the schema file overrides it.
 """
 
 from __future__ import annotations
@@ -175,6 +175,11 @@ def load_csv_database(folder: str | Path) -> RawDatabase:
     return RawDatabase(spec.get("name", src.name), tables, fks, spec.get("order"))
 
 
+def _quote(name: str) -> str:
+    """A table name as a quoted SQLite identifier: a double quote inside the name is doubled."""
+    return '"' + name.replace('"', '""') + '"'
+
+
 def load_sqlite(path: str | Path) -> RawDatabase:
     """Read every table of a SQLite file; keys come from its PRIMARY KEY and FOREIGN KEY declarations.
 
@@ -184,28 +189,30 @@ def load_sqlite(path: str | Path) -> RawDatabase:
     p = Path(path)
     if not p.exists():
         raise ValueError(f"{p}: file is missing")
-    con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+    # a URI, so that a path with ?, # or % in it still opens; mode=ro: the file is never written
+    con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         names = [
             r[0]
             for r in con.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+                # substr compares case-sensitively and has no wildcard: LIKE 'sqlite_%' would also drop SqliteOrders
+                "SELECT name FROM sqlite_master WHERE type='table' AND substr(name, 1, 7) != 'sqlite_' ORDER BY rowid"
             )
         ]
         tables: dict[str, RawTable] = {}
         fks: list[ForeignKey] = []
         for t in names:
-            info = con.execute(f'PRAGMA table_info("{t}")').fetchall()
+            info = con.execute(f"PRAGMA table_info({_quote(t)})").fetchall()
             cols = [r[1] for r in info]
             pk = [r[1] for r in sorted((r for r in info if r[5] > 0), key=lambda r: r[5])]
             try:
-                rows = con.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
+                rows = con.execute(f"SELECT * FROM {_quote(t)} ORDER BY rowid").fetchall()
             except sqlite3.OperationalError:  # a WITHOUT ROWID table has no rowid: take the stored order
-                rows = con.execute(f'SELECT * FROM "{t}"').fetchall()
+                rows = con.execute(f"SELECT * FROM {_quote(t)}").fetchall()
             data = {c: [r[i] for r in rows] for i, c in enumerate(cols)}
             tables[t] = RawTable(t, cols, data, pk)
             groups: dict[int, list] = {}
-            for r in con.execute(f'PRAGMA foreign_key_list("{t}")'):
+            for r in con.execute(f"PRAGMA foreign_key_list({_quote(t)})"):
                 groups.setdefault(r[0], []).append(r)
             for g in groups.values():
                 g.sort(key=lambda r: r[1])
@@ -342,8 +349,12 @@ def _label(v) -> str:
 
 
 def _table_order(db: RawDatabase) -> list[str]:
-    """Tables sorted so that referenced tables come first (ties and cycles: the order of the schema file)."""
-    names = list(db.tables)
+    """Tables sorted so that referenced tables come first; ties, and the tables of a cycle, go by table name.
+
+    This is the plan's rule (section 2.3), so two schema files that list the same tables in different orders give
+    the same order. Columns stay in the order of the source.
+    """
+    names = sorted(db.tables)
     deps = {t: {f.references for f in db.foreign_keys if f.table == t and f.references != t} for t in names}
     out: list[str] = []
     while len(out) < len(names):

@@ -1,0 +1,523 @@
+"""Core of the proof of concept: a small typed first-order Bayesian language, a generator of
+random theories with ground truth, the relational Bayesian-Dirichlet score, and the learner
+with an elicited structure prior whose trust is learned from the data.
+
+The language is a finite fragment of MEBN (see ../../problem-formulation.md, section 2):
+
+* entity types, each with a finite set of entities;
+* functional relations ("foreign keys") between types, fully observed: the *skeleton*;
+* optional subclasses of a type, fully observed, used as gating context conditions;
+* random-variable templates ``X(e)`` with one argument and a finite state space;
+* a *slot* of a child template ``Y(e)`` is a relational path from the type of ``e`` to the type
+  of a parent template ``X`` (the binding context of an MFrag input node);
+* an *aggregator* turns the multiset of parent values reached through the path into one
+  finite-valued summary (the "influence counts" of an LPD script: ``any``, mode, value);
+* an LPD is a table over the joint summaries, tied across all groundings;
+* a *gating context* ``psi(e)`` switches between that table and a default distribution.
+
+Research code: written for clarity and for checking the derivations, not for speed or reuse.
+"""
+from __future__ import annotations
+
+import itertools
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy import sparse
+from scipy.special import gammaln, logsumexp
+
+# --------------------------------------------------------------------------------------
+# Language
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FK:
+    """A functional relation ``name: src -> dst`` (every ``src`` entity has exactly one ``dst``)."""
+
+    name: str
+    src: str
+    dst: str
+
+
+@dataclass(frozen=True)
+class Attr:
+    """A random-variable template ``name(e)`` for ``e`` of type ``etype`` with ``r`` states."""
+
+    name: str
+    etype: str
+    r: int
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of a relational path: follow ``fk`` forwards (to one entity) or backwards (to many)."""
+
+    fk: str
+    fwd: bool
+
+
+Path = tuple  # tuple[Step, ...]
+
+
+@dataclass(frozen=True)
+class Slot:
+    """A candidate parent of a child template: the template ``attr`` reached through ``path``."""
+
+    path: Path
+    attr: str
+
+
+@dataclass(frozen=True)
+class Feature:
+    """A slot with an aggregator. ``agg`` is ("VALUE",), ("ANY", v) or ("MODE",)."""
+
+    slot: Slot
+    agg: tuple
+
+
+@dataclass(frozen=True)
+class Gate:
+    """A gating context ``IsA(e, sub)`` (or its negation) on the child's own entity."""
+
+    sub: str
+    positive: bool = True
+
+
+@dataclass
+class Schema:
+    types: list[str]
+    fks: list[FK]
+    attrs: list[Attr]
+    subs: dict[str, list[str]] = field(default_factory=dict)  # type -> subclass names
+
+    def attr(self, name: str) -> Attr:
+        return next(a for a in self.attrs if a.name == name)
+
+    def fk(self, name: str) -> FK:
+        return next(f for f in self.fks if f.name == name)
+
+
+@dataclass
+class Skeleton:
+    """The observed relational structure: entity counts, relation tuples and subclass membership."""
+
+    n: dict[str, int]
+    fk: dict[str, np.ndarray]  # fk name -> array over src entities of dst indices
+    sub: dict[str, np.ndarray] = field(default_factory=dict)  # subclass name -> bool array
+
+
+@dataclass
+class Family:
+    """The true local model of one child template."""
+
+    child: str
+    features: list[Feature]
+    gate: Gate | None
+    table: np.ndarray  # (q, r) rows = joint summary configurations
+    default: np.ndarray | None  # (r,) used when the gate fails
+
+
+@dataclass
+class Theory:
+    schema: Schema
+    order: list[str]  # a topological order of the templates
+    families: dict[str, Family]
+
+
+# --------------------------------------------------------------------------------------
+# Paths, slots and aggregates
+# --------------------------------------------------------------------------------------
+
+
+def path_end(schema: Schema, start: str, path: Path) -> str:
+    t = start
+    for s in path:
+        f = schema.fk(s.fk)
+        t = f.dst if s.fwd else f.src
+    return t
+
+
+def is_single_valued(path: Path) -> bool:
+    return all(s.fwd for s in path)
+
+
+def enumerate_paths(schema: Schema, start: str, max_len: int) -> list[Path]:
+    """All relational paths from ``start`` of length 0..max_len.
+
+    A backward step followed by the forward step over the same relation returns to where it
+    came from, so it is skipped. (Forward then backward is kept: it reaches the siblings.)
+    """
+    out: list[Path] = [()]
+    frontier = [((), start)]
+    for _ in range(max_len):
+        nxt = []
+        for path, t in frontier:
+            for f in schema.fks:
+                if f.src == t:
+                    nxt.append((path + (Step(f.name, True),), f.dst))
+                if f.dst == t:
+                    nxt.append((path + (Step(f.name, False),), f.src))
+        # drop "backward f then forward f"
+        nxt = [(p, t) for p, t in nxt if not (len(p) >= 2 and (not p[-2].fwd) and p[-1].fwd and p[-2].fk == p[-1].fk)]
+        out.extend(p for p, _ in nxt)
+        frontier = nxt
+    return out
+
+
+def candidate_slots(schema: Schema, child: str, max_len: int, allowed: set[str] | None = None) -> list[Slot]:
+    """Every type-valid slot of ``child``: a path of length <= max_len and a template at its end."""
+    c = schema.attr(child)
+    slots = []
+    for path in enumerate_paths(schema, c.etype, max_len):
+        end = path_end(schema, c.etype, path)
+        for a in schema.attrs:
+            if a.etype != end or a.name == child:
+                continue
+            if allowed is not None and a.name not in allowed:
+                continue
+            slots.append(Slot(path, a.name))
+    return slots
+
+
+def variants(schema: Schema, slot: Slot) -> list[Feature]:
+    """The aggregators that apply to a slot."""
+    if is_single_valued(slot.path):
+        return [Feature(slot, ("VALUE",))]
+    r = schema.attr(slot.attr).r
+    return [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+
+
+class Grounder:
+    """Computes path matrices and aggregate columns on one skeleton, with caching."""
+
+    def __init__(self, schema: Schema, skel: Skeleton):
+        self.schema, self.skel = schema, skel
+        self._pm: dict = {}
+
+    def path_matrix(self, start: str, path: Path) -> sparse.csr_matrix:
+        key = (start, path)
+        if key in self._pm:
+            return self._pm[key]
+        n0 = self.skel.n[start]
+        m = sparse.identity(n0, dtype=np.int32, format="csr")
+        t = start
+        for s in path:
+            f = self.schema.fk(s.fk)
+            dst_idx = self.skel.fk[f.name]
+            ns, nd = self.skel.n[f.src], self.skel.n[f.dst]
+            step = sparse.csr_matrix((np.ones(ns, dtype=np.int32), (np.arange(ns), dst_idx)), shape=(ns, nd))
+            if s.fwd:
+                m = m @ step
+                t = f.dst
+            else:
+                m = m @ step.T.tocsr()
+                t = f.src
+            m.data[:] = 1  # set semantics: an entity is reached or it is not
+        if path and t == start:
+            m = m.tolil()
+            m.setdiag(0)
+            m = m.tocsr()
+            m.eliminate_zeros()
+        self._pm[key] = m
+        return m
+
+    def counts(self, child_type: str, slot: Slot, values: dict[str, np.ndarray]) -> np.ndarray:
+        """Influence counts: for each child entity, how many reached parents are in each state."""
+        a = self.schema.attr(slot.attr)
+        m = self.path_matrix(child_type, slot.path)
+        onehot = np.zeros((self.skel.n[a.etype], a.r), dtype=np.int32)
+        onehot[np.arange(self.skel.n[a.etype]), values[slot.attr]] = 1
+        return np.asarray(m @ onehot)
+
+    def column(self, child_type: str, feat: Feature, values: dict[str, np.ndarray]) -> tuple[np.ndarray, int]:
+        """The aggregate column of a feature and its number of states."""
+        a = self.schema.attr(feat.slot.attr)
+        c = self.counts(child_type, feat.slot, values)
+        kind = feat.agg[0]
+        if kind == "VALUE":
+            return c.argmax(axis=1), a.r
+        if kind == "ANY":
+            return (c[:, feat.agg[1]] > 0).astype(np.int64), 2
+        if kind == "MODE":
+            col = c.argmax(axis=1)
+            col[c.sum(axis=1) == 0] = a.r  # no parent instance at all
+            return col, a.r + 1
+        raise ValueError(kind)
+
+    def gate_mask(self, gate: Gate | None, child_type: str) -> np.ndarray:
+        if gate is None:
+            return np.ones(self.skel.n[child_type], dtype=bool)
+        m = self.skel.sub[gate.sub]
+        return m if gate.positive else ~m
+
+
+def config_index(cols: list[np.ndarray], cards: list[int], n: int) -> tuple[np.ndarray, int]:
+    cfg = np.zeros(n, dtype=np.int64)
+    q = 1
+    for col, card in zip(cols, cards):
+        cfg = cfg * card + col
+        q *= card
+    return cfg, q
+
+
+# --------------------------------------------------------------------------------------
+# Generator
+# --------------------------------------------------------------------------------------
+
+
+def random_schema(rng: np.random.Generator, n_types: int = 3, extra_fks: int = 1,
+                  attrs_per_type: tuple[int, int] = (2, 3), with_subs: bool = True) -> Schema:
+    types = [f"T{i}" for i in range(n_types)]
+    fks = []
+    for i in range(1, n_types):  # a spanning tree: later types point at earlier ones
+        j = int(rng.integers(0, i))
+        fks.append(FK(f"f{len(fks)}", types[i], types[j]))
+    for _ in range(extra_fks):
+        i, j = rng.choice(n_types, size=2, replace=False)
+        fks.append(FK(f"f{len(fks)}", types[max(i, j)], types[min(i, j)]))
+    attrs = []
+    for t in types:
+        for _ in range(int(rng.integers(attrs_per_type[0], attrs_per_type[1] + 1))):
+            attrs.append(Attr(f"A{len(attrs)}", t, int(rng.choice([2, 2, 3]))))
+    subs = {t: [f"{t}_s"] for t in types} if with_subs else {}
+    return Schema(types, fks, attrs, subs)
+
+
+def random_skeleton(rng: np.random.Generator, schema: Schema, sizes: dict[str, int]) -> Skeleton:
+    fk = {f.name: rng.integers(0, sizes[f.dst], size=sizes[f.src]) for f in schema.fks}
+    sub = {s: rng.random(sizes[t]) < 0.5 for t, ss in schema.subs.items() for s in ss}
+    return Skeleton(dict(sizes), fk, sub)
+
+
+def _table(rng: np.random.Generator, q: int, r: int, min_tv: float, tries: int = 200) -> np.ndarray:
+    """Random LPD rows that differ from each other by at least ``min_tv`` total variation."""
+    best, best_gap = None, -1.0
+    for _ in range(tries):
+        t = rng.dirichlet(np.full(r, 0.6), size=q)
+        t = (t + 0.04) / (1.0 + 0.04 * r)  # keep every probability away from 0
+        gap = min((0.5 * np.abs(t[i] - t[j]).sum() for i in range(q) for j in range(i)), default=1.0)
+        if gap > best_gap:
+            best, best_gap = t, gap
+        if gap >= min_tv:
+            break
+    return best
+
+
+def random_theory(rng: np.random.Generator, schema: Schema, max_len: int = 2, max_parents: int = 2,
+                  p_gate: float = 0.0, min_tv: float = 0.15) -> Theory:
+    order = [a.name for a in schema.attrs]
+    rng.shuffle(order)
+    families = {}
+    for i, name in enumerate(order):
+        a = schema.attr(name)
+        slots = candidate_slots(schema, name, max_len, allowed=set(order[:i]))
+        k = min(len(slots), int(rng.choice(np.arange(max_parents + 1), p=_parent_probs(max_parents))))
+        feats: list[Feature] = []
+        if k:
+            for j in rng.choice(len(slots), size=k, replace=False):
+                vs = variants(schema, slots[j])
+                feats.append(vs[int(rng.integers(len(vs)))])
+        cards = [_card(schema, f) for f in feats]
+        q = int(np.prod(cards)) if cards else 1
+        gate = None
+        default = None
+        if feats and schema.subs.get(a.etype) and rng.random() < p_gate:
+            gate = Gate(schema.subs[a.etype][0], bool(rng.random() < 0.7))
+            default = _table(rng, 1, a.r, 0.0)[0]
+        families[name] = Family(name, feats, gate, _table(rng, q, a.r, min_tv if q <= 12 else 0.0), default)
+    return Theory(schema, order, families)
+
+
+def _parent_probs(max_parents: int) -> np.ndarray:
+    p = np.array([0.2, 0.4, 0.4, 0.2][: max_parents + 1], dtype=float)
+    return p / p.sum()
+
+
+def _card(schema: Schema, f: Feature) -> int:
+    r = schema.attr(f.slot.attr).r
+    return {"VALUE": r, "ANY": 2, "MODE": r + 1}[f.agg[0]]
+
+
+def sample(rng: np.random.Generator, theory: Theory, skel: Skeleton) -> dict[str, np.ndarray]:
+    """Ancestral sampling of every ground random variable, template by template."""
+    g = Grounder(theory.schema, skel)
+    values: dict[str, np.ndarray] = {}
+    for name in theory.order:
+        a = theory.schema.attr(name)
+        fam = theory.families[name]
+        n = skel.n[a.etype]
+        cols, cards = zip(*[g.column(a.etype, f, values) for f in fam.features]) if fam.features else ((), ())
+        cfg, _ = config_index(list(cols), list(cards), n)
+        probs = fam.table[cfg]
+        if fam.gate is not None:
+            mask = g.gate_mask(fam.gate, a.etype)
+            probs = np.where(mask[:, None], probs, fam.default[None, :])
+        u = rng.random(n)
+        values[name] = (probs.cumsum(axis=1) < u[:, None]).sum(axis=1).clip(max=a.r - 1)
+    return values
+
+
+# --------------------------------------------------------------------------------------
+# The relational Bayesian-Dirichlet score (problem-formulation.md, Theorem 1)
+# --------------------------------------------------------------------------------------
+
+
+def log_ml(y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int], alpha: float = 1.0,
+           mask: np.ndarray | None = None) -> float:
+    """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``.
+
+    ``mask`` marks the groundings whose gating context holds; the others share one default row.
+    """
+    n = len(y)
+    cfg, q = config_index(cols, cards, n)
+    q_tot = q
+    if mask is not None:
+        cfg = np.where(mask, cfg, q)
+        q_tot = q + 1
+    counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
+    a = alpha / (q_tot * r)
+    nj = counts.sum(axis=1)
+    return float((gammaln(a * r) - gammaln(a * r + nj)).sum() + (gammaln(a + counts) - gammaln(a)).sum())
+
+
+def fitted_table(y, r, cols, cards, alpha=1.0, mask=None) -> np.ndarray:
+    """Posterior-mean LPD rows (the last row is the default distribution when ``mask`` is given)."""
+    n = len(y)
+    cfg, q = config_index(cols, cards, n)
+    q_tot = q
+    if mask is not None:
+        cfg = np.where(mask, cfg, q)
+        q_tot = q + 1
+    counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
+    a = alpha / (q_tot * r)
+    return (counts + a) / (counts.sum(axis=1, keepdims=True) + a * r)
+
+
+# --------------------------------------------------------------------------------------
+# Family posterior: exact enumeration of parent sets
+# --------------------------------------------------------------------------------------
+
+
+@dataclass
+class FamilyScores:
+    """All candidate parent sets of one child with their log marginal likelihoods."""
+
+    child: str
+    slots: list[Slot]
+    sets: list[tuple]  # each: tuple of (slot index, Feature)
+    gates: list[Gate | None]  # the gate of each set
+    logml: np.ndarray
+    member: np.ndarray  # (n_sets, n_slots) bool
+    n_var: np.ndarray  # per slot, how many aggregator variants it has
+    gate_id: np.ndarray  # per set, index into gate_list
+    gate_list: list[Gate | None]
+
+
+def score_family(schema: Schema, g: Grounder, values: dict[str, np.ndarray], child: str, slots: list[Slot],
+                 max_parents: int = 2, alpha: float = 1.0, gates: list[Gate | None] | None = None) -> FamilyScores:
+    a = schema.attr(child)
+    y = values[child]
+    gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
+    feats = [variants(schema, s) for s in slots]
+    cache = {}
+
+    def col(f: Feature):
+        if f not in cache:
+            cache[f] = g.column(a.etype, f, values)
+        return cache[f]
+
+    sets, set_gates, logml, member, gate_id = [], [], [], [], []
+    for gi, gate in enumerate(gate_list):
+        mask = None if gate is None else g.gate_mask(gate, a.etype)
+        for k in range(0, max_parents + 1):
+            if k == 0 and gate is not None:
+                continue  # a gate with no parents is the same model as no gate
+            for combo in itertools.combinations(range(len(slots)), k):
+                for choice in itertools.product(*[feats[i] for i in combo]):
+                    cols, cards = zip(*[col(f) for f in choice]) if choice else ((), ())
+                    sets.append(tuple(zip(combo, choice)))
+                    set_gates.append(gate)
+                    gate_id.append(gi)
+                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask))
+                    m = np.zeros(len(slots), dtype=bool)
+                    m[list(combo)] = True
+                    member.append(m)
+    return FamilyScores(child, slots, sets, set_gates, np.array(logml), np.array(member).reshape(len(sets), len(slots)),
+                        np.array([len(f) for f in feats]), np.array(gate_id), gate_list)
+
+
+def log_prior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0) -> np.ndarray:
+    """Normalised log prior over the enumerated sets from per-slot inclusion log-odds.
+
+    A set that uses a slot pays the log-odds of that slot, split evenly over its aggregator
+    variants; a set with a gate pays ``gate_logodds``, split evenly over the candidate gates.
+    """
+    lp = fs.member @ (logit - np.log(fs.n_var))
+    n_gates = max(1, len(fs.gate_list) - 1)
+    lp = lp + np.where(fs.gate_id > 0, gate_logodds - math.log(n_gates), 0.0)
+    return lp - logsumexp(lp)
+
+
+def posterior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0):
+    lp = log_prior(fs, logit, gate_logodds) + fs.logml
+    evidence = logsumexp(lp)
+    w = np.exp(lp - evidence)
+    pip = w @ fs.member  # posterior inclusion probability of each slot
+    return w, pip, float(evidence)
+
+
+# --------------------------------------------------------------------------------------
+# Elicited prior with learned trust (approach.md, Method A)
+# --------------------------------------------------------------------------------------
+
+
+def slot_logits(pi: np.ndarray, base: float, lam_pos: float, lam_neg: float) -> np.ndarray:
+    """Tempered inclusion log-odds: base sparsity plus the elicited logit scaled by the trust.
+
+    ``pi`` holds the elicited probabilities (0.5 = no opinion). Assertions (pi > 0.5) are scaled
+    by ``lam_pos`` and denials (pi < 0.5) by ``lam_neg``.
+    """
+    ell = np.log(pi) - np.log1p(-pi)
+    return base + lam_pos * np.maximum(ell, 0.0) + lam_neg * np.minimum(ell, 0.0)
+
+
+def learn_trust(families: list[FamilyScores], pis: list[np.ndarray], bases: list[float],
+                grid: np.ndarray | None = None, rate: float = 0.5, symmetric: bool = False):
+    """Type-II maximum a posteriori estimate of the trust (lam_pos, lam_neg).
+
+    Maximises the sum over child templates of the log evidence, plus an exponential hyperprior
+    with the given rate on each trust (so that agreement on a small sample cannot send the trust
+    to infinity). Returns the estimate and the grid of objective values.
+    """
+    grid = np.linspace(0.0, 3.0, 13) if grid is None else grid
+    best, best_val, surface = (0.0, 0.0), -np.inf, {}
+    pairs = [(l, l) for l in grid] if symmetric else [(lp, ln) for lp in grid for ln in grid]
+    for lp_, ln_ in pairs:
+        val = -rate * (lp_ + ln_) if not symmetric else -rate * lp_
+        for fs, pi, b in zip(families, pis, bases):
+            val += posterior(fs, slot_logits(pi, b, lp_, ln_))[2]
+        surface[(float(lp_), float(ln_))] = val
+        if val > best_val:
+            best, best_val = (float(lp_), float(ln_)), val
+    return best, surface
+
+
+# --------------------------------------------------------------------------------------
+# Evaluation helpers
+# --------------------------------------------------------------------------------------
+
+
+def prf(pred: set, true: set) -> tuple[float, float, float, int, int, int]:
+    tp, fp, fn = len(pred & true), len(pred - true), len(true - pred)
+    p = tp / (tp + fp) if tp + fp else 1.0
+    r = tp / (tp + fn) if tp + fn else 1.0
+    f = 2 * p * r / (p + r) if p + r else 0.0
+    return p, r, f, tp, fp, fn
+
+
+def describe_path(schema: Schema, start: str, path: Path) -> str:
+    if not path:
+        return "same entity"
+    return " . ".join(("" if s.fwd else "~") + s.fk for s in path)

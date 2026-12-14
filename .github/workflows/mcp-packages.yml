@@ -138,6 +138,13 @@ jobs:
           # starts and lists its tools both with the defaults and with nothing saved (#1022)
           python3 mcp/extension/check-mcpb.py target/mcp-release/unbbayes-mcp-extension.mcpb
 
+      # the skill that sends Claude to UnBBayes on a probability question (#1778): a release asset next to the .mcpb
+      - name: Probability skill (.zip)
+        run: |
+          cp mcp/target/unbbayes-probability-skill.zip target/mcp-release/
+          unzip -l target/mcp-release/unbbayes-probability-skill.zip | grep -q " unbbayes-probability/SKILL.md$" ||
+            { echo "no SKILL.md in the skill zip" >&2; exit 1; }
+
       - name: Checksums
         run: (cd target/mcp-release && shasum -a 256 *.zip *.mcpb > SHA256SUMS && cat SHA256SUMS)
 
