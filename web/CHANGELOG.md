@@ -8,9 +8,19 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-- The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser (#1882).
+Nothing yet.
 
-## 1.0.0-rc4 (unreleased until it is published)
+## 1.0.0-rc5 (unreleased until it is published)
+
+rc4 plus the fix below. The hosted copy of rc3 and rc4 listed every visitor's unedited example copy on the start page; operators who set `UNBBAYES_WEB_LIST_NETWORKS=gallery` should upgrade. Core 4.48.85 and MCP module 1.0.0 are unchanged.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1882 | The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser |
+
+## 1.0.0-rc4 (2026-12-14)
 
 Fixes the hosted copy of rc3, where the editor could not open any network. Nothing else changes: rc4's
 code is rc3's, with the same core 4.48.85 and MCP module 1.0.0.
