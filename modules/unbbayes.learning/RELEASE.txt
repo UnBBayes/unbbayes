@@ -2,9 +2,16 @@ UNBBAYES PLUGIN - LEARNING VERSION 1.15.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
+FEATURE LIST
+Number	Request ID	Summary
+1	1084		Comma-separated files with a header row load in the Learning plug-in (io.CsvDataSet): the header names the variables.
+2	1308		Declared missing-value markers (such as -99 or NA) in CSV files: each marker is read as a missing value, and the reader reports how many each column has.
+
 BUG LIST
 Number	Request ID	Summary
 1	1539		The data reader split state values that start with a plus sign (such as +1): +1 became a state named 0.0 and the rest of the row shifted.
+2	391		CBL-B without a variable order could learn a cyclic structure; it now orients edges so that no directed cycle appears. Where the old output had a cycle, the learned structure can differ by one edge.
+3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
