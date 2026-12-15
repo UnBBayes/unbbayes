@@ -122,16 +122,15 @@ or by invoking unbbayes.utl.Debug#setDebug(true).
 You can disable it by not using the command line argument "-d"
 or by invoking unbbayes.utl.Debug#setDebug(false).
 
-2. Log4j:
-You can enable it by adding a log4j configuration file 
-(log4j.properties or log4j.xml) in the classpath
-or by specifying such configuration file in the command line
-argument "-Dlog4j.configuration=file:/<PATH TO log4j.properties>"
-See <https://logging.apache.org/log4j> for more details.
-For instance, you can completely disable log4j by 
-using a log4j.properties file containing the following configuration:
-
-	log4j.rootLogger = OFF
+2. Logging through SLF4J, with Log4j 2 behind it (log4j 1.2 was removed, GitHub issue #1735):
+UnBBayes and its plug-ins log through the SLF4J API. The zip carries Log4j 2 as the backend, and
+log4j2.xml next to the launcher (unbbayes.sh, unbbayes.bat) sets what is logged: by default,
+warnings and errors on the console. Edit its <Root level="warn"> to trace, debug, info or off,
+or give another file with JAVA_OPTS="-Dlog4j2.configurationFile=/path/to/log4j2.xml".
+See <https://logging.apache.org/log4j/2.x/manual/configuration.html> for the format.
+Plug-ins that still call org.apache.log4j directly keep working: log4j-1.2-api sends their
+messages to the same configuration. (A log4j.properties or log4j.xml file is no longer read.)
+If you embed the core jar, it needs only slf4j-api; add the backend you prefer.
 
 SWING-FREE CORE GUARD RAILS
 ---------------------------

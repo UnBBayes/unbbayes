@@ -8,6 +8,12 @@
 	</properties>
 	<body>
 	
+		<release version="4.50.0" date="unreleased" description="Logging. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="1735">
+				log4j 1.2 (end of life, with open CVEs) is removed: logging goes through SLF4J with Log4j 2 as the backend; the zip's log4j2.xml sets the levels, and code that calls org.apache.log4j keeps working through log4j-1.2-api. (1735)
+			</action>
+		</release>
+
 		<release version="4.49.0" date="unreleased" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="1404">
 				The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open. (1404)
