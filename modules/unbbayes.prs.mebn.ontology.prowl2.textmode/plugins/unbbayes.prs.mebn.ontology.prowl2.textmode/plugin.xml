@@ -3,6 +3,8 @@
 <!-- This adds support for PR-OWL 2.  -->
 <plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.4">
     <requires>
+        <!-- 4.37.52: the first core with SvgIcons.fromUrl, which Prowl2Icons uses (#1805) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.37.52" match="greater-or-equal" />
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15" />
     </requires>
     <runtime>

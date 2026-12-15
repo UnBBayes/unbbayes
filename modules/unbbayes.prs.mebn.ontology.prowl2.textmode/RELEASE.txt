@@ -1,6 +1,7 @@
 UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.1.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.37.52 or later (the first with SVG icon support).
 Its editor tab icons need MEBN 1.21.0 or later (#1805); with an older MEBN the two tabs show no icon. The release that ships it raises its MEBN import to 1.21.0.
 
 FEATURE LIST

@@ -26,6 +26,33 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
  */
 public class Prowl2IconsTest {
 
+	/** This plug-in's descriptor, relative to the module (the test's working folder). */
+	static final String PLUGIN_XML = "plugins/unbbayes.prs.mebn.ontology.prowl2.textmode/plugin.xml";
+
+	/**
+	 * The icon code calls SvgIcons.fromUrl and IconController.svgOrBitmap, which first
+	 * shipped in core 4.37.52; an older core would throw NoClassDefFoundError or
+	 * NoSuchMethodError at the first icon lookup, so plugin.xml asks for that core (#1805).
+	 */
+	@Test
+	public void requiresACoreWithSvgIcons() throws Exception {
+		javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		org.w3c.dom.NodeList imports = factory.newDocumentBuilder()
+				.parse(new File(PLUGIN_XML)).getElementsByTagName("import");
+		org.w3c.dom.Element core = null;
+		for (int i = 0; i < imports.getLength(); i++) {
+			org.w3c.dom.Element e = (org.w3c.dom.Element) imports.item(i);
+			if ("unbbayes.util.extension.core".equals(e.getAttribute("plugin-id"))) {
+				core = e;
+			}
+		}
+		assertTrue("plugin.xml imports the core", core != null);
+		assertEquals("4.37.52", core.getAttribute("plugin-version"));
+		assertEquals("greater-or-equal", core.getAttribute("match"));
+	}
+
+
 	@Test
 	public void everyIconIsTheSvg() {
 		for (ImageIcon icon : new ImageIcon[] { Prowl2Icons.objectProperty(), Prowl2Icons.dataProperty(),
