@@ -226,6 +226,21 @@ Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou li
 versão 1.1 vai facilitar a escolha do servidor pelo modelo (uma ferramenta em forma de pergunta, descrições mais
 claras e um teste de seleção de ferramentas; issues #1494, #1495 e #1496).
 
+## 8. A partir do ChatGPT e do claude.ai
+
+O Claude Desktop e o Claude Code iniciam o UnBBayes no seu computador. O ChatGPT e o claude.ai se conectam a um
+endereço da web, então você roda o servidor em modo HTTP e coloca um túnel na frente. A mesma pergunta, "Um exame de
+triagem para uma doença: 1% das pessoas examinadas a têm, o exame pega 90% dos casos e 9% das pessoas saudáveis dão
+positivo. Alguém deu positivo. Qual a chance de ter a doença?", deu 9,1743% no ChatGPT (da rede `screening.net`) e
+"cerca de 9,2% (0,0917)" no claude.ai, ambos do UnBBayes.
+
+![O ChatGPT respondendo 9,1743% da ferramenta do UnBBayes](../assets/mcp-tunnel/chatgpt-answer.png)
+![O claude.ai respondendo cerca de 9,2% com a linha da ferramenta do conector](../assets/mcp-tunnel/claudeai-answer.png)
+
+Os passos, com as telas de cada aplicativo, estão no
+[guia do usuário](guia-mcp.md#chatgpt-e-claudeai-por-um-túnel). Use uma pasta só com as redes que quer
+compartilhar, mantenha `--read-only` ligado e encerre o túnel ao terminar.
+
 ## Para onde ir depois
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o

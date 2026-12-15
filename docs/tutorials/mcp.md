@@ -227,6 +227,21 @@ Check every time: the answer should show "Used UnBBayes" in Claude Desktop, or `
 Version 1.1 will make the server easier for the model to pick (a question-shaped tool, clearer tool
 descriptions and a tool-selection test; issues #1494, #1495 and #1496).
 
+## 8. From ChatGPT and claude.ai
+
+Claude Desktop and Claude Code start UnBBayes on your computer. ChatGPT and claude.ai connect to a web address, so
+you run the server in HTTP mode and put a tunnel in front of it. The same question, "A screening test for a disease:
+1% of people screened have it, the test catches 90% of cases, and 9% of healthy people test positive. Someone tests
+positive. What is the chance they have the disease?", gave 9.1743% in ChatGPT (from the `screening.net` network) and
+"about 9.2% (0.0917)" in claude.ai, both from UnBBayes.
+
+![ChatGPT answering with 9.1743% from the UnBBayes tool](../assets/mcp-tunnel/chatgpt-answer.png)
+![claude.ai answering about 9.2% with the connector's tool row shown](../assets/mcp-tunnel/claudeai-answer.png)
+
+The steps, with the screens of each app, are in the
+[user guide](../user-guide/mcp.md#chatgpt-and-claudeai-through-a-tunnel). Use a folder with only the networks you
+want to share, keep `--read-only` on, and stop the tunnel when you are done.
+
 ## Where to go next
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and
