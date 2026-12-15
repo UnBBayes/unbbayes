@@ -20,7 +20,20 @@
 			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
 		</license>
 	</licenses>
+	<description>Internal module of the MEBN learning project, part of UnBBayes: turns a theory learned by python/mebn-learning into an MTheory through the public API of the MEBN classes and saves it as UBF. Not shipped before release 0.5.0.</description>
 	<inceptionYear>2026</inceptionYear>
+	<developers>
+		<developer>
+			<id>unbbayes</id>
+			<name>The UnBBayes developers</name>
+			<url>https://github.com/UnBBayes/unbbayes/graphs/contributors</url>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.learning.mebn</url>
+	</scm>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
