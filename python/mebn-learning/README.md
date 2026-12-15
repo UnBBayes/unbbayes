@@ -70,8 +70,8 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
-- The numbers of the pilot (`pilot/`) come from generated data only; no confirmation run has been made
-  with this package.
+- The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
+  (H1, H2 and H6 supported) is described in [docs/release-0.1.0.md](docs/release-0.1.0.md); nothing here has run on real data.
 
 ## Evaluation plan and pilot
 

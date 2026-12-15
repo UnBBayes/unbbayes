@@ -1,0 +1,45 @@
+# Changelog
+
+The `mebn-learning` package: the reference learner and generator of relational data with planted structure (research code of the
+MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this repository (proposed for 0.1.0; the Uber TL confirms
+the name at the release). Release page: [docs/release-0.1.0.md](docs/release-0.1.0.md).
+
+## 0.1.0 (proposed; published only on Rommel's go)
+
+The first release: a Python reference learner and generator, and the first confirmation of the evaluation plan on generated data.
+
+- **`mebn-learning learn`**: a folder of tables in, a learned theory out. Per template, every candidate arc with its posterior
+  inclusion probability, the most probable parent set with aggregators (`VALUE`, `ANY(v)`, `MODE`) and gate, the fitted probability
+  table and the log evidence (`theory.json`, `report.md`). Relational Bayesian-Dirichlet score; at most two parents per template and
+  relational paths up to length 2 (#1716, #1717).
+- **`mebn-learning generate`**: the public generator of data with a planted theory (G-main, G-large, G-shift, G-out), every setting
+  documented in `docs/generator.md`; the seed is required (#1714, #1731).
+- **`mebn-learning import` and `datasets`**: read a relational database (a folder of CSV tables with `database.json`, or SQLite, read
+  only) with the plan's preprocessing; the four real data sets of the plan are listed with source and licence status, and nothing is
+  downloaded (#1715, #1795).
+- **`mebn-learning measure`**: the confirmatory measures of the plan, with seeds that follow from the checked-out commit
+  (`h1`, `h2`, `h6a`, `h6b`, `h6c-confirm`), their records and tests written beside the report (#1794, #1779).
+- **The noisy-or candidate** for count-sensitive mechanisms (`docs/noisy-or.md`).
+- **The evaluation plan** (`docs/evaluation-plan.md`, with its hash and amendments), frozen before any run.
+
+### What the confirmation run says (generated data only)
+
+H1, H2 and H6 are **supported** on data from our own generator: the relational learner finds more of the planted parents than the
+one-row baseline (slot F1 +0.23 to +0.25 at 100, 200 and 500 root entities), context gates are recovered and rarely invented, and
+the lead holds at other fan-ins. The verdicts, the run facts and the hashes are on #1719 and #1779 (links in the release page).
+The first run of H6 part (C) hit a rounding error of the measure (an infinite loss in 1 theory of 200); it is published whole beside
+the second run freeze (ruling R21) that gave its registered verdict.
+
+### Not in this release
+
+- **No Java and no UnBBayes plug-in:** a learned theory is **not** run in UnBBayes by this release. The export check comes with
+  0.2.0 (H9); the Java module arrives with the product releases.
+- No real data, no model-written domains, no elicited prior, no comparison with outside learners: H3 to H5 and H7 to H10 have not run.
+- Not published to PyPI. Install from a clone of the repository (see the release page).
+
+### Known limits
+
+- Byte-exact records only on the named reference platform (`docs/run-freeze.md`, R18); elsewhere floats agree within the stated
+  tolerances.
+- The summary line of `mebn-learning measure --help` still calls `h6c` the development run and does not name `h6c-confirm` in its
+  one-line summary (the detailed help does). Fixing it would change the frozen code; it waits for 0.2.0.
