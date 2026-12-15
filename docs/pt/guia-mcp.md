@@ -144,9 +144,9 @@ de rede e não chama nenhum modelo de linguagem.
 
 ## ChatGPT e claude.ai por um túnel
 
-> **Rascunho, ainda não verificado (#727).** Os comandos abaixo são os documentados das ferramentas de túnel;
-> as telas do ChatGPT e do claude.ai mudam com frequência, então cada passo nos aplicativos é conferido numa
-> execução ao vivo antes de este aviso sair.
+> **Rascunho (#727).** O ChatGPT (Plus, web) foi testado ao vivo em 15/12/2026 com o UnBBayes MCP 1.1.0 e os
+> passos abaixo funcionaram: a pergunta de triagem voltou como 9,1743% da ferramenta do UnBBayes. Os passos do
+> claude.ai vêm da documentação da Anthropic e ainda não foram testados; este aviso sai quando forem.
 
 O ChatGPT e o claude.ai se conectam a um endereço **HTTPS** público, não a um programa no seu computador.
 Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
@@ -167,7 +167,10 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
    ngrok http 8765                                    # ngrok: mostra https://<aleatório>.ngrok-free.app
    ```
 
-   O endereço do seu servidor é a URL mostrada seguida de `/mcp`.
+   O endereço do seu servidor é a URL mostrada seguida de `/mcp`. Se o `cloudflared` responder `status 429`, os
+   túneis rápidos gratuitos estão limitados por ora: espere, ou use uma conta gratuita da Cloudflare e um túnel
+   nomeado (`cloudflared tunnel login`, `cloudflared tunnel create NOME`, depois
+   `cloudflared tunnel run --url http://127.0.0.1:8765 NOME`, com um nome DNS no seu domínio).
 3. **Adicione no aplicativo**, com o endereço do passo 2 e o token do passo 1:
    - **claude.ai:** Settings → Connectors → Add custom connector. Cole o endereço e, na seção **Request
      headers**, acrescente `Authorization` com o valor `Bearer <seu token>`. O Claude não deixa mudar a

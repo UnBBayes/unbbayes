@@ -145,9 +145,9 @@ It makes no network calls and calls no language model.
 
 ## ChatGPT and claude.ai through a tunnel
 
-> **Draft, not yet verified (#727).** The commands below are the tunnel tools' documented ones; the
-> screens of ChatGPT and claude.ai change often, so each app step is confirmed in a live run before
-> this note is removed.
+> **Draft (#727).** ChatGPT (Plus, web) was tried live on 2026-12-15 with UnBBayes MCP 1.1.0 and the steps
+> below worked: the screening question came back as 9.1743% from the UnBBayes tool. The claude.ai steps are
+> from Anthropic's documentation and are not yet tried; this note comes out when they are.
 
 ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you
 start UnBBayes in HTTP mode and put a tunnel in front of it.
@@ -168,7 +168,10 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
    ngrok http 8765                                    # ngrok: prints https://<random>.ngrok-free.app
    ```
 
-   Your server's address is the printed URL followed by `/mcp`.
+   Your server's address is the printed URL followed by `/mcp`. If `cloudflared` answers `status 429`, the free
+   quick tunnels are rate-limited for now: wait, or use a free Cloudflare account and a named tunnel
+   (`cloudflared tunnel login`, `cloudflared tunnel create NAME`, then `cloudflared tunnel run --url http://127.0.0.1:8765 NAME`
+   with a DNS name on your own domain).
 3. **Add it in the app**, with the address from step 2 and the token from step 1:
    - **claude.ai:** Settings → Connectors → Add custom connector. Paste the address, then in the **Request
      headers** section add `Authorization` with the value `Bearer <your token>`. Claude cannot change a
