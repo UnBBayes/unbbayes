@@ -34,7 +34,7 @@ UnBBayes gives agrees with the exact answer within 1e-6.
 |---|---|---|---|---|---|---|---|---|---|---|
 | h9-01 | 14 | 1 | 0 | 10 | 50 | 0 | 50 | 1 | 12 | 4.1e-08 |
 | h9-02 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 32 | 9.6e-08 |
-| h9-03 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 5 | 486 | 5.2e-08 |
+| h9-03 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 5 | 486 | 6.6e-08 |
 | h9-04 | 16 | 1 | 2 | 10 | 50 | 0 | 50 | 7 | 512 | 1.0e-07 |
 | h9-05 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 8 | 19683 | 1.2e-07 |
 | h9-06 | 15 | 0 | 0 | 10 | 50 | 0 | 50 | 1 | 8 | 2.8e-08 |
@@ -44,22 +44,22 @@ UnBBayes gives agrees with the exact answer within 1e-6.
 | h9-11 | 13 | 2 | 1 | 10 | 50 | 0 | 50 | 5 | 96 | 5.5e-08 |
 | h9-12 | 13 | 2 | 1 | 10 | 50 | 0 | 50 | 3 | 32 | 6.3e-08 |
 | h9-13 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 512 | 8.5e-08 |
-| h9-14 | 14 | 1 | 2 | 10 | 50 | 0 | 50 | 7 | 65536 | 9.6e-08 |
+| h9-14 | 14 | 1 | 2 | 10 | 50 | 0 | 50 | 7 | 65536 | 1.1e-07 |
 | h9-15 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 324 | 1.4e-07 |
 | h9-16 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 6 | 2916 | 9.3e-08 |
 | h9-17 | 15 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 162 | 1.1e-07 |
 | h9-18 | 15 | 0 | 0 | 10 | 50 | 0 | 50 | 1 | 8 | 3.0e-08 |
 | h9-19 | 16 | 0 | 2 | 10 | 50 | 0 | 50 | 7 | 13122 | 1.1e-07 |
-| h9-20 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 8 | 131072 | 1.4e-07 |
+| h9-20 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 8 | 131072 | 1.0e-07 |
 | h9-21 | 14 | 1 | 0 | 10 | 50 | 0 | 50 | 1 | 16 | 3.8e-08 |
 
 **Result.** 20 theories, 200 cases, 1000 queries run of 1000 candidates (0 excluded for exceeding 2^20 cells), largest table built 262144 cells, worst difference 1.51e-07 (bar 1e-06), 0 beyond the bar
 * all_causes: 200 queries, worst difference 1.28e-07
 * descendant: 200 queries, worst difference 1.44e-07
-* hidden_cause, no other evidence: 412 queries, worst difference 1.06e-07
-* hidden_cause, with evidence: 188 queries, worst difference 1.51e-07
+* hidden_cause, no other evidence: 420 queries, worst difference 1.06e-07
+* hidden_cause, with evidence: 180 queries, worst difference 1.51e-07
 
-Hidden-cause queries are split by whether they carry other evidence: 412 have none (the hidden parent is a root or all else is hidden: the answer is a prior pushed through the table), 188 have some. A to-many query is one whose hidden instance belongs to a slot that reaches two or more entities (decided from the slot, not from the number of parents): 213 of the 600. None was left out for size (0 over 2^20 cells; at most 8 related instances per entity, largest table 262144 cells), and none was dropped for a factor too large to eliminate (0) or for evidence of zero probability (0).
+Hidden-cause queries are split by whether they carry other evidence: 420 have none (the hidden parent is a root or all else is hidden: the answer is a prior pushed through the table), 180 have some. A to-many query is one whose hidden instance belongs to a slot that reaches two or more entities (decided from the slot, not from the number of parents): 213 of the 600. None was left out for size (0 over 2^20 cells; at most 8 related instances per entity, largest table 262144 cells), and none was dropped for a factor too large to eliminate (0) or for evidence of zero probability (0).
 
 **Seeds are development seeds, and one was excluded.** The rule is: take the seeds 1, 2, 3, ... in order and keep the first 20 whose learned theory has at least one family with a parent. Seeds 1 to 6 and 8 to 21 qualify; **seed 7 is excluded, and seed 21 takes its place** (the next seed in line, chosen before any result). The theory learned on seed 7 has no parent in any family, so there is nothing to hide and it cannot meet the "at least 3 hidden-cause queries" rule; it is not counted as a pass. 20 theories x 10 cases x 5 queries = 1000, all from the 20 kept theories. H9's frozen run must state the same rule, with the seeds the freeze names in place of "from 1", before any H9 data exist.
 

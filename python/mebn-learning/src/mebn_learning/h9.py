@@ -135,7 +135,9 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
         node = min((n for n in pool if n not in tried), key=priority)
         tried.add(node)
         for _ in range(2):  # two draws of the evidence per node if the first does not give a query
-            anc = ve._ancestors(net, [node]) - {node}
+            anc = sorted(
+                ve._ancestors(net, [node]) - {node}
+            )  # sorted: a set of tuples of strings has no fixed order between runs
             ev = {a: state(a) for a in anc if rng.random() < 0.5}
             slots = many_slots(node)
             pars = slots[int(rng.integers(len(slots)))] if slots else net.parents[node]

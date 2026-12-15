@@ -122,7 +122,7 @@ def _ancestors(net: Net, nodes) -> set[Node]:
 def posterior(net: Net, query: Node, evidence: dict[Node, int]) -> np.ndarray:
     keep = _ancestors(net, [query, *evidence])
     factors: list[tuple[list[Node], np.ndarray]] = []
-    for n in keep:
+    for n in sorted(keep):
         vs = [*net.parents[n], n]
         f = net.factors[n]
         if n in net.parents and net.parents[n] == [] and f.ndim == 1:
@@ -132,7 +132,7 @@ def posterior(net: Net, query: Node, evidence: dict[Node, int]) -> np.ndarray:
                 f = np.take(f, evidence[vs[k]], axis=k)
                 vs.pop(k)
         factors.append((vs, f))
-    hidden = {v for vs, _ in factors for v in vs} - {query}
+    hidden = sorted({v for vs, _ in factors for v in vs} - {query})
     while hidden:
         # greedy: the variable whose elimination makes the smallest factor
         def size(v: Node, factors=factors) -> int:
@@ -140,7 +140,7 @@ def posterior(net: Net, query: Node, evidence: dict[Node, int]) -> np.ndarray:
             return int(np.prod([net.states[u[0]] for u in scope], dtype=np.int64))
 
         v = min(hidden, key=size)
-        hidden.discard(v)
+        hidden.remove(v)
         touch = [x for x in factors if v in x[0]]
         factors = [x for x in factors if v not in x[0]]
         scope = list(dict.fromkeys(u for vs, _ in touch for u in vs if u != v))
