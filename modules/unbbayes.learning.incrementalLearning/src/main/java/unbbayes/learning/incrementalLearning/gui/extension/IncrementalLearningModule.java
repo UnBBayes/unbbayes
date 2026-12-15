@@ -36,7 +36,11 @@ import unbbayes.util.extension.UnBBayesModuleBuilder;
 public class IncrementalLearningModule extends UnBBayesModule implements
 		UnBBayesModuleBuilder {
 
+	/** What File &gt; Open sees ({@link #getIO()}): it supports no file (#1943). */
 	private BaseIO io;
+
+	/** The I/O the wizard chooses, reads and writes networks with ({@link #getNetworkIO()}). */
+	private BaseIO networkIO;
 
 	private ILIO incrementalLearningIO;
 
@@ -59,9 +63,15 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 		// the Tools menu shows this name: take it from the resources, in the interface language (#545)
 		this.setName(resource.getString("title"));
 
-		// setting up the i/o classes used by UnBBayesFrame in order to load a
-		// file from the main pane
+		// This module is a wizard started from Tools > Incremental Learning: it asks for the
+		// network, the frontier set and the new data itself (see #triggerFileChooser(File)). It
+		// must not claim any file type, or File > Open asks every user of the plug-in to choose
+		// between it and the network editor for each .net file (issue #1943, as #565 for Virtual
+		// Evidence Learning). So the I/O File > Open sees delegates to nothing, and the wizard
+		// reads and writes networks through its own one.
 		this.io = new OwnerAwareFileExtensionIODelegator(this);
+		((OwnerAwareFileExtensionIODelegator) this.io).getDelegators().clear();
+		this.networkIO = new OwnerAwareFileExtensionIODelegator(this);
 		this.incrementalLearningIO = new ILIO();
 
 		this.setVisible(false); // this module should not be visible
@@ -81,13 +91,13 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 		// initial test
 		if (netFile == null) {
 			/* choose the network file */
-			netFile = this.incrementalLearningIO.chooseFile(this.getIO()
+			netFile = this.incrementalLearningIO.chooseFile(this.getNetworkIO()
 					.getSupportedFileExtensions(true), this.resource
 					.getString("chooseNetworkFile"));
 		}
 
 		/* Obtaining the network from netFile */
-		this.pn = this.incrementalLearningIO.getNet(netFile, this.getIO());
+		this.pn = this.incrementalLearningIO.getNet(netFile, this.getNetworkIO());
 
 		/* Choose another file, containing enough statistic informations */
 		netFile = this.incrementalLearningIO.chooseFile(new String[] { "obj" },
@@ -122,12 +132,12 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 			this.pn = learned.getLearnedNet();
 		}
 
-		netFile = this.incrementalLearningIO.chooseFileToSave(this.getIO()
+		netFile = this.incrementalLearningIO.chooseFileToSave(this.getNetworkIO()
 				.getSupportedFileExtensions(false), this.resource
 				.getString("saveNetworkFile"));
 		if (netFile != null) {
 			try {
-				this.incrementalLearningIO.saveNet(netFile, this.getIO(), this.pn);
+				this.incrementalLearningIO.saveNet(netFile, this.getNetworkIO(), this.pn);
 			} catch (IOException e) {
 				Debug.println(this.getClass(), "Could not save " + netFile, e);
 				JOptionPane.showMessageDialog(this.getUnbbayesFrame(),
@@ -184,13 +194,21 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 		return this;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see unbbayes.gui.IPersistenceAwareWindow#getIO()
+	/**
+	 * @return an I/O that supports no file, so that File &gt; Open never routes a file to this
+	 *         module (issue #1943). The wizard reads and writes networks with
+	 *         {@link #getNetworkIO()} instead.
 	 */
 	public BaseIO getIO() {
 		return this.io;
+	}
+
+	/**
+	 * @return the I/O the wizard chooses, reads and writes networks with: the .net and XMLBIF
+	 *         formats. Not exposed as {@link #getIO()}, which File &gt; Open uses (issue #1943).
+	 */
+	public BaseIO getNetworkIO() {
+		return this.networkIO;
 	}
 
 	/*

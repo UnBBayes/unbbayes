@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.6
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	1943		File > Open of a network file no longer asks whether to use Incremental Learning; it opens in the network editor.
+
+Built for Learning 1.15.0, and the first Incremental Learning version on Maven Central (#1482), as org.unbbayes:unbbayes.learning.incrementalLearning:1.2.6.
+
 UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
