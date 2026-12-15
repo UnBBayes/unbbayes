@@ -1,0 +1,26 @@
+# Temporary probe for UnBBayes#2070: does a hosted macOS image get a runner, and do its steps run?
+# Runs only for a change to this file; removed again before the PR merges.
+name: macOS probe
+on:
+  pull_request:
+    paths: ['.github/workflows/macos-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: sw_vers && uname -m && java -version
