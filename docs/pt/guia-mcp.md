@@ -1,7 +1,7 @@
 # O servidor MCP do UnBBayes: guia do usuário
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
-suas **37 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
+suas **36 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
 influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
@@ -40,7 +40,6 @@ redes; um caminho fora dela é recusado (`path_not_allowed`).
 | `set_states` | define os estados de um nó |
 | `add_edge`, `remove_edge` | põe ou tira uma seta de um pai para um filho |
 | `move_node` | move um nó na tela |
-| `layout_network` | organiza a rede inteira em camadas, causas acima dos efeitos, sem nós sobrepostos; um único passo de desfazer |
 | `set_explanation` | faz de um nó um nó de explicação, com texto e frases |
 | `set_hierarchy` | agrupa nós de chance em pastas |
 | `set_node_color` | colore um nó |

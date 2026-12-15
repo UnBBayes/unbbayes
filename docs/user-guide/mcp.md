@@ -1,7 +1,7 @@
 # The UnBBayes MCP server: user guide
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
-**37 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+**36 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -40,7 +40,6 @@ folder; a path outside it is refused (`path_not_allowed`).
 | `set_states` | sets the states of a node |
 | `add_edge`, `remove_edge` | adds or removes an arrow from a parent to a child |
 | `move_node` | moves a node on the canvas |
-| `layout_network` | arranges the whole network in layers, causes above effects, with no node overlapping another; one undo step |
 | `set_explanation` | makes a node an explanation node, with text and phrases |
 | `set_hierarchy` | groups chance nodes into folders |
 | `set_node_color` | colours a node |
