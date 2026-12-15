@@ -5,11 +5,16 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 FEATURE LIST
 Number	Request ID	Summary
 1	1894		The repository bundles five bnlearn networks for the gallery, in examples/gallery/bnlearn/: Sachs, CHILD, Insurance, Hailfinder and Win95pts, as UnBBayes .net files with per-table provenance and attribution (bnlearn, the HUJI repository, the original paper), redistributed with permission from M. Scutari by email, 14 Dec 2026. Their beliefs match reference marginals computed with pgmpy within 1e-5; bnlearn's Win95pts differs from the HUJI original in 269 of 574 table rows, named in the gallery notes.
+2	552		A plug-in can translate the menu name and tool tip of its extensions: it ships a resource bundle named <plugin id>.PluginResources (with _pt, _en ... variants) with the keys <extension id>.name and <extension id>.description, and the menus and toolbar show the text for the language UnBBayes runs in (class unbbayes.util.extension.PluginTexts). It is a naming convention, not a new plugin.xml parameter, so plug-ins that ship a bundle still load on 4.49.0, which shows the plugin.xml text.
 
 BUG LIST
 Number	Request ID	Summary
 1	1735		log4j 1.2 (end of life since 2015, with open CVEs) is removed. The core logs through SLF4J with Log4j 2 as the backend, the zip's log4j2.xml (next to the launchers) sets the levels, and plug-ins that call org.apache.log4j keep working through log4j-1.2-api. A log4j.properties or log4j.xml file is no longer read; see README.txt.
 
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
 
 UNBBAYES VERSION 4.49.0
 -----------------------------
