@@ -146,6 +146,8 @@ public class OutputSchemaTest {
 		ok("rename_node", "{'name':'Z','new_name':'Zed'}");
 		ok("set_states", "{'name':'Zed','states':['a','b','c']}");
 		ok("move_node", "{'name':'Zed','x':10,'y':20}");
+		// #1729: the whole network is laid out; Zed at (10, 20) is sure to move, so "moved" has entries
+		ok("layout_network", "{}");
 		ok("set_explanation", "{'name':'Zed','description':'hi','explanation':true}");
 		ok("set_node_color", "{'name':'Zed','color':'#ff0000'}");
 		ok("set_hierarchy", "{'hierarchy':['X',{'folder':'F','items':['S']}]}");
