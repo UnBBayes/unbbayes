@@ -65,6 +65,27 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertGreater(steps.index(decide[0]), steps.index(guard))
         self.assertLess(steps.index(decide[0]), [i for i, s in enumerate(steps) if "upload-pages-artifact" in s.get("uses", "")][0])
 
+    def test_a_tag_push_run_cannot_cancel_the_release_run(self):
+        """#1929: publishing a release pushes its tag too. The push run and the release run share the ref, so the event
+        must be part of the concurrency group, or the push run (cancel-in-progress) cancels the deploying release run."""
+        group = self.wf["concurrency"]["group"]
+        self.assertIn("github.event_name", group)
+        self.assertIn("github.ref", group)
+        cancel = self.wf["concurrency"]["cancel-in-progress"]
+        self.assertIn("github.event_name != 'release'", cancel)
+
+    def test_a_manual_deploy_must_run_on_the_tag_ref(self):
+        """#1929: the github-pages environment refuses a run started on a release/* branch, so a manual deploy checks
+        its ref first and names the command to use."""
+        steps = self.jobs["build"]["steps"]
+        guard = [s for s in steps if s.get("name") == "A manual deploy runs on the tag ref"]
+        self.assertEqual(len(guard), 1)
+        self.assertEqual(guard[0]["if"], "env.DEPLOY_TAG != '' && github.event_name == 'workflow_dispatch'")
+        self.assertIn('"refs/tags/$DEPLOY_TAG"', guard[0]["run"])
+        self.assertIn("gh workflow run docs.yml --ref $DEPLOY_TAG -f tag=$DEPLOY_TAG", guard[0]["run"])
+        names = [s.get("name") for s in steps]
+        self.assertLess(names.index("A manual deploy runs on the tag ref"), names.index("Decide whether this run deploys"))
+
     def test_which_releases_deploy(self):
         """#1859: mcp-v*, web-v* and the bundled modules never deploy from a release; docs-v* does; v* only with no docs release."""
         def deploys(tag, docs=()):

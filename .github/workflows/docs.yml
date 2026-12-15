@@ -11,7 +11,9 @@
 #   (2026-12-14: mcp-v1.1.0 deployed a tree without the 4.49.0 pages). tools/mkdocs/docs_deploy.py decides.
 # - A manual run with a `tag` input redeploys from an existing, published
 #   release tag (for example to roll back, or to republish after a failed
-#   deploy). A manual run without `tag` only builds and checks links.
+#   deploy). Start it on the tag itself (`gh workflow run docs.yml --ref <tag>
+#   -f tag=<tag>`): the github-pages environment refuses a run on a release/*
+#   branch (#1929). A manual run without `tag` only builds and checks links.
 # - A push to main, a pull request or the weekly run never deploys.
 # - The modules that a Core release carries (learning-v*, plugins-v*, assistant-v*; #1506, versioning decision 8)
 #   are among those that only build and check: their tags already contain the next Core's docs, which go live
@@ -96,7 +98,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # The event is part of the group (#1929). Publishing a release also pushes its tag, which starts a push run on the
+  # same ref; with one group per ref, that push run (which never deploys) cancelled the release run, so
+  # docs-v4.49.0 and the first try of docs-v4.49.0.1 never deployed, and nothing said so.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   # A release run is never cancelled: each one is a deploy someone asked for.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
 
@@ -154,6 +159,17 @@ jobs:
             exit 1
           fi
           echo "Deploying the docs from release tag $DEPLOY_TAG"
+
+      # The github-pages environment accepts deploys from main and from release tags only, not from release/*
+      # branches, and it judges the ref the run was started on, not the `tag` input (#1929). A manual deploy must
+      # therefore run on the tag itself; fail here, with the command to use, instead of at the deploy job.
+      - name: A manual deploy runs on the tag ref
+        if: env.DEPLOY_TAG != '' && github.event_name == 'workflow_dispatch'
+        run: |
+          if [ "$GITHUB_REF" != "refs/tags/$DEPLOY_TAG" ]; then
+            echo "::error::Run the manual deploy on the tag: gh workflow run docs.yml --ref $DEPLOY_TAG -f tag=$DEPLOY_TAG (this run is on $GITHUB_REF, which the github-pages environment refuses)."
+            exit 1
+          fi
 
       # Which published releases deploy (#1859): a docs-v* release, a core v* release with no docs-v* tag of its
       # version or newer, or a manual run with a tag. Every other release builds and checks only.
