@@ -16,7 +16,7 @@ BUG LIST
 Number	Request ID	Summary
 1	1539		The data reader split state values that start with a plus sign (such as +1): +1 became a state named 0.0 and the rest of the row shifted.
 2	391		CBL-B without a variable order could learn a cyclic structure; it now orients edges so that no directed cycle appears. Where the old output had a cycle, the learned structure can differ by one edge.
-3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure.
+3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); in the Java API (TextModeLearningToolkit) they are now oriented as a DAG of the equivalence class, with no new v-structure. In the Learning window they stay undirected, and the structure step asks the user to give each one a direction.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
