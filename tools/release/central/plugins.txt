@@ -10,3 +10,4 @@
 # maven-central-plugins.yml publishes them, in this order, on a team tag plugins-v<core>-p<n>.
 # Add a plug-in here in the PR that gives it its release profile (one issue per plug-in, split from #1481).
 modules/unbbayes.metaphor
+modules/unbbayes.prs.bn.inference.extension.NoisyMax
