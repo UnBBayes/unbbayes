@@ -187,9 +187,31 @@ class CatalogueChecks(unittest.TestCase):
         self.assertIn(catalogue.url("asia"), catalogue.reference("asia"))
         self.assertTrue(catalogue.reference("child").startswith("D. J. Spiegelhalter"))
 
-    def test_nothing_from_bnlearn_is_shipped_yet(self):
-        # Rommel, 2026-12-13: ship only what a licence clearly allows; bnlearn's files state none.
+    def test_only_the_permitted_networks_are_shipped(self):
+        """#1894: bnlearn's author permitted redistribution; five networks are bundled, the rest stay linked."""
         self.assertFalse(catalogue.BNLEARN_SHIP)
+        self.assertEqual(set(catalogue.SHIPPED), {"sachs", "child", "insurance", "hailfinder", "win95pts"})
+        for model_id in catalogue.MODELS:
+            with self.subTest(model=model_id):
+                lic = catalogue.licence(model_id)
+                if catalogue.ship(model_id):
+                    self.assertEqual(lic["evidence"], "permission from M. Scutari by email, 14 Dec 2026")
+                    self.assertEqual(lic["files"], "redistribution permitted")
+                else:
+                    self.assertEqual(lic["files"], "not stated")
+
+    def test_attribution_names_bnlearn_huji_and_the_paper(self):
+        for model_id in ("insurance", "hailfinder", "win95pts"):
+            with self.subTest(model=model_id):
+                a = catalogue.attribution(model_id)
+                self.assertEqual(a["repository"], catalogue.BNLEARN_BASE)
+                self.assertTrue(a["parameters"].startswith(catalogue.HUJI_BASE))
+                self.assertIn("huji_check", a)
+                self.assertEqual(a["paper"], catalogue.MODELS[model_id]["citation"])
+        # Child isn't in HUJI; Sachs was re-learned from its paper's data.
+        self.assertNotIn("parameters", catalogue.attribution("child"))
+        self.assertNotIn("parameters", catalogue.attribution("sachs"))
+        self.assertIn("Sachs et al. (2005)", catalogue.attribution("sachs")["parameters_from"])
 
 
 class ManifestChecks(unittest.TestCase):
@@ -224,6 +246,46 @@ class ManifestChecks(unittest.TestCase):
             with open(path) as f:
                 self.assertEqual(f.read(), first)
             self.assertLess(first.index('id: "a"'), first.index('id: "b"'))
+
+
+BUNDLED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "examples", "gallery", "bnlearn")
+
+
+class BundledFiles(unittest.TestCase):
+    """The committed copies in examples/gallery/bnlearn/ (#1894): no Java, no network."""
+
+    def test_every_shipped_network_is_bundled_with_its_provenance(self):
+        for model_id in catalogue.SHIPPED:
+            with self.subTest(model=model_id):
+                self.assertTrue(os.path.isfile(os.path.join(BUNDLED, model_id + ".net")))
+                self.assertTrue(os.path.isfile(os.path.join(BUNDLED, model_id + ".net.provenance.json")))
+        self.assertEqual(
+            sorted(f[:-4] for f in os.listdir(BUNDLED) if f.endswith(".net")), sorted(catalogue.SHIPPED)
+        )
+
+    def test_manifest_matches_the_catalogue_and_the_files(self):
+        """Regenerating gallery.yaml from the catalogue and the bundled files gives the committed file."""
+        path = os.path.join(BUNDLED, "gallery.yaml")
+        with open(path, encoding="utf-8") as f:
+            committed = f.read()
+        retrieved = json.loads(committed.split("retrieved: ", 1)[1].split("\n", 1)[0])
+        entries = [
+            tool.manifest_entry(m, catalogue.MODELS[m]["sha256"], os.path.join(BUNDLED, m + ".net"), retrieved)
+            for m in catalogue.SHIPPED
+        ]
+        with tempfile.TemporaryDirectory() as out:
+            with open(tool.write_manifest(out, entries), encoding="utf-8") as f:
+                self.assertEqual(f.read(), committed)
+        self.assertEqual(committed.count("ship: true"), len(catalogue.SHIPPED))
+        self.assertEqual(committed.count("permission from M. Scutari by email, 14 Dec 2026"), len(catalogue.SHIPPED))
+
+    def test_every_table_names_its_literature_source(self):
+        for model_id in catalogue.SHIPPED:
+            with open(os.path.join(BUNDLED, model_id + ".net.provenance.json"), encoding="utf-8") as f:
+                text = f.read()
+            with self.subTest(model=model_id):
+                self.assertIn('"literature"', text)
+                self.assertIn(json.dumps(catalogue.reference(model_id))[1:-1], text)
 
 
 def find_jar():
@@ -334,6 +396,33 @@ class ImportEndToEnd(unittest.TestCase):
             self.assertEqual(entry["sha256"], hashlib.sha256(f.read()).hexdigest())
         self.assertTrue(os.path.isfile(os.path.join(self.out, "asia.net.provenance.json")))
         self.assertFalse(os.path.exists(os.path.join(self.out, "asia.source.net")))
+
+
+@unittest.skipUnless(
+    os.environ.get("UNBBAYES_GALLERY_E2E") == "1" and find_jar(),
+    "set UNBBAYES_GALLERY_E2E=1 and build the MCP server jar (or set UNBBAYES_MCP_JAR)",
+)
+class BundledEndToEnd(ImportEndToEnd):
+    """#1894: the bundled copies, opened as committed, give the pgmpy reference beliefs and keep bnlearn's numbers."""
+
+    MODELS = catalogue.SHIPPED
+
+    @classmethod
+    def setUpClass(cls):
+        # A scratch root with copies of the bundled files, so nothing is written into examples/.
+        cls.tmp = tempfile.TemporaryDirectory(prefix="gallery-bundled-")
+        cls.out = cls.tmp.name
+        for name in os.listdir(BUNDLED):
+            with open(os.path.join(BUNDLED, name), "rb") as src, open(os.path.join(cls.out, name), "wb") as dst:
+                dst.write(src.read())
+        cls.mcp = tool.Mcp(find_jar(), cls.out)
+        cls.entries = {}
+
+    def test_cancer_beliefs_match_the_hand_checked_reference(self):
+        self.skipTest("covered by ImportEndToEnd")
+
+    def test_manifest_entry_records_source_hash_and_licence(self):
+        self.skipTest("covered by BundledFiles.test_manifest_matches_the_catalogue_and_the_files")
 
 
 if __name__ == "__main__":

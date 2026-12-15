@@ -9,8 +9,9 @@ the licence, then update the hash here in a reviewed change.
 ``reference`` is what goes into each table's provenance (``source: literature``). It is the
 DOI where one exists (``doi:...``), otherwise the citation. ``licence`` records what the
 source says and where; ``ship`` says whether the gallery may redistribute the converted file.
-``ship`` is False for every bnlearn network until the open question in docs/gallery/list.md is
-settled.
+Since #1894 five networks are bundled (``SHIPPED``): Prof. Marco Scutari, bnlearn's author, gave
+permission to redistribute the network files (permission from M. Scutari by email, 14 Dec 2026).
+The others stay linked and imported only locally, until they are listed for the gallery too.
 
 Only networks that UnBBayes can open and query today are listed, so the importer never writes
 a file the gallery cannot run. Pathfinder (the core's NET reader rejects ``0.000e+00``) and
@@ -36,6 +37,22 @@ BNLEARN_LICENCE = {
 #: stay under CC BY-SA 3.0).
 BNLEARN_SHIP = False
 
+#: The permission that lets the gallery redistribute bnlearn's network files (#1894). The email
+#: itself stays private; it is cited only like this.
+BNLEARN_PERMISSION = {
+    "files": "redistribution permitted",
+    "evidence": "permission from M. Scutari by email, 14 Dec 2026",
+    "pages": BNLEARN_LICENCE["pages"],
+    "checked": "2026-12-15",
+}
+
+#: The networks the gallery bundles, in examples/gallery/bnlearn/ (#1894). The Learning benchmark
+#: (#1895) loads the same copies.
+SHIPPED = ("sachs", "child", "insurance", "hailfinder", "win95pts")
+
+#: The HUJI Bayesian network repository (Gal Elidan), where most of bnlearn's parameters come from.
+HUJI_BASE = "https://www.cs.huji.ac.il/w~galel/Repository/"
+
 MODELS = {
     "asia": {
         "title": "Asia (chest clinic)",
@@ -54,6 +71,8 @@ MODELS = {
         "doi": "10.1126/science.1105809",
         "nodes": 11,
         "arcs": 17,
+        # Not in HUJI: bnlearn re-learned its parameters from the paper's data.
+        "parameters_from": "re-learned by bnlearn from the data of Sachs et al. (2005), Science 308:523-529",
     },
     "child": {
         "title": "CHILD",
@@ -63,6 +82,7 @@ MODELS = {
         "doi": None,
         "nodes": 20,
         "arcs": 25,
+        "parameters_from": "Spiegelhalter and Cowell (1992), via bnlearn; CHILD is not in the HUJI repository",
     },
     "alarm": {
         "title": "ALARM",
@@ -82,6 +102,11 @@ MODELS = {
         "doi": "10.1023/A:1007421730016",
         "nodes": 27,
         "arcs": 52,
+        "huji": HUJI_BASE + "Datasets/insurance/insurance.htm",
+        "parameters_from": "the HUJI repository (developed by Doug Edwards; contributed by John Binder)",
+        # tools/gallery/crosscheck_huji.py against HUJI's insurance.net, 2026-12-15.
+        "huji_check": "same structure and tables, except one row of OtherCarCost (largest difference "
+        "3.4e-5): HUJI's row sums to 1.000035, and bnlearn's copy is renormalised to 1",
     },
     "water": {
         "title": "Water (wastewater treatment)",
@@ -110,6 +135,24 @@ MODELS = {
         "doi": "10.1016/0169-2070(95)00664-8",
         "nodes": 56,
         "arcs": 66,
+        "huji": HUJI_BASE + "Datasets/hailfinder/hailfinder.htm",
+        "parameters_from": "the HUJI repository (reference: the Hailfinder project, University of Pittsburgh)",
+        "huji_check": "same structure and tables (largest difference 0)",
+    },
+    "win95pts": {
+        "title": "Win95pts (printer troubleshooting)",
+        "sha256": "c28f838774615a28a8f814343d6559aa4546b6d3e4797abe08fd077317841604",
+        "citation": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), "
+        "contributed by J. Breese to the HUJI Bayesian network repository.",
+        "doi": None,
+        "nodes": 76,
+        "arcs": 112,
+        "huji": HUJI_BASE + "Datasets/win95pts/win95pts.htm",
+        "parameters_from": "the HUJI repository (contributed by Jack Breese)",
+        "huji_check": "same structure, but 269 of 574 table rows differ in 22 variables: 238 rows are "
+        "uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack "
+        "the original's leak factor (for example 0.1 for 0.099). The gallery bundles bnlearn's "
+        "copy, the one learning benchmarks use",
     },
     "andes": {
         "title": "ANDES (physics tutoring student model)",
@@ -130,6 +173,30 @@ MODELS = {
         "arcs": 123,
     },
 }
+
+
+def ship(model_id):
+    """True when the gallery bundles the model (#1894)."""
+    return model_id in SHIPPED
+
+
+def licence(model_id):
+    """The licence record for a model: the permission for a bundled one, else the footer reading."""
+    return dict(BNLEARN_PERMISSION if ship(model_id) else BNLEARN_LICENCE)
+
+
+def attribution(model_id):
+    """Where a model comes from, for its gallery entry: bnlearn, HUJI where it applies, the paper."""
+    m = MODELS[model_id]
+    out = {"file": url(model_id), "repository": BNLEARN_BASE}
+    if m.get("huji"):
+        out["parameters"] = m["huji"]
+    if m.get("parameters_from"):
+        out["parameters_from"] = m["parameters_from"]
+    out["paper"] = m["citation"]
+    if m.get("huji_check"):
+        out["huji_check"] = m["huji_check"]
+    return out
 
 
 def url(model_id):

@@ -6,6 +6,7 @@ This tool converts bnlearn networks into gallery files with provenance. The mode
 |---|---|
 | `catalogue.py` | the importable bnlearn models: download URL, pinned SHA-256, citation, DOI, size, licence evidence |
 | `import_bnlearn.py` | the importer: download, check, convert through the UnBBayes MCP server, write `gallery.yaml` |
+| `crosscheck_huji.py` | compares a bnlearn copy with the HUJI repository's original file, table row by table row (#1894); results in docs/gallery/list.md |
 | `make_reference_marginals.py` | writes the reference marginals computed with pgmpy (on bnlearn's BIF copies; each fixture records the pgmpy version and the BIF file's SHA-256), which the tests check against; run it with `uv run` |
 | `tests/` | unit tests and hand calculations (no network, no Java), and end-to-end tests (opt-in) |
 
@@ -29,7 +30,13 @@ For each model it writes into `tools/gallery/out/` (not committed):
   - the licence evidence;
   - `ship: false`.
 
-Nothing from bnlearn is shipped: Rommel's rule (2026-12-13) is to ship only what a licence clearly allows, and the licence of bnlearn's files is not stated.
+Five networks are shipped (`catalogue.SHIPPED`, #1894): Sachs, CHILD, Insurance, Hailfinder and Win95pts. bnlearn's author permitted redistribution of the network files (permission from M. Scutari by email, 14 Dec 2026). They are imported into `examples/gallery/bnlearn/` and committed:
+
+```bash
+python3 -I tools/gallery/import_bnlearn.py --shipped --out examples/gallery/bnlearn
+```
+
+Each entry of that folder's `gallery.yaml` carries `ship: true`, the permission, and an `attribution` block: the bnlearn file, the HUJI page its parameters come from (none for CHILD, which isn't in HUJI, or Sachs, re-learned from its paper's data), the paper, and the HUJI cross-check result. The other models stay linked and are imported into a local folder only.
 
 The importer refuses:
 
