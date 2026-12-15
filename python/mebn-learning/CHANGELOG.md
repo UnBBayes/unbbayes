@@ -12,6 +12,8 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 - **`mebn-learning export` and `query`** (#1756): a learned theory runs in UnBBayes. `export` writes the MTheory as a UBF file and an export report (fidelity class per family, gate route, table size); `query` runs SSBN queries on it through `java -cp` (class `unbbayes.learning.mebn.Main`, no window) and writes the posteriors as JSON. **Limits, first line: `MODE` has no exact form in the stock editor, and the exporter does not write noisy-or yet, so theories with such families are exported with `approximated: true` and do not count; learn with `--aggregators VALUE,ANY`. UnBBayes builds a query's network only while each node's table (states x r^c cells for c related instances of an r-state parent) fits, about 2^20 cells: in the round trip every query up to that size matched the learner (largest difference 8.6e-08) and 3 of 252 were larger and were not built.** See [docs/export-mtheory.md](docs/export-mtheory.md).
 - **Fix: an empty `ANY` slot no longer gives a wrong answer** (#1756): an `ANY` over a to-many slot is exported as a deterministic helper node; before, an entity with no related instance next to another parent (gate, second feature) got the family's last row. `query` output has `context_failures`. See [docs/export-mtheory.md](docs/export-mtheory.md) (limits).
 
+- **`export --any-as chain`** (#1759): an `ANY` over a to-many slot as a Boolean helper that reads a Boolean indicator of each instance and has the engine's chain option, for any number of related instances (500 in 2.4 s); the MEBN module's compiler is fixed for it (RELEASE.txt, changes.xml of MEBN 1.21.0). Off by default: UnBBayes' pruning of the SSBN does not finish on a model with chains, so a query on it runs with pruning off. Measurements for `VALUE`, `ANY` and `MODE` and the decision record on `MODE` (not exported) are in [docs/scaling-related-instances.md](docs/scaling-related-instances.md).
+
 ### Where each 0.2.0 change is documented
 
 | Change | Page |
@@ -19,6 +21,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 | `mebn-learning export` and `query`, their limits | [docs/export-mtheory.md](docs/export-mtheory.md) |
 | `learn --aggregators VALUE,ANY` (#1997) | [docs/aggregators.md](docs/aggregators.md) |
 | `theory.json` `subclass_shares` (#1756) | [docs/export-mtheory.md](docs/export-mtheory.md) (limits) and the export module's README (`modules/unbbayes.learning.mebn/README.md`) |
+| Related instances that compile, `ANY` as a chain, decision on `MODE` (#1759) | [docs/scaling-related-instances.md](docs/scaling-related-instances.md) |
 | `python -m mebn_learning.coverage` (#1910) | [docs/coverage.md](docs/coverage.md) |
 | Scope of a 0.1.0 verdict (#1980) | [docs/release-0.1.0.md](docs/release-0.1.0.md) |
 

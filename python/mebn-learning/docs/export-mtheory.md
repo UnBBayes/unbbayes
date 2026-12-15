@@ -62,12 +62,13 @@ theory infers.
 * **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
   table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
   is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
-* **UnBBayes builds a query's network only while each node's table fits.** A node with c related instances of an r-state parent needs
-  states x r^c cells, in an array of floats; above about 2^20 cells (a million) the network cannot be built, however exact the script is.
-  In the round trip every query up to that size matched the learner's own answer (largest difference 8.6e-08, tolerance 1e-4), and 3 of
-  252 queries were larger and were not built. **Real data often have entities with dozens of related instances, so you will hit this**:
-  the query then comes back `built: false` with its size. The export report states per family the largest number of related
-  instances on the training data and whether its table can be built there (`buildable_on_training_data`).
+* **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
+  columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).
+  The export report states per family the largest number of related instances on the training data and the size of its table
+  (`table_cells_log2`, `buildable_on_training_data`); a query whose table is above the exporter's guard of about 2^20 cells (a policy: the
+  engine builds bigger ones, slowly) comes back `built: false` with its size, never a match. `export --any-as chain` writes an `ANY` over
+  such a slot as a chain of two-parent nodes (500 instances in 2.4 s), but UnBBayes' pruning then does not finish, so a query on it must
+  run with pruning off (`query` does so by itself): see the same page.
 * **A gate written as a context node** (`gate_as: context_node`, the default) needs the subclass observed for every queried entity;
   if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
   `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family

@@ -45,6 +45,13 @@ public class TheoryExporter {
 	private boolean nativeGates = true;
 	/** Package-visible for the test of the noisy-or script, which needs the direct path context; always true in use. */
 	boolean anyHelpers = true;
+	/**
+	 * An ANY helper reads a Boolean indicator of each related instance and has the chain option (#1759): c related instances cost c
+	 * two-parent nodes, not r^c cells. Off by default: with it, UnBBayes' pruning of the SSBN (an enumeration of the routes of the network)
+	 * can take for ever, so a query has to run with pruning off (RoundTrip does so by itself); the helper then is written over the
+	 * instances themselves, tabulated over r^c cells.
+	 */
+	private boolean anyChain = false;
 	private final Map<String, String> gateAs = new java.util.LinkedHashMap<String, String>();
 	private final List<String> addedByExporter = new ArrayList<String>();
 
@@ -58,6 +65,10 @@ public class TheoryExporter {
 	 * native route cannot write (an ANY first feature), the gate is an input node and an if-branch ("gate_as:
 	 * input_node").
 	 */
+	public void setAnyChain(boolean anyChain) {
+		this.anyChain = anyChain;
+	}
+
 	public void setNativeGates(boolean nativeGates) {
 		this.nativeGates = nativeGates;
 	}
@@ -322,7 +333,9 @@ public class TheoryExporter {
 						c = Math.max(1, related.getJSONObject(j).getInt("max"));
 					}
 					most = Math.max(most, c);
-					bits += c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
+					boolean chained = anyChain && anyHelpers && "ANY".equals(f.getJSONArray("agg").getString(0)) && toMany(f.getJSONArray("path"));
+					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
+					bits += chained ? Math.log(3) / Math.log(2) : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
 				boolean buildable = bits <= CELL_LIMIT_BITS;
 				entry.put("fidelity", "exact").put("max_related_instances", most).put("table_cells_log2", bits)
@@ -555,9 +568,24 @@ public class TheoryExporter {
 		if (parent == null) {
 			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
 		}
-		addInput(mebn, mfrag, helper, parent, end, name + "_in");
 		String state = parent.getPossibleValueList().get(feature.getJSONArray("agg").getInt(1)).getName();
 		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
+		if (anyChain) {
+			// the parent of the helper is a Boolean indicator of each related instance ("the parent is in the state"), so that the helper is
+			// a Boolean OR of Boolean parents, which UnBBayes can build as a chain of two-parent nodes (cost linear in c, not r^c)
+			ResidentNode indicator = addIndicator(mebn, name + "_ind", parent, state, ownerType(feature, schema, ownType));
+			addInput(mebn, mfrag, helper, indicator, end, name + "_in");
+			helper.setToLimitQuantityOfParentsInstances(true);
+			helper.setTableFunction("if any " + end.getName() + " have ( " + indicator.getName() + " = true ) "
+					+ LpdScript.table(boolStates, new double[] { 1, 0, 0 }) + "\nelse "
+					+ LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+			String note = name + ": added by the exporter, deterministic, not learned: true when any related " + parent.getName() + " is " + state
+					+ ", false otherwise; a chain of two-parent nodes, so c related instances cost c nodes, not " + parent.getPossibleValueList().size() + "^c cells (#1759)";
+			addedByExporter.add(note);
+			helper.setDescription(note);
+			return helper;
+		}
+		addInput(mebn, mfrag, helper, parent, end, name + "_in");
 		helper.setTableFunction("if any " + end.getName() + " have ( " + parent.getName() + " = " + state + " ) "
 				+ LpdScript.table(boolStates, new double[] { 1, 0, 0 }) + "\nelse "
 				+ LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
@@ -567,6 +595,32 @@ public class TheoryExporter {
 		addedByExporter.add(note);
 		helper.setDescription(note);
 		return helper;
+	}
+
+	private static String ownerType(JSONObject feature, JSONObject schema, String ownType) throws JSONException {
+		String type = ownType;
+		JSONArray path = feature.getJSONArray("path");
+		for (int k = 0; k < path.length(); k++) {
+			type = stepEnd(schema, path.getJSONObject(k).getString("fk"), path.getJSONObject(k).getBoolean("fwd"), type);
+		}
+		return type;
+	}
+
+	/** A Boolean resident node on the type of the parent: true when the parent is in the state, false otherwise. Deterministic. */
+	private ResidentNode addIndicator(MultiEntityBayesianNetwork mebn, String name, ResidentNode parent, String state, String type) {
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode ind = addResident(mebn, mfrag, name, entity(mebn, type));
+		ind.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		OrdinaryVariable ov = ind.getOrdinaryVariableList().get(0);
+		addInput(mebn, mfrag, ind, parent, ov, name + "_in");
+		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
+		ind.setTableFunction("if any " + ov.getName() + " have ( " + parent.getName() + " = " + state + " ) " + LpdScript.table(boolStates, new double[] { 1, 0, 0 })
+				+ "\nelse " + LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+		ind.setDescription(name + ": added by the exporter, deterministic, not learned: true when " + parent.getName() + " is " + state);
+		return ind;
 	}
 
 	/**

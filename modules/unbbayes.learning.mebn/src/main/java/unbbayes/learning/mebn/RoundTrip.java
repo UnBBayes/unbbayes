@@ -67,7 +67,7 @@ public final class RoundTrip {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
@@ -108,6 +108,22 @@ public final class RoundTrip {
 			}
 		}
 		return new Result(marginals, warnings, failures);
+	}
+
+	/**
+	 * Whether a resident node of the MTheory has the chain option (an ANY helper exported with {@code --any-as chain}). UnBBayes' pruning
+	 * of the SSBN enumerates the routes between nodes and takes for ever on the chains of such a model (measured: more than 20 minutes on
+	 * a case that takes 0.1 s without chains), so a query on it runs with pruning off, which gives the same posteriors.
+	 */
+	static boolean usesChain(MultiEntityBayesianNetwork mebn) {
+		for (unbbayes.prs.mebn.MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				if (node.isToLimitQuantityOfParentsInstances()) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** The families whose gate the exporter wrote as a context node, with the subclass of each. */

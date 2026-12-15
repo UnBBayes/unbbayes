@@ -48,7 +48,7 @@ public class RoundTripTest {
 		return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
 	}
 
-	/** The cells of the table of a query: states * the product over the related slots of states^count. */
+	/** The cells of the table of a query with its ANY slots over the instances: states * the product over the related slots of states^count. */
 	static java.math.BigInteger cells(JSONObject query) throws Exception {
 		java.math.BigInteger c = java.math.BigInteger.valueOf(query.getInt("states"));
 		JSONArray related = query.getJSONArray("related");
@@ -161,6 +161,42 @@ public class RoundTripTest {
 		// not a vacuous comparison: the learner's answers differ a lot from one query to another
 		assertTrue("spread " + lowest + ".." + highest, highest - lowest > 0.3);
 		assertTrue("world-big must exercise the skip path", skippedTotal > 0);
+	}
+
+	/**
+	 * #1759: with {@code setAnyChain(true)} the queries of world-big that the tables over the instances cannot be built (the skipped ones) are
+	 * built, as chains of two-parent nodes, and agree with the learner (pruning is off for such a model, see {@link RoundTrip#usesChain}).
+	 */
+	@Test
+	public void theChainBuildsTheQueriesTheTablesCannot() throws Exception {
+		JSONObject theory = read("world-big", "theory.json");
+		JSONObject fx = read("world-big", "roundtrip.json");
+		JSONArray order = fx.getJSONObject("states").getJSONArray("order");
+		JSONArray queries = fx.getJSONArray("queries");
+		int built = 0;
+		for (int q = 0; q < queries.length(); q++) {
+			JSONObject query = queries.getJSONObject(q);
+			String attr = query.getString("attr");
+			if (cells(query).compareTo(java.math.BigInteger.valueOf(MAX_CELLS)) <= 0) {
+				continue;
+			}
+			List<String> before = new ArrayList<String>();
+			for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
+				before.add(order.getString(k));
+			}
+			TheoryExporter exporter = new TheoryExporter();
+			exporter.setAnyChain(true);
+			MultiEntityBayesianNetwork mebn = exporter.export(theory, "big");
+			Findings.load(mebn, fx, before);
+			assertTrue(RoundTrip.usesChain(mebn));
+			double[] got = RoundTrip.query(mebn, exporter, attr, query.getString("entity")).marginals;
+			for (int i = 0; i < got.length; i++) {
+				assertEquals(attr + "(" + query.getString("entity") + ") state " + i, query.getJSONArray("expected").getDouble(i), got[i],
+						TOLERANCE);
+			}
+			built++;
+		}
+		assertTrue("the queries the tables cannot build: " + built, built >= 3);
 	}
 
 	/**

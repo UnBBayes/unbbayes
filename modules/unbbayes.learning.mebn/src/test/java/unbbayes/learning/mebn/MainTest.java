@@ -120,6 +120,17 @@ public class MainTest {
 		assertTrue(got.getString("error"), got.getString("error").contains("2^20"));
 	}
 
+	@Test
+	public void theSameQueryBuildsWithTheChain() throws Exception {
+		File posteriors = new File(tmp.getRoot(), "chain.json");
+		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+				"--observe", "A0,A1", "--any-as", "chain", "--out", posteriors.getPath());
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertTrue(got.toString(), got.getBoolean("built"));
+	}
+
 	private File write(String name, String text) throws Exception {
 		File f = new File(tmp.getRoot(), name);
 		Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
