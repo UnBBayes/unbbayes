@@ -182,12 +182,18 @@ def candidate_slots(schema: Schema, child: str, max_len: int, allowed: set[str] 
     return slots
 
 
-def variants(schema: Schema, slot: Slot) -> list[Feature]:
-    """The aggregators that apply to a slot."""
+def variants(schema: Schema, slot: Slot, aggregators: frozenset[str] | None = None) -> list[Feature]:
+    """The aggregators that apply to a slot, limited to ``aggregators`` (a subset of VALUE, ANY, MODE) when given.
+
+    ``None`` is the learner as registered: every aggregator that applies. A slot can be left with none (a many-valued
+    slot when only VALUE is allowed); callers drop such slots.
+    """
     if is_single_valued(slot.path):
-        return [Feature(slot, ("VALUE",))]
-    r = schema.attr(slot.attr).r
-    return [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+        out = [Feature(slot, ("VALUE",))]
+    else:
+        r = schema.attr(slot.attr).r
+        out = [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+    return out if aggregators is None else [f for f in out if f.agg[0] in aggregators]
 
 
 def _without_diagonal(m: sparse.csr_matrix) -> sparse.csr_matrix:
@@ -467,11 +473,12 @@ def score_family(
     max_parents: int = 2,
     alpha: float = 1.0,
     gates: list[Gate | None] | None = None,
+    aggregators: frozenset[str] | None = None,
 ) -> FamilyScores:
     a = schema.attr(child)
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
-    feats = [variants(schema, s) for s in slots]
+    feats = [variants(schema, s, aggregators) for s in slots]
     cache = {}
 
     def col(f: Feature):
