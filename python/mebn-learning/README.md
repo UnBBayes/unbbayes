@@ -31,6 +31,8 @@ uv run mebn-learning report examples/example/learned/theory.json
 
 The measures of the evaluation plan (H1, H2, H6 A and B; seeds from the checked-out commit, clean tree required) are
 described in [docs/measures.md](docs/measures.md).
+What part of a hand-built MTheory the learner's language can state is counted by `python -m mebn_learning.coverage`, described in
+[docs/coverage.md](docs/coverage.md).
 
 Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
 preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
