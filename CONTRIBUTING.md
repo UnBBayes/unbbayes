@@ -14,6 +14,9 @@ start, so that two people don't do the same work.
 there helps the next person too. Ideas that aren't ready to be an issue go in its Ideas category.
 The SourceForge mailing lists and forums are retired (#1954).
 
+**Security problems.** Don't post them in public: report them privately, as
+[SECURITY.md](SECURITY.md) explains (Security tab → Report a vulnerability).
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers
