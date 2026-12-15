@@ -8,7 +8,7 @@ Number	Request ID	Summary
 2	1308		Declared missing-value markers (such as -99 or NA) in CSV files: each marker is read as a missing value, and the reader reports how many each column has.
 3	1083		The learning dialog's default learner is GES with BIC, the best single learner on the benchmark; running K2 without a chosen variable order shows a warning that offers the recommended learner.
 4	492		The learning windows are in English and Portuguese, owned by the UnBBayes window and centred on it.
-5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and is removed in 2.0.0.
+5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and will be removed in 2.0.0.
 6	1687		HillClimbing and K2 can be cancelled with a CancelFlag or by interrupting their thread: a cancelled run throws LearningCancelledException and leaves every parent list as it was. The shared scoring step also makes the B algorithm throw LearningCancelledException when its thread is interrupted.
 7	1863		The learning dialog can average Tabu and HillClimbing over bootstrap resamples (50 by default, arc-strength threshold 0.5, seed 1), with a progress bar and a Cancel; it learns the network AveragedNetworkLearner learns, and counts compacted rows by their counts.
 

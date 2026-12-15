@@ -276,7 +276,7 @@ On the learning benchmark of 12 December 2026
 tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
 network closest to the true one on Insurance, a 27-variable network, among the learners not given the true
 variable order: 22.7 arc changes away on 10,000 cases,
-against 28.7 for tabu search run once and 27.3 for GES with BIC. It took 23 seconds instead of half a second.
+against 28.7 for tabu search run once and 27.3 for GES with BIC (each a mean over 3 seeds). It took 23 seconds instead of half a second.
 
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
