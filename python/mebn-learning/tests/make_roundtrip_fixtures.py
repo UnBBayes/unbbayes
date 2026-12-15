@@ -1,6 +1,6 @@
 """Write the round-trip fixtures of the Java module (#1756): ``uv run python tests/make_roundtrip_fixtures.py OUTDIR``.
 
-Five small worlds of G-main (seeds below), each learned with ``aggregators=("VALUE", "ANY")`` (so that every family can be exported as
+Five small worlds of G-main (seeds below) and one bigger one, each learned with ``aggregators=("VALUE", "ANY")`` (so that every family can be exported as
 an exact table), written as ``OUTDIR/<name>/theory.json`` and ``roundtrip.json`` (see ``mebn_learning.roundtrip``). Needs the
 learner of #1997 (``learn --aggregators``).
 """
@@ -19,11 +19,15 @@ from mebn_learning.roundtrip import roundtrip_fixture
 SEEDS = {"world-a": 2, "world-b": 4, "world-c": 8, "world-d": 12, "world-e": 17}
 ROOTS = 8
 FAN_IN = 2
+# world-big keeps the default fan-in of 3 on purpose: some of its queries need tables UnBBayes cannot build, so that the test lists
+# them as skipped (an engine limit, R3) and tries the chain option on them
+BIG = {"world-big": (8, 6, 3)}  # seed, root entities, fan-in
 
 
 def main(out: Path) -> None:
-    for name, seed in SEEDS.items():
-        cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
+    worlds = {name: (seed, ROOTS, FAN_IN) for name, seed in SEEDS.items()} | BIG
+    for name, (seed, roots, fan_in) in worlds.items():
+        cfg = preset("G-main", root_entities=roots, fan_in=fan_in, test_root_entities=2, test_fan_ins=())
         g = generate_config(seed, cfg).train
         order = list(g.theory.order)
         theory = learn_theory(g.schema, order, g.skeleton, g.values, aggregators=("VALUE", "ANY"))

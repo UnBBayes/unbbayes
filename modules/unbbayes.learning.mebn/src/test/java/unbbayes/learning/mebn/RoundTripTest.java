@@ -7,6 +7,9 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
 import org.json.JSONArray;
@@ -29,12 +32,16 @@ public class RoundTripTest {
 
 	static final double TOLERANCE = 1e-4;
 	/**
-	 * An SSBN has one parent node per related instance, so a family whose entity has c related instances of a parent with r
-	 * states gets a table of states * r^c cells. Above 2^MAX_BITS cells UnBBayes cannot build it (the table is an array of
-	 * floats); the query is then beyond the cap K and is counted, not compared.
+	 * The largest table the test builds, in cells, fixed here before any run (the research lead's ruling on #1756, R3). An SSBN has
+	 * one parent node per related instance, so a family whose entity has c related instances of a parent with r states gets a table
+	 * of states * r^c cells, in an array of floats. A query over the limit is skipped: it is listed, never a match and never an
+	 * export failure.
 	 */
-	static final int MAX_BITS = TheoryExporter.CELL_LIMIT_BITS;
+	static final long MAX_CELLS = 1L << 20;
+	/** The five worlds: every family of each is checked on a built query. */
 	static final String[] WORLDS = { "world-a", "world-b", "world-c", "world-d", "world-e" };
+	/** The five worlds and one with the default fan-in, where some queries are beyond MAX_CELLS. */
+	static final String[] ALL_WORLDS = { "world-a", "world-b", "world-c", "world-d", "world-e", "world-big" };
 
 	private static JSONObject read(String world, String file) throws Exception {
 		File f = new File("src/test/resources/roundtrip/" + world + "/" + file);
@@ -112,12 +119,33 @@ public class RoundTripTest {
 		throw new IllegalArgumentException(name);
 	}
 
+	/** The cells of the table of a query: states * the product over the related slots of states^count. */
+	private static java.math.BigInteger cells(JSONObject query) throws Exception {
+		java.math.BigInteger c = java.math.BigInteger.valueOf(query.getInt("states"));
+		JSONArray related = query.getJSONArray("related");
+		for (int j = 0; j < related.length(); j++) {
+			c = c.multiply(java.math.BigInteger.valueOf(related.getJSONObject(j).getInt("states")).pow(related.getJSONObject(j).getInt("count")));
+		}
+		return c;
+	}
+
+	private static int largestCount(JSONObject query) throws Exception {
+		int most = 0;
+		JSONArray related = query.getJSONArray("related");
+		for (int j = 0; j < related.length(); j++) {
+			most = Math.max(most, related.getJSONObject(j).getInt("count"));
+		}
+		return most;
+	}
+
 	@Test
-	public void everyExportedFamilyOfTheFiveWorldsAnswersLikeTheLearner() throws Exception {
+	public void everyExportedFamilyOfTheSixWorldsAnswersLikeTheLearner() throws Exception {
 		StringBuilder report = new StringBuilder();
-		int compared = 0;
+		StringBuilder skippedList = new StringBuilder();
+		StringBuilder families = new StringBuilder();
+		int compared = 0, skippedTotal = 0, queriesTotal = 0;
 		double lowest = 1, highest = 0;
-		for (String world : WORLDS) {
+		for (String world : ALL_WORLDS) {
 			JSONObject theory = read(world, "theory.json");
 			JSONObject fx = read(world, "roundtrip.json");
 			JSONArray order = fx.getJSONObject("states").getJSONArray("order");
@@ -125,7 +153,8 @@ public class RoundTripTest {
 			probe.export(theory, world);
 			double worst = 0;
 			int n = 0;
-			int beyond = 0;
+			int skipped = 0;
+			Map<String, Integer> checkedAt = new LinkedHashMap<String, Integer>(); // family -> largest c of a built, compared query
 			JSONArray queries = fx.getJSONArray("queries");
 			for (int q = 0; q < queries.length(); q++) {
 				JSONObject query = queries.getJSONObject(q);
@@ -133,13 +162,13 @@ public class RoundTripTest {
 				if (probe.getNotExported().toString().contains(attr + ":")) {
 					continue;
 				}
-				double bits = Math.log(query.getInt("states")) / Math.log(2);
-				JSONArray related = query.getJSONArray("related");
-				for (int j = 0; j < related.length(); j++) {
-					bits += related.getJSONObject(j).getInt("count") * Math.log(related.getJSONObject(j).getInt("states")) / Math.log(2);
-				}
-				if (bits > MAX_BITS) {
-					beyond++;
+				queriesTotal++;
+				java.math.BigInteger size = cells(query);
+				if (size.compareTo(java.math.BigInteger.valueOf(MAX_CELLS)) > 0) {
+					skipped++;
+					skippedTotal++;
+					skippedList.append(String.format("  %s %s(%s): c = %d, %d states x r^c = %s cells: not built: engine limit (R3)%n", world, attr,
+							query.getString("entity"), largestCount(query), query.getInt("states"), size));
 					continue;
 				}
 				List<String> before = new ArrayList<String>();
@@ -161,30 +190,74 @@ public class RoundTripTest {
 				}
 				assertTrue(result.warnings.toString(), result.warnings.isEmpty());
 				n++;
+				Integer c = checkedAt.get(attr);
+				checkedAt.put(attr, Math.max(c == null ? 0 : c, largestCount(query)));
 			}
 			compared += n;
-			int viaContext = 0, viaInput = 0, any = 0, gatedQueries = 0;
+			int viaContext = 0, viaInput = 0, any = 0;
 			for (String route : probe.getGateAs().values()) {
 				viaContext += TheoryExporter.GATE_AS_CONTEXT_NODE.equals(route) ? 1 : 0;
 				viaInput += TheoryExporter.GATE_AS_INPUT_NODE.equals(route) ? 1 : 0;
 			}
 			for (String attr : theory.getJSONObject("families").keySet()) {
-				JSONArray features = theory.getJSONObject("families").getJSONObject(attr).getJSONObject("map").getJSONArray("features");
+				JSONObject map = theory.getJSONObject("families").getJSONObject(attr).getJSONObject("map");
+				JSONArray features = map.getJSONArray("features");
+				boolean toMany = false;
 				for (int j = 0; j < features.length(); j++) {
 					any += "ANY".equals(features.getJSONObject(j).getJSONArray("agg").getString(0)) ? 1 : 0;
+					JSONArray path = features.getJSONObject(j).getJSONArray("path");
+					for (int k = 0; k < path.length(); k++) {
+						toMany |= !path.getJSONObject(k).getBoolean("fwd");
+					}
+				}
+				if (probe.getNotExported().toString().contains(attr + ":")) {
+					continue;
+				}
+				Integer c = checkedAt.get(attr);
+				families.append(String.format("  %s %s: exact, checked on %s%s%n", world, attr, c == null ? "no built query" : "a built query",
+						c == null ? "" : ", largest c = " + c + (toMany ? " (to-many slot)" : "")));
+				if (Arrays.asList(WORLDS).contains(world)) { // the five worlds: every family on a built query, c >= 2 for a to-many slot
+					assertTrue(world + " " + attr + " has no built query", c != null);
+					assertTrue(world + " " + attr + " is to-many but was checked only at c = " + c, !toMany || c >= 2);
 				}
 			}
-			for (int q = 0; q < queries.length(); q++) {
-				gatedQueries += probe.getGateAs().containsKey(queries.getJSONObject(q).getString("attr")) ? 1 : 0; // counted in the report line below
-			}
-			report.append(String.format("%s: %d queries compared (%d on gated families), %d beyond the cap (more than 2^%d cells), not exported: %d, worst error %.2e; gates as "
-					+ "context node %d, as input node %d; ANY features %d%n", world, n, gatedQueries, beyond, MAX_BITS, probe.getNotExported().size(), worst,
+			report.append(String.format("%s: %d queries compared, %d skipped (engine limit), not exported: %d, worst error %.2e; gates as "
+					+ "context node %d, as input node %d; ANY features %d%n", world, n, skipped, probe.getNotExported().size(), worst,
 					viaContext, viaInput, any));
 		}
-		System.out.println("ROUNDTRIP>>\n" + report + "<<ROUNDTRIP");
+		System.out.println("ROUNDTRIP>>\nlargest table built: " + MAX_CELLS + " cells (2^" + Long.numberOfTrailingZeros(MAX_CELLS) + ")\n" + report
+				+ String.format("skipped: %d of %d queries (%.1f%%)%n", skippedTotal, queriesTotal, 100.0 * skippedTotal / queriesTotal)
+				+ "skipped queries:\n" + skippedList + "families:\n" + families + "<<ROUNDTRIP");
 		assertTrue(compared > 150);
 		// not a vacuous comparison: the learner's answers differ a lot from one query to another
 		assertTrue("spread " + lowest + ".." + highest, highest - lowest > 0.3);
+		assertTrue("world-big must exercise the skip path", skippedTotal > 0);
+	}
+
+	/**
+	 * The engine's chain option (#1218) for Boolean nodes, tried on the families of the exported theories: it is refused, because
+	 * an exported attribute has the states A_s0, A_s1, ... and never "true" and "false" (an attribute with two states is not
+	 * a Boolean node). So the option does not build the skipped queries; recorded as the finding of the research lead's point 2.
+	 */
+	@Test
+	public void theChainOptionIsRefusedForTheExportedFamilies() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(read("world-big", "theory.json"), "big");
+		int twoStates = 0;
+		for (String attr : read("world-big", "theory.json").getJSONObject("families").keySet()) {
+			ResidentNode node = mebn.getDomainResidentNode(attr);
+			if (node == null || node.getPossibleValueList().size() != 2) {
+				continue;
+			}
+			twoStates++;
+			try {
+				node.setToLimitQuantityOfParentsInstances(true);
+				org.junit.Assert.fail(attr + ": the chain option was accepted");
+			} catch (IllegalStateException expected) {
+				assertTrue(expected.getMessage(), expected.getMessage().contains("boolean"));
+			}
+		}
+		System.out.println("CHAIN>> " + twoStates + " two-state families tried: setToLimitQuantityOfParentsInstances(true) refused (not a Boolean node) <<CHAIN");
 	}
 
 	/** Every script of every exported theory compiles, after a save and a load of the UBF too. */

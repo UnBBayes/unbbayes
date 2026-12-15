@@ -29,6 +29,12 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   exact the script is. The report says, per family, the table size on the training data's largest count (`CELL_LIMIT_BITS`), and a theory
   `counts` only when every table can be built there. On generated data with fan-in 3 and 6 root entities some entities already need
   2^22 to 2^74 cells.
+  The round-trip test fixes the largest table it builds (`MAX_CELLS`, 2^20) in its code; a query over it is listed (node, c, cells) and is neither a
+  match nor an export failure. In `world-big` 3 of 252 queries are over the limit; every family of the five other worlds is checked on a built query,
+  and a to-many family on one with c of at least 2. The engine's chain option for Boolean nodes (`setToLimitQuantityOfParentsInstances`, #1218) is refused
+  for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`), so it does not build those queries.
+  **For users:** UnBBayes builds a query's network only while each node's table fits; a node with c related instances of an r-state parent needs
+  states x r^c cells. Real data with dozens of related instances will hit this. This goes into the 0.2.0 release notes and the first-use page (slice 6).
 * **A native gate (context node) with the subclass not observed** does not marginalise: UnBBayes cannot prove the context and silently uses the
   gate-false row. `RoundTrip.query` warns about every such entity, and `getExportNotes()` says so. The input-node form marginalises.
 * The editor needs `pr-owl/pr-owl1-base.owl` on the class path and a canonical file path for UBF (#1996).
