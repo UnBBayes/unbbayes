@@ -1,7 +1,15 @@
-# H9, the export bar: a learned theory runs in UnBBayes (#1758)
+# H9, the export bar, class A: the export's tables (#1758)
 
-**Result.** 20 theories, 200 cases, 1000 queries: every posterior UnBBayes gives agrees with the reference within 1e-6; the largest
-difference is 1.43e-07. No query is beyond the bar, none was skipped, and no family of the 20 theories is approximated or not exported.
+**Class A only: the export's tables, not H9 yet.** The queries below have every possible cause observed, so the answer is a row of the
+learner's table: this checks that the exported tables and scripts are the learner's (the research lead's classification, [ruling on #2053](https://github.com/UnBBayes/unbbayes/pull/2053#issuecomment-7740871865)).
+It does not check the engine's inference over an unobserved cause or a descendant, which is H9's claim; that is the second part of #1758
+(exact variable elimination in Python as the reference).
+
+**Result.** 20 theories, 200 cases, 1000 queries: every posterior UnBBayes gives agrees with the learner's row within 1e-6; the largest
+difference is 1.43e-07. Of 13230 candidate queries drawn in the cases' worlds, **0 were excluded** for exceeding 2^20 cells: the generator
+keeps at most 8 related instances per entity, so the largest table is 262144 cells (4 states x 4^8 related instances), below the limit.
+(A case world is redrawn when an entity has more than 8 related instances; the cases record how many worlds were drawn.) No family of the
+20 theories is approximated or not exported. **Seeds 1 to 20 are development seeds**: H9's frozen run uses whatever seeds the freeze names.
 
 ## What was run
 
@@ -20,33 +28,33 @@ difference is 1.43e-07. No query is beyond the bar, none was skipped, and no fam
 
 ## Results
 
-| theory | families | gated | ANY features | cases | queries | largest c | cells (largest) | worst difference |
-|---|---|---|---|---|---|---|---|---|
-| h9-01 | 14 | 1 | 0 | 10 | 50 | 1 | 12 | 2.6e-08 |
-| h9-02 | 14 | 0 | 1 | 10 | 50 | 4 | 32 | 5.4e-08 |
-| h9-03 | 13 | 0 | 1 | 10 | 50 | 1 | 6 | 3.8e-08 |
-| h9-04 | 16 | 1 | 2 | 10 | 50 | 5 | 128 | 5.7e-08 |
-| h9-05 | 14 | 0 | 1 | 10 | 50 | 7 | 6561 | 5.8e-08 |
-| h9-06 | 15 | 0 | 0 | 10 | 50 | 1 | 8 | 2.5e-08 |
-| h9-07 | 13 | 0 | 0 | 10 | 50 | 0 | 4 | 2.5e-08 |
-| h9-08 | 13 | 0 | 0 | 10 | 50 | 1 | 6 | 4.4e-08 |
-| h9-09 | 14 | 1 | 1 | 10 | 50 | 2 | 64 | 2.6e-08 |
-| h9-10 | 14 | 0 | 2 | 10 | 50 | 8 | 262144 | 6.8e-08 |
-| h9-11 | 13 | 2 | 1 | 10 | 50 | 5 | 96 | 4.4e-08 |
-| h9-12 | 13 | 2 | 1 | 10 | 50 | 3 | 32 | 5.5e-08 |
-| h9-13 | 13 | 0 | 1 | 10 | 50 | 3 | 128 | 2.6e-08 |
-| h9-14 | 14 | 1 | 2 | 10 | 50 | 6 | 16384 | 4.0e-08 |
-| h9-15 | 13 | 0 | 1 | 10 | 50 | 3 | 108 | 1.4e-07 |
-| h9-16 | 14 | 0 | 1 | 10 | 50 | 7 | 8748 | 4.6e-08 |
-| h9-17 | 15 | 0 | 1 | 10 | 50 | 4 | 162 | 8.5e-08 |
-| h9-18 | 15 | 0 | 0 | 10 | 50 | 1 | 8 | 5.5e-08 |
-| h9-19 | 16 | 0 | 2 | 10 | 50 | 4 | 64 | 6.1e-08 |
-| h9-20 | 13 | 0 | 1 | 10 | 50 | 6 | 8192 | 3.4e-08 |
+| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |
+|---|---|---|---|---|---|---|---|---|---|---|
+| h9-01 | 14 | 1 | 0 | 10 | 670 | 0 | 50 | 1 | 12 | 2.6e-08 |
+| h9-02 | 14 | 0 | 1 | 10 | 670 | 0 | 50 | 4 | 32 | 5.4e-08 |
+| h9-03 | 13 | 0 | 1 | 10 | 610 | 0 | 50 | 1 | 6 | 3.8e-08 |
+| h9-04 | 16 | 1 | 2 | 10 | 760 | 0 | 50 | 5 | 128 | 5.7e-08 |
+| h9-05 | 14 | 0 | 1 | 10 | 660 | 0 | 50 | 7 | 6561 | 5.8e-08 |
+| h9-06 | 15 | 0 | 0 | 10 | 710 | 0 | 50 | 1 | 8 | 2.5e-08 |
+| h9-07 | 13 | 0 | 0 | 10 | 620 | 0 | 50 | 0 | 4 | 2.5e-08 |
+| h9-08 | 13 | 0 | 0 | 10 | 610 | 0 | 50 | 1 | 6 | 4.4e-08 |
+| h9-09 | 14 | 1 | 1 | 10 | 660 | 0 | 50 | 2 | 64 | 2.6e-08 |
+| h9-10 | 14 | 0 | 2 | 10 | 660 | 0 | 50 | 8 | 262144 | 6.8e-08 |
+| h9-11 | 13 | 2 | 1 | 10 | 620 | 0 | 50 | 5 | 96 | 4.4e-08 |
+| h9-12 | 13 | 2 | 1 | 10 | 620 | 0 | 50 | 3 | 32 | 5.5e-08 |
+| h9-13 | 13 | 0 | 1 | 10 | 620 | 0 | 50 | 3 | 128 | 2.6e-08 |
+| h9-14 | 14 | 1 | 2 | 10 | 660 | 0 | 50 | 6 | 16384 | 4.0e-08 |
+| h9-15 | 13 | 0 | 1 | 10 | 610 | 0 | 50 | 3 | 108 | 1.4e-07 |
+| h9-16 | 14 | 0 | 1 | 10 | 660 | 0 | 50 | 7 | 8748 | 4.6e-08 |
+| h9-17 | 15 | 0 | 1 | 10 | 710 | 0 | 50 | 4 | 162 | 8.5e-08 |
+| h9-18 | 15 | 0 | 0 | 10 | 720 | 0 | 50 | 1 | 8 | 5.5e-08 |
+| h9-19 | 16 | 0 | 2 | 10 | 760 | 0 | 50 | 4 | 64 | 6.1e-08 |
+| h9-20 | 13 | 0 | 1 | 10 | 620 | 0 | 50 | 6 | 8192 | 3.4e-08 |
 
-20 theories, 200 cases, 1000 queries, worst difference 1.43e-07 (bar 1e-06), 0 beyond the bar
+20 theories, 200 cases, 1000 queries run of 13230 candidates (0 excluded for exceeding 2^20 cells), largest table built 262144 cells, worst difference 1.43e-07 (bar 1e-06), 0 beyond the bar
 
 `families` counts the families of the theory, `gated` those with a gate, `ANY features` the `ANY` features over all families;
-`largest c` is the largest number of related instances of a queried node's slot, and `cells` the largest table UnBBayes built.
+`candidate queries` are those drawn before the size limit, `excluded` those left out for exceeding 2^20 cells, `queries run` the 5 per case that were chosen among the rest; `largest c` is the largest number of related instances of a queried node's slot, and `cells` the largest table UnBBayes built.
 
 ## What this does not cover
 

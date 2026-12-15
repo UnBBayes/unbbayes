@@ -34,9 +34,10 @@ public class H9Test {
 		String dir = System.getProperty("h9.dir", "src/test/resources/h9");
 		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
 		Arrays.sort(theories);
-		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | queries | largest c | cells (largest) | worst difference |\n"
-				+ "|---|---|---|---|---|---|---|---|---|\n");
-		int cases = 0, queries = 0, bad = 0;
+		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |\n"
+				+ "|---|---|---|---|---|---|---|---|---|---|---|\n");
+		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0;
+		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
 		double worstAll = 0;
 		for (File t : theories) {
 			JSONObject theory = read(new File(t, "theory.json"));
@@ -53,10 +54,12 @@ public class H9Test {
 			File[] files = t.listFiles(f -> f.getName().startsWith("case-"));
 			Arrays.sort(files);
 			double worst = 0;
-			int n = 0, largestC = 0;
+			int n = 0, largestC = 0, candidates = 0, excluded = 0;
 			java.math.BigInteger largestCells = java.math.BigInteger.ZERO;
 			for (File cf : files) {
 				JSONObject fx = read(cf);
+				candidates += fx.getJSONObject("selection").getInt("candidate_queries");
+				excluded += fx.getJSONObject("selection").getInt("excluded_over_2^20_cells");
 				JSONArray order = fx.getJSONObject("states").getJSONArray("order");
 				JSONArray qs = fx.getJSONArray("queries");
 				for (int q = 0; q < qs.length(); q++) {
@@ -85,6 +88,9 @@ public class H9Test {
 						largestC = Math.max(largestC, rel.getJSONObject(j).getInt("count"));
 					}
 					java.math.BigInteger c = RoundTripTest.cells(query);
+					if (c.compareTo(largestBuilt) > 0) {
+						largestBuilt = c;
+					}
 					if (c.compareTo(largestCells) > 0) {
 						largestCells = c;
 					}
@@ -94,11 +100,14 @@ public class H9Test {
 			}
 			queries += n;
 			worstAll = Math.max(worstAll, worst);
-			table.append(String.format("| %s | %d | %d | %d | %d | %d | %d | %s | %.1e |%n", t.getName(), families, gated, any, files.length, n,
-					largestC, largestCells, worst));
+			totalCandidates += candidates;
+			totalExcluded += excluded;
+			table.append(String.format("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %s | %.1e |%n", t.getName(), families, gated, any, files.length,
+					candidates, excluded, n, largestC, largestCells, worst));
 		}
-		String summary = String.format("%d theories, %d cases, %d queries, worst difference %.2e (bar %.0e), %d beyond the bar", theories.length,
-				cases, queries, worstAll, TOLERANCE, bad);
+		String summary = String.format("%d theories, %d cases, %d queries run of %d candidates (%d excluded for exceeding 2^20 cells), largest table built %s cells, "
+				+ "worst difference %.2e (bar %.0e), %d beyond the bar", theories.length, cases, queries, totalCandidates, totalExcluded, largestBuilt,
+				worstAll, TOLERANCE, bad);
 		System.out.println("H9>>\n" + table + summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {

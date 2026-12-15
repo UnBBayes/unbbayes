@@ -14,6 +14,8 @@ def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path):
     for c in cases:
         fx = json.loads(c.read_text())
         assert len(fx["queries"]) == h9.QUERIES == 5
+        sel = fx["selection"]
+        assert sel["candidate_queries"] >= 5 and sel["excluded_over_2^20_cells"] >= 0 and sel["worlds_drawn"] >= 1
         for q in fx["queries"]:
             assert h9.cells(q) <= h9.MAX_CELLS
             assert all(r["count"] <= h9.MAX_RELATED for r in q["related"])

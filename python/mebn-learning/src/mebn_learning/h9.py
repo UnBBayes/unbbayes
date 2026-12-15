@@ -5,7 +5,7 @@ development seed 1 to 20, and for each theory 10 cases and 5 queries per case. A
 planted theory (new skeleton, new values) with at most 8 related instances per entity; a *query* asks for the posterior of one
 node of one entity given the states of the nodes that come before it in the theory's order (its possible causes), and its
 reference answer is the learner's table row for that entity, found without anything of the exporter (``roundtrip``). Only
-queries whose table UnBBayes can build are drawn (at most 2**20 cells; the limit is the engine's, risk R3).
+queries whose table is within the limit (at most 2**20 cells, risk R3) are drawn, and the ones left out are counted in each case's ``selection``.
 
 Written as ``OUTDIR/h9-NN/theory.json`` and ``OUTDIR/h9-NN/case-MM.json`` (the findings format of ``roundtrip``). The Java test
 ``H9Test`` of the module ``unbbayes.learning.mebn`` runs them through the engine: ``-Dh9.dir=OUTDIR``. Development seeds only
@@ -60,6 +60,13 @@ def draw_case(g, theory: dict, seed: int, case: int) -> dict:
         buildable = [q for q in fx["queries"] if cells(q) <= MAX_CELLS]
         if len(buildable) < QUERIES:
             continue
+        # the selections are counted, not hidden: worlds rejected for more than 8 related instances, candidate queries and the ones
+        # excluded for exceeding the engine's table limit
+        fx["selection"] = {
+            "worlds_drawn": attempt + 1,
+            "candidate_queries": len(fx["queries"]),
+            "excluded_over_2^20_cells": len(fx["queries"]) - len(buildable),
+        }
         picks = rng.choice(len(buildable), size=QUERIES, replace=False)
         fx["queries"] = [buildable[int(i)] for i in sorted(picks)]
         return fx
