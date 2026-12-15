@@ -676,11 +676,11 @@ jobs:
       fail-fast: false
       matrix:
         # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') }}
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-15-intel' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -737,16 +737,20 @@ jobs:
   # differs between macOS/arm64 and Linux/x86_64) was found only by hand, because every other job runs
   # on Linux. Headless: these tests need no display.
   learning-macos:
-    # not on a draft pull request (see the header), and not when the change does not need it (select)
+    # not on a draft pull request (see the header), not on any pull request (below), and not when the change does not
+    # need it (select). The draft guard stays: CiDraftGatingTest requires it on every job except build.
     needs: [select, headless]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.event_name != 'pull_request' &&
       (needs.select.outputs.learning_macos || needs.headless.outputs.learning_macos) != 'false'
-    runs-on: macos-latest
+    # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
+    # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
+    # while macos-15-intel got a runner in all 5 of the day's mcp-packages runs.
+    runs-on: macos-15-intel
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
-    # without running it; so it reports but does not block, like launchers (macos-latest).
+    # without running it; so it reports but does not block, like launchers (macos-15-intel).
     # Not on a pull request (#2070): GitHub's macOS arm64 queue ("not acquired by Runner of type hosted
     # even after multiple attempts") cancelled it before its first step on several PRs on 2026-12-15. It runs on
     # main, release/*, tags and the nightly; a failure there is fixed first by the owning team (PLAYBOOK).
