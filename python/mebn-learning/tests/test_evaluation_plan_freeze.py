@@ -34,7 +34,7 @@ RECORD = DOCS / "evaluation-plan-freeze.md"
 VERSIONS = {
     "1.0": "871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d",
     "1.1": "2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f",
-    "1.2": "625b7374c3d7a98163e1d3d04dbdba0e3eec75afae289ee9e4a7ee32917c0745",
+    "1.2": "c8483c24b8eb87e02f7a0caefa68c24be14bd524c9ff269cf32688b8ddb672db",
 }
 
 #: The commit on ``main`` that holds the text of each version: the merge of the pull request that made it.
