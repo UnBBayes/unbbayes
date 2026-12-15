@@ -158,6 +158,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "writing", "Escrevendo..." },
 			{ "did.set_cpt_noisy_or", "Tabela de {0} preenchida com noisy-OR" },
 			{ "did.move_node", "Nó {0} movido" },
+			{ "did.layout_network", "Rede organizada em camadas" },
 			// cartões das ferramentas de edição oferecidas desde o #862 (issue #1570)
 			{ "did.rename_network", "Rede renomeada para {0}" },
 			{ "did.set_explanation", "{0} virou nó de explicação" },

@@ -150,6 +150,7 @@ public final class McpOutputSchemas {
 		put("add_edge", obj("from,to", "from", str(), "to", str(), "parentsOfChild", list(str()), "rows", num()));
 		put("remove_edge", obj("from,to", "from", str(), "to", str()));
 		put("move_node", obj("name,x,y", "name", str(), "x", num(), "y", num()));
+		put("layout_network", obj("moved", "moved", list(obj("name,x,y", "name", str(), "x", num(), "y", num()))));
 		put("set_explanation", obj("name,explanation", "name", str(), "explanation", bool(), "description", str(),
 				"phrases", list(any())));
 		put("set_hierarchy", obj("hierarchy", "hierarchy", list(any())));

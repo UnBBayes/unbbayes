@@ -36,6 +36,7 @@ public final class McpHints {
 		put("add_edge", "Use to say one variable influences (causes) another.");
 		put("remove_edge", "Use to drop an influence between two variables.");
 		put("move_node", "Use only to place a node on the drawing.");
+		put("layout_network", "Use once after building or adding several nodes, to arrange the drawing: causes above effects.");
 		put("set_explanation", "Use to attach an explanation text to a node.");
 		put("set_hierarchy", "Use to group nodes into folders in a large network.");
 		put("set_node_color", "Use only to colour a node on the drawing.");

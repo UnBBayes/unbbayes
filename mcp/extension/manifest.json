@@ -46,6 +46,7 @@
     { "name": "add_edge", "description": "Add an edge from a parent to a child." },
     { "name": "remove_edge", "description": "Remove an edge." },
     { "name": "move_node", "description": "Move a node on the canvas." },
+    { "name": "layout_network", "description": "Arrange the network in layers, causes above effects." },
     { "name": "set_explanation", "description": "Make a node an explanation node and set its text and phrases." },
     { "name": "set_hierarchy", "description": "Group the chance nodes into folders." },
     { "name": "set_node_color", "description": "Set or reset the colour a node is drawn in." },

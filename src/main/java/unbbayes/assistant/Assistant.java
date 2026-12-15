@@ -841,8 +841,10 @@ public class Assistant {
 				+ "(describe_network gives each node's x and y), at least 150 pixels from any of them.\n"
 				+ "If the network is empty and the user wants one built, build it in a few steps they can "
 				+ "follow: first the nodes with their states, then the edges, without stopping to ask unless "
-				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
-				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
+				+ "the user asked you to wait between steps. Once the edges are in, call layout_network once: "
+				// #1729: moving nodes one at a time with move_node gave uneven layouts
+				+ "it puts causes above their effects with no node on top of another, so don't place nodes one "
+				+ "by one with move_node. Call it again after adding several nodes later. Before each step, explain "
 				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
 				+ buildTables(stepByStep)
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
