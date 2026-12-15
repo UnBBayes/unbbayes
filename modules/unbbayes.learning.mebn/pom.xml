@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Internal module of the mebn-learning project (#1756, release mebn-learning-0.2.0): turns a theory learned by
+  python/mebn-learning into an MTheory through the public API of the MEBN classes, and saves it as UBF.
+
+  Rules until 0.5.0 (Uber TL, #1756): internal reactor module, not shipped, not on Maven Central; it depends on
+  unbbayes.prs.mebn and the core through the reactor (MEBN is not on Central yet, #1481); public API only.
+  Build and test:  mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am
+-->
+<project>
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>org.unbbayes</groupId>
+	<artifactId>unbbayes.learning.mebn</artifactId>
+	<name>MEBN learning: export of a learned theory as an MTheory (internal)</name>
+	<version>0.2.0-SNAPSHOT</version>
+	<url>https://unbbayes.github.io/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<description>Internal module of the MEBN learning project, part of UnBBayes: turns a theory learned by python/mebn-learning into an MTheory through the public API of the MEBN classes and saves it as UBF. Not shipped before release 0.5.0.</description>
+	<inceptionYear>2026</inceptionYear>
+	<developers>
+		<developer>
+			<id>unbbayes</id>
+			<name>The UnBBayes developers</name>
+			<url>https://github.com/UnBBayes/unbbayes/graphs/contributors</url>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.learning.mebn</url>
+	</scm>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- Internal until 0.5.0: nothing to deploy. -->
+		<maven.deploy.skip>true</maven.deploy.skip>
+	</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes.prs.mebn</artifactId>
+			<version>1.20.20</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.49.0-SNAPSHOT</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- reads theory.json; the core uses the same version -->
+		<dependency>
+			<groupId>org.json</groupId>
+			<artifactId>json</artifactId>
+			<version>20190722</version>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.12</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<resources>
+			<!-- PrOWLModelUser loads the PR-OWL definitions as the class-loader resource pr-owl/pr-owl1-base.owl, or
+			     else from the working directory; the MEBN module keeps the file outside its resources. Putting it on
+			     this module's class path lets the exporter (and the java -cp entry point) save without a working
+			     directory trick. -->
+			<resource>
+				<directory>../unbbayes.prs.mebn</directory>
+				<includes>
+					<include>pr-owl/pr-owl1-base.owl</include>
+				</includes>
+			</resource>
+		</resources>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.8.0</version>
+				<configuration>
+					<source>1.8</source>
+					<target>1.8</target>
+					<encoding>UTF-8</encoding>
+				</configuration>
+			</plugin>
+			<plugin>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+				<configuration>
+					<systemPropertyVariables>
+						<protege.dir>${project.build.directory}</protege.dir>
+						<java.awt.headless>true</java.awt.headless>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

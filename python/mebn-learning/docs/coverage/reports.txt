@@ -1,0 +1,199 @@
+=== Vehicle Identification
+MFrags 6; resident 10; input 6; context 6; ordinary variables 15; entity types 4: Object, Region, Report, TimeStep
+  variables stated, direct (V1 5 + V2 3): 8 of 10; with link tables (+ V3 0 + V4 2): 10 of 10
+  not stated even with link tables: []
+  arcs: 8; left out because the local distribution never names the parent: 0; counted: 8
+    stated: direct 4, with link tables 6 (of them loosely 0); not stated 2
+      1 x not stated: on its own instances (A2)
+      1 x not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+    how the local distribution uses the parent of a stated arc: {'by value': 6}
+    stated arcs beyond two parents of one variable: 0
+    conditions on the child's own entity: 0; gates 0; no gate 0
+    reference inside the language: 6 slots and 0 gates (the denominator of 'effort saved' is their sum, 6)
+    context parts by kind: {'tie2': 6}
+      ImageTypeReport(rpt) <- ObjectType(obj): stated; 1 step(s); direct; by value
+      ImageTypeReport(rpt) <- Weather(rgn): stated; 2 step(s); direct; by value
+      ObjectType(obj) <- TerrainType(rgn): stated; 1 step(s); direct; by value
+      MTI(rpt, t) <- Speed(obj, t): not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+      Speed(obj, t) <- TerrainType(rgn): stated; 2 step(s); with link tables; by value
+      Speed(obj, t) <- ObjectType(obj): stated; 1 step(s); with link tables; by value
+      Speed(obj, t) <- Speed(obj, tPrev): not stated: on its own instances (A2)
+      GISReport(rpt) <- TerrainType(rgn): stated; 1 step(s); direct; by value
+
+=== StarTrek
+MFrags 8; resident 17; input 14; context 12; ordinary variables 21; entity types 4: SensorReport, Starship, TimeStep, Zone
+  variables stated, direct (V1 8 + V2 2): 10 of 17; with link tables (+ V3 0 + V4 7): 17 of 17
+  not stated even with link tables: []
+  arcs: 25; left out because the local distribution never names the parent: 0; counted: 25
+    stated: direct 9, with link tables 20 (of them loosely 7); not stated 5
+      1 x not stated: no relation given as data ties the two (A3)
+      3 x not stated: on its own instances (A2)
+      1 x not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+    how the local distribution uses the parent of a stated arc: {'any, one state': 1, 'any, several states': 1, 'by value': 17, 'two parents on one related instance + a count': 1}
+    stated arcs beyond two parents of one variable: 1
+    conditions on the child's own entity: 13; gates 7; no gate 6
+    reference inside the language: 20 slots and 7 gates (the denominator of 'effort saved' is their sum, 27)
+    context parts by kind: {'cond': 6, 'ineq': 2, 'tie2': 4}
+      DangerToOthers(s, t) <- DistFromOwn(st, t): stated; 2 step(s); with link tables; any, several states; LOOSELY (own instance)
+      DangerToSelf(s, t) <- HarmPotential(st, t): stated; 2 step(s); with link tables; two parents on one related instance + a count; LOOSELY (own instance)
+      DangerToSelf(s, t) <- OperatorSpecies(st): not stated: no relation given as data ties the two (A3)
+      SRClass(sr, t) <- StarshipClass(st): stated; 2 step(s); with link tables; by value; LOOSELY (filter not IsOwnStarship)
+      SRClass(sr, t) <- ItExists(st): stated; 2 step(s); with link tables; by value; LOOSELY (filter not IsOwnStarship)
+      SRClass(sr, t) <- CloakMode(st): stated; 2 step(s); with link tables; by value; LOOSELY (filter not IsOwnStarship)
+      SRDistance(sr, t) <- ItExists(st): stated; 2 step(s); with link tables; by value; LOOSELY (filter not IsOwnStarship)
+      SRDistance(sr, t) <- CloakMode(st): stated; 2 step(s); with link tables; by value; LOOSELY (filter not IsOwnStarship)
+      SRDistance(sr, t) <- DistFromOwn(st, t): not stated: tied along 2 chains at once, of [2, 3] steps; a relation given as data excludes what the short path also reaches (A3)
+      ItExists(st) <- ZoneFShips(z): stated; 1 step(s); direct; by value
+      ItExists(st) <- ZoneEShips(z): stated; 1 step(s); direct; by value
+      CloakMode(st) <- OperatorSpecies(st): stated; 0 step(s); direct; by value
+      CloakMode(st) <- StarshipClass(st): stated; 0 step(s); direct; by value
+      DistFromOwn(st, t) <- DistFromOwn(st, tPrev): not stated: on its own instances (A2)
+      HarmPotential(st, t) <- DistFromOwn(st, t): stated; 0 step(s); with link tables; by value
+      HarmPotential(st, t) <- StarshipClass(st): stated; 1 step(s); with link tables; by value
+      OperatorSpecies(st) <- ZoneEShips(z): stated; 1 step(s); direct; by value
+      OperatorSpecies(st) <- ZoneFShips(z): stated; 1 step(s); direct; by value
+      StarshipClass(st) <- OperatorSpecies(st): stated; 0 step(s); direct; by value
+      ZoneEShips(z) <- ZoneNature(z): stated; 0 step(s); direct; by value
+      ZoneFShips(z) <- ZoneNature(z): stated; 0 step(s); direct; by value
+      ZoneMD(z, t) <- CloakMode(st): stated; 2 step(s); with link tables; any, one state
+      ZoneMD(z, t) <- ZoneMD(z, tPrev): not stated: on its own instances (A2)
+      ZoneMD(z, t) <- ZoneMD(z, t): not stated: on its own instances (A2)
+      ZoneMD(z, t) <- ZoneNature(z): stated; 1 step(s); with link tables; by value
+      condition on the child DangerToOthers: IsOwnStarship: gate
+      condition on the child DangerToSelf: IsOwnStarship: gate
+      condition on the child IsOwnStarship: ItExists: no gate
+      condition on the child CloakMode: not IsOwnStarship: gate
+      condition on the child CloakMode: ItExists: no gate
+      condition on the child DistFromOwn: not IsOwnStarship: gate
+      condition on the child DistFromOwn: ItExists: no gate
+      condition on the child HarmPotential: not IsOwnStarship: gate
+      condition on the child HarmPotential: ItExists: no gate
+      condition on the child OperatorSpecies: not IsOwnStarship: gate
+      condition on the child OperatorSpecies: ItExists: no gate
+      condition on the child StarshipClass: not IsOwnStarship: gate
+      condition on the child StarshipClass: ItExists: no gate
+
+=== Lahore Bombing (39)
+MFrags 8; resident 18; input 17; context 3; ordinary variables 23; entity types 4: AttackPlan, CellPhone, PrsnOfIntrst, Venue
+  variables stated, direct (V1 4 + V2 0): 4 of 18; with link tables (+ V3 2 + V4 0): 6 of 18
+  not stated even with link tables: ['AgentAt', 'Executes', 'HUMINTLocationReport', 'IsAgentOf', 'IsExpectedAt', 'IsMeetingVenue', 'IsTarget', 'LocationConstraint', 'MissingCarReport', 'PlantsExplosives', 'SNRelated', 'SuppliesWpnMtrl']
+      AgentAt: two arguments, true-or-false, with parents: V3 needs none (V3)
+      Executes: two arguments, true-or-false, with parents: V3 needs none (V3)
+      HUMINTLocationReport: two arguments, true-or-false, with parents: V3 needs none (V3)
+      IsAgentOf: two arguments, true-or-false, with parents: V3 needs none (V3)
+      IsExpectedAt: two arguments, true-or-false, with parents: V3 needs none (V3)
+      IsMeetingVenue: two arguments, true-or-false, with parents: V3 needs none (V3)
+      IsTarget: two arguments, true-or-false, with parents: V3 needs none (V3)
+      LocationConstraint: 3 arguments: V1 to V4 read one or two (V1 to V4)
+      MissingCarReport: two arguments, true-or-false, with parents: V3 needs none (V3)
+      PlantsExplosives: two arguments, true-or-false, with parents: V3 needs none (V3)
+      SNRelated: two arguments, true-or-false, with parents: V3 needs none (V3)
+      SuppliesWpnMtrl: two arguments, true-or-false, with parents: V3 needs none (V3)
+  arcs: 29; left out because the local distribution never names the parent: 0; counted: 29
+    stated: direct 0, with link tables 0 (of them loosely 0); not stated 29
+      25 x not stated: an end is no stated variable (A1)
+      4 x not stated: the parent is a relation given as data (A1)
+    how the local distribution uses the parent of a stated arc: {}
+    stated arcs beyond two parents of one variable: 0
+    conditions on the child's own entity: 0; gates 0; no gate 0
+    reference inside the language: 0 slots and 0 gates (the denominator of 'effort saved' is their sum, 0)
+    context parts by kind: {'ineq': 3}
+      AgentAt(agt, vn) <- IsAgentOf(agt, pln): not stated: an end is no stated variable (A1)
+      AgentAt(agt, vn) <- IsMeetingVenue(vn, pln): not stated: an end is no stated variable (A1)
+      AgentAt(agt, vn) <- IsTarget(vn, pln): not stated: an end is no stated variable (A1)
+      AgentAt(agt, vn) <- IsExpectedAt(agt, vn): not stated: an end is no stated variable (A1)
+      IsExpectedAt(agt, vn) <- ResidesAt(agt, vn): not stated: the parent is a relation given as data (A1)
+      IsAgentOf(agt, pln) <- IsWeaponSupplier(agt): not stated: an end is no stated variable (A1)
+      IsAgentOf(agt, pln) <- IsExpectedAt(v, tgt): not stated: an end is no stated variable (A1)
+      IsAgentOf(agt, pln) <- SNRival(v, agt): not stated: the parent is a relation given as data (A1)
+      IsAgentOf(agt, pln) <- IsActivePlan(pln): not stated: an end is no stated variable (A1)
+      IsTarget(tgt, pln) <- IsActivePlan(pln): not stated: an end is no stated variable (A1)
+      IsTarget(tgt, pln) <- PoliticalImportance(tgt): not stated: an end is no stated variable (A1)
+      SuppliesWpnMtrl(agt, pln) <- IsWeaponSupplier(agt): not stated: an end is no stated variable (A1)
+      SuppliesWpnMtrl(agt, pln) <- IsAgentOf(agt, pln): not stated: an end is no stated variable (A1)
+      ExplosiveResidueReport(agt) <- PlantsExplosives(agt, vn): not stated: an end is no stated variable (A1)
+      LocationConstraint(loc1, loc2, agt) <- AgentAt(agt, loc1): not stated: an end is no stated variable (A1)
+      LocationConstraint(loc1, loc2, agt) <- AgentAt(agt, loc2): not stated: an end is no stated variable (A1)
+      HUMINTLocationReport(agt, loc) <- IsExpectedAt(agt, loc): not stated: an end is no stated variable (A1)
+      HUMINTLocationReport(agt, loc) <- AgentAt(agt, loc): not stated: an end is no stated variable (A1)
+      MissingCarReport(agt, loc) <- IsExpectedAt(agt, loc): not stated: an end is no stated variable (A1)
+      MissingCarReport(agt, loc) <- AgentAt(agt, loc): not stated: an end is no stated variable (A1)
+      IsMeetingVenue(vn, pln) <- ResidesAt(agt, vn): not stated: the parent is a relation given as data (A1)
+      IsMeetingVenue(vn, pln) <- IsAgentOf(agt, pln): not stated: an end is no stated variable (A1)
+      Executes(agt, pln) <- IsAgentOf(agt, pln): not stated: an end is no stated variable (A1)
+      Executes(agt, pln) <- IsTarget(vn, pln): not stated: an end is no stated variable (A1)
+      PlantsExplosives(agt, vn) <- Executes(agt, pln): not stated: an end is no stated variable (A1)
+      PlantsExplosives(agt, vn) <- IsTarget(vn, pln): not stated: an end is no stated variable (A1)
+      SNRelated(agt1, agt2) <- IsAgentOf(agt1, pln): not stated: an end is no stated variable (A1)
+      SNRelated(agt1, agt2) <- IsAgentOf(agt2, pln): not stated: an end is no stated variable (A1)
+      SNRelated(agt1, agt2) <- SNRival(agt1, agt2): not stated: the parent is a relation given as data (A1)
+
+=== PROGNOS (v02)
+MFrags 9; resident 18; input 8; context 5; ordinary variables 16; entity types 3: Organization, Person, Ship
+  variables stated, direct (V1 13 + V2 0): 13 of 18; with link tables (+ V3 3 + V4 0): 16 of 18
+  not stated even with link tables: ['AreMeeting', 'AreMeetingReport']
+      AreMeeting: two arguments, true-or-false, with parents: V3 needs none (V3)
+      AreMeetingReport: two arguments, true-or-false, with parents: V3 needs none (V3)
+  arcs: 18; left out because the local distribution never names the parent: 0; counted: 18
+    stated: direct 10, with link tables 11 (of them loosely 1); not stated 7
+      3 x not stated: an end is no stated variable (A1)
+      2 x not stated: no relation given as data ties the two (A3)
+      2 x not stated: the parent is a relation given as data (A1)
+    how the local distribution uses the parent of a stated arc: {'any, one state': 1, 'by value': 10}
+    stated arcs beyond two parents of one variable: 0
+    conditions on the child's own entity: 0; gates 0; no gate 0
+    reference inside the language: 11 slots and 0 gates (the denominator of 'effort saved' is their sum, 11)
+    context parts by kind: {'ineq': 4, 'tie3': 1}
+      ResponsiveAIS(ship) <- EletronicsWorking(ship): stated; 0 step(s); direct; by value
+      ResponsiveAIS(ship) <- EvasiveBehavior(ship): stated; 0 step(s); direct; by value
+      ResponsiveRadar(ship) <- EletronicsWorking(ship): stated; 0 step(s); direct; by value
+      ResponsiveRadar(ship) <- EvasiveBehavior(ship): stated; 0 step(s); direct; by value
+      DeployedECM(ship1) <- EvasiveBehavior(ship1): stated; 0 step(s); direct; by value
+      DetectedECM(ship2) <- DeployedECM(ship1): stated; 2 step(s); with link tables; any, one state; LOOSELY (own instance)
+      EvasiveBehavior(ship1) <- ShipOfInterest(ship1): stated; 0 step(s); direct; by value
+      HasTerroristCrew(ship) <- IsCrewMember(person, ship): not stated: the parent is a relation given as data (A1)
+      HasTerroristCrew(ship) <- IsTerroristPerson(person): not stated: no relation given as data ties the two (A3)
+      AreMeeting(ship1, ship2) <- ShipOfInterest(ship1): not stated: an end is no stated variable (A1)
+      AreMeetingReport(ship1, ship2) <- AreMeeting(ship1, ship2): not stated: an end is no stated variable (A1)
+      ShipOfInterest(ship) <- HasTerroristCrew(ship): stated; 0 step(s); direct; by value
+      IsTerroristOrganization(org) <- IsMemberOfOrganization(person, org): not stated: the parent is a relation given as data (A1)
+      IsTerroristOrganization(org) <- IsTerroristPerson(person): not stated: no relation given as data ties the two (A3)
+      IsTerroristPerson(person) <- IsRelatedToAnyTerrorist(person): stated; 0 step(s); direct; by value
+      UnusualRoute(ship1) <- ShipOfInterest(ship1): stated; 0 step(s); direct; by value
+      UnusualRoute(ship1) <- AreMeeting(ship1, ship2): not stated: an end is no stated variable (A1)
+      UnusualRouteReport(ship1) <- UnusualRoute(ship1): stated; 0 step(s); direct; by value
+
+=== Fraud in Public Procurement (v04)
+MFrags 12; resident 24; input 15; context 21; ordinary variables 32; entity types 5: Address, Enterprise, Person, Procurement, PublicAgency
+  variables stated, direct (V1 15 + V2 3): 18 of 24; with link tables (+ V3 4 + V4 1): 23 of 24
+  not stated even with link tables: ['isRelated']
+      isRelated: two arguments, true-or-false, with parents: V3 needs none (V3)
+  arcs: 18; left out because the local distribution never names the parent: 1; counted: 17
+    stated: direct 5, with link tables 11 (of them loosely 1); not stated 6
+      2 x not stated: an end is no stated variable (A1)
+      2 x not stated: no relation given as data ties the two (A3)
+      1 x not stated: the chain has 4 steps (A3)
+      1 x not stated: the parent is a relation given as data (A1)
+    how the local distribution uses the parent of a stated arc: {'any, one state': 1, 'any, several states': 3, 'by value': 7}
+    stated arcs beyond two parents of one variable: 2
+    conditions on the child's own entity: 0; gates 0; no gate 0
+    reference inside the language: 11 slots and 0 gates (the denominator of 'effort saved' is their sum, 11)
+    context parts by kind: {'cond': 2, 'ineq': 5, 'tie2': 1, 'tie3': 14}
+      hasToChangeCommittee(currentProcurement) <- hasCleanHistory(member): not stated: no relation given as data ties the two (A3)
+      hasToChangeCommittee(currentProcurement) <- hasMemberRelatedToParticipant(previousProcurement): not stated: no relation given as data ties the two (A3)
+      isCompetitionCompromised(procurement) <- existsFrontInEnterprise(enterprise): stated; 2 step(s); with link tables; any, one state
+      isCompetitionCompromised(procurement) <- hasRelatedParticipants(procurement): stated; 0 step(s); direct; by value
+      isCompetitionCompromised(procurement) <- hasMemberRelatedToParticipant(procurement): stated; 0 step(s); direct; by value
+      doFurtherInvestigation(procurement) <- isCompetitionCompromised(procurement): stated; 0 step(s); direct; by value
+      doFurtherInvestigation(procurement) <- isOwnEnterpriseSuspendedForBiddingInPublicProcurements(person): not stated: the chain has 4 steps (A3)
+      doFurtherInvestigation(procurement) <- hasToChangeCommittee(procurement): stated; 0 step(s); direct; not named
+      existsFrontInEnterprise(enterprise) <- isFrontFor(person, enterprise): stated; 1 step(s); with link tables; any, several states
+      isFrontFor(person, enterprise) <- hasValue(procurement): stated; 2 step(s); with link tables; any, several states; LOOSELY (filter isProcurementFinished)
+      isFrontFor(person, enterprise) <- hasAnnualIncome(person): stated; 1 step(s); with link tables; by value
+      isFrontFor(person, enterprise) <- hasEducationLevel(person): stated; 1 step(s); with link tables; by value
+      hasCleanHistory(person) <- hasAdministrativeHistory(person): stated; 0 step(s); direct; by value
+      hasCleanHistory(person) <- hasCriminalHistory(person): stated; 0 step(s); direct; by value
+      hasMemberRelatedToParticipant(procurement) <- isRelated(person, member): not stated: an end is no stated variable (A1)
+      isOwnEnterpriseSuspendedForBiddingInPublicProcurements(person) <- isSuspendedForBiddingInPublicProcurements(enterprise): stated; 2 step(s); with link tables; any, several states
+      isRelated(person1, person2) <- livesAtSameAddress(person1, person2): not stated: the parent is a relation given as data (A1)
+      hasRelatedParticipants(procurement) <- isRelated(person1, person2): not stated: an end is no stated variable (A1)
