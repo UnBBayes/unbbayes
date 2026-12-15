@@ -4,12 +4,45 @@
 // WebKit), that the card as painted after the click is pixel-equal to the card painted afresh (the view switched
 // to Compact and back, which makes the browser draw the card's text again), and that the text is right.
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { openFile } from './helpers';
+
+/**
+ * The share of pixels that differ clearly (more than 48 of 255 in some channel) between two PNG pictures of the
+ * same card. Decoded in the page with a canvas. Two draws of an identical card differ a little (anti-aliasing,
+ * sub-pixel position: a few levels), so equality of bytes is too strict; a stale card (other numbers, other bar
+ * length) differs clearly over several percent of its area.
+ */
+async function clearlyDifferent(page: Page, a: Buffer, b: Buffer): Promise<number> {
+  return page.evaluate(async ([x, y]) => {
+    const load = async (b64: string) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + b64;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height);
+    };
+    const p = await load(x);
+    const q = await load(y);
+    if (p.width !== q.width || p.height !== q.height) return 1;
+    let n = 0;
+    for (let i = 0; i < p.data.length; i += 4) {
+      if (Math.max(Math.abs(p.data[i] - q.data[i]), Math.abs(p.data[i + 1] - q.data[i + 1]), Math.abs(p.data[i + 2] - q.data[i + 2])) > 48) n++;
+    }
+    return n / (p.width * p.height);
+  }, [a.toString('base64'), b.toString('base64')] as const);
+}
 
 test('the card of an observed node is painted with its new beliefs', async ({ page }, testInfo) => {
   await openFile(page, 'asia.net');
   const card = page.getByTestId('node-X');
   await expect(card).toContainText('11.0%');
+
+  const before = await card.screenshot(); // the card with the priors, for the control below
 
   // a real mouse click on the panel's button, as a person does it
   await page.getByLabel('Observe X = yes').first().click();
@@ -28,5 +61,10 @@ test('the card of an observed node is painted with its new beliefs', async ({ pa
   // keep both pictures with the report so a difference can be looked at, not guessed
   await testInfo.attach('painted-after-click', { body: painted, contentType: 'image/png' });
   await testInfo.attach('drawn-afresh', { body: fresh, contentType: 'image/png' });
-  expect(painted.equals(fresh), 'the card as painted after the click equals the card drawn afresh').toBe(true);
+  await testInfo.attach('before-the-click', { body: before, contentType: 'image/png' });
+
+  // the card as painted matches the card drawn afresh (up to anti-aliasing) ...
+  expect(await clearlyDifferent(page, painted, fresh), 'the card as painted after the click equals the card drawn afresh').toBeLessThan(0.01);
+  // ... and the check can tell: the card before the click, with the priors, is clearly not the fresh one
+  expect(await clearlyDifferent(page, before, fresh), 'control: a stale card (the priors) is told from the fresh one').toBeGreaterThan(0.01);
 });
