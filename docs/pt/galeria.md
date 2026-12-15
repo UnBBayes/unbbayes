@@ -52,12 +52,12 @@ Os testes da galeria comparam o UnBBayes com marginais de referência calculadas
 
 ## Quais modelos podem ser baixados
 
-**Download** diz se a galeria pode oferecer o arquivo do modelo para baixar (#1798). É **sim** só para um arquivo sobre o qual temos direitos: a cópia do próprio UnBBayes, ou uma cópia do bnlearn incluída com a permissão do autor. Cada **sim** cita a evidência e o arquivo oferecido. O revisor da documentação aprova cada **sim**. A evidência foi verificada em **15/12/2026**; `tools/gallery/catalogue.py` (`download()`) guarda os mesmos registros, e um teste verifica que os dois concordam.
+**Download** diz se a galeria pode oferecer o arquivo do modelo para baixar (#1798). É **sim** só para um arquivo que podemos redistribuir: a cópia do próprio UnBBayes, ou uma cópia do bnlearn incluída com a permissão do autor. Cada **sim** cita a evidência e o arquivo oferecido. O revisor da documentação aprova cada **sim**. A evidência foi verificada em **15/12/2026**; `tools/gallery/catalogue.py` (`download()`) guarda os mesmos registros, e um teste verifica que os dois concordam.
 
 | # | Id | Download | Evidência |
 |---|---|---|---|
-| 1 | `asia` | **sim** | Arquivo do próprio UnBBayes, [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), no repositório desde 2009 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
-| 2 | `alarm` | **sim** | Arquivo do próprio UnBBayes, [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), no repositório desde 2002 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
+| 1 | `asia` | **sim** | Arquivo do próprio UnBBayes com o modelo de Lauritzen e Spiegelhalter (1988), [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), no repositório desde 2009 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
+| 2 | `alarm` | **sim** | Arquivo do próprio UnBBayes com o modelo de Beinlich et al. (1989), [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), no repositório desde 2002 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
 | 3 | `sachs` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
 | 4 | `child` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
 | 5 | `darwiche-exam-grade` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |

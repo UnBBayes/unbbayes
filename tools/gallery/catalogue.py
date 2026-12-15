@@ -55,8 +55,10 @@ SHIPPED = ("sachs", "child", "insurance", "hailfinder", "win95pts")
 #: for download. They are not bnlearn's copies; the catalogue entries keep pointing at bnlearn for the
 #: provenance of the numbers.
 OWN_COPIES = {
-    "asia": {"file": "examples/bn/net/asia.net", "since": "2009-09-14", "commit": "fbfd006f7"},
-    "alarm": {"file": "examples/bn/net/alarm.net", "since": "2002-04-13", "commit": "b0015555a"},
+    "asia": {"file": "examples/bn/net/asia.net", "since": "2009-09-14", "commit": "fbfd006f7",
+             "model_by": "Lauritzen and Spiegelhalter (1988)"},
+    "alarm": {"file": "examples/bn/net/alarm.net", "since": "2002-04-13", "commit": "b0015555a",
+              "model_by": "Beinlich et al. (1989)"},
 }
 
 #: When the download evidence below was last checked (#1798).
@@ -237,7 +239,7 @@ def reference(model_id):
 
 
 def download(model_id):
-    """Whether the gallery may offer the model for download, and the evidence (#1798).
+    """Whether the gallery may redistribute the model's file for download, and the evidence (#1798).
 
     Returns a dict with ``download`` (``"yes"`` or ``"no"``), ``evidence`` (why, with the URL or the
     record it rests on), ``checked`` (the date the evidence was checked) and, for a ``yes``, ``file``:
@@ -251,8 +253,9 @@ def download(model_id):
         return {
             "download": "yes",
             "file": own["file"],
-            "evidence": "UnBBayes's own file, in the repository since %s (commit %s) and released with "
-            "UnBBayes under the GNU LGPL" % (own["since"], own["commit"]),
+            # the model's authors are credited: the file is ours, the model is theirs
+            "evidence": "UnBBayes's own file of the model by %s, in the repository since %s (commit %s) "
+            "and released with UnBBayes under the GNU LGPL" % (own["model_by"], own["since"], own["commit"]),
             "checked": DOWNLOAD_CHECKED,
         }
     if ship(model_id):

@@ -54,6 +54,15 @@ class DownloadRecordTest(unittest.TestCase):
             record = catalogue.download(model)
             self.assertEqual("yes", record["download"], model)
             self.assertEqual("examples/bn/net/%s.net" % model, record["file"])
+            # the file is ours, the model is not: its authors are credited (#2072 review)
+            self.assertIn(catalogue.OWN_COPIES[model]["model_by"], record["evidence"])
+
+    def test_the_pages_credit_the_authors_of_our_own_copies(self):
+        for page, heading in DownloadPageTest.PAGES:
+            rows = download_table(page, heading)
+            for model in catalogue.OWN_COPIES:
+                self.assertIn(catalogue.OWN_COPIES[model]["model_by"].replace(" and ", " e " if "pt/" in page else " and "),
+                              rows[model][1], (page, model))
 
     def test_bundled_bnlearn_copies_are_yes_with_the_permission(self):
         for model in catalogue.SHIPPED:

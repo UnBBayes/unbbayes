@@ -52,12 +52,12 @@ The gallery's tests compare UnBBayes with reference marginals computed with pgmp
 
 ## Which models you can download
 
-**Download** says whether the gallery may offer the model's file for download (#1798). It's **yes** only for a file we hold the rights to: UnBBayes's own copy, or a bnlearn copy bundled with its author's permission. Every **yes** names its evidence and the file it offers. The Docs reviewer signs off each **yes**. The evidence was checked on **2026-12-15**; `tools/gallery/catalogue.py` (`download()`) holds the same records, and a test checks that both agree.
+**Download** says whether the gallery may offer the model's file for download (#1798). It's **yes** only for a file we may redistribute: UnBBayes's own copy, or a bnlearn copy bundled with its author's permission. Every **yes** names its evidence and the file it offers. The Docs reviewer signs off each **yes**. The evidence was checked on **2026-12-15**; `tools/gallery/catalogue.py` (`download()`) holds the same records, and a test checks that both agree.
 
 | # | Id | Download | Evidence |
 |---|---|---|---|
-| 1 | `asia` | **yes** | UnBBayes's own file [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), in the repository since 2009 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
-| 2 | `alarm` | **yes** | UnBBayes's own file [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), in the repository since 2002 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
+| 1 | `asia` | **yes** | UnBBayes's own file of the model by Lauritzen and Spiegelhalter (1988), [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), in the repository since 2009 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
+| 2 | `alarm` | **yes** | UnBBayes's own file of the model by Beinlich et al. (1989), [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), in the repository since 2002 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
 | 3 | `sachs` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
 | 4 | `child` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
 | 5 | `darwiche-exam-grade` | no | Textbook example: cited and linked only (the book's copyright). |
