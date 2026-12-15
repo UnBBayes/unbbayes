@@ -152,14 +152,15 @@ class Client:
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         """Sends one request, retrying a 429/503 or a dropped connection with the same headers.
 
-        The same headers mean the same ``Idempotency-Key``, so an edit is never applied twice.
+        The same headers mean the same ``Idempotency-Key``, so an edit is never applied twice. A
+        connection error is retried only when that is safe (:func:`_safe_to_retry`).
         """
         attempt = 0
         while True:
             try:
                 response = self._http.request(method, PREFIX + path, **kwargs)
             except httpx.TransportError as e:
-                if attempt >= self.retries:
+                if attempt >= self.retries or not _safe_to_retry(e, method, kwargs.get("headers")):
                     raise UnBBayesError("connection_failed", f"{self.url}: {e}") from e
                 self._sleep(min(2.0**attempt, 10.0))
                 attempt += 1
@@ -175,6 +176,28 @@ class Client:
             except ValueError:
                 body = response.text
             raise UnBBayesError.from_response(response.status_code, body)
+
+
+#: Transport errors raised before the request reached the server: nothing was applied.
+NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+#: Methods that change nothing, so sending them twice is harmless.
+SAFE_METHODS = frozenset({"GET", "HEAD"})
+
+
+def _safe_to_retry(
+    error: httpx.TransportError, method: str, headers: Mapping[str, str] | None
+) -> bool:
+    """Whether a request that failed with ``error`` may be sent again.
+
+    Yes when it never reached the server, when it only reads, or when it carries an
+    ``Idempotency-Key`` (the server then applies it at most once). Otherwise no: a read timeout
+    on ``create`` or ``import_file``, which carry no key, may have created the network already,
+    and a retry would create a second one.
+    """
+    if isinstance(error, NOT_SENT) or method.upper() in SAFE_METHODS:
+        return True
+    return any(name.lower() == "idempotency-key" for name in (headers or {}))
 
 
 def _retry_after(response: httpx.Response, attempt: int) -> float:

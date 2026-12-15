@@ -31,7 +31,8 @@ rain.observe(Wet="yes").query("Rain")
 - **Any action** runs with `net.do("action_name", ...)`; `net.batch([...])` runs several, all or nothing.
 - **Errors** are `unbbayes.UnBBayesError`, with REST v1's `code`, `message`, `hint` and `details`.
 - **Retries:** a `429` or `503` with `Retry-After`, or a dropped connection, is retried with the same
-  `Idempotency-Key`, so an edit is applied at most once.
+  `Idempotency-Key`, so an edit is applied at most once. Creating or importing a network carries no
+  key, so after a timeout it is not sent again (it may have worked); retry it yourself if you must.
 - **Live tests:** start the web server, then `UNBBAYES_LIVE_URL=http://localhost:8080 uv run pytest`.
   They check the Asia anchor through the client. With `UNBBAYES_JAR` set too, a test starts the jar
   through `unbbayes.server.start()`.

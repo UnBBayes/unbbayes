@@ -102,6 +102,62 @@ def test_retries_stop_after_the_limit():
     assert raised.value.code == "busy" and len(client.waits) == client.retries
 
 
+def failing_then_ok(error: httpx.TransportError, answer: dict):
+    """A handler that raises ``error`` once, then answers ``answer``; it counts the calls."""
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) == 1:
+            raise error
+        return httpx.Response(200, json=answer)
+
+    return handler, calls
+
+
+def test_a_create_that_timed_out_while_reading_is_not_sent_again():
+    # The server may have created the network already; create sends no Idempotency-Key, so a
+    # retry could leave a second network (Python review of #1950).
+    handler, calls = failing_then_ok(httpx.ReadTimeout("slow"), VIEW)
+    with pytest.raises(UnBBayesError) as raised:
+        fake(handler).create("Rain")
+    assert raised.value.code == "connection_failed"
+    assert len(calls) == 1
+
+
+def test_an_import_that_timed_out_while_reading_is_not_sent_again(tmp_path):
+    path = tmp_path / "rain.net"
+    path.write_text("net { }")
+    handler, calls = failing_then_ok(httpx.ReadTimeout("slow"), VIEW)
+    with pytest.raises(UnBBayesError):
+        fake(handler).import_file(path)
+    assert len(calls) == 1
+
+
+def test_a_create_that_never_reached_the_server_is_sent_again():
+    for error in (
+        httpx.ConnectError("refused"),
+        httpx.ConnectTimeout("no answer"),
+        httpx.PoolTimeout("busy pool"),
+    ):
+        handler, calls = failing_then_ok(error, VIEW)
+        assert fake(handler).create("Rain")["id"] == "n1", error
+        assert len(calls) == 2
+
+
+def test_an_action_that_timed_out_is_sent_again_with_the_same_key():
+    handler, calls = failing_then_ok(httpx.ReadTimeout("slow"), {**VIEW, "version": 4})
+    fake(handler).run("n1", "add_node", {"name": "Rain"})
+    assert len(calls) == 2
+    assert calls[0].headers["Idempotency-Key"] == calls[1].headers["Idempotency-Key"]
+
+
+def test_a_read_that_timed_out_is_sent_again():
+    handler, calls = failing_then_ok(httpx.ReadTimeout("slow"), VIEW)
+    assert fake(handler).network("n1")["id"] == "n1"
+    assert len(calls) == 2
+
+
 def test_if_match_takes_a_version_or_an_etag():
     sent = []
 
