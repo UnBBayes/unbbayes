@@ -143,8 +143,7 @@ so it fits the data exactly as well. The one thing the data rule out is pointing
 which would make smoking a common effect of cancer and bronchitis; if your clicks take the network out of the
 class like that, UnBBayes warns you when you go on, and learns the tables anyway
 ([#1906](https://github.com/UnBBayes/unbbayes/issues/1906)). The rest of this page keeps the network as it
-comes. Reversing Cance → Fumante changes the probabilities of section 4 a little (Cance = Present given
-the abnormal X-ray goes from 46.17 % to 46.56 %): the tables are learned with a small prior count, which adds
+comes. Reversing Cance → Fumante changes the probabilities of section 4 a little, by less than half a percentage point: the tables are learned with a small prior count, which adds
 up differently when the arc points the other way.
 
 Compare the edges with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
