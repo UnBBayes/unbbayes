@@ -675,7 +675,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
@@ -741,10 +742,14 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      github.event_name != 'pull_request' &&
       (needs.select.outputs.learning_macos || needs.headless.outputs.learning_macos) != 'false'
     runs-on: macos-latest
     # Hosted macOS runners were often not available in Dec 2026 (see launchers), which fails the job
     # without running it; so it reports but does not block, like launchers (macos-latest).
+    # Not on a pull request (#2070): GitHub's macOS arm64 queue ("not acquired by Runner of type hosted
+    # even after multiple attempts") cancelled it before its first step on several PRs on 2026-12-15. It runs on
+    # main, release/*, tags and the nightly; a failure there is fixed first by the owning team (PLAYBOOK).
     continue-on-error: true
     timeout-minutes: 30
     steps:
