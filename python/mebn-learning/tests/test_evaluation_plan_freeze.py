@@ -43,6 +43,7 @@ VERSIONS = {
 PINS = {
     "1.0": "7d7fa59acf53e30858cf18bf62e046f33d0bf756",
     "1.1": "e3bf858de6c791c5c6310ffa000032b9e5ddf0fc",
+    "1.2": "7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb",
 }
 
 #: Where the plan is at the pinned commits, from the root of the repository.
@@ -50,7 +51,7 @@ PLAN_IN_REPOSITORY = "python/mebn-learning/docs/evaluation-plan.md"
 
 #: The rulings on the measures of H1, H2 and H6 (issue #1719), by the tags that issues, pull requests and code
 #: cite. Each has one entry in the record's "Deviations and readings". A later ruling adds its tag; none is removed.
-RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 21)))
+RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 23)))
 
 #: An invented commit SHA for the examples of the seed rule. It is no run freeze.
 EXAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"

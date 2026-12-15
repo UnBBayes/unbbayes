@@ -8,7 +8,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 |---|---|---|---|---|
 | 1.0 | 13 December 2026 (14 December UTC) | `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | `7d7fa59acf53e30858cf18bf62e046f33d0bf756` (#1755) | the freeze, after Rommel's approval of that day; he confirmed its four later rows after the freeze (#1719) |
 | 1.1 | written 13 December 2026; in force since its merge on 14 December 2026 UTC | `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | `e3bf858de6c791c5c6310ffa000032b9e5ddf0fc` (#1791) | amendment 1, after the review of the hand-over (#1755): seeds derived from the run-freeze commit; the run freeze and the seal told apart; the brief rehearsed before the run freeze. Rommel approved it before the merge (#1719) |
-| 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
+| 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | `7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb` (#1920) | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -422,3 +422,92 @@ and R15 and R16 in
     - The allowance of R14 holds here too. If the new fields would hold the run freeze for long,
       the TL can leave them out. The distance is then computed after the run by later code, and
       the report lists that as a deviation. It carries no bar.
+28. **R21 (deviation): a second run freeze of `h6c-confirm`, whose measure took the log of a
+    probability that rounding had set to zero.** Ruled on 15 December 2026 at 03:33 UTC on issue
+    #1779 (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7722420876; the count is
+    in https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7722426586). Confirmatory
+    data existed: the five commands had run at the first run-freeze commit,
+    `c34e46425635ed5321d8b09e946bdc58cc632d2a`. The research lead had opened no report, test file
+    or record of any of them. He had read the hashes, each `run.json`, the script and the two log
+    files of each command.
+    - What the log showed. The error stream of `h6c-confirm` had two warnings: a division by zero
+      in a logarithm, at the held-out log-loss of the fitted noisy-or, and an invalid value in a
+      subtraction. The other four commands printed none.
+    - The cause, from the code. The noisy-or gave the child's *on* state the probability
+      `1 - (1 - leak) * (1 - q) ** c`, where `c` is the count of related instances. `leak` and `q`
+      are kept inside 0.001 to 0.999. For a large count the product is below the rounding step of
+      1.0, for example with `q` = 0.999 and `c` = 6, or with `q` = 0.95 and `c` = 13. The *on*
+      state then got exactly 1 and every other state exactly 0, and a test entity in another state
+      got a log probability of minus infinity. The exact value is finite, about -41 nats in the
+      first example. Training is at fan-in 3 and the test world at fan-in 12, so it showed in the
+      test and not in the fit.
+    - Point 1. The registered measure is the exact log probability. The plan defines held-out
+      log-loss as minus the mean log probability of the held-out values, and the learned model
+      gives every state a positive probability. A record with a non-finite `excess_no`,
+      `excess_with` or `difference` holds a value that the frozen code failed to compute. It is
+      not a result.
+    - Point 2. No theory is dropped for it (R8, R17). No value is clipped, replaced or left out of
+      a mean.
+    - Points 3 and 4. If no record of `G-out/noisy-or/200` had a non-finite `difference`, the
+      primary tests of the first run would stand, and only secondary numbers would be computed
+      again by later code. If one or more had, the benefit test of H6 (C) of that run has no valid
+      interval, what the code printed for it is not the registered verdict, and the verdict comes
+      from a second run freeze of `h6c-confirm`.
+    - The count, made with the ruling by a script that prints how many values are missing and no
+      value. Of the 200 records of `G-out/noisy-or/200`, 2 have a non-finite `excess_no`, and 1 has
+      a non-finite `difference` and `excess_with`. In `tests.json` the benefit test lacks its
+      estimate and the upper end of its interval. The false-selection test lacks nothing. So
+      point 4 applies.
+    - Point 5: the code change of the second freeze, and nothing else. In the held-out log-loss of
+      a noisy-or the log probability is computed without the subtraction from 1: for another state
+      `log1p(-leak) + c * log1p(-q) + log(weight)`, and for the *on* state the log of
+      `-expm1(log1p(-leak) + c * log1p(-q))`. A non-finite value in the input of a primary test
+      stops the command with an error instead of printing a verdict. Nothing changes in the fit,
+      in the choice by BIC, in the margin, in the data sets, in the tests or in their thresholds.
+      One test with a worked value is added.
+    - Point 6. The second freeze covers `h6c-confirm` only. `h1`, `h2`, `h6a` and `h6b` printed no
+      warning and stand on the first freeze. Both tests of part (C), benefit and false selection,
+      are taken from the second run, since they are one command and one part. Its seeds are new:
+      they come from the second run-freeze commit, and nobody picks them.
+    - Point 7. The study's report prints both runs: the first as the frozen code wrote it, and the
+      second. A reader who takes an infinite loss at face value reads the first run as a failure
+      of part (C), and the report says so.
+    - What was not known when it was ruled: how many theories were affected, in which direction
+      the test would fall with exact values, and any number of any report. An exact loss of some
+      40 nats for each affected entity is large, so the ruling could cost part (C) as easily as
+      save it.
+    - Rommel's decision, relayed by the Chief of Staff on 15 December 2026 at 03:42 UTC: "yes, fix
+      and rerun H6 part C"
+      (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7722587414).
+    - What was done. The change is pull request #1948. The research lead checked its diff at head
+      `38f52c9598165f707b707de969240aff1d56b168` and ruled two things to be inside point 5
+      (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7723639823). The planted
+      noisy-or's held-out log-loss is computed in the same exact form as the fitted one's: both
+      are the held-out log-loss of a noisy-or, and the planted term cancels in `difference`. And
+      the check for a non-finite input stands before the benefit test, the one primary test of
+      the command that has such an input. The tech lead merged the pull request on 15 December
+      2026 at 04:41 UTC as `984461d54d12d060a78669f0fff0063cb4c926d6`, the **second run-freeze
+      commit**. The plan at that commit is version 1.1, as at the first.
+    - When this entry was written, the second run had finished with an empty error stream
+      (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7723801041). The research
+      lead had opened no report, test file or record of either run of `h6c-confirm`.
+29. **R22 (reading): a registered bar of a secondary output is read on the 95% interval.** Ruled on
+    15 December 2026 at 03:39 UTC on pull request #1946
+    (https://github.com/UnBBayes/unbbayes/pull/1946#issuecomment-7722529843), whose code computes
+    the secondary outputs of H1 and H2 from the run records. The research lead had read the
+    primary reports of `h1` and `h2`, which hold neither false parents nor aggregator accuracy.
+    He had not opened the family records, and nobody had run that code on the confirmation
+    records. So the reading was made after the primary results and before any of these secondary
+    numbers.
+    - "At most 5 false parents per 100 families from 50 root entities up" and "aggregator accuracy
+      at least 0.95 at 500" (H1, secondary) are read like the rates of R2. The bar is met when the
+      whole interval is on its side, and the end itself counts: the upper end is at most 5, or the
+      lower end is at least 0.95. It is not met when the whole interval is on the other side.
+      Otherwise the interval crosses the bar. The estimate is printed beside it.
+    - Reason: R2 already reads "at least" and "at most" on the interval for the primary rates, and
+      one plan should not read the same words in two ways. It is the stricter reading for the
+      learner.
+    - "Met" is a label on a secondary output (rule 3 of the plan). It changes nothing in the
+      verdict of H1 or H2, and Holm's correction does not cover it (threat T8).
+    - The other secondary tables have no bar and get no label: families with a to-many parent,
+      recall by variation, the distance of R20, and the slot F1 of H2.
