@@ -65,7 +65,10 @@ and, in the per-system zips, `runtime/`, the Java the server runs on. Check that
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version, for example "unbbayes-mcp 1.2.1"
 ```
+
+A misspelt option is named in the error (`unknown option: --x`), followed by the same help text.
 
 On macOS, if the system refuses to run it because it was downloaded from the internet, run
 `xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
