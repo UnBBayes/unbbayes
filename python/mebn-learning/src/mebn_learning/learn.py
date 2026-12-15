@@ -101,6 +101,9 @@ def learn_theory(
         "format": FORMAT,
         "min_support": min_support,
         "schema": schema_to_dict(schema, order),
+        # the share of each subclass among the training entities of its type: the exporter's table for the subclass
+        # node of a gate (UnBBayes needs one; the learner does not learn it)
+        "subclass_shares": {s: float(np.mean(skel.sub[s])) for subs in schema.subs.values() for s in subs},
         "families": families,
     }
 

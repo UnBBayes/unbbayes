@@ -7,6 +7,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 - **Scope of a 0.1.0 verdict (added with the release notes of 0.1.0, #1980):** H2's count of invented gates was made with subclasses drawn at random for each entity. A subclass computed from an attribute or a relation (a flag derived from a column, a class defined by an ontology) was not in the test set, and the verdict says nothing about it.
 - **`python -m mebn_learning.coverage`** (#1910): what part of a hand-built PR-OWL 1 MTheory the learner's language can state, by the rules of the plan's section 2.6: variables stated directly and with link tables, every arc with the rule that states it or leaves it out, gates and the reference inside the language. The table of the five relational MTheories of `examples/mebn` is committed ([docs/coverage.md](docs/coverage.md)). New code that no frozen command imports; demonstration material, never a confirmation set.
+- **`theory.json` has `subclass_shares`** (#1756): the share of each subclass among the training entities of its type, `{subclass: share}`. The MTheory export needs a table for the subclass node of a gate; this is it, and it is added by the exporter, not learned. The key is new, the format stays `mebn-learning-theory/1`, and no learned number changes.
 
 ## 0.1.0 (2026-12-15, tag `mebn-learning-v0.1.0`)
 
