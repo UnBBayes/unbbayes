@@ -131,6 +131,17 @@ public class MainTest {
 		assertTrue(got.toString(), got.getBoolean("built"));
 	}
 
+	@Test
+	public void anyAsIsRefusedForAUbf() throws Exception {
+		File ubf = new File(tmp.getRoot(), "m.ubf");
+		Run e = run("export", res("world-a", "theory.json"), ubf.getPath());
+		assertEquals(e.err, 0, e.code);
+		Run q = run("query", ubf.getPath(), res("world-a", "roundtrip.json"), "--node", "A0", "--entity", "T0x0", "--any-as", "chain", "--out",
+				new File(tmp.getRoot(), "x.json").getPath());
+		assertEquals(2, q.code);
+		assertTrue(q.err, q.err.contains("--any-as"));
+	}
+
 	private File write(String name, String text) throws Exception {
 		File f = new File(tmp.getRoot(), name);
 		Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));

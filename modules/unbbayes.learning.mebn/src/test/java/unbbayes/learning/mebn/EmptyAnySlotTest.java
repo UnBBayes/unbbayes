@@ -60,8 +60,11 @@ public class EmptyAnySlotTest {
 		return fx;
 	}
 
+	private boolean chain = false;
+
 	private RoundTrip.Result query(String attr, int[] children, int other, boolean inSub, boolean nativeGate) throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
+		exporter.setAnyChain(chain);
 		exporter.setNativeGates(nativeGate);
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "E");
 		Findings.load(mebn, findings(children, other, inSub), java.util.Arrays.asList("Other", "Cause"));
@@ -119,6 +122,14 @@ public class EmptyAnySlotTest {
 				assertRow("Z inSub=" + inSub + " children=" + java.util.Arrays.toString(children), inSub ? Z[any(children)] : Z[2], r.marginals);
 			}
 		}
+	}
+
+	/** The same cases with the chain (#1759): a second feature and a gate beside the chained ANY, c = 0, 1 and 2. */
+	@Test
+	public void theChainKeepsTheSecondFeatureAndTheGateToo() throws Exception {
+		chain = true;
+		aSecondFeatureWithAnEmptySlotStillSeesTheFirst();
+		aGateStillAppliesWhenTheAnySlotIsEmpty();
 	}
 
 	@Test

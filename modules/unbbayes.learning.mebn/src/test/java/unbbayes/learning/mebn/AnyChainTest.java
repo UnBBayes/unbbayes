@@ -1,7 +1,6 @@
 package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Random;
@@ -86,6 +85,6 @@ public class AnyChainTest {
 			assertEquals("c=" + c, any ? 0.8 : 0.3, got[0], 1e-6);
 		}
 		// the same slot with a state other than the tested one is false
-		assertTrue(query(3, new int[] { 2, 2, 2, 0, 0, 2 }, true)[0] > 0.29);
+		assertEquals(0.3, query(3, new int[] { 2, 2, 2, 0, 0, 2 }, true)[0], 1e-6);
 	}
 }

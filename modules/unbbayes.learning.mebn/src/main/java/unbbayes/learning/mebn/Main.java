@@ -223,6 +223,9 @@ public final class Main {
 				gates = RoundTrip.nativeGates(exporter);
 			} else {
 				File ubf = new File(positional.get(0));
+				if (o.containsKey("--any-as")) {
+					throw new UsageException("--any-as applies to a theory.json that query exports itself; a .ubf is what it was exported as");
+				}
 				if (!ubf.isFile()) {
 					throw new IOException("no such file: " + positional.get(0));
 				}
