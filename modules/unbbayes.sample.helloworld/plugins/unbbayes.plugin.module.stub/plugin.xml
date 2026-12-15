@@ -3,7 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' stub module. -->
 <plugin id="unbbayes.plugin.module.stub" version="1.0.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -23,7 +24,7 @@
         
 		<parameter id="description" value="Stub" />
 		<!-- This icon must be changed -->
-		<parameter id="icon" value="plugin-icon.png" />
+		<parameter id="icon" value="plugin-icon.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

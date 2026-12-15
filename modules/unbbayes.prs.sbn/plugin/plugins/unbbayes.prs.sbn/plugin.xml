@@ -3,8 +3,8 @@
 <!-- This is a plugin descriptor for general learning module -->
 <plugin id="unbbayes.prs.sbn" version="0.2.0">
 	<requires>
-		<import plugin-id="unbbayes.util.extension.core"
-			plugin-version="4.22.19" />
+		<!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+		<import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
 		<import plugin-id="unbbayes.learning" plugin-version="1.3.2" />
 		<import plugin-id="unbbayes.io.CountCompatibleNetIO"
 			plugin-version="1.0.1" />
@@ -39,7 +39,7 @@
 			value="unbbayes.gui.sbn.table.extension.OpinionTablePanelBuilder" />
 		<parameter id="description"
 			value="Panel to edit opinions (Subjective Logic)." />
-		<parameter id="icon" value="opinions.png" />
+		<parameter id="icon" value="opinions.svg" />
 	</extension>
 
 

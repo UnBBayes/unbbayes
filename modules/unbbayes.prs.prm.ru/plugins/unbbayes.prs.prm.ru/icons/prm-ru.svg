@@ -1,0 +1,8 @@
+<!-- PRM with reference uncertainty plug-in icon: two tables joined by an uncertain (dashed) relation. Drawn in Lucide's style like the core's icons (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes (#1810). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="3" width="9" height="10" rx="1" />
+  <path d="M2 7h9" />
+  <rect x="13" y="11" width="9" height="10" rx="1" />
+  <path d="M13 15h9" />
+  <path d="M11 10h1v7h1" stroke-dasharray="2 2" />
+</svg>

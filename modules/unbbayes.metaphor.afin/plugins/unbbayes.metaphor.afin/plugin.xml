@@ -4,7 +4,8 @@
      This is basically a customization of Medical Metaphor -->
 <plugin id="unbbayes.metaphor.afin" version="1.2.2">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -25,7 +26,7 @@
         <parameter id="name" value="AFIN Metaphor" />
         <parameter id="builder" value="unbbayes.metaphor.afin.extension.jpf.Afin" />
 		<parameter id="description" value="Metaphor for AFIN project" />
-		<parameter id="icon" value="open.png" />
+		<parameter id="icon" value="afin.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>
