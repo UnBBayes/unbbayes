@@ -1,0 +1,20 @@
+"""The cases of H9 (#1758): the shape the Java test ``H9Test`` relies on."""
+
+import json
+
+from mebn_learning import h9
+
+
+def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path):
+    assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
+    d = tmp_path / "h9-01"
+    assert (d / "theory.json").exists()
+    cases = sorted(d.glob("case-*.json"))
+    assert len(cases) == h9.CASES == 10
+    for c in cases:
+        fx = json.loads(c.read_text())
+        assert len(fx["queries"]) == h9.QUERIES == 5
+        for q in fx["queries"]:
+            assert h9.cells(q) <= h9.MAX_CELLS
+            assert all(r["count"] <= h9.MAX_RELATED for r in q["related"])
+            assert abs(sum(q["expected"]) - 1.0) < 1e-9

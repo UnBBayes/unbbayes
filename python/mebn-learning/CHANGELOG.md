@@ -12,6 +12,8 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 - **`mebn-learning export` and `query`** (#1756): a learned theory runs in UnBBayes. `export` writes the MTheory as a UBF file and an export report (fidelity class per family, gate route, table size); `query` runs SSBN queries on it through `java -cp` (class `unbbayes.learning.mebn.Main`, no window) and writes the posteriors as JSON. **Limits, first line: `MODE` has no exact form in the stock editor, and the exporter does not write noisy-or yet, so theories with such families are exported with `approximated: true` and do not count; learn with `--aggregators VALUE,ANY`. UnBBayes builds a query's network only while each node's table (states x r^c cells for c related instances of an r-state parent) fits, about 2^20 cells: in the round trip every query up to that size matched the learner (largest difference 8.6e-08) and 3 of 252 were larger and were not built.** See [docs/export-mtheory.md](docs/export-mtheory.md).
 - **Fix: an empty `ANY` slot no longer gives a wrong answer** (#1756): an `ANY` over a to-many slot is exported as a deterministic helper node; before, an entity with no related instance next to another parent (gate, second feature) got the family's last row. `query` output has `context_failures`. See [docs/export-mtheory.md](docs/export-mtheory.md) (limits).
 
+- **H9, the export bar** (#1758): 20 theories, 10 cases, 5 queries each, through UnBBayes against the learner, all within 1e-6 (largest difference 1.43e-07). `python -m mebn_learning.h9` writes the cases, `H9Test` runs them. See [docs/h9-export-bar.md](docs/h9-export-bar.md).
+
 ### Where each 0.2.0 change is documented
 
 | Change | Page |
@@ -19,6 +21,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 | `mebn-learning export` and `query`, their limits | [docs/export-mtheory.md](docs/export-mtheory.md) |
 | `learn --aggregators VALUE,ANY` (#1997) | [docs/aggregators.md](docs/aggregators.md) |
 | `theory.json` `subclass_shares` (#1756) | [docs/export-mtheory.md](docs/export-mtheory.md) (limits) and the export module's README (`modules/unbbayes.learning.mebn/README.md`) |
+| H9, the export bar (#1758) | [docs/h9-export-bar.md](docs/h9-export-bar.md) |
 | `python -m mebn_learning.coverage` (#1910) | [docs/coverage.md](docs/coverage.md) |
 | Scope of a 0.1.0 verdict (#1980) | [docs/release-0.1.0.md](docs/release-0.1.0.md) |
 
