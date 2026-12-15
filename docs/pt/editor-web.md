@@ -44,8 +44,9 @@ rede, 1000 por padrão).
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
-  Abrir o mesmo exemplo de novo reabre a sua cópia enquanto ninguém a editar, para a lista não se encher
-  de cópias.
+  A cópia é compartilhada: enquanto ninguém a editar, todo mundo que abre esse exemplo recebe a mesma cópia,
+  então outro visitante pode ver a sua evidência e você a dele (#1879). Depois que alguém a edita, a próxima
+  pessoa que abrir o exemplo recebe uma cópia nova. Para trabalhar sozinho, faça uma alteração antes ou comece uma rede nova.
 - A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
   encontrar uma rede de novo.
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
