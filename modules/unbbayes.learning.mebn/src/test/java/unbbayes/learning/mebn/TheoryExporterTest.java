@@ -163,6 +163,62 @@ public class TheoryExporterTest {
 		assertEquals(1, again.getParentInputNodesList().size());
 	}
 
+	/**
+	 * Person Age (3 states); Course teacher -> Person; Course Level; Course Size has two features, ANY(0) of the Level of
+	 * the courses of the same teacher (a path against a relation and back: the sibling is another course) and VALUE of
+	 * the teacher's Age, and is gated by the subclass Course_s (false: the default row).
+	 */
+	private static final String THEORY4 = "{\"format\":\"mebn-learning-theory/1\","
+			+ "\"schema\":{\"types\":[\"Person\",\"Course\"],"
+			+ "\"fks\":[{\"name\":\"teacher\",\"src\":\"Course\",\"dst\":\"Person\"}],"
+			+ "\"attrs\":[{\"name\":\"Age\",\"etype\":\"Person\",\"r\":3},"
+			+ "{\"name\":\"Level\",\"etype\":\"Course\",\"r\":2},{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2}],"
+			+ "\"subs\":{\"Course\":[\"Course_s\"]},\"order\":[\"Age\",\"Level\",\"Size\"]},"
+			+ "\"families\":{"
+			+ "\"Age\":{\"entity_type\":\"Person\",\"states\":3,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.2,0.3,0.5]]}},"
+			+ "\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.4,0.6]]}},"
+			+ "\"Size\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[{},{}],\"map\":{\"features\":["
+			+ "{\"path\":[{\"fk\":\"teacher\",\"fwd\":true},{\"fk\":\"teacher\",\"fwd\":false}],\"attr\":\"Level\",\"agg\":[\"ANY\",0]},"
+			+ "{\"path\":[{\"fk\":\"teacher\",\"fwd\":true}],\"attr\":\"Age\",\"agg\":[\"VALUE\"]}],"
+			+ "\"gate\":{\"sub\":\"Course_s\",\"positive\":false},\"gate_probability\":0.25,\"table\":["
+			+ "[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6],[0.5,0.5],[0.6,0.4],[0.7,0.3]]}}}}";
+
+	@Test
+	public void anAnyFeatureOverASiblingPathAndAGateExportWithTheDefaultRowInTheElseBranch() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY4), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertEquals(3, size.getParentInputNodesList().size());
+		// teacher context, sibling context, and "the sibling is not the course itself"
+		assertEquals(3, size.getMFrag().getContextNodeList().size());
+		String script = size.getTableFunction();
+		TheoryExporter.checkScript(size);
+		assertTrue(script, script.indexOf("Course_s = false") >= 0);
+		assertTrue(script, script.endsWith("[\n   Size_s0 = 0.700000000,\n   Size_s1 = 0.300000000\n]"));
+		String golden = new String(Files.readAllBytes(new File("src/test/resources/golden/Size.lpd").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8);
+		assertEquals(golden.replace("\r\n", "\n"), script.replace("\r\n", "\n") + "\n");
+		ResidentNode sub = resident(mebn, "Course_s_MFrag", "Course_s");
+		assertEquals(unbbayes.prs.mebn.IResidentNode.BOOLEAN_RV_STATES, sub.getTypeOfStates());
+		TheoryExporter.checkScript(sub);
+		File ubf = new File(tmp.newFolder(), "T.ubf");
+		exporter.save(mebn, ubf);
+		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
+		assertEquals(3, resident(loaded, "Size_MFrag", "Size").getMFrag().getContextNodeList().size());
+		assertEquals(size.getTableFunction(), resident(loaded, "Size_MFrag", "Size").getTableFunction());
+	}
+
+	@Test
+	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
+		try {
+			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");
+			fail("expected IllegalArgumentException");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("disagrees with the schema"));
+		}
+	}
+
 	@Test
 	public void aParentThatIsNotExportedMakesTheChildNotExportedInsteadOfFailingTheTheory() {
 		// Level has a MODE parent on Age, so it is not exported; Size has Level as a VALUE parent

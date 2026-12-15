@@ -18,6 +18,7 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
@@ -80,6 +81,7 @@ public class TheoryExporter {
 				attrs.put(attrList.getJSONObject(i).getString("name"), attrList.getJSONObject(i));
 			}
 			Map<String, ResidentNode> residents = new HashMap<String, ResidentNode>();
+			Map<String, ResidentNode> subs = new HashMap<String, ResidentNode>();
 			JSONArray order = schema.getJSONArray("order");
 			JSONObject families = theory.getJSONObject("families");
 			for (int i = 0; i < order.length(); i++) {
@@ -91,10 +93,6 @@ public class TheoryExporter {
 				if (!declared.getString("etype").equals(fam.getString("entity_type"))
 						|| declared.getInt("r") != fam.getInt("states")) {
 					throw new IllegalArgumentException(attr + ": the family disagrees with the schema (entity type or number of states)");
-				}
-				if (!map.isNull("gate")) {
-					notExported.add(attr + ": has a gate (not exported yet)");
-					continue;
 				}
 				if (features.length() == 0) {
 					residents.put(attr, addMarginalAttribute(mebn, attr, fam.getString("entity_type"),
@@ -112,7 +110,7 @@ public class TheoryExporter {
 					notExported.add(attr + ": " + why + " (not exported yet)");
 					continue;
 				}
-				residents.put(attr, addFamilyWithParents(mebn, schema, residents, attr, fam, features));
+				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, attr, fam, features));
 			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
@@ -222,68 +220,158 @@ public class TheoryExporter {
 		}
 		for (int i = 0; i < features.length(); i++) {
 			JSONObject f = features.getJSONObject(i);
-			if (!"VALUE".equals(f.getJSONArray("agg").getString(0))) {
-				return "aggregator " + f.getJSONArray("agg").getString(0);
+			String kind = f.getJSONArray("agg").getString(0);
+			if (!"VALUE".equals(kind) && !"ANY".equals(kind)) {
+				return "aggregator " + kind;
 			}
 			JSONArray path = f.getJSONArray("path");
+			String type = fam.getString("entity_type");
 			for (int k = 0; k < path.length(); k++) {
-				if (!path.getJSONObject(k).getBoolean("fwd")) {
-					return "a path against a relation";
-				}
+				JSONObject step = path.getJSONObject(k);
+				type = stepEnd(schema, step.getString("fk"), step.getBoolean("fwd"), type);
 			}
 		}
 		return null;
 	}
 
+	/** The type reached by one step of a path. */
+	private static String stepEnd(JSONObject schema, String fk, boolean fwd, String from) throws JSONException {
+		JSONArray fks = schema.getJSONArray("fks");
+		for (int i = 0; i < fks.length(); i++) {
+			JSONObject o = fks.getJSONObject(i);
+			if (o.getString("name").equals(fk)) {
+				String start = fwd ? o.getString("src") : o.getString("dst");
+				if (!start.equals(from)) {
+					throw new IllegalArgumentException("The relation " + fk + " does not start at " + from);
+				}
+				return fwd ? o.getString("dst") : o.getString("src");
+			}
+		}
+		throw new IllegalArgumentException("Unknown relation in a path: " + fk);
+	}
+
 	/**
-	 * A family whose parents are all <code>VALUE</code> over paths that follow relations forwards (one related
-	 * instance): one input node per feature, the context nodes that tie the ordinary variables along the paths, and a
-	 * nested "if any ... have" script over the rows of the table (the first feature is the most significant, as in
-	 * the learner's <code>config_index</code>).
+	 * A family with parents: one input node per feature, the context nodes that tie the ordinary variables along the
+	 * paths (a forward step is <code>equalTo(next, f(current))</code>, a backward one
+	 * <code>equalTo(current, f(next))</code>), an input node for the gate when there is one, and a nested "if any ...
+	 * have" script over the rows of the table (the first feature is the most significant, as in the learner's
+	 * <code>config_index</code>). An <code>ANY(v)</code> feature has two states, false then true. A gated table has
+	 * one more row, the last, used when the gate fails.
 	 */
 	private ResidentNode addFamilyWithParents(MultiEntityBayesianNetwork mebn, JSONObject schema,
-			Map<String, ResidentNode> residents, String name, JSONObject fam, JSONArray features) throws JSONException {
+			Map<String, ResidentNode> residents, Map<String, ResidentNode> subs, String name, JSONObject fam,
+			JSONArray features) throws JSONException {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ObjectEntity childType = entity(mebn, fam.getString("entity_type"));
 		ResidentNode node = addResident(mebn, mfrag, name, childType);
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 		List<String> stateNames = addStates(mebn, node, name, fam.getInt("states"));
+		OrdinaryVariable own = node.getOrdinaryVariableList().get(0);
 		// ordinary variables by the path that reaches them (the child's own is the empty path)
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
-		byPath.put("", node.getOrdinaryVariableList().get(0));
-		List<OrdinaryVariable> featureVars = new ArrayList<OrdinaryVariable>();
-		List<ResidentNode> featureParents = new ArrayList<ResidentNode>();
+		byPath.put("", own);
+		List<OrdinaryVariable> vars = new ArrayList<OrdinaryVariable>();
+		List<ResidentNode> parents = new ArrayList<ResidentNode>();
+		List<String> kinds = new ArrayList<String>();
+		List<Integer> values = new ArrayList<Integer>();
 		for (int j = 0; j < features.length(); j++) {
 			JSONObject f = features.getJSONObject(j);
 			JSONArray path = f.getJSONArray("path");
 			String key = "";
-			OrdinaryVariable current = byPath.get("");
+			OrdinaryVariable current = own;
 			String currentType = fam.getString("entity_type");
 			for (int k = 0; k < path.length(); k++) {
 				String fk = path.getJSONObject(k).getString("fk");
-				key = key + "/" + fk;
+				boolean fwd = path.getJSONObject(k).getBoolean("fwd");
+				key = key + (fwd ? "/" : "\\") + fk;
 				OrdinaryVariable next = byPath.get(key);
-				String nextType = fkTarget(schema, fk, currentType);
+				String nextType = stepEnd(schema, fk, fwd, currentType);
 				if (next == null) {
 					next = new OrdinaryVariable(uniqueOvName(mfrag, "o" + nextType), entity(mebn, nextType).getType(), mfrag);
 					mfrag.addOrdinaryVariable(next);
-					addEqualToContext(mebn, mfrag, name, byPath.size(), next, residentOf(mebn, fk), current);
+					if (fwd) {
+						addEqualToContext(mebn, mfrag, name, byPath.size(), next, residentOf(mebn, fk), current);
+					} else {
+						addEqualToContext(mebn, mfrag, name, byPath.size(), current, residentOf(mebn, fk), next);
+					}
 					byPath.put(key, next);
 				}
 				current = next;
 				currentType = nextType;
+			}
+			if (current != own && currentType.equals(fam.getString("entity_type")) && !byPath.containsKey("neq" + key)) {
+				// the learner does not count an entity as its own parent when a path returns to it
+				addNotEqualContext(mebn, mfrag, name, byPath.size() + byPath.size() * 100, current, own);
+				byPath.put("neq" + key, current);
 			}
 			ResidentNode parent = residents.get(f.getString("attr"));
 			if (parent == null) {
 				throw new IllegalArgumentException(name + " has the parent " + f.getString("attr") + ", which is not exported");
 			}
 			addInput(mebn, mfrag, node, parent, current, name + "_in" + j);
-			featureVars.add(current);
-			featureParents.add(parent);
+			vars.add(current);
+			parents.add(parent);
+			String kind = f.getJSONArray("agg").getString(0);
+			kinds.add(kind);
+			values.add("ANY".equals(kind) ? f.getJSONArray("agg").getInt(1) : -1);
 		}
-		node.setTableFunction(familyScript(stateNames, fam.getJSONObject("map").getJSONArray("table"), featureVars,
-				featureParents, 0, 0, features.length()));
+		JSONObject map = fam.getJSONObject("map");
+		JSONArray table = map.getJSONArray("table");
+		int cells = 1;
+		for (int j = 0; j < parents.size(); j++) {
+			cells *= "ANY".equals(kinds.get(j)) ? 2 : parents.get(j).getPossibleValueList().size();
+		}
+		boolean gated = !map.isNull("gate");
+		if (table.length() != cells + (gated ? 1 : 0)) {
+			throw new IllegalArgumentException(name + ": the table has " + table.length() + " rows, expected "
+					+ (cells + (gated ? 1 : 0)));
+		}
+		String body = familyScript(stateNames, table, vars, parents, kinds, values, 0, 0);
+		if (gated) {
+			JSONObject gate = map.getJSONObject("gate");
+			ResidentNode sub = subs.get(gate.getString("sub"));
+			if (sub == null) {
+				sub = addSubclass(mebn, schema, gate.getString("sub"), fam.getString("entity_type"),
+						map.optDouble("gate_probability", 0.5));
+				subs.put(gate.getString("sub"), sub);
+			}
+			addInput(mebn, mfrag, node, sub, own, name + "_gate");
+			String state = gate.getBoolean("positive") ? "true" : "false";
+			body = "if any " + own.getName() + " have ( " + sub.getName() + " = " + state + " ) " + then(body) + "\nelse "
+					+ rowScript(stateNames, table.getJSONArray(cells));
+		}
+		node.setTableFunction(body);
 		return node;
+	}
+
+	/**
+	 * A subclass given as data: a boolean resident node without parents on the entity type (MEBN's own subtypes are
+	 * not used; the learner's gate is a data column). Its table is the share of entities in the subclass.
+	 */
+	private ResidentNode addSubclass(MultiEntityBayesianNetwork mebn, JSONObject schema, String name, String type,
+			double share) {
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, type));
+		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		node.setTableFunction(LpdScript.table(java.util.Arrays.asList("true", "false", "absurd"),
+				new double[] { share, 1.0 - share, 0.0 }));
+		return node;
+	}
+
+	/** The "then" part of an if: the grammar wants a statement, "[ ... ]", so a nested if goes inside brackets. */
+	private static String then(String script) {
+		return script.startsWith("if") ? "[ " + script + " ]" : script;
+	}
+
+	private static String rowScript(List<String> states, JSONArray row) throws JSONException {
+		double[] p = new double[row.length()];
+		for (int k = 0; k < p.length; k++) {
+			p[k] = row.getDouble(k);
+		}
+		return LpdScript.table(states, p);
 	}
 
 	private List<String> addStates(MultiEntityBayesianNetwork mebn, ResidentNode node, String name, int states) {
@@ -311,20 +399,6 @@ public class TheoryExporter {
 			name = base + n++;
 		}
 		return name;
-	}
-
-	private static String fkTarget(JSONObject schema, String fk, String from) throws JSONException {
-		JSONArray fks = schema.getJSONArray("fks");
-		for (int i = 0; i < fks.length(); i++) {
-			JSONObject o = fks.getJSONObject(i);
-			if (o.getString("name").equals(fk)) {
-				if (!o.getString("src").equals(from)) {
-					throw new IllegalArgumentException("The relation " + fk + " does not start at " + from);
-				}
-				return o.getString("dst");
-			}
-		}
-		throw new IllegalArgumentException("Unknown relation in a path: " + fk);
 	}
 
 	private ResidentNode residentOf(MultiEntityBayesianNetwork mebn, String relation) {
@@ -362,6 +436,28 @@ public class TheoryExporter {
 		mfrag.addContextNode(ctx);
 	}
 
+	/** The context node <code>not(equalTo(a, b))</code>: two ordinary variables of the same type are two entities. */
+	private void addNotEqualContext(MultiEntityBayesianNetwork mebn, MFrag mfrag, String owner, int index,
+			OrdinaryVariable a, OrdinaryVariable b) {
+		String name = owner + "_ctx" + index;
+		if (mebn.getNamesUsed().contains(name)) {
+			throw new IllegalArgumentException("Duplicate name in the schema: " + name);
+		}
+		BuiltInRV not = new BuiltInRVNot();
+		BuiltInRV equalTo = new BuiltInRVEqualTo();
+		ContextNode ctx = new ContextNode(name, mfrag);
+		mebn.getNamesUsed().add(name);
+		NodeFormulaTree root = new NodeFormulaTree(not.getName(), EnumType.SIMPLE_OPERATOR, EnumSubType.NOT, not);
+		root.setMnemonic(not.getMnemonic());
+		NodeFormulaTree eq = new NodeFormulaTree(equalTo.getName(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, equalTo);
+		eq.setMnemonic(equalTo.getMnemonic());
+		eq.addChild(new NodeFormulaTree(a.getName(), EnumType.OPERAND, EnumSubType.OVARIABLE, a));
+		eq.addChild(new NodeFormulaTree(b.getName(), EnumType.OPERAND, EnumSubType.OVARIABLE, b));
+		root.addChild(eq);
+		ctx.setFormulaTree(root);
+		mfrag.addContextNode(ctx);
+	}
+
 	/** An input node that is an instance of {@code parent} on {@code ov}, and the edge from it to {@code child}. */
 	private void addInput(MultiEntityBayesianNetwork mebn, MFrag mfrag, ResidentNode child, ResidentNode parent,
 			OrdinaryVariable ov, String name) {
@@ -386,33 +482,38 @@ public class TheoryExporter {
 	}
 
 	/**
-	 * The script of the rows of a table: for feature {@code depth} one "if any o have (P = state)" per state, the
-	 * last as the else, and inside each the script of the next feature.
+	 * The script of the rows of a table. For feature {@code depth}: a <code>VALUE</code> one gets one "if any o have
+	 * (P = state)" per state of the parent, the last as the else; an <code>ANY(v)</code> one gets one branch,
+	 * "if any o have (P = v)" for true, and the else for false. Inside each, the script of the next feature.
 	 */
 	private String familyScript(List<String> childStates, JSONArray table, List<OrdinaryVariable> vars,
-			List<ResidentNode> parents, int depth, int rowOffset, int features) throws JSONException {
-		if (depth == features) {
-			JSONArray row = table.getJSONArray(rowOffset);
-			double[] p = new double[row.length()];
-			for (int k = 0; k < p.length; k++) {
-				p[k] = row.getDouble(k);
-			}
-			return LpdScript.table(childStates, p);
+			List<ResidentNode> parents, List<String> kinds, List<Integer> values, int depth, int rowOffset)
+			throws JSONException {
+		if (depth == parents.size()) {
+			return rowScript(childStates, table.getJSONArray(rowOffset));
 		}
 		ResidentNode parent = parents.get(depth);
+		boolean any = "ANY".equals(kinds.get(depth));
 		List<String> states = new ArrayList<String>();
 		for (unbbayes.prs.mebn.entity.Entity e : parent.getPossibleValueList()) {
 			states.add(e.getName());
 		}
 		int stride = 1;
-		for (int d = depth + 1; d < features; d++) {
-			stride *= parents.get(d).getPossibleValueList().size();
+		for (int d = depth + 1; d < parents.size(); d++) {
+			stride *= "ANY".equals(kinds.get(d)) ? 2 : parents.get(d).getPossibleValueList().size();
+		}
+		String o = vars.get(depth).getName();
+		if (any) {
+			String yes = familyScript(childStates, table, vars, parents, kinds, values, depth + 1, rowOffset + stride);
+			String no = familyScript(childStates, table, vars, parents, kinds, values, depth + 1, rowOffset);
+			return "if any " + o + " have ( " + parent.getName() + " = " + states.get(values.get(depth)) + " ) " + then(yes)
+					+ "\nelse " + no;
 		}
 		StringBuilder sb = new StringBuilder();
 		for (int s = 0; s < states.size(); s++) {
-			String inner = familyScript(childStates, table, vars, parents, depth + 1, rowOffset + s * stride, features);
+			String inner = familyScript(childStates, table, vars, parents, kinds, values, depth + 1, rowOffset + s * stride);
 			if (s + 1 < states.size()) {
-				sb.append(s == 0 ? "if" : "else if").append(" any ").append(vars.get(depth).getName()).append(" have ( ")
+				sb.append(s == 0 ? "if" : "else if").append(" any ").append(o).append(" have ( ")
 						.append(parent.getName()).append(" = ").append(states.get(s)).append(" ) ").append(then(inner)).append("\n");
 			} else {
 				sb.append("else ").append(inner).append("\n");
