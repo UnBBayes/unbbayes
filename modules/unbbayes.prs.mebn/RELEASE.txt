@@ -7,6 +7,10 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1805		The MEBN menu item, the identity-node button and the MTheory view icon are SVG icons that follow the light and dark themes; editor tabs that plug-ins add can use SVG icons too.
 
+BUG LIST
+Number	Request ID	Summary
+1	1759		The chain option of a Boolean node (setToLimitQuantityOfParentsInstances) now works when a node of another resident node reads the chained node, and a chain node counts as an instance of the other parent: before, such a child failed to compile or counted only the last parent instance.
+
 
 UNBBAYES PLUGIN - MEBN VERSION 1.20.20
 ----------------------------

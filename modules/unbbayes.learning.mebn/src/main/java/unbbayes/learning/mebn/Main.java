@@ -34,15 +34,18 @@ public final class Main {
 	static final int OK = 0, FAILED = 1, USAGE = 2;
 
 	static final String USAGE_TEXT = String.join("\n",
-			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node]",
+			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as chain|parents]",
 			"       Main query MODEL FINDINGS.json --node NODE --entity ENTITY [--node NODE --entity ENTITY ...]",
-			"                  [--observe ATTR,ATTR] --out POSTERIORS.json",
+			"                  [--observe ATTR,ATTR] [--any-as chain|parents] --out POSTERIORS.json",
 			"",
 			"export  writes the MTheory of a theory.json (format mebn-learning-theory/1) as a UBF file, and with --report the",
 			"        export report: per family its fidelity class, gate route, related instances and table size; 'approximated' and",
 			"        'counts' for the theory. A family that cannot be exported (MODE, noisy-or) is listed, never written silently.",
 			"        --gate-as input_node writes every gate as an input node (it marginalises an unobserved subclass; the default",
 			"        context_node does not).",
+			"        --any-as chain writes an ANY over a to-many slot as a chain of two-parent nodes (checked up to 500 related instances); the",
+			"        default parents writes it over the instances themselves (a table of r^c cells, exponential in c). A chain model needs the",
+			"        query run with pruning off (query does so by itself); in the UnBBayes editor switch pruning off in the algorithm options.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
@@ -148,7 +151,7 @@ public final class Main {
 
 	private static void export(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--name", "--report", "--gate-as", "--any-as"));
 		if (positional.size() != 2) {
 			throw new UsageException("export needs THEORY.json and OUT.ubf");
 		}
@@ -159,6 +162,7 @@ public final class Main {
 		String name = o.containsKey("--name") ? o.get("--name").get(0) : stem(positional.get(1));
 		JSONObject theory = readJson(positional.get(0));
 		TheoryExporter exporter = new TheoryExporter();
+		exporter.setAnyChain(anyChain(o));
 		exporter.setNativeGates(gateAs.equals(TheoryExporter.GATE_AS_CONTEXT_NODE));
 		MultiEntityBayesianNetwork mebn = exporter.export(theory, name);
 		exporter.save(mebn, new File(positional.get(1)).getAbsoluteFile());
@@ -171,6 +175,14 @@ public final class Main {
 				+ (report.getBoolean("counts") ? "" : "; counts: false (see the report)"));
 	}
 
+	private static boolean anyChain(Map<String, List<String>> o) throws UsageException {
+		String v = o.containsKey("--any-as") ? o.get("--any-as").get(0) : "parents";
+		if (!v.equals("chain") && !v.equals("parents")) {
+			throw new UsageException("--any-as must be chain or parents");
+		}
+		return v.equals("chain");
+	}
+
 	private static String stem(String path) {
 		String n = new File(path).getName();
 		int dot = n.lastIndexOf('.');
@@ -179,7 +191,7 @@ public final class Main {
 
 	private static void query(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as"));
 		if (positional.size() != 2) {
 			throw new UsageException("query needs MODEL and FINDINGS.json");
 		}
@@ -206,10 +218,14 @@ public final class Main {
 			Map<String, String> gates;
 			if (positional.get(0).endsWith(".json")) {
 				exporter = new TheoryExporter();
+				exporter.setAnyChain(anyChain(o));
 				mebn = exporter.export(readJson(positional.get(0)), stem(positional.get(0)));
 				gates = RoundTrip.nativeGates(exporter);
 			} else {
 				File ubf = new File(positional.get(0));
+				if (o.containsKey("--any-as")) {
+					throw new UsageException("--any-as applies to a theory.json that query exports itself; a .ubf is what it was exported as");
+				}
 				if (!ubf.isFile()) {
 					throw new IOException("no such file: " + positional.get(0));
 				}

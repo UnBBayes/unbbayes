@@ -18,6 +18,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1759">
+				Plug-in MEBN 1.21.0: the chain option of a Boolean resident node (ResidentNode.setToLimitQuantityOfParentsInstances) works when another node reads the chained node, and the chain nodes count as instances of the other parent in the LPD script; before, such a child failed to compile or used only the last parent instance. (1759)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="552">
 				A plug-in can translate the menu name and tool tip of its extensions with a resource bundle named &lt;plugin id&gt;.PluginResources (keys &lt;extension id&gt;.name and &lt;extension id&gt;.description); see unbbayes.util.extension.PluginTexts and the plug-in guide. Plug-ins with a bundle still load on 4.49.0, which shows the plugin.xml text. (552)
 			</action>

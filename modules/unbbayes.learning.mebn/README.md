@@ -25,16 +25,22 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   with `MIN`, `MAX` and `CARDINALITY` it matches the learner's `1 - (1 - leak)(1 - q)^c` to 4e-8 for c up to K and saturates beyond (the
   bound `(1 - leak)(1 - q)^K` holds). The static compile passes with an empty `CARDINALITY`.
 * **An SSBN has one parent node per related instance**, so an entity with `c` related instances of a parent with `r` states gets a
-  table of `states * r^c` cells in an array of floats. Above about 2^20 cells UnBBayes cannot build it (`ArrayIndexOutOfBounds`), however
-  exact the script is. The report says, per family, the table size on the training data's largest count (`CELL_LIMIT_BITS`), and a theory
-  `counts` only when every table can be built there. On generated data with fan-in 3 and 6 root entities some entities already need
-  2^22 to 2^74 cells.
-  The round-trip test fixes the largest table it builds (`MAX_CELLS`, 2^20) in its code; a query over it is listed (node, c, cells) and is neither a
-  match nor an export failure. In `world-big` 3 of 252 queries are over the limit; every family of the five other worlds is checked on a built query,
-  and a to-many family on one with c of at least 2. The engine's chain option for Boolean nodes (`setToLimitQuantityOfParentsInstances`, #1218) is refused
-  for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`), so it does not build those queries.
-  **For users:** UnBBayes builds a query's network only while each node's table fits; a node with c related instances of an r-state parent needs
-  states x r^c cells. Real data with dozens of related instances will hit this. This goes into the 0.2.0 release notes and the first-use page (slice 6).
+  table of `states * r^c` cells in an array of floats. UnBBayes tabulates it cell by cell, so the time of a query grows exponentially with c
+  (#1759: 24 instances at r = 2, 2^25 cells, in 117 s; the engine did not fail). **2^20 cells is the exporter's own guard** (`CELL_LIMIT_BITS`,
+  and `MAX_CELLS` in the round trip), a policy fixed before any run (the research lead's ruling, R3), not a limit of the engine. An earlier
+  version of this page said UnBBayes cannot build such a table ("`ArrayIndexOutOfBounds`" above 2^20 cells): that was wrong as written; I
+  did not observe it at that size, and the #1759 runs built 2^25. `Main` still turns an `ArrayIndexOutOfBounds`, `NegativeArraySize` or `OutOfMemory`
+  error of a query into `built: false`, as a safety net for tables beyond what an array can hold; that path is untested. The report says, per family,
+  the table size on the training data's largest count, and a theory `counts` only when every table is within the guard there. On generated data with
+  fan-in 3 and 6 root entities some entities already need 2^22 to 2^74 cells.
+  A round-trip query over the guard is listed (node, c, cells) and is neither a match nor an export failure. In `world-big` 3 of 252 queries are over
+  it; every family of the five other worlds is checked on a built query, and a to-many family on one with c of at least 2. The engine's chain option
+  (`setToLimitQuantityOfParentsInstances`, #1218) is refused for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`); it is used
+  by the `ANY` helper with `--any-as chain` (below), which builds those 3 queries.
+  **For users:** a node with c related instances of an r-state parent needs states x r^c cells and exponential time. Real data with dozens of
+  related instances will hit this; `export --any-as chain` writes an `ANY` over such a slot as a chain of two-parent nodes (checked on c = 0 to 500 with one feature, and with a gate and a second feature at c = 0 to 2; 500 instances in 2.4 s),
+  but UnBBayes' pruning of the SSBN then does not finish, so a query must run with pruning off (`query` does so by itself; in the editor switch pruning
+  off in the algorithm options). See `python/mebn-learning/docs/scaling-related-instances.md`.
 * **A native gate (context node) with the subclass not observed** does not marginalise: UnBBayes cannot prove the context and silently uses the
   gate-false row. `RoundTrip.query` warns about every such entity, and `getExportNotes()` says so. The input-node form marginalises.
 * The editor needs `pr-owl/pr-owl1-base.owl` on the class path and a canonical file path for UBF (#1996).
