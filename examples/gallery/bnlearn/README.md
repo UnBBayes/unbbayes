@@ -26,4 +26,4 @@ the HUJI Bayesian network repository (Gal Elidan, <https://www.cs.huji.ac.il/w~g
 - **Cross-check against HUJI** (`tools/gallery/crosscheck_huji.py`):
   - Hailfinder is identical.
   - Insurance differs in one renormalised row, by up to 3.4e-5.
-  - Win95pts differs from HUJI's original in 269 of its 574 table rows: bnlearn's copy has uniform rows where the original has values. See [docs/gallery/list.md](../../../docs/gallery/list.md).
+  - Win95pts differs from HUJI's original in 269 of its 574 table rows: bnlearn's copy has uniform rows where the original has values (238 rows), and 31 rows lack the original's leak factor. HUJI's original states no licence, so the gallery ships bnlearn's copy, with a note in every table's provenance and in `gallery.yaml` (#1976). See [docs/gallery/list.md](../../../docs/gallery/list.md).

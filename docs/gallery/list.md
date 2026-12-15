@@ -148,7 +148,7 @@ bnlearn converted most of its networks from the HUJI repository. `tools/gallery/
 
 - **Hailfinder:** the same structure and tables.
 - **Insurance:** the same, except one row of `OtherCarCost`, which differs by at most 3.4e-5: HUJI's row sums to 1.000035, and bnlearn's copy is renormalised to 1.
-- **Win95pts:** the same structure, but **269 of its 574 table rows differ**, in 22 variables. 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 where HUJI has 0.099). The gallery ships bnlearn's copy, the one structure-learning papers and the Learning benchmark use, and names the difference here and in its `gallery.yaml` entry.
+- **Win95pts:** the same structure, but **269 of its 574 table rows differ**, in 22 variables. 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 where HUJI has 0.099). The gallery ships bnlearn's copy, the one structure-learning papers and the Learning benchmark use. HUJI's original can't be shipped instead: neither the [repository's index](https://www.cs.huji.ac.il/w~galel/Repository/), nor the [Win95pts page](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nor the file itself states a licence, and Prof. Scutari's permission covers bnlearn's files only (checked 2026-12-15, #1976). The difference is noted in every Win95pts table's provenance and in its `gallery.yaml` entry.
 
 ## Totals
 

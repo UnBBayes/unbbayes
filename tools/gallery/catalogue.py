@@ -153,6 +153,12 @@ MODELS = {
         "uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack "
         "the original's leak factor (for example 0.1 for 0.099). The gallery bundles bnlearn's "
         "copy, the one learning benchmarks use",
+        # #1976 (Rommel 2026-12-15: use HUJI's original only if its licence allows it). HUJI states no licence,
+        # so bnlearn's copy stays, and this note travels with every table and the gallery entry.
+        "note": "bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform "
+        "where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to "
+        "bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original "
+        "states no licence (#1976)",
     },
     "andes": {
         "title": "ANDES (physics tutoring student model)",
@@ -196,6 +202,8 @@ def attribution(model_id):
     out["paper"] = m["citation"]
     if m.get("huji_check"):
         out["huji_check"] = m["huji_check"]
+    if m.get("note"):
+        out["note"] = m["note"]
     return out
 
 
@@ -211,4 +219,6 @@ def reference(model_id):
     """
     m = MODELS[model_id]
     cite = "doi:" + m["doi"] if m["doi"] else m["citation"]
-    return "%s (via the bnlearn repository, %s)" % (cite, url(model_id))
+    ref = "%s (via the bnlearn repository, %s)" % (cite, url(model_id))
+    # A model whose copy differs from its original carries the note in every table's provenance (#1976).
+    return ref + ". Note: " + m["note"] if m.get("note") else ref

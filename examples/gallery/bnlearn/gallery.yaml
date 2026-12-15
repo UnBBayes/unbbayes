@@ -130,7 +130,7 @@ models:
     doi: null
     provenance:
       source: "literature"
-      reference: "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz)"
+      reference: "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)"
     source:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz"
@@ -143,6 +143,7 @@ models:
       parameters_from: "the HUJI repository (contributed by Jack Breese)"
       paper: "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository."
       huji_check: "same structure, but 269 of 574 table rows differ in 22 variables: 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 for 0.099). The gallery bundles bnlearn's copy, the one learning benchmarks use"
+      note: "bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)"
     licence:
       files: "redistribution permitted"
       evidence: "permission from M. Scutari by email, 14 Dec 2026"
