@@ -152,7 +152,7 @@ classe, então se ajusta aos dados exatamente tão bem. A única coisa que os da
 arcos tracejados para Fumante, o que faria do fumo um efeito comum do câncer e da bronquite; se os seus
 cliques tirarem a rede da classe assim, o UnBBayes avisa quando você continua, e aprende as tabelas mesmo
 assim ([#1906](https://github.com/UnBBayes/unbbayes/issues/1906)). O resto desta página mantém a rede como
-ela vem. Inverter Cance → Fumante muda um pouco as probabilidades da seção 4, menos de meio ponto percentual: as tabelas são aprendidas com uma pequena contagem a priori, que soma
+ela vem. Inverter Cance → Fumante muda um pouco as probabilidades da seção 4: as tabelas são aprendidas com uma pequena contagem a priori, que soma
 de outro jeito quando o arco aponta para o outro lado.
 
 Compare as arestas com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` e
