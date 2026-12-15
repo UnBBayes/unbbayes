@@ -11,6 +11,7 @@ probable parent set (MAP). Every arc carries its ``source``: ``data`` here (no e
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 
 import numpy as np
 
@@ -21,6 +22,7 @@ from .core import (
     Schema,
     Skeleton,
     candidate_slots,
+    variants,
     config_index,
     describe_path,
     fitted_table,
@@ -35,6 +37,18 @@ FORMAT = "mebn-learning-theory/1"
 MIN_SUPPORT = 20
 
 
+AGGREGATORS = ("VALUE", "ANY", "MODE")
+
+
+def check_aggregators(names: Iterable[str]) -> list[str]:
+    """The names of an aggregator limit, checked: a non-empty subset of VALUE, ANY and MODE."""
+    names = list(names)
+    bad = [n for n in names if n not in AGGREGATORS]
+    if bad or not names:
+        raise ValueError(f"aggregators must be a non-empty subset of {', '.join(AGGREGATORS)}, got {names}")
+    return names
+
+
 def learn_theory(
     schema: Schema,
     order: list[str],
@@ -46,6 +60,7 @@ def learn_theory(
     noisy_or_candidate: bool = False,
     noisy_or_margin: float = noisy_or.REGISTERED_MARGIN,
     min_support: int = MIN_SUPPORT,
+    aggregators: Iterable[str] | None = None,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -57,12 +72,19 @@ def learn_theory(
     BIC is at least ``noisy_or_margin`` nats higher (default 5, the plan's registered margin; 0 = plain BIC).
     Every family's MAP table also lists its rows with the number of training cases behind each (``map.rows``), flagging
     rows under ``min_support`` cases, and the range of related instances per parent slot (``map.related``).
+    ``aggregators`` limits the aggregator search to a subset of ``VALUE``, ``ANY`` and ``MODE`` (default ``None``: all
+    three, the learner as registered). ``("VALUE", "ANY")`` gives a theory every family of which exports to UnBBayes as an
+    exact table (``MODE`` has no exact local-distribution form there). The slots left with no aggregator are not
+    candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
     """
+    allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
     for i, child in enumerate(order):
         attr = schema.attr(child)
         cand = candidate_slots(schema, child, max_len, allowed=set(order[:i]))
+        if allowed is not None:
+            cand = [sl for sl in cand if variants(schema, sl, allowed)]
         if not cand:
             # The first templates of the order have no candidate parent: their theory is the marginal.
             marginal = fitted_table(values[child], attr.r, [], [])
@@ -70,7 +92,7 @@ def learn_theory(
             _add_support(families[child], schema, g, values, child, [], None, min_support)
             families[child]["local_distribution"] = "table"
             continue
-        m = map_family(schema, g, values, child, cand, max_parents, search_gates)
+        m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed)
         fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
         feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
         # Posterior probability that some gating context applies (weight of all gated sets).
@@ -91,13 +113,13 @@ def learn_theory(
         )
         _add_support(families[child], schema, g, values, child, feats, mask, min_support)
         if noisy_or_candidate:
-            cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin)
+            cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin, allowed)
             if cand_no is not None:
                 families[child]["noisy_or"] = _noisy_or_json(schema, child, cand_no)
         families[child]["local_distribution"] = (
             "noisy-or" if families[child].get("noisy_or", {}).get("chosen") else "table"
         )
-    return {
+    out = {
         "format": FORMAT,
         "min_support": min_support,
         "schema": schema_to_dict(schema, order),
@@ -111,6 +133,9 @@ def learn_theory(
         },
         "families": families,
     }
+    if allowed is not None:
+        out["aggregators"] = sorted(allowed)
+    return out
 
 
 def _feature_state_label(schema: Schema, etype: str, f, j: int) -> str:
@@ -210,7 +235,14 @@ def _family_json(
 
 
 def map_family(
-    schema: Schema, g: Grounder, values, child: str, cand: list, max_parents: int = 2, search_gates: bool = True
+    schema: Schema,
+    g: Grounder,
+    values,
+    child: str,
+    cand: list,
+    max_parents: int = 2,
+    search_gates: bool = True,
+    aggregators: frozenset[str] | None = None,
 ) -> dict:
     """The exact posterior over the parent sets of ``child`` and its most probable (MAP) set with the fitted table.
 
@@ -224,7 +256,7 @@ def map_family(
         for s in schema.subs.get(attr.etype, []):
             gates += [Gate(s, True), Gate(s, False)]
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
-    fs = score_family(schema, g, values, child, cand, max_parents=max_parents, gates=gates)
+    fs = score_family(schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators)
     w, pip, evidence = posterior(fs, logit)
     best = int(np.argmax(w))
     feats = [f for _, f in fs.sets[best]]
@@ -245,14 +277,23 @@ def map_family(
     }
 
 
-def family_noisy_or(schema: Schema, g: Grounder, values, child: str, cand: list, m: dict, margin: float) -> dict | None:
+def family_noisy_or(
+    schema: Schema,
+    g: Grounder,
+    values,
+    child: str,
+    cand: list,
+    m: dict,
+    margin: float,
+    aggregators: frozenset[str] | None = None,
+) -> dict | None:
     """The noisy-or candidate of a family against the learner's own table (``m`` from :func:`map_family`).
 
     This is the choice ``learn_theory`` makes with ``noisy_or_candidate``; the confirmatory measures call it too, so that
     what they count is what the learner does.
     """
     return noisy_or.best_candidate(
-        schema, g, values, child, cand, _map_bic(schema, g, values, child, m["feats"], m["mask"]), margin
+        schema, g, values, child, cand, _map_bic(schema, g, values, child, m["feats"], m["mask"]), margin, aggregators
     )
 
 

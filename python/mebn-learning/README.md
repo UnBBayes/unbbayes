@@ -13,7 +13,7 @@ Run from this folder (`python/mebn-learning/`); the first command creates the en
 Learn from the bundled example: writes `theory.json` and `report.md` to `examples/example/learned/`.
 
 ```bash
-uv run mebn-learning learn examples/example      # --min-support N marks table rows under N cases (default 20)
+uv run mebn-learning learn examples/example      # --min-support N marks table rows under N cases (default 20); --aggregators VALUE,ANY drops MODE (docs/aggregators.md)
 ```
 
 Generate a data set with a planted theory (the seed is required; there is no default). The sets G-main, G-large,

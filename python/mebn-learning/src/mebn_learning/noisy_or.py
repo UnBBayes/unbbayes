@@ -142,6 +142,7 @@ def best_candidate(
     slots: list[Slot],
     map_bic: float | None = None,
     margin: float = 0.0,
+    aggregators: frozenset[str] | None = None,
 ) -> dict | None:
     """The best noisy-or candidate of ``child`` and whether BIC prefers it to every table; ``None`` if no slot is many-valued.
 
@@ -159,7 +160,7 @@ def best_candidate(
     best: dict | None = None
     for slot in many:
         counts = g.counts(a.etype, slot, values)
-        for f in variants(schema, slot):
+        for f in variants(schema, slot, aggregators):
             col, card = g.column(a.etype, f, values)
             table_bic = max(table_bic, bic_table(y, a.r, [col], [card]))
         for v in range(counts.shape[1]):

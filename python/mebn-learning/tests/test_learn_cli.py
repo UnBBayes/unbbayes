@@ -177,3 +177,65 @@ def test_a_gated_family_has_a_default_row():
     assert sum(r["cases"] for r in rows) == n
     if th["families"]["B"]["map"]["gate"]:
         assert rows[-1]["label"].startswith("outside the gate")
+
+
+# --- the aggregator limit (#1997) ---------------------------------------------------------------------------------------
+
+
+def _kinds(theory):
+    return {f["agg"][0] for fam in theory["families"].values() for f in fam["map"]["features"]}
+
+
+@pytest.fixture(scope="module")
+def mode_world():
+    """Generated data whose planted theory has a MODE parent that the unrestricted learner learns as MODE."""
+    from mebn_learning.configs import preset
+    from mebn_learning.generate import generate_config
+
+    for seed in range(1, 40):
+        cfg = preset("G-main", root_entities=60, test_root_entities=6, test_fan_ins=())
+        train = generate_config(seed, cfg).train
+        planted = {f.agg[0] for fam in train.theory.families.values() for f in fam.features}
+        if "MODE" not in planted:
+            continue
+        theory = learn_theory(train.schema, [a.name for a in train.schema.attrs], train.skeleton, train.values)
+        if "MODE" in _kinds(theory):
+            return train
+    pytest.fail("no seed below 40 plants a MODE parent that the learner finds")
+
+
+def test_with_the_limit_on_no_family_is_learned_with_mode(mode_world):
+    t = mode_world
+    order = list(t.theory.order)
+    free = learn_theory(t.schema, order, t.skeleton, t.values)
+    limited = learn_theory(t.schema, order, t.skeleton, t.values, aggregators=("VALUE", "ANY"))
+    assert "MODE" in _kinds(free)  # the data is one where MODE would otherwise win
+    assert "MODE" not in _kinds(limited)
+    assert limited["aggregators"] == ["ANY", "VALUE"]
+    assert all(
+        arc["path"] is not None for fam in limited["families"].values() for arc in fam["arcs"]
+    )  # candidates are still listed
+
+
+def test_with_the_limit_off_the_output_is_what_it_was(mode_world):
+    t = mode_world
+    order = list(t.theory.order)
+    default = learn_theory(t.schema, order, t.skeleton, t.values)
+    explicit_all = learn_theory(t.schema, order, t.skeleton, t.values, aggregators=("VALUE", "ANY", "MODE"))
+    assert "aggregators" not in default
+    assert {k: v for k, v in explicit_all.items() if k != "aggregators"} == default  # all three is the same search
+
+
+def test_the_aggregator_names_are_checked():
+    schema, order, skel, values = read_dataset(EXAMPLE)
+    for bad in ([], ["MEAN"], ["VALUE", "MEDIAN"]):
+        with pytest.raises(ValueError, match="aggregators must be"):
+            learn_theory(schema, order, skel, values, aggregators=bad)
+
+
+def test_the_learn_command_takes_the_limit(tmp_path):
+    out = tmp_path / "learned"
+    assert main(["learn", str(EXAMPLE), "--out", str(out), "--aggregators", "VALUE,ANY"]) == 0
+    theory = json.loads((out / "theory.json").read_text())
+    assert theory["aggregators"] == ["ANY", "VALUE"]
+    assert "MODE" not in _kinds(theory)
