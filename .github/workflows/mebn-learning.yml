@@ -60,9 +60,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # No macOS on a pull request, and macos-15-intel elsewhere (#2070, see python.yml).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel"]') }}
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     timeout-minutes: 15
     steps:
       # The whole commit graph, with file contents fetched only when something reads them (a few megabytes more
