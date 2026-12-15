@@ -228,7 +228,7 @@ O *GES* (busca gulosa por equivalência, paradigma *Scoring*) acrescenta arcos e
 depois os remove enquanto a pontuação sobe, mas anda entre *classes de equivalência*, os conjuntos de redes
 que se ajustam igualmente bem a quaisquer dados, em vez de entre redes isoladas. Como o PC-stable, ele
 devolve a classe: um arco cuja direção os dados não decidem aparece sem direção, e você deve orientá-lo antes
-de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. É o padrão da janela desde a versão
+de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. O GES é o padrão da janela desde a versão
 1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)); a
 [seção 3](#3-confira-a-estrutura-aprendida) mostra as suas arestas sem direção nos dados deste tutorial. Em
 Java, o algoritmo dá a cada aresta sem direção uma direção que não cria nova estrutura em V antes de aprender

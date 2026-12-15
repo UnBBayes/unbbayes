@@ -217,7 +217,7 @@ tuberculosis changes "either", only a little.
 while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
 equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
 direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
-choose *GES_DAG*, which picks one network of the class. It is the dialog's default since version 1.15.0 of the
+choose *GES_DAG*, which picks one network of the class. GES is the dialog's default since version 1.15.0 of the
 plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)); [section 3](#3-check-the-learned-structure)
 shows its undirected edges on this tutorial's data. From Java, the learner gives each undirected edge a
 direction that adds no new v-structure before it learns the tables
