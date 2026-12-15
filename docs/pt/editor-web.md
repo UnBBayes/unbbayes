@@ -46,7 +46,8 @@ rede, 1000 por padrão).
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   A cópia é compartilhada: enquanto ninguém a editar, todo mundo que abre esse exemplo recebe a mesma cópia,
   então outro visitante pode ver a sua evidência e você a dele (#1879). Depois que alguém a edita, a próxima
-  pessoa que abrir o exemplo recebe uma cópia nova. Para trabalhar sozinho, faça uma alteração antes ou comece uma rede nova.
+  pessoa que abrir o exemplo recebe uma cópia nova. Para trabalhar sozinho, comece uma rede nova. Fazer uma
+  alteração impede que novos visitantes recebam esta cópia, mas quem já a abriu continua a compartilhá-la.
 - A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
   encontrar uma rede de novo.
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
