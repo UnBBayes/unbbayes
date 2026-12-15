@@ -45,45 +45,86 @@ public class MainInternalFrame extends UnBBayesModule {
 	private static final String MODULE_NAME = "PRM - RU";
 
 	/**
-	 * Default constructor.
+	 * Whether the window has asked for its data source yet: it asks once, the first time it is shown.
+	 */
+	private boolean dataSourceAsked = false;
+
+	/**
+	 * Builds the window. It shows no dialog: the core also builds every module only to read its
+	 * file types, for the filters of File &gt; Open, and then throws it away (#2034). The data
+	 * source is asked for when the window is first shown, in {@link #setVisible(boolean)}.
 	 * 
 	 * @param title
 	 *            Window title
 	 */
 	public MainInternalFrame(String title) {
 		setTitle(title);
+	}
 
-		// Select a source of DB schema.
+	/**
+	 * Shows or hides the window. The first time it is shown (File &gt; New &gt; PRM - RU, or the
+	 * tool bar), it asks for the database to work on; if the user cancels, the window is closed
+	 * instead of shown empty.
+	 * <p>
+	 * Hiding it, as the core does with modules it only inspects, asks nothing (#2034).
+	 * 
+	 * @param visible
+	 *            true to show the window
+	 */
+	@Override
+	public void setVisible(boolean visible) {
+		if (visible && !dataSourceAsked) {
+			dataSourceAsked = true;
+			if (!openDataSource()) {
+				dispose();
+				return;
+			}
+		}
+		super.setVisible(visible);
+	}
+
+	/**
+	 * Asks for a database, connects to it and fills the window with the PRM editor.
+	 * 
+	 * @return true if the user chose a database, false if they cancelled
+	 */
+	protected boolean openDataSource() {
+		String urlDB = askForDataSourceUrl();
+		if (urlDB == null) {
+			return false;
+		}
+
+		// Database controller
+		IDBController sl = new DBControllerImp();
+		try {
+			sl.init(urlDB);
+		} catch (Exception e) {
+			JOptionPane.showMessageDialog(this, unbbayes.prm.view.resources.Texts.get("dbConnectionError")
+					+ e.getMessage());
+		}
+
+		// PRM controller
+		IPrmController prmController = new PrmController();
+
+		// Graphic
+		// RelationalGraphicator relGraphicator = new RelationalGraphicator(
+		// dbSchema);
+		PRMProcessPanel relGraphicator = new PRMProcessPanel(sl,
+				prmController, this);
+		this.add(relGraphicator);
+		return true;
+	}
+
+	/**
+	 * Asks the user for the data source, in the modal "New data source" dialog.
+	 * 
+	 * @return the JDBC URL the user chose, or null if they cancelled
+	 */
+	protected String askForDataSourceUrl() {
 		DialogNewDBSchema newDBSchema = new DialogNewDBSchema();
 		newDBSchema.setModal(true);
 		newDBSchema.setVisible(true);
-
-		// If the database source was selected.
-		if (newDBSchema.isDialogAccepted()) {
-			String urlDB = newDBSchema.getUrl();
-
-			// Database controller
-			IDBController sl = new DBControllerImp();
-			try {
-				sl.init(urlDB);
-			} catch (Exception e) {
-				JOptionPane.showMessageDialog(this, unbbayes.prm.view.resources.Texts.get("dbConnectionError")
-						+ e.getMessage());
-			}
-
-			// PRM controller
-			IPrmController prmController = new PrmController();
-
-			// Graphic
-			// RelationalGraphicator relGraphicator = new RelationalGraphicator(
-			// dbSchema);
-			PRMProcessPanel relGraphicator = new PRMProcessPanel(sl,
-					prmController, this);
-			this.add(relGraphicator);
-
-		} else {
-			this.dispose();
-		}
+		return newDBSchema.isDialogAccepted() ? newDBSchema.getUrl() : null;
 	}
 
 	/*
