@@ -148,7 +148,7 @@ O bnlearn converteu a maioria das suas redes a partir do repositório HUJI. O `t
 
 - **Hailfinder:** a mesma estrutura e as mesmas tabelas.
 - **Insurance:** igual, exceto uma linha de `OtherCarCost`, com diferença de no máximo 3,4e-5: a linha do HUJI soma 1,000035, e a cópia do bnlearn está renormalizada para 1.
-- **Win95pts:** a mesma estrutura, mas **269 das suas 574 linhas de tabela diferem**, em 22 variáveis. 238 linhas são uniformes (0,5, 0,5) na cópia do bnlearn onde o original do HUJI tem valores, e 31 linhas não têm o fator de vazamento do original (por exemplo, 0,1 onde o HUJI tem 0,099). A galeria distribui a cópia do bnlearn, a que os artigos de aprendizagem de estrutura e o benchmark de aprendizagem usam, e registra a diferença aqui e na sua entrada do `gallery.yaml`.
+- **Win95pts:** a mesma estrutura, mas **269 das suas 574 linhas de tabela diferem**, em 22 variáveis. 238 linhas são uniformes (0,5, 0,5) na cópia do bnlearn onde o original do HUJI tem valores, e 31 linhas não têm o fator de vazamento do original (por exemplo, 0,1 onde o HUJI tem 0,099). A galeria distribui a cópia do bnlearn, a que os artigos de aprendizagem de estrutura e o benchmark de aprendizagem usam. O original do HUJI não pode ser distribuído no lugar dela: nem o [índice do repositório](https://www.cs.huji.ac.il/w~galel/Repository/), nem a [página da Win95pts](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nem o próprio arquivo declaram uma licença, e a permissão do Prof. Scutari cobre só os arquivos do bnlearn (verificado em 15/12/2026, #1976). A diferença fica registrada na procedência de cada tabela da Win95pts e na sua entrada do `gallery.yaml`.
 
 ## Totais
 
