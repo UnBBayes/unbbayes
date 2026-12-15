@@ -40,6 +40,7 @@ redes; um caminho fora dela é recusado (`path_not_allowed`).
 | `set_states` | define os estados de um nó |
 | `add_edge`, `remove_edge` | põe ou tira uma seta de um pai para um filho |
 | `move_node` | move um nó na tela |
+| `layout_network` | organiza a rede inteira em camadas, causas acima dos efeitos, sem nós sobrepostos; um único passo de desfazer |
 | `set_explanation` | faz de um nó um nó de explicação, com texto e frases |
 | `set_hierarchy` | agrupa nós de chance em pastas |
 | `set_node_color` | colore um nó |

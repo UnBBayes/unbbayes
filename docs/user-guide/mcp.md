@@ -40,6 +40,7 @@ folder; a path outside it is refused (`path_not_allowed`).
 | `set_states` | sets the states of a node |
 | `add_edge`, `remove_edge` | adds or removes an arrow from a parent to a child |
 | `move_node` | moves a node on the canvas |
+| `layout_network` | arranges the whole network in layers, causes above effects, with no node overlapping another; one undo step |
 | `set_explanation` | makes a node an explanation node, with text and phrases |
 | `set_hierarchy` | groups chance nodes into folders |
 | `set_node_color` | colours a node |

@@ -1493,6 +1493,8 @@ public class AssistantPanel extends JPanel {
 			return text("did.set_cpt_noisy_or", node);
 		case "move_node":
 			return text("did.move_node", name);
+		case "layout_network":
+			return text("did.layout_network");
 		// the edit tools the model has had since #862 (issue #1570)
 		case "rename_network":
 			return text("did.rename_network", args.optString("name", name));

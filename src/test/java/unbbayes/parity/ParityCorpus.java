@@ -79,7 +79,7 @@ public final class ParityCorpus {
 	 */
 	static final Set<String> SESSION_ONLY = new HashSet<String>(Arrays.asList("add_edge", "add_node",
 			"check_network", "clear_evidence", "compile", "d_separated", "describe_network",
-			"evaluate", "evidence_impact", "expected_utilities", "get_cpt", "junction_tree", "move_node", "query",
+			"evaluate", "evidence_impact", "expected_utilities", "get_cpt", "junction_tree", "layout_network", "move_node", "query",
 			"query_scenarios", "remove_edge", "remove_node", "rename_network", "rename_node", "set_cpt",
 			"set_cpt_from_counts", "set_cpt_noisy_or", "set_evidence", "set_explanation", "set_hierarchy",
 			"set_node_color", "set_states", "suggest_cpt"));
