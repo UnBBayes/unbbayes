@@ -25,6 +25,9 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * </pre>
  * {@code MODEL} is a {@code .ubf} file or a {@code theory.json}. Exit codes: 0 done, 1 the command failed (message on stderr), 2 usage
  * error (message and usage on stderr). {@code --help} prints the usage on stdout and exits 0.
+ * <p>
+ * A query whose network cannot be built is caught as {@code built=false} (it includes an {@link OutOfMemoryError}); after one the JVM may be in
+ * a poor state, so treat the rest of a multi-query run as suspect.
  */
 public final class Main {
 

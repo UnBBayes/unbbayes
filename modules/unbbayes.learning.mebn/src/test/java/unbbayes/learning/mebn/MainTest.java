@@ -119,4 +119,47 @@ public class MainTest {
 		assertEquals(false, got.getBoolean("built"));
 		assertTrue(got.getString("error"), got.getString("error").contains("2^20"));
 	}
+
+	private File write(String name, String text) throws Exception {
+		File f = new File(tmp.getRoot(), name);
+		Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		return f;
+	}
+
+	private static void assertFailsOnStderr(Run r, String cause) {
+		assertEquals(r.err, 1, r.code);
+		assertTrue(r.err, r.err.startsWith("error: ") && r.err.contains(cause));
+		assertEquals("", r.out);
+	}
+
+	@Test
+	public void aTheoryThatIsNotJsonFailsWithExitOneAndNamesIt() throws Exception {
+		File bad = write("bad.json", "{ not json");
+		assertFailsOnStderr(run("export", bad.getPath(), new File(tmp.getRoot(), "o.ubf").getPath()), "is not valid JSON");
+		assertFailsOnStderr(run("query", bad.getPath(), res("world-e", "roundtrip.json"), "--node", "A1", "--entity", "T0x0", "--out",
+				new File(tmp.getRoot(), "p.json").getPath()), "is not valid JSON");
+	}
+
+	@Test
+	public void aSubclassShareOutsideZeroAndOneIsRefusedWithExitOne() throws Exception {
+		JSONObject theory = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "theory.json")).toPath()), StandardCharsets.UTF_8));
+		String sub = "T0_s"; // the subclass that gates A0 in world-e (a share is only written for a gate subclass)
+		theory.getJSONObject("subclass_shares").put(sub, 1.5);
+		File bad = write("share.json", theory.toString());
+		File ubf = new File(tmp.getRoot(), "o.ubf");
+		assertFailsOnStderr(run("export", bad.getPath(), ubf.getPath()), "share");
+		assertTrue(!ubf.exists());
+	}
+
+	@Test
+	public void queryWithAMissingModelOrFindingsFileFailsWithExitOneAndNamesIt() throws Exception {
+		String out = new File(tmp.getRoot(), "p.json").getPath();
+		assertFailsOnStderr(run("query", new File(tmp.getRoot(), "gone.ubf").getPath(), res("world-e", "roundtrip.json"), "--node", "A1",
+				"--entity", "T0x0", "--out", out), "no such file");
+		assertFailsOnStderr(run("query", res("world-e", "theory.json"), new File(tmp.getRoot(), "gone.json").getPath(), "--node", "A1",
+				"--entity", "T0x0", "--out", out), "gone.json");
+		assertFailsOnStderr(run("query", res("world-e", "theory.json"), res("world-e", "roundtrip.json"), "--node", "NoSuchNode", "--entity",
+				"T0x0", "--out", out), "no node NoSuchNode");
+		assertTrue(!new File(out).exists());
+	}
 }
