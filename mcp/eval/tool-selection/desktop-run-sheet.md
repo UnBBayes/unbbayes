@@ -109,4 +109,4 @@ Expected: **P(rain | wet); with the sprinkler on: 0.2000** = 0.7143 (tolerance 0
 
 ## Afterwards
 
-Tell the agent the file is saved. It cross-checks each row against `~/Library/Logs/Claude/mcp-server-UnBBayes.log` (one `tools/call` per call, with its time), writes `results/desktop-<name>.jsonl` and the before/after table on #1496.
+Tell the agent the file is saved. It writes `results/desktop-<name>.jsonl` and the before/after table on #1496. Claude Desktop 18.35 does not log tool calls: `~/Library/Logs/Claude/mcp-server-UnBBayes.log` holds only the handshake (`initialize`, `tools/list`, `resources/list`), so the tool names in the sheet are the only record. Please write them down.

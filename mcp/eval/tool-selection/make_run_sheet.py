@@ -55,9 +55,10 @@ def main(argv):
                     f.write("Expected: **%s** = %s (tolerance %s)\n\n" % (e["what"], e["value"], e["tol"]))
                 f.write("- [ ] tool called   - [ ] number quoted\n\n")
         f.write("## Afterwards\n\n"
-                "Tell the agent the file is saved. It cross-checks each row against "
-                "`~/Library/Logs/Claude/mcp-server-UnBBayes.log` (one `tools/call` per call, with its time), writes "
-                "`results/desktop-<name>.jsonl` and the before/after table on #1496.\n")
+                "Tell the agent the file is saved. It writes `results/desktop-<name>.jsonl` and the before/after table on "
+                "#1496. Claude Desktop 18.35 does not log tool calls: `~/Library/Logs/Claude/mcp-server-UnBBayes.log` holds "
+                "only the handshake (`initialize`, `tools/list`, `resources/list`), so the tool names in the sheet are "
+                "the only record. Please write them down.\n")
 
 
 if __name__ == "__main__":

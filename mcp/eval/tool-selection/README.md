@@ -48,8 +48,9 @@ they are in each line.
 
 1. Install the `.mcpb` to test; start from no saved extension settings. Note the Claude Desktop version.
 2. For each prompt, open a **new chat**, paste the prompt exactly as in `prompts.json`, and note whether a
-   "Used UnBBayes" tool row appears, and whether the answer quotes the number. `mcp-server-UnBBayes.log` in
-   `~/Library/Logs/Claude` shows each `tools/call` with its time, for cross-checking.
+   "Used UnBBayes" tool row appears, and whether the answer quotes the number. Write down the tool names
+   shown: Claude Desktop 18.35 logs no `tools/call` (`mcp-server-UnBBayes.log` in `~/Library/Logs/Claude` has only
+   `initialize`, `tools/list` and `resources/list`, checked 2026-12-15), so the names you note are the only record.
 3. Write one JSON line per prompt in `results/desktop-<name>.jsonl` with the same fields (`client` is
    `claude-desktop`, `tool_called` yes or no, `answer` may be a short note).
 
