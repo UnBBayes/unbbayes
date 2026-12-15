@@ -42,6 +42,15 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
 public class TheoryExporter {
 
 	private final List<String> notExported = new ArrayList<String>();
+	private boolean nativeGates = false;
+
+	/**
+	 * Experimental (#1756): write a gate as a context node of the family's own MFrag and the gate-false row as the
+	 * script's default distribution (MEBN's own mechanism), instead of an input node and an if-branch.
+	 */
+	public void setNativeGates(boolean nativeGates) {
+		this.nativeGates = nativeGates;
+	}
 
 	/** The families of the last theory exported that this version does not write yet, each with the reason. */
 	public List<String> getNotExported() {
@@ -327,7 +336,20 @@ public class TheoryExporter {
 					+ (cells + (gated ? 1 : 0)));
 		}
 		String body = familyScript(stateNames, table, vars, parents, kinds, values, 0, 0);
-		if (gated) {
+		if (gated && nativeGates) {
+			if ("ANY".equals(kinds.get(0))) {
+				throw new IllegalArgumentException(name + ": a native gate with an ANY first feature is not written yet");
+			}
+			JSONObject gate = map.getJSONObject("gate");
+			ResidentNode sub = subs.get(gate.getString("sub"));
+			if (sub == null) {
+				sub = addSubclass(mebn, schema, gate.getString("sub"), fam.getString("entity_type"),
+						map.optDouble("gate_probability", 0.5));
+				subs.put(gate.getString("sub"), sub);
+			}
+			addGateContext(mebn, mfrag, name, sub, own, gate.getBoolean("positive"));
+			body = defaultLastScript(stateNames, table, parents, kinds, values, vars, rowScript(stateNames, table.getJSONArray(cells)));
+		} else if (gated) {
 			JSONObject gate = map.getJSONObject("gate");
 			ResidentNode sub = subs.get(gate.getString("sub"));
 			if (sub == null) {
@@ -359,6 +381,58 @@ public class TheoryExporter {
 		node.setTableFunction(LpdScript.table(java.util.Arrays.asList("true", "false", "absurd"),
 				new double[] { share, 1.0 - share, 0.0 }));
 		return node;
+	}
+
+	/**
+	 * The script with the default distribution as the last block of the outermost chain: the first feature (a VALUE
+	 * one) gets an explicit "if" for every state and the gate-false row as the final else.
+	 */
+	private String defaultLastScript(List<String> childStates, JSONArray table, List<ResidentNode> parents,
+			List<String> kinds, List<Integer> values, List<OrdinaryVariable> vars, String dflt) throws JSONException {
+		ResidentNode parent = parents.get(0);
+		List<String> states = new ArrayList<String>();
+		for (unbbayes.prs.mebn.entity.Entity e : parent.getPossibleValueList()) {
+			states.add(e.getName());
+		}
+		int stride = 1;
+		for (int d = 1; d < parents.size(); d++) {
+			stride *= "ANY".equals(kinds.get(d)) ? 2 : parents.get(d).getPossibleValueList().size();
+		}
+		StringBuilder sb = new StringBuilder();
+		for (int st = 0; st < states.size(); st++) {
+			String inner = familyScript(childStates, table, vars, parents, kinds, values, 1, st * stride);
+			sb.append(st == 0 ? "if" : "else if").append(" any ").append(vars.get(0).getName()).append(" have ( ")
+					.append(parent.getName()).append(" = ").append(states.get(st)).append(" ) ").append(then(inner)).append("\n");
+		}
+		return sb.append("else ").append(dflt).toString();
+	}
+
+	/** The context node <code>Sub(own)</code>, or <code>not(Sub(own))</code> for a negative gate. */
+	private void addGateContext(MultiEntityBayesianNetwork mebn, MFrag mfrag, String owner, ResidentNode sub,
+			OrdinaryVariable own, boolean positive) {
+		String name = owner + "_gate";
+		if (mebn.getNamesUsed().contains(name)) {
+			throw new IllegalArgumentException("Duplicate name in the schema: " + name);
+		}
+		ContextNode ctx = new ContextNode(name, mfrag);
+		mebn.getNamesUsed().add(name);
+		ResidentNodePointer pointer = new ResidentNodePointer(sub, ctx);
+		try {
+			pointer.addOrdinaryVariable(own, 0);
+		} catch (Exception e) {
+			throw new IllegalStateException("Cannot bind " + own.getName() + " in " + name, e);
+		}
+		NodeFormulaTree operand = new NodeFormulaTree(sub.getName(), EnumType.OPERAND, EnumSubType.NODE, pointer);
+		if (positive) {
+			ctx.setFormulaTree(operand);
+		} else {
+			BuiltInRV not = new BuiltInRVNot();
+			NodeFormulaTree root = new NodeFormulaTree(not.getName(), EnumType.SIMPLE_OPERATOR, EnumSubType.NOT, not);
+			root.setMnemonic(not.getMnemonic());
+			root.addChild(operand);
+			ctx.setFormulaTree(root);
+		}
+		mfrag.addContextNode(ctx);
 	}
 
 	/** The "then" part of an if: the grammar wants a statement, "[ ... ]", so a nested if goes inside brackets. */
