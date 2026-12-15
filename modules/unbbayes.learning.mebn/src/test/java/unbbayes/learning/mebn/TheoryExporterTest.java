@@ -125,9 +125,44 @@ public class TheoryExporterTest {
 	}
 
 	@Test
-	public void aFamilyWithParentsIsListedAsNotExportedYet() {
+	public void aFamilyWithAValueParentOnItsOwnEntityHasAnInputNodeAndACompilingScript() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertNotNull(size);
+		assertEquals(1, size.getParentInputNodesList().size());
+		TheoryExporter.checkScript(size);
+		assertTrue(size.getTableFunction(), size.getTableFunction().contains("if any"));
+		assertTrue(size.getTableFunction(), size.getTableFunction().contains("Size_s1 = 0.900000000"));
+	}
+
+	/** Age of the teacher of a course is a parent of Size: a path of one relation, with its context node. */
+	private static final String THEORY3 = THEORY2.replace("\"path\":[],\"attr\":\"Level\"",
+			"\"path\":[{\"fk\":\"teacher\",\"fwd\":true}],\"attr\":\"Age\"").replace("[[0.5,0.5],[0.1,0.9]]",
+			"[[0.5,0.5],[0.1,0.9],[0.3,0.7]]");
+
+	@Test
+	public void aValueParentOverARelationNeedsAContextNodeThatTiesTheTwoEntities() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY3), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertEquals(1, size.getMFrag().getContextNodeList().size());
+		assertEquals(2, size.getMFrag().getOrdinaryVariableList().size());
+		TheoryExporter.checkScript(size);
+		File ubf = new File(Files.createTempDirectory("export3").toFile(), "T.ubf");
+		exporter.save(mebn, ubf);
+		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
+		ResidentNode again = resident(loaded, "Size_MFrag", "Size");
+		assertEquals(1, again.getMFrag().getContextNodeList().size());
+		assertEquals(1, again.getParentInputNodesList().size());
+	}
+
+	@Test
+	public void aFamilyWithAMostCommonValueAggregatorIsListedAsNotExportedYet() {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2.replace("[\"VALUE\"]", "[\"MODE\"]")), "T");
 		assertNull(resident(mebn, "Size_MFrag", "Size"));
 		assertEquals(1, exporter.getNotExported().size());
 		assertTrue(exporter.getNotExported().get(0).startsWith("Size:"));
