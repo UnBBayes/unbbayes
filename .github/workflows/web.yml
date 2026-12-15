@@ -189,7 +189,7 @@ jobs:
         run: npm ci
         working-directory: web/client
 
-      - name: Install the browsers for Playwright (Chromium, Firefox, WebKit: the paint check runs in all three, #1880)
+      - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
         run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
