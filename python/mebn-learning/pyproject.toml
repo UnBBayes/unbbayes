@@ -2,7 +2,7 @@
 # mebn-learning, release 0.1.0). Its own uv project, released apart from the client package in ../.
 [project]
 name = "mebn-learning"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Reference learner and generator of relational data with planted structure (MEBN learning research code)"
 readme = "README.md"
 license = "LGPL-3.0-or-later"  # confirmed by Rommel, 2026-12-13 (#1714)
