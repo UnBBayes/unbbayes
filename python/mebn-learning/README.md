@@ -52,6 +52,8 @@ frequencies, path semantics, normalisation):
 uv run pytest
 ```
 
+`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java: see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+
 ## What `learn` writes
 
 - `theory.json` (format `mebn-learning-theory/1`): per template, every candidate arc with its posterior
