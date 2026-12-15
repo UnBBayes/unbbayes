@@ -603,7 +603,12 @@ public class MainTest {
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 		// make sure all nodes (except the Mission) was printed
+		// (the analysed node is not its own input; the check used to pass only because
+		// log lines on stdout happened to contain its name)
 		for (Node node : net.getNodes()) {
+			if ("Mission".equals(node.getName())) {
+				continue;
+			}
 			assertTrue(consoleOutput.contains(node.getName() + ","), node.toString() + ":\n\n" + consoleOutput);
 		}
 
@@ -656,7 +661,12 @@ public class MainTest {
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 		// make sure all nodes (except the Mission) was printed
+		// (the analysed node is not its own input; the check used to pass only because
+		// log lines on stdout happened to contain its name)
 		for (Node node : net.getNodes()) {
+			if ("Mission".equals(node.getName())) {
+				continue;
+			}
 			assertTrue(consoleOutput.contains(node.getName() + ","), node.toString() + ":\n\n" + consoleOutput);
 		}
 
