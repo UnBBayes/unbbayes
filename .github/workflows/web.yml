@@ -225,13 +225,15 @@ jobs:
         run: npm ci
         working-directory: web/client
 
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+      - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
+        run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
       - name: Browser tests
         run: npm run e2e -- --trace off
         working-directory: web/client
+        env:
+          UB_E2E_ENGINES: all
 
       - name: Upload the report
         if: failure()
