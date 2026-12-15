@@ -36,6 +36,11 @@ Two folders: `REPO` is the repository root and `LEARNER` is `REPO/python/mebn-le
    uv run mebn-learning query examples/example/learned/example.ubf examples/example/learned/findings.json --node A0 --entity T0x0 --out examples/example/learned/posteriors.json
    ```
 
+   On the example data the export says `counts: false`: two families (`A10` and `A12`) have entities with more related instances than UnBBayes can
+   build a table for, so the theory does not count as exactly run on its own training data. `export-report.json` shows it per family
+   (`buildable_on_training_data: false`); this is the size limit described below, and a query on such an entity comes back `built: false`.
+   The query above, on `A0`, is built.
+
    `--classpath` and `--java` replace the environment variable and the `java` on the PATH. A theory file can be given instead of the
    `.ubf`: it is then exported in memory.
 
