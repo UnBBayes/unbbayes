@@ -89,6 +89,26 @@ naming convention, not a `plugin.xml` parameter, because the plug-in framework r
 parameter its extension point does not declare. Write letters outside ASCII as `\u` escapes, so Java 8 reads
 them too.
 
+### Icons that follow the theme
+
+The `icon` parameter can name an `.svg` file instead of a `.png` or `.gif`. UnBBayes draws an SVG icon like
+its own toolbar icons: at 16 pixels, sharp on HiDPI screens, and in the text colour, so it is dark on the light
+theme and light on the dark theme. Draw the SVG on a 24×24 view box with `stroke="currentColor"` and no fill,
+like the [Lucide](https://lucide.dev) icons the core uses.
+
+An icon the plug-in loads in its own code, for a button or a tab, comes from the plug-in's jar, which only the
+plug-in's class loader sees. From core 4.50.0, `unbbayes.gui.SvgIcons.forPlugin` loads it through the
+class loader of a class you pass ([#1804](https://github.com/UnBBayes/unbbayes/issues/1804)):
+
+```java
+ImageIcon icon = SvgIcons.forPlugin(getClass(), "icons/svg/my-action.svg");
+if (icon == null) { // no such file: keep the old bitmap
+    icon = new ImageIcon(getClass().getResource("/icons/my-action.png"));
+}
+```
+
+The path has no leading slash. `SvgIcons.load(path, size, classLoader)` does the same at another size.
+
 To test the plug-in, run the program from the stub test class called `UnBBayesMainDelegator`, with the plug-in project's folder as working directory, so that UnBBayes finds its `plugins` folder (see [Running the plug-in from its source code](building-a-plug-in-with-eclipse.md#running-the-plug-in-from-its-source-code)). See its code below:
 
 ```java
