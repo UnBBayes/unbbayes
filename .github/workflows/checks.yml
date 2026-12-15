@@ -69,6 +69,8 @@ jobs:
           python3 tools/checks/private_paths.py $CHECK_MODE || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
+          # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
+          python3 -I -m unittest discover -s tools/gallery/tests || status=1
           exit "$status"
 
       - name: doc-links

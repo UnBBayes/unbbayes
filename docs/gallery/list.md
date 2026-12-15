@@ -50,6 +50,33 @@ We checked this on 2026-12-13 with UnBBayes MCP 1.0.0, using `open_network`, the
 
 The gallery's tests compare UnBBayes with reference marginals computed with pgmpy 1.1.2 from the [bnlearn Bayesian Network Repository](https://www.bnlearn.com/bnrepository/)'s BIF files (pages licensed under CC BY-SA 3.0) for Asia (Lauritzen & Spiegelhalter 1988), ALARM (Beinlich et al. 1989), CHILD (Spiegelhalter & Cowell 1992), Cancer (Korb & Nicholson 2010), and the five shipped networks: Sachs (Sachs et al. 2005), Insurance (Binder et al. 1997), Hailfinder (Abramson et al. 1996) and Win95pts (HUJI repository, contributed by J. Breese). The shipped copies give the same marginals within 1e-5. These are derived numbers, not copies of the networks; details in `tools/gallery/tests/fixtures/README.md`.
 
+## Which models you can download
+
+**Download** says whether the gallery may offer the model's file for download (#1798). It's **yes** only for a file we may redistribute: UnBBayes's own copy, or a bnlearn copy bundled with its author's permission. Every **yes** names its evidence and the file it offers. The Docs reviewer signs off each **yes**. The evidence was checked on **2026-12-15**; `tools/gallery/catalogue.py` (`download()`) holds the same records, and a test checks that both agree.
+
+| # | Id | Download | Evidence |
+|---|---|---|---|
+| 1 | `asia` | **yes** | UnBBayes's own file of the model by Lauritzen and Spiegelhalter (1988), [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), in the repository since 2009 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
+| 2 | `alarm` | **yes** | UnBBayes's own file of the model by Beinlich et al. (1989), [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), in the repository since 2002 and released with UnBBayes under the GNU LGPL. It's not bnlearn's copy. |
+| 3 | `sachs` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
+| 4 | `child` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
+| 5 | `darwiche-exam-grade` | no | Textbook example: cited and linked only (the book's copyright). |
+| 6 | `kn-cancer` | no | Textbook example: cited and linked only (the book's copyright). |
+| 7 | `kn-earthquake` | no | Textbook example: cited and linked only (the book's copyright). |
+| 8 | `bnrep-earthquake` | no | Linked to bnRep. The package is MIT, but the network's licence isn't stated; its numbers come from the paper. |
+| 9 | `bnrep-accidents` | no | Linked to bnRep. The package is MIT, but the network's licence isn't stated; its numbers come from the paper. |
+| 10 | `hepar2` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 11 | `pathfinder` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. UnBBayes's own `examples/bn/net/Pathfinder.net` has no recorded provenance. |
+| 12 | `mildew` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 13 | `hailfinder` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/hailfinder.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/hailfinder.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
+| 14 | `survey` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 15 | `insurance` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/insurance.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/insurance.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
+| 16 | `water` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 17 | `andes` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 18 | `barley` | no | Linked to bnlearn; the file isn't bundled. bnlearn states no licence for its files; M. Scutari's permission (#1894) covers it once it's picked for the gallery. |
+| 19 | `bnrep-estuary` | no | Linked to bnRep. The package is MIT, but the network's licence isn't stated; its numbers come from the paper. The paper is CC BY, so it's a candidate for later. |
+| 20 | `win95pts` | **yes** | bnlearn's copy, [`examples/gallery/bnlearn/win95pts.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/win95pts.net), bundled with permission from M. Scutari by email, 14 Dec 2026 (#1894). |
+
 ## The list
 
 Each row gives the network's size as nodes / arcs, with the parameter count where the source page states it. **Source** opens the page where the model is published: its bnlearn or bnRep entry, or the book for textbook examples.
