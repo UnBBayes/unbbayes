@@ -142,7 +142,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--aggregators",
         default=None,
         help="limit the aggregator search to a comma-separated subset of VALUE,ANY,MODE (off by default: all three). "
-        "VALUE,ANY gives a theory whose every family exports to UnBBayes as an exact table; MODE has no exact form there",
+        "VALUE,ANY gives a theory whose every table family exports to UnBBayes as an exact table; MODE has no exact form there. "
+        "With --noisy-or a family that chooses the noisy-or exports as exact only up to a cap K, not exact",
     )
     l.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
     l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
