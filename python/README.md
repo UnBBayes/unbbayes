@@ -34,8 +34,9 @@ rain.observe(Wet="yes").query("Rain")
   `Idempotency-Key`, so an edit is applied at most once. Creating or importing a network carries no
   key, so after a timeout it is not sent again (it may have worked); retry it yourself if you must.
 - **Live tests:** start the web server, then `UNBBAYES_LIVE_URL=http://localhost:8080 uv run pytest`.
-  They check the Asia anchor through the client. With `UNBBAYES_JAR` set too, a test starts the jar
-  through `unbbayes.server.start()`.
+  They check the Asia anchor and run the whole parity corpus through the client. With
+  `UNBBAYES_JAR` set too, a test starts the jar through `unbbayes.server.start()`. CI runs both in
+  python.yml's `live` job.
 
 ## Developing
 
