@@ -4832,9 +4832,9 @@
    "child": "A5",
    "chosen": true,
    "difference": -0.9795775939630337,
-   "excess_a0": 0.9790901264776446,
-   "excess_no": -0.0004874674853890468,
-   "excess_with": -0.0004874674853890468,
+   "excess_a0": 0.9790901264776445,
+   "excess_no": -0.00048746748538918555,
+   "excess_with": -0.00048746748538918555,
    "planted_parents": [
     {
      "counted_state": 2,
@@ -5057,10 +5057,10 @@
    },
    "child": "A1",
    "chosen": true,
-   "difference": -0.08623033136413272,
-   "excess_a0": 0.17830971880540825,
-   "excess_no": 0.09207938744127553,
-   "excess_with": 0.09207938744127553,
+   "difference": -0.08623033136413194,
+   "excess_a0": 0.17830971880540814,
+   "excess_no": 0.0920793874412762,
+   "excess_with": 0.0920793874412762,
    "planted_parents": [
     {
      "counted_state": 1,

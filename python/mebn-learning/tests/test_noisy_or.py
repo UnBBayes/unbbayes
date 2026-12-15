@@ -1,5 +1,7 @@
 """The noisy-or candidate: fitting, BIC, the choice against tables, and the report line."""
 
+import math
+
 import numpy as np
 import pytest
 
@@ -151,3 +153,30 @@ def test_margin_is_a_minimum_gain_and_a_larger_margin_never_chooses_more():
     gain = base["bic_gain"]
     assert noisy_or.best_candidate(g.schema, gr, g.values, child, slots, None, gain)["chosen"]  # at least
     assert not noisy_or.best_candidate(g.schema, gr, g.values, child, slots, None, gain + 1e-6)["chosen"]
+
+
+def test_log_probabilities_stay_finite_where_one_minus_a_rounded_probability_is_zero():
+    """Ruling R21: with q = 0.999 and 6 related instances, ``1 - (1 - leak) * (1 - q) ** c`` rounds to exactly 1.0, so the
+    other states get probability 0 and the log of it is minus infinity; the exact value is finite."""
+    leak, q, w = 0.001, 0.999, [0.25, 0.75]
+    old = noisy_or.probabilities(np.array([6]), leak, q, w, 3, 1)
+    assert old[0, 0] == 0.0 and old[0, 2] == 0.0  # what the first run of h6c-confirm took the log of
+    with np.errstate(divide="ignore"):
+        assert np.isneginf(np.log(old[0, 0]))
+    new = noisy_or.log_probabilities(np.array([6]), leak, q, w, 3, 1)
+    exact = math.log1p(-leak) + 6 * math.log1p(-q)  # about -41.45 nats (6 * ln 0.001 - 0.001)
+    assert np.isfinite(new).all()
+    assert new[0, 0] == pytest.approx(exact + math.log(0.25), abs=1e-12) and exact == pytest.approx(-41.4475, abs=1e-3)
+    assert new[0, 1] == pytest.approx(math.log(-math.expm1(exact)), abs=1e-12) and abs(new[0, 1]) < 1e-17
+    # the worked value of the ruling: q = 0.999 and c = 12, one other state with all the weight
+    big = noisy_or.log_probabilities(np.array([12]), leak, q, [1.0], 2, 1)
+    assert big[0, 0] == pytest.approx(-82.8941, abs=1e-3) and np.isfinite(big).all()
+
+
+def test_log_probabilities_agree_with_the_probabilities_where_those_are_exact():
+    count = np.arange(0, 9)
+    for leak, q in ((0.05, 0.3), (0.2, 0.6), (0.001, 0.9)):
+        p = noisy_or.probabilities(count, leak, q, [0.4, 0.6], 3, 2)
+        lp = noisy_or.log_probabilities(count, leak, q, [0.4, 0.6], 3, 2)
+        keep = p > 1e-9
+        assert np.allclose(lp[keep], np.log(p[keep]), rtol=1e-9, atol=1e-12)

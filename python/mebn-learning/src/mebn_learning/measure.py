@@ -180,9 +180,9 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     gt = Grounder(test.schema, test.skeleton)
     count = gt.counts(a.etype, slot, test.values)[:, p["on_state"]]
-    true_probs = noisy_or.probabilities(count, p["leak"], p["q"], p["off_weights"], a.r, 1)
+    true_logp = noisy_or.log_probabilities(count, p["leak"], p["q"], p["off_weights"], a.r, 1)
     y = test.values[child]
-    ll_true = float(np.log(true_probs[np.arange(len(y)), y]).mean())
+    ll_true = float(true_logp[np.arange(len(y)), y].mean())
     ll_a0 = _table_loglik(train, test, child, m)
     tr_slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     tr_count = gr.counts(a.etype, tr_slot, train.values)[:, p["on_state"]]
@@ -198,8 +198,8 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     ll_no, gain, gain_slots = None, None, None
     if no is not None:
         c = gt.counts(a.etype, no["slot"], test.values)[:, no["parent_state"]]
-        pr = noisy_or.probabilities(c, no["leak"], no["q"], no["weights"], a.r, no["on_state"])
-        ll_no = float(np.log(pr[np.arange(len(y)), y]).mean())
+        logp = noisy_or.log_probabilities(c, no["leak"], no["q"], no["weights"], a.r, no["on_state"])
+        ll_no = float(logp[np.arange(len(y)), y].mean())  # exact log probability (ruling R21)
         gain, gain_slots = float(no["bic_gain"]), float(no["bic_gain_slots"])
     chosen = bool(no is not None and no["chosen"])
     ll_with = ll_no if chosen and ll_no is not None else ll_a0
