@@ -3,6 +3,7 @@ and the five published MTheories against the counts of the plan and of their ``.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -288,7 +289,10 @@ FIVE = {
     "PROGNOS/prognos-v02": (13, 16, 18, 18, 0, 10, 11, 1, 7, 0, 0, 0),
     "CGU/FraudInPublicProcurement-v04": (18, 23, 24, 17, 1, 5, 11, 1, 6, 0, 0, 2),
 }
-needs_examples = pytest.mark.skipif(not EXAMPLES.is_dir(), reason="examples/mebn is not in this sparse checkout")
+# In CI the files must be there: a missing folder fails the tests instead of skipping them.
+needs_examples = pytest.mark.skipif(
+    not EXAMPLES.is_dir() and not os.environ.get("CI"), reason="examples/mebn is not in this sparse checkout"
+)
 
 
 @needs_examples

@@ -8,10 +8,12 @@ on:
     branches: [main, 'release/**', '!release/**-commit']
     paths:
       - 'python/mebn-learning/**'
+      - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   pull_request:
     paths:
       - 'python/mebn-learning/**'
+      - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   workflow_dispatch:
 
