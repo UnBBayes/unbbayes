@@ -170,10 +170,15 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
 
    Your server's address is the printed URL followed by `/mcp`.
 3. **Add it in the app**, with the address from step 2 and the token from step 1:
-   - **ChatGPT:** turn on developer mode (Settings → Connectors → Advanced), create a connector, paste the
-     address, choose the option that sends a token, and paste the token.
-   - **claude.ai:** Settings → Connectors → Add custom connector, paste the address, and give the token in the
-     advanced settings.
+   - **claude.ai:** Settings → Connectors → Add custom connector. Paste the address, then in the **Request
+     headers** section add `Authorization` with the value `Bearer <your token>`. Claude cannot change a
+     connector's authentication afterwards: to change it, remove the connector and add it again.
+   - **ChatGPT:** custom MCP servers are documented for Business, Enterprise and Edu workspaces only
+     ([OpenAI help](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)),
+     and ChatGPT's authentication choices are OAuth, none, or either: there is no field for a fixed token or
+     a header. UnBBayes' HTTP mode accepts a token only, so for now ChatGPT works only on a workspace that
+     offers the tunnel route above, or with `--no-auth` for a short test (read-only, example networks only,
+     tunnel stopped right after). OAuth in HTTP mode is not built yet.
 4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
    1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
    call in the answer.

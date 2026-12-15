@@ -169,10 +169,16 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
 
    O endereço do seu servidor é a URL mostrada seguida de `/mcp`.
 3. **Adicione no aplicativo**, com o endereço do passo 2 e o token do passo 1:
-   - **ChatGPT:** ligue o modo desenvolvedor (Settings → Connectors → Advanced), crie um conector, cole o
-     endereço, escolha a opção que envia um token e cole o token.
-   - **claude.ai:** Settings → Connectors → Add custom connector, cole o endereço e informe o token nas
-     configurações avançadas.
+   - **claude.ai:** Settings → Connectors → Add custom connector. Cole o endereço e, na seção **Request
+     headers**, acrescente `Authorization` com o valor `Bearer <seu token>`. O Claude não deixa mudar a
+     autenticação de um conector depois: para mudar, remova o conector e adicione de novo.
+   - **ChatGPT:** servidores MCP personalizados estão documentados só para espaços de trabalho Business,
+     Enterprise e Edu
+     ([ajuda da OpenAI](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)),
+     e as formas de autenticação do ChatGPT são OAuth, nenhuma ou qualquer uma: não há campo para um token
+     fixo nem para um cabeçalho. O modo HTTP do UnBBayes aceita só token, então por ora o ChatGPT só funciona
+     num espaço que ofereça o túnel acima, ou com `--no-auth` num teste curto (somente leitura, só redes de
+     exemplo, túnel encerrado logo depois). OAuth no modo HTTP ainda não existe.
 4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
    condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
    chamada à ferramenta do UnBBayes na resposta.
