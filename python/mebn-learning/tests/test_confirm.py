@@ -207,6 +207,24 @@ def test_one_and_flat_choose_the_planted_parent_on_clear_data():
     assert confirm._best_one_set(rng.integers(0, 2, n), 2, cols, [2, 2, 2], np.log(1 / 3)) == ()
 
 
+def test_family_records_name_the_slots_each_arm_chose_in_a_fixed_order_and_agree_with_the_counts():
+    """R20: each arm's slots, so that the template-level distance can be computed from the records."""
+    rows = [
+        r for seed in (8400001, 8400002) for r in confirm.gmain_theory((seed, 40, {"h1", "h2"})) if "world" not in r
+    ]
+    assert rows
+    for r in rows:
+        true = set(r["true_slots"])
+        assert r["true_slots"] == sorted(true) and len(true) == r["n_true"]
+        for arm, key in (("a0", "a0_slots"), ("a0_nogate", "a0_nogate_slots")):
+            keys = [slot for slot, _ in r[key]]
+            assert keys == sorted(keys) and all(isinstance(agg, list) and agg for _, agg in r[key])
+            assert r[arm] == [len(set(keys) & true), len(set(keys) - true), len(true - set(keys))]
+        for arm, key in (("one", "one_slots"), ("flat", "flat_slots")):
+            assert r[key] == sorted(r[key]) and len(set(r[key])) == len(r[key])
+            assert r[arm] == [len(set(r[key]) & true), len(set(r[key]) - true), len(true - set(r[key]))]
+
+
 def test_a_theory_of_g_main_gives_family_records_with_consistent_counts():
     rows = confirm.gmain_theory((8400001, 30, {"h1", "h2"}))
     rows = [r for r in rows if "world" not in r]  # the worker also returns its worlds
