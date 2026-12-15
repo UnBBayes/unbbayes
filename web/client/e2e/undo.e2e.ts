@@ -75,10 +75,15 @@ test('undo and redo of remove_edge, set_cpt, set_states and remove_node return a
 
   // remove_edge: select the arc A -> T and press Delete
   await roundTrip('remove_edge', async () => {
-    // an edge exists in the DOM before the layout gives it a box; wait until it is visible (#1963)
-    const edge = page.locator('.react-flow__edge').first();
+    // the arc A -> T by its id, not whichever edge is first in the DOM (#1963). An edge is in the DOM before the layout
+    // gives it a box, and it can be drawn again after a first look, so a click can meet it without a box: click until
+    // the editor shows it selected, which is the condition the Delete key needs.
+    const edge = page.getByTestId('rf__edge-A->T');
     await expect(edge).toBeVisible();
-    await edge.click({ force: true });
+    await expect(async () => {
+      await edge.click({ force: true, timeout: 2_000 });
+      await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press('Delete');
   });
 
