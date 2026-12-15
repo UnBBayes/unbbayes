@@ -1,26 +1,17 @@
 package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
-import java.util.Collections;
 
 import org.json.JSONObject;
 import org.junit.Test;
 
-import unbbayes.prs.Network;
-import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
-import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
-import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
-import unbbayes.prs.mebn.ssbn.MEBNQueryService;
-import unbbayes.prs.mebn.ssbn.Query;
-import unbbayes.prs.mebn.ssbn.SSBN;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /**
  * #1756 slice 4: the two ways to write a gate (an input node and an if-branch, or MEBN's own context node and default
@@ -39,6 +30,8 @@ public class GatedFamilyPosteriorTest {
 			+ "\"gate_probability\":0.5,\"table\":[[0.9,0.1],[0.2,0.8],[0.5,0.5]]}}}}";
 
 	private static final String THEORY_NEGATIVE = THEORY_POSITIVE.replace("\"positive\":true", "\"positive\":false");
+
+	private java.util.List<String> warnings;
 
 	private static Entity state(ResidentNode node, String name) {
 		for (Entity e : node.getPossibleValueList()) {
@@ -67,27 +60,17 @@ public class GatedFamilyPosteriorTest {
 			sub.addRandomVariableFinding(new RandomVariableFinding(sub, new ObjectEntityInstance[] { e1 }, truth, mebn));
 		}
 
-		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
-		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
-		MEBNQueryService service = new MEBNQueryService();
-		Query query = service.createQuery(mebn, "Child", "e1");
-		SSBN ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
-		Network net = ssbn.getNetwork();
-		ProbabilisticNode node = (ProbabilisticNode) net.getNode("Child__e1");
-		double[] out = new double[node.getStatesSize()];
-		for (int i = 0; i < out.length; i++) {
-			out[i] = node.getMarginalAt(i);
-		}
+		RoundTrip.Result result = RoundTrip.query(mebn, exporter, "Child", "e1");
+		warnings = result.warnings;
+		double[] out = result.marginals;
 		return out;
 	}
 
 	private void check(String theory, boolean nativeGate, String par, Boolean gate, double... expected) throws Exception {
 		double[] p = posterior(theory, nativeGate, par, gate);
+		if (gate != null) {
+			assertTrue("an observed gate gives no warning: " + warnings, warnings.isEmpty());
+		}
 		for (int i = 0; i < expected.length; i++) {
 			assertEquals("native=" + nativeGate + " par=" + par + " gate=" + gate + " state " + i, expected[i], p[i], 1e-4);
 		}
@@ -129,8 +112,11 @@ public class GatedFamilyPosteriorTest {
 	public void withTheGateUnobservedTheNativeRouteSilentlyUsesTheGateFalseRow() throws Exception {
 		double[] nativeRoute = posterior(THEORY_POSITIVE, true, "Par_s0", null);
 		assertEquals("the default row", 0.5, nativeRoute[0], 1e-4);
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertTrue(warnings.get(0), warnings.get(0).contains("T_s(e1) is not observed") && warnings.get(0).contains("gate-false row"));
 		// the input-node route: P(gate) = 0.25 (the share), so 0.25 * 0.9 + 0.75 * 0.5 with Par = s0
 		double[] inputNode = posterior(THEORY_POSITIVE, false, "Par_s0", null);
+		assertTrue("the input-node route marginalises the gate: no warning", warnings.isEmpty());
 		assertEquals(0.6, inputNode[0], 1e-4);
 	}
 }

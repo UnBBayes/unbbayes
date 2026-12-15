@@ -214,6 +214,21 @@ public class TheoryExporterTest {
 	}
 
 	@Test
+	public void theExportNotesSayWhatANativeGateDoesWhenTheSubclassIsNotObserved() {
+		String gated = THEORY4.replace("[\"ANY\",0]", "[\"VALUE\"]").replace("\"path\":[{\"fk\":\"teacher\",\"fwd\":true},{\"fk\":\"teacher\",\"fwd\":false}],\"attr\":\"Level\"",
+				"\"path\":[],\"attr\":\"Level\"").replace("[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6],[0.5,0.5],[0.6,0.4],[0.7,0.3]",
+				"[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6],[0.5,0.5],[0.6,0.4],[0.7,0.3]");
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.export(new JSONObject(gated), "T");
+		assertEquals(TheoryExporter.GATE_AS_CONTEXT_NODE, exporter.getGateAs().get("Size"));
+		boolean said = false;
+		for (String note : exporter.getExportNotes()) {
+			said |= note.contains("silently uses the gate-false");
+		}
+		assertTrue(exporter.getExportNotes().toString(), said);
+	}
+
+	@Test
 	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
 		try {
 			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");

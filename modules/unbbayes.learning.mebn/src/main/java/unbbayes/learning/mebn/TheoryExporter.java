@@ -65,6 +65,29 @@ public class TheoryExporter {
 		return gateAs;
 	}
 
+	private final Map<String, String> gateSub = new java.util.LinkedHashMap<String, String>();
+
+	/** For each gated family of the last export, the name of its subclass node. */
+	public Map<String, String> getGateSubclass() {
+		return gateSub;
+	}
+
+	/**
+	 * Notes for the export report. Whoever queries an exported MTheory needs the second one: with a native gate
+	 * (<code>gate_as: context_node</code>) UnBBayes evaluates the gate as a context node against the findings; if the
+	 * subclass is not observed for an entity it cannot prove the context and silently uses the gate-false (default)
+	 * row, with no warning, whatever the parent. {@link RoundTrip} warns about it.
+	 */
+	public List<String> getExportNotes() {
+		List<String> notes = new ArrayList<String>(addedByExporter);
+		if (gateAs.containsValue(GATE_AS_CONTEXT_NODE)) {
+			notes.add("Native gates (gate_as: context_node) need the subclass observed for every queried entity: when it is not, UnBBayes "
+					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
+					+ "(gate_as: input_node) marginalise the subclass instead.");
+		}
+		return notes;
+	}
+
 	/** What the exporter put in the MTheory that the learner did not learn (the subclass tables). */
 	public List<String> getAddedByExporter() {
 		return addedByExporter;
@@ -91,6 +114,7 @@ public class TheoryExporter {
 		}
 		notExported.clear();
 		gateAs.clear();
+		gateSub.clear();
 		addedByExporter.clear();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
 		try {
@@ -359,6 +383,7 @@ public class TheoryExporter {
 		boolean useNative = gated && nativeGates && !"ANY".equals(kinds.get(0));
 		if (gated) {
 			gateAs.put(name, useNative ? GATE_AS_CONTEXT_NODE : GATE_AS_INPUT_NODE);
+			gateSub.put(name, map.getJSONObject("gate").getString("sub"));
 		}
 		if (useNative) {
 			JSONObject gate = map.getJSONObject("gate");
