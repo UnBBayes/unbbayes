@@ -54,4 +54,14 @@ exclude = [
   # ACM Digital Library sits behind Cloudflare and answers 403 to automated
   # clients.
   '^https://dl\.acm\.org/',
+  # DOIs whose publisher answers 403 or 404 to automated clients after doi.org redirects (#817): ACM and
+  # PVLDB (10.1145, 10.14778: dl.acm.org), Science (10.1126), Oxford Academic for the Royal Statistical
+  # Society journals (10.1111), PeerJ (10.7717), Thieme (10.1055). Each DOI is checked as registered with
+  # Crossref instead: curl https://api.crossref.org/works/<doi> answers 200.
+  '^https://(dx\.)?doi\.org/10\.(1145|14778|1126|1111|7717|1055)/',
+  # BayesiaLab's site answers 403 to automated clients; a browser opens the page (#817).
+  '^https?://(www\.)?bayesia\.com/',
+  # Archived SourceForge feature request 83 quotes GMU's retired DSpace address word for word; the
+  # archive keeps the original text, and the record is now https://hdl.handle.net/1920/455 (#817).
+  '^http://digilib\.gmu\.edu:8080/',
 ]

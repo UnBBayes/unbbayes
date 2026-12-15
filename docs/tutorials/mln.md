@@ -2,7 +2,7 @@
 
 A Markov logic network (MLN) is a set of logic formulas, each with a weight: the higher the weight, the less
 likely a world that breaks the formula. The MLN plug-in opens such a network, with its evidence and its
-questions, in a window of UnBBayes, and runs [Tuffy](http://i.stanford.edu/hazy/tuffy/) on it. Here you load
+questions, in a window of UnBBayes, and runs [Tuffy](https://github.com/HazyResearch/tuffy) on it. Here you load
 the classic *smokers* example, look at its predicates, formulas and evidence, set up the PostgreSQL database that
 Tuffy needs, run inference and compare Tuffy's answers with exact ones. Loading takes about five minutes; setting up
 PostgreSQL the first time, about fifteen.

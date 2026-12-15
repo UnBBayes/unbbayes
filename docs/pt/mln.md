@@ -2,7 +2,7 @@
 
 Uma rede lógica de Markov (MLN, *Markov logic network*) é um conjunto de fórmulas lógicas, cada uma com um
 peso: quanto maior o peso, menos provável é um mundo que viola a fórmula. O plug-in MLN abre uma rede dessas,
-com suas evidências e perguntas, numa janela do UnBBayes, e roda o [Tuffy](http://i.stanford.edu/hazy/tuffy/)
+com suas evidências e perguntas, numa janela do UnBBayes, e roda o [Tuffy](https://github.com/HazyResearch/tuffy)
 sobre ela. Aqui você carrega o exemplo clássico dos *fumantes*, examina seus predicados, fórmulas e evidências,
 prepara o banco de dados PostgreSQL de que o Tuffy precisa, roda a inferência e compara as respostas do Tuffy com
 as exatas. Carregar leva uns cinco minutos; preparar o PostgreSQL pela primeira vez, uns quinze.
