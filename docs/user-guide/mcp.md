@@ -207,6 +207,29 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
 Anyone who has the address and the token can open every network in the folder, so share only what you
 mean to. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
 
+## Will the assistant use UnBBayes on its own?
+
+Not always, and we measured it. The **tool-selection eval** asks 30 questions in a fresh chat with UnBBayes connected,
+never saying "use UnBBayes": 20 that need a probability (a screening test, a base rate, a decision under uncertainty)
+and 10 that don't (arithmetic, a definition, a code request). It counts how often the assistant calls UnBBayes on
+each kind.
+
+| Client (UnBBayes 1.1) | Needs a probability: called UnBBayes | Doesn't: called it anyway |
+|---|---|---|
+| Claude Code, Haiku 5.5 | 59 of 60 runs (98%) | 0 of 30 |
+| Claude Code, Sonnet 5.5 | 60 of 60 runs (100%) | 0 of 30 |
+| Claude Desktop (by hand, 12 of the 30 questions, with the skill) | 8 of 8 | 0 of 4 |
+
+Our target was at least 80% and at most 10%. What to take from it:
+
+- **Claude Desktop needs the skill.** Without it, Desktop answered the mammogram question by hand and made no tool
+  call; the `unbbayes-probability` skill (in the release downloads) fixes that. See "Settings" above.
+- **If an assistant still answers by hand,** say "use UnBBayes", or add one line to your preferences.
+- **ChatGPT and claude.ai** were tried with a question that named UnBBayes, so they show the connection works, not
+  unprompted use.
+- **Run it yourself** or read every question and result:
+  [`mcp/eval/tool-selection`](https://github.com/UnBBayes/unbbayes/tree/main/mcp/eval/tool-selection).
+
 ## Limits
 
 These keep a runaway request from hanging your computer. Each has an option; the defaults are:
