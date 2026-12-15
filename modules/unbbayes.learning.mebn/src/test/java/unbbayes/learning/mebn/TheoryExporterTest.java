@@ -188,6 +188,10 @@ public class TheoryExporterTest {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY4), "T");
 		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		// an ANY first feature cannot use the native route (the default must be the last block): input node
+		assertEquals(TheoryExporter.GATE_AS_INPUT_NODE, exporter.getGateAs().get("Size"));
+		assertEquals(1, exporter.getAddedByExporter().size());
+		assertTrue(exporter.getAddedByExporter().get(0), exporter.getAddedByExporter().get(0).contains("added by the exporter, not learned"));
 		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
 		assertEquals(3, size.getParentInputNodesList().size());
 		// teacher context, sibling context, and "the sibling is not the course itself"

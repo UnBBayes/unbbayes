@@ -32,7 +32,7 @@ public class GatedFamilyPosteriorTest {
 	private static final String THEORY_POSITIVE = "{\"format\":\"mebn-learning-theory/1\","
 			+ "\"schema\":{\"types\":[\"T\"],\"fks\":[],\"attrs\":[{\"name\":\"Par\",\"etype\":\"T\",\"r\":2},"
 			+ "{\"name\":\"Child\",\"etype\":\"T\",\"r\":2}],\"subs\":{\"T\":[\"T_s\"]},\"order\":[\"Par\",\"Child\"]},"
-			+ "\"families\":{"
+			+ "\"subclass_shares\":{\"T_s\":0.25},\"families\":{"
 			+ "\"Par\":{\"entity_type\":\"T\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.3,0.7]]}},"
 			+ "\"Child\":{\"entity_type\":\"T\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":["
 			+ "{\"path\":[],\"attr\":\"Par\",\"agg\":[\"VALUE\"]}],\"gate\":{\"sub\":\"T_s\",\"positive\":true},"
@@ -49,7 +49,7 @@ public class GatedFamilyPosteriorTest {
 		throw new IllegalArgumentException(name);
 	}
 
-	private double[] posterior(String theory, boolean nativeGate, String par, boolean gate) throws Exception {
+	private double[] posterior(String theory, boolean nativeGate, String par, Boolean gate) throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		exporter.setNativeGates(nativeGate);
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(theory), "G");
@@ -61,9 +61,11 @@ public class GatedFamilyPosteriorTest {
 					new RandomVariableFinding(parNode, new ObjectEntityInstance[] { e1 }, state(parNode, par), mebn));
 		}
 		ResidentNode sub = mebn.getDomainResidentNode("T_s");
-		Entity truth = gate ? mebn.getBooleanStatesEntityContainer().getTrueStateEntity()
+		Entity truth = gate != null && gate ? mebn.getBooleanStatesEntityContainer().getTrueStateEntity()
 				: mebn.getBooleanStatesEntityContainer().getFalseStateEntity();
-		sub.addRandomVariableFinding(new RandomVariableFinding(sub, new ObjectEntityInstance[] { e1 }, truth, mebn));
+		if (gate != null) {
+			sub.addRandomVariableFinding(new RandomVariableFinding(sub, new ObjectEntityInstance[] { e1 }, truth, mebn));
+		}
 
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
@@ -84,7 +86,7 @@ public class GatedFamilyPosteriorTest {
 		return out;
 	}
 
-	private void check(String theory, boolean nativeGate, String par, boolean gate, double... expected) throws Exception {
+	private void check(String theory, boolean nativeGate, String par, Boolean gate, double... expected) throws Exception {
 		double[] p = posterior(theory, nativeGate, par, gate);
 		for (int i = 0; i < expected.length; i++) {
 			assertEquals("native=" + nativeGate + " par=" + par + " gate=" + gate + " state " + i, expected[i], p[i], 1e-4);
@@ -116,5 +118,19 @@ public class GatedFamilyPosteriorTest {
 			check(THEORY_POSITIVE, nativeGate, null, true, 0.41, 0.59);
 			check(THEORY_POSITIVE, nativeGate, null, false, 0.5, 0.5);
 		}
+	}
+
+	/**
+	 * With the gate not observed, the native route (context node) does not marginalise the gate: UnBBayes cannot prove
+	 * the context, so it uses the default distribution (the gate-false row) silently, whatever the parent. The input-node
+	 * route marginalises the gate with its table. A round trip must warn about the first (export notes, #1756).
+	 */
+	@Test
+	public void withTheGateUnobservedTheNativeRouteSilentlyUsesTheGateFalseRow() throws Exception {
+		double[] nativeRoute = posterior(THEORY_POSITIVE, true, "Par_s0", null);
+		assertEquals("the default row", 0.5, nativeRoute[0], 1e-4);
+		// the input-node route: P(gate) = 0.25 (the share), so 0.25 * 0.9 + 0.75 * 0.5 with Par = s0
+		double[] inputNode = posterior(THEORY_POSITIVE, false, "Par_s0", null);
+		assertEquals(0.6, inputNode[0], 1e-4);
 	}
 }

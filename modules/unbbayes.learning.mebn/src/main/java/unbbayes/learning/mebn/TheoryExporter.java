@@ -42,14 +42,32 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
 public class TheoryExporter {
 
 	private final List<String> notExported = new ArrayList<String>();
-	private boolean nativeGates = false;
+	private boolean nativeGates = true;
+	private final Map<String, String> gateAs = new java.util.LinkedHashMap<String, String>();
+	private final List<String> addedByExporter = new ArrayList<String>();
+
+	/** The two ways a gate is written; the research lead's ruling on #1756 picks the first as the default. */
+	public static final String GATE_AS_CONTEXT_NODE = "context_node";
+	public static final String GATE_AS_INPUT_NODE = "input_node";
 
 	/**
-	 * Experimental (#1756): write a gate as a context node of the family's own MFrag and the gate-false row as the
-	 * script's default distribution (MEBN's own mechanism), instead of an input node and an if-branch.
+	 * Whether a gate is written as a context node of the family's own MFrag, with the gate-false row as the script's
+	 * default distribution (MEBN's own mechanism; the default, "gate_as: context_node"). When false, or for a family the
+	 * native route cannot write (an ANY first feature), the gate is an input node and an if-branch ("gate_as:
+	 * input_node").
 	 */
 	public void setNativeGates(boolean nativeGates) {
 		this.nativeGates = nativeGates;
+	}
+
+	/** For each gated family of the last export, how its gate was written ({@link #GATE_AS_CONTEXT_NODE} or {@link #GATE_AS_INPUT_NODE}). */
+	public Map<String, String> getGateAs() {
+		return gateAs;
+	}
+
+	/** What the exporter put in the MTheory that the learner did not learn (the subclass tables). */
+	public List<String> getAddedByExporter() {
+		return addedByExporter;
 	}
 
 	/** The families of the last theory exported that this version does not write yet, each with the reason. */
@@ -72,6 +90,8 @@ public class TheoryExporter {
 			throw new IllegalArgumentException("Unsupported theory format '" + format + "'; expected " + FORMAT);
 		}
 		notExported.clear();
+		gateAs.clear();
+		addedByExporter.clear();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
 		try {
 			JSONObject schema = theory.getJSONObject("schema");
@@ -119,7 +139,7 @@ public class TheoryExporter {
 					notExported.add(attr + ": " + why + " (not exported yet)");
 					continue;
 				}
-				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, attr, fam, features));
+				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, theory.optJSONObject("subclass_shares"), attr, fam, features));
 			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
@@ -268,8 +288,8 @@ public class TheoryExporter {
 	 * one more row, the last, used when the gate fails.
 	 */
 	private ResidentNode addFamilyWithParents(MultiEntityBayesianNetwork mebn, JSONObject schema,
-			Map<String, ResidentNode> residents, Map<String, ResidentNode> subs, String name, JSONObject fam,
-			JSONArray features) throws JSONException {
+			Map<String, ResidentNode> residents, Map<String, ResidentNode> subs, JSONObject shares, String name,
+			JSONObject fam, JSONArray features) throws JSONException {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ObjectEntity childType = entity(mebn, fam.getString("entity_type"));
 		ResidentNode node = addResident(mebn, mfrag, name, childType);
@@ -336,15 +356,15 @@ public class TheoryExporter {
 					+ (cells + (gated ? 1 : 0)));
 		}
 		String body = familyScript(stateNames, table, vars, parents, kinds, values, 0, 0);
-		if (gated && nativeGates) {
-			if ("ANY".equals(kinds.get(0))) {
-				throw new IllegalArgumentException(name + ": a native gate with an ANY first feature is not written yet");
-			}
+		boolean useNative = gated && nativeGates && !"ANY".equals(kinds.get(0));
+		if (gated) {
+			gateAs.put(name, useNative ? GATE_AS_CONTEXT_NODE : GATE_AS_INPUT_NODE);
+		}
+		if (useNative) {
 			JSONObject gate = map.getJSONObject("gate");
 			ResidentNode sub = subs.get(gate.getString("sub"));
 			if (sub == null) {
-				sub = addSubclass(mebn, schema, gate.getString("sub"), fam.getString("entity_type"),
-						map.optDouble("gate_probability", 0.5));
+				sub = addSubclass(mebn, gate.getString("sub"), fam.getString("entity_type"), shares);
 				subs.put(gate.getString("sub"), sub);
 			}
 			addGateContext(mebn, mfrag, name, sub, own, gate.getBoolean("positive"));
@@ -353,8 +373,7 @@ public class TheoryExporter {
 			JSONObject gate = map.getJSONObject("gate");
 			ResidentNode sub = subs.get(gate.getString("sub"));
 			if (sub == null) {
-				sub = addSubclass(mebn, schema, gate.getString("sub"), fam.getString("entity_type"),
-						map.optDouble("gate_probability", 0.5));
+				sub = addSubclass(mebn, gate.getString("sub"), fam.getString("entity_type"), shares);
 				subs.put(gate.getString("sub"), sub);
 			}
 			addInput(mebn, mfrag, node, sub, own, name + "_gate");
@@ -370,10 +389,19 @@ public class TheoryExporter {
 	 * A subclass given as data: a boolean resident node without parents on the entity type (MEBN's own subtypes are
 	 * not used; the learner's gate is a data column). Its table is the share of entities in the subclass.
 	 */
-	private ResidentNode addSubclass(MultiEntityBayesianNetwork mebn, JSONObject schema, String name, String type,
-			double share) {
+	private ResidentNode addSubclass(MultiEntityBayesianNetwork mebn, String name, String type, JSONObject shares) {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, type));
+		double share = 0.5;
+		String note;
+		if (shares != null && shares.has(name)) {
+			share = shares.getDouble(name);
+			note = name + ": P(true) = " + share + ", the share of the class among the training entities; added by the exporter, not learned";
+		} else {
+			note = name + ": P(true) = 0.5, assumed (the theory has no subclass_shares); added by the exporter, not learned";
+		}
+		addedByExporter.add(note);
+		node.setDescription(note);
 		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
 		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
 		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
