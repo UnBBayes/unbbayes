@@ -88,6 +88,8 @@ what was planted and that gates behave as claimed, and nothing about model-writt
 
 ## Reproduce the confirmation run
 
+The release tag is not a run-freeze commit, so the registered records reproduce only from `c34e46425635ed5321d8b09e946bdc58cc632d2a` (`h1`, `h2`, `h6a`, `h6b`) and from `984461d54d12d060a78669f0fff0063cb4c926d6` (`h6c-confirm`): check out one of those commits, and give it to `--freeze`. A run from the tag is a reproduction, not a confirmation.
+
 `docs/run-freeze.md` has the exact commands, the reference platform (macOS arm64, CPython 3.11, numpy 2.4.6, scipy 1.17.1) and the
 costs: about 14 minutes for the five commands at 4 jobs (838 s in the page's table), and about 2 more for a rerun of `h6c-confirm`. Records are byte-identical only on that platform; elsewhere compare with the page's
 tolerances.
