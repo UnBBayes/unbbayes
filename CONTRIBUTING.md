@@ -95,6 +95,17 @@ The conventions used in this repository:
    [Contributing to the docs](docs/project/contributing-docs.md)). The PR
    template has the checklist.
 
+### PR labels check
+
+Every pull request needs two labels, or the `PR labels` check
+([`.github/workflows/pr-labels.yml`](.github/workflows/pr-labels.yml)) fails and says which one is missing:
+
+- a **gate**: `gate:auto` (merges when CI is green and the team's reviewer approves), `gate:tl` (also needs the Uber TL:
+  big or risky changes) or `gate:rommel` (a major direction change, waits for Rommel);
+- a **project**: `project:core`, `project:web`, `project:mcp`, `project:python`, ... so the PR goes to that team's reviewer.
+
+Add the label on the PR page and the check re-runs by itself. PRs opened by Dependabot are exempt.
+
 ### Fast PR checks
 
 Every pull request runs three quick jobs (about 30 seconds each) in

@@ -1,0 +1,32 @@
+# PR labels check (agent-org#282): a pull request must carry a `gate:*` label and a `project:*` label, or this check fails and
+# says which one to add. 36 % of merged PRs had no `project:` label (so no team reviewer could be routed to them) and 13 % had no
+# gate label (the slowest class to first review). The rules, and why, are in tools/ci/pr_labels.py (tests: tools/ci/test_pr_labels.py).
+#
+# One job, `labels`, that reports on every PR (no `paths:` filter), so it can be required (Settings > Branches / the ruleset: the
+# Chief of Staff adds it after Rommel's go). It re-runs when a label is added or removed, so adding the missing label clears it
+# without a push. Read-only token; it reads the event's labels and nothing else.
+name: PR labels
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/pr_labels.py
+          sparse-checkout-cone-mode: false
+      - name: Require a gate:* and a project:* label
+        run: python3 tools/ci/pr_labels.py
