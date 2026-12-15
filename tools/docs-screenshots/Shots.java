@@ -42,6 +42,7 @@ final class Shots {
 	 * @throws Exception if it does not appear within 20 seconds
 	 */
 	static UnBBayesFrame start() throws Exception {
+		failFast();
 		unbbayes.Main.main(new String[] { "-gui" });
 		UnBBayesFrame frame = null;
 		for (int i = 0; i < 200 && frame == null; i++) {
@@ -70,6 +71,24 @@ final class Shots {
 			}
 		}
 		return frame;
+	}
+
+	/**
+	 * Makes a failing step end the JVM with status 1 (#2035).
+	 * <p>
+	 * When a scenario's {@code main} throws, the exception is printed but UnBBayes's window threads keep the
+	 * JVM alive, so the run never ends; and {@code capture.sh}, which pipes the output through {@code grep},
+	 * shows nothing until the JVM ends. The run then looked silent and stuck. Printing the exception and
+	 * exiting makes it show at once and fail the run.
+	 */
+	static void failFast() {
+		Thread main = Thread.currentThread();
+		Thread.UncaughtExceptionHandler previous = main.getUncaughtExceptionHandler();
+		main.setUncaughtExceptionHandler((thread, error) -> {
+			previous.uncaughtException(thread, error);
+			System.err.flush();
+			System.exit(1);
+		});
 	}
 
 	/**
