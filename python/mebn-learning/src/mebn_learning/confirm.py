@@ -926,13 +926,20 @@ def _scrub(command: str) -> str:
     return " ".join(one(t) for t in command.split())
 
 
+def is_reference_platform() -> bool:
+    """True on the platform that byte-exact comparisons of records refer to (R18): macOS on arm64, where the golden file
+    of the grounding tests was written. Elsewhere the last digits of floats may differ, so compare with a tolerance."""
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
+
+
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
     """Write the records beside ``report.md`` (W3): the run record, the tests with their counts and every family record.
 
     * ``records.jsonl``: one line per family, with its data set (``dataset``); the exact input of every test.
     * ``tests.json``: per test the estimate, the interval, ``k`` (resamples not on the claimed side, ruling R10) and
       the number of resamples, so that the report's share on the wrong side is ``k / resamples``.
-    * ``run.json``: the versions of Python, numpy and scipy, the machine, the time, the commit or development seed,
+    * ``run.json``: the versions of Python, numpy and scipy, the machine, the exact platform and whether it is the reference platform
+      for byte-exact comparison (R18), the time, the commit or development seed,
       the number of theories and resamples, and the theories dropped.
     """
     import scipy
@@ -976,6 +983,8 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
                 "numpy": np.__version__,
                 "scipy": scipy.__version__,
                 "machine": f"{platform.system()} {platform.machine()}, {os.cpu_count()} CPUs",
+                "platform": platform.platform(),
+                "reference_platform": is_reference_platform(),
                 "time": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
                 "theories": results[0].theories if results else None,
                 "resamples": results[0].resamples if results else None,

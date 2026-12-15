@@ -1,5 +1,6 @@
 """The confirmatory measures H1, H2, H6 A and H6 B, their seeds, bootstrap and verdicts: development seeds only."""
 
+import platform
 import subprocess
 
 import numpy as np
@@ -401,6 +402,8 @@ def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path
     assert {p.name for p in paths} == {"records.jsonl", "worlds.jsonl", "tests.json", "run.json"}
     run = json.loads((tmp_path / "run.json").read_text())
     assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
+    assert run["platform"] == platform.platform() and run["reference_platform"] is confirm.is_reference_platform()
+    assert isinstance(run["reference_platform"], bool)
     assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
     lines = [json.loads(x) for x in (tmp_path / "records.jsonl").read_text().splitlines()]
     assert lines and all(r["dataset"] == "G-main/20" for r in lines)
@@ -505,7 +508,6 @@ def test_run_json_has_no_hostname_user_or_absolute_path(tmp_path):
     import getpass
     import json
     import os
-    import platform
 
     res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100, test_sizes=(20,))
     confirm.write_records([res], DEV, tmp_path, f"measure h1 --dev-seed0 1 --out {tmp_path}")
@@ -857,3 +859,14 @@ def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent()
     none_parents, _ = h6c_dev.shift_inputs(gr, a, only_mode, g.values, m)
     nothing = h6c_dev.training_checks(gr, a, y, m, deg, none_parents)
     assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None
+
+
+def test_reference_platform_is_macos_arm64_only(monkeypatch):
+    for system, machine, expected in (
+        ("Darwin", "arm64", True),
+        ("Darwin", "x86_64", False),
+        ("Linux", "arm64", False),
+    ):
+        monkeypatch.setattr(platform, "system", lambda s=system: s)
+        monkeypatch.setattr(platform, "machine", lambda m=machine: m)
+        assert confirm.is_reference_platform() is expected
