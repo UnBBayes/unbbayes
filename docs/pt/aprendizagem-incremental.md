@@ -58,7 +58,7 @@ no código-fonte):
 
 | Arquivo | O que é |
 |---|---|
-| `Chest_Clinic_learned.net` | A rede de [Aprender uma rede a partir de dados](aprendizagem.md), aprendida de `Chest_Clinic.txt` com K2 e MDL. Se você salvou a sua, pode usá-la. |
+| `Chest_Clinic_learned.net` | A rede de [Aprender uma rede a partir de dados](aprendizagem.md), aprendida de `Chest_Clinic.txt` com GES e BIC, com o seu arco tracejado Cance → Fumante invertido para Fumante → Cance, como aquela página mostra; é a mesma rede que o K2 e o MDL dão na ordem das colunas. Se você salvou a sua, pode usá-la. |
 | `Chest_Clinic.txt` | Os 1.000 pacientes de onde ela veio (descritos em [Os dados](aprendizagem.md#os-dados)). |
 | `Chest_Clinic_new_cases.txt` | 500 pacientes novos, com as mesmas colunas. |
 

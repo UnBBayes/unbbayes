@@ -8,13 +8,16 @@ Number	Request ID	Summary
 2	1308		Declared missing-value markers (such as -99 or NA) in CSV files: each marker is read as a missing value, and the reader reports how many each column has.
 3	1083		The learning dialog's default learner is GES with BIC, the best single learner on the benchmark; running K2 without a chosen variable order shows a warning that offers the recommended learner.
 4	492		The learning windows are in English and Portuguese, owned by the UnBBayes window and centred on it.
-5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and is removed in 2.0.0.
+5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and will be removed in 2.0.0.
+6	1687		HillClimbing and K2 can be cancelled with a CancelFlag or by interrupting their thread: a cancelled run throws LearningCancelledException and leaves every parent list as it was. The shared scoring step also makes the B algorithm throw LearningCancelledException when its thread is interrupted.
+7	1863		The learning dialog can average Tabu and HillClimbing over bootstrap resamples (50 by default, arc-strength threshold 0.5, seed 1), with a progress bar and a Cancel; it learns the network AveragedNetworkLearner learns, and counts compacted rows by their counts.
 
 BUG LIST
 Number	Request ID	Summary
 1	1539		The data reader split state values that start with a plus sign (such as +1): +1 became a state named 0.0 and the rest of the row shifted.
 2	391		CBL-B without a variable order could learn a cyclic structure; it now orients edges so that no directed cycle appears. Where the old output had a cycle, the learned structure can differ by one edge.
-3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure.
+3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure, both in the Java API (TextModeLearningToolkit) and in the Learning window (see 1906).
+4	1906		The Learning window's structure step refused to continue ("All arcs must be directed.") until the user clicked each edge the learner left undirected. Those edges now come oriented as in the Java API (1672), drawn dashed with a tooltip, and a click still reverses one; if the reversals take the network out of the equivalence class, a warning says so and the tables are learned anyway.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11

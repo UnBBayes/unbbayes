@@ -79,6 +79,13 @@ public class CiSelectWiringTest {
 		String report = yml.substring(yml.indexOf("\n  nightly-report:\n"));
 		assertTrue(report.contains("github.event_name == 'schedule'"));
 		assertTrue(report.contains("compat: nightly failed"));
+		// a job that never got a runner is "cancelled", and the run is red all the same (first nightly, 2026-12-14);
+		// !cancelled() keeps a hand-cancelled run from opening an issue
+		String condition = report.substring(report.indexOf("    if:"), report.indexOf("\n    needs:"));
+		assertTrue(condition, condition.contains("contains(needs.*.result, 'failure')"));
+		assertTrue(condition, condition.contains("contains(needs.*.result, 'cancelled')"));
+		assertTrue(condition, condition.contains("!cancelled()"));
+		assertFalse(condition, condition.contains("always()"));
 		assertTrue("only this job may write", report.contains("issues: write") && yml.indexOf("issues: write") == yml.lastIndexOf("issues: write"));
 	}
 }
