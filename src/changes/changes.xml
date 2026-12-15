@@ -18,6 +18,12 @@
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="552">
+				A plug-in can translate the menu name and tool tip of its extensions with a resource bundle named &lt;plugin id&gt;.PluginResources (keys &lt;extension id&gt;.name and &lt;extension id&gt;.description); see unbbayes.util.extension.PluginTexts and the plug-in guide. Plug-ins with a bundle still load on 4.49.0, which shows the plugin.xml text. (552)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="552">
+				API changes (source and binary): GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() use Map&lt;JRadioButton, InferenceAlgorithmOptionPanel&gt; instead of JRadioButtonMenuItem keys. A third-party plug-in that calls or overrides them must be rebuilt. (552)
+			</action>
 		</release>
 
 		<release version="4.49.0" date="unreleased" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">

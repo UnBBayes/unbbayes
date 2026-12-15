@@ -109,6 +109,14 @@ if (icon == null) { // no such file: keep the old bitmap
 
 The path has no leading slash. `SvgIcons.load(path, size, classLoader)` does the same at another size.
 
+### API changes in core 4.50.0
+
+`GlobalOptionsDialog.getAlgorithmToOptionMap()`, and its protected `loadAlgorithmsAsPlugins()` and
+`getDefaultAlgorithms()`, now use `Map<JRadioButton, InferenceAlgorithmOptionPanel>` instead of
+`JRadioButtonMenuItem` keys ([#552](https://github.com/UnBBayes/unbbayes/issues/552)). The change is
+incompatible in source and in binary. If your plug-in calls or overrides them, change the key type and rebuild it
+against 4.50.0. Nothing else in the repository uses them.
+
 To test the plug-in, run the program from the stub test class called `UnBBayesMainDelegator`, with the plug-in project's folder as working directory, so that UnBBayes finds its `plugins` folder (see [Running the plug-in from its source code](building-a-plug-in-with-eclipse.md#running-the-plug-in-from-its-source-code)). See its code below:
 
 ```java
