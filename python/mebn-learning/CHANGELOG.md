@@ -11,15 +11,15 @@ The first release: a Python reference learner and generator, and the first confi
 - **`mebn-learning learn`**: a folder of tables in, a learned theory out. Per template, every candidate arc with its posterior
   inclusion probability, the most probable parent set with aggregators (`VALUE`, `ANY(v)`, `MODE`) and gate, the fitted probability
   table and the log evidence (`theory.json`, `report.md`). Relational Bayesian-Dirichlet score; at most two parents per template and
-  relational paths up to length 2 (#1716, #1717).
+  relational paths up to length 2; each table row shows its support and the range of related instances seen in training (#1714, #1718).
 - **`mebn-learning generate`**: the public generator of data with a planted theory (G-main, G-large, G-shift, G-out), every setting
-  documented in `docs/generator.md`; the seed is required (#1714, #1731).
+  documented in `docs/generator.md`; the seed is required (#1716, #1731).
 - **`mebn-learning import` and `datasets`**: read a relational database (a folder of CSV tables with `database.json`, or SQLite, read
   only) with the plan's preprocessing; the four real data sets of the plan are listed with source and licence status, and nothing is
   downloaded (#1715, #1795).
 - **`mebn-learning measure`**: the confirmatory measures of the plan, with seeds that follow from the checked-out commit
   (`h1`, `h2`, `h6a`, `h6b`, `h6c-confirm`), their records and tests written beside the report (#1794, #1779).
-- **The noisy-or candidate** for count-sensitive mechanisms (`docs/noisy-or.md`).
+- **The noisy-or candidate** for count-sensitive mechanisms (`docs/noisy-or.md`; #1717).
 - **The evaluation plan** (`docs/evaluation-plan.md`, with its hash and amendments), frozen before any run.
 
 ### What the confirmation run says (generated data only)

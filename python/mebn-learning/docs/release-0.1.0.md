@@ -89,7 +89,7 @@ what was planted and that gates behave as claimed, and nothing about model-writt
 ## Reproduce the confirmation run
 
 `docs/run-freeze.md` has the exact commands, the reference platform (macOS arm64, CPython 3.11, numpy 2.4.6, scipy 1.17.1) and the
-costs: about 12 minutes in all at 4 jobs. Records are byte-identical only on that platform; elsewhere compare with the page's
+costs: about 14 minutes for the five commands at 4 jobs (838 s in the page's table), and about 2 more for a rerun of `h6c-confirm`. Records are byte-identical only on that platform; elsewhere compare with the page's
 tolerances.
 
 ## The release checklist (for the go)
