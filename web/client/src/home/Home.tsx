@@ -255,7 +255,11 @@ function Preview({ id }: { id: Example['id'] }) {
   );
 }
 
-type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[] } | { kind: 'failed' };
+/**
+ * `onServer`: the server's own list had networks, so this is a list of the server's networks. Without
+ * any (a public server lists none, #1882) the rows are only what this browser opened, and the page says so.
+ */
+type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]; onServer: boolean } | { kind: 'failed' };
 
 /**
  * The server's list plus the networks this browser opened (#1332): a public server lists only its
@@ -329,9 +333,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
-      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks) }))
+      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks), onServer: networks.length > 0 }))
       // a server that lists nothing is not a failure: this browser's own networks still show
-      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]) } : { kind: 'failed' }));
+      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]), onServer: false } : { kind: 'failed' }));
     return () => {
       current = false;
     };
@@ -341,10 +345,15 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     <section aria-labelledby="home-networks">
       <h2 id="home-networks" className="home-section">
         <Icon name="folder" />
-        {messages.networksHeading}
+        {listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
       </h2>
+      {listing.kind === 'loaded' && !listing.onServer && listing.networks.length > 0 && (
+        <p className="home-note">{messages.recentNetworksNote}</p>
+      )}
       {listing.kind === 'failed' && <p className="home-note">{messages.networksUnavailable}</p>}
-      {listing.kind === 'loaded' && listing.networks.length === 0 && <p className="home-note">{messages.networksEmpty}</p>}
+      {listing.kind === 'loaded' && listing.networks.length === 0 && (
+        <p className="home-note">{listing.onServer ? messages.networksEmpty : messages.recentNetworksEmpty}</p>
+      )}
       {listing.kind === 'loaded' && listing.networks.length > 0 && (
         <ul className="home-networks">
           {listing.networks.map((n) => (
