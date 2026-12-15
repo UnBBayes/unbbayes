@@ -48,7 +48,7 @@ PLAN_IN_REPOSITORY = "python/mebn-learning/docs/evaluation-plan.md"
 
 #: The rulings on the measures of H1, H2 and H6 (issue #1719), by the tags that issues, pull requests and code
 #: cite. Each has one entry in the record's "Deviations and readings". A later ruling adds its tag; none is removed.
-RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 17)))
+RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 19)))
 
 #: An invented commit SHA for the examples of the seed rule. It is no run freeze.
 EXAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
