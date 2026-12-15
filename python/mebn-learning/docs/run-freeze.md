@@ -79,7 +79,7 @@ One development run of every command at the plan's sizes, `--jobs 4` under heavy
 is stopped and looked at. Ruling R17: a command stopped for memory or time may be started again as it is (same commit, same
 seeds, fewer jobs if needed) and **nothing the stopped run wrote is read**; **no theory is skipped, cut short or dropped for
 memory or time, and no size or fan-in is lowered**; and a command that cannot finish at the plan's sizes **stops the run**: the
-remedy is engineering before the freeze or an amendment that Rommel approves, never a smaller run.
+remedy is an amendment that Rommel approves, or a code change that is a second run freeze, never a smaller run.
 
 | command | wall time | peak of the process tree | peak of one process | bound for the run (stop and look beyond) |
 |---|---|---|---|---|
