@@ -152,6 +152,16 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
      core's tests jar on Central, the run builds the core from the tagged commit so that the test-scope
      dependency resolves; nothing built against it is published. Learning 1.14.11's tag predates all
      this, so 1.15.0 is the first Learning version on Central.
+   - **The Plug-ins team's plug-ins** [plugins-p2] (#2040, the template for the splits of #1481): one list,
+     `tools/release/central/plugins.txt`, names the plug-ins to publish, in order. Each listed plug-in pins a
+     released core with the `unbbayes.core.release` property and has Learning's `release` profile (enforcer,
+     sources, javadoc, signing, flatten, Central publishing with autoPublish off); metaphor is the first. The dry
+     run is `dry-run-plugins.sh`, in `maven-central-dry-run.yml`. The publish is `maven-central-plugins.yml`, run by
+     hand on the team's tag `plugins-v<core>-p<n>` (as `plugins-v4.49.0-p1`), which must be the tip of
+     `release/plugins-<core>-p<n>`; `check-tag.sh plugins` also checks that every listed plug-in has a final
+     version and pins the tag's core. One run uploads every listed bundle, in order, one attempt each. **Rommel adds
+     `plugins-v*` to the `maven-central` environment's tags once.** Adding a plug-in: give it the profile, add it to
+     `plugins.txt` and its `pom.xml` to the dry run's paths, in one PR (the note on #1481 has the steps).
 
 ## Alternatives considered
 

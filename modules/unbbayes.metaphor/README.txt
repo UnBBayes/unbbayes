@@ -1,3 +1,16 @@
+MAVEN CENTRAL
+-------------
+From its 1.3.0 release, the Medical Metaphor plug-in is published to Maven Central (#2040):
+
+    <dependency>
+        <groupId>org.unbbayes</groupId>
+        <artifactId>unbbayes.metaphor</artifactId>
+        <version>1.3.0</version>
+    </dependency>
+
+It depends on the core (org.unbbayes:unbbayes) it was released on, also from Maven Central. The desktop
+application still loads it from the plug-in zip in its plugins folder.
+
 CONFIGURING MAVEN
 ------------------
 

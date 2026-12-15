@@ -1,0 +1,130 @@
+# Publishes the Plug-ins team's plug-ins (tools/release/central/plugins.txt) to Maven Central (#2040, #1481,
+# docs/design/maven-central.md item 5). Same rules as maven-central-learning.yml, for the team's tag:
+#
+#   git push origin plugins-v4.49.0-p2
+#   gh workflow run maven-central-plugins.yml --ref plugins-v4.49.0-p2
+#
+# The job refuses anything but a final team tag plugins-v<core x.y.z>-p<n> on the tip of
+# release/plugins-<core>-p<n>, at which every listed plug-in has a final version and pins that core
+# (tools/release/central/check-tag.sh plugins). No tag-push trigger and no release trigger: a mistaken or
+# candidate tag must not start an upload. Each plug-in's release profile refuses a SNAPSHOT anywhere but the
+# core's tests jar at test scope, and its published POM leaves the test scope out (flatten).
+#
+# It waits in the GitHub environment `maven-central` (Rommel is the required reviewer; the environment must
+# accept the tags plugins-v*) and reads only that environment's four secrets. Each upload stays in the Central
+# Portal until Rommel presses Publish there (autoPublish is off); publish them in the list's order, since a
+# later plug-in may depend on an earlier one. Agents never hold the key or the tokens. The dry run
+# (maven-central-dry-run.yml, dry-run-plugins.sh) builds the same bundles with a throwaway key.
+name: Maven Central (Plug-ins)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-plugins-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: maven-central
+    steps:
+      # the dispatch ref is the tag, so the checkout is the tagged commit
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # a final team tag, on the tip of its release branch, every listed plug-in final on the tag's core
+      - name: Tag is final and on the tip of its release branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::dispatched on $REF_TYPE $REF_NAME; run it on the tag: gh workflow run maven-central-plugins.yml --ref plugins-v<core>-p<n>"
+            exit 1
+          fi
+          case "$REF_NAME" in plugins-v*) ;; *) echo "::error::$REF_NAME is not a plug-ins tag (plugins-v<core>-p<n>)"; exit 1 ;; esac
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+          tools/release/central/check-tag.sh plugins "$REF_NAME" "$GITHUB_SHA"
+
+      # setup-java writes a settings.xml whose server `central` reads the two token variables
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: ''
+          server-id: central
+          server-username: CENTRAL_TOKEN_USER
+          server-password: CENTRAL_TOKEN_PASSWORD
+
+      # The modules, in the list's order, for the steps below (read from the file, without Maven, #1639)
+      - name: Plug-ins to publish
+        timeout-minutes: 2
+        run: |
+          here=tools/release/central
+          sed 's/#.*//' "$here/plugins.txt" | tr -d ' \t\r' | grep -v '^$' > "$RUNNER_TEMP/plugins"
+          while read -r m; do
+            echo "$m: $("$here/pom-version.sh" "$m/pom.xml") on core $("$here/pom-version.sh" "$m/pom.xml" unbbayes.core.release)"
+          done < "$RUNNER_TEMP/plugins"
+
+      # Everything each published POM names must resolve from Central alone. A plug-in that depends on an
+      # earlier one on the list is not checked here: that one reaches Central only when Rommel presses Publish.
+      - name: The plug-ins' dependencies resolve from Central
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          while read -r m; do
+            tools/release/central/check-deps-on-central.sh "$m/pom.xml" < /dev/null
+          done < "$RUNNER_TEMP/plugins"
+
+      # The core's tests jar (TutorialPage for the page tests), test scope only, is not on Central until #1642,
+      # and Maven resolves test-scope dependencies even when tests are skipped. It is built here from the tagged
+      # commit into this runner's local repository; nothing compiled against it is published.
+      - name: Core tests jar for the build (test scope, never published)
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          mvn -B -q -DskipTests install
+
+      # Package every bundle first, through the retry shim (nothing leaves the runner), then upload each once
+      # (#1639). Each plug-in is installed into this runner's local repository, so a later one finds it. Tests
+      # ran on the release branch for this commit (Build workflow), so they are skipped here.
+      - name: Resolve and package every bundle (retried on a failed download, nothing uploaded)
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          export MAVEN_OPTS="$MAVEN_OPTS -Daether.connector.connectTimeout=15000 -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3"
+          while read -r m; do
+            mvn -B -f "$m/pom.xml" -P release -DskipTests install < /dev/null
+          done < "$RUNNER_TEMP/plugins"
+
+      # The POMs Central users will get: no SNAPSHOT, no test-scope dependency, the released core.
+      - name: Published POMs are clean
+        run: |
+          here=tools/release/central
+          while read -r m; do
+            "$here/check-published-pom.sh" "$m/target/.flattened-pom.xml" "$("$here/pom-version.sh" "$m/pom.xml" unbbayes.core.release)"
+          done < "$RUNNER_TEMP/plugins"
+
+      # (`< /dev/null` in these loops: a command that reads standard input would eat the rest of the list.)
+      # One attempt per plug-in, never retried: if one fails, a person checks the Central Portal (Deployments)
+      # before any re-dispatch (docs/design/maven-central.md); the ones before it are already there.
+      - name: Upload the bundles (one attempt each, never retried)
+        env:
+          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
+          while read -r m; do
+            echo "::group::$m"
+            MVN_SHIM_RETRIES=0 mvn -B -f "$m/pom.xml" -P release -DskipTests deploy < /dev/null
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/plugins"
