@@ -280,8 +280,13 @@ simplest route. Its `tunnel-client` runs on your computer and starts the stdio s
 (`--mcp-command "java -Djava.awt.headless=true -jar ... --root ..."`), so you don't need `--http`
 or a public URL.
 
-**claude.ai, and ChatGPT without the tunnel,** reach your server from their own computers, so it
-needs a public **HTTPS** address. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
+**claude.ai and ChatGPT's *Server URL* option** reach your server from their own computers, so it
+needs a public **HTTPS** address. What each app asks for (tried live on 2026-12-15 with 1.1.0): **claude.ai**'s
+*Add custom connector* detects the sign-in method *API key* and sends the token as `Authorization: Bearer`, so the
+token mode works as is. **ChatGPT**'s *Add custom MCP server* form offers *OAuth*, *No authentication* or *OAuth or no
+authentication*, with no field for a fixed token or header; HTTP mode has no OAuth yet (#1989), so a short test on the
+example networks uses `--no-auth` (loopback only, read-only), with the tunnel stopped right after. If Cloudflare's
+free quick tunnel answers `429`, use a named tunnel on your own Cloudflare account. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
 Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel's URL ending in
 `/mcp` and the token. Before you do:
 

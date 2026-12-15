@@ -5,6 +5,19 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.2.0)
+
+UnBBayes now works from ChatGPT and claude.ai, not only Claude Desktop and Claude Code, and the tool-selection eval
+is finished. The server's behaviour is the same as 1.1.0; this release is the guide, the evidence and a matching
+version number.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 727 | A step-by-step guide, EN and PT, for ChatGPT and claude.ai through a tunnel, tried live on 2026-12-15: `--http` with a token plus a Cloudflare tunnel. claude.ai takes the token as its *API key* sign-in (sent as `Authorization: Bearer`); ChatGPT's custom MCP server form offers OAuth or no authentication only, so a short read-only test uses `--no-auth`. Four screenshots. Follow-ups: OAuth in HTTP mode (#1989), per-session state (#1988). |
+| 1496 | The tool-selection eval is complete: 30 prompts, the Claude Code runner, the Claude Desktop hand-run sheet and results. With the released 1.1.0, Claude Code calls UnBBayes on 119 of 120 should-use runs (Haiku 98%, Sonnet 100%) and on none of the 60 should-not-use runs; Claude Desktop with the `unbbayes-probability` skill, by hand: 8 of 8 and 0 of 4 false calls (the 2026-12-12 baseline was 0 of 1). Claude Desktop 18.35 writes no `tools/call` to its log, so the run sheet no longer relies on it (#1981). |
+
 ## Unreleased (1.1.0)
 
 An assistant now reaches for UnBBayes on its own. Every tool says when to use it, a new tool answers the
