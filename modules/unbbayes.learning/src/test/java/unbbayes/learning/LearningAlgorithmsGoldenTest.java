@@ -122,9 +122,11 @@ public class LearningAlgorithmsGoldenTest {
 
 	@Test
 	public void cblB() throws Exception {
-		// the true skeleton without Asia-Tuberculose; Fumante's two arcs point the other way
+		// the true skeleton without Asia-Tuberculose; Cance->Fumante points the other way. Fumante-Bronquite is
+		// undirected in CBL-B's result; since #391 the network keeps it as Fumante->Bronquite (an acyclic
+		// orientation of the undirected edges) instead of Bronquite->Fumante (the first one visited)
 		assertArcs(learn(-1, "IC", AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB, "", "0.01"),
-				"Bronquite->Dispneia", "Bronquite->Fumante", "Cance->Fumante", "Cance->TbOrca", "TbOrca->Dispneia",
+				"Bronquite->Dispneia", "Cance->Fumante", "Cance->TbOrca", "Fumante->Bronquite", "TbOrca->Dispneia",
 				"TbOrca->XRay", "Tuberculose->TbOrca");
 	}
 
@@ -144,7 +146,8 @@ public class LearningAlgorithmsGoldenTest {
 	@Test
 	public void banWithCblB() throws Exception {
 		Set<String> expected = new TreeSet<String>(CLASS_ARCS);
-		expected.addAll(Arrays.asList("Bronquite->Fumante", "Cance->Fumante", "Cance->TbOrca", "TbOrca->XRay",
+		// Fumante->Bronquite: CBL-B leaves that edge undirected, and #391 orients undirected edges acyclically
+		expected.addAll(Arrays.asList("Cance->Fumante", "Cance->TbOrca", "Fumante->Bronquite", "TbOrca->XRay",
 				"Tuberculose->TbOrca"));
 		assertEquals(expected, arcs(learn(CLASS_INDEX, "IC", AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB, "", "0.01")));
 	}

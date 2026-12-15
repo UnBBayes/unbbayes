@@ -21,7 +21,7 @@ here.
 - On macOS one learning test fails, though it passes on Linux
   ([#779](https://github.com/UnBBayes/unbbayes/issues/779)). The learning tutorials pass, and none of them
   uses it.
-- The **UnBBayes Assistant** is only in alpha builds; its own limits are on its
+- The **UnBBayes Assistant** is only in alpha and beta builds; its own limits are on its
   [page](assistant.md).
 - The **web editor** has no sign-in yet. Only the browser that made a network can delete it, and a deleted
   network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone

@@ -10,7 +10,7 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
 - [Security note: XMLBIF files and external entities](security-xmlbif-xxe.md) (#752): affected versions, the fix and
   what to do.
 - [Security note: the web server listed every network](security-web-network-list.md) (#1332): affected servers, the
-  fix in Web 1.0.0-rc2 and the setting hosted servers need.
+  fix in Web 1.0.0-rc3 and the setting hosted servers need.
 - [Site analytics](site-analytics.md): what the project measures about visits to unbbayes.org and these docs,
   and what it doesn't.
 - [Wiki home page](../wiki/home.md): the project overview from the SourceForge wiki, with related

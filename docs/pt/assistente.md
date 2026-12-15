@@ -32,7 +32,7 @@ UnBBayes.
   todo serviço aceita todos os níveis.
 - **Ele cita a documentação** deste site.
 
-Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
+Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa e beta (como a
 4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
 inicie o UnBBayes com `-Dunbbayes.assistant=true`.
 
@@ -41,12 +41,19 @@ Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas,
 janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
 **Fixar** o traz de volta.
 
-Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
-média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
-explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
-**Desfazer**. Os números das tabelas são decisão sua: o assistente sugere alguns, a partir do que
-você disse e do que os nós significam, explica por quê e pergunta se você aceita ou prefere dar os
-seus. Ele só os escreve depois que você concorda, e você pode mudar qualquer um no editor de tabelas.
+Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Monte uma rede
+sobre por que a grama está molhada: chuva ou irrigador." Ele cria os nós e as setas, preenche cada
+tabela com estimativas próprias e mostra o resultado na janela, compilado, com as barras. Depois
+diz o que fez: uma lista **O que preenchi**, com cada tabela em palavras; uma linha **Experimente**
+com algo para clicar; e uma pergunta, se você quer mudar algum número, acrescentar um nó ou passar
+pelas tabelas passo a passo. As estimativas ficam marcadas como do assistente (fonte *llm*); mude
+qualquer uma no editor de tabelas ou pedindo a ele.
+
+Para aprender a montar, diga isso: "Crie uma rede média e me ensine a montá-la, passo a passo", ou
+marque **Passo a passo** abaixo da caixa de mensagem. Aí ele monta a rede em passos: os nós, as setas
+e as tabelas, e explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão
+com **Desfazer**. Os números das tabelas são decisão sua: ele pergunta sobre uma tabela por vez, com
+a sugestão dele, e só os escreve depois que você concorda.
 
 No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
 tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a
@@ -123,6 +130,40 @@ mais mudou o resultado e o caminho por onde ele age, como X <- E <- L (o raio X 
 janela, e suas evidências continuam como estavam.
 
 ![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
+
+## Salvar e compartilhar uma conversa
+
+Quando uma resposta dá errado, ou quando você quer que a equipe veja como foi uma conversa,
+salve-a: clique no ícone de salvar no alto do painel, ou clique com o botão direito na conversa e
+escolha **Salvar conversa...**.
+
+![A janela de salvar: o que ela salva, uma caixa para cada parte opcional e a pasta](../assets/user-guide/assistant-save-dialog-pt-light.png)
+
+Ela grava dois arquivos lado a lado, com a data e a hora no nome:
+
+- um arquivo **Markdown** (`.md`) para ler: cada mensagem, cada resposta e cada ferramenta que o
+  assistente usou, com os argumentos e o resultado ou o erro;
+- um arquivo **JSON** (`.json`) com o mesmo e os horários, para ferramentas.
+
+Os dois dizem também qual modelo e qual serviço responderam, as configurações que mudam o
+comportamento do assistente (perguntar antes de mudar, passo a passo, raciocínio) e a versão do
+UnBBayes. Antes de salvar, escolha o que mais entra:
+
+- **A rede antes e depois**, como texto nos arquivos e como dois arquivos `.net` que abrem no
+  UnBBayes. Marcada de início.
+- **As páginas de ajuda que cada resposta usou.** Marcada de início.
+- **As instruções do assistente para o modelo.** Desmarcada de início: são longas e iguais para
+  todos.
+
+Os arquivos vão para `~/.unbbayes/conversations`, a menos que você escolha outra pasta. Depois de
+salvar, **Abrir pasta** mostra os arquivos, e **Relatar à equipe...** abre uma nova *issue* no
+GitHub, no navegador, com o modelo e os nomes dos arquivos já preenchidos. Escreva o que
+aconteceu e arraste os arquivos para a *issue*.
+
+**Privacidade.** Nada é enviado sozinho: salvar é sempre escolha sua, e compartilhar também. A sua
+chave de API, qualquer chave ou *token* no seu ambiente e o caminho da sua pasta pessoal (escrito
+como `~`) nunca vão para os arquivos. Eles podem conter a sua rede e as suas perguntas; leia-os
+antes de compartilhar.
 
 ## Limites conhecidos
 

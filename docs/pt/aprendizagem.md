@@ -13,11 +13,12 @@ Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 botões abaixo são os da interface em português; entre parênteses, os da interface em inglês.
 
 <!-- tutorial-test: unbbayes.docs.LearningPageTest -->
-<!-- The test learns from the same file with the same settings, then reads the arcs table and the
-     probabilities table from this page and from docs/tutorials/learning.md and checks them (#414, #443). -->
+<!-- The test learns from the same file with the dialog's default settings (LearnerDefaults), then reads the
+     edges table and the probabilities table from this page and from docs/tutorials/learning.md and checks them
+     (#414, #443, #1086, #1906). -->
 
 !!! success "Verificado por um teste"
-    Os arcos aprendidos e cada probabilidade desta página são recalculados a partir de `Chest_Clinic.txt` a
+    As arestas aprendidas e cada probabilidade desta página são recalculados a partir de `Chest_Clinic.txt` a
     cada build por
     [`LearningPageTest`](../../modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java):
     os números que você vê são os que o UnBBayes calcula.
@@ -70,35 +71,35 @@ de cada variável são os valores encontrados na sua coluna.
 2. Na janela de arquivos, abra `Chest_Clinic.txt`.
 3. Uma janela lista as colunas, todas marcadas: cada coluna marcada vira um nó. Deixe todas e clique em **OK**.
 
-![A janela Learning Module: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão Ok](../assets/tutorials/learning-pt/light/01-variables.png#only-light)
-![A janela Learning Module: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão Ok](../assets/tutorials/learning-pt/dark/01-variables.png#only-dark)
+![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/light/01-variables.png#only-light)
+![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/dark/01-variables.png#only-dark)
 
-4. A janela seguinte pergunta *Do you want to use compacted file?* (quer usar um arquivo compactado?). Um
-   arquivo compactado tem mais uma coluna com o número de vezes que cada linha ocorre. Este não tem: clique
-   em **Não** (No).
+4. A janela seguinte pergunta *Este é um arquivo compactado (uma coluna conta quantas vezes cada linha
+   ocorre)?* (*Is this a compacted file...?*). Este arquivo não tem essa coluna: clique em **Não** (No).
 
-![A pergunta "Do you want to use compacted file?" com os botões Yes e No](../assets/tutorials/learning-pt/light/02-compacted.png#only-light)
-![A pergunta "Do you want to use compacted file?" com os botões Yes e No](../assets/tutorials/learning-pt/dark/02-compacted.png#only-dark)
+![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/light/02-compacted.png#only-light)
+![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/dark/02-compacted.png#only-dark)
 
 ## 2. Escolha o algoritmo
 
 A janela seguinte define como a estrutura é aprendida.
 
-![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/light/03-algorithm.png#only-light)
-![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; as opções de bootstrap embaixo, desabilitadas](../assets/tutorials/learning-pt/light/03-algorithm.png#only-light)
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; as opções de bootstrap embaixo, desabilitadas](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
 
 - **Paradigma** (Paradigm): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
-  independência condicional (algoritmos CBL-A, CBL-B, PC-stable e PC-stable-DAG; veja
-  [PC-stable](#pc-stable) abaixo).
-- **Algoritmo** (Algorithm): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
+  independência condicional (algoritmos PC-stable e PC-stable-DAG; veja [PC-stable](#pc-stable) abaixo). Os
+  antigos CBL-A e CBL-B não estão mais nesta lista; continuam na [API](../tutorials/learning-api.md).
+- **Algoritmo** (Algorithm): o *GES*, o padrão, procura entre classes de equivalência em vez de redes e não
+  precisa de ordem das variáveis; o *GES_DAG* faz a mesma busca e escolhe uma rede da classe (veja
+  [GES](#ges) abaixo). O *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
   melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
   apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
-  para, aceitando alguns passos piores para achar uma rede melhor. O *GES* e o *GES_DAG* procuram entre
-  classes de equivalência em vez de redes (veja [GES](#ges) abaixo). O *MMHC* primeiro descobre, com testes
+  para, aceitando alguns passos piores para achar uma rede melhor. O *MMHC* primeiro descobre, com testes
   de independência, quais variáveis estão ligadas, e depois faz o hill climbing só entre essas ligações
   (veja [MMHC](#mmhc) abaixo).
 - **Métrica** (Metric): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
-  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
+  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC*, o padrão, é o MDL em logaritmos naturais,
   *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
   redes equivalentes, e *K2* é o GH em logaritmos naturais. O algoritmo K2 só mantém um pai se ele aumenta
   a pontuação em mais de 10 elevado ao seu parâmetro (1 por padrão). As pontuações em logaritmos naturais
@@ -106,36 +107,58 @@ A janela seguinte define como a estrutura é aprendida.
   com elas do que com o MDL ou o GH.
 - **Ordem das variáveis** (a lista à esquerda): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Subir** (Up) ou **Descer** (Down) para movê-la.
-  **Relações** (Relations) permite exigir arcos.
+  **Relações** (Relations) permite exigir arcos. O K2 é o algoritmo a escolher quando você conhece essa ordem,
+  causas antes dos efeitos. Se você escolher o K2 sem mover nenhuma variável, o UnBBayes avisa que o K2 vai
+  usar a ordem das colunas do arquivo, que você não escolheu, e oferece **Usar GES com BIC** (Use GES with BIC),
+  **Rodar o K2 assim mesmo** (Run K2 anyway) ou **Definir a ordem** (Set the order).
+- **Média sobre reamostras bootstrap** (Average over bootstrap resamples; só *Tabu* e *HillClimbing*): aprende a
+  estrutura muitas vezes, em reamostras dos dados, e mantém os arcos em que a maioria concorda. Veja
+  [Bootstrap na janela do algoritmo](#bootstrap-na-janela-do-algoritmo) abaixo.
 
-As colunas já estão numa ordem que combina com a história (causas antes dos efeitos): visita à Ásia,
-tuberculose, fumo, câncer e depois os seus efeitos. Mantenha o padrão, **Scoring**, **K2** e **MDL**, e
-clique em **Continuar** (Continue).
+O GES não precisa da ordem, então você pode deixar a lista como está. Mantenha o padrão, **Scoring**, **GES**
+e **BIC**, e clique em **Continuar** (Continue).
 
 ## 3. Confira a estrutura aprendida
 
-O UnBBayes aprende os arcos e os mostra na janela **Edição da Rede de Aprendizagem** (*Edit the Learned
+O UnBBayes aprende a estrutura e a mostra na janela **Edição da Rede de Aprendizagem** (*Edit the Learned
 Network*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
 à direita: role a janela ou aumente-a ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
-![A janela Edição da Rede de Aprendizagem: os nós e os arcos aprendidos, com dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
-![A janela Edição da Rede de Aprendizagem: os nós e os arcos aprendidos, com dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
+![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
+![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
 
-Os arcos aprendidos:
+As arestas aprendidas:
 
-| De | Para |
-|---|---|
-| Fumante | Cance |
-| Cance | TbOrca |
-| Tuberculose | TbOrca |
-| TbOrca | XRay |
-| Fumante | Bronquite |
-| Bronquite | Dispneia |
-| Cance | Dispneia |
+| De | Para | Aprendida como |
+|---|---|---|
+| Cance | TbOrca | arco |
+| Tuberculose | TbOrca | arco |
+| TbOrca | XRay | arco |
+| Bronquite | Dispneia | arco |
+| Cance | Dispneia | arco |
+| Cance | Fumante | arco tracejado |
+| Fumante | Bronquite | arco tracejado |
 
-Compare com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` e `E → D`:
+**Arcos tracejados.** O GES devolve uma *classe de equivalência*: as redes que se ajustam igualmente bem a
+quaisquer dados. Os cinco arcos contínuos apontam para o mesmo lado em todas as redes da classe. Cance–Fumante
+e Fumante–Bronquite não: os dados não dizem para que lado eles apontam. As tabelas de probabilidade precisam
+de uma direção para cada arco, então o UnBBayes escolhe uma rede da classe, a mesma que ele dá em Java:
+Cance → Fumante → Bronquite. Ele desenha esses dois arcos tracejados, e deixar o mouse sobre um deles diz por
+quê. Você não precisa fazer nada com eles.
 
-- seis dos seus oito arcos foram encontrados;
+Você pode inverter um arco tracejado com um clique. Clique em Cance → Fumante, por exemplo, e ele vira
+Fumante → Cance: o fumo passa então a causar o câncer e a bronquite, como na rede *Asia*, e a rede continua na
+classe, então se ajusta aos dados exatamente tão bem. A única coisa que os dados descartam é apontar os dois
+arcos tracejados para Fumante, o que faria do fumo um efeito comum do câncer e da bronquite; se os seus
+cliques tirarem a rede da classe assim, o UnBBayes avisa quando você continua, e aprende as tabelas mesmo
+assim ([#1906](https://github.com/UnBBayes/unbbayes/issues/1906)). O resto desta página mantém a rede como
+ela vem. Inverter Cance → Fumante muda um pouco as probabilidades da seção 4: as tabelas são aprendidas com uma pequena contagem a priori, que soma
+de outro jeito quando o arco aponta para o outro lado.
+
+Compare as arestas com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` e
+`E → D`:
+
+- seis dos seus oito arcos foram encontrados, dois deles como arestas sem direção;
 - falta `Asia → Tuberculose`: só 11 dos 1.000 pacientes visitaram a Ásia, poucos demais para mostrar que a
   visita importa;
 - `Cance → Dispneia` ocupa o lugar de `TbOrca → Dispneia`: a tuberculose é tão rara nos dados que
@@ -143,6 +166,11 @@ Compare com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`
 
 Mais dados, ou uma restrição em **Relações**, corrigem os dois. A aprendizagem acha o que os dados
 sustentam, não necessariamente as causas verdadeiras.
+
+Se você conhece uma ordem, como aqui (as colunas já vão das causas aos efeitos: visita à Ásia, tuberculose,
+fumo, câncer e depois os seus efeitos), o K2 é o outro caminho: escolha **K2** e **MDL**, responda **Rodar o
+K2 assim mesmo** ao aviso, e o K2 aprende as mesmas sete ligações, cada uma com seta: os arcos contínuos como
+acima, e os dois tracejados saindo de Fumante, a outra rede da classe citada acima.
 
 ## 4. Aprenda as probabilidades e use a rede
 
@@ -157,19 +185,19 @@ suas probabilidades à direita.
 Agora o raio X de um paciente é anormal. Na árvore de evidências, em **XRay**, clique duas vezes em
 **Abnormal** e depois em **Propagar as evidências** (*Propagate evidence*).
 
-![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/light/06-xray.png#only-light)
-![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/dark/06-xray.png#only-dark)
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,17%](../assets/tutorials/learning-pt/light/06-xray.png#only-light)
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,17%](../assets/tutorials/learning-pt/dark/06-xray.png#only-dark)
 
 | Nó | Estado | Antes | Dado XRay = Abnormal |
 |---|---|---|---|
 | Asia | Visit | 1,10 % | 1,10 % |
-| Tuberculose | Present | 0,70 % | 4,78 % |
-| Fumante | Smoker | 48,70 % | 62,93 % |
-| Cance | Present | 5,98 % | **46,56 %** |
-| TbOrca | True | 6,53 % | 51,86 % |
-| XRay | Abnormal | 12,21 % | 100,00 % |
-| Bronquite | Present | 43,92 % | 48,02 % |
-| Dispneia | Present | 41,67 % | 58,36 % |
+| Tuberculose | Present | 0,70 % | 4,81 % |
+| Fumante | Smoker | 48,67 % | 62,80 % |
+| Cance | Present | 5,89 % | **46,17 %** |
+| TbOrca | True | 6,45 % | 51,50 % |
+| XRay | Abnormal | 12,13 % | 100,00 % |
+| Bronquite | Present | 43,92 % | 47,98 % |
+| Dispneia | Present | 41,63 % | 58,20 % |
 
 A rede aprendida dá respostas próximas às da rede *Asia* de
 [Sua primeira rede bayesiana](primeira-rede.md#4-insira-evidências-e-leia-as-probabilidades-a-posteriori),
@@ -194,9 +222,9 @@ O *PC-stable* (paradigma *IC*) remove o arco entre duas variáveis quando um tes
 independentes dados alguns dos seus vizinhos; depois orienta os arcos só onde os dados decidem a direção
 (estruturas em V e regras de Meek). A caixa **Parâmetro** (Parameter) é o nível de significância: deixe-a
 vazia para 0,05, ou digite um valor menor, como 0.01 (com ponto decimal), para manter mais arcos. O resultado é a
-*classe de equivalência*: um arco cuja direção os dados não decidem aparece sem direção, como no CBL-B, e
-você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos por você, escolhendo uma rede da
-classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
+*classe de equivalência*: um arco cuja direção os dados não decidem aparece tracejado, apontando para o lado de
+uma rede da classe, e você pode invertê-lo ([seção 3](#3-confira-a-estrutura-aprendida)). O *PC-stable-DAG*
+também escolhe uma rede da classe, e desenha todos os seus arcos contínuos. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
 neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
 à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
 
@@ -205,8 +233,12 @@ neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 
 O *GES* (busca gulosa por equivalência, paradigma *Scoring*) acrescenta arcos enquanto a pontuação sobe e
 depois os remove enquanto a pontuação sobe, mas anda entre *classes de equivalência*, os conjuntos de redes
 que se ajustam igualmente bem a quaisquer dados, em vez de entre redes isoladas. Como o PC-stable, ele
-devolve a classe: um arco cuja direção os dados não decidem aparece sem direção, e você deve orientá-lo antes
-de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. Use uma pontuação que dê a mesma
+devolve a classe: um arco cuja direção os dados não decidem recebe uma direção que não cria nova estrutura em V,
+a mesma na janela e em Java ([#1672](https://github.com/UnBBayes/unbbayes/issues/1672),
+[#1906](https://github.com/UnBBayes/unbbayes/issues/1906)), e a janela o desenha tracejado para que você possa
+invertê-lo. O *GES_DAG* também escolhe uma rede da classe, e desenha todos os seus arcos contínuos. O GES é o
+padrão da janela desde a versão 1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
+a [seção 3](#3-confira-a-estrutura-aprendida) mostra os seus arcos tracejados nos dados deste tutorial. Use uma pontuação que dê a mesma
 pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parâmetro** (Parameter)
 pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
 e os arcos obrigatórios e proibidos do botão **Relações** são mantidos. Em dados amostrados da rede Ásia, o
@@ -215,7 +247,8 @@ acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.
 
 ## MMHC
 
-O *MMHC* (max-min hill climbing, paradigma *Scoring*) junta as duas abordagens. Primeiro, para cada
+O *MMHC* (max-min hill climbing, paradigma *Scoring*, [#832](https://github.com/UnBBayes/unbbayes/issues/832))
+junta as duas abordagens. Primeiro, para cada
 variável, testes G-quadrado acham seus vizinhos candidatos: as variáveis que continuam dependentes dela
 qualquer que seja o subconjunto das outras mantido fixo. Duas variáveis só podem ser ligadas se cada uma é
 candidata da outra. Depois o hill climbing com a **Métrica** (Metric) escolhida acrescenta, apaga e inverte arcos,
@@ -234,8 +267,9 @@ Uma aprendizagem dá uma rede, mas não diz quanto cada arco depende dos casos q
 O *bootstrap* responde a isso ([#833](https://github.com/UnBBayes/unbbayes/issues/833)): sorteia muitas
 reamostras dos dados (com reposição, do mesmo tamanho do arquivo), aprende uma estrutura de cada uma e conta com
 que frequência cada par de variáveis fica ligado (a *força*) e, quando fica, para que lado aponta o arco (a
-*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. Por enquanto isso é
-feito pela API, em Java, ainda não pela janela: veja
+*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. A janela do algoritmo
+aprende a rede média ([Bootstrap na janela do algoritmo](#bootstrap-na-janela-do-algoritmo), abaixo); a força e a direção de
+cada arco, por enquanto, só pela API, em Java: veja
 [How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) (em inglês).
 
 Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
@@ -258,6 +292,35 @@ Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
 - A direção é contada na classe de equivalência de cada rede, então diz o que os *dados* decidem. O K2 sempre põe
   `Fumante → Bronquite`, porque Fumante vem antes no arquivo, mas a direção 0,51 mostra que os dados não
   distinguem esse arco de `Bronquite → Fumante`.
+
+### Bootstrap na janela do algoritmo
+
+Marque **Média sobre reamostras bootstrap** (Average over bootstrap resamples) na janela do algoritmo
+([#1863](https://github.com/UnBBayes/unbbayes/issues/1863)). Ela é oferecida para o *Tabu* e o *HillClimbing*,
+com a **Métrica** e o **Parâmetro** escolhidos, e fica desabilitada para os outros algoritmos. A janela aprende
+uma estrutura de cada reamostra e passa adiante a rede média: cada arco aponta para o lado que a maioria das
+redes aponta; um arco que os dados não conseguem orientar recebe uma direção que não cria nova estrutura em V,
+e você ainda pode invertê-lo na janela seguinte. Três opções:
+
+- **Reamostras** (Resamples; padrão 50): quantas redes aprender. Mais reamostras dão resultados mais estáveis e
+  demoram mais.
+- **Limiar de força do arco** (Arc-strength threshold; padrão 0,5): a fração das redes em que uma ligação
+  precisa aparecer para ficar, de 0 até 1 (sem incluir o 1). 0,5 mantém as ligações achadas em mais da metade;
+  um valor maior mantém menos arcos, aqueles de que os dados têm mais certeza.
+- **Semente** (Seed; padrão 1): a semente dos sorteios. Os mesmos dados, opções e semente dão sempre a mesma
+  rede; mude-a para ver quanto o resultado depende dos sorteios.
+
+Custa cerca de *reamostras* vezes uma execução: a barra de progresso conta as reamostras, e **Cancelar
+execução** (Cancel run) interrompe e volta para a janela, sem nada aprendido. Um arquivo compactado conta cada
+linha tantas vezes quanto diz sua coluna de contagem, então dá a mesma rede que os mesmos dados escritos por
+extenso. A média bootstrap precisa de dados completos: com valores ausentes (`?`), desmarque-a.
+
+No benchmark de aprendizagem de 12 de dezembro de 2026
+([resultados](../developer/learning-benchmark-results.md), em inglês;
+[#1080](https://github.com/UnBBayes/unbbayes/issues/1080)), a busca tabu com BIC e média bootstrap sobre 50
+reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
+27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
+com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
 
 ## Problemas conhecidos
 

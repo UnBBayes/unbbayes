@@ -52,7 +52,7 @@ If no network is open, the assistant starts a new one when you send a message, s
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
 on a saved network.
 
-The assistant is in development builds and alpha releases (such as 4.46.66-alpha1) for now:
+The assistant is in development builds and in alpha and beta releases (such as 4.46.66-alpha1) for now:
 final releases and release candidates don't show it yet. To try it in one of those, start UnBBayes
 with `-Dunbbayes.assistant=true`.
 
@@ -124,13 +124,24 @@ problem in plain words, then fixes them in your window one at a time, each with 
 
 ## Build a network with it
 
-Ask for a network to learn from, for example "Create a moderate network and teach me how to
-build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
-tables. Before each step it explains why, and how you would do the same by hand. Each step has
-its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are your
-call: the assistant suggests some, from what you told it and what the nodes mean, says why, and
-asks you to accept them or give your own. It writes them only once you agree, and you can change
-any of them later in the table editor.
+Ask for a network, for example "Build me a network for why the grass is wet: rain or the
+sprinkler." The assistant adds the nodes and the arrows, fills in every table with its own
+estimates, and shows the result in the window, compiled, with the bars. Then it tells you what it
+did: a list headed **What I filled in**, with each table in words; a **Try it** line with one
+thing to click; and one question, whether to change any numbers, add a node, or go through the
+tables step by step. The network records them as the assistant's estimates (source *llm*);
+change any of them in the table editor or by asking.
+
+![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-dark.png#only-dark)
+
+To learn how to build one, say so: "Create a moderate network and teach me how to build it, step
+by step," or turn on **Step by step** under the message box. Then the assistant builds it in
+steps you can follow: the nodes, then the arrows, then the tables. Before each step it explains
+why, and how you would do the same by hand. Each step has its own card, so you can undo the arrows
+and keep the nodes. The numbers in the tables are your call: it asks about one table at a time,
+with its suggestion ("Rain given Cloudy: I'd suggest 80% yes if Cloudy, 20% if not. Use these, or
+tell me yours?"), and writes them only once you agree.
 
 ![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-light.png#only-light)
 ![The assistant docked on the right, after building a wet-grass network step by step and filling the tables you agreed to](../assets/user-guide/assistant-docked-dark.png#only-dark)
@@ -212,6 +223,41 @@ same with any model, or with none.
 follows](../assets/user-guide/assistant-lesson-light.png#only-light)
 ![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
 follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
+
+## Save and share a conversation
+
+When an answer goes wrong, or you'd like the team to see how a conversation went, save it:
+click the save icon at the top of the panel, or right-click the conversation and choose
+**Save conversation...**.
+
+![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-light.png#only-light)
+![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-dark.png#only-dark)
+
+It writes two files side by side, named after the date and time:
+
+- a **Markdown** file (`.md`) to read: each message, each answer, and each tool call the
+  assistant made, with its arguments and its result or error;
+- a **JSON** file (`.json`) with the same, plus the times, for tools.
+
+Both also say which model and service answered, the settings that change how the assistant
+works (asking before changes, step by step, thinking), and the UnBBayes version. Before saving,
+choose what else goes in:
+
+- **The network before and after**, as text in the files and as two `.net` files that open in
+  UnBBayes. On by default.
+- **The help pages each answer used.** On by default.
+- **The assistant's instructions to the model.** Off by default: they are long and the same
+  for everyone.
+
+The files go to `~/.unbbayes/conversations` unless you pick another folder. When they're saved,
+**Open folder** shows them, and **Report to the team...** opens a new GitHub issue in your
+browser, with the model and the file names filled in. Write what happened, then drag the files
+into the issue.
+
+**Privacy.** Nothing is sent by itself: saving is always your choice, and so is sharing. Your
+API key, any key or token in your environment, and your home folder's path (written as `~`)
+are never in the files. They can contain your network and your questions, so read them before
+you share.
 
 ## Known limits
 

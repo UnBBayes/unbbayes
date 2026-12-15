@@ -48,8 +48,12 @@ public class EvalHarnessTest {
 			Integer n = kinds.get(t.getString("kind"));
 			kinds.put(t.getString("kind"), n == null ? 1 : n + 1);
 		}
-		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) { // and 3 each of show, build (#719)
+		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) {
 			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 4);
+		}
+		// #1059: 10 of each hands-on kind, so a run can separate models a task or two apart
+		for (String kind : Arrays.asList("show", "build", "fix", "explain", "elicit", "scope")) {
+			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 10);
 		}
 	}
 
@@ -70,6 +74,11 @@ public class EvalHarnessTest {
 			} else if ("elicit".equals(t.getString("kind"))) {
 				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1);
 				assertTrue(t.getString("id"), t.getJSONArray("replies").length() > 0);
+			} else if ("show".equals(t.getString("kind"))) {
+				double p = runner.truth(t.getString("network"), t.getJSONObject("expect"));
+				assertTrue(t.getString("id") + ": " + p, p > 0 && p < 1);
+			} else if ("fix".equals(t.getString("kind")) && t.getJSONObject("expect").has("table")) {
+				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1); // the user's numbers fit
 			}
 		}
 	}
@@ -369,7 +378,7 @@ public class EvalHarnessTest {
 			}
 			assertEquals(t.getString("id"), EvalGrader.set(t.getJSONObject("expect").getJSONArray("fixed")), kinds);
 		}
-		assertEquals(3, fixTasks);
+		assertEquals(10, fixTasks); // #1059
 	}
 
 	/** Checking, then filling in the child's table with the user's numbers, fixes hands-fix-1. */
@@ -527,14 +536,18 @@ public class EvalHarnessTest {
 				EvalRunner.notes(messages));
 	}
 
-	/** Each kind of send-back has its own words in the tools column (#857). */
+	/**
+	 * Each kind of send-back has its own words in the tools column (#857); tool names (#1728)
+	 * are not counted as guessed numbers, though both notes start the same way.
+	 */
 	@Test
 	public void notesNameEachKindOfSendBack() {
 		java.util.List<JSONObject> messages = Arrays.asList(
 				new JSONObject().put("role", "user").put("content", Assistant.PROMISE_NOTE),
-				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE));
-		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "0 model calls"),
-				EvalRunner.notes(messages));
+				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE),
+				new JSONObject().put("role", "user").put("content", String.format(Assistant.NAMES_NOTE, "junction_tree")));
+		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "sent back for tool names",
+				"0 model calls"), EvalRunner.notes(messages));
 	}
 
 	/** Keys come from the environment first, then from the provider's line in the keys file. */
@@ -592,5 +605,30 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("| dsep | 0-1 / 1 |"));
 		assertTrue(text, text.contains("| **all** | **1-2 / 2** |"));
 		assertTrue(text, text.contains("did not pass every run: dsep-1 1/2."));
+	}
+
+	/**
+	 * A direct build (#1059, #1725) passes only when the first turn filled every table and showed
+	 * the network working; asking first, or not compiling, is named.
+	 */
+	@Test
+	public void directBuildIsGradedOnTheFirstTurn() {
+		assertNull(EvalGrader.direct(java.util.Collections.<String>emptyList(), true));
+		String asked = EvalGrader.direct(Arrays.asList("Delay"), true);
+		assertTrue(asked, asked.startsWith("asked before acting") && asked.contains("Delay"));
+		assertEquals("not compiled and shown in the first turn",
+				EvalGrader.direct(java.util.Collections.<String>emptyList(), false));
+	}
+
+	/** Doc sources must be user pages (#1727): a design note or the SourceForge requests fail. */
+	@Test
+	public void sourcesMustBeUserPages() {
+		String site = EvalRunner.DOCS_SITE;
+		JSONArray under = new JSONArray().put("user-guide/").put("tutorials/");
+		assertNull(EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "tutorials/first/"), site, under));
+		String off = EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "project/sourceforge-requests/",
+				"https://example.org/user-guide/"), site, under);
+		assertTrue(off, off.contains("project/sourceforge-requests") && off.contains("example.org"));
+		assertFalse(off, off.contains("user-guide/assistant"));
 	}
 }

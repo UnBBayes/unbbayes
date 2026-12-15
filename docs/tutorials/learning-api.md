@@ -48,7 +48,8 @@ public class LearnFromData {
         System.out.println("Read " + reader.getCaseNumber() + " cases of "
                 + reader.getVariablesList().size() + " variables.");
 
-        // 2. Learn the structure with K2 and the MDL metric, the defaults of Tools > Learning
+        // 2. Learn the structure with K2 and the MDL metric on the column order (Tools > Learning
+        //    defaults to GES with BIC since Learning 1.15.0, #1083)
         TextModeLearningToolkit learner = new TextModeLearningToolkit(null, reader.getVariablesList());
         learner.setData(reader.getVariablesList(), reader.getMatrix(), reader.getRepeatingRows(),
                 reader.getCaseNumber(), reader.isCompacted());
@@ -448,6 +449,8 @@ happened to be in the file. The bootstrap answers that ([#833](https://github.co
 a structure from each, and counts how often each pair of variables is connected (the *strength*) and, when it
 is, how often the arc points each way (the *direction*). These are the numbers of R bnlearn's `boot.strength`.
 The connections found in more than half of the networks make the *averaged network*.
+The algorithm dialog of Tools > Learning learns the averaged network too, for tabu search and hill climbing
+([Bootstrap averaging](learning.md#bootstrap-averaging)); `AveragedNetworkLearner` gives the same network from code.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=BootstrapArcs args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 

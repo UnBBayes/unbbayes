@@ -149,6 +149,16 @@ public class Assistant {
 			+ "edit tools, explaining each step as you go, without waiting to be asked, then show it working "
 			+ "with show_in_window. If they asked a question rather than for a network, give the same answer "
 			+ "again.)";
+	/**
+	 * Sent once per message when an answer names tools or shows JSON (#1728): in Rommel's alpha 2
+	 * test the assistant told him to call {@code show_in_window({...})}, {@code junction_tree} and
+	 * {@code evidence_impact}. {@code %s} lists what was found. If the next answer still has one,
+	 * {@link ToolMentions#rewrite} puts plain words in its place and the turn records it.
+	 */
+	static final String NAMES_NOTE = "(UnBBayes: your reply was not shown to the user. It names tools or shows "
+			+ "JSON (%s), which the user cannot use. Do the action yourself with the tools and say in plain "
+			+ "words what happened; if it is the user's to do, name the place in UnBBayes in bold, as rule 8 "
+			+ "says. Then give your answer again without tool names, JSON or argument names.)";
 	/** Shorter text answers than this on an empty network are let through: a greeting or a redirect. */
 	static final int NO_TOOLS_MIN_LENGTH = 160;
 	/**
@@ -509,6 +519,18 @@ public class Assistant {
 			return shown;
 		}
 
+		/** Set by the assistant after construction; see {@link #getRewritten()}. */
+		List<JSONObject> rewritten = Collections.emptyList();
+
+		/**
+		 * The answer and notes of this turn that named tools or showed JSON even after one send-back,
+		 * so UnBBayes put plain words in their place (#1728): each is {@code {"event":
+		 * "answer_rewritten", "found": [...], "original": ..., "shown": ...}}. Empty if none.
+		 */
+		public List<JSONObject> getRewritten() {
+			return Collections.unmodifiableList(rewritten);
+		}
+
 		/** What the model wrote with its tool calls in this turn, in order (see {@link Listener#note}). */
 		public List<String> getNotes() {
 			return notes;
@@ -576,6 +598,8 @@ public class Assistant {
 	private boolean stoppedByUser;
 	/** Pause after each step that changed the network or showed evidence (issue #723). */
 	private boolean stepByStep;
+	/** The answers and notes {@link #plainWords} rewrote in the running turn (#1728). */
+	private List<JSONObject> turnRewritten = new ArrayList<JSONObject>();
 
 	/**
 	 * @param client    the model
@@ -662,7 +686,7 @@ public class Assistant {
 
 	/** Rewrites the instructions (the first message) from the settings and the lesson, if any. */
 	private void updateInstructions() {
-		String base = systemPrompt(locale, askFirst, windowOpener != null);
+		String base = systemPrompt(locale, askFirst, windowOpener != null, stepByStep);
 		messages.get(0).put("content", lessonContext == null ? base : base + "\n" + lessonContext);
 	}
 
@@ -698,11 +722,17 @@ public class Assistant {
 	/**
 	 * Pauses each turn after a model reply that changed the network or showed evidence (issue
 	 * #723), so a walkthrough or a build goes at the user's speed: the turn ends with
-	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. Has no effect with
-	 * askFirst, where every change waits for the user anyway.
+	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. The pauses have no
+	 * effect with askFirst, where every change waits for the user anyway. It also rewrites the
+	 * instructions so that a build asks for each table's numbers instead of writing its own
+	 * estimates (#1725).
 	 */
 	public void setStepByStep(boolean stepByStep) {
-		this.stepByStep = stepByStep;
+		if (this.stepByStep != stepByStep) {
+			this.stepByStep = stepByStep;
+			// #1725: step by step also means the build asks for the numbers, so the rules follow
+			updateInstructions();
+		}
 	}
 
 	/** True if turns pause after each step; see {@link #setStepByStep}. */
@@ -746,6 +776,17 @@ public class Assistant {
 	 * @param newWindow true if {@link #NEW_WINDOW} is offered (#1274)
 	 */
 	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow) {
+		return systemPrompt(locale, askFirst, newWindow, false);
+	}
+
+	/**
+	 * The system prompt: a tutor that takes its numbers from UnBBayes.
+	 *
+	 * @param newWindow  true if {@link #NEW_WINDOW} is offered (#1274)
+	 * @param stepByStep true if the panel's "Step by step" setting is on: every build asks for the
+	 *                   table numbers (#1725)
+	 */
+	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow, boolean stepByStep) {
 		return "You are the UnBBayes Assistant, a hands-on helper inside UnBBayes, a tool for Bayesian networks "
 				+ "and influence diagrams. You work in the user's editor window, where they watch you: you build and "
 				+ "fix their network, fill in tables, and show how evidence changes beliefs, explaining each step as "
@@ -766,8 +807,9 @@ public class Assistant {
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to; to "
-				+ "offer your own, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
+				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to, except "
+				+ "in a build (rule 5), where you write your own estimates with source \"llm\"; to offer your own "
+				+ "otherwise, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
 				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
@@ -798,18 +840,58 @@ public class Assistant {
 				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
 				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
 				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
-				+ "the numbers are the user's call, so ask for them, with a suggestion. Call suggest_cpt for "
-				+ "every table, all in one reply, with realistic numbers from what you know so far (what the "
-				+ "user said, what the nodes mean); then say in a sentence why each makes sense and ask the "
-				+ "user to accept them or give their own. When they answer, write the agreed numbers with "
-				+ "set_cpt and show it working with show_in_window.\n"
+				+ buildTables(stepByStep)
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				// #720: one place, so the sessions editing the other rules don't collide
 				+ "To check or fix the user's network, call check_network, explain each problem it lists in plain "
 				+ "words, then fix them in the window with the edit tools, one problem at a time.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
-				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
+				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").\n"
+				// #1728: the user can't call tools, so they never read their names
+				+ "8. The user cannot call tools: never write a tool name, JSON, an argument name or \"call\", "
+				+ "\"invoke\" or \"run the tool\" in your answer. If you can do the action, do it with the tool, "
+				+ "then say in plain words what happened (\"I compiled the network; the bars show the "
+				+ "beliefs\"). If it is the user's to do, name the place in UnBBayes in bold, with these labels:\n"
+				+ ToolMentions.uiPaths(locale)
+				+ "For an action with none of these, say what it does in plain words.";
+	}
+
+	/**
+	 * How a build fills in its tables (#1725, Rommel's decision of 2026-12-14). A build request
+	 * wants a working network: the model writes its own estimates, marked {@code source "llm"}
+	 * (#735), shows the result in the window, and only then lists what it guessed and offers
+	 * changes, in the Product designer's four-part shape. A step-by-step request wants to decide
+	 * each number, so it keeps the ask-first flow of #919, one table at a time.
+	 *
+	 * @param stepByStep true if the user turned on "Step by step", which makes every build ask
+	 * @return the end of rule 5's build paragraph, after "Then the tables: "
+	 */
+	static String buildTables(boolean stepByStep) {
+		return "two kinds of request need different flows. A build (\"build\", \"create\", \"make\", \"a "
+				+ "network for\", \"from scratch\") wants a working network. A step-by-step request (\"step by "
+				+ "step\", \"walk me through\", \"teach me\", \"explain as you go\", \"let me choose the "
+				+ "numbers\") wants to decide each number. If it is not clear, it is a build. "
+				+ (stepByStep ? "The user turned on Step by step, so treat every build as a step-by-step request. " : "")
+				+ "In a build, never ask before the first working network: in one reply, call set_cpt for every "
+				+ "table with your realistic estimates (from what the user said and what the nodes mean) and "
+				+ "source \"llm\", then call show_in_window with no evidence, so the window compiles and shows "
+				+ "the bars. Only then answer, in four parts: one line on what you built (its name, how many "
+				+ "nodes, that it is compiled, and that the bars are the beliefs with no evidence); the heading "
+				+ "\"What I filled in (my estimates, not data; change any of them):\" with one bullet per node, "
+				+ "causes first, giving its table in words, in percentages, with the network's state names; a line "
+				+ "starting \"Try it:\" with one thing to click in the window; and, as the last line and the only "
+				+ "question, whether to change any numbers, add a node, or go through the tables step by step. "
+				+ "Never ask the user to accept numbers in a build. If a table or the compile still fails after "
+				+ "one retry, say first what failed, in plain words, then what was done, then one fix you can try. "
+				+ "In a step-by-step request the numbers are the user's call: ask about one table at a time, "
+				+ "with your suggestion run through suggest_cpt and named in the question (\"Rain given Cloudy: I'd "
+				+ "suggest 80% yes if Cloudy, 20% if not. Use these, or tell me yours?\"). Write the agreed numbers "
+				+ "with set_cpt, then go to the next table; when all are in, show it working with show_in_window. "
+				+ "If the user says to stop or to let them do the tables during a build, switch to this from the "
+				+ "next table. Once the network works and the user asks for a change (\"make Rain less likely\"), "
+				+ "change only that, call show_in_window again, and answer with one line per changed table, old "
+				+ "to new.\n";
 	}
 
 	/** The tool definitions sent to the model, in the chat-completions form. */
@@ -1156,6 +1238,7 @@ public class Assistant {
 		List<Change> made = new ArrayList<Change>();
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
+		turnRewritten = new ArrayList<JSONObject>();
 		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			if (stopRequested) {
@@ -1173,6 +1256,8 @@ public class Assistant {
 			messages.add(reply.getMessage());
 			String note = reply.getText() == null ? "" : reply.getText().trim();
 			if (!reply.getToolCalls().isEmpty() && !note.isEmpty()) {
+				// #1728: a note comes with its tool calls, so it can't be sent back; plain words instead
+				note = plainWords(note);
 				turnNotes.add(note);
 				listener.note(note);
 			}
@@ -1194,6 +1279,14 @@ public class Assistant {
 					sentBack = true;
 					messages.add(new JSONObject().put("role", "user")
 							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
+					continue;
+				}
+				List<String> named = ToolMentions.find(reply.getText(), toolNames());
+				if (!sentBack && !named.isEmpty() && round < MAX_ROUNDS - 1) {
+					// told the user to call a tool (#1728): once per message, back to do it or name the UI
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user")
+							.put("content", String.format(NAMES_NOTE, String.join(", ", named))));
 					continue;
 				}
 				if (!sentBack && round < MAX_ROUNDS - 1 && made.isEmpty() && turnShown.isEmpty()
@@ -1429,14 +1522,49 @@ public class Assistant {
 
 	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources,
 			boolean stopped, boolean paused) {
+		text = plainWords(text);
 		List<String> unsupported = new ArrayList<String>();
 		for (String note : turnNotes) {
 			// the notes are shown too, so their numbers are checked like the answer's
 			unsupported.addAll(NumberCheck.unsupported(note, knownText));
 		}
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
-		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
+		Turn ret = new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
 				new ArrayList<String>(sources), turnShown, turnNotes, stopped, paused);
+		ret.rewritten = turnRewritten;
+		turnRewritten = new ArrayList<JSONObject>();
+		return ret;
+	}
+
+	/**
+	 * The last resort of #1728: {@code text} with every tool name and JSON object put into plain
+	 * words ({@link ToolMentions#rewrite}). Each rewrite is recorded for the turn as
+	 * {@code answer_rewritten}, with what was found and the original text, so a saved
+	 * conversation (#1724) shows it.
+	 *
+	 * @param text an answer or a note, may be null
+	 * @return the text to show
+	 */
+	private String plainWords(String text) {
+		List<String> named = ToolMentions.find(text, toolNames());
+		if (named.isEmpty()) {
+			return text;
+		}
+		String ret = ToolMentions.rewrite(text, toolNames());
+		turnRewritten.add(new JSONObject().put("event", "answer_rewritten").put("found", new JSONArray(named))
+				.put("original", text).put("shown", ret));
+		return ret;
+	}
+
+	/** Every tool name the model can call: the registry's actions and the window's own tools. */
+	private Set<String> toolNames() {
+		Set<String> ret = new LinkedHashSet<String>();
+		for (Action action : registry.getActions()) {
+			ret.add(action.getName());
+		}
+		ret.add(Workspace.SHOW);
+		ret.add(NEW_WINDOW);
+		return ret;
 	}
 
 	/**

@@ -29,6 +29,9 @@ Render the report again from a theory file:
 uv run mebn-learning report examples/example/learned/theory.json
 ```
 
+The measures of the evaluation plan (H1, H2, H6 A and B; seeds from the checked-out commit, clean tree required) are
+described in [docs/measures.md](docs/measures.md).
+
 Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
 preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
 
@@ -72,18 +75,20 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 
 ## Evaluation plan and pilot
 
-- `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen at version 1.0 on
-  13 December 2026**: the hypotheses, the result that would refute each, the data and the thresholds,
-  fixed before the confirmation runs. Its SHA-256 is in `docs/evaluation-plan.sha256`.
-  `docs/evaluation-plan-freeze.md` says how to check it, how a change becomes an amendment, and how
-  the confirmation seeds follow from the hash. A test fails if the text changes without its hash.
+- `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
+  (now version 1.1: version 1.0 with amendment 1): the hypotheses, the result that
+  would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
+  in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
+  to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from
+  the commit of the run freeze. A test fails if the text changes without its hash and version.
 - `pilot/` is the research lead's pilot code with its results, as handed over: seven experiments and
   the re-run by model tier. It has its own uv project and is not part of the package, its lint or its
   tests. None of its numbers is a confirmation.
 
 ## Provenance
 
-`src/mebn_learning/core.py` is the pilot core of the research lead (`pilot/mebnlearn/core.py`), copied unchanged except for the
-documentation pointers (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
+`src/mebn_learning/core.py` was copied from the pilot core of the research lead (`pilot/mebnlearn/core.py`). Since
+then it has been extended with the generator settings of #1731 (the defaults reproduce the pilot's draws) and
+formatted, so the two files differ on purpose (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
 holds one generated data set (`generate --seed 7342103 --config G-main --root-entities 60 --set p_gated_theories=0`;
 a test regenerates it and compares byte for byte).

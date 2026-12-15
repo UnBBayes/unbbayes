@@ -25,7 +25,10 @@ def test_run_has_both_measurements_and_its_seeds(tiny_run):
 def test_report_states_the_bars_and_that_it_is_not_the_confirmation(tiny_run):
     text = render(tiny_run)
     assert "not the confirmation (#1719)" in text and "interval below -0.10 nats" in text
-    assert "at most 5%" in text and "BIC margin" in text and "8300000" in text
+    assert "at most 5%" in text and "8300000" in text
+    # the registered margin is 5 nats; 0, 2 and 10 are reported beside it
+    assert "The registered margin is 5 nats" in text and "| 5 (registered) |" in text
+    assert all(f"| {m} |" in text for m in ("0", "2", "10"))
 
 
 def test_unchosen_candidate_means_no_difference(tiny_run):
@@ -52,3 +55,12 @@ def test_cli_measure_writes_report_and_raw(tmp_path):
 def test_cli_measure_requires_seeds():
     with pytest.raises(SystemExit):
         main(["measure", "h6c"])
+
+
+def test_registered_margin_decides_the_headline_and_the_sweep_lists_the_others(tiny_run):
+    from mebn_learning.noisy_or import REGISTERED_MARGIN
+
+    assert REGISTERED_MARGIN == 5.0 and tiny_run["settings"]["margin"] == 5.0
+    for r in tiny_run["benefit"]:
+        assert r["chosen"] == (r["bic_gain"] is not None and r["bic_gain"] >= 5.0)
+    assert all(x["chosen"] == (x["gain"] >= 5.0) for x in tiny_run["false_selection"])

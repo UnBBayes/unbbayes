@@ -7,7 +7,7 @@ holds: `GET /api/networks`, the start page's "Networks on this server" and, for 
 `resources/list`. The web server has no login, so a network is as private as its id, and the list handed every
 id to anyone who could reach the server. On a server that others can reach, such as the public copy at
 <https://web.unbbayes.org> before it was updated, anyone could find, open and edit anyone's network. The fix
-ships in **Web 1.0.0-rc2**, with a setting that hosted servers must turn on:
+ships in **Web 1.0.0-rc3**, the first published release with it (rc2 was tagged but never built), with a setting that hosted servers must turn on:
 `UNBBAYES_WEB_LIST_NETWORKS=gallery`. **Operators of a server that others can reach: upgrade and set it.**
 
 ## Who is affected
@@ -16,7 +16,7 @@ ships in **Web 1.0.0-rc2**, with a setting that hosted servers must turn on:
 |---|---|
 | Affected | A web server **1.0.0-rc1 or older** that people other than you can reach: it runs with `unbbayes.web.allow-remote=true`, or sits behind a reverse proxy or a hosting service. |
 | Not affected | A server you run on your own computer and reach only from it (the jar and `docker compose` listen on `127.0.0.1`). The desktop program and the MCP server over stdio. |
-| Fixed in | **Web 1.0.0-rc2.** The setting is `unbbayes.web.list-networks` (environment variable `UNBBAYES_WEB_LIST_NETWORKS`). |
+| Fixed in | **Web 1.0.0-rc3** (rc2 was tagged but never built). The setting is `unbbayes.web.list-networks` (environment variable `UNBBAYES_WEB_LIST_NETWORKS`). |
 
 ## What can happen
 
@@ -26,7 +26,7 @@ the browser that made the network holds). Nothing else is exposed: there are no 
 
 ## What to do
 
-1. **Upgrade** to Web 1.0.0-rc2 or later, from the
+1. **Upgrade** to Web 1.0.0-rc3 or later, from the
    [releases page](https://github.com/UnBBayes/unbbayes/releases).
 2. **Set `UNBBAYES_WEB_LIST_NETWORKS=gallery`** on every server that others can reach. The default, `all`,
    is for your own computer. With `gallery` the list shows only example copies that nobody edited;

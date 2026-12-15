@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 import javax.swing.undo.UndoManager;
 
@@ -66,7 +68,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 public final class EvalRunner {
 
 	/** Where the docs search reads the site's index. */
-	static final String DOCS_SITE = "https://unbbayes.github.io/unbbayes/";
+	static final String DOCS_SITE = "https://unbbayes.org/unbbayes/";
 
 	/** One graded task. */
 	static final class Result {
@@ -183,6 +185,10 @@ public final class EvalRunner {
 				if (expect.optBoolean("suggest")) {
 					suggestion = EvalGrader.suggestion(ran(turn, "suggest_cpt"), filledTable(net, tablesBefore));
 				}
+				// #1059, #1725: a build request with no numbers is done in the first turn, not asked about
+				String direct = expect.optBoolean("direct") ? EvalGrader.direct(EvalGrader.uniformTables(net), shown)
+						: null;
+				Set<String> sources = new LinkedHashSet<String>(turn.getSources());
 				JSONArray replies = task.optJSONArray("replies");
 				StringBuilder answers = new StringBuilder(answer);
 				for (int i = 0; replies != null && i < replies.length()
@@ -192,6 +198,7 @@ public final class EvalRunner {
 					tools.addAll(describe(next));
 					shown |= !next.getShown().isEmpty();
 					unsupported.addAll(next.getUnsupportedNumbers());
+					sources.addAll(next.getSources());
 					answers.append(" / ").append(next.getText());
 				}
 				if (replies != null) {
@@ -200,6 +207,21 @@ public final class EvalRunner {
 					tools.addAll(notes(assistant.getMessages()));
 				}
 				failure = EvalGrader.build(net, shown, unsupported, expect, suggestion);
+				List<String> more = new ArrayList<String>();
+				if (direct != null) {
+					more.add(direct);
+				}
+				if (expect.has("sources")) {
+					String off = EvalGrader.sources(new ArrayList<String>(sources), DOCS_SITE, expect.getJSONArray("sources"));
+					if (off != null) {
+						more.add(off);
+					}
+				}
+				if (!more.isEmpty()) {
+					more.add(0, failure);
+					more.remove(null);
+					failure = String.join("; ", more);
+				}
 			} else if ("fix".equals(kind)) {
 				if (ASK_FIRST) {
 					applyProposals(assistant, turn, tools);
@@ -392,7 +414,8 @@ public final class EvalRunner {
 	 * What the conversation says about how it went: the model was sent back for numbers no
 	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
 	 * ({@link Assistant#NO_TOOLS_NOTE}) or for a step it announced and did not take
-	 * ({@link Assistant#PROMISE_NOTE}), or it reached the round limit.
+	 * ({@link Assistant#PROMISE_NOTE}), for tool names or JSON in its answer
+	 * ({@link Assistant#NAMES_NOTE}, #1728), or it reached the round limit.
 	 */
 	static List<String> notes(List<JSONObject> messages) {
 		List<String> ret = new ArrayList<String>();
@@ -405,6 +428,9 @@ public final class EvalRunner {
 				ret.add("sent back for an announced step");
 			} else if (content.equals(Assistant.NO_TOOLS_NOTE)) {
 				ret.add("sent back for no tools");
+			} else if (content.startsWith(Assistant.NAMES_NOTE.substring(0, Assistant.NAMES_NOTE.indexOf("(%s)")))) {
+				// #1728: checked before the numbers note, which starts the same way
+				ret.add("sent back for tool names");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {

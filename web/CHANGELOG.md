@@ -8,6 +8,8 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
+- The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser (#1882).
+- The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". The hosted copy now lists its own origin in `unbbayes.web.allowed-origins` (`UNBBAYES_WEB_ALLOWED_ORIGINS`); another site's page is still refused. The release smoke test now opens the live channel too (#1866).
 - Undo of deleting an arc, setting a table, changing states or deleting a node now uses the exact inverse the server returns, so the network comes back as it was (#1395).
 
 ## 1.0.0-rc2 (unreleased until it is published)

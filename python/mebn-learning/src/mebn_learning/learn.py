@@ -44,7 +44,7 @@ def learn_theory(
     max_parents: int = 2,
     search_gates: bool = True,
     noisy_or_candidate: bool = False,
-    noisy_or_margin: float = 0.0,
+    noisy_or_margin: float = noisy_or.REGISTERED_MARGIN,
     min_support: int = MIN_SUPPORT,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
@@ -53,7 +53,8 @@ def learn_theory(
     MAP parent set with its aggregators and gate, the fitted probability table, and the log evidence.
     With ``noisy_or_candidate`` a family that has a many-valued candidate slot also gets a ``noisy_or`` entry: the best
     noisy-or over a count (see ``noisy_or.py``), its BIC against the best table, and whether BIC chooses it.
-    The candidate is off by default until the research lead sets the BIC margin (``noisy_or_margin``, nats; 0 = plain BIC).
+    The candidate is off by default (the plan's A0 is the learner without it). When on, it replaces the table only if its
+    BIC is at least ``noisy_or_margin`` nats higher (default 5, the plan's registered margin; 0 = plain BIC).
     Every family's MAP table also lists its rows with the number of training cases behind each (``map.rows``), flagging
     rows under ``min_support`` cases, and the range of related instances per parent slot (``map.related``).
     """
@@ -90,8 +91,7 @@ def learn_theory(
         )
         _add_support(families[child], schema, g, values, child, feats, mask, min_support)
         if noisy_or_candidate:
-            map_bic = _map_bic(schema, g, values, child, feats, mask)
-            cand_no = noisy_or.best_candidate(schema, g, values, child, cand, map_bic, noisy_or_margin)
+            cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin)
             if cand_no is not None:
                 families[child]["noisy_or"] = _noisy_or_json(schema, child, cand_no)
         families[child]["local_distribution"] = (
@@ -235,6 +235,17 @@ def map_family(
         "mask": mask,
         "table": table,
     }
+
+
+def family_noisy_or(schema: Schema, g: Grounder, values, child: str, cand: list, m: dict, margin: float) -> dict | None:
+    """The noisy-or candidate of a family against the learner's own table (``m`` from :func:`map_family`).
+
+    This is the choice ``learn_theory`` makes with ``noisy_or_candidate``; the confirmatory measures call it too, so that
+    what they count is what the learner does.
+    """
+    return noisy_or.best_candidate(
+        schema, g, values, child, cand, _map_bic(schema, g, values, child, m["feats"], m["mask"]), margin
+    )
 
 
 def _map_bic(schema: Schema, g: Grounder, values, child: str, feats, mask) -> float:

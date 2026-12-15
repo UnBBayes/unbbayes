@@ -450,14 +450,15 @@ public class AssistantTest {
 	}
 
 	/**
-	 * When building, the prompt asks for the table numbers with a suggestion run through
-	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers.
+	 * In a step-by-step build, the prompt asks for the table numbers with a suggestion run through
+	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers. (A plain build
+	 * writes its estimates with source llm instead: #1725, AssistantBuildFlowTest.)
 	 */
 	@Test
 	public void promptSuggestsTableNumbersAndAsks() {
 		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
-		assertTrue(prompt, prompt.contains("Call suggest_cpt for every table"));
-		assertTrue(prompt, prompt.contains("ask the user to accept them or give their own"));
+		assertTrue(prompt, prompt.contains("with your suggestion run through suggest_cpt"));
+		assertTrue(prompt, prompt.contains("Use these, or tell me yours?"));
 		assertFalse(prompt, prompt.contains("illustrative"));
 		assertTrue(Assistant.READ_TOOLS.contains("suggest_cpt"));
 	}

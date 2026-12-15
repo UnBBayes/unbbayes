@@ -117,6 +117,7 @@ nav:
   - Get started:
       - get-started/index.md
       - Install and run: get-started/install.md
+      - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
       - Português:
           - pt/index.md
@@ -158,6 +159,7 @@ nav:
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
+          - Modelos da galeria: pt/galeria.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
@@ -261,6 +263,7 @@ nav:
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
+      - Influence-diagram nodes: design/influence-diagram-nodes.md
   - Research Corner:
       - research/index.md
       - Design deep dives:

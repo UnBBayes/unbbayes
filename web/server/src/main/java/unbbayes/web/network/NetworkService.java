@@ -644,13 +644,14 @@ public class NetworkService {
 		if (listMode == ListMode.NONE) {
 			return listed;
 		}
-		// gallery: only the example copies nobody has edited. Scan more than the limit, since most
-		// networks are filtered out; an edited network is unlisted from its first edit on
-		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
-		for (OpLog.Entry e : oplog.list(scan)) {
-			if (listMode == ListMode.GALLERY && !(e.version() == 1 && startedAsExampleCopy(e.networkId()))) {
-				continue;
-			}
+		// gallery (#1882): there is no curated gallery yet (web-1.3.0), and a visitor's own unedited
+		// example copy is not a gallery model: listing it handed every visitor's network id to every
+		// other visitor, who could then edit it under its owner. Until curated models exist, gallery
+		// lists nothing; a browser's own networks come from its local storage
+		if (listMode == ListMode.GALLERY) {
+			return listed;
+		}
+		for (OpLog.Entry e : oplog.list(limit)) {
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 			if (listed.size() >= limit) {
 				break;
@@ -666,7 +667,7 @@ public class NetworkService {
 	public enum ListMode {
 		/** Every network: for your own computer or a private network (the default). */
 		ALL,
-		/** Only the example copies nobody has edited yet; any other network is reachable by its id only. */
+		/** Curated gallery models only; none exist before web-1.3.0 (#1882), so it lists nothing. Every network is reachable by its id. */
 		GALLERY,
 		/** No network: all are reachable by id only. */
 		NONE
@@ -907,32 +908,11 @@ public class NetworkService {
 		return oplog.latestVersion(networkId) == 1 && startedAsExampleCopy(networkId);
 	}
 
-	/** Most network ids whose "started as an example copy" answer is remembered; the map is cleared past it. */
-	private static final int EXAMPLE_FLAG_CACHE_MAX = 20_000;
-
-	/** Network id to whether its first op imported an example (#1343). That op never changes, so the answer never does. */
-	private final ConcurrentHashMap<String, Boolean> exampleFlags = new ConcurrentHashMap<>();
-
-	/**
-	 * True if the network's first op is an import of an example. Read from the log once per network
-	 * and remembered, so the gallery list costs no query for a network it has seen (#1343); the
-	 * caller checks the version, which does change.
-	 */
+	/** True if the network's first op is an import of an example. The delete guard is the only caller (#1882). */
 	private boolean startedAsExampleCopy(String networkId) {
-		Boolean known = exampleFlags.get(networkId);
-		if (known != null) {
-			return known;
-		}
 		List<OpRecord> first = oplog.read(networkId, 0);
-		boolean example = !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
+		return !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
 				&& !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
-		if (!first.isEmpty()) {
-			if (exampleFlags.size() >= EXAMPLE_FLAG_CACHE_MAX) {
-				exampleFlags.clear();
-			}
-			exampleFlags.put(networkId, example);
-		}
-		return example;
 	}
 
 	private static String sha256(String text) {

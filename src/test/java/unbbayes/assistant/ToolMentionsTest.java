@@ -1,0 +1,178 @@
+package unbbayes.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
+
+/**
+ * Tool names and JSON stay out of what the user reads (issue #1728, the Product designer's spec
+ * on the issue). The three answers from Rommel's alpha 2 session are the test cases: each final
+ * answer has no tool name and no "{".
+ */
+public class ToolMentionsTest {
+
+	/** The three answers seen in Rommel's alpha 2 test (#1728), in the model's words. */
+	static final String[] ALPHA2 = {
+			"To see the result, call `show_in_window({\"evidence\": {\"Cloudy\": \"yes\"}})` and watch the bars.",
+			"The bars don't show because the network isn't compiled. Use junction_tree to compile it.",
+			"To find out why Rain rose, run evidence_impact on Rain with the evidence you set.", };
+
+	private final ActionRegistry registry = ActionRegistry.standard();
+	private final NetworkSession session = new NetworkSession();
+	private final FakeTransport model = new FakeTransport();
+	private Assistant assistant;
+	private Collection<String> tools;
+
+	@Before
+	public void setUp() {
+		run("new_network", "{'name': 'Weather'}");
+		run("add_node", "{'name': 'Cloudy', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		run("add_edge", "{'from': 'Cloudy', 'to': 'Rain'}");
+		assistant = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry, null, Locale.ENGLISH, false);
+		tools = new java.util.ArrayList<String>();
+		for (unbbayes.actions.Action action : registry.getActions()) {
+			tools.add(action.getName());
+		}
+		tools.add(unbbayes.assistant.Workspace.SHOW);
+	}
+
+	private ActionResult run(String action, String args) {
+		ActionResult result = registry.run(session, action, new JSONObject(args.replace('\'', '"')));
+		assertTrue(result.toString(), result.isOk());
+		return result;
+	}
+
+	/** No tool name of {@code tools} and no brace in {@code text}. */
+	private void assertPlain(String text) {
+		assertEquals(text, Collections.emptyList(), ToolMentions.find(text, tools));
+		assertFalse(text, text.contains("{"));
+	}
+
+	@Test
+	public void theAlpha2AnswersAreFound() {
+		assertEquals(Arrays.asList("show_in_window", "JSON"), ToolMentions.find(ALPHA2[0], tools));
+		assertTrue(ToolMentions.find(ALPHA2[1], tools).contains("junction_tree"));
+		assertTrue(ToolMentions.find(ALPHA2[2], tools).contains("evidence_impact"));
+	}
+
+	/** A plain word that is also a tool name is a mention only as code or a call. */
+	@Test
+	public void plainWordsAreNotMentions() {
+		assertPlain("Your query is a good one: the probability of Rain is in the window.");
+		assertEquals(Arrays.asList("query"), ToolMentions.find("Use `query` for that.", tools));
+		assertEquals(Arrays.asList("query"), ToolMentions.find("Try query(Rain).", tools));
+	}
+
+	/** The last resort leaves plain words: no tool name, no JSON, nothing doubled. */
+	@Test
+	public void theAlpha2AnswersAreRewrittenIntoPlainWords() {
+		for (String answer : ALPHA2) {
+			String rewritten = ToolMentions.rewrite(answer, tools);
+			assertPlain(rewritten);
+			assertFalse(rewritten, rewritten.contains("  "));
+		}
+		assertEquals("To see the result, showing it in the window and watch the bars.",
+				ToolMentions.rewrite(ALPHA2[0], tools));
+		assertEquals("Here is the table:.", ToolMentions.rewrite("Here is the table: {\"Rain\": [0.2, 0.8]}.", tools));
+		String clean = "I compiled the network; the bars show the beliefs.";
+		assertEquals(clean, ToolMentions.rewrite(clean, tools));
+	}
+
+	/**
+	 * The UI paths come from the desktop's own bundles, in English and Portuguese: every key
+	 * exists in both, and the prompt's table has the label in the user's language.
+	 */
+	@Test
+	public void uiPathsUseTheDesktopsLabels() {
+		Locale pt = new Locale("pt", "BR");
+		for (String[] row : ToolMentions.UI) {
+			if (row[1] != null) {
+				String en = ToolMentions.label(row[1], Locale.ENGLISH);
+				assertFalse(row[1], en.isEmpty());
+				assertNotEquals(row[1] + " is translated", en, ToolMentions.label(row[1], pt));
+			}
+		}
+		assertTrue(ToolMentions.uiPaths(Locale.ENGLISH),
+				ToolMentions.uiPaths(Locale.ENGLISH).contains("**Compile Bayesian Network**"));
+		assertTrue(ToolMentions.uiPaths(pt), ToolMentions.uiPaths(pt).contains("**Compilar árvore de junção**"));
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("8. The user cannot call tools"));
+		assertTrue(prompt, prompt.contains(ToolMentions.uiPaths(Locale.ENGLISH)));
+	}
+
+	/** An answer that names a tool is sent back once; a clean second answer is shown as it is. */
+	@Test
+	public void anAnswerWithAToolNameIsSentBackOnce() throws Exception {
+		model.text(ALPHA2[1]).text("I compiled the network; the bars now show the beliefs.");
+		Assistant.Turn turn = assistant.ask("Why are there no bars?");
+		assertEquals("I compiled the network; the bars now show the beliefs.", turn.getText());
+		assertEquals(2, model.requests.size());
+		String note = model.lastMessages().getJSONObject(model.lastMessages().length() - 1).getString("content");
+		assertTrue(note, note.startsWith("(UnBBayes: your reply was not shown to the user. It names tools"));
+		assertTrue(note, note.contains("junction_tree"));
+		assertTrue(turn.getRewritten().isEmpty());
+	}
+
+	/**
+	 * Each of the three alpha 2 answers, given twice: the second is rewritten, recorded as
+	 * answer_rewritten, and saved with the conversation (#1724).
+	 */
+	@Test
+	public void anAnswerThatStillNamesToolsIsRewrittenAndLogged() throws Exception {
+		for (String answer : ALPHA2) {
+			model.text(answer).text(answer);
+			Assistant.Turn turn = assistant.ask("Show me.");
+			assertPlain(turn.getText());
+			assertEquals(1, turn.getRewritten().size());
+			JSONObject event = turn.getRewritten().get(0);
+			assertEquals("answer_rewritten", event.getString("event"));
+			assertEquals(answer, event.getString("original"));
+			assertEquals(turn.getText(), event.getString("shown"));
+		}
+		ConversationLog log = new ConversationLog();
+		log.user("Show me.");
+		model.text(ALPHA2[0]).text(ALPHA2[0]);
+		log.answer(assistant.ask("Show me."));
+		File folder = Files.createTempDirectory("tool-mentions").toFile();
+		AssistantSettings settings = AssistantSettings.of(Provider.OLLAMA, null);
+		ConversationExport.Saved saved = new ConversationExport(log,
+				ConversationExport.Info.of(settings, false, "test", Locale.ENGLISH), new ConversationExport.Parts(),
+				null, null, settings).save(folder, "t");
+		JSONObject json = new JSONObject(new String(Files.readAllBytes(saved.json.toPath()), "UTF-8"));
+		JSONArray events = json.getJSONArray("entries").getJSONObject(1).getJSONArray("events");
+		assertEquals("answer_rewritten", events.getJSONObject(0).getString("event"));
+		String md = new String(Files.readAllBytes(saved.markdown.toPath()), "UTF-8");
+		assertTrue(md, md.contains("**Rewritten by UnBBayes** (it named show_in_window, JSON)"));
+	}
+
+	/** A note that comes with tool calls can't be sent back, so it is put into plain words at once. */
+	@Test
+	public void aNoteWithToolCallsIsShownInPlainWords() throws Exception {
+		model.calls("I'll call show_in_window now.", "show_in_window", "{}").text("The bars show the beliefs.");
+		Assistant.Turn turn = assistant.ask("Show it.");
+		List<String> notes = turn.getNotes();
+		assertEquals(1, notes.size());
+		assertPlain(notes.get(0));
+		assertEquals(1, turn.getRewritten().size());
+	}
+}

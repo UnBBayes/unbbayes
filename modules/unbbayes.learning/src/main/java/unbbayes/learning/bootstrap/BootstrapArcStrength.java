@@ -2,6 +2,8 @@ package unbbayes.learning.bootstrap;
 
 import java.util.Random;
 
+import unbbayes.learning.CancelFlag;
+import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.bench.Dag;
 import unbbayes.learning.bench.Dataset;
 import unbbayes.learning.bench.LearningTask;
@@ -42,6 +44,13 @@ import unbbayes.learning.bench.StructureMetrics;
  * "presentation" and as the "true" order of the {@link LearningTask}), so an order-based learner
  * such as K2 uses the order of the data file, as in the learning window. {@link #setOrder(int[])}
  * changes it.
+ * <p>
+ * <b>Progress and cancel.</b> {@link #setProgress(Progress)} is told after each resample, and
+ * {@link #setCancelFlag(CancelFlag)} stops the run (issue #1863): the flag, or an interrupt of the
+ * thread that runs it, is checked before each resample, and a learner that stops itself with
+ * {@link LearningCancelledException} (the Learning plug-in's score-based searches, #1687) ends the
+ * run at once instead of counting as a failed resample. A cancelled run throws
+ * {@link LearningCancelledException} and returns no strengths.
  */
 public class BootstrapArcStrength {
 
@@ -55,6 +64,22 @@ public class BootstrapArcStrength {
 	private int sampleSize;
 	private boolean cpdag = true;
 	private int[] order;
+	private CancelFlag cancelFlag;
+	private Progress progress;
+
+	/**
+	 * Told how far a run is (issue #1863), on the thread that runs it, so a window must hand the
+	 * numbers to its own thread (e.g. with {@code SwingWorker.publish}).
+	 */
+	public interface Progress {
+		/**
+		 * Called after each resample, whether its network was counted or not.
+		 *
+		 * @param done  the resamples finished so far, 1 to {@code total}.
+		 * @param total the resamples of the run.
+		 */
+		void resampleDone(int done, int total);
+	}
 
 	/**
 	 * @param learner the structure learner to run on each resample.
@@ -130,11 +155,28 @@ public class BootstrapArcStrength {
 	}
 
 	/**
+	 * Sets the flag that stops the run (issue #1863); null for none. Interrupting the thread that runs
+	 * {@link #run()} stops it either way.
+	 */
+	public BootstrapArcStrength setCancelFlag(CancelFlag cancelFlag) {
+		this.cancelFlag = cancelFlag;
+		return this;
+	}
+
+	/** Sets who is told after each resample (issue #1863); null for nobody. */
+	public BootstrapArcStrength setProgress(Progress progress) {
+		this.progress = progress;
+		return this;
+	}
+
+	/**
 	 * Learns a structure from each resample and counts the arcs.
 	 * 
 	 * @return the arc strengths and directions.
 	 * @throws IllegalStateException if learning failed on every resample (the message gives the
 	 *                               first reason).
+	 * @throws LearningCancelledException if the run was cancelled through the {@link CancelFlag}, by
+	 *                                    interrupting the thread, or by the learner itself.
 	 */
 	public ArcStrengths run() {
 		int n = data.getVariableCount();
@@ -149,6 +191,7 @@ public class BootstrapArcStrength {
 		}
 		int[][] rows = data.getRows();
 		for (int r = 0; r < replicates; r++) {
+			checkCancelled();
 			int[][] resample = new int[sampleSize][];
 			for (int k = 0; k < sampleSize; k++) {
 				resample[k] = rows[random.nextInt(rows.length)];
@@ -158,6 +201,8 @@ public class BootstrapArcStrength {
 			try {
 				Dag learned = learner.learn(new LearningTask("bootstrap", sample, seed + r + 1, order, order));
 				failure = count(learned, weight);
+			} catch (LearningCancelledException e) {
+				throw e; // a cancel, not a failed resample
 			} catch (Exception e) {
 				failure = e.toString();
 			}
@@ -169,12 +214,27 @@ public class BootstrapArcStrength {
 					firstFailure = "resample " + (r + 1) + ": " + failure;
 				}
 			}
+			if (progress != null) {
+				progress.resampleDone(r + 1, replicates);
+			}
 		}
+		// a cancel during the last resample's progress report still returns nothing
+		checkCancelled();
 		if (counted == 0) {
 			throw new IllegalStateException(learner.getName() + " failed on all " + replicates + " resamples; "
 					+ firstFailure);
 		}
 		return new ArcStrengths(data.getNames(), weight, counted, failed, firstFailure);
+	}
+
+	/**
+	 * @throws LearningCancelledException if the flag was set or the running thread was interrupted
+	 *                                    (its interrupt status is left as it is).
+	 */
+	private void checkCancelled() {
+		if ((cancelFlag != null && cancelFlag.isCancelled()) || Thread.currentThread().isInterrupted()) {
+			throw new LearningCancelledException();
+		}
 	}
 
 	/**
