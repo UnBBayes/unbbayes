@@ -19,7 +19,7 @@ or `learn_theory(..., aggregators=("VALUE", "ANY"))`. The names are checked (a n
 slot whose only aggregators are excluded is not a candidate parent. The theory then has a top-level `"aggregators": ["ANY", "VALUE"]`; a theory
 learned without the option has no such key. Naming all three is the same search as the default.
 
-**With `--noisy-or`** a family that chooses the noisy-or candidate is not an exact table: it exports as exact only up to a cap K on the number of related instances (`exact_up_to: K`), which still counts. So "every family exact" holds for table families only; use the option without `--noisy-or` for a theory in which every family is `exact`.
+**With `--noisy-or`** a family that chooses the noisy-or candidate is not an exact table. By the research lead's ruling on #1756 it can be exported as `exact_up_to: K`, which counts when K covers the largest count in the training data, once the exporter writes noisy-or (not yet). A noisy-or that cannot be written that way is `substituted` and does not count. For a theory in which every family is `exact`, use the option without `--noisy-or`.
 
 The limit changes what is learned (a `MODE` parent that would have won is replaced by the best of what is left), so a theory learned with it is
 not the registered learner's theory. Registered runs use the default.
