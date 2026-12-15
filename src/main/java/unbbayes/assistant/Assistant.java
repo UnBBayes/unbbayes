@@ -844,7 +844,9 @@ public class Assistant {
 				+ "the user asked you to wait between steps. Once the edges are in, call layout_network once: "
 				// #1729: moving nodes one at a time with move_node gave uneven layouts
 				+ "it puts causes above their effects with no node on top of another, so don't place nodes one "
-				+ "by one with move_node. Call it again after adding several nodes later. Before each step, explain "
+				+ "by one with move_node. It moves every node, so call it again only on a network you built, "
+				// #2046: a second call would wipe a layout the user arranged by hand
+				+ "after adding several nodes; never on one the user arranged by hand. Before each step, explain "
 				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
 				+ buildTables(stepByStep)
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
