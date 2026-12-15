@@ -29,12 +29,19 @@ async function clearlyDifferent(page: Page, a: Buffer, b: Buffer): Promise<numbe
     };
     const p = await load(x);
     const q = await load(y);
-    if (p.width !== q.width || p.height !== q.height) return 1; // another size is clearly another card
+    // another size is clearly another card; a pixel or two (sub-pixel layout, seen in WebKit) is the same card
+    if (Math.abs(p.width - q.width) > 4 || Math.abs(p.height - q.height) > 4) return 1;
+    const w = Math.min(p.width, q.width);
+    const h = Math.min(p.height, q.height);
     let n = 0;
-    for (let i = 0; i < p.data.length; i += 4) {
-      if (Math.max(Math.abs(p.data[i] - q.data[i]), Math.abs(p.data[i + 1] - q.data[i + 1]), Math.abs(p.data[i + 2] - q.data[i + 2])) > 48) n++;
+    for (let yy = 0; yy < h; yy++) {
+      for (let xx = 0; xx < w; xx++) {
+        const i = (yy * p.width + xx) * 4;
+        const j = (yy * q.width + xx) * 4;
+        if (Math.max(Math.abs(p.data[i] - q.data[j]), Math.abs(p.data[i + 1] - q.data[j + 1]), Math.abs(p.data[i + 2] - q.data[j + 2])) > 48) n++;
+      }
     }
-    return n / (p.width * p.height);
+    return n / (w * h);
   }, [a.toString('base64'), b.toString('base64')] as const);
 }
 
