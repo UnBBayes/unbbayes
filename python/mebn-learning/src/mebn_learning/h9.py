@@ -1,11 +1,12 @@
 """The cases of H9, the export bar (#1758): ``python -m mebn_learning.h9 OUTDIR``.
 
 20 theories, each learned (``VALUE`` and ``ANY`` only, so that every family exports exactly) from a small G-main world on a
-development seed 1 to 20, and for each theory 10 cases and 5 queries per case. A *case* is a fresh world drawn from the same
-planted theory (new skeleton, new values) with at most 8 related instances per entity; a *query* asks for the posterior of one
-node of one entity given the states of the nodes that come before it in the theory's order (its possible causes), and its
-reference answer is the learner's table row for that entity, found without anything of the exporter (``roundtrip``). Only
-queries whose table is within the limit (at most 2**20 cells: the exporter's guard, not an engine limit) are drawn, and the ones left out are counted in each case's ``selection``.
+development seed (the first seeds from 1 whose theory has a parent), and for each theory 10 cases and 5 queries per case. A *case* is
+a fresh world drawn from the same planted theory with at most 8 related instances per entity; a *query* asks for the posterior of
+one node of one entity given some evidence: at most 1 with every possible cause observed, at least 3 with a hidden cause (a to-many
+slot with an instance hidden when there is one), at least 1 with evidence on a descendant. The reference is exact variable
+elimination on the learner's ground network (``ve``), which uses nothing of the exporter. Queries whose tables exceed the exporter's
+guard (2**20 cells) are left out and counted in each case's ``selection``.
 
 Written as ``OUTDIR/h9-NN/theory.json`` and ``OUTDIR/h9-NN/case-MM.json`` (the findings format of ``roundtrip``). The Java test
 ``H9Test`` of the module ``unbbayes.learning.mebn`` runs them through the engine: ``-Dh9.dir=OUTDIR``. Development seeds only
@@ -20,10 +21,11 @@ from pathlib import Path
 
 import numpy as np
 
+from . import ve
 from .configs import preset
 from .generate import _world, generate_config
 from .learn import learn_theory
-from .roundtrip import related_counts, roundtrip_fixture
+from .roundtrip import entity_name, related_counts, roundtrip_fixture
 
 SEEDS = range(1, 21)
 CASES = 10
@@ -41,8 +43,161 @@ def cells(query: dict) -> int:
     return n
 
 
-def draw_case(g, theory: dict, seed: int, case: int) -> dict:
-    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries the engine can build."""
+def node_cells(net: ve.Net, node: ve.Node) -> int:
+    """The cells of a node's table in UnBBayes: its states times the states of every parent instance."""
+    n = net.states[node[0]]
+    for p in net.parents[node]:
+        n *= net.states[p[0]]
+    return n
+
+
+def _evidence_list(world, ev: dict) -> list[dict]:
+    return [
+        {"attr": a, "entity": entity_name(world.schema.attr(a).etype, i), "state": int(st)}
+        for (a, i), st in sorted(ev.items())
+    ]
+
+
+def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict) -> tuple[list[dict], dict] | None:
+    """5 queries answered by exact variable elimination on the learner's ground network.
+
+    One has every possible cause observed (the class A query of the first part), three have a hidden cause (when the node has a
+    to-many slot with two or more instances, one of those instances is hidden) and one has evidence on a descendant besides its
+    causes. ``cov`` is the coverage of the theory so far (per family: hidden-cause queries, and queries with a hidden instance of a
+    slot that reaches two or more entities); families not yet covered are asked first. Returns the queries and the counts of what was
+    drawn and left out, or None when the world has no such query.
+    """
+    values = w.values
+    inner = [n for n in net.parents if net.parents[n]]
+    by_template = {a: [n for n in net.parents if n[0] == a] for a in order}
+    # candidate (node, evidence) of each kind; a node needs every hidden ancestor's table within the guard
+    stats = {
+        "candidates": 0,
+        "excluded_over_2^20_cells": 0,
+        "dropped_too_big": 0,
+        "dropped_zero_probability_evidence": 0,
+    }
+
+    def ok(nodes) -> bool:
+        stats["candidates"] += 1
+        if any(node_cells(net, n) > MAX_CELLS for n in nodes):
+            stats["excluded_over_2^20_cells"] += 1
+            return False
+        return True
+
+    def causes(node) -> list:
+        return [n for a in order[: order.index(node[0])] for n in by_template[a]]
+
+    def state(n):
+        return int(values[n[0]][n[1]])
+
+    def query(kind: str, node, ev: dict, extra: dict) -> dict:
+        et = w.schema.attr(node[0]).etype
+        related = related_counts(w.schema, w.skeleton, values, theory, node[0])
+        row = ve.posterior(net, node, ev)
+        return {
+            "kind": kind,
+            "attr": node[0],
+            "entity": entity_name(et, node[1]),
+            "states": w.schema.attr(node[0]).r,
+            "expected": [float(x) for x in row],
+            "related": [{"attr": r["attr"], "states": r["states"], "count": r["counts"][node[1]]} for r in related],
+            "evidence": _evidence_list(w, ev),
+            **extra,
+        }
+
+    out: list[dict] = []
+    # 1. every possible cause observed
+    pool = [n for n in inner]
+    rng.shuffle(pool)
+    for node in pool:
+        if ok([node]):
+            out.append(query("all_causes", node, {c: state(c) for c in causes(node)}, {}))
+            break
+
+    # 2. a hidden cause; the families without one yet first (a to-many family needs a slot of two or more entities with one hidden)
+    def many_slots(node) -> list:
+        return [ps for m, ps in net.slots[node] if m and len(ps) >= 2]
+
+    def priority(node) -> tuple:
+        f = cov.get(node[0])
+        if f is None:
+            return (3, rng.random())
+        if f["to_many_family"] and f["many"] == 0 and many_slots(node):
+            return (0, rng.random())
+        if f["hidden"] == 0:
+            return (1, rng.random())
+        return (2, rng.random())
+
+    hidden: list[dict] = []
+    tried: set = set()
+    while len(hidden) < 3 and len(tried) < len(pool):
+        node = min((n for n in pool if n not in tried), key=priority)
+        tried.add(node)
+        for _ in range(2):  # two draws of the evidence per node if the first does not give a query
+            anc = sorted(
+                ve._ancestors(net, [node]) - {node}
+            )  # sorted: a set of tuples of strings has no fixed order between runs
+            ev = {a: state(a) for a in anc if rng.random() < 0.5}
+            slots = many_slots(node)
+            pars = slots[int(rng.integers(len(slots)))] if slots else net.parents[node]
+            ev.pop(
+                pars[int(rng.integers(len(pars)))], None
+            )  # an instance of a to-many slot, else a direct parent, is hidden
+            hid = [a for a in anc if a not in ev]
+            if not ok([node, *hid]):
+                continue
+            to_many = any(any(p not in ev for p in ps) for ps in slots)
+            try:
+                q = query("hidden_cause", node, ev, {"to_many": to_many, "hidden": len(hid)})
+            except ve.TooBig:
+                stats["dropped_too_big"] += 1
+                continue
+            except ZeroDivisionError:
+                stats["dropped_zero_probability_evidence"] += 1
+                continue
+            hidden.append(q)
+            cov[node[0]]["hidden"] += 1
+            cov[node[0]]["many"] += int(to_many)
+            break
+    out += hidden
+    # 3. evidence on a descendant
+    kids = [(n, c) for c in net.parents for n in net.parents[c]]
+    rng.shuffle(kids)
+    for node, kid in kids:
+        ev = {c: state(c) for c in causes(node)}
+        ev[kid] = state(kid)
+        if ok([node, kid]):
+            try:
+                out.append(query("descendant", node, ev, {}))
+            except ve.TooBig:
+                stats["dropped_too_big"] += 1
+                continue
+            except ZeroDivisionError:
+                stats["dropped_zero_probability_evidence"] += 1
+                continue
+            break
+    kinds = [q["kind"] for q in out]
+    if kinds.count("all_causes") < 1 or kinds.count("hidden_cause") < 3 or kinds.count("descendant") < 1:
+        return None
+    return out, stats
+
+
+def new_coverage(theory: dict) -> dict:
+    """Per family with a parent: how many hidden-cause queries asked about it, and how many with a hidden instance of a to-many slot."""
+    return {
+        a: {
+            "hidden": 0,
+            "many": 0,
+            "to_many_family": any(any(not st["fwd"] for st in f["path"]) for f in fam["map"]["features"]),
+        }
+        for a, fam in theory["families"].items()
+        if fam["map"]["features"]
+    }
+
+
+def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
+    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference."""
     for attempt in range(1000):
         rng = np.random.default_rng([seed, case, attempt])
         w = _world(rng, g.theory, g.mechanism, ROOTS, FAN_IN, 0.5)
@@ -55,20 +210,24 @@ def draw_case(g, theory: dict, seed: int, case: int) -> dict:
         ):
             continue
         fx = roundtrip_fixture(
-            w.schema, order, w.skeleton, w.values, theory, queries_per_template=QUERIES, seed=seed * 100 + case
+            w.schema, order, w.skeleton, w.values, theory, queries_per_template=1, seed=seed * 100 + case
         )
-        buildable = [q for q in fx["queries"] if cells(q) <= MAX_CELLS]
-        if len(buildable) < QUERIES:
+        try:
+            net = ve.ground(w.schema, w.skeleton, w.values, theory, order)
+        except ve.TooBig:
             continue
-        # the selections are counted, not hidden: worlds rejected for more than 8 related instances, candidate queries and the ones
-        # excluded for exceeding the engine's table limit
-        fx["selection"] = {
-            "worlds_drawn": attempt + 1,
-            "candidate_queries": len(fx["queries"]),
-            "excluded_over_2^20_cells": len(fx["queries"]) - len(buildable),
-        }
-        picks = rng.choice(len(buildable), size=QUERIES, replace=False)
-        fx["queries"] = [buildable[int(i)] for i in sorted(picks)]
+        try:
+            trial = {a: dict(v) for a, v in cov.items()}
+            drawn = draw_queries(w, theory, order, net, rng, trial)
+        except ve.TooBig:
+            continue
+        if drawn is None:
+            continue
+        queries, stats = drawn
+        for a, v in trial.items():
+            cov[a].update(v)
+        fx["queries"] = queries
+        fx["selection"] = {"worlds_drawn": attempt + 1, **stats}
         return fx
     raise RuntimeError(f"seed {seed} case {case}: no world within the limits after 1000 draws")
 
@@ -76,19 +235,37 @@ def draw_case(g, theory: dict, seed: int, case: int) -> dict:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path, help="the folder to write the 20 theories and their cases to")
-    p.add_argument("--seeds", type=int, nargs="*", default=list(SEEDS), help="development seeds (default 1..20)")
+    p.add_argument(
+        "--seeds",
+        type=int,
+        nargs="*",
+        default=None,
+        help="development seeds (default: the first 20 from 1 whose theory has a parent)",
+    )
     args = p.parse_args(argv)
-    for seed in args.seeds:
+    seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
+    done, skipped = 0, []
+    for seed in seeds:
+        if args.seeds is None and done == 20:
+            break
         cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
+        if not any(f["map"]["features"] for f in theory["families"].values()):
+            skipped.append(seed)  # nothing learned has a parent: no hidden cause to ask about
+            continue
         d = args.out / f"h9-{seed:02d}"
         d.mkdir(parents=True, exist_ok=True)
         (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
+        cov = new_coverage(theory)
         for case in range(CASES):
-            fx = draw_case(g, theory, seed, case)
+            fx = draw_case(g, theory, seed, case, cov)
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
+        (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
+        done += 1
         print(f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries")
+    (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
+    print("seeds skipped (the learned theory has no parent):", skipped)
     return 0
 
 

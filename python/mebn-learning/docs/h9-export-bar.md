@@ -1,26 +1,29 @@
-# H9, the export bar, class A: the export's tables (#1758)
+# H9, the export bar: a learned theory runs in UnBBayes with the learner's answers (#1758)
 
-**Class A only: the export's tables, not H9 yet.** The queries below have every possible cause observed, so the answer is a row of the
-learner's table: this checks that the exported tables and scripts are the learner's (the research lead's classification, [ruling on #2053](https://github.com/UnBBayes/unbbayes/pull/2053#issuecomment-7740871865)).
-It does not check the engine's inference over an unobserved cause or a descendant, which is H9's claim; that is the second part of #1758
-(exact variable elimination in Python as the reference).
+**H9 as ruled by the research lead** ([ruling on #2053](https://github.com/UnBBayes/unbbayes/pull/2053#issuecomment-7740871865)):
+the reference is **exact variable elimination in Python on the learner's ground network** (`mebn_learning.ve`), which touches nothing of
+the exporter or of UnBBayes, and the 5 queries of a case are of three kinds:
 
-**Result.** 20 theories, 200 cases, 1000 queries: every posterior UnBBayes gives agrees with the learner's row within 1e-6; the largest
-difference is 1.43e-07. Of 13230 candidate queries drawn in the cases' worlds, **0 were excluded** for exceeding 2^20 cells: the generator
-keeps at most 8 related instances per entity, so the largest table is 262144 cells (4 states x 4^8 related instances), below the limit.
-(A case world is redrawn when an entity has more than 8 related instances; the cases record how many worlds were drawn.) No family of the
-20 theories is approximated or not exported. **Seeds 1 to 20 are development seeds**: H9's frozen run uses whatever seeds the freeze names.
+* at most 1 with **every possible cause observed** (class A: the answer is a row of the learner's table; it checks the exported tables);
+* at least 3 with a **hidden cause** (a parent instance left unobserved, so the engine has to marginalise; for a to-many slot with
+  c of 2 or more instances, one instance is hidden);
+* at least 1 with **evidence on a descendant** (the causes of the node observed, and a node that has it as a parent).
+
+Part one (class A only) is #2053. This part adds the other two kinds: 200 / 600 / 200 queries of the three kinds, and every posterior
+UnBBayes gives agrees with the exact answer within 1e-6.
 
 ## What was run
 
-* **Theories.** G-main worlds on the development seeds 1 to 20 (4 root entities, fan-in 2, so that every table fits in UnBBayes),
+* **Theories.** G-main worlds on development seeds (4 root entities, fan-in 2, so that every table fits in UnBBayes),
   each learned with `learn --aggregators VALUE,ANY` (`docs/aggregators.md`) so that every family exports exactly.
 * **Cases.** For each theory, 10 fresh worlds drawn from the same planted theory (new skeleton, new values), with at most 8 related
   instances per entity.
-* **Queries.** Per case, 5 queries (a node and an entity): the posterior of the node given the states of the nodes that come
-  before it in the theory's order, its possible causes. Only queries within the exporter's guard are drawn (at most 2^20 cells: the exporter's guard, not an engine limit, see `docs/export-mtheory.md`); in these worlds the largest drawn had 262144 cells.
-* **Reference.** The learner's own table row for that entity, found without anything of the exporter (`mebn_learning.roundtrip`).
-  With every cause observed, that row is the exact posterior.
+* **Queries.** Per case, 5 queries of the three kinds above, each with its evidence listed in the case file (`evidence`, `kind`).
+  Only queries within the exporter's guard are drawn (at most 2^20 cells: the guard, not an engine limit, see `docs/export-mtheory.md`).
+* **Reference.** `mebn_learning.ve`: the ground network of the case's world (one node per template and entity, the parents the slots
+  reach, the learner's aggregate columns and table rows, the default row outside a gate); nodes that are not ancestors of the query or
+  the evidence are removed, the evidence applied, and the rest eliminated exactly. With every cause observed it equals the learner's
+  row to 1e-12 (`tests/test_ve.py`); a tiny network checks the hidden-parent and descendant cases by hand.
 * **Engine.** The theory is exported with the default options (`gate_as: context_node`, or the input node for a family whose first
   feature is `ANY`), and each query is a real SSBN query in UnBBayes (`RoundTrip.query`, in process, headless).
   An `ANY` over a to-many slot is a deterministic helper node (slice 7 of #1756).
@@ -29,51 +32,92 @@ keeps at most 8 related instances per entity, so the largest table is 262144 cel
 
 | theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |
 |---|---|---|---|---|---|---|---|---|---|---|
-| h9-01 | 14 | 1 | 0 | 10 | 670 | 0 | 50 | 1 | 12 | 2.6e-08 |
-| h9-02 | 14 | 0 | 1 | 10 | 670 | 0 | 50 | 4 | 32 | 5.4e-08 |
-| h9-03 | 13 | 0 | 1 | 10 | 610 | 0 | 50 | 1 | 6 | 3.8e-08 |
-| h9-04 | 16 | 1 | 2 | 10 | 760 | 0 | 50 | 5 | 128 | 5.7e-08 |
-| h9-05 | 14 | 0 | 1 | 10 | 660 | 0 | 50 | 7 | 6561 | 5.8e-08 |
-| h9-06 | 15 | 0 | 0 | 10 | 710 | 0 | 50 | 1 | 8 | 2.5e-08 |
-| h9-07 | 13 | 0 | 0 | 10 | 620 | 0 | 50 | 0 | 4 | 2.5e-08 |
-| h9-08 | 13 | 0 | 0 | 10 | 610 | 0 | 50 | 1 | 6 | 4.4e-08 |
-| h9-09 | 14 | 1 | 1 | 10 | 660 | 0 | 50 | 2 | 64 | 2.6e-08 |
-| h9-10 | 14 | 0 | 2 | 10 | 660 | 0 | 50 | 8 | 262144 | 6.8e-08 |
-| h9-11 | 13 | 2 | 1 | 10 | 620 | 0 | 50 | 5 | 96 | 4.4e-08 |
-| h9-12 | 13 | 2 | 1 | 10 | 620 | 0 | 50 | 3 | 32 | 5.5e-08 |
-| h9-13 | 13 | 0 | 1 | 10 | 620 | 0 | 50 | 3 | 128 | 2.6e-08 |
-| h9-14 | 14 | 1 | 2 | 10 | 660 | 0 | 50 | 6 | 16384 | 4.0e-08 |
-| h9-15 | 13 | 0 | 1 | 10 | 610 | 0 | 50 | 3 | 108 | 1.4e-07 |
-| h9-16 | 14 | 0 | 1 | 10 | 660 | 0 | 50 | 7 | 8748 | 4.6e-08 |
-| h9-17 | 15 | 0 | 1 | 10 | 710 | 0 | 50 | 4 | 162 | 8.5e-08 |
-| h9-18 | 15 | 0 | 0 | 10 | 720 | 0 | 50 | 1 | 8 | 5.5e-08 |
-| h9-19 | 16 | 0 | 2 | 10 | 760 | 0 | 50 | 4 | 64 | 6.1e-08 |
-| h9-20 | 13 | 0 | 1 | 10 | 620 | 0 | 50 | 6 | 8192 | 3.4e-08 |
+| h9-01 | 14 | 1 | 0 | 10 | 50 | 0 | 50 | 1 | 12 | 4.1e-08 |
+| h9-02 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 32 | 9.6e-08 |
+| h9-03 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 5 | 486 | 6.6e-08 |
+| h9-04 | 16 | 1 | 2 | 10 | 50 | 0 | 50 | 7 | 512 | 1.0e-07 |
+| h9-05 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 8 | 19683 | 1.2e-07 |
+| h9-06 | 15 | 0 | 0 | 10 | 50 | 0 | 50 | 1 | 8 | 2.8e-08 |
+| h9-08 | 13 | 0 | 0 | 10 | 50 | 0 | 50 | 1 | 6 | 6.0e-08 |
+| h9-09 | 14 | 1 | 1 | 10 | 50 | 0 | 50 | 2 | 64 | 1.1e-07 |
+| h9-10 | 14 | 0 | 2 | 10 | 50 | 0 | 50 | 8 | 262144 | 1.5e-07 |
+| h9-11 | 13 | 2 | 1 | 10 | 50 | 0 | 50 | 5 | 96 | 5.5e-08 |
+| h9-12 | 13 | 2 | 1 | 10 | 50 | 0 | 50 | 3 | 32 | 6.3e-08 |
+| h9-13 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 512 | 8.5e-08 |
+| h9-14 | 14 | 1 | 2 | 10 | 50 | 0 | 50 | 7 | 65536 | 1.1e-07 |
+| h9-15 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 324 | 1.4e-07 |
+| h9-16 | 14 | 0 | 1 | 10 | 50 | 0 | 50 | 6 | 2916 | 9.3e-08 |
+| h9-17 | 15 | 0 | 1 | 10 | 50 | 0 | 50 | 4 | 162 | 1.1e-07 |
+| h9-18 | 15 | 0 | 0 | 10 | 50 | 0 | 50 | 1 | 8 | 3.0e-08 |
+| h9-19 | 16 | 0 | 2 | 10 | 50 | 0 | 50 | 7 | 13122 | 1.1e-07 |
+| h9-20 | 13 | 0 | 1 | 10 | 50 | 0 | 50 | 8 | 131072 | 1.0e-07 |
+| h9-21 | 14 | 1 | 0 | 10 | 50 | 0 | 50 | 1 | 16 | 3.8e-08 |
 
-20 theories, 200 cases, 1000 queries run of 13230 candidates (0 excluded for exceeding 2^20 cells), largest table built 262144 cells, worst difference 1.43e-07 (bar 1e-06), 0 beyond the bar
+**Result.** 20 theories, 200 cases, 1000 queries run of 1000 candidates (0 excluded for exceeding 2^20 cells), largest table built 262144 cells, worst difference 1.51e-07 (bar 1e-06), 0 beyond the bar
+* all_causes: 200 queries, worst difference 1.28e-07
+* descendant: 200 queries, worst difference 1.44e-07
+* hidden_cause, no other evidence: 420 queries, worst difference 1.06e-07
+* hidden_cause, with evidence: 180 queries, worst difference 1.51e-07
+
+Hidden-cause queries are split by whether they carry other evidence: 420 have none (the hidden parent is a root or all else is hidden: the answer is a prior pushed through the table), 180 have some. A to-many query is one whose hidden instance belongs to a slot that reaches two or more entities (decided from the slot, not from the number of parents): 213 of the 600. None was left out for size (0 over 2^20 cells; at most 8 related instances per entity, largest table 262144 cells), and none was dropped for a factor too large to eliminate (0) or for evidence of zero probability (0).
+
+**Seeds are development seeds, and one was excluded.** The rule is: take the seeds 1, 2, 3, ... in order and keep the first 20 whose learned theory has at least one family with a parent. Seeds 1 to 6 and 8 to 21 qualify; **seed 7 is excluded, and seed 21 takes its place** (the next seed in line, chosen before any result). The theory learned on seed 7 has no parent in any family, so there is nothing to hide and it cannot meet the "at least 3 hidden-cause queries" rule; it is not counted as a pass. 20 theories x 10 cases x 5 queries = 1000, all from the 20 kept theories. H9's frozen run must state the same rule, with the seeds the freeze names in place of "from 1", before any H9 data exist.
+
+| seed | in the table | reason |
+|---|---|---|
+| 7 | no | learned theory has no parent: no hidden cause to ask about |
+| 21 | yes (h9-21) | next seed with a parent, in place of 7 |
 
 `families` counts the families of the theory, `gated` those with a gate, `ANY features` the `ANY` features over all families;
-`candidate queries` are those drawn before the size limit, `excluded` those left out for exceeding 2^20 cells, `queries run` the 5 per case that were chosen among the rest; `largest c` is the largest number of related instances of a queried node's slot, and `cells` the largest table UnBBayes built.
+`candidate queries` are those drawn, `excluded` those left out for exceeding 2^20 cells, `queries run` the 5 per case that were chosen among the rest; `largest c` is the largest number of related instances of a queried node's slot, and `cells` the largest table UnBBayes built.
+
+## Coverage of the families
+
+The ruling asks that each family be checked on at least one hidden-cause query, and a family over a to-many slot on one with c ≥ 2 and an instance of that slot hidden. The generator asks the families without such a query first, so the table is a result, not a hope. A family **without a parent** has nothing to hide and is not a candidate: 240 of the 280 families are of this kind, because the learner finds few dependences in these small worlds (40 families have one or more parents). Every one of the 40 is checked, and so is every one of the 19 to-many families.
+
+| theory | families | with a parent | checked by a hidden-cause query | to-many families | checked with c ≥ 2 and an instance hidden | left unchecked |
+|---|---|---|---|---|---|---|
+| h9-01 | 14 | 1 | 1 | 0 | 0 | none |
+| h9-02 | 14 | 2 | 2 | 1 | 1 | none |
+| h9-03 | 13 | 2 | 2 | 1 | 1 | none |
+| h9-04 | 16 | 3 | 3 | 2 | 2 | none |
+| h9-05 | 14 | 1 | 1 | 1 | 1 | none |
+| h9-06 | 15 | 1 | 1 | 0 | 0 | none |
+| h9-08 | 13 | 1 | 1 | 0 | 0 | none |
+| h9-09 | 14 | 2 | 2 | 1 | 1 | none |
+| h9-10 | 14 | 3 | 3 | 2 | 2 | none |
+| h9-11 | 13 | 2 | 2 | 1 | 1 | none |
+| h9-12 | 13 | 2 | 2 | 1 | 1 | none |
+| h9-13 | 13 | 1 | 1 | 1 | 1 | none |
+| h9-14 | 14 | 3 | 3 | 2 | 2 | none |
+| h9-15 | 13 | 2 | 2 | 1 | 1 | none |
+| h9-16 | 14 | 1 | 1 | 1 | 1 | none |
+| h9-17 | 15 | 3 | 3 | 1 | 1 | none |
+| h9-18 | 15 | 1 | 1 | 0 | 0 | none |
+| h9-19 | 16 | 4 | 4 | 2 | 2 | none |
+| h9-20 | 13 | 1 | 1 | 1 | 1 | none |
+| h9-21 | 14 | 4 | 4 | 0 | 0 | none |
+| **all** | 280 | 40 | 40 | 19 | 19 | none |
 
 ## What this does not cover
 
-* Queries with a cause **unobserved** are not in this table: the reference there needs an exact inference over the ground network.
-  The marginalisation of an unobserved gate or parent is tested by `GatedFamilyPosteriorTest` (the gate as input node and as
-  context node, the parent observed or not).
+* Only families the exporter writes exactly (`VALUE`, `ANY`); `MODE` and noisy-or are not exported (see `docs/export-mtheory.md`).
 * Tables above 2^20 cells are over the exporter's guard (not an engine limit: UnBBayes builds bigger ones, slowly); the cases do not draw them (0 were excluded here), and `docs/export-mtheory.md` says
   what a query on such an entity returns (`built: false`).
-* `MODE` and noisy-or are not exported (see the same page). The 20 theories are learned with `VALUE` and `ANY` only, as the
-  hypothesis states.
+* The 20 theories are learned with `VALUE` and `ANY` only, as the hypothesis states.
+* **Gates are never hidden.** A hidden cause is an attribute of a parent entity; the subclass membership a gate tests is always
+  observed in these cases. Summing out an unobserved gate is covered by `GatedFamilyPosteriorTest` (a unit test), not by H9's cases; whether
+  H9 should hide gates is for the research lead.
 * Development seeds only. A confirmatory run is a separate freeze.
 
 ## Repeat it
 
 ```bash
 cd python/mebn-learning
-uv run python -m mebn_learning.h9 /tmp/h9            # 20 theories, 10 cases each (about 2 minutes)
+uv run python -m mebn_learning.h9 /tmp/h9            # 20 theories, 10 cases each (a few seconds)
 cd ../..
 mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfNoSpecifiedTests=false \
   -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 1.5 minutes
 ```
 
-`H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (2.5 MB, written by the command above, development seeds 1 to 20); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).
+`H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (3.5 MB, written by the command above, development seeds 1 to 6 and 8 to 21); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).

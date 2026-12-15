@@ -20,7 +20,7 @@ SEEDS = {"world-a": 2, "world-b": 4, "world-c": 8, "world-d": 12, "world-e": 17}
 ROOTS = 8
 FAN_IN = 2
 # world-big keeps the default fan-in of 3 on purpose: some of its queries need tables UnBBayes cannot build, so that the test lists
-# them as skipped (an engine limit, R3) and tries the chain option on them
+# them as skipped (over the exporter's guard, not an engine limit) and tries the chain option on them
 BIG = {"world-big": (8, 6, 3)}  # seed, root entities, fan-in
 
 
