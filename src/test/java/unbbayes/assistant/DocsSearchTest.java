@@ -74,4 +74,56 @@ public class DocsSearchTest {
 		assertTrue(DocsSearch.isPortuguese("pt/mebn/"));
 		assertFalse(DocsSearch.isPortuguese("tutorials/mebn/"));
 	}
+
+	/** Design notes, research, project records, the old wiki and developer pages are not searched (#1727). */
+	@Test
+	public void onlyUserPagesAreSearched() throws IOException {
+		String index = "{\"docs\": ["
+				+ "{\"location\": \"project/sourceforge/support-requests/#7\", \"title\": \"Joint probability\", \"text\": \"joint probability joint probability\"},"
+				+ "{\"location\": \"design/versioning/#decisions-for-rommel\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"research/joint/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"wiki/compatibility-issue/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"developer/assistant-evaluation/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"project/why-your-numbers-changed/\", \"title\": \"Why your numbers changed\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"user-guide/inference/\", \"title\": \"Inference\", \"text\": \"the joint probability of all nodes\"}]}";
+		DocsSearch docs = new DocsSearch("https://example.org/docs/", new FakeTransport().reply(200, index));
+		List<DocsSearch.Hit> hits = docs.search("What is a joint probability?", 10);
+		assertEquals(2, hits.size());
+		for (DocsSearch.Hit hit : hits) {
+			assertTrue(hit.getUrl(), hit.getUrl().contains("user-guide/") || hit.getUrl().contains("why-your-numbers"));
+		}
+		assertFalse(DocsSearch.searchable("project/llm-plan/"));
+		assertFalse(DocsSearch.searchable("developer/agent-team/"));
+		assertFalse(DocsSearch.searchable("developer/mcp-server/"));
+		assertTrue(DocsSearch.searchable("user-guide/mcp/"));
+		assertFalse(DocsSearch.searchable("pt/seguranca-lista-redes-web/"));
+		assertTrue(DocsSearch.searchable("project/whats-new/v4-49/"));
+		assertTrue(DocsSearch.searchable("tutorials/first-network/"));
+	}
+
+	/** A section must contain at least half of the question's words (#1727). */
+	@Test
+	public void weakMatchesAreDropped() throws IOException {
+		String index = "{\"docs\": ["
+				+ "{\"location\": \"user-guide/evidence/\", \"title\": \"Evidence\", \"text\": \"Set evidence on a node; likelihood evidence is soft.\"},"
+				+ "{\"location\": \"user-guide/files/\", \"title\": \"Files\", \"text\": \"A node is saved with its table.\"}]}";
+		DocsSearch docs = new DocsSearch("https://example.org/docs/", new FakeTransport().reply(200, index));
+		// "node" alone is one word of three: the files page is no answer to this
+		List<DocsSearch.Hit> hits = docs.search("likelihood evidence node", 5);
+		assertEquals(1, hits.size());
+		assertEquals("https://example.org/docs/user-guide/evidence/", hits.get(0).getUrl());
+		assertTrue(docs.search("sprinkler weather", 5).isEmpty());
+	}
+
+	/** An answer used a section if it names its page, its title's words, or its subject's words (#1727). */
+	@Test
+	public void usedByTheAnswer() {
+		DocsSearch.Hit learning = new DocsSearch.Hit("Learning plug-in", "https://example.org/docs/plugins/learning/",
+				"The learning plug-in learns a network from data with K2 or incremental algorithms.", 5);
+		assertTrue(DocsSearch.usedBy("See the learning page.", learning));
+		assertTrue(DocsSearch.usedBy("Details: https://example.org/docs/plugins/learning/", learning));
+		assertTrue(DocsSearch.usedBy("Use incremental algorithms on your network.", learning));
+		assertFalse(DocsSearch.usedBy("A joint probability multiplies the tables.", learning));
+		assertFalse(DocsSearch.usedBy("", learning));
+	}
 }

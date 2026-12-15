@@ -443,6 +443,39 @@ public class AssistantTest {
 		assertTrue(prompt, prompt.contains("a table entry (get_cpt) is not the prior"));
 	}
 
+	/** A request to build or edit skips the docs search; a question about how to still searches (#1727). */
+	@Test
+	public void buildRequestsSkipTheDocsSearch() throws Exception {
+		model.text("Done.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Build a network from scratch about learning from data");
+		assertTrue(turn.getSteps().isEmpty());
+		assertTrue(turn.getSources().isEmpty());
+		assertEquals(1, model.requests.size()); // the model only: the index was never fetched
+		assertTrue(Assistant.isBuildOrEdit("add a node Rain"));
+		assertTrue(Assistant.isBuildOrEdit("Please create a network for my garden"));
+		assertTrue(Assistant.isBuildOrEdit("crie uma rede do zero"));
+		assertFalse(Assistant.isBuildOrEdit("How do I add a node?"));
+		assertFalse(Assistant.isBuildOrEdit("Como faço para adicionar um nó?"));
+		assertFalse(Assistant.isBuildOrEdit("What is a joint probability?"));
+	}
+
+	/** Sources list only the docs pages the answer used (#1727). */
+	@Test
+	public void sourcesAreOnlyThePagesUsed() throws Exception {
+		model.reply(200, DocsSearchTest.INDEX);
+		model.text("Open the learning page and pick K2.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Learning a network from data with likelihood evidence?");
+		// both sections were found and sent, but only the learning page was used
+		assertTrue(model.lastMessages().toString(), model.lastMessages().toString().contains("user/evidence/"));
+		assertEquals(Collections.singletonList("https://example.org/docs/plugins/learning/"), turn.getSources());
+	}
+
 	/** If the docs cannot be reached (offline), the question goes to the model unchanged. */
 	@Test
 	public void unreachableDocsAreSkipped() throws Exception {

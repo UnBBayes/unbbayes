@@ -579,6 +579,8 @@ public class Assistant {
 	/** Evidence steps shown in this conversation, numbered for the panel's links. */
 	private int shownCount;
 	/** The current turn's shown evidence and notes; reset by {@link #run}. */
+	/** Every docs section found in this conversation, by address, to tell which ones an answer used (#1727). */
+	private final java.util.Map<String, DocsSearch.Hit> docsHits = new java.util.HashMap<String, DocsSearch.Hit>();
 	private List<Shown> turnShown = new ArrayList<Shown>();
 	private List<String> turnNotes = new ArrayList<String>();
 	/** Set when the user cleared the evidence from a card; told to the model with the next message. */
@@ -960,7 +962,10 @@ public class Assistant {
 			List<Step> steps = new ArrayList<Step>();
 			Set<String> sources = new LinkedHashSet<String>();
 			// a Stop clicked during the docs search is kept: the loop stops before asking the model
-			String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
+			// no docs search for a question about the network, or for a request to build or edit (#1727)
+			String content = docs != null && !mentionsNetwork(text) && !isBuildOrEdit(text)
+					? withDocs(text, steps, sources)
+					: text;
 			content = undoNotes() + content;
 			messages.add(new JSONObject().put("role", "user").put("content", content));
 			return run(steps, sources);
@@ -1472,12 +1477,16 @@ public class Assistant {
 		return toolMessage(call, content);
 	}
 
-	/** The hits as JSON (title, url, text); their pages become the answer's sources. */
-	private static JSONArray docsResults(List<DocsSearch.Hit> found, Set<String> sources) {
+	/**
+	 * The hits as JSON (title, url, text); their pages become the answer's sources if the answer
+	 * uses them ({@link #usedSources}).
+	 */
+	private JSONArray docsResults(List<DocsSearch.Hit> found, Set<String> sources) {
 		JSONArray hits = new JSONArray();
 		for (DocsSearch.Hit hit : found) {
 			hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text", hit.getText()));
 			sources.add(hit.getUrl());
+			docsHits.put(hit.getUrl(), hit);
 		}
 		return hits;
 	}
@@ -1532,10 +1541,46 @@ public class Assistant {
 		}
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
 		Turn ret = new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
-				new ArrayList<String>(sources), turnShown, turnNotes, stopped, paused);
+				usedSources(text, sources), turnShown, turnNotes, stopped, paused);
 		ret.rewritten = turnRewritten;
 		turnRewritten = new ArrayList<JSONObject>();
 		return ret;
+	}
+
+	/**
+	 * The sources {@code text} used: a docs page found this turn counts only if the answer used it
+	 * ({@link DocsSearch#usedBy}); any other source is kept. #1727 found answers listing every page
+	 * the search returned, SourceForge requests among them.
+	 */
+	private List<String> usedSources(String text, Set<String> sources) {
+		List<String> ret = new ArrayList<String>();
+		for (String source : sources) {
+			DocsSearch.Hit hit = docsHits.get(source);
+			if (hit == null || DocsSearch.usedBy(text, hit)) {
+				ret.add(source);
+			}
+		}
+		return ret;
+	}
+
+	/** A question about using UnBBayes, which the docs may answer, rather than a request (#1727). */
+	private static final Pattern QUESTION = Pattern.compile("^\\W*(?:how|what|why|where|when|which|who|is|are|does|do|"
+			+ "can i|could i|should|como|o que|por que|porque|onde|quando|qual|quais|existe|é possível)\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+	/** Verbs of a request to build or change the network, in English and Portuguese (#1727). */
+	private static final Pattern BUILD_OR_EDIT = Pattern.compile("\\b(?:build|create|make|add|remove|delete|rename|"
+			+ "connect|draw|fill|set|change|start over|crie|criar|construa|construir|monte|montar|faça|fazer|adicione|"
+			+ "adicionar|acrescente|remova|remover|apague|apagar|exclua|renomeie|conecte|ligue|preencha|preencher|mude|"
+			+ "mudar|altere|alterar|defina)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+	/**
+	 * True if {@code text} asks to build or change the network ("Build a network from scratch",
+	 * "add a node Rain", "crie uma rede"), not how to: such a request skips the docs search
+	 * (#1727: "build a network from scratch" got SourceForge requests pasted in). A question
+	 * ("How do I add a node?") still searches.
+	 */
+	static boolean isBuildOrEdit(String text) {
+		return text != null && !QUESTION.matcher(text.trim()).find() && BUILD_OR_EDIT.matcher(text).find();
 	}
 
 	/**
