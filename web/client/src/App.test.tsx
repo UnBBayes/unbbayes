@@ -58,6 +58,31 @@ describe('Home', () => {
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
   }
 
+  it("says the list is this browser's own when the server lists nothing, and is empty (#1918)", async () => {
+    const { fetcher } = service(() => Response.json({}), () => Response.json([]));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Your recent networks (this browser)' })).toBeTruthy();
+    expect(screen.getByText(/This list is kept in this browser only/)).toBeTruthy();
+    expect(screen.queryByText('Networks on this server')).toBeNull();
+  });
+
+  it('with networks this browser opened, the heading and a note say they are kept here only (#1918)', async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'mine', name: 'My model', openedAt: '2026-12-11T10:00:00.000Z' }]));
+    const { fetcher } = service(() => Response.json({}), () => Response.json([]));
+    render(<App messages={messagesFor('pt')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Suas redes recentes (neste navegador)' })).toBeTruthy();
+    expect(screen.getByText(/Guardadas só neste navegador/)).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it('a server that lists its networks keeps the heading "Networks on this server" (#1918)', async () => {
+    const listed = [{ id: 'x', name: 'Listed', version: 2, created: '2026-12-11T08:00:00Z', lastChange: '2026-12-11T08:00:00Z' }];
+    const { fetcher } = service(() => Response.json({}), () => Response.json(listed));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Networks on this server' })).toBeTruthy();
+    expect(screen.queryByText(/kept in this browser only/i)).toBeNull();
+  });
+
   it("lists this browser's own networks when the server lists none, and shows each once (#1332)", async () => {
     // a public server lists only its gallery; what this browser opened comes from local storage
     localStorage.setItem(
@@ -201,7 +226,7 @@ describe('Home', () => {
     answer = () => Response.json({ code: 'example_copy', message: 'unedited', hint: null }, { status: 403 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(/an example's copy that nobody has edited/)).toBeTruthy();
+    expect(await screen.findByText(/an example's copy that you have not edited/)).toBeTruthy();
 
     answer = () => new Response(null, { status: 204 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
@@ -234,7 +259,7 @@ describe('Home', () => {
   it('says when there are no networks yet, or the list cannot be read', async () => {
     const empty = service(() => Response.json({}));
     const { unmount } = render(<App messages={messagesFor('en')} fetcher={empty.fetcher} open={vi.fn()} />);
-    expect(await screen.findByText(/No networks yet/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing here yet.*kept in this browser only/)).toBeTruthy();
     unmount();
 
     const down = service(() => Response.json({}), () => new Response('', { status: 500 }));

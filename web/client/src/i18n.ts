@@ -361,6 +361,10 @@ export interface Messages {
   nodeCount: (n: number) => string;
   networksHeading: string;
   networksEmpty: string;
+  /** The list's heading, note and empty state when it holds only what this browser opened (#1918). */
+  recentNetworksHeading: string;
+  recentNetworksNote: string;
+  recentNetworksEmpty: string;
   networksUnavailable: string;
   /** The start page's Delete on a network's row (#1261), its confirmation and its failure. */
   deleteNetwork: string;
@@ -802,11 +806,15 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
     networksHeading: 'Networks on this server',
     networksEmpty: 'No networks yet. Start one above, or open an example.',
+    recentNetworksHeading: 'Your recent networks (this browser)',
+    recentNetworksNote: 'Kept in this browser only: another browser or device will not show them.',
+    recentNetworksEmpty:
+      'Nothing here yet. Start a network above, or open an example. This list is kept in this browser only.',
     deleteNetwork: 'Delete',
     deleteNetworkConfirm: (name, days) =>
       `Delete “${name}”? Anyone editing it is disconnected. ${days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone."}`,
     deleteNetworkFailed: 'The network could not be deleted. Try again.',
-    deleteExampleCopy: "This is an example's copy that nobody has edited: others opening the example may be using it.",
+    deleteExampleCopy: "This is an example's copy that you have not edited, so it can't be deleted. Change something in it first, or just leave it.",
     networkDeletedRow: (name, days) =>
       `“${name}” was deleted.${days > 0 ? ` You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : ''}`,
     restoreNetwork: 'Restore',
@@ -1211,11 +1219,15 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
     networksHeading: 'Redes neste servidor',
     networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    recentNetworksHeading: 'Suas redes recentes (neste navegador)',
+    recentNetworksNote: 'Guardadas só neste navegador: outro navegador ou aparelho não as mostra.',
+    recentNetworksEmpty:
+      'Ainda não há nada aqui. Comece uma rede acima ou abra um exemplo. Esta lista fica só neste navegador.',
     deleteNetwork: 'Excluir',
     deleteNetworkConfirm: (name, days) =>
       `Excluir “${name}”? Quem a estiver editando é desconectado. ${days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não dá para desfazer.'}`,
     deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
-    deleteExampleCopy: 'Esta é uma cópia de um exemplo que ninguém editou: outras pessoas que abriram o exemplo podem estar usando.',
+    deleteExampleCopy: 'Esta é a cópia de um exemplo que você não editou, então não pode ser apagada. Mude algo nela primeiro, ou deixe como está.',
     networkDeletedRow: (name, days) =>
       `“${name}” foi excluída.${days > 0 ? ` Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : ''}`,
     restoreNetwork: 'Restaurar',
