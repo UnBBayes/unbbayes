@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
@@ -12,6 +13,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.SwingUtilities;
@@ -21,12 +24,17 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.learning.bench.Dag;
+import unbbayes.learning.bench.Dataset;
+import unbbayes.learning.bench.StructureLearner;
+import unbbayes.learning.bootstrap.BootstrapArcStrength;
 import unbbayes.prs.Node;
 
 /**
  * The algorithm window offers bootstrap averaging for Tabu and HillClimbing only, runs it with the window's
- * options, shows the progress and can cancel it (issue #1863). The window is built but not shown (it is modal) and
- * driven through its components on the event thread; needs a display (e.g. Xvfb), skipped when headless.
+ * options, shows the progress and can cancel it (issue #1863); a cancelled run that finishes late is ignored
+ * (#1087). The window is built but not shown (it is modal) and driven through its components on the event thread;
+ * needs a display (e.g. Xvfb), skipped when headless.
  */
 public class OrdenationWindowBootstrapGuiTest {
 
@@ -218,6 +226,113 @@ public class OrdenationWindowBootstrapGuiTest {
 		});
 		assertNull(window.getController().getBootstrapNetwork());
 		assertNull(window.getController().getPamp()[1]);
+		assertEquals(new ArrayList<String>(), errors);
+	}
+
+	/**
+	 * A bootstrap run whose {@link #learn} waits for the test, standing for a slow search; it also stands for one
+	 * that ignores Cancel and the interrupt (a search between two checks), so it can still finish after the run
+	 * was cancelled. Returns {@link #result}.
+	 */
+	private static final class HeldRunner extends BootstrapStructureRunner {
+		final CountDownLatch started = new CountDownLatch(1);
+		final CountDownLatch release = new CountDownLatch(1);
+		final CountDownLatch finished = new CountDownLatch(1);
+		final Dag result;
+
+		HeldRunner(Dag result) {
+			super(1, 0.5, 1);
+			this.result = result;
+		}
+
+		@Override
+		public Dag learn(StructureLearner base, Dataset data, CancelFlag cancel,
+				BootstrapArcStrength.Progress progress) {
+			started.countDown();
+			boolean interrupted = false;
+			while (true) {
+				try {
+					release.await();
+					break;
+				} catch (InterruptedException e) {
+					interrupted = true; // Cancel interrupts the worker; this run goes on regardless
+				}
+			}
+			finished.countDown();
+			if (interrupted) {
+				Thread.currentThread().interrupt();
+			}
+			return result;
+		}
+	}
+
+	/**
+	 * A stale run is ignored (#1087, follow-up of #1863): the user cancels a run and starts another at once,
+	 * then the first run's worker finishes. Its network must not be applied, the window must not close, and the
+	 * new run must stay the one in progress (window locked, Cancel shown). Without the
+	 * {@code bootstrapWorker != this} check in the worker's {@code done()}, the stale worker would end the new run
+	 * as well: it would forget the new worker and unlock the window while the new run still goes on. When the new
+	 * run finishes, its own network is applied and the window closes, as usual.
+	 */
+	@Test(timeout = 60000)
+	public void aStaleRunFinishingAfterANewRunStartedIsIgnored() throws Exception {
+		final OrdenationInterationController controller = window.getController();
+		final String[] names = new String[controller.getVariables().size()];
+		for (int i = 0; i < names.length; i++) {
+			names[i] = controller.getVariables().get(i).getName();
+		}
+		final HeldRunner stale = new HeldRunner(new Dag(names).addArc(0, 1));
+		final HeldRunner fresh = new HeldRunner(new Dag(names).addArc(2, 3));
+		final String[] tabu = { "Scoring", "Tabu", "BIC", "" };
+
+		onEdt(new Callable<Void>() {
+			public Void call() {
+				controller.continueEvent(tabu[0], tabu[1], tabu[2], tabu[3], stale);
+				assertTrue(controller.isBootstrapRunning());
+				return null;
+			}
+		});
+		assertTrue("the first run started", stale.started.await(30, TimeUnit.SECONDS));
+
+		// Cancel, then Continue again, in one event: the stale worker's done() can only run after the new run began
+		onEdt(new Callable<Void>() {
+			public Void call() {
+				controller.cancelBootstrap();
+				assertFalse(controller.isBootstrapRunning());
+				controller.continueEvent(tabu[0], tabu[1], tabu[2], tabu[3], fresh);
+				assertTrue(controller.isBootstrapRunning());
+				return null;
+			}
+		});
+		assertTrue("the new run started", fresh.started.await(30, TimeUnit.SECONDS));
+
+		// the stale worker now finishes, with a network, after the new run started
+		stale.release.countDown();
+		assertTrue(stale.finished.await(30, TimeUnit.SECONDS));
+		// let every event the stale worker queued (its done(), any progress) run on the event thread
+		Thread.sleep(200);
+		onEdt(new Callable<Void>() {
+			public Void call() {
+				assertTrue("the new run is still the one in progress", controller.isBootstrapRunning());
+				assertNull("the stale network is not applied", controller.getBootstrapNetwork());
+				assertNull("nothing chosen yet", controller.getPamp()[1]);
+				assertTrue("the window did not close", window.isDisplayable());
+				assertTrue("Cancel still shows for the new run", window.getCancelRunButton().isVisible());
+				assertFalse("Continue stays locked", window.getContinueButton().isEnabled());
+				return null;
+			}
+		});
+
+		// the new run finishes: its network is applied and the window closes
+		fresh.release.countDown();
+		waitForTheRun();
+		assertSame(fresh.result, controller.getBootstrapNetwork());
+		assertArrayEquals(tabu, controller.getPamp());
+		assertFalse("the window closed", onEdt(new Callable<Boolean>() {
+			public Boolean call() {
+				return window.isDisplayable();
+			}
+		}));
 		assertEquals(new ArrayList<String>(), errors);
 	}
 

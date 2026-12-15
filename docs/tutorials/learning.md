@@ -11,11 +11,12 @@ Before you start, [install and run UnBBayes](../get-started/install.md) and read
 [Your first Bayesian network](../get-started/first-network.md): the data come from the same *Asia* network.
 
 <!-- tutorial-test: unbbayes.docs.LearningPageTest -->
-<!-- The test learns from the same file with the same settings, then reads the arcs table and the
-     probabilities table from this page and from docs/pt/aprendizagem.md and checks them (#414, #443). -->
+<!-- The test learns from the same file with the dialog's default settings (LearnerDefaults), then reads the
+     edges table and the probabilities table from this page and from docs/pt/aprendizagem.md and checks them
+     (#414, #443, #1086). -->
 
 !!! success "Checked by a test"
-    The learned arcs and every probability on this page are recomputed from `Chest_Clinic.txt` on each build
+    The learned edges and every probability on this page are recomputed from `Chest_Clinic.txt` on each build
     by [`LearningPageTest`](../../modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java),
     so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
 
@@ -65,72 +66,85 @@ The variables are those of the *Asia* network, so you can compare what UnBBayes 
 2. In the file dialog, open `Chest_Clinic.txt`.
 3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **OK**.
 
-![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/light/01-variables.png#only-light)
-![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
+![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/light/01-variables.png#only-light)
+![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
 
-4. The next dialog asks *Do you want to use compacted file?* A compacted file has one more column with the
-   number of times each line occurs. This one has none: click **No**.
+4. The next dialog asks *Is this a compacted file (one column counts how many times each row occurs)?* This
+   file has no such column: click **No**.
 
-![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/02-compacted.png#only-light)
-![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/02-compacted.png#only-dark)
+![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/02-compacted.png#only-light)
+![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/02-compacted.png#only-dark)
 
 ## 2. Choose the algorithm
 
 The next dialog sets how the structure is learned.
 
-![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/light/03-algorithm.png#only-light)
-![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/light/03-algorithm.png#only-light)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
   independence instead (algorithms PC-stable and PC-stable-DAG; see [PC-stable](#pc-stable) below). The
   older CBL-A and CBL-B are no longer in this list; they remain in the [API](learning-api.md).
-- **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
+- **Algorithm**: *GES*, the default, searches over equivalence classes instead of networks and needs no
+  variable order; *GES_DAG* does the same search and picks one network of the class (see [GES](#ges) below).
+  *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
   best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
   order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
-  better network. *GES* and *GES_DAG* search over equivalence classes instead of networks (see
-  [GES](#ges) below). *MMHC* first finds which variables are linked at all with independence tests, then
+  better network. *MMHC* first finds which variables are linked at all with independence tests, then
   hill climbs only among those links (see [MMHC](#mmhc) below).
 - **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
-  complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
+  complex tables; *GH* and *GHS* are Bayesian scores. *BIC*, the default, is MDL in natural logarithms, *AIC* penalises
   less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
   *K2* is GH in natural logarithms. The algorithm K2 keeps a parent only if it raises the score by more
   than 10 to the power of its parameter (1 by default). The natural-log scores are 2.3 times the base-10
   ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
 - **Variable order** (the list on the left): K2 only lets a variable have parents that come before it in this
   list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
+  K2 is the algorithm to choose when you know such an order, causes before effects. If you choose K2 and
+  don't move any variable, UnBBayes warns that K2 will use the file's column order, which you haven't chosen,
+  and offers **Use GES with BIC**, **Run K2 anyway** or **Set the order**.
 - **Average over bootstrap resamples** (*Tabu* and *HillClimbing* only): learns the structure many times, on
   resamples of the data, and keeps the arcs most of them agree on. See [Bootstrap averaging](#bootstrap-averaging)
   below.
 
-The columns are already in an order that fits the story (causes before effects): visit to Asia,
-tuberculosis, smoking, cancer, then their effects. Keep the defaults, **Scoring**, **K2** and **MDL**, and
-click **Continue**.
+GES doesn't need the order, so you can leave the list as it is. Keep the defaults, **Scoring**, **GES** and
+**BIC**, and click **Continue**.
 
 ## 3. Check the learned structure
 
-UnBBayes learns the arcs and shows them in the **Edit the Learned Network** dialog. You can still add arcs here
-with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
+UnBBayes learns the structure and shows it in the **Edit the Learned Network** dialog. You can still add arcs
+here with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
 ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
-![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
-![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+![The Edit the Learned Network dialog: the learned nodes, arcs with arrows and two lines without an arrow, and two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
+![The Edit the Learned Network dialog: the learned nodes, arcs with arrows and two lines without an arrow, and two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
 
-The learned arcs:
+The learned edges:
 
-| From | To |
-|---|---|
-| Fumante | Cance |
-| Cance | TbOrca |
-| Tuberculose | TbOrca |
-| TbOrca | XRay |
-| Fumante | Bronquite |
-| Bronquite | Dispneia |
-| Cance | Dispneia |
+| From | To | Learned as |
+|---|---|---|
+| Cance | TbOrca | arc |
+| Tuberculose | TbOrca | arc |
+| TbOrca | XRay | arc |
+| Bronquite | Dispneia | arc |
+| Cance | Dispneia | arc |
+| Fumante | Cance | undirected edge |
+| Fumante | Bronquite | undirected edge |
 
-Compare them with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
+**Undirected edges.** GES returns an *equivalence class*: the networks that fit any data equally well. The
+five arcs point the same way in every network of the class. Fumante–Cance and Fumante–Bronquite don't: the
+data can't tell which way they point, so they are drawn as lines without an arrow. The one thing the data rule
+out is pointing both at Fumante, which would make smoking a common effect of cancer and bronchitis.
+
+The probability tables need a direction for every edge, and the second toolbar button refuses a line without
+one (*All arcs must be directed.*). Click each of the two lines once: it gets an arrow pointing away from
+Fumante, as in the table above (a second click reverses it). Smoking then causes cancer and bronchitis, as
+in the *Asia* network.
+
+Compare the edges with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
 `E → D`:
 
-- six of its eight arcs are found;
+- six of its eight arcs are found, two of them as undirected edges;
 - `Asia → Tuberculose` is missing: only 11 of the 1,000 patients visited Asia, too few to show that the
   visit matters;
 - `Cance → Dispneia` takes the place of `TbOrca → Dispneia`: tuberculosis is so rare in the data that
@@ -139,9 +153,13 @@ Compare them with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`
 More data, or a **Relations** constraint, fixes both. Learning finds what the data support, not
 necessarily the true causes.
 
+If you know an order, as here (the columns already go from causes to effects: visit to Asia, tuberculosis,
+smoking, cancer, then their effects), K2 is the other way: choose **K2** and **MDL**, answer **Run K2
+anyway** to the warning, and K2 learns the same seven connections, each with an arrow, pointing as above.
+
 ## 4. Learn the probabilities and use the network
 
-Click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
+With both lines oriented, click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
 probability table from the counts in the data and opens the network, named **learned net**, already compiled:
 the evidence tree on the left, the nodes with their probabilities on the right.
 
@@ -199,7 +217,11 @@ tuberculosis changes "either", only a little.
 while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
 equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
 direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
-choose *GES_DAG*, which picks one network of the class. Use a score that gives equivalent networks the same
+choose *GES_DAG*, which picks one network of the class. GES is the dialog's default since version 1.15.0 of the
+plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)); [section 3](#3-check-the-learned-structure)
+shows its undirected edges on this tutorial's data. From Java, the learner gives each undirected edge a
+direction that adds no new v-structure before it learns the tables
+([#1672](https://github.com/UnBBayes/unbbayes/issues/1672)). Use a score that gives equivalent networks the same
 score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
 after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
 required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
@@ -254,7 +276,7 @@ On the learning benchmark of 12 December 2026
 tabu search with BIC and bootstrap averaging over 50 resamples (threshold 0.5, the defaults here) learned the
 network closest to the true one on Insurance, a 27-variable network, among the learners not given the true
 variable order: 22.7 arc changes away on 10,000 cases,
-against 28.7 for tabu search run once and 27.3 for GES with BIC. It took 23 seconds instead of half a second.
+against 28.7 for tabu search run once and 27.3 for GES with BIC (each a mean over 3 seeds). It took 23 seconds instead of half a second.
 
 The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the same networks (the window runs
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
