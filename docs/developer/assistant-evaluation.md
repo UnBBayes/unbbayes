@@ -96,6 +96,46 @@ tasks so you can check the grading.
 `EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
 without a model.
 
+### The no-tools baseline (#1060)
+
+How much do the UnBBayes tools add? `-Dunbbayes.eval.arm=both` runs the same model twice: first with no
+tools, then as usual. The report starts with a comparison table, per kind:
+
+| Kind | With tools | No tools | Difference |
+|---|---|---|---|
+
+- **What the no-tools arm sees:** the same question, and the network file (Hugin `.net` text: nodes,
+  states and tables) in the system prompt. The request carries no tool definitions. The model can only
+  read the tables and reason or compute by hand.
+- **What it is graded on:** the answer alone, against the same truth UnBBayes computes. `number` tasks
+  pass when the answer states the probability; `dsep` tasks when the leading yes or no is right; `explain`
+  tasks when the answer names the finding that moved the target most.
+- **What it skips:** the other kinds change the network or the window, or need the docs search, so they
+  are left out of both columns of the comparison.
+- **Why the gap is conservative:** the tools arm must also call the right tool and state no unsupported
+  number; the no-tools arm only needs the right answer. So the difference is the least the tools add.
+
+`-Dunbbayes.eval.arm=no-tools` runs the baseline alone; `tools`, the default, runs as before.
+`NoToolsBaselineTest` checks the request, the grading and the table with scripted replies.
+
+The no-tools request is streamed. Without tools, a model can reason for minutes, and a plain request
+would hit the client's 120 s read limit before the answer came.
+
+First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
+
+| Kind | With tools | No tools | Median time, tools | Median time, no tools |
+|---|---|---|---|---|
+| number | 8 / 8 | 7 / 8 | 3 s | 216 s |
+| dsep | 6 / 6 | 6 / 6 | 5 s | 67 s |
+| explain | 6 / 10 | 7 / 10 | 11 s | 626 s |
+| **all** | **20 / 24** | **20 / 24** | | |
+
+- **Correctness ties:** asia is small enough to compute by hand from its tables.
+- **Time doesn't tie:** without tools, one answer took 75 minutes and was still wrong.
+- **The explain kind is graded more strictly with tools:** three of its four failures there are a
+  missing `evidence_impact` call, not a wrong finding.
+- **Bigger networks and a hosted model (#1057) are the next comparison.**
+
 ## Results
 
 ### Alpha 2: all 41 tasks on main before the release (2026-12-12)
