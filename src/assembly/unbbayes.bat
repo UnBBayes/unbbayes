@@ -22,7 +22,11 @@ if not defined UNBBAYES_JAR (
 )
 set "JAVA_CMD=java"
 if defined JAVA_HOME set "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
+rem Logging (#1735): log4j2.xml next to this script sets what is logged and where. Delete it, or point
+rem -Dlog4j2.configurationFile (in JAVA_OPTS, which comes later) at another file, to change it.
+set "LOG_CONFIG="
+if exist "%~dp0log4j2.xml" set "LOG_CONFIG=-Dlog4j2.configurationFile=%~dp0log4j2.xml"
 rem "%~dp0." avoids a trailing backslash right before the closing quote.
 rem JAVA_OPTS is deliberately unquoted so that it can hold several options.
-"%JAVA_CMD%" -Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer "-Dunbbayes.home=%~dp0." %JAVA_OPTS% -jar "%UNBBAYES_JAR%" %*
+"%JAVA_CMD%" -Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer "-Dunbbayes.home=%~dp0." %LOG_CONFIG% %JAVA_OPTS% -jar "%UNBBAYES_JAR%" %*
 

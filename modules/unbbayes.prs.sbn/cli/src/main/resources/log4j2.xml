@@ -6,13 +6,13 @@
 	</Properties>
 
 	<Appenders>
-		<Console name="console" target="SYSTEM_OUT" follow="true">
+		<Console name="console" target="SYSTEM_ERR" follow="true">
 			<PatternLayout pattern="${LOG_PATTERN}" />
 		</Console>
 	</Appenders>
 
 	<Loggers>
-		<Root level="debug">
+		<Root level="warn">
 			<AppenderRef ref="console" />
 		</Root>
 	</Loggers>

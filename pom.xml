@@ -224,6 +224,11 @@
 		<maven.build.timestamp.format>yyyyMMdd-HHmm</maven.build.timestamp.format>
 		<git.commit>unknown</git.commit>
 		<build.id>${maven.build.timestamp}-${git.commit}</build.id>
+		<!-- Logging (#1735). SLF4J 2 with Log4j 2 as the backend. Log4j 2.26.x keeps Java 8 class files (its Java 9 code is in
+			META-INF/versions), so the 4.x minimum runtime stays Java 8 (versioning.md section 2). OSV: no open advisory
+			for log4j-core, -slf4j2-impl or -1.2-api 2.26.1 (checked 2026-12-14); log4j-api 2.26.0 has one, fixed in 2.26.1. -->
+		<slf4j.version>2.0.17</slf4j.version>
+		<log4j2.version>2.26.1</log4j2.version>
  	</properties>
 	<build>
 		<resources>
@@ -245,6 +250,37 @@
 			</resource>
 		</resources>
 		<plugins>
+			<!-- No log4j 1.2 (end of life since 2015, open CVEs) and no second SLF4J binding, now or by accident through a new
+			     dependency (#1735). The tree is checked on every build. The Protégé OSGi plug-ins keep their own log4j inside
+			     their bundle; they are separate modules and are not in this tree. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>3.7.0</version>
+				<executions>
+					<execution>
+						<id>no-log4j-1.2</id>
+						<phase>validate</phase>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<bannedDependencies>
+									<message>log4j 1.2 and the SLF4J bindings for it are banned (#1735): use SLF4J, with log4j-1.2-api for old code that calls org.apache.log4j.</message>
+									<excludes>
+										<exclude>log4j:log4j</exclude>
+										<exclude>org.slf4j:slf4j-log4j12</exclude>
+										<exclude>org.slf4j:slf4j-reload4j</exclude>
+										<exclude>ch.qos.reload4j:reload4j</exclude>
+									</excludes>
+								</bannedDependencies>
+							</rules>
+							<fail>true</fail>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -668,15 +704,40 @@
 			
 		</dependency>
 		
-		<!-- Explicitly declare dependency to log4j, so that plug-ins can use it without having to include these jars -->
+		<!-- Logging (#1735). The core and its plug-ins log through the SLF4J API, so a library never forces a logging
+		     backend on whoever embeds it. log4j 1.2 (end of life since 2015, with open CVEs) is gone: log4j-1.2-api
+		     provides the org.apache.log4j classes that plug-ins still call directly and sends them to Log4j 2. -->
 		<dependency>
-		    <groupId>log4j</groupId>
-		    <artifactId>log4j</artifactId>
-		    <version>1.2.17</version>
+		    <groupId>org.slf4j</groupId>
+		    <artifactId>slf4j-api</artifactId>
+		    <version>${slf4j.version}</version>
+		</dependency>
+		<dependency>
+		    <groupId>org.apache.logging.log4j</groupId>
+		    <artifactId>log4j-1.2-api</artifactId>
+		    <version>${log4j2.version}</version>
+		</dependency>
+		<!-- log4j-core is NOT optional: the log4j-1.2-api bridge above needs it at run time (its Logger and Category call
+		     org.apache.logging.log4j.core.LogEvent), so a project that depends on the core and runs without it fails
+		     with NoClassDefFoundError (MCP server, plug-in modules: found by CI on the first push of #1735). -->
+		<dependency>
+		    <groupId>org.apache.logging.log4j</groupId>
+		    <artifactId>log4j-core</artifactId>
+		    <version>${log4j2.version}</version>
+		    <scope>runtime</scope>
+		</dependency>
+		<!-- The SLF4J binding for the desktop's zip and the tests: Log4j 2 behind SLF4J. Optional, so it is not passed on to a
+		     project that depends on the core (SLF4J's own choice of provider stays theirs); the zip assembly still takes it
+		     (runtime scope). -->
+		<dependency>
+		    <groupId>org.apache.logging.log4j</groupId>
+		    <artifactId>log4j-slf4j2-impl</artifactId>
+		    <version>${log4j2.version}</version>
+		    <scope>runtime</scope>
+		    <optional>true</optional>
 		</dependency>
 		
 		
-
 		<!-- Common library for math functions. -->
 		<!-- http://mvnrepository.com/artifact/org.apache.commons/commons-math3 -->
 		<!-- This is for calculating statistics in com.bbn.bn.inference.IterativeSecondOrderJunctionTreeAlgorithm -->

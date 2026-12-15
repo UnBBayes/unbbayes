@@ -110,6 +110,19 @@ test `test_check_one_worked_value` pins these numbers.
 - Every H6 family record (`planted_parents`) names its planted to-many parents (slot, aggregation, or the counted state of the
   noisy-or) and the mean related instances the slot reaches in each world of the record.
 
+## The H6 report: realised related instances and the means of the tests (W6, #1824)
+
+`python -m mebn_learning.h6_report H6_RUN_DIR [--out FILE] [--csv FILE]` reads `records.jsonl`, `worlds.jsonl` and `run.json` of
+`measure h6a` (`h6b` writes the same records) and gives what plan section 2.1 asks for ("H6 is analysed against the realised
+numbers") and ruling R3 for the means. It runs no learner and no generator; no module of the five commands imports it.
+
+- **Realised related instances**: per relation of each world (`--csv`, one line per theory, world and relation), and in summary per
+  world (all relations; the planted to-many parents of the families in the tests).
+- **Mean excess log-loss by fan-in with the tests' weighting**: the mean per theory over its families with a to-many parent, then the
+  mean over theories, with its 95% interval and `ONE` minus A0 paired on the theories; the pooled mean of `report.md` (which weights a
+  theory by its number of families) stays in that report and is shown beside it. The bootstrap seeds come from the stream
+  `bootstrap/H6` at offsets from 300 (the primary tests, parts A to C, use offsets up to 201). These offsets are fixed by this commit, before any run on the confirmation records.
+
 ## Secondary outputs of H1 and H2 (W5, #1823)
 
 `python -m mebn_learning.secondary H1_RUN_DIR H2_RUN_DIR [--out FILE]` reads `records.jsonl` and `run.json` of `measure h1` and

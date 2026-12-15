@@ -49,7 +49,8 @@ def test_the_page_names_the_reference_platform_and_the_tolerances_of_the_golden_
     assert all(f"`{f}`" in PAGE for f in NOISY_OR_FIELDS)
     assert f"{RTOL:.0e}".replace("e-0", "e-") in PAGE and f"{RTOL_NOISY_OR:.0e}".replace("e-0", "e-") in PAGE
     assert (
-        PAGE.count("python3 $HEAVYRUN") == 5 and "python3 core/heavyrun.py" not in PAGE
+        PAGE.count("python3 $HEAVYRUN") == 6  # the five commands and the rerun of the second freeze
+        and "python3 core/heavyrun.py" not in PAGE
     )  # no path that the clone lacks
 
 
@@ -58,3 +59,12 @@ def test_the_page_states_r17_and_r19():
     for part in ("weak tables and rare subclass", "pgmpy and in bnlearn", "SLIPCOVER", "five mechanisms at 50 and 200"):
         assert part in PAGE
     assert "--out $OUT/" in PAGE and "../out" not in PAGE
+
+
+def test_the_page_names_the_second_freeze_and_what_it_covers():
+    """Ruling R21: one change, one command, the other four commands stand on the first run-freeze commit."""
+    assert "Second run freeze: `h6c-confirm` only" in PAGE and "stand on the first run-freeze commit" in PAGE
+    assert "measure h6c-confirm --freeze $FREEZE2" in PAGE and "log_probabilities" in PAGE
+    for stays in ("the fit", "the choice by BIC", "the margin of 5 nats", "the data sets", "their thresholds"):
+        assert stays in PAGE
+    assert "full error stream" in PAGE

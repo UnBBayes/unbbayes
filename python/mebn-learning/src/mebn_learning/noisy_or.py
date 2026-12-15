@@ -38,6 +38,25 @@ def probabilities(count: np.ndarray, leak: float, q: float, weights: list[float]
     return probs
 
 
+def log_probabilities(count: np.ndarray, leak: float, q: float, weights: list[float], r: int, on: int) -> np.ndarray:
+    """Rows of log P(child | count), computed without the subtraction from 1 (ruling R21).
+
+    ``1 - (1 - leak) * (1 - q) ** c`` rounds to exactly 1.0 for a large count (q = 0.999 with c = 6), which gives every other
+    state probability 0 and the held-out log-loss minus infinity, although the exact value is finite. Here another state has
+    ``log1p(-leak) + c * log1p(-q) + log(weight)`` and the ``on`` state ``log(-expm1(log1p(-leak) + c * log1p(-q)))``.
+    """
+    c = np.asarray(count, dtype=float)
+    log_off = math.log1p(-leak) + c * math.log1p(-q)  # log of 1 - P(on)
+    out = np.empty((len(c), r))
+    with np.errstate(
+        divide="ignore"
+    ):  # leak = 0 and no related instance: P(on) = 0 and its log is -inf, as it should be
+        out[:, on] = np.log(-np.expm1(log_off))
+    for k, w in zip([s for s in range(r) if s != on], weights, strict=True):
+        out[:, k] = log_off + math.log(w)
+    return out
+
+
 def _unpack(theta) -> tuple[float, float]:
     lo, hi = LEAK_Q_BOUNDS
     leak, q = (lo + (hi - lo) * float(expit(np.clip(t, -8.0, 8.0))) for t in theta)

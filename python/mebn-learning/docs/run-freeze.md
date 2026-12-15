@@ -89,6 +89,32 @@ remedy is an amendment that Rommel approves, or a code change that is a second r
 | `h6b` | 105 s | 0.75 GB | 0.18 GB | 20 min, 4 GB, 1 GB |
 | `h6c-confirm` | 107 s | 0.82 GB | 0.20 GB | 20 min, 4 GB, 1 GB |
 
+## Second run freeze: `h6c-confirm` only (ruling R21, #1779)
+
+The first run of `h6c-confirm` (at the run-freeze commit above) took the log of a probability that rounding had set to zero (a noisy-or
+at `q` = 0.999 with six or more related instances), and two warnings in its error stream showed it. Ruling R21 and Rommel's decision
+("yes, fix and rerun H6 part C", #1779) give a **second run freeze that covers `h6c-confirm` only**. `h1`, `h2`, `h6a` and `h6b` printed no
+warning and **stand on the first run-freeze commit**; their records, and the golden records of their data sets, are the same
+bytes at the second freeze. The first run of `h6c-confirm` is published whole, with the ruling beside it.
+
+The change of the second freeze is this, and nothing else:
+
+- In the held-out log-loss of a noisy-or (`measure.py`, for the fitted noisy-or and for the planted one), the log probability is computed
+  without the subtraction from 1 (`noisy_or.log_probabilities`): another state `log1p(-leak) + c * log1p(-q) + log(weight)`, the on state
+  `log(-expm1(log1p(-leak) + c * log1p(-q)))`.
+- A non-finite value in the input of the benefit test of part C stops the command with an error instead of printing a verdict.
+- A test with the worked value (`q` = 0.999, `c` = 12, and `c` = 6 where the old arithmetic gives minus infinity).
+
+No change in the fit, in the choice by BIC, in the margin of 5 nats, in the data sets, in the tests or in their thresholds. Only the `G-out`
+section of the golden records moves, in the last digits. The rerun is made from the merge commit of the second freeze, with `--freeze`
+set to it (so its seeds are new: they come from that SHA); run it as `$FREEZE2` in place of `$FREEZE`:
+
+```bash
+python3 $HEAVYRUN --label "rerun h6c-confirm" -- uv run mebn-learning measure h6c-confirm --freeze $FREEZE2 --jobs 4 --out $OUT/h6c-confirm-2
+```
+
+The run facts quote the full error stream of the command, or say that it is empty.
+
 ## Comparing records
 
 On the reference platform (`reference_platform: true` in `run.json`) a rerun of a command at the same commit gives byte-identical

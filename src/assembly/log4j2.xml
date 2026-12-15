@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UnBBayes logging (#1735), read by the launchers (unbbayes.sh, unbbayes.bat) through -Dlog4j2.configurationFile.
+     By default only warnings and errors go to the console, which is what UnBBayes showed before (log4j 1.2 had no
+     configuration and printed nothing). To see more, change the level of <Root>: trace, debug, info, warn, error
+     or off. To log one package only, add <Logger name="unbbayes.prs.bn" level="debug"/> inside <Loggers>.
+     Reference: https://logging.apache.org/log4j/2.x/manual/configuration.html -->
+<Configuration status="WARN">
+  <Appenders>
+    <Console name="console" target="SYSTEM_ERR">
+      <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5p %c - %m%n"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <Root level="warn">
+      <AppenderRef ref="console"/>
+    </Root>
+  </Loggers>
+</Configuration>
