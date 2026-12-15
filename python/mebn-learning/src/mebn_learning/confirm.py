@@ -927,13 +927,16 @@ def _scrub(command: str) -> str:
 
 
 # R18: the named platform that byte-exact comparisons of records refer to: the machine of the development runs and of the
-# confirmation run (Apple M5 Max). A run on any other platform, or after a macOS update, is a reproduction.
+# confirmation run (Apple M5 Max, CPython 3.11.18). A run on any other platform, or after a macOS update, is a reproduction.
 REFERENCE_PLATFORM = "macOS-27.2.1-arm64-arm-64bit"
+REFERENCE_PYTHON = (
+    "3.11.18"  # the lock resolves other numpy and scipy from Python 3.12 on, so the version is part of it
+)
 
 
 def is_reference_platform() -> bool:
     """True when ``platform.platform()`` is the named reference platform (R18); elsewhere compare with tolerances by field."""
-    return platform.platform() == REFERENCE_PLATFORM
+    return platform.platform() == REFERENCE_PLATFORM and platform.python_version() == REFERENCE_PYTHON
 
 
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:

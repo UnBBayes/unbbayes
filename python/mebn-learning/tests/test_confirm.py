@@ -862,10 +862,13 @@ def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent()
 
 
 def test_reference_platform_is_the_named_one_only(monkeypatch):
-    for name, expected in (
-        (confirm.REFERENCE_PLATFORM, True),
-        ("macOS-26.0-arm64-arm-64bit", False),
-        ("Linux-6.8-x86_64", False),
-    ):
+    cases = (
+        (confirm.REFERENCE_PLATFORM, confirm.REFERENCE_PYTHON, True),
+        (confirm.REFERENCE_PLATFORM, "3.13.18", False),  # another Python resolves other numpy and scipy
+        ("macOS-26.0-arm64-arm-64bit", confirm.REFERENCE_PYTHON, False),
+        ("Linux-6.8-x86_64", confirm.REFERENCE_PYTHON, False),
+    )
+    for name, python, expected in cases:
         monkeypatch.setattr(platform, "platform", lambda n=name: n)
+        monkeypatch.setattr(platform, "python_version", lambda v=python: v)
         assert confirm.is_reference_platform() is expected

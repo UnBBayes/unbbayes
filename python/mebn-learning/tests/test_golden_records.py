@@ -85,3 +85,10 @@ def test_the_tolerance_is_set_by_kind_of_field_not_by_data_set():
     assert not problems
     _equal(slight, {"a": [{"gain": 1.0, "other": 1.00001}]}, "x", problems)  # anything else stays at 1e-9
     assert problems == ["x/a[]/other"]
+
+
+def test_h6c_confirm_records_are_the_same_with_one_job_and_with_two_jobs():
+    plan = SeedPlan(dev_seed0=8400000)
+    one = confirm.h6c(plan, theories=2, size=30, resamples=100, jobs=1)
+    two = confirm.h6c(plan, theories=2, size=30, resamples=100, jobs=2)
+    assert one.records == two.records
