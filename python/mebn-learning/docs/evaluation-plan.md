@@ -533,6 +533,11 @@ students of the four test universities.
 - *The recorded stand-in.* OWL2Bench records `TeachingAssistant` for exactly the postgraduate
   and doctoral students. The primary tables leave it out; the tables as published are secondary.
 
+The generated theories of §2.1 draw the members of a class independently of every attribute
+(`docs/generator.md`), so the false gates of H2 are measured for such classes only. A class
+that an ontology defines follows an attribute's value, and part (b) of H11 measures the
+contexts claimed on such a class.
+
 **Worlds,** for the family of `Engaged`.
 
 - *class:* inside the class, `Engaged` depends on a second parent, `HasScholarship` or
