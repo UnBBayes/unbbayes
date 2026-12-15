@@ -53,7 +53,7 @@ on:
       # The SourceForge link check (#1123) and the README it scans.
       - 'tools/docs/**'
       - 'README.md'
-      # Release pages rendered from templates and versions.txt (#406).
+      # Release pages rendered from templates and released-versions.txt (#406, #781).
       - 'tools/release/**'
       - '.github/workflows/docs.yml'
       - '.github/lychee.toml'
@@ -69,7 +69,7 @@ on:
       # The SourceForge link check (#1123) and the README it scans.
       - 'tools/docs/**'
       - 'README.md'
-      # Release pages rendered from templates and versions.txt (#406).
+      # Release pages rendered from templates and released-versions.txt (#406, #781).
       - 'tools/release/**'
       - '.github/workflows/docs.yml'
       - '.github/lychee.toml'
@@ -190,8 +190,9 @@ jobs:
         run: pip install -r docs/requirements.txt
 
       # The release notes, what's-new pages and news post are rendered from
-      # tools/release/announce/templates with the numbers in versions.txt (#406).
-      - name: Release pages match versions.txt
+      # tools/release/announce/templates with the numbers in tools/release/announce/released-versions.txt
+      # (#406; since #781 it is not versions.txt, #827).
+      - name: Release pages match released-versions.txt
         run: |
           python3 -m unittest discover tools/release/announce
           # The deploy rule ("docs only on release", #1487) stays as decided.
