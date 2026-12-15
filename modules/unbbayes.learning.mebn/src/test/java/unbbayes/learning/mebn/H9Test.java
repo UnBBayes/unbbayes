@@ -39,6 +39,7 @@ public class H9Test {
 		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0;
 		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
 		double worstAll = 0;
+		java.util.Map<String, double[]> byKind = new java.util.TreeMap<String, double[]>(); // kind -> {queries, worst}
 		for (File t : theories) {
 			JSONObject theory = read(new File(t, "theory.json"));
 			TheoryExporter probe = new TheoryExporter();
@@ -58,7 +59,7 @@ public class H9Test {
 			java.math.BigInteger largestCells = java.math.BigInteger.ZERO;
 			for (File cf : files) {
 				JSONObject fx = read(cf);
-				candidates += fx.getJSONObject("selection").getInt("candidate_queries");
+				candidates += fx.getJSONObject("selection").getInt("candidates");
 				excluded += fx.getJSONObject("selection").getInt("excluded_over_2^20_cells");
 				JSONArray order = fx.getJSONObject("states").getJSONArray("order");
 				JSONArray qs = fx.getJSONArray("queries");
@@ -71,18 +72,30 @@ public class H9Test {
 					}
 					TheoryExporter exporter = new TheoryExporter();
 					MultiEntityBayesianNetwork mebn = exporter.export(theory, t.getName());
-					Findings.load(mebn, fx, before);
+					if (query.has("evidence")) {
+						Findings.load(mebn, fx, new ArrayList<String>());
+						JSONArray ev = query.getJSONArray("evidence");
+						for (int e = 0; e < ev.length(); e++) {
+							JSONObject o = ev.getJSONObject(e);
+							Findings.observe(mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
+						}
+					} else {
+						Findings.load(mebn, fx, before);
+					}
 					RoundTrip.Result r = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
 					JSONArray expected = query.getJSONArray("expected");
 					for (int i = 0; i < expected.length(); i++) {
 						double d = Math.abs(expected.getDouble(i) - r.marginals[i]);
 						worst = Math.max(worst, d);
+						double[] k = byKind.computeIfAbsent(query.optString("kind", "all_causes"), x -> new double[2]);
+						k[1] = Math.max(k[1], d);
 						if (d > TOLERANCE) {
 							bad++;
 							System.out.println("H9 DIFFERENT " + t.getName() + " " + cf.getName() + " " + attr + "(" + query.getString("entity")
 									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + r.marginals[i]);
 						}
 					}
+					byKind.computeIfAbsent(query.optString("kind", "all_causes"), x -> new double[2])[0]++;
 					JSONArray rel = query.getJSONArray("related");
 					for (int j = 0; j < rel.length(); j++) {
 						largestC = Math.max(largestC, rel.getJSONObject(j).getInt("count"));
@@ -108,6 +121,9 @@ public class H9Test {
 		String summary = String.format("%d theories, %d cases, %d queries run of %d candidates (%d excluded for exceeding 2^20 cells), largest table built %s cells, "
 				+ "worst difference %.2e (bar %.0e), %d beyond the bar", theories.length, cases, queries, totalCandidates, totalExcluded, largestBuilt,
 				worstAll, TOLERANCE, bad);
+		for (java.util.Map.Entry<String, double[]> e : byKind.entrySet()) {
+			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
+		}
 		System.out.println("H9>>\n" + table + summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {

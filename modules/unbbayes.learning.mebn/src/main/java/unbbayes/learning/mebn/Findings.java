@@ -77,6 +77,25 @@ public final class Findings {
 		}
 	}
 
+	/** Observes one node: {@code attr} of the entity named {@code entity} is in state index {@code state} (a query's own evidence, #1758). */
+	public static void observe(MultiEntityBayesianNetwork mebn, String attr, String entity, int state) {
+		ResidentNode node = mebn.getDomainResidentNode(attr);
+		if (node == null) {
+			return; // not exported
+		}
+		for (Entity s : node.getPossibleValueList()) {
+			if (s.getName().equals(attr + "_s" + state)) {
+				try {
+					node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { instance(mebn, entity) }, s, mebn));
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+				return;
+			}
+		}
+		throw new IllegalArgumentException(attr + " has no state " + state);
+	}
+
 	private static String typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {
 		String label = node.getOrdinaryVariableList().get(0).getValueType().getName();
 		return label.substring(0, label.length() - "_label".length());
