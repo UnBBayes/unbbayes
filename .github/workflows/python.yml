@@ -162,3 +162,53 @@ jobs:
           path: python/dist/*.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  live:
+    # The client against the real web server (#1320, #1355): the server's jar is built from this
+    # checkout, unbbayes.server.start() launches it (UNBBAYES_JAR), and the live tests and the whole
+    # parity corpus run through the client (UNBBAYES_LIVE_URL). Asia's beliefs must match the anchor.
+    # A change to web/ or the core alone does not start this workflow; the weekly run covers those.
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Web's server cache, restored only: Web's jobs on main save it
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: server
+          central-mirror: 'true'
+      # The core and the MCP module web/server names, as Web's server job installs them (versioning.md
+      # section 8); then the jar alone, without the editor (the tests use only the API)
+      - name: Install the core and the MCP module
+        working-directory: .
+        run: tools/release/web/install-pinned.sh
+      - name: Build the web server's jar
+        working-directory: .
+        run: mvn -B -q -DskipTests package -f web/server/pom.xml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Live tests through a server the package starts
+        run: |
+          shopt -s failglob
+          jars=("$GITHUB_WORKSPACE"/web/server/target/unbbayes-web-server-*.jar)
+          export UNBBAYES_JAR="${jars[0]}"
+          echo "jar: $UNBBAYES_JAR"
+          uv run python - <<'PYEOF'
+          import os, subprocess, sys
+          import unbbayes
+          with unbbayes.server.start() as server:
+              env = {**os.environ, "UNBBAYES_LIVE_URL": server.url}
+              code = subprocess.call(["pytest", "-ra"], env=env)
+              if code:
+                  print(f"server log: {server.log}")
+                  print(server.log.read_text(errors="replace")[-20000:])
+          sys.exit(code)
+          PYEOF

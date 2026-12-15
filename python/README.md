@@ -33,8 +33,9 @@ rain.observe(Wet="yes").query("Rain")
 - **Retries:** a `429` or `503` with `Retry-After`, or a dropped connection, is retried with the same
   `Idempotency-Key`, so an edit is applied at most once.
 - **Live tests:** start the web server, then `UNBBAYES_LIVE_URL=http://localhost:8080 uv run pytest`.
-  They check the Asia anchor through the client. With `UNBBAYES_JAR` set too, a test starts the jar
-  through `unbbayes.server.start()`.
+  They check the Asia anchor and run the whole parity corpus through the client. With
+  `UNBBAYES_JAR` set too, a test starts the jar through `unbbayes.server.start()`. CI runs both in
+  python.yml's `live` job.
 
 ## Developing
 
