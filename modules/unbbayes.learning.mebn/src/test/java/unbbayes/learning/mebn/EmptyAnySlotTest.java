@@ -127,6 +127,23 @@ public class EmptyAnySlotTest {
 		assertTrue("c = 2: nothing failed", query("Y", new int[] { 1, 0 }, 0, false, true).contextFailures.isEmpty());
 	}
 
+	/** A lone ANY (nothing else in the family) goes through the helper too, and at c = 0 still gives the ANY-false row. */
+	@Test
+	public void aLoneAnyAtZeroInstancesGivesTheFalseRowThroughTheHelper() throws Exception {
+		String lone = THEORY.replace("\"Y\":{\"entity_type\":\"P\",\"states\":3,\"arcs\":[{},{}],\"map\":{\"features\":["
+				+ "{\"path\":[],\"attr\":\"Other\",\"agg\":[\"VALUE\"]},", "\"Y\":{\"entity_type\":\"P\",\"states\":3,\"arcs\":[{}],\"map\":{\"features\":[")
+				.replace("[[0.7,0.2,0.1],[0.1,0.2,0.7],[0.3,0.3,0.4],[0.05,0.05,0.9]]", "[[0.7,0.2,0.1],[0.1,0.2,0.7]]");
+		for (int[] children : CHILDREN) {
+			TheoryExporter exporter = new TheoryExporter();
+			MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(lone), "L");
+			assertTrue(mebn.getDomainResidentNode("Y_any0") != null);
+			assertEquals(0, mebn.getMFragByName("Y_MFrag").getContextNodeList().size());
+			Findings.load(mebn, findings(children, 0, false), java.util.Arrays.asList("Cause"));
+			assertRow("lone Y children=" + java.util.Arrays.toString(children), new double[][] { { 0.7, 0.2, 0.1 }, { 0.1, 0.2, 0.7 } }[any(children)],
+					RoundTrip.query(mebn, exporter, "Y", "p1").marginals);
+		}
+	}
+
 	@Test
 	public void theTwoQueriesThatWereWrongAreRight() throws Exception {
 		// golden-11 A10(T3x11) (gate as an input node with an empty ANY slot) and golden-19 A13(T3x24) (a second feature with an empty slot)

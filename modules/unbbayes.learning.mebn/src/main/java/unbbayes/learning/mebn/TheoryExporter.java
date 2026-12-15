@@ -43,6 +43,8 @@ public class TheoryExporter {
 
 	private final List<String> notExported = new ArrayList<String>();
 	private boolean nativeGates = true;
+	/** Package-visible for the test of the noisy-or script, which needs the direct path context; always true in use. */
+	boolean anyHelpers = true;
 	private final Map<String, String> gateAs = new java.util.LinkedHashMap<String, String>();
 	private final List<String> addedByExporter = new ArrayList<String>();
 
@@ -414,8 +416,8 @@ public class TheoryExporter {
 			JSONObject f = features.getJSONObject(j);
 			JSONArray path = f.getJSONArray("path");
 			String kind0 = f.getJSONArray("agg").getString(0);
-			if ("ANY".equals(kind0) && toMany(path) && (features.length() > 1 || !fam.getJSONObject("map").isNull("gate"))) {
-				// an ANY over a to-many slot next to another parent (a feature or a gate) is a helper resident node of its own (#1756, slice 7); a lone one needs none (the else row is its empty slot). With its path context in this MFrag,
+			if ("ANY".equals(kind0) && toMany(path) && anyHelpers) {
+				// an ANY over a to-many slot is a helper resident node of its own, always (#1756, slice 7: one rule, so no path context is left in the family for the slot). With its path context in this MFrag,
 				// an entity with no related instance would fail the context of the whole MFrag and drop every other parent (the gate,
 				// the other features), whose conditions then read false and give the last else row
 				ResidentNode helper = addAnyHelper(mebn, schema, residents, name, j, fam.getString("entity_type"), f);
