@@ -87,7 +87,7 @@ public class H9Test {
 					for (int i = 0; i < expected.length(); i++) {
 						double d = Math.abs(expected.getDouble(i) - r.marginals[i]);
 						worst = Math.max(worst, d);
-						double[] k = byKind.computeIfAbsent(query.optString("kind", "all_causes"), x -> new double[2]);
+						double[] k = byKind.computeIfAbsent(kindOf(query), x -> new double[2]);
 						k[1] = Math.max(k[1], d);
 						if (d > TOLERANCE) {
 							bad++;
@@ -95,7 +95,7 @@ public class H9Test {
 									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + r.marginals[i]);
 						}
 					}
-					byKind.computeIfAbsent(query.optString("kind", "all_causes"), x -> new double[2])[0]++;
+					byKind.computeIfAbsent(kindOf(query), x -> new double[2])[0]++;
 					JSONArray rel = query.getJSONArray("related");
 					for (int j = 0; j < rel.length(); j++) {
 						largestC = Math.max(largestC, rel.getJSONObject(j).getInt("count"));
@@ -131,5 +131,14 @@ public class H9Test {
 		}
 		assertTrue(summary, bad == 0);
 		assertTrue(summary, theories.length == 20 && cases == 200 && queries == 1000);
+	}
+
+	/** The kind of a query; a hidden-cause query is split by whether it has any other evidence (the doc reports both parts). */
+	static String kindOf(JSONObject query) {
+		String kind = query.optString("kind", "all_causes");
+		if (kind.equals("hidden_cause")) {
+			return query.getJSONArray("evidence").length() == 0 ? "hidden_cause, no other evidence" : "hidden_cause, with evidence";
+		}
+		return kind;
 	}
 }

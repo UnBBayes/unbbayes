@@ -12,7 +12,7 @@ tables by the evidence and eliminates the rest by a greedy minimum-size order. N
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -34,6 +34,8 @@ class Net:
     parents: dict[Node, list[Node]]
     factors: dict[Node, np.ndarray]  # axes: the parents in order, then the node itself
     states: dict[str, int]
+    # per node, per feature: (the slot reaches many entities, the parent nodes the slot reaches)
+    slots: dict[Node, list[tuple[bool, list[Node]]]] = field(default_factory=dict)
 
 
 def _cpd(
@@ -68,6 +70,7 @@ def ground(schema: Schema, skel: Skeleton, values: dict, theory: dict, order: li
     g = Grounder(schema, skel)
     parents: dict[Node, list[Node]] = {}
     factors: dict[Node, np.ndarray] = {}
+    slots: dict[Node, list[tuple[bool, list[Node]]]] = {}
     for attr in order:
         a = schema.attr(attr)
         fam = theory["families"][attr]["map"]
@@ -81,10 +84,12 @@ def ground(schema: Schema, skel: Skeleton, values: dict, theory: dict, order: li
             if not mask[i] or not feats:
                 row = table[len(table) - 1] if gate is not None and not mask[i] else table[0]
                 parents[node] = []
+                slots[node] = []
                 factors[node] = row.copy()
                 continue
             plist: list[Node] = []
             reached: list[list[int]] = []
+            slot_nodes: list[tuple[bool, list[Node]]] = []
             for f, m in zip(feats, mats):
                 pos = []
                 for j in m.indices[m.indptr[i] : m.indptr[i + 1]]:
@@ -93,12 +98,14 @@ def ground(schema: Schema, skel: Skeleton, values: dict, theory: dict, order: li
                         plist.append(p)
                     pos.append(plist.index(p))
                 reached.append(pos)
+                slot_nodes.append((any(not st.fwd for st in f.slot.path), [plist[k] for k in pos]))
             kinds = [(f.agg[0], schema.attr(f.slot.attr).r) + tuple(f.agg[1:]) for f in feats]
             cards = [schema.attr(f.slot.attr).r if f.agg[0] == "VALUE" else 2 for f in feats]
             pstates = [schema.attr(p[0]).r for p in plist]
             parents[node] = plist
+            slots[node] = slot_nodes
             factors[node] = _cpd(plist, reached, kinds, cards, table, a.r, pstates)
-    return Net(parents, factors, {a.name: a.r for a in schema.attrs})
+    return Net(parents, factors, {a.name: a.r for a in schema.attrs}, slots)
 
 
 def _ancestors(net: Net, nodes) -> set[Node]:

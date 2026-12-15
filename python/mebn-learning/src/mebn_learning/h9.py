@@ -58,18 +58,25 @@ def _evidence_list(world, ev: dict) -> list[dict]:
     ]
 
 
-def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, fx: dict) -> tuple[list[dict], dict] | None:
+def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict) -> tuple[list[dict], dict] | None:
     """5 queries answered by exact variable elimination on the learner's ground network.
 
     One has every possible cause observed (the class A query of the first part), three have a hidden cause (when the node has a
     to-many slot with two or more instances, one of those instances is hidden) and one has evidence on a descendant besides its
-    causes. Returns the queries and the counts of what was drawn and left out, or None when the world has no such query.
+    causes. ``cov`` is the coverage of the theory so far (per family: hidden-cause queries, and queries with a hidden instance of a
+    slot that reaches two or more entities); families not yet covered are asked first. Returns the queries and the counts of what was
+    drawn and left out, or None when the world has no such query.
     """
     values = w.values
     inner = [n for n in net.parents if net.parents[n]]
     by_template = {a: [n for n in net.parents if n[0] == a] for a in order}
     # candidate (node, evidence) of each kind; a node needs every hidden ancestor's table within the guard
-    stats = {"candidates": 0, "excluded_over_2^20_cells": 0}
+    stats = {
+        "candidates": 0,
+        "excluded_over_2^20_cells": 0,
+        "dropped_too_big": 0,
+        "dropped_zero_probability_evidence": 0,
+    }
 
     def ok(nodes) -> bool:
         stats["candidates"] += 1
@@ -108,31 +115,49 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, fx: dict) 
             out.append(query("all_causes", node, {c: state(c) for c in causes(node)}, {}))
             break
 
-    # 2. a hidden cause, to-many first
-    def many(node) -> list:
-        # direct parents of the node that belong to a feature reaching two or more instances
-        return net.parents[node] if len(net.parents[node]) >= 2 else []
+    # 2. a hidden cause; the families without one yet first (a to-many family needs a slot of two or more entities with one hidden)
+    def many_slots(node) -> list:
+        return [ps for m, ps in net.slots[node] if m and len(ps) >= 2]
+
+    def priority(node) -> tuple:
+        f = cov.get(node[0])
+        if f is None:
+            return (3, rng.random())
+        if f["to_many_family"] and f["many"] == 0 and many_slots(node):
+            return (0, rng.random())
+        if f["hidden"] == 0:
+            return (1, rng.random())
+        return (2, rng.random())
 
     hidden: list[dict] = []
-    for want_many in (True, False, False, False):
-        for node in pool:
-            if len(hidden) >= 3 or (want_many and not many(node)):
-                continue
+    tried: set = set()
+    while len(hidden) < 3 and len(tried) < len(pool):
+        node = min((n for n in pool if n not in tried), key=priority)
+        tried.add(node)
+        for _ in range(2):  # two draws of the evidence per node if the first does not give a query
             anc = ve._ancestors(net, [node]) - {node}
             ev = {a: state(a) for a in anc if rng.random() < 0.5}
-            pars = many(node) if want_many else net.parents[node]
+            slots = many_slots(node)
+            pars = slots[int(rng.integers(len(slots)))] if slots else net.parents[node]
             ev.pop(
                 pars[int(rng.integers(len(pars)))], None
-            )  # one direct parent (an instance of a to-many slot) is hidden
+            )  # an instance of a to-many slot, else a direct parent, is hidden
             hid = [a for a in anc if a not in ev]
             if not ok([node, *hid]):
                 continue
+            to_many = any(any(p not in ev for p in ps) for ps in slots)
             try:
-                q = query("hidden_cause", node, ev, {"to_many": bool(many(node)), "hidden": len(hid)})
-            except (ve.TooBig, ZeroDivisionError):
+                q = query("hidden_cause", node, ev, {"to_many": to_many, "hidden": len(hid)})
+            except ve.TooBig:
+                stats["dropped_too_big"] += 1
                 continue
-            if q not in hidden:
-                hidden.append(q)
+            except ZeroDivisionError:
+                stats["dropped_zero_probability_evidence"] += 1
+                continue
+            hidden.append(q)
+            cov[node[0]]["hidden"] += 1
+            cov[node[0]]["many"] += int(to_many)
+            break
     out += hidden
     # 3. evidence on a descendant
     kids = [(n, c) for c in net.parents for n in net.parents[c]]
@@ -143,7 +168,11 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, fx: dict) 
         if ok([node, kid]):
             try:
                 out.append(query("descendant", node, ev, {}))
-            except (ve.TooBig, ZeroDivisionError):
+            except ve.TooBig:
+                stats["dropped_too_big"] += 1
+                continue
+            except ZeroDivisionError:
+                stats["dropped_zero_probability_evidence"] += 1
                 continue
             break
     kinds = [q["kind"] for q in out]
@@ -152,7 +181,20 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, fx: dict) 
     return out, stats
 
 
-def draw_case(g, theory: dict, seed: int, case: int) -> dict:
+def new_coverage(theory: dict) -> dict:
+    """Per family with a parent: how many hidden-cause queries asked about it, and how many with a hidden instance of a to-many slot."""
+    return {
+        a: {
+            "hidden": 0,
+            "many": 0,
+            "to_many_family": any(any(not st["fwd"] for st in f["path"]) for f in fam["map"]["features"]),
+        }
+        for a, fam in theory["families"].items()
+        if fam["map"]["features"]
+    }
+
+
+def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
     """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference."""
     for attempt in range(1000):
         rng = np.random.default_rng([seed, case, attempt])
@@ -173,12 +215,15 @@ def draw_case(g, theory: dict, seed: int, case: int) -> dict:
         except ve.TooBig:
             continue
         try:
-            drawn = draw_queries(w, theory, order, net, rng, fx)
+            trial = {a: dict(v) for a, v in cov.items()}
+            drawn = draw_queries(w, theory, order, net, rng, trial)
         except ve.TooBig:
             continue
         if drawn is None:
             continue
         queries, stats = drawn
+        for a, v in trial.items():
+            cov[a].update(v)
         fx["queries"] = queries
         fx["selection"] = {"worlds_drawn": attempt + 1, **stats}
         return fx
@@ -210,9 +255,11 @@ def main(argv: list[str] | None = None) -> int:
         d = args.out / f"h9-{seed:02d}"
         d.mkdir(parents=True, exist_ok=True)
         (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
+        cov = new_coverage(theory)
         for case in range(CASES):
-            fx = draw_case(g, theory, seed, case)
+            fx = draw_case(g, theory, seed, case, cov)
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
+        (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         done += 1
         print(f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries")
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")

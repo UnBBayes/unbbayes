@@ -1,0 +1,22 @@
+{
+ "A8": {
+  "hidden": 7,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A13": {
+  "hidden": 8,
+  "many": 7,
+  "to_many_family": true
+ },
+ "A11": {
+  "hidden": 7,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A12": {
+  "hidden": 8,
+  "many": 3,
+  "to_many_family": true
+ }
+}
