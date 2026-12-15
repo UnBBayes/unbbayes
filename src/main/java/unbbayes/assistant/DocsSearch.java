@@ -66,10 +66,12 @@ public class DocsSearch {
 
 	/**
 	 * Parts of the site that are not about using UnBBayes: design notes, research, project
-	 * records (old SourceForge requests among them) and the old wiki. #1727 found basic modelling
-	 * answers citing them.
+	 * records (old SourceForge requests among them), the old wiki and the developer pages (the
+	 * team's process, evaluations and release steps; the MCP server's user page is
+	 * {@code user-guide/mcp/}). #1727 found basic modelling answers citing such pages.
 	 */
-	private static final String[] NOT_SEARCHED = { "design/", "research/", "project/", "wiki/", "pt/seguranca-" };
+	private static final String[] NOT_SEARCHED = { "design/", "research/", "project/", "wiki/", "developer/",
+			"pt/seguranca-" };
 	/** Pages under {@link #NOT_SEARCHED} that are written for users after all. */
 	private static final String[] SEARCHED_ANYWAY = { "project/whats-new/", "project/why-your-numbers-changed" };
 

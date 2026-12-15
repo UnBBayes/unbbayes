@@ -75,7 +75,7 @@ public class DocsSearchTest {
 		assertFalse(DocsSearch.isPortuguese("tutorials/mebn/"));
 	}
 
-	/** Design notes, research, project records and the old wiki are not searched (#1727). */
+	/** Design notes, research, project records, the old wiki and developer pages are not searched (#1727). */
 	@Test
 	public void onlyUserPagesAreSearched() throws IOException {
 		String index = "{\"docs\": ["
@@ -83,6 +83,7 @@ public class DocsSearchTest {
 				+ "{\"location\": \"design/versioning/#decisions-for-rommel\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
 				+ "{\"location\": \"research/joint/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
 				+ "{\"location\": \"wiki/compatibility-issue/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
+				+ "{\"location\": \"developer/assistant-evaluation/\", \"title\": \"Joint probability\", \"text\": \"joint probability\"},"
 				+ "{\"location\": \"project/why-your-numbers-changed/\", \"title\": \"Why your numbers changed\", \"text\": \"joint probability\"},"
 				+ "{\"location\": \"user-guide/inference/\", \"title\": \"Inference\", \"text\": \"the joint probability of all nodes\"}]}";
 		DocsSearch docs = new DocsSearch("https://example.org/docs/", new FakeTransport().reply(200, index));
@@ -92,6 +93,9 @@ public class DocsSearchTest {
 			assertTrue(hit.getUrl(), hit.getUrl().contains("user-guide/") || hit.getUrl().contains("why-your-numbers"));
 		}
 		assertFalse(DocsSearch.searchable("project/llm-plan/"));
+		assertFalse(DocsSearch.searchable("developer/agent-team/"));
+		assertFalse(DocsSearch.searchable("developer/mcp-server/"));
+		assertTrue(DocsSearch.searchable("user-guide/mcp/"));
 		assertFalse(DocsSearch.searchable("pt/seguranca-lista-redes-web/"));
 		assertTrue(DocsSearch.searchable("project/whats-new/v4-49/"));
 		assertTrue(DocsSearch.searchable("tutorials/first-network/"));
