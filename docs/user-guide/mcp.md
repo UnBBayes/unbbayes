@@ -143,6 +143,45 @@ the like. Use it when the assistant should never edit or save.
 The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it.
 It makes no network calls and calls no language model.
 
+## ChatGPT and claude.ai through a tunnel
+
+> **Draft, not yet verified (#727).** The commands below are the tunnel tools' documented ones; the
+> screens of ChatGPT and claude.ai change often, so each app step is confirmed in a live run before
+> this note is removed.
+
+ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you
+start UnBBayes in HTTP mode and put a tunnel in front of it.
+
+1. **Make a folder with only the networks you want to share**, and a long random token:
+
+   ```sh
+   export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"
+   java -Djava.awt.headless=true -jar /absolute/path/to/unbbayes-mcp.jar \
+     --root /absolute/path/to/shared-networks --read-only --http 8765
+   ```
+
+   Leave `--read-only` on unless the assistant must build or save networks.
+2. **Start a tunnel** to port 8765 in another terminal. Either one works:
+
+   ```sh
+   cloudflared tunnel --url http://127.0.0.1:8765     # Cloudflare: prints https://<random>.trycloudflare.com
+   ngrok http 8765                                    # ngrok: prints https://<random>.ngrok-free.app
+   ```
+
+   Your server's address is the printed URL followed by `/mcp`.
+3. **Add it in the app**, with the address from step 2 and the token from step 1:
+   - **ChatGPT:** turn on developer mode (Settings → Connectors → Advanced), create a connector, paste the
+     address, choose the option that sends a token, and paste the token.
+   - **claude.ai:** Settings → Connectors → Add custom connector, paste the address, and give the token in the
+     advanced settings.
+4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
+   1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
+   call in the answer.
+5. **When you are done,** press Ctrl-C in both terminals. The tunnel and the token stop working.
+
+Anyone who has the address and the token can open every network in the folder, so share only what you
+mean to. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
+
 ## Limits
 
 These keep a runaway request from hanging your computer. Each has an option; the defaults are:

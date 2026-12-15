@@ -142,6 +142,45 @@ descrever, consultar e semelhantes. Use quando o assistente nunca deve editar ne
 O servidor lê e grava só dentro da pasta de redes e não segue link simbólico que saia dela. Ele não faz chamadas
 de rede e não chama nenhum modelo de linguagem.
 
+## ChatGPT e claude.ai por um túnel
+
+> **Rascunho, ainda não verificado (#727).** Os comandos abaixo são os documentados das ferramentas de túnel;
+> as telas do ChatGPT e do claude.ai mudam com frequência, então cada passo nos aplicativos é conferido numa
+> execução ao vivo antes de este aviso sair.
+
+O ChatGPT e o claude.ai se conectam a um endereço **HTTPS** público, não a um programa no seu computador.
+Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
+
+1. **Faça uma pasta só com as redes que quer compartilhar** e um token longo e aleatório:
+
+   ```sh
+   export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"
+   java -Djava.awt.headless=true -jar /caminho/absoluto/para/unbbayes-mcp.jar \
+     --root /caminho/absoluto/para/redes-compartilhadas --read-only --http 8765
+   ```
+
+   Deixe `--read-only` ligado, a menos que o assistente precise montar ou salvar redes.
+2. **Inicie um túnel** para a porta 8765, em outro terminal. Qualquer um serve:
+
+   ```sh
+   cloudflared tunnel --url http://127.0.0.1:8765     # Cloudflare: mostra https://<aleatório>.trycloudflare.com
+   ngrok http 8765                                    # ngrok: mostra https://<aleatório>.ngrok-free.app
+   ```
+
+   O endereço do seu servidor é a URL mostrada seguida de `/mcp`.
+3. **Adicione no aplicativo**, com o endereço do passo 2 e o token do passo 1:
+   - **ChatGPT:** ligue o modo desenvolvedor (Settings → Connectors → Advanced), crie um conector, cole o
+     endereço, escolha a opção que envia um token e cole o token.
+   - **claude.ai:** Settings → Connectors → Add custom connector, cole o endereço e informe o token nas
+     configurações avançadas.
+4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
+   condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
+   chamada à ferramenta do UnBBayes na resposta.
+5. **Ao terminar,** aperte Ctrl-C nos dois terminais. O túnel e o token deixam de funcionar.
+
+Quem tiver o endereço e o token abre todas as redes da pasta, então compartilhe só o que quiser. Se o
+aplicativo disser que não conecta, veja "`401` ou `403` por HTTP" em Problemas e soluções.
+
 ## Limites
 
 Eles impedem que um pedido descontrolado trave o computador. Cada um tem uma opção; os padrões:
