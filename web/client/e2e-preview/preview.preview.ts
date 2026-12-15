@@ -3,7 +3,9 @@
 // test-results/preview/<browser>-<step>.png and are attached to the report. A browser context is a separate
 // browser profile (no shared storage, cookies or tabs), so the two visitors never share a profile.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SHOTS = 'test-results/preview';
@@ -11,7 +13,13 @@ const SHOTS = 'test-results/preview';
 /** The server allows 10 new networks a minute per address (create-per-minute); one run makes about 18 from one address. */
 const CREATE_LIMIT = 10;
 const WINDOW_MS = 60_000;
-const created: number[] = [];
+/** Kept in a file because Playwright starts a new worker process for each browser project, and a worker's memory is not shared. */
+const LOG = join(tmpdir(), 'unbbayes-preview-creations.json');
+
+function recent(now: number): number[] {
+  const all: number[] = existsSync(LOG) ? JSON.parse(readFileSync(LOG, 'utf8')) : [];
+  return all.filter((t) => now - t < WINDOW_MS);
+}
 
 /**
  * Reserves `count` network creations before a test makes them: waits, and says so in the log, until the last
@@ -21,13 +29,12 @@ const created: number[] = [];
 async function reserveCreations(count: number) {
   for (;;) {
     const now = Date.now();
-    while (created.length && now - created[0] >= WINDOW_MS) {
-      created.shift();
-    }
+    const created = recent(now);
     if (created.length + count <= CREATE_LIMIT - 1) {
       for (let i = 0; i < count; i++) {
         created.push(now);
       }
+      writeFileSync(LOG, JSON.stringify(created));
       return;
     }
     const wait = WINDOW_MS - (now - created[0]) + 500;
@@ -35,6 +42,7 @@ async function reserveCreations(count: number) {
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
+
 /** examples/bn/net in the repository. */
 const EXAMPLES = fileURLToPath(new URL('../../../examples/bn/net/', import.meta.url));
 
