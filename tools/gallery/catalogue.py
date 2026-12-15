@@ -156,8 +156,9 @@ MODELS = {
         # #1976 (Rommel 2026-12-15: use HUJI's original only if its licence allows it). HUJI states no licence,
         # so bnlearn's copy stays, and this note travels with every table and the gallery entry.
         "note": "bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform "
-        "where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it "
-        "with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to "
+        "bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original "
+        "states no licence (#1976)",
     },
     "andes": {
         "title": "ANDES (physics tutoring student model)",

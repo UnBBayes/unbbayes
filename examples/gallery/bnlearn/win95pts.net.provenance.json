@@ -2,7 +2,7 @@
   "nodes": {
     "PSGRAPHIC": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -43,7 +43,7 @@
     },
     "PrtSpool": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -54,7 +54,7 @@
     },
     "PrtCbl": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -65,7 +65,7 @@
     },
     "PrtStatToner": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -82,7 +82,7 @@
     },
     "EMFOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -123,7 +123,7 @@
     },
     "LclOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -164,7 +164,7 @@
     },
     "PrtOn": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -175,7 +175,7 @@
     },
     "PrntngArOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -186,7 +186,7 @@
     },
     "DataFile": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -197,7 +197,7 @@
     },
     "PrtStatOff": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -214,7 +214,7 @@
     },
     "LclGrbld": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -287,7 +287,7 @@
     },
     "CblPrtHrdwrOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -298,7 +298,7 @@
     },
     "PrtTimeOut": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -309,7 +309,7 @@
     },
     "AppData": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -334,7 +334,7 @@
     },
     "DeskPrntSpd": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -375,7 +375,7 @@
     },
     "DrvOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -386,7 +386,7 @@
     },
     "DskLocal": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -397,7 +397,7 @@
     },
     "EPSGrphc": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -408,7 +408,7 @@
     },
     "PrtQueue": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -419,7 +419,7 @@
     },
     "NtwrkCnfg": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -430,7 +430,7 @@
     },
     "PrtData": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -951,7 +951,7 @@
     },
     "PrtDriver": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -962,7 +962,7 @@
     },
     "GDIOUT": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1035,7 +1035,7 @@
     },
     "HrglssDrtnAftrPrnt": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1052,7 +1052,7 @@
     },
     "PrtIcon": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1077,7 +1077,7 @@
     },
     "PTROFFLINE": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1088,7 +1088,7 @@
     },
     "PrtPort": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1099,7 +1099,7 @@
     },
     "NnPSGrphc": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1140,7 +1140,7 @@
     },
     "FllCrrptdBffr": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1151,7 +1151,7 @@
     },
     "PrtStatPaper": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1168,7 +1168,7 @@
     },
     "GDIIN": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1209,7 +1209,7 @@
     },
     "PgOrnttnOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1220,7 +1220,7 @@
     },
     "DrvSet": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1231,7 +1231,7 @@
     },
     "DS_LCLOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1304,7 +1304,7 @@
     },
     "REPEAT": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1329,7 +1329,7 @@
     },
     "IncmpltPS": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1354,7 +1354,7 @@
     },
     "GrbldPS": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1379,7 +1379,7 @@
     },
     "AvlblVrtlMmry": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1396,7 +1396,7 @@
     },
     "NetPrint": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1407,7 +1407,7 @@
     },
     "PrtFile": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1424,7 +1424,7 @@
     },
     "PrntPrcssTm": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1441,7 +1441,7 @@
     },
     "ScrnFntNtPrntrFnt": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1452,7 +1452,7 @@
     },
     "PrtPath": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1463,7 +1463,7 @@
     },
     "AppOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1474,7 +1474,7 @@
     },
     "TnrSpply": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -1485,7 +1485,7 @@
     },
     "PC2PRT": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2006,7 +2006,7 @@
     },
     "PrtPScript": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2017,7 +2017,7 @@
     },
     "DSApplctn": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2028,7 +2028,7 @@
     },
     "PrntrAccptsTrtyp": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2039,7 +2039,7 @@
     },
     "PrtDataOut": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2064,7 +2064,7 @@
     },
     "NtSpd": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2105,7 +2105,7 @@
     },
     "NetOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2146,7 +2146,7 @@
     },
     "PrtMem": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2157,7 +2157,7 @@
     },
     "FntInstlltn": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2168,7 +2168,7 @@
     },
     "PrtSel": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2179,7 +2179,7 @@
     },
     "GrbldOtpt": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2220,7 +2220,7 @@
     },
     "CmpltPgPrntd": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2261,7 +2261,7 @@
     },
     "GrphcsRltdDrvrSttngs": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2272,7 +2272,7 @@
     },
     "Problem4": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2313,7 +2313,7 @@
     },
     "PrtPaper": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2324,7 +2324,7 @@
     },
     "Problem3": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2365,7 +2365,7 @@
     },
     "Problem6": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2406,7 +2406,7 @@
     },
     "NnTTOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2447,7 +2447,7 @@
     },
     "Problem5": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2488,7 +2488,7 @@
     },
     "Problem2": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2529,7 +2529,7 @@
     },
     "PrtStatMem": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2546,7 +2546,7 @@
     },
     "PrtMpTPth": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2557,7 +2557,7 @@
     },
     "Problem1": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2574,7 +2574,7 @@
     },
     "TrTypFnts": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2585,7 +2585,7 @@
     },
     "PSERRMEM": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2610,7 +2610,7 @@
     },
     "TstpsTxt": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2635,7 +2635,7 @@
     },
     "AppDtGnTm": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2652,7 +2652,7 @@
     },
     "DS_NTOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2789,7 +2789,7 @@
     },
     "TTOK": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2830,7 +2830,7 @@
     },
     "PrtThread": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],
@@ -2841,7 +2841,7 @@
     },
     "NtGrbld": {
       "provenance": {
-        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped because bnlearn redistributes it with permission and structure-learning work uses it; HUJI's original states no licence (#1976)",
+        "reference": "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository. (via the bnlearn repository, https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz). Note: bnlearn's copy, not HUJI's original: it differs in 269 of 574 table rows (238 uniform where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original states no licence (#1976)",
         "source": "literature"
       },
       "rows": [],

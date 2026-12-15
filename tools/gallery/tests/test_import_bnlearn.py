@@ -216,7 +216,7 @@ class CatalogueChecks(unittest.TestCase):
     def test_win95pts_carries_its_provenance_note(self):
         """#1976: HUJI's original states no licence, so bnlearn's copy ships, and says how it differs."""
         note = catalogue.attribution("win95pts")["note"]
-        for fact in ("269 of 574", "238 uniform", "states no licence", "with permission"):
+        for fact in ("269 of 574", "238 uniform", "states no licence", "M. Scutari's permission to bundle bnlearn's files"):
             self.assertIn(fact, note)
         self.assertTrue(catalogue.reference("win95pts").endswith(". Note: " + note))
         for model_id in set(catalogue.MODELS) - {"win95pts"}:
