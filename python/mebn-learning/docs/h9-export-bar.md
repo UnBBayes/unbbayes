@@ -61,8 +61,12 @@ UnBBayes gives agrees with the exact answer within 1e-6.
 Of the 600 hidden-cause queries, 426 are on a node with a to-many slot (two or more parent instances) and 271 have no other evidence
 (the hidden parent is a root, so the answer is a prior pushed through the table). None was left out: the queries are the first the
 generator found of each kind, and 0 exceeded 2^20 cells (the largest table is 262144 cells: at most 8 related instances per entity, by
-construction). **Seeds are development seeds**: the 20 theories come from the seeds 1 to 21 whose learned theory has at least one parent
-(seed 7 learned none, so it has no hidden cause to ask about and was skipped); H9's frozen run uses whatever seeds the freeze names.
+construction). **Seeds are development seeds, and one was excluded.** The rule is: take the seeds 1, 2, 3, ... in order and keep the first 20 whose learned theory has at least one family with a parent. Seeds 1 to 6 and 8 to 21 qualify; **seed 7 is excluded, and seed 21 takes its place** (it is simply the next seed in line, chosen before any result). Reason: the theory learned on seed 7 has no parent in any family, so there is nothing to hide and it cannot meet the "at least 3 hidden-cause queries" rule; it is not counted as a pass. 20 theories x 10 cases x 5 queries = 1000, all from the 20 kept theories. H9's frozen run uses whatever seeds the freeze names.
+
+| seed | in the table | reason |
+|---|---|---|
+| 7 | no | learned theory has no parent: no hidden cause to ask about |
+| 21 | yes (h9-21) | next seed with a parent, in place of 7 |
 
 `families` counts the families of the theory, `gated` those with a gate, `ANY features` the `ANY` features over all families;
 `candidate queries` are those drawn, `excluded` those left out for exceeding 2^20 cells, `queries run` the 5 per case that were chosen among the rest; `largest c` is the largest number of related instances of a queried node's slot, and `cells` the largest table UnBBayes built.
