@@ -1,8 +1,9 @@
 # Evaluation plan — pre-registered
 
-**Version 1.2.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
+**Version 1.3.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
 1.1 is version 1.0 with amendment 1 (§11), written the same night; version 1.2 adds amendment 2
-(§11, last row), written on 14 December 2026 (local date; 15 December UTC). Written by the
+(§11), written on 14 December 2026 (local date; 15 December UTC); version 1.3 adds amendment 3
+(§11, last row), written on 15 December 2026 (UTC). Written by the
 research lead of the MEBN Learning project. Rommel approved the plan on 13 December, and after the
 freeze he confirmed the four rows of §11 that had been written after his approval (the rows above
 "version 1.0, frozen"): who writes the confirmation domains and at what cost, the loader's rules,
@@ -16,7 +17,16 @@ of hand-built MTheories that are learned back as a demonstration (§2.6), three 
 usefulness (§4), the rules of a second, richer brief for model-written domains (§2.2) and two
 threats (§6). It adds no hypothesis and no bar, and it changes nothing that H1 to H10 use. It
 is merged only with his agreement to its text. No confirmatory data existed when any of the
-three versions was written.
+first three versions was written.
+
+Amendment 3 came from his approval of benchmark B1 on 15 December 2026 (issue #1982), after a
+pilot of B1 on OWL2Bench and a development study of the contexts that the learner named where
+none was planted. It adds the benchmark: its data (§2.7), its arms (§3.4), four measures (§4),
+hypothesis H11 with three primary tests and their bars (§5), four threats (§6), and its place in
+the ablations, the cost, the order of work and the report (§7 to §10). It changes nothing that
+H1 to H10 use. It is merged only with his agreement to its text. When it was written, the
+confirmation runs of H1, H2 and H6 had been made and the research lead had read their reports;
+no confirmatory data of B1 existed, and no seed of B1 exists before its run freeze.
 
 **What this file is.** The claims of this program, written as hypotheses with the result that
 would refute each, fixed before the confirmatory runs. Everything in `pilot/` is the **pilot**:
@@ -33,12 +43,16 @@ freeze of the named domains. Since version 1.2 three more are open, each fixed b
 it concerns exist: the run record of the learn-back demonstration (§2.6: before any learner
 runs on its data); the hypothesis that the set C-rich will test, with its bars and the number
 of its domains (§2.2: by an amendment made after that demonstration and before the first C-rich
-domain is written); and the brief of C-rich (§2.2: by its run freeze).
+domain is written); and the brief of C-rich (§2.2: by its run freeze). Since version 1.3 two more
+are open: the run freeze of B1, which fixes its harness, the generator with its options and the
+pool of universities before any confirmation seed of B1 exists (§2.7); and a second ontology,
+chosen by an amendment before its data are seen (§2.7).
 
 **Where things are.** `pilot/` is the pilot code beside this file's package (the research notes
 call the same folder `poc`). `approach.md`, `problem-formulation.md`, `related-work.md`,
 `value-proposition.md`, `roadmap.md`, `pr-owl-extension.md`, `use-cases-and-benchmarks.md`,
-`domain-isolation.md` and `realistic-mtheories.md` are research notes: they give the reasons, and
+`domain-isolation.md`, `realistic-mtheories.md`, `b1-pilot-report.md` and
+`b1-invented-contexts-findings.md` are research notes: they give the reasons, and
 they are not in the repository yet. No test below depends on them: every test is defined by this
 file and the code.
 
@@ -70,6 +84,7 @@ flowchart LR
 | **H8** | a kept model answers sets of related first-order questions more accurately and more coherently than a model drafted per question | share of answers within 0.05 of the exact value; violation of probability identities | the per-question system matches on both | none |
 | **H9** | a learned theory runs in UnBBayes and gives the same answers | absolute difference between engine and reference posteriors | any difference above 1e-6 that is not a documented limit of the engine | none; one limit found by reading the source (§5, H9) |
 | **H10** | **model tier:** the learned trust follows the measured quality of the language model, a model with nothing to say is ignored, and the cap protects the small local tier | rank correlation of learned trust with statement quality over all elicitors; trust and loss of an elicitor at chance; recommended arm against the same arm without the cap and against a fixed weight, in the small tier | correlation below 0.5; trust above 1 or a loss beyond 0.01 for the elicitor at chance; the cap makes the small tier worse by more than 0.005 | correlation 1.00 over seven models (0.31 with size); the 3B model at chance: trust 0, loss 0.001; small tier: +0.009 against no cap, +0.043 against a fixed weight |
+| **H11** (since version 1.3) | **an ontology's defined classes:** on data with incomplete class assertions, recomputing a defined class lets the learner claim a planted context; it claims none where none is planted; and a definition mined from the record serves as well as the axiom | share of replicates in which a context is *claimed* (§4): the planted one, axioms applied minus the record as it is; any, where none is planted; the planted one, mined definition minus axiom | (a) the first difference reaches +0.10; (b) a context is claimed in more than 10% of the replicates where none is planted, at any size; (c) the axiom beats the mined definition by more than 0.05. Each part has its own verdict | development data of B1, a pilot and a study on one generated university (§5) |
 
 **First study:** H1 to H6, H9 and H10. **Second study:** H7 and H8, which need the engine and more
 baselines. H7 and H8 turn two of the three absences named in `related-work.md`, §8.11, into
@@ -82,6 +97,11 @@ mid-size open weights, frontier lab models; §3.3). No number pools tiers.
 the MTheories people build by hand. It has the learn-back demonstration of §2.6 and the
 measures of usefulness of §4, and it prepares the richer model-written domains of §2.2
 (C-rich). It tests no hypothesis yet, and none of its numbers counts as confirmation.
+
+**Also beside them, since version 1.3:** benchmark B1, which asks what an ontology adds when
+class assertions are incomplete (§2.7, H11). It is a study of its own, with its own run freeze,
+its own seeds and its own family of primary tests for rule 6. It waits for neither of the two
+studies (§9).
 
 ---
 
@@ -465,6 +485,108 @@ decide is listed in the report with the reading that was taken. The coverage of 
 models is computed by code and committed before any learner runs on L-back data; a later
 change to it is a deviation (§1, rule 8).
 
+### 2.7 An ontology with planted theories: benchmark B1 (since version 1.3)
+
+| set | what it is | used for |
+|---|---|---|
+| **B1** | universities generated by OWL2Bench (Singh, Bhatia and Mutharaju, ISWC 2020: a university ontology in four OWL 2 profiles with a generator of instance data, written to test reasoners). Its data have no attribute that could carry a dependence, so two-state attributes are added and a theory is planted over them | H11 |
+
+**Label.** The pilot of B1 and the development study of 15 December 2026 are pilot data (rule
+2): one university generated with seed 1, and the base seeds 361229898 and 209451230, which are
+never used again. Their reports are research notes and are not in the repository.
+
+**Universities.** A pool of 40 universities is generated once, at the run freeze of B1, by
+OWL2Bench's generator in the profile EL, the profile of the pilot, with the options that the
+freeze names; the generator's seeds follow rule 2 (data set `B1/pool`). A replicate draws 20
+of them by its seed: 16 to train on and 4 to test on. A pool, because one university has about
+50 thousand assertions to read. Everything of a university is used as generated, except the
+classes named below.
+
+**Sizes.** Five, nested inside a replicate: 50 and 200 students of its first training
+university, drawn at random with everything else of that university kept; then 1, 4 and 16
+universities. The report gives each size in students, in members of the class and in students
+of the rarest value of the attribute that defines the class. The university of the pilot had
+989 students, 198 members and 26 students of the rarest value. Held-out loss is measured on the
+students of the four test universities.
+
+**Added attributes and planted families.** Six attributes of two states each: `Demanding`
+(course), `Supportive` (staff), `HasScholarship`, `HasStipend`, `Engaged` and `OnTime`
+(student).
+
+- `Demanding`, `Supportive` and `HasScholarship` have no parents.
+- `HasStipend` equals `HasScholarship` for 97% of the students: a rule with exceptions, which
+  no axiom states.
+- `OnTime` depends on whether some course that the student takes is `Demanding` and on whether
+  some advisor of the student is `Supportive`.
+- `Engaged` depends on the world, below.
+
+**Classes.**
+
+- *Defined:* `PGStudent`. In the profile EL the ontology defines it as a student who is
+  enrolled for a postgraduate programme. The generator records it for no student: it leaves
+  the classes of students to a reasoner. The tables hold the kind of a programme
+  (undergraduate, postgraduate or doctoral, as the generator asserts it) as the programme's
+  attribute `Level`.
+- *Independent* (secondary): `Cohort`, added by us, with no definition. Each student is a member
+  with the probability that a student of the pool is a `PGStudent`. No axiom can recompute it
+  and no rule can mine it, so it shows what is left when the ontology has nothing to say.
+- *The recorded stand-in.* OWL2Bench records `TeachingAssistant` for exactly the postgraduate
+  and doctoral students. The primary tables leave it out; the tables as published are secondary.
+
+**Worlds,** for the family of `Engaged`.
+
+- *class:* inside the class, `Engaged` depends on a second parent, `HasScholarship` or
+  `HasStipend`, drawn for each replicate; outside it has one row.
+- *value:* `Engaged` depends on the level of the programme and on the second parent. No context.
+
+**Planted effects in a stated range.** Every row of a planted table gives the first state a
+probability drawn uniformly between 0.1 and 0.9. The marginal of `HasScholarship` is drawn
+uniformly between 0.25 and 0.75. The marginal of `Demanding` is set so that, among the students
+of the pool who take a course, the share with some demanding course equals a target drawn
+uniformly between 0.25 and 0.75; the marginal of `Supportive` likewise, for the students who
+have an advisor. The table of a family is drawn again until two things hold: (i) two rows that
+differ only in the value of one two-state parent differ by at least 0.2; and (ii) in world
+*value*, for every two levels of the programme, the absolute difference between their rows,
+averaged over the two values of the second parent, is at least 0.2. So in world *value* every
+level depends on the second parent by at least 0.2, and a context claimed there always denies a
+planted dependence of that size. The sampler is part of the frozen harness.
+
+**Records** of a class: each student's membership is flipped with probability 0.02, and then a
+recorded member loses the assertion with probability 0 (S2), 0.3 (**S3**) or 0.6 (**S4**). S1
+records every member and nothing wrong.
+
+**Twins.** Ten twin theories over the same schema, drawn once by the seed of data set
+`B1/twins`. In each, the families of the student's attributes are drawn at random from the
+learner's language: parents, aggregators and, for one family in two, a context on the defined
+class. A parent slot is drawn again when its most frequent value covers more than 90% of the
+students of the pool. Replicate *i* uses twin *i* mod 10 beside the designed theory. The twins
+are secondary.
+
+**Questions.** Six written questions. The learned theory answers each with the test
+universities' values as findings, and the answer is compared with the planted theory's own by
+the mean absolute error. The questions are secondary.
+
+| question | what is asked | given |
+|---|---|---|
+| Q1 · a cause, from linked findings | P(`Supportive(a)`) for each staff member `a` who advises three or more students | `OnTime` of every student that `a` advises, `Supportive` of their other advisors, `Demanding` of their courses |
+| Q2 · a share over related instances | the expected share of on-time students in each department | `Demanding` of every course, `Supportive` of every advisor |
+| Q3 · an entity added afterwards | P(`OnTime`) for a new student with 1, 3 or 6 courses and one advisor, all drawn by seed from the university; 100 students for each number of courses | the values of those courses and of that advisor |
+| Q4 · a column (the control) | P(`OnTime(s)`) for each student | every other value |
+| Q5 · the attribute with the context | P(`Engaged`) for a student of each level of the programme and each value of the second parent; the six kinds count equally | the level, the two candidates for the second parent, the class as the arm has it |
+| Q6 · a share inside the class | the expected share of engaged students among the true members of the class, in each department | every value but `Engaged` |
+
+**Seeds.** Rule 2, with the run-freeze commit of B1: `B1/pool` for the universities,
+`B1/twins` for the twins, and `B1/<class>/<world>` for the replicates, where the class is
+`defined` or `independent`. Replicate *i* uses base + *i* for everything drawn in it: its
+universities, its second parent, its tables, its values and its records.
+
+**A second ontology** is open. Until one is chosen, B1's results hold for one ontology. It will
+be an ontology with instance data and a defined class that has instances, chosen by an amendment
+before its data are seen.
+
+**Isolation.** The code of B1 goes into modules that `confirm` does not import. Nothing of the
+run freezes of the generated-data part changes.
+
 ---
 
 ## 3. Systems
@@ -561,6 +683,38 @@ Names, digests, quantisation and settings of the pilot models are in
    apart for every elicitor and every repetition (the pilot listed them by path length), so that
    a habit of position cannot pass for knowledge.
 
+### 3.4 The arms of B1 (since version 1.3)
+
+One learner: the release named in B1's run freeze, with its defaults (A0 of §3.1: the uniform
+structure prior, gate search, BDeu with equivalent sample size 1, the template order given).
+The arms differ only in how its input tables are built from what is recorded.
+
+| arm | the learner's input | role |
+|---|---|---|
+| `UNAWARE` | the classes as recorded, where a student without an assertion counts as no member; two relations that the ontology declares equivalent stay two tables | the record as it is |
+| `GIVEN` | the ontology's axioms applied before counting: a defined class is recomputed from its definition, and two relations declared equivalent become one | **the ontology arm** |
+| `MINED` | no axiom is read. A definition of each recorded class is looked for in the record by the rule below; a class with a declared definition is recomputed from it, and a class without one stays as recorded. Two relations that hold exactly the same pairs in the training tables become one | **the opponent that uses the data alone** |
+| `NOCLASS` | the tables of `GIVEN` without any class | what the learner does without classes |
+| `ORACLE` | the tables of `GIVEN` with the true memberships; for the defined class it is `GIVEN` | the reference for the independent class |
+
+**The likelihood rule of `MINED`.** The candidates are, for each attribute of the student and
+each attribute of an entity one single-valued relation away, every set of its values that is
+neither empty nor all of them. Under a candidate, a student whose value is in the set is
+recorded as a member with an unknown probability (uniform prior), and any other student with an
+error probability (prior Beta(1, 19)). The null model records every student with one unknown
+probability (uniform prior). The candidate with the largest marginal likelihood is declared the
+definition when that likelihood is at least 100 times the null's and the posterior mean of its
+error probability is at most 0.05. An assertion is read as "member", and its absence as nothing.
+
+**Baselines for the loss and the questions.** "No parents"; the planted structure with its
+table fitted on the training data, which is the floor; and gradient-boosted trees on the one-row
+table: the student's own attributes, the class as the arm has it, the level of the programme,
+and for each to-many slot the count, the share and the most frequent value. The trees are tuned
+by the rule of §3.2: the library's defaults and nine more settings (a learning rate of 0.03, 0.1
+or 0.3 with at most 2, 4 or 8 leaves per tree, and at most 200 trees), chosen by log-loss on a
+validation fold of one fifth of the training students, drawn by seed; the chosen setting is then
+fitted on all of them. The library and its version are in the run freeze.
+
 ---
 
 ## 4. Measures
@@ -582,6 +736,10 @@ Names, digests, quantisation and settings of the pilot models are in
 | **decision quality** (since version 1.2) | for a *decision query*: an attribute to predict (the target), the state that matters, the attributes known when the decision is made, and a budget of 10% of the target's entities in the test world, rounded up, and at least 5. The entities are ranked by the probability of that state given what is known, and the top of the budget is picked; ties are broken by an order drawn by seed. *Precision at the budget* is the share of the picked entities that are in the state. *Lift recovered* is that precision minus the share of the state among the target's entities in the test world, divided by the same difference for the reference theory with its own parameters (for L-back the hand-built MTheory, with probabilities computed by the UnBBayes engine). A query for which the reference's difference is below 0.05, or for which the engine cannot compute the reference, is listed and gives no lift. The log-loss of the same probabilities is reported beside it. Queries are fixed before learning. *Mechanical queries:* every attribute of the reference inside the language (§2.6) that has a parent or a child there; the state is the rarest that occurs in the largest training world of the model or domain (among several of that size, the one of the first seed listed; ties between states: the first in the schema), and it is the same for every size and seed; the target's column is hidden in the test world and every other column is known (Q1 of H7). *Listed queries:* written for the domain, by its author for C-rich (§2.2) and in the run record for L-back, from what the model's own documentation says it is for; they may leave other attributes unknown. Inference is as in H7. Reported for the learned theory, the reference, `ONE`, and gradient boosting on the one-row table with count and mode features | L-back (demonstration); C-rich |
 | repair effort (since version 1.2) | the template-level structural Hamming distance of this table between the learned theory and the reference inside the language (§2.6): the slots and gates to add, remove or correct. A learned slot with the child and the parent attribute of a reference slot but another path is one correction. Slots are paired one to one, by the pairing that gives the smallest distance: equal slots first, then each remaining reference slot with a remaining learned slot of the same child and parent attribute; a gate on the right child with another subclass or sign is one correction; every other difference is one addition or one removal. *Effort saved* is 1 minus that distance over the number of slots and gates of the reference inside the language, which is its distance from a theory without parents; it is negative when the learned theory is further from the reference than that. A reference without slots and gates has no effort saved, and the distance is reported alone. The arcs of the hand-built model that are not stated are counted beside it: no learner in this language saves those repairs | L-back; C-rich |
 | coverage (since version 1.2) | the share of a hand-built theory's random variables and arcs that the learner's language can state, by the rules of §2.6, read directly and with link tables | L-back |
+| **claimed context** (since version 1.3) | a learned family *names* a context when its most probable parent set has one. The context is *claimed* when, in addition, (i) no candidate family without a context groups the training entities in the same way, and (ii) among the training entities outside the context, the Bayes factor of "one row" against "one row for each joint value of the family's own parents that occurs there", each row with a uniform prior, is at least 3. When fewer than two such joint values occur outside the context, nothing is claimed. A named context that is not claimed is *undetermined*. The planted context is claimed when the claimed context is on the planted class with the planted sign. B1's harness applies the rule to the learner's output; the learner is not changed | H11 |
+| kind of a learned family (since version 1.3) | against the planted family, by how the two group the training entities into rows: *equal*; a *merge*, where every learned row is a union of planted rows; *finer*; or *mixed*. `HasStipend` in the place of `HasScholarship`, or the reverse, counts as the same parent. An *extra parent* is a parent on a slot that is not planted | H11, secondary |
+| loss per kind of entity (since version 1.3) | the excess held-out log-loss averaged with equal weights over the rows of the planted family that occur among the test entities; it stands beside the loss per random entity, which weighs a row by its entities | H11, secondary |
+| definition found (since version 1.3) | the definition that `MINED` declares for a class is the ontology's; for a class without a definition, none is declared | H11, secondary |
 
 ---
 
@@ -868,6 +1026,55 @@ of the model, and about what stops a weak model from doing harm.
   on domains neither had read, and that the pilot's difference between tiers was agreement of a
   family with itself. That result is as useful to a user as its opposite.
 
+### H11 — what an ontology adds when class assertions are incomplete (benchmark B1; since version 1.3)
+
+- **Claim.** On data backed by an ontology, a class that the ontology defines has to be
+  recomputed before the learner counts. With it the learner claims a planted context, and with
+  the record as it is it does not. It claims no context where none is planted. And where the
+  definition is one value of a recorded attribute, a definition mined from the record serves as
+  well as the axiom.
+- **Primary tests.** On B1 (§2.7): the defined class, tables without the recorded stand-in, 500
+  replicates, and the share of replicates in which a context is claimed (§4). The cluster of
+  rule 4 is the replicate: a draw of universities and of planted tables.
+  (a) *Found:* world *class*, record S3, at 1 and at 4 universities: the planted context
+  claimed, `GIVEN` minus `UNAWARE`.
+  (b) *Not invented:* world *value*, `GIVEN`, at each of the five sizes: any context claimed.
+  (c) *Mined against given:* world *class*, records S3 and S4, at 200 students and at 1 and 4
+  universities: the planted context claimed, `MINED` minus `GIVEN`.
+- **Supported if** (a) the interval lies above +0.30 at both sizes; (b) the interval lies below
+  0.10 at every size; and (c) the interval lies above −0.05 in each of the six cells.
+  **Refuted if** (a) the interval reaches +0.10 at either size; (b) the share exceeds 0.10 at
+  any size; or (c) the interval lies below −0.05 in any cell. Each part has its own verdict.
+- **Family for rule 6.** The three parts are the primary tests of B1, a study of its own.
+- **Secondary.** The three parts at the other sizes and records, and on the tables as
+  published; part (b) for `MINED`. The share of claimed contexts that are planted, the two
+  worlds counted equally. Named and undetermined contexts, and the kind of every learned family
+  (§4). The excess loss per random entity and per kind of entity, `GIVEN` minus `UNAWARE` and
+  `GIVEN` minus `NOCLASS`, in both worlds. The independent class: every arm against `ORACLE`.
+  Definition found, by record and size. The arcs of `OnTime` with the two equivalent relations
+  as two tables and as one. The six questions, against the trees. The ten twins. And each of
+  these with the parameter prior of half a case per cell (§7).
+- **Pilot.** Development data: a pilot and a study on one generated university, 200 replicates
+  each (the research notes named at the top). They are unpublished, and their numbers are not
+  given here. The three bars were set from them, with room for what changes between them and
+  B1: new universities, effects in a stated range and more replicates. The development data
+  had no stated range of effects, copies of one university in the place of new ones, no run at
+  50 students, and the record as it is at no more than one university: the bar of part (a) at 4
+  universities and that of part (b) at 50 students rest on no development run, and the rehearsal
+  of §9 is where they are first met.
+- **If refuted.** (a): the ontology arm leaves the method's claims, and contexts on defined
+  classes are reported as not robust to missing assertions. (b): contexts on classes that follow
+  a parent's value are reported as unreliable below the size at which the share passes under the
+  bar, and the claim rule is not adopted. (c): the axiom carries what the record does not show
+  at these sizes; the lead of `GIVEN` over `MINED` becomes B1's result.
+- **What a support does not show.** One ontology, one defined class, a definition by one value
+  of one attribute. Part (c) supported means that on such a class the axiom adds nothing that
+  the data do not show. What an ontology adds beyond that lies in definitions that a miner
+  cannot state and in classes with few members, and B1 as registered tests neither. H11 takes
+  up, on one benchmark, two of the exploratory hypotheses of `pr-owl-extension.md`, §8:
+  memberships that the ontology entails (part (a)) and equivalent relations (a secondary). The
+  others stay exploratory.
+
 ---
 
 ## 6. Threats to validity
@@ -891,6 +1098,10 @@ of the model, and about what stops a weak model from doing harm.
 | **T15** | **the isolation of the domain steward is a rule, not a technical wall:** agent sessions on one machine can read any file | the authors are model calls that receive the brief only, which is a wall; the method is frozen before the first domain exists; every raw answer is hashed when written; the seal is merged before any learner runs | a breach of the rule would show in the steward's transcript; it would not be prevented |
 | **T16** | **learn-back is easy by construction, and its models are public** (since version 1.2). Data sampled from a hand-built MTheory come from a model close to the learner's class, the builders of the learner may read the model, and a language model may have read it | L-back tests no hypothesis and its numbers carry the label of §2.6; the data are sampled from the whole MTheory, also from what the language cannot state; an elicited prior on it runs with the arms of §2.4 | it shows where the learner stops on a structure that an expert wrote, not that the method works on real data |
 | **T17** | **the measures of usefulness were defined after the remark that asked for them, and a bar could be set to pass** (since version 1.2) | the definitions and the coverage rules are frozen here, before any score exists; the coverage of each model is committed before a learner runs on it; the queries are fixed before learning, by a rule or by the domain's author; the bars come by an amendment made after the demonstration and before the first C-rich domain is written, and the demonstration's numbers are published beside them | a bar chosen with pilot numbers in view is still a choice; the listed queries of L-back are written by people who know the learner, the mechanical ones by a rule |
+| **T18** | **B1 is one generated ontology, and its theory is ours** (since version 1.3). OWL2Bench was written to test reasoners; its universities are alike; the attributes and the planted families are added by us | a pool of universities; planted effects in a stated range; ten twins drawn at random from the learner's language; tables with and without the recorded stand-in; a second ontology by a later amendment (§2.7) | until then one ontology, one defined class and a definition by one value of one attribute. The intervals are over replicates, given the pool of 40 universities: there is no interval over ontologies |
+| **T19** | **B1's rules were chosen on development data of the same generator** (since version 1.3): the claim rule and its threshold, the constants of the mining rule, the sizes | all are fixed here, before any confirmation seed of B1 exists; new universities and new seeds; the thresholds 1 and 10 and the other constants as listed sensitivity checks (§7); a rehearsal before the run freeze, after which a bar changes only by an amendment (§9) | rules tuned to the shape of OWL2Bench may not carry over to another ontology |
+| **T20** | **the opponents of the ontology arm are ours** (since version 1.3). `UNAWARE` reads an open record as a closed one, which a careful user would not do, and `MINED` is a rule we wrote | `MINED` is registered as the opponent that matters, and part (c) of H11 claims no lead over it; the trees are tuned by the rule of §3.2 | published learners for incomplete class assertions were not run; a better miner may exist |
+| **T21** | **what a class adds depends on the learner's parameter prior** (since version 1.3). In the development data, fewer contexts were named where none was planted, and the class lowered the loss by less, when every cell of a table got half a case in the place of one case spread over the table | the primary tests use the released prior, named in the run freeze; every result is also given with half a case per cell (§7) | B1's verdicts hold for the prior it ran with; a change of the learner's default prior needs a study of its own |
 
 ---
 
@@ -914,6 +1125,13 @@ of the model, and about what stops a weak model from doing harm.
   local model at its default quantisation and at a higher precision; a prompt with one candidate
   per question for tier S; the default temperature of each model against temperature 0.
 - **Larger searches.** G-large.
+- **B1 (since version 1.3).** The parameter prior: half a case in every cell of a table,
+  whatever its size, beside the released one, with the family scores recomputed on the same
+  candidates. The claim rule with the thresholds 1 and 10, and with "the probability of some
+  context is at least 0.9" in its place. A class that follows its defining attribute only in
+  part: the memberships of a quarter, and of half, of the students permuted among them. The
+  mining rule with a likelihood factor of 10 and of 1,000, and with an error bound of 0.02 and
+  of 0.10. The tables as published, with the recorded stand-in.
 
 ---
 
@@ -929,6 +1147,7 @@ of the model, and about what stops a weak model from doing harm.
 | H9 | 20 theories × 10 cases × 5 queries through the Java engine | minutes; needs a built UnBBayes, run outside the shared Maven repository |
 | H7 | neural baselines on 4 small databases and generated data; released weights only | a laptop with MPS for the graph network; the foundation models are stated to run locally and were not tried |
 | H8 | 20 theories × 3 case sizes × 12 questions × 3 arms × 3 repetitions: about 6,500 model calls | hours of a hosted model; ProbLog and the engine run locally |
+| H11 on B1 (since version 1.3) | 500 replicates × 2 kinds of class × 2 worlds × 5 sizes × 4 records × 5 arms, with the twins, the questions and the trees; a pool of 40 universities generated once | minutes to an hour expected (the development study: 200 replicates of two worlds and four sizes in 81 seconds with two worker processes); the pool, the trees and the largest size are not measured before the rehearsal (§9) |
 
 Nothing in the first study needs a GPU or a cluster, and nothing is paid per token: the hosted
 model runs through the subscription. People's time is the scarce resource: Rommel's review, and
@@ -978,6 +1197,23 @@ The go and no-go bars of `roadmap.md` are the "supported" conditions of H1, H2, 
 The stop of step 3 holds for this track, and it is wider here: unless H1 is supported, the last
 two items are not done.
 
+**Benchmark B1, since version 1.3,** has its own steps beside these, and waits for neither
+study:
+
+- the harness of the pilot and of the development study is handed over to the repository, into
+  modules that `confirm` does not import, and reviewed;
+- a rehearsal runs every step of B1 once, on a pool of 20 universities and 50 replicates. Its
+  seeds follow rule 2 from the commit of the harness as it stands then, which is an earlier
+  commit than the run freeze; its data are pilot data and are never used again. It measures the
+  cost and checks the sampler of §2.7. A bar or a size that the rehearsal shows to be badly set
+  changes only by an amendment made before the run freeze;
+- the run freeze of B1, with the generator, its options and the pool of universities; then the
+  run and its report.
+
+No stop is tied to the verdicts of H1 to H10: when this was written, the confirmation runs of
+H1, H2 and H6 had been made, so a stop that named them would have been a promise made after
+the fact.
+
 ---
 
 ## 10. What the report will contain whatever the outcome
@@ -996,6 +1232,10 @@ two items are not done.
 - since version 1.2: the coverage of each L-back model, the cases that the coverage rules did
   not decide, and every measure of usefulness that was computed, each under the label of its
   set;
+- since version 1.3, for B1: each size in students, in members of the class and in students of
+  the rarest value; the three primary tests and every secondary of H11 under both parameter
+  priors; named, claimed and undetermined contexts side by side; the kind of every learned
+  family; and the sentence that the results hold for one ontology;
 - the list of deviations.
 
 ---
@@ -1018,3 +1258,4 @@ two items are not done.
 | 2026-12-13 | **version 1.0, frozen** | approved by Rommel ("approve"), as relayed by the Chief of Staff |
 | 2026-12-13 | **version 1.1, amendment 1.** §1, rule 2: confirmation seeds are derived from the SHA of the run-freeze commit, no longer from this file's hash. §1, rule 1: the run freeze is the commit made by merging the run-freeze pull request, merged by someone other than the author of the frozen code; for the named domains the seal is a later commit (version 1.0 put the method and the hash of the sealed domains in one commit, which cannot be). §2.2 and §9: the brief is tried and rehearsed before the run freeze, on two sections set apart by a rule known from the start (J and C); the eight test areas are drawn from the other 19 after it. Version 1.0 had SHA-256 `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | the reviewer of the hand-over (pull request #1755) asked what kept builders from running on confirmation seeds before the run freeze: under version 1.0 anyone could compute them from public text. A rule would not have been a wall; a seed that depends on the frozen commit is one. No confirmatory data existed, and no seed of version 1.0 had been used. Rommel had confirmed the seed rule of version 1.0 by name, so this amendment is merged only with his agreement (issue #1719) |
 | 2026-12-14 | **version 1.2, amendment 2.** New §2.6: the set L-back of hand-built MTheories, learned back as a demonstration, with its label, its isolation rules, how its data are sampled, the learner's settings and the rules of coverage. §2.2: the set C-rich and the six rules of a second, richer brief. §4: three measures of usefulness (decision quality, repair effort, coverage). §6: threats T16 and T17. The header, the status, §0, §9 and §10: where the track stands in the plan, in the order of work and in the report. No hypothesis and no bar is added, and nothing that H1 to H10 use is changed. Version 1.1 had SHA-256 `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | Rommel's remark of 14 December 2026 that the theories being built are small and simplified; the research lead's note `realistic-mtheories.md`, which counts what hand-built MTheories have beyond them; and Rommel's decision of that day ("go on all four", issue #1761). The note and the decision call this "amendment 3"; amendments are numbered in the order in which they enter this file, and it is the second. No confirmatory data existed. It is merged only with Rommel's agreement to its text (issue #1909) |
+| 2026-12-15 | **version 1.3, amendment 3.** Benchmark B1: what an ontology adds when class assertions are incomplete. New §2.7: the set B1 (a pool of OWL2Bench universities, the added attributes and planted families, the two worlds, the defined class and an independent one, the records, five sizes, planted effects in a stated range, ten twins, six questions; a second ontology left open). New §3.4: the arms `UNAWARE`, `GIVEN`, `MINED`, `NOCLASS` and `ORACLE`, the likelihood rule of `MINED`, and the tree baseline with its tuning. §4: claimed context, kind of a learned family, loss per kind of entity, definition found. §5: hypothesis H11 with three primary tests and their bars. §6: threats T18 to T21. The header, the status, §0 and §7 to §10: where B1 stands in the plan, in the cost, in the order of work and in the report. It changes nothing that H1 to H10 use | Rommel's approval of B1 on 15 December 2026 (issue #1982), after the pilot on OWL2Bench and the development study of the contexts named where none was planted; the amendment takes up the ten design points of the first and the seven of the second. **Confirmatory data of H1, H2 and H6 existed when it was written, and the research lead had read their reports; no confirmatory data of B1 existed, and no seed of B1 exists before its run freeze.** The pilot and the development study are pilot data. It is merged only with Rommel's agreement to its text (issue #1982) |

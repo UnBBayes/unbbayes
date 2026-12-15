@@ -9,6 +9,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.0 | 13 December 2026 (14 December UTC) | `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | `7d7fa59acf53e30858cf18bf62e046f33d0bf756` (#1755) | the freeze, after Rommel's approval of that day; he confirmed its four later rows after the freeze (#1719) |
 | 1.1 | written 13 December 2026; in force since its merge on 14 December 2026 UTC | `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | `e3bf858de6c791c5c6310ffa000032b9e5ddf0fc` (#1791) | amendment 1, after the review of the hand-over (#1755): seeds derived from the run-freeze commit; the run freeze and the seal told apart; the brief rehearsed before the run freeze. Rommel approved it before the merge (#1719) |
 | 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | `7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb` (#1920) | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
+| 1.3 | written 15 December 2026 (UTC); in force since its merge | `4da7243ba48ef95f1f569912eb5e464d05f516f63bd58b2a681c743857f0ee54` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 3, after Rommel's approval of benchmark B1 on 15 December 2026 (#1982), its pilot on OWL2Bench and a development study of the contexts named where none was planted: the set B1 (section 2.7), its arms (section 3.4), four measures (section 4), hypothesis H11 with three primary tests and their bars (section 5), threats T18 to T21. It changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1982) |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -20,6 +21,10 @@ git cat-file blob 7d7fa59acf53e30858cf18bf62e046f33d0bf756:python/mebn-learning/
 No confirmation data existed at either version.
 
 None existed when version 1.2 was written.
+
+When version 1.3 was written, the confirmation runs of H1, H2 and H6 had been made (#1719) and the research lead had
+read their reports. No confirmation data of benchmark B1 existed, and no seed of B1 exists before its run freeze. The
+amendment concerns B1 only and changes nothing that H1 to H10 use.
 
 ## Check it
 
@@ -79,6 +84,10 @@ the learn-back demonstration (section 2.6, before any learner runs on its data);
 C-rich will test, with its bars and the number of its domains (section 2.2, by an amendment made after that
 demonstration and before the first C-rich domain is written); and the brief of C-rich (section 2.2, by its
 run freeze).
+
+Since version 1.3 two more are open: the run freeze of benchmark B1, which fixes its harness, the generator with its
+options and the pool of universities before any confirmation seed of B1 exists (section 2.7); and a second ontology,
+chosen by an amendment before its data are seen (section 2.7).
 
 ## Seeds that do not exist before the run freeze
 
