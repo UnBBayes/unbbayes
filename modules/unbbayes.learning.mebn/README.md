@@ -1,0 +1,51 @@
+# unbbayes.learning.mebn (internal, #1756)
+
+Turns a `theory.json` learned by `python/mebn-learning` into an MTheory through the public MEBN API and saves it as UBF. Not shipped
+before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.deploy.skip`.
+
+## What is written
+
+| In `theory.json` | In the MTheory |
+|---|---|
+| entity type | object entity |
+| foreign key `f` | resident node `f(s)` in `f_MFrag`, entity values, no parents |
+| attribute without parents | resident node with states `A_s0..`, one table |
+| attribute with parents | `A_MFrag`: input node per feature, `equalTo` context nodes along each path step (`not equalTo` when a path returns to the entity's own type), a nested `if any ... have (P = state) [ ... ] else ...` script |
+| `VALUE`, `ANY(v)` | exact tables |
+| gate | `gate_as: context_node` (default): context node `Sub(t)` (or `not`) in the family's MFrag, the gate-false row is the script's default (last `else`). `gate_as: input_node`: only for an `ANY` first feature, which the first form cannot write: an input node and an `if` branch |
+| subclass `Sub` | boolean resident node without parents; its table is `subclass_shares` of `theory.json`, "added by the exporter, not learned" |
+| `MODE`, `noisy-or` | not exported yet; listed in `getNotExported()` and in the report as `not_exported` (`approximated: true`) |
+
+`TheoryExporter.getReport()` is the export report (fidelity class, gate route, related instances and table size per family, notes).
+
+## What was found by running it
+
+* **One `+` per expression.** The stock compiler's `expression` and `term` take one `addop` / `mulop`, not a loop: `a + b + c` does not
+  parse as a sum of three. Write `((a + b) + c)`. The noisy-or script of the research lead's ruling (`NoisyOrScript`) is written that way, and
+  with `MIN`, `MAX` and `CARDINALITY` it matches the learner's `1 - (1 - leak)(1 - q)^c` to 4e-8 for c up to K and saturates beyond (the
+  bound `(1 - leak)(1 - q)^K` holds). The static compile passes with an empty `CARDINALITY`.
+* **An SSBN has one parent node per related instance**, so an entity with `c` related instances of a parent with `r` states gets a
+  table of `states * r^c` cells in an array of floats. Above about 2^20 cells UnBBayes cannot build it (`ArrayIndexOutOfBounds`), however
+  exact the script is. The report says, per family, the table size on the training data's largest count (`CELL_LIMIT_BITS`), and a theory
+  `counts` only when every table can be built there. On generated data with fan-in 3 and 6 root entities some entities already need
+  2^22 to 2^74 cells.
+  The round-trip test fixes the largest table it builds (`MAX_CELLS`, 2^20) in its code; a query over it is listed (node, c, cells) and is neither a
+  match nor an export failure. In `world-big` 3 of 252 queries are over the limit; every family of the five other worlds is checked on a built query,
+  and a to-many family on one with c of at least 2. The engine's chain option for Boolean nodes (`setToLimitQuantityOfParentsInstances`, #1218) is refused
+  for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`), so it does not build those queries.
+  **For users:** UnBBayes builds a query's network only while each node's table fits; a node with c related instances of an r-state parent needs
+  states x r^c cells. Real data with dozens of related instances will hit this. This goes into the 0.2.0 release notes and the first-use page (slice 6).
+* **A native gate (context node) with the subclass not observed** does not marginalise: UnBBayes cannot prove the context and silently uses the
+  gate-false row. `RoundTrip.query` warns about every such entity, and `getExportNotes()` says so. The input-node form marginalises.
+* The editor needs `pr-owl/pr-owl1-base.owl` on the class path and a canonical file path for UBF (#1996).
+
+## Tests
+
+`RoundTripTest` exports the five worlds of `src/test/resources/roundtrip` (made by `python/mebn-learning/tests/make_roundtrip_fixtures.py`, learned
+with `--aggregators VALUE,ANY` so every family is exact), loads the data as findings and queries a sample of entities through a real SSBN
+against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes.
+
+## The editor opens an exported theory
+
+`docs/editor-world-e.png`: world-e exported, saved as UBF, loaded and opened in the MEBN editor (the MTheory tree shows the MFrags). Painted with `printAll`
+by `RoundTripTest` when run with `-DargLine=-Dmebn.screenshots=<dir>`; never a screen capture.

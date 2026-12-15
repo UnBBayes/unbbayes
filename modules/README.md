@@ -92,7 +92,7 @@ module artifacts from the local repository; the other artifacts were already the
 | MarkovEngine | no | yes | 108 / 10 / 2 / 0 (without `MarkovEngineBruteForceTest`) | `MarkovEngineBruteForceTest` waits for input in a dialog and hangs the run; 11 of the 12 failures are test resources that are not in the repository |
 | OptimizerUtils | no | yes | 27 / 5 / 5 / 0 | data/expectation mismatches, "Invalid number of samples: 30", two `OutOfMemoryError`s (default heap) |
 | unbbayes.prs.mebn.ssbn.noisymax | no | yes | no tests | |
-| unbbayes.learning.mebn | no | yes | 26 / 0 / 0 / 0 | internal, not shipped until 0.5.0 (#1756): the Java side of `python/mebn-learning`; new, written for this reactor |
+| unbbayes.learning.mebn | no | yes | 36 / 0 / 0 / 0 | internal, not shipped until 0.5.0 (#1756): the Java side of `python/mebn-learning`; new, written for this reactor |
 | unbbayes.prs.mebn.ssbn.ssmsbn | no | yes | no tests | |
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |
