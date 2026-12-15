@@ -30,9 +30,10 @@ public class TraceabilityPanel extends IUMPSTPanel{
 
 	
 	
-	ImageIcon iconAdd = createImageIcon("images/add.gif");
-	ImageIcon iconDel = createImageIcon("images/del.gif");
-	ImageIcon iconEdit = createImageIcon("images/edit.gif");
+	// the plug-in's theme-following icons (#1809); images/*.gif was never in the plug-in
+	ImageIcon iconAdd = unbbayes.controller.umpst.IconController.getInstance().getAddIcon();
+	ImageIcon iconDel = unbbayes.controller.umpst.IconController.getInstance().getDeleteIcon();
+	ImageIcon iconEdit = unbbayes.controller.umpst.IconController.getInstance().getEditUMPIcon();
 
 	
 	String[] columnNames = {"name","type"};

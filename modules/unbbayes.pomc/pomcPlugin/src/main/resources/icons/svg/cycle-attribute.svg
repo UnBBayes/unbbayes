@@ -1,0 +1,5 @@
+<!-- UMP-ST: the attributes, a yellow circle with A (the model cycle) (#1809). The fill is the category's colour, mid-tone so it reads on light and dark backgrounds; the outline is currentColor, so it follows the theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" fill="#E0B526" stroke-width="1.5" />
+  <path d="M8 16.5l4-9 4 9M9.4 13.3h5.2" stroke="#2B2B2B" />
+</svg>
