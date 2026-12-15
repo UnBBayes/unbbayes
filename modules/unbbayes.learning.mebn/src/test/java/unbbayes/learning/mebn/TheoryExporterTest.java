@@ -164,16 +164,50 @@ public class TheoryExporterTest {
 	}
 
 	@Test
-	public void twoValueFeaturesNestTheirIfsInsideBrackets() throws Exception {
-		// Size gets a second parent, Level, on its own entity: 2 x 2 rows
-		String two = THEORY2.replace("\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9]]",
-				"\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9],[0.2,0.8],[0.3,0.7]]").replace("\"agg\":[\"VALUE\"]}]",
-				"\"agg\":[\"VALUE\"]},{\"path\":[],\"attr\":\"Level\",\"agg\":[\"VALUE\"]}]");
+	public void aParentThatIsNotExportedMakesTheChildNotExportedInsteadOfFailingTheTheory() {
+		// Level has a MODE parent on Age, so it is not exported; Size has Level as a VALUE parent
+		String theory = THEORY2.replace("\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],",
+				"\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":[{\"path\":[{\"fk\":\"teacher\",\"fwd\":true}],\"attr\":\"Age\",\"agg\":[\"MODE\"]}],")
+				.replace("[[0.0901639344262295,0.9098360655737705]]", "[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6]]");
 		TheoryExporter exporter = new TheoryExporter();
-		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(two), "T");
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(theory), "T");
+		assertNull(resident(mebn, "Level_MFrag", "Level"));
+		assertNull(resident(mebn, "Size_MFrag", "Size"));
+		assertEquals(2, exporter.getNotExported().size());
+		assertTrue(exporter.getNotExported().get(1), exporter.getNotExported().get(1).equals("Size: parent Level is not exported (not exported yet)"));
+	}
+
+	/** Size has two VALUE parents on its own course, Level then Kind, two states each: 2 x 2 distinct rows. */
+	private static final String THEORY5 = THEORY2
+			.replace("{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2}]", "{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2},{\"name\":\"Kind\",\"etype\":\"Course\",\"r\":2}]")
+			.replace("\"order\":[\"Age\",\"Level\",\"Size\"]", "\"order\":[\"Age\",\"Level\",\"Kind\",\"Size\"]")
+			.replace("\"Size\":{\"entity_type\"", "\"Kind\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.5,0.5]]}},\"Size\":{\"entity_type\"")
+			.replace("\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9]]", "\"gate\":null,\"table\":[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6]]")
+			.replace("\"agg\":[\"VALUE\"]}]", "\"agg\":[\"VALUE\"]},{\"path\":[],\"attr\":\"Kind\",\"agg\":[\"VALUE\"]}]");
+
+	@Test
+	public void eachRowOfATwoByTwoTableLandsInItsOwnBranchFirstFeatureMostSignificant() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY5), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
 		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
 		assertEquals(2, size.getParentInputNodesList().size());
 		TheoryExporter.checkScript(size);
+		String script = size.getTableFunction();
+		// row = 2 * (state of Level) + (state of Kind): Level is the outer if, Kind the inner one
+		int level1 = script.indexOf(" ]\nelse"); // the end of the Level = s0 branch; the last state is the bare else
+		assertTrue(script, level1 > 0);
+		int[] at = new int[4];
+		String[] rows = { "0.100000000", "0.200000000", "0.300000000", "0.400000000" };
+		for (int r = 0; r < 4; r++) {
+			at[r] = script.indexOf("Size_s0 = " + rows[r]);
+			assertTrue(rows[r] + " in " + script, at[r] >= 0);
+		}
+		// rows 0 and 1 (Level = s0) come before the Level = s1 test, rows 2 and 3 after it
+		assertTrue(script, at[0] < at[1] && at[1] < level1 && level1 < at[2] && at[2] < at[3]);
+		// inside each Level branch, Kind = s0 is the "if" and Kind = s1 the else: row 0 is (0,0), row 1 is (0,1)
+		int kind0 = script.indexOf("Kind = Kind_s0");
+		assertTrue(script, kind0 < at[0] && at[0] < at[1]);
 	}
 
 	@Test

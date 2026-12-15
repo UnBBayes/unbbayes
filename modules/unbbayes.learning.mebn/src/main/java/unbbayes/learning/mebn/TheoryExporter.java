@@ -102,6 +102,12 @@ public class TheoryExporter {
 					continue;
 				}
 				String why = unsupported(schema, fam, features);
+				for (int j = 0; why == null && j < features.length(); j++) {
+					String parent = features.getJSONObject(j).getString("attr");
+					if (!residents.containsKey(parent)) {
+						why = "parent " + parent + " is not exported";
+					}
+				}
 				if (why != null) {
 					notExported.add(attr + ": " + why + " (not exported yet)");
 					continue;
