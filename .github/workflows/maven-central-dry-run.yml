@@ -67,8 +67,13 @@ jobs:
       - name: JPF bundle with a throwaway key
         run: tools/release/central/test-jpf-bundle.sh
 
-      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central
+      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central.
+      # It takes 14-24 s (median 18 s, the 18 green runs of 2026-12-15), but twice it hung in Maven's
+      # download from Central until the job's 30-minute limit (runs 49136589800, 49485708060). 2 minutes is
+      # about twice the slowest run, rounded up to whole minutes with room for a cold cache: a hang now fails
+      # this step, and the job, after 2 minutes, and a re-run can start (#1814).
       - name: Dependency check refuses an unpublished dependency
+        timeout-minutes: 2
         run: |
           export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
           tools/release/central/test-check-deps-on-central.sh
