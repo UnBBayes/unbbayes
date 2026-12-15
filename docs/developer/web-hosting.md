@@ -113,7 +113,7 @@ workflow made the draft, Rommel published it).
     ```bash
     SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh https://web.unbbayes.org   # health, import Asia, a posterior
     curl -s https://web.unbbayes.org/actuator/health                                  # {"status":"UP"}
-    curl -s 'https://web.unbbayes.org/api/networks?limit=50'                           # only example copies, or []
+    curl -s 'https://web.unbbayes.org/api/networks?limit=50'                           # [] on rc5 or later; example copies mean rc3 or rc4: upgrade (#1882)
     ```
 
     - the start page loads and lists the networks this browser opened;
