@@ -87,7 +87,7 @@ tables cannot build are built and agree (`RoundTripTest`).
 
 **Chains are off by default because of the pruning.** UnBBayes prunes the SSBN before it builds the tables, by enumerating the routes between
 nodes (`MSeparationUtility.getRoutesRec`), and that enumeration is exponential in the number of routes: on H9's cases with chains it did not
-finish in 20 minutes, where the same cases without chains take 0.1 s each. Without pruning, the same chain cases finish (H9's 1000 queries,
+finish in 20 minutes, where the same cases without chains take well under a second each. Without pruning, the same chain cases finish (the 1000 queries of H9 (#1758),
 worst difference 3.4e-07). `query` turns pruning off by itself for a model with a chain; **in the UnBBayes editor switch pruning off in
 the algorithm options** before querying one. Fixing the route enumeration is a change to the engine that this issue does not make.
 
