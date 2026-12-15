@@ -502,15 +502,13 @@ public class NetworkService {
 
 	/**
 	 * As {@link #importNetwork(String, String, byte[], String)}, for one of the start page's
-	 * examples (#1260): opening an example again reopens the newest copy of it that nobody has
-	 * edited, instead of filling the list with duplicates. The copy is recorded with the
-	 * example's id in its import op ({@code args.example}).
+	 * examples (#1260): the copy is recorded with the example's id in its import op
+	 * ({@code args.example}), which marks it as an example's copy (an unedited one cannot be deleted, #1283).
 	 *
-	 * <p>A copy is reused only when it is still at version 1, was imported as this example, and
-	 * holds byte for byte the file sent now. The last condition is what makes the marker safe:
-	 * the client names the example, so without it anyone could import a doctored file as
-	 * "asia" and hand it to everyone who opens Asia. A reused copy answers with
-	 * {@link OpResult#logged()} false, uses up no creation allowance and creates nothing.
+	 * <p>Every import makes a network of its own. Until #1879 an import naming an example reused
+	 * the newest unedited copy of it for everyone, so strangers opening Chest clinic shared one network:
+	 * their evidence and edits showed in each other's editors. The start page now reopens the
+	 * visitor's own copy, which only that browser knows.
 	 *
 	 * @param example the example's id, matching {@link #EXAMPLE_ID} (a malformed one is rejected
 	 *                with invalid_arguments); null for an ordinary import
@@ -521,10 +519,6 @@ public class NetworkService {
 			if (!EXAMPLE_ID.matcher(example).matches()) {
 				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
 						ActionException.INVALID_ARGUMENTS, "example must be a short id such as asia", null));
-			}
-			Optional<OpResult> reused = uneditedCopy(example, content);
-			if (reused.isPresent()) {
-				return CompletableFuture.completedFuture(reused.get());
 			}
 		}
 		checkCreationRate(client);
@@ -570,32 +564,6 @@ public class NetworkService {
 			net.version = 1;
 			return OpResult.accepted(net.id, 1, clientOpId, true, result);
 		});
-	}
-
-	/**
-	 * The newest copy of {@code example} still at version 1 whose imported file is {@code content}
-	 * (#1260), answered as its import was; empty when there is none. Reads the log's list, which
-	 * the network cap (#1263) keeps bounded.
-	 */
-	private Optional<OpResult> uneditedCopy(String example, byte[] content) {
-		String encoded = Base64.getEncoder().encodeToString(content);
-		for (OpLog.Entry e : oplog.list(Integer.MAX_VALUE)) { // newest change first
-			OpRecord first = e.named();
-			if (e.version() != 1 || first == null || !IMPORT.equals(first.action()) || first.args() == null
-					|| first.result() == null) {
-				continue;
-			}
-			try {
-				JSONObject args = new JSONObject(first.args());
-				if (example.equals(args.optString("example", null)) && encoded.equals(args.optString("content", null))) {
-					return Optional.of(OpResult.accepted(e.networkId(), 1, first.clientOpId(), false,
-							new JSONObject(first.result())));
-				}
-			} catch (RuntimeException ex) {
-				log.debug("network {}: its import op does not parse", e.networkId(), ex);
-			}
-		}
-		return Optional.empty();
 	}
 
 	/**
