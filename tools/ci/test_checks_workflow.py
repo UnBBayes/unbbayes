@@ -49,9 +49,11 @@ class ChecksWorkflowTest(unittest.TestCase):
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
-    def test_the_private_paths_step_runs_all_three_commands_and_fails_if_any_does(self):
+    def test_the_private_paths_step_runs_all_four_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
-        self.assertEqual(3, block.count("|| status=1"))
+        self.assertEqual(4, block.count("|| status=1"))
+        # the gallery's unit tests (download records, #1798) run here too
+        self.assertIn("python3 -I -m unittest discover -s tools/gallery/tests || status=1", block)
         # every tools/ci test runs by discovery, so a new one is never forgotten (#1704)
         self.assertIn("python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1", block)
         self.assertIn('exit "$status"', block)

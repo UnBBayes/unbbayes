@@ -50,6 +50,33 @@ Verificamos em 13/12/2026 com o servidor MCP 1.0.0 do UnBBayes, usando `open_net
 
 Os testes da galeria comparam o UnBBayes com marginais de referência calculadas com o pgmpy 1.1.2 a partir dos arquivos BIF do [Repositório de Redes Bayesianas do bnlearn](https://www.bnlearn.com/bnrepository/) (páginas licenciadas sob CC BY-SA 3.0) para a Asia (Lauritzen & Spiegelhalter 1988), a ALARM (Beinlich et al. 1989), a CHILD (Spiegelhalter & Cowell 1992) o Câncer (Korb & Nicholson 2010) e as cinco redes distribuídas: Sachs (Sachs et al. 2005), Insurance (Binder et al. 1997), Hailfinder (Abramson et al. 1996) e Win95pts (repositório HUJI, contribuída por J. Breese). As cópias distribuídas dão as mesmas marginais, com diferença de no máximo 1e-5. São números derivados, não cópias das redes; detalhes em `tools/gallery/tests/fixtures/README.md`.
 
+## Quais modelos podem ser baixados
+
+**Download** diz se a galeria pode oferecer o arquivo do modelo para baixar (#1798). É **sim** só para um arquivo sobre o qual temos direitos: a cópia do próprio UnBBayes, ou uma cópia do bnlearn incluída com a permissão do autor. Cada **sim** cita a evidência e o arquivo oferecido. O revisor da documentação aprova cada **sim**. A evidência foi verificada em **15/12/2026**; `tools/gallery/catalogue.py` (`download()`) guarda os mesmos registros, e um teste verifica que os dois concordam.
+
+| # | Id | Download | Evidência |
+|---|---|---|---|
+| 1 | `asia` | **sim** | Arquivo do próprio UnBBayes, [`examples/bn/net/asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), no repositório desde 2009 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
+| 2 | `alarm` | **sim** | Arquivo do próprio UnBBayes, [`examples/bn/net/alarm.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/alarm.net), no repositório desde 2002 e distribuído com o UnBBayes sob a GNU LGPL. Não é a cópia do bnlearn. |
+| 3 | `sachs` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
+| 4 | `child` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
+| 5 | `darwiche-exam-grade` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
+| 6 | `kn-cancer` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
+| 7 | `kn-earthquake` | não | Exemplo de livro-texto: só citação e link (direitos do livro). |
+| 8 | `bnrep-earthquake` | não | Link para o bnRep. O pacote é MIT, mas a licença da rede não é declarada; os números vêm do artigo. |
+| 9 | `bnrep-accidents` | não | Link para o bnRep. O pacote é MIT, mas a licença da rede não é declarada; os números vêm do artigo. |
+| 10 | `hepar2` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 11 | `pathfinder` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. O `examples/bn/net/Pathfinder.net` do UnBBayes não tem procedência registrada. |
+| 12 | `mildew` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 13 | `hailfinder` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/hailfinder.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/hailfinder.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
+| 14 | `survey` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 15 | `insurance` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/insurance.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/insurance.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
+| 16 | `water` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 17 | `andes` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 18 | `barley` | não | Link para o bnlearn; o arquivo não vem incluído. O bnlearn não declara licença para os arquivos; a permissão de M. Scutari (#1894) o cobre quando for escolhido para a galeria. |
+| 19 | `bnrep-estuary` | não | Link para o bnRep. O pacote é MIT, mas a licença da rede não é declarada; os números vêm do artigo. O artigo é CC BY, então é candidata para depois. |
+| 20 | `win95pts` | **sim** | Cópia do bnlearn, [`examples/gallery/bnlearn/win95pts.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/win95pts.net), incluída com a permissão de M. Scutari por e-mail, 14 dez. 2026 (#1894). |
+
 ## A lista
 
 Cada linha dá o tamanho da rede em nós / arcos, com o número de parâmetros quando a página de origem o informa. **Fonte** abre a página onde o modelo é publicado: a sua entrada no bnlearn ou no bnRep, ou o livro, nos exemplos de livros-texto.
