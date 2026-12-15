@@ -159,7 +159,8 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
    (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES`, `GES_DAG` or `MMHC`; `CBL-A`,
-   `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
+   `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC; since version 1.15.0, CBL-B without a variable order orients
+   its edges so that no directed cycle appears, [#391](https://github.com/UnBBayes/unbbayes/issues/391)), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
    parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
    rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
    threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
