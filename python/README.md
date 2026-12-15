@@ -3,8 +3,39 @@
 A thin Python client for [UnBBayes](https://unbbayes.org), the Bayesian network and influence
 diagram toolkit, over the UnBBayes web server's REST API v1.
 
-**Status: pre-alpha skeleton.** This folder holds the package's tooling (issue #1354). The client
-arrives with python-0.1.0 (#1320). Nothing is published on PyPI yet.
+**Status: pre-alpha.** The client arrives with python-0.1.0 (#1320). Nothing is published on PyPI
+yet.
+
+## Using it
+
+```python
+import unbbayes
+
+net = unbbayes.open("examples/bn/net/asia.net")  # uploads the file to the server
+net.observe(X="yes")
+beliefs = net.query(["L", "T"])  # {"L": {"yes": 0.4887, ...}, ...}
+beliefs.to_frame()  # a pandas DataFrame (pip install "unbbayes[pandas]")
+
+rain = unbbayes.new("Rain")
+rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
+rain.set_cpt("Rain", [0.2, 0.8]).set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])
+rain.observe(Wet="yes").query("Rain")
+```
+
+- **The server** is `UNBBAYES_URL` (default `http://localhost:8080`), or `unbbayes.Client(url)`. It speaks
+  REST v1 (`/api/v1`); a server with `auth.mode=off` needs no token.
+- **Starting one:** `with unbbayes.server.start() as server:` uses `UNBBAYES_URL` if it is set, or
+  else starts the web server's jar named by `UNBBAYES_JAR` (Java 21 or later) on a free local port,
+  and stops it at the end of the block. Pass `server.client()` to `open` or `new`. Version 0.1.0
+  bundles no runtime, so one of the two variables must be set.
+- **Any action** runs with `net.do("action_name", ...)`; `net.batch([...])` runs several, all or nothing.
+- **Errors** are `unbbayes.UnBBayesError`, with REST v1's `code`, `message`, `hint` and `details`.
+- **Retries:** a `429` or `503` with `Retry-After`, or a dropped connection, is retried with the same
+  `Idempotency-Key`, so an edit is applied at most once. Creating or importing a network carries no
+  key, so after a timeout it is not sent again (it may have worked); retry it yourself if you must.
+- **Live tests:** start the web server, then `UNBBAYES_LIVE_URL=http://localhost:8080 uv run pytest`.
+  They check the Asia anchor through the client. With `UNBBAYES_JAR` set too, a test starts the jar
+  through `unbbayes.server.start()`.
 
 ## Developing
 

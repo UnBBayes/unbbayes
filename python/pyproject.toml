@@ -9,7 +9,9 @@ license = "LGPL-3.0-or-later"
 authors = [{ name = "The UnBBayes developers" }]
 # 3.10 reached end of life in October 2026; 3.11 is the oldest CPython still supported.
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "httpx>=0.27",
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Science/Research",
@@ -24,8 +26,17 @@ Homepage = "https://unbbayes.org"
 Source = "https://github.com/UnBBayes/unbbayes/tree/main/python"
 Issues = "https://github.com/UnBBayes/unbbayes/issues"
 
+[project.optional-dependencies]
+pandas = [
+    "pandas>=2.2",
+]
+
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "pandas>=2.2",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]
