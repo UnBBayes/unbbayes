@@ -122,3 +122,24 @@ numbers") and ruling R3 for the means. It runs no learner and no generator; no m
   mean over theories, with its 95% interval and `ONE` minus A0 paired on the theories; the pooled mean of `report.md` (which weights a
   theory by its number of families) stays in that report and is shown beside it. The bootstrap seeds come from the stream
   `bootstrap/H6` at offsets from 300 (the primary tests, parts A to C, use offsets up to 201). These offsets are fixed by this commit, before any run on the confirmation records.
+
+## Secondary outputs of H1 and H2 (W5, #1823)
+
+`python -m mebn_learning.secondary H1_RUN_DIR H2_RUN_DIR [--out FILE]` reads `records.jsonl` and `run.json` of `measure h1` and
+`measure h2` and writes the plan's secondary outputs. It runs no learner and no generator, and no module of the five commands
+imports it. Theories are the clusters (10,000 resamples, 95% percentile intervals); rates and F1 are pooled over the families of the
+resampled theories (R3). The bootstrap seeds come from the run's own streams `bootstrap/H1` and `bootstrap/H2`, at offsets 100 and
+above (the primary tests use offsets 0 to 5 of the same streams). These offsets are fixed by this commit, before any run on the confirmation records.
+
+- **False parents per 100 families** (A0), every size, with the bar (at most 5) from 50 root entities up; a false parent is any chosen slot that is not a planted slot, so a planted attribute over another path counts.
+- **Aggregator accuracy** among the recovered planted slots, every size, with the bar (at least 0.95) at 500.
+- **Slot F1 of A0, `ONE` and `FLAT` for families with a planted to-many parent and for the rest.**
+- **Recall of planted parents by variation of the parent's column** (share of groundings outside its most frequent value: under 5%,
+  5 to 20%, above 20%).
+- **Template-level structural Hamming distance** as ruling R20 defines it: the smallest number of add, remove and correct steps;
+  a planted and a learned slot of the same attribute over other paths are one correction; a gate added, missed or wrong is one
+  step and counts for A0 only (A0 over slots alone is also given); the aggregation is not part of it; a theory's distance is the sum
+  over its families; the table gives the mean over theories at each size and A0 minus `FLAT`, paired.
+- **H2: slot F1 with and without gate search**, with the paired difference.
+
+The bars are read in rule 5's form (met when the whole interval is on the right side, not met when it is on the wrong side, otherwise the interval crosses the bar); none of these outputs gives a verdict.
