@@ -181,7 +181,8 @@ public class ConstructionController {
 			return;
 		}
 		loaded = true;
-		OrdenationWindow ordenationWindow = new OrdenationWindow(variables);
+		// with the data, so the window can offer bootstrap averaging (#1863)
+		OrdenationWindow ordenationWindow = new OrdenationWindow(variables, matrix, vector, caseNumber, compacted);
 		OrdenationInterationController ordenationController = ordenationWindow
 				.getController();
 		String[] pamp = ordenationController.getPamp();
@@ -190,8 +191,13 @@ public class ConstructionController {
 //		Date d = new Date();
 //		long time = d.getTime();
 		setFrameCursor(Cursor.WAIT_CURSOR);
-		AlgorithmController algorithmController = new AlgorithmController(
-				variables, matrix, vector, caseNumber, pamp, compacted);
+		if (ordenationController.getBootstrapNetwork() != null) {
+			// bootstrap averaging (#1863): the window already learned the averaged network; it becomes the
+			// parents, and the rest of the flow (structure step, parameters) is the same
+			BootstrapStructureRunner.applyTo(ordenationController.getBootstrapNetwork(), variables);
+		} else {
+			new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted);
+		}
 		setFrameCursor(Cursor.DEFAULT_CURSOR);
 //		Date d2 = new Date();
 //		long time1 = d2.getTime();

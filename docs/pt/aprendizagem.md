@@ -107,6 +107,9 @@ A janela seguinte define como a estrutura é aprendida.
 - **Ordem das variáveis** (a lista à esquerda): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Subir** (Up) ou **Descer** (Down) para movê-la.
   **Relações** (Relations) permite exigir arcos.
+- **Média sobre reamostras bootstrap** (Average over bootstrap resamples; só *Tabu* e *HillClimbing*): aprende a
+  estrutura muitas vezes, em reamostras dos dados, e mantém os arcos em que a maioria concorda. Veja
+  [Bootstrap na janela do algoritmo](#bootstrap-na-janela-do-algoritmo) abaixo.
 
 As colunas já estão numa ordem que combina com a história (causas antes dos efeitos): visita à Ásia,
 tuberculose, fumo, câncer e depois os seus efeitos. Mantenha o padrão, **Scoring**, **K2** e **MDL**, e
@@ -215,7 +218,8 @@ acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.
 
 ## MMHC
 
-O *MMHC* (max-min hill climbing, paradigma *Scoring*) junta as duas abordagens. Primeiro, para cada
+O *MMHC* (max-min hill climbing, paradigma *Scoring*, [#832](https://github.com/UnBBayes/unbbayes/issues/832))
+junta as duas abordagens. Primeiro, para cada
 variável, testes G-quadrado acham seus vizinhos candidatos: as variáveis que continuam dependentes dela
 qualquer que seja o subconjunto das outras mantido fixo. Duas variáveis só podem ser ligadas se cada uma é
 candidata da outra. Depois o hill climbing com a **Métrica** (Metric) escolhida acrescenta, apaga e inverte arcos,
@@ -234,8 +238,9 @@ Uma aprendizagem dá uma rede, mas não diz quanto cada arco depende dos casos q
 O *bootstrap* responde a isso ([#833](https://github.com/UnBBayes/unbbayes/issues/833)): sorteia muitas
 reamostras dos dados (com reposição, do mesmo tamanho do arquivo), aprende uma estrutura de cada uma e conta com
 que frequência cada par de variáveis fica ligado (a *força*) e, quando fica, para que lado aponta o arco (a
-*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. Por enquanto isso é
-feito pela API, em Java, ainda não pela janela: veja
+*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. A janela do algoritmo
+aprende a rede média ([Bootstrap na janela do algoritmo](#bootstrap-na-janela-do-algoritmo), abaixo); a força e a direção de
+cada arco, por enquanto, só pela API, em Java: veja
 [How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) (em inglês).
 
 Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
@@ -258,6 +263,35 @@ Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
 - A direção é contada na classe de equivalência de cada rede, então diz o que os *dados* decidem. O K2 sempre põe
   `Fumante → Bronquite`, porque Fumante vem antes no arquivo, mas a direção 0,51 mostra que os dados não
   distinguem esse arco de `Bronquite → Fumante`.
+
+### Bootstrap na janela do algoritmo
+
+Marque **Média sobre reamostras bootstrap** (Average over bootstrap resamples) na janela do algoritmo
+([#1863](https://github.com/UnBBayes/unbbayes/issues/1863)). Ela é oferecida para o *Tabu* e o *HillClimbing*,
+com a **Métrica** e o **Parâmetro** escolhidos, e fica desabilitada para os outros algoritmos. A janela aprende
+uma estrutura de cada reamostra e passa adiante a rede média: cada arco aponta para o lado que a maioria das
+redes aponta; um arco que os dados não conseguem orientar recebe uma direção que não cria nova estrutura em V,
+e você ainda pode invertê-lo na janela seguinte. Três opções:
+
+- **Reamostras** (Resamples; padrão 50): quantas redes aprender. Mais reamostras dão resultados mais estáveis e
+  demoram mais.
+- **Limiar de força do arco** (Arc-strength threshold; padrão 0,5): a fração das redes em que uma ligação
+  precisa aparecer para ficar, de 0 até 1 (sem incluir o 1). 0,5 mantém as ligações achadas em mais da metade;
+  um valor maior mantém menos arcos, aqueles de que os dados têm mais certeza.
+- **Semente** (Seed; padrão 1): a semente dos sorteios. Os mesmos dados, opções e semente dão sempre a mesma
+  rede; mude-a para ver quanto o resultado depende dos sorteios.
+
+Custa cerca de *reamostras* vezes uma execução: a barra de progresso conta as reamostras, e **Cancelar
+execução** (Cancel run) interrompe e volta para a janela, sem nada aprendido. Um arquivo compactado conta cada
+linha tantas vezes quanto diz sua coluna de contagem, então dá a mesma rede que os mesmos dados escritos por
+extenso. A média bootstrap precisa de dados completos: com valores ausentes (`?`), desmarque-a.
+
+No benchmark de aprendizagem de 12 de dezembro de 2026
+([resultados](../developer/learning-benchmark-results.md), em inglês;
+[#1080](https://github.com/UnBBayes/unbbayes/issues/1080)), a busca tabu com BIC e média bootstrap sobre 50
+reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verdadeira na Insurance, uma rede de
+27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
+com BIC. Levou 23 segundos em vez de meio segundo.
 
 ## Problemas conhecidos
 

@@ -68,6 +68,19 @@ public class Resources extends ListResourceBundle {
 		{"metricLabel","Metric:"},
 		{"parameterLabel","Parameter:"},
 		{"progressVariableLabel","Variable: "},
+		// bootstrap averaging in the algorithm window (#1863)
+		{"bootstrapCheck","Average over bootstrap resamples"},
+		{"bootstrapTooltip","<html>Tabu and HillClimbing only: learn the structure on each resample of the data and keep<br>the arcs found in more than the threshold's share of them. Takes about resamples \u00d7 one run.</html>"},
+		{"bootstrapResamplesLabel","Resamples:"},
+		{"bootstrapThresholdLabel","Arc-strength threshold:"},
+		{"bootstrapSeedLabel","Seed:"},
+		{"bootstrapProgress","Resample {0} of {1}"},
+		{"bootstrapCancel","Cancel run"},
+		{"bootstrapResamplesError","Resamples must be a whole number of at least 1, such as 50."},
+		{"bootstrapThresholdError","The arc-strength threshold must be a number from 0 up to (but not including) 1, such as 0.5."},
+		{"bootstrapSeedError","The seed must be a whole number, such as 1."},
+		{"bootstrapCompleteDataError","Bootstrap averaging needs complete data:\n{0}\nTurn it off to learn from data with missing values."},
+		{"bootstrapFailed","Bootstrap averaging failed:\n{0}"},
 	};
 
 }
