@@ -5,7 +5,7 @@ development seed 1 to 20, and for each theory 10 cases and 5 queries per case. A
 planted theory (new skeleton, new values) with at most 8 related instances per entity; a *query* asks for the posterior of one
 node of one entity given the states of the nodes that come before it in the theory's order (its possible causes), and its
 reference answer is the learner's table row for that entity, found without anything of the exporter (``roundtrip``). Only
-queries whose table is within the limit (at most 2**20 cells, risk R3) are drawn, and the ones left out are counted in each case's ``selection``.
+queries whose table is within the limit (at most 2**20 cells: the exporter's guard, not an engine limit) are drawn, and the ones left out are counted in each case's ``selection``.
 
 Written as ``OUTDIR/h9-NN/theory.json`` and ``OUTDIR/h9-NN/case-MM.json`` (the findings format of ``roundtrip``). The Java test
 ``H9Test`` of the module ``unbbayes.learning.mebn`` runs them through the engine: ``-Dh9.dir=OUTDIR``. Development seeds only

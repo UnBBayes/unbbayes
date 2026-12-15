@@ -18,8 +18,7 @@ keeps at most 8 related instances per entity, so the largest table is 262144 cel
 * **Cases.** For each theory, 10 fresh worlds drawn from the same planted theory (new skeleton, new values), with at most 8 related
   instances per entity.
 * **Queries.** Per case, 5 queries (a node and an entity): the posterior of the node given the states of the nodes that come
-  before it in the theory's order, its possible causes. Only queries whose table UnBBayes can build are drawn (at most 2^20 cells, the
-  engine's limit, see `docs/export-mtheory.md`); in these worlds the largest drawn had 262144 cells.
+  before it in the theory's order, its possible causes. Only queries within the exporter's guard are drawn (at most 2^20 cells: the exporter's guard, not an engine limit, see `docs/export-mtheory.md`); in these worlds the largest drawn had 262144 cells.
 * **Reference.** The learner's own table row for that entity, found without anything of the exporter (`mebn_learning.roundtrip`).
   With every cause observed, that row is the exact posterior.
 * **Engine.** The theory is exported with the default options (`gate_as: context_node`, or the input node for a family whose first
@@ -61,7 +60,7 @@ keeps at most 8 related instances per entity, so the largest table is 262144 cel
 * Queries with a cause **unobserved** are not in this table: the reference there needs an exact inference over the ground network.
   The marginalisation of an unobserved gate or parent is tested by `GatedFamilyPosteriorTest` (the gate as input node and as
   context node, the parent observed or not).
-* Tables above about 2^20 cells cannot be built by UnBBayes (risk R3); the cases do not draw them, and `docs/export-mtheory.md` says
+* Tables above 2^20 cells are over the exporter's guard (not an engine limit: UnBBayes builds bigger ones, slowly); the cases do not draw them (0 were excluded here), and `docs/export-mtheory.md` says
   what a query on such an entity returns (`built: false`).
 * `MODE` and noisy-or are not exported (see the same page). The 20 theories are learned with `VALUE` and `ANY` only, as the
   hypothesis states.
