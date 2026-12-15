@@ -78,16 +78,13 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 	private IMappingArgumentExtractor mappingArgumentExtractor;
 	
 	/** Protege-like icon for object properties */
-    public static final Icon OBJECT_PROPERTY_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
-			"/object_properties.png"));
+    public static final Icon OBJECT_PROPERTY_ICON = Prowl2Icons.objectProperty(); // SVG, bitmap fallback (#1805)
     
     /** Protege-like icon for data properties */
-    public static final Icon DATA_PROPERTY_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
-    		"/data_properties.png"));
+    public static final Icon DATA_PROPERTY_ICON = Prowl2Icons.dataProperty();
     
     /** Protege-like icon for annotation properties */
-    public static final Icon ANNOTATION_PROPERTY_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
-    		"/annotation_properties.png"));
+    public static final Icon ANNOTATION_PROPERTY_ICON = Prowl2Icons.annotationProperty();
 
 	/**
 	 * The default constructor is not private so that inheritance is allowed.

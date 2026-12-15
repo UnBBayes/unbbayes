@@ -248,7 +248,7 @@
         <parameter id="name" value="MEBN" />
         <parameter id="builder" value="unbbayes.gui.mebn.extension.MEBNWindowBuilder" />
 		<parameter id="description" value="Multi Entity Bayesian Network" />
-		<parameter id="icon" value="new-mebn.png" />
+		<parameter id="icon" value="new-mebn.svg" />
 		<parameter id="category" value="bn" />
     </extension>
     

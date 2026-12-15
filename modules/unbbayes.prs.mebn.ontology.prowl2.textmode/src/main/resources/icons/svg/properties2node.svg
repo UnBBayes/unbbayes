@@ -1,0 +1,7 @@
+<!-- Properties to node (PR-OWL 2 editor tab): an OWL property (blue bar) turned into a resident node (yellow oval). Outlines in currentColor; #1805. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="8" width="7" height="8" rx="1.5" fill="#2F81C7" />
+  <path d="M10.5 12h3" />
+  <path d="m12 10 2 2-2 2" />
+  <ellipse cx="18.5" cy="12" rx="3.5" ry="4.5" fill="#F2C029" />
+</svg>

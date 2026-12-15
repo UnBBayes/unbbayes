@@ -305,14 +305,14 @@
     <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWL2Properties2Node">
         <parameter id="class" value="unbbayes.gui.mebn.extension.OWLPropertyImportPanelBuilder" />
         <parameter id="name" value="Property2Node" />
-        <parameter id="icon" value="properties2node.png" />
+        <parameter id="icon" value="icons/svg/properties2node.svg" />
         <parameter id="description" value="Convert OWL2 properties to MEBN resident nodes" />
     </extension>
     
     <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWLImportTree">
         <parameter id="class" value="unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder" />
         <parameter id="name" value="Imports" />
-        <parameter id="icon" value="tango-symbolic-link.png" />
+        <parameter id="icon" value="icons/svg/imports.svg" />
         <parameter id="description" value="Ontologies imported to this project." />
     </extension>
     

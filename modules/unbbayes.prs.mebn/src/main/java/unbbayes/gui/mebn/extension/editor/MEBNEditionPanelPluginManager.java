@@ -122,7 +122,9 @@ public class MEBNEditionPanelPluginManager implements IMEBNEditionPanelPluginMan
         			ImageIcon icon = null;
         			if (iconParam != null) {
         				URL iconUrl = this.getPluginContextHolder().getPluginManager().getPluginClassLoader(ext.getDeclaringPluginDescriptor()).getResource(iconParam.valueAsString());
-        				icon = (iconUrl != null) ? new ImageIcon(iconUrl) : null;
+        				// an .svg icon follows the theme like the core's toolbar icons (#1805);
+        				// SvgIcons.fromUrl loads other files as bitmaps, and gives null for null
+        				icon = unbbayes.gui.SvgIcons.fromUrl(iconUrl);
         			}        			
         			if (icon == null) {
         				// use default icon if the icon is not found or invalid

@@ -98,7 +98,7 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 		public ImageIcon getResidentNodeIcon() {
 			if (residentNodeIcon == null) {
 				try {
-					residentNodeIcon = new ImageIcon(getClass().getClassLoader().getResource("object_properties.png"));
+					residentNodeIcon = Prowl2Icons.objectProperty(); // SVG, bitmap fallback (#1805)
 				} catch (Throwable t) {
 					Debug.println(this.getClass(), t.getMessage(), t);
 					return super.getResidentNodeIcon();

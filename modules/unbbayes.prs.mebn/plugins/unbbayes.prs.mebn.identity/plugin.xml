@@ -17,7 +17,7 @@
         <parameter id="shapeClass" value="unbbayes.draw.UShapeIdentityNode"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.mebn.extension.node.IdentityNodePanelBuilder"/>
 		<parameter id="description" value="Node that returns its argument" />
-		<parameter id="icon" value="identity.gif" />
+		<parameter id="icon" value="identity.svg" />
 		<parameter id="cursor" value="cursor-identity.gif" />
     </extension>
 </plugin>
