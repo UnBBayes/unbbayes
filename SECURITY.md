@@ -36,7 +36,7 @@ Fixes go into the next release of each component. Use the latest release:
 | Core (desktop application and library) | the latest release, 4.49.0 or later |
 | UnBBayes Web | the latest release |
 | MCP server | the latest release |
-| Plug-ins | the release that ships with the latest Core |
+| Plug-ins and carried modules (Learning, Assistant) | the latest release; the Core release that carries them includes the fix too |
 
 Older releases, including the old SourceForge downloads, get no security fixes.
 
