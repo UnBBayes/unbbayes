@@ -512,6 +512,19 @@ def test_h6c_drops_a_theory_that_cannot_take_the_mechanism_and_uses_no_later_see
     assert res.tests[0].n_clusters == 2
 
 
+def test_h6c_stops_with_an_error_instead_of_a_verdict_when_a_benefit_difference_is_not_finite(monkeypatch):
+    """Ruling R21: a non-finite value in the input of a primary test stops the command."""
+    real = h6c_dev.benefit_one
+
+    def broken(seed, s):
+        r = real(seed, s)
+        return {**r, "difference": float("-inf")} if seed == DEV.base("G-out/noisy-or/40") else r
+
+    monkeypatch.setattr(h6c_dev, "benefit_one", broken)
+    with pytest.raises(ValueError, match="1 of 3 values .* are not finite; no verdict is printed"):
+        confirm.h6c(DEV, theories=3, size=40, resamples=100)
+
+
 def test_h6c_confirm_is_refused_with_unregistered_sizes_under_freeze(monkeypatch, capsys):
     monkeypatch.setattr(cli, "checked_out_commit", lambda: FAKE_COMMIT)
     monkeypatch.setattr(confirm, "h6c", lambda *a, **k: (_ for _ in ()).throw(AssertionError("generated")))
