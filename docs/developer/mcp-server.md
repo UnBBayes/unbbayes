@@ -14,17 +14,6 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
-## What's new in 1.2.0
-
-UnBBayes now works from ChatGPT and claude.ai as well. The server's behaviour is the same as 1.1.0.
-
-- **Remote clients, tried live.** [Section 5](#5-over-http-chatgpt-claudeai-and-other-remote-clients) says what each app
-  asks for. claude.ai detects the *API key* sign-in and sends your token as `Authorization: Bearer`; ChatGPT's custom
-  MCP server form has *No authentication* or OAuth only. The [user guide](../user-guide/mcp.md) has the steps and screenshots.
-- **The tool-selection eval is done.** With the released 1.1.0, Claude Code calls UnBBayes on 119 of 120 should-use
-  runs and on none of 60 should-not-use runs; by hand in Claude Desktop, 8 of 8 and 0 of 4
-  (`mcp/eval/tool-selection/results/SUMMARY.md`).
-
 ## What's new in 1.1.0
 
 An assistant now reaches for UnBBayes on its own, and says what it used.
