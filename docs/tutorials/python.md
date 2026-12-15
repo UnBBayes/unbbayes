@@ -140,28 +140,40 @@ lists the right ones.
 ## 6. Make a decision
 
 A network can also hold decisions and utilities: an influence diagram. `oil-wildcatter.net` is the
-classic oil wildcatter. Decide whether to run a seismic test (`Test`, which costs 10), then whether to
-drill (`Drill`); the payoff depends on how much oil there is. `expected_utilities()` gives, for each
-decision, the expected utility of each option, with the decisions before it chosen at their best:
+classic oil wildcatter: decide whether to run a seismic test (`Test`, which costs 10), then whether
+to drill (`Drill`); the payoff depends on how much oil there is. `expected_utilities()` gives each
+decision's options with their expected utilities, given the evidence so far. Take the decisions in
+order, and enter each choice as evidence before you ask about the next one:
 
 ```python
 oil = unbbayes.open("oil-wildcatter.net", server.client())
-for decision, options in oil.expected_utilities().items():
-    print(decision, {option: round(utility, 2) for option, utility in options.items()})
-oil.observe(Test="yes", Seismic="diffuse")
-print("Drill, after a diffuse test:", {o: round(u, 2) for o, u in oil.expected_utilities()["Drill"].items()})
+
+
+def options(decision):
+    return {option: round(eu, 2) for option, eu in oil.expected_utilities()[decision].items()}
+
+
+print("Test:", options("Test"))
+oil.observe(Test="yes")
+print("Drill, having tested:", options("Drill"))
+oil.observe(Seismic="diffuse")
+print("Drill, after a diffuse result:", options("Drill"))
 oil.delete()
 ```
 
 ```text
-Test {'yes': 22.5, 'no': 20.0}
-Drill {'yes': 20.0, 'no': 0.0}
-Drill, after a diffuse test: {'yes': -40.49, 'no': -10.0}
+Test: {'yes': 22.5, 'no': 20.0}
+Drill, having tested: {'yes': 10.0, 'no': -10.0}
+Drill, after a diffuse result: {'yes': -40.49, 'no': -10.0}
 ```
 
 - **Test first:** testing is worth 22.5, against 20 without the test.
-- **Then follow the test:** if the result is diffuse, don't drill. Stopping loses only the test's
-  10, while drilling expects -40.49. Evidence on a decision (`Test="yes"`) records the choice made.
+- **Having tested,** drilling is worth 10 before the result is known; not drilling loses the test's 10.
+- **After a diffuse result,** don't drill: stopping loses only the test's 10, while drilling expects
+  -40.49.
+
+Before `Test` is entered, `Drill`'s numbers are those of drilling without a test (20 against 0): an
+earlier decision without evidence counts as not taken. That is why the step enters `Test="yes"` first.
 
 ## 7. When something is wrong
 

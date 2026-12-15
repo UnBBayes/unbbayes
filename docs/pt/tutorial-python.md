@@ -141,28 +141,40 @@ lista os certos.
 ## 6. Tome uma decisão
 
 Uma rede também pode ter decisões e utilidades: um diagrama de influência. `oil-wildcatter.net` é o
-clássico do prospector de petróleo. Decida se faz um teste sísmico (`Test`, que custa 10) e depois se
-perfura (`Drill`); o retorno depende de quanto petróleo há. `expected_utilities()` dá, para cada
-decisão, a utilidade esperada de cada opção, com as decisões anteriores escolhidas da melhor forma:
+clássico do prospector de petróleo: decida se faz um teste sísmico (`Test`, que custa 10) e depois se
+perfura (`Drill`); o retorno depende de quanto petróleo há. `expected_utilities()` dá as opções de
+cada decisão com a utilidade esperada delas, dada a evidência até ali. Tome as decisões em ordem e
+insira cada escolha como evidência antes de perguntar pela próxima:
 
 ```python
 oil = unbbayes.open("oil-wildcatter.net", server.client())
-for decision, options in oil.expected_utilities().items():
-    print(decision, {option: round(utility, 2) for option, utility in options.items()})
-oil.observe(Test="yes", Seismic="diffuse")
-print("Drill, after a diffuse test:", {o: round(u, 2) for o, u in oil.expected_utilities()["Drill"].items()})
+
+
+def options(decision):
+    return {option: round(eu, 2) for option, eu in oil.expected_utilities()[decision].items()}
+
+
+print("Test:", options("Test"))
+oil.observe(Test="yes")
+print("Drill, having tested:", options("Drill"))
+oil.observe(Seismic="diffuse")
+print("Drill, after a diffuse result:", options("Drill"))
 oil.delete()
 ```
 
 ```text
-Test {'yes': 22.5, 'no': 20.0}
-Drill {'yes': 20.0, 'no': 0.0}
-Drill, after a diffuse test: {'yes': -40.49, 'no': -10.0}
+Test: {'yes': 22.5, 'no': 20.0}
+Drill, having tested: {'yes': 10.0, 'no': -10.0}
+Drill, after a diffuse result: {'yes': -40.49, 'no': -10.0}
 ```
 
 - **Primeiro, teste:** testar vale 22,5, contra 20 sem o teste.
-- **Depois, siga o teste:** se o resultado for difuso, não perfure. Parar perde só os 10 do teste,
-  enquanto perfurar espera -40,49. Evidência numa decisão (`Test="yes"`) registra a escolha feita.
+- **Depois de testar,** perfurar vale 10 antes de saber o resultado; não perfurar perde os 10 do teste.
+- **Com um resultado difuso,** não perfure: parar perde só os 10 do teste, enquanto perfurar espera
+  -40,49.
+
+Antes de inserir `Test`, os números de `Drill` são os de perfurar sem teste (20 contra 0): uma decisão
+anterior sem evidência conta como não tomada. Por isso o passo insere `Test="yes"` primeiro.
 
 ## 7. Quando algo está errado
 
