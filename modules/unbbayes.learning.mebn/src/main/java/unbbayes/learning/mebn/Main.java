@@ -43,7 +43,7 @@ public final class Main {
 			"        'counts' for the theory. A family that cannot be exported (MODE, noisy-or) is listed, never written silently.",
 			"        --gate-as input_node writes every gate as an input node (it marginalises an unobserved subclass; the default",
 			"        context_node does not).",
-			"        --any-as chain writes an ANY over a to-many slot as a chain of two-parent nodes, for any number of related instances; the",
+			"        --any-as chain writes an ANY over a to-many slot as a chain of two-parent nodes (checked up to 500 related instances); the",
 			"        default parents writes it over the instances themselves (a table of r^c cells, exponential in c). A chain model needs the",
 			"        query run with pruning off (query does so by itself); in the UnBBayes editor switch pruning off in the algorithm options.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",

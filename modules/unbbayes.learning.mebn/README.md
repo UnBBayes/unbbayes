@@ -38,7 +38,7 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   (`setToLimitQuantityOfParentsInstances`, #1218) is refused for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`); it is used
   by the `ANY` helper with `--any-as chain` (below), which builds those 3 queries.
   **For users:** a node with c related instances of an r-state parent needs states x r^c cells and exponential time. Real data with dozens of
-  related instances will hit this; `export --any-as chain` writes an `ANY` over such a slot as a chain of two-parent nodes (500 instances in 2.4 s),
+  related instances will hit this; `export --any-as chain` writes an `ANY` over such a slot as a chain of two-parent nodes (checked on c = 0 to 500 with one feature, and with a gate and a second feature at c = 0 to 2; 500 instances in 2.4 s),
   but UnBBayes' pruning of the SSBN then does not finish, so a query must run with pruning off (`query` does so by itself; in the editor switch pruning
   off in the algorithm options). See `python/mebn-learning/docs/scaling-related-instances.md`.
 * **A native gate (context node) with the subclass not observed** does not marginalise: UnBBayes cannot prove the context and silently uses the

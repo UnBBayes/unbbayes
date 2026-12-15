@@ -69,7 +69,7 @@ How to read it.
   these runs the engine did **not** fail up to the largest c tried (24 instances at r = 2, 2^25 cells, 117 s; 14 at r = 3, 18 s): the
   limit is time, and it is exponential. The exporter's guard of about 2^20 cells (`built: false`, R3) is a policy, not a hard limit of
   the engine.
-* **`ANY` as a chain helper** (`export --any-as chain`) takes 45 ms at c = 100 and 2.4 s at c = 500, for r = 2 and 3 alike: the cost is in
+* **`ANY` as a chain helper** (`export --any-as chain`) takes 63 ms (r = 2) and 48 ms (r = 3) at c = 100 and 2.4 s at c = 500, for r = 2 and 3 alike: the cost is in
   the number of nodes of the SSBN, not in a table. **But** it needs the query to run with pruning off (below).
 
 ## What the export does
