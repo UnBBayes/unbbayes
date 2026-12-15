@@ -22,12 +22,12 @@ from .core import (
     Schema,
     Skeleton,
     candidate_slots,
-    variants,
     config_index,
     describe_path,
     fitted_table,
     posterior,
     score_family,
+    variants,
 )
 from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
 
