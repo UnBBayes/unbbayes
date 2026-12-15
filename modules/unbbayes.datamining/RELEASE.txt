@@ -6,6 +6,7 @@ Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu item
 FEATURE LIST
 Number	Request ID	Summary
 1	1810		The UnBMiner item of the Tools menu and tool bar has an SVG icon (a data set and a magnifier) that follows the light and dark themes.
+2	1478		The neural network's training chart follows the light and dark themes and marks its axes at round values. It is drawn by UnBMiner itself instead of Ptolemy's PtPlot, and MiGLayout 5.3 comes from Maven Central, so the plug-in no longer carries jars of its own (it can be published to Maven Central).
 
 BUG LIST
 Number	Request ID	Summary

@@ -16,10 +16,10 @@
         <library id="unbbayes.datamining" path="unbbayes.datamining-1.2.9-SNAPSHOT.jar" type="code">
         	<export prefix="*"/>
         </library>
-        <library id="miglayout15-swing" path="lib/miglayout15-swing-1.0.jar" type="code">
+        <library id="miglayout-swing" path="lib/miglayout-swing-5.3.jar" type="code">
         	<export prefix="*"/>
         </library>
-        <library id="plot-1.0" path="lib/plot-1.0.jar" type="code">
+        <library id="miglayout-core" path="lib/miglayout-core-5.3.jar" type="code">
         	<export prefix="*"/>
         </library>
     </runtime>
