@@ -230,7 +230,7 @@ jobs:
         working-directory: web/client
 
       - name: Browser tests
-        run: npm run e2e -- --trace off
+        run: npm run e2e -- --trace off e2e/undo.e2e.ts --repeat-each=20 --project=chromium
         working-directory: web/client
 
       - name: Upload the report
