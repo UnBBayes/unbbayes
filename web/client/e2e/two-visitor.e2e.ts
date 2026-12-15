@@ -34,11 +34,14 @@ test('two visitors opening the same example see only their own evidence and edit
   await shot(a, 'A-before');
   await shot(b, 'B-before');
 
-  // A observes X = yes and adds a node (an edit)
+  // A observes X = yes and renames the network (an edit)
   await a.getByLabel('Observe X = yes').first().click();
   await expect(a.getByText(/P\(evidence\) = /).first()).toBeVisible();
-  await a.locator('.react-flow__pane').dblclick({ position: { x: 600, y: 480 } });
-  await expect(a.getByText('9 nodes · 8 arcs')).toBeVisible();
+  await a.keyboard.press('F2');
+  const field = a.getByRole('textbox', { name: 'Network name' });
+  await field.fill("A's clinic");
+  await field.press('Enter');
+  await expect(a.getByRole('heading', { level: 1 })).toHaveText("A's clinic");
   await a.waitForTimeout(1000);
   await shot(a, 'A-after');
 
@@ -52,6 +55,7 @@ test('two visitors opening the same example see only their own evidence and edit
   await expect(b.getByText(/P\(evidence\) = /)).toHaveCount(0);
   await expect(b.getByText('No evidence').first()).toBeVisible();
   await expect(b.getByText('8 nodes · 8 arcs')).toBeVisible();
+  await expect(b.getByRole('heading', { level: 1 })).not.toHaveText("A's clinic");
   await shot(b, 'B-after');
 
   // and the server agrees: B's network is still Asia as it was opened
