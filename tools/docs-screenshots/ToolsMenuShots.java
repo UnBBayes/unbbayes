@@ -24,11 +24,18 @@ import unbbayes.gui.UnBBayesFrame;
  * The network argument is unused. The shot is the top-left corner of the empty main
  * window with the Tools menu open (same technique as {@link HelpMenuShots}).
  * <p>
+ * Another menu of the main window can be shot by naming its title's resource key in the
+ * system property {@code shots.menu}, for example {@code samplingMenu} for the Sampling menu
+ * (#1807); pass it through {@code JAVA_TOOL_OPTIONS}. The file is then {@code <key>.png}.
+ * <p>
  * An open popup closes as soon as the window loses focus, which happens while the shot
  * is taken, so the menu is painted onto the window image here instead of being opened:
  * the menu title is drawn as selected and its popup is laid out and painted below it.
  */
 public class ToolsMenuShots {
+
+	/** Resource key of the title of the menu to shoot: {@code toolsMenu} unless {@code shots.menu} names another. */
+	private static final String MENU_KEY = System.getProperty("shots.menu", "toolsMenu");
 
 	/** Size of the corner kept, in window points (before the 2x scale). */
 	private static final int CROP_WIDTH = 520, CROP_HEIGHT = 300;
@@ -45,9 +52,9 @@ public class ToolsMenuShots {
 			try {
 				JRootPane root = frame.getRootPane();
 				JMenuBar bar = frame.getJMenuBar();
-				// the menu titled like the frame's own "toolsMenu" resource (English or Portuguese)
+				// the menu titled like the frame's own resource for it (English or Portuguese)
 				String title = unbbayes.util.ResourceController.newInstance()
-						.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString("toolsMenu");
+						.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString(MENU_KEY);
 				JMenu tools = null;
 				for (int i = 0; i < bar.getMenuCount(); i++) {
 					if (bar.getMenu(i) != null && title.equals(bar.getMenu(i).getText())) {
@@ -79,7 +86,7 @@ public class ToolsMenuShots {
 				g.dispose();
 
 				out.mkdirs();
-				File file = new File(out, "tools-menu.png");
+				File file = new File(out, "toolsMenu".equals(MENU_KEY) ? "tools-menu.png" : MENU_KEY + ".png");
 				ImageIO.write(image, "png", file);
 				System.out.println("wrote " + file);
 			} catch (Exception e) {
