@@ -75,7 +75,7 @@ A theory that cannot take its mechanism is dropped and listed; no later seed rep
 ## What the commands cost (W7, #1825)
 
 One development run of every command at the plan's sizes, `--jobs 4` under heavyrun, on the code of this freeze up to this page
-(main at `07bd371`, development seed 8400000, macOS arm64, 18 CPUs). Times and memory only; a command that goes over the bound
+(R20 included, #1937; the first W7 runs on main at `07bd371` were within 0.05 GB and 1 s of these; development seed 8400000, the reference platform, 18 CPUs). Times and memory only; a command that goes over the bound
 is stopped and looked at. Ruling R17: a command stopped for memory or time may be started again as it is (same commit, same
 seeds, fewer jobs if needed) and **nothing the stopped run wrote is read**; **no theory is skipped, cut short or dropped for
 memory or time, and no size or fan-in is lowered**; and a command that cannot finish at the plan's sizes **stops the run**: the
@@ -83,11 +83,11 @@ remedy is engineering before the freeze or an amendment that Rommel approves, ne
 
 | command | wall time | peak of the process tree | peak of one process | bound for the run (stop and look beyond) |
 |---|---|---|---|---|
-| `h1` | 284 s | 0.65 GB | 0.16 GB | 20 min, 4 GB, 1 GB |
-| `h2` | 237 s | 0.68 GB | 0.17 GB | 20 min, 4 GB, 1 GB |
+| `h1` | 285 s | 0.70 GB | 0.18 GB | 20 min, 4 GB, 1 GB |
+| `h2` | 236 s | 0.68 GB | 0.17 GB | 20 min, 4 GB, 1 GB |
 | `h6a` | 105 s | 0.74 GB | 0.18 GB | 20 min, 4 GB, 1 GB |
-| `h6b` | 105 s | 0.76 GB | 0.18 GB | 20 min, 4 GB, 1 GB |
-| `h6c-confirm` | 107 s | 0.84 GB | 0.22 GB | 20 min, 4 GB, 1 GB |
+| `h6b` | 105 s | 0.75 GB | 0.18 GB | 20 min, 4 GB, 1 GB |
+| `h6c-confirm` | 107 s | 0.82 GB | 0.20 GB | 20 min, 4 GB, 1 GB |
 
 ## Comparing records
 
