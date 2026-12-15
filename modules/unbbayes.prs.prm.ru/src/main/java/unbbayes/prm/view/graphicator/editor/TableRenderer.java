@@ -25,7 +25,6 @@ import java.awt.event.MouseMotionListener;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -111,9 +110,9 @@ public class TableRenderer extends JComponent {
 		title.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 1));
 		title.setLayout(new BorderLayout());
 		// Icon for the title
-		JLabel icon = new JLabel(
-				new ImageIcon(TableRenderer.class.getResource(IMAGE_PATH
-						+ "preferences.gif")));
+		JLabel icon = new JLabel(PrmIcons.cpdDefined());
+		// white like the title text: the SVG is drawn in the label's foreground (#1810)
+		icon.setForeground(Color.WHITE);
 		icon.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 1));
 		title.add(icon, BorderLayout.WEST);
 		// Title label.
@@ -125,8 +124,7 @@ public class TableRenderer extends JComponent {
 
 		// Minimize button on the top
 		JButton buttonMinimize = new JButton(new AbstractAction("",
-				new ImageIcon(TableRenderer.class.getResource(IMAGE_PATH
-						+ "preview.png"))) {
+				PrmIcons.showTable()) {
 			public void actionPerformed(ActionEvent e) {
 				tableListener.selectedTable(table.getRelationalTable());
 				// graph.foldCells(!graph.isCellCollapsed(cell), false,

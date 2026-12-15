@@ -1,0 +1,7 @@
+<!-- PRM (RU): the arrow of the shape palette, a relation from one table to another; was arrow.png. Drawn in Lucide's style like the core's icons (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes (#1810). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="18" width="4" height="4" />
+  <rect x="18" y="2" width="4" height="4" />
+  <path d="M6 18 18 6" />
+  <path d="M11 6h7v7" />
+</svg>

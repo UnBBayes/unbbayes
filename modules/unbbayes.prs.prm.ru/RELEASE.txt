@@ -1,7 +1,12 @@
-UNBBAYES PLUGIN - PRM (RU) VERSION 0.2.5
+UNBBAYES PLUGIN - PRM (RU) VERSION 0.3.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Numbered per release from here on (docs/design/versioning.md, section 4).
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items, with SvgIcons.fromUrl and SvgIcons.lucide).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1810		The PRM (RU) icons are SVGs that follow the light and dark themes: the File > New and tool-bar item (two tables joined by a dashed, uncertain relation), and in the editor the palette arrow, the table title and its show-table button, the "distribution defined" marker and the unknown-value marker. Each keeps the size of the bitmap it replaces.
 
 BUG LIST
 Number	Request ID	Summary

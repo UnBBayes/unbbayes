@@ -1,0 +1,8 @@
+<!-- SBN opinion table icon: two opinions, one agreeing (check) and one disagreeing (cross), in speech bubbles; was opinions.png. Drawn in Lucide's style like the core's icons (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes (#1810). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 3h7a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H6l-3 3z" />
+  <path d="m5 6.5 1.5 1.5 2.5-3" />
+  <path d="M14 10h7a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1v3l-3-3h-3a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z" />
+  <path d="m16 12 3 3" />
+  <path d="m19 12-3 3" />
+</svg>
