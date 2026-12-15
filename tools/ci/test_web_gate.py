@@ -32,6 +32,14 @@ class AffectedTest(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertTrue(web_gate.affected(files, self.patterns))
 
+    def test_a_rename_out_of_web_counts_at_its_old_path(self):
+        # the changes job lists a renamed file at both paths (.previous_filename), as GitHub's paths
+        # filter did: a move from web/ into docs/ still affects the web server (Web review of #1898)
+        self.assertFalse(web_gate.affected(["docs/moved.md"], self.patterns))
+        self.assertTrue(web_gate.affected(["docs/moved.md", "web/README-old.txt"], self.patterns))
+        workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "web.yml").read_text()
+        self.assertIn(".previous_filename // empty", workflow)
+
     def test_no_list_or_a_list_at_the_api_limit_counts_as_affected(self):
         self.assertTrue(web_gate.affected([], self.patterns))
         self.assertTrue(web_gate.affected([""], self.patterns))
