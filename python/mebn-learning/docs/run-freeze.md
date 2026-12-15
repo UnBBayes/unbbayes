@@ -60,7 +60,7 @@ python3 $HEAVYRUN --label "run h6c-confirm" -- uv run mebn-learning measure h6c-
 `heavyrun.py` is the machine's memory guard (one heavy job at a time, a memory cap, workers die with their parent); it is not part of the experiment and changes no number.
 
 Each writes `report.md`, `records.jsonl`, `worlds.jsonl`, `tests.json` and `run.json`; `run.json` holds the commit, the
-versions, the machine, the exact platform and whether it is the reference platform (macOS on arm64), and the theories dropped.
+versions, the machine, the exact platform and whether it is the named reference platform (a macOS update before the run makes `reference_platform` false, and the run is then compared with the tolerances below), and the theories dropped.
 A theory that cannot take its mechanism is dropped and listed; no later seed replaces it (ruling R8).
 
 ## What the commands cost (W7, #1825)
