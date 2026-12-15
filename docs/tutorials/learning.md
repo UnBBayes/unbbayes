@@ -26,6 +26,14 @@ Learning is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unb
 `unbbayes.learning-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
 UnBBayes again: the **Tools** menu now has **Learning**, **TAN**, **BAN** and **Virtual Evidence Learning**.
 
+- **File > Open** of a network still opens it in the network editor, with no question about which reader to
+  use. Before version 1.15.0 the plug-in asked "NET or NET (Dirichlet dist.)" for every `.net` file
+  ([#1852](https://github.com/UnBBayes/unbbayes/issues/1852)). The Dirichlet reader now takes only the `.net`
+  files that have count tables.
+- The Learning windows follow the language of UnBBayes, English or Portuguese, and open centred on the UnBBayes
+  window, which owns them ([#492](https://github.com/UnBBayes/unbbayes/issues/492)). The pictures of this page
+  are in English; the [Portuguese tutorial](../pt/aprendizagem.md) shows the same windows in Portuguese.
+
 ## The data
 
 The plug-in folder has the example `examples/Chest_Clinic.txt`
@@ -46,6 +54,10 @@ spreadsheet saves it. An empty cell is a missing value, and spaces inside a valu
 `No visit` is read as `No_visit`. A code such as `-99` for "unknown" is read as a state, not as missing: blank it
 out first, or, from Java, declare it with `CsvDataSet.read(reader, "?", Set.of("-99"))`, which also counts each
 column's missing values ([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)).
+
+A value is read as written, a plus sign included: `+1` and `-1` are two states named `+1` and `-1`. Before
+version 1.15.0, `+1` was read as a state named `0.0`, and the rest of that row moved one column
+([#1539](https://github.com/UnBBayes/unbbayes/issues/1539)).
 
 | Column | Variable of *Asia* | States |
 |---|---|---|

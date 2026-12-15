@@ -28,6 +28,11 @@ Incremental Learning is a plug-in, and it needs the Learning plug-in. From the
 both into the `plugins/` folder of your UnBBayes folder. Start UnBBayes again: the **Tools** menu now has
 **Incremental Learning**, next to **Learning**.
 
+**File > Open** of a network still opens it in the network editor. Before version 1.2.6, with this plug-in
+installed, it asked "There was a conflict between modules/plugins" and offered *Incremental Learning* or
+*Probabilistic Network* ([#1943](https://github.com/UnBBayes/unbbayes/issues/1943)). Incremental Learning now
+opens its files only from **Tools > Incremental Learning**.
+
 ## How it works
 
 Incremental learning keeps a **frontier set**: for each node, the counts of the data for its current parents

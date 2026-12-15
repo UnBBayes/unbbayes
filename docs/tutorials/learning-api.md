@@ -159,7 +159,8 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
    (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES`, `GES_DAG` or `MMHC`; `CBL-A`,
-   `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
+   `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC; since version 1.15.0, CBL-B without a variable order orients
+   its edges so that no directed cycle appears, [#391](https://github.com/UnBBayes/unbbayes/issues/391)), the metric (`MDL`, `GH`, `GHS`, `BDEU`, `BIC`, `AIC` or `K2`) and a
    parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
    rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
    threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
@@ -552,6 +553,80 @@ which avoids v-structures the data do not show (see the benchmark page).
 `writeCsv` writes the whole table. The data must be complete: a missing value stops `Dataset.fromLearningData`.
 How well the strengths match the truth on the benchmark networks is on the
 [learning benchmark](../developer/learning-benchmark.md#bootstrap-arc-strength) page.
+
+## Stop a search that runs too long
+
+Since version 1.15.0, `K2` and the old `HillClimbing` class can be stopped while they search
+([#1687](https://github.com/UnBBayes/unbbayes/issues/1687)). Give the constructor a `CancelFlag`, and call
+`cancel()` on it from any thread. The search checks the flag before every score, so it stops within one score.
+Then the constructor throws `LearningCancelledException`, an unchecked exception. Before it throws, it puts
+every variable's parent list back as it was, so no half-learned network is left behind. Interrupting the thread
+that runs the search has the same effect, so an executor with a timeout needs no flag:
+
+```java
+CancelFlag flag = new CancelFlag();
+Future<?> run = executor.submit(() -> new K2(variables, matrix, counts, cases, "MDL", "", compacted, null, flag));
+// ... later, from the user interface or a timer:
+flag.cancel();          // or run.cancel(true), which interrupts the thread
+```
+
+The program below cancels the flag before the search starts, so its output is always the same. Then it runs the
+search with no flag (`null`) to the end.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=CancelLearning args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="CancelLearning.java"
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import unbbayes.learning.CancelFlag;
+import unbbayes.learning.K2;
+import unbbayes.learning.LearningCancelledException;
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.prs.Node;
+
+/** Stops a K2 search with a CancelFlag, then runs it to the end. */
+public class CancelLearning {
+
+    public static void main(String[] args) throws Exception {
+        File data = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt");
+        TextModeConstructionController reader = new TextModeConstructionController(data, null);
+        List<Node> variables = new ArrayList<Node>(reader.getVariablesList());
+
+        // 1. A flag that is already cancelled: the search stops at its first score
+        CancelFlag flag = new CancelFlag();
+        flag.cancel();
+        try {
+            new K2(variables, reader.getMatrix(), reader.getRepeatingRows(), reader.getCaseNumber(),
+                    "MDL", "", reader.isCompacted(), null, flag);
+        } catch (LearningCancelledException cancelled) {
+            System.out.println(cancelled.getMessage() + "; arcs left behind: " + arcs(variables));
+        }
+
+        // 2. No flag (null): the search runs to the end
+        new K2(variables, reader.getMatrix(), reader.getRepeatingRows(), reader.getCaseNumber(),
+                "MDL", "", reader.isCompacted(), null, null);
+        System.out.println("K2 finished with " + arcs(variables) + " arcs");
+    }
+
+    private static int arcs(List<Node> variables) {
+        int arcs = 0;
+        for (Node variable : variables) {
+            arcs += variable.getParents().size();
+        }
+        return arcs;
+    }
+}
+```
+
+```text title="Output"
+The learning was cancelled; arcs left behind: 0
+K2 finished with 7 arcs
+```
+
+**Tools > Learning** has its own **Cancel run** button for bootstrap runs; see the
+[Learning tutorial](learning.md#bootstrap-averaging).
 
 ## Next steps
 
