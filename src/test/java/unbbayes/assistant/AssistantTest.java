@@ -443,6 +443,15 @@ public class AssistantTest {
 		assertTrue(prompt, prompt.contains("a table entry (get_cpt) is not the prior"));
 	}
 
+	/** The prompt keeps layout_network off a layout the user arranged by hand (#2046). */
+	@Test
+	public void promptKeepsTheLayoutOffHandMadeLayouts() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false, false, false);
+		assertTrue(prompt, prompt.contains("call layout_network once"));
+		assertTrue(prompt, prompt.contains("never on one the user arranged by hand"));
+		assertFalse(prompt, prompt.contains("Call it again after adding several nodes later"));
+	}
+
 	/** A request to build or edit skips the docs search; a question about how to still searches (#1727). */
 	@Test
 	public void buildRequestsSkipTheDocsSearch() throws Exception {

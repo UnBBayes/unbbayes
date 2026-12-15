@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeCardSize;
 
 /**
  * A layered layout of a network, causes above effects (issue #1729), for {@code layout_network}.
@@ -22,18 +23,18 @@ import unbbayes.prs.Node;
  * <li><b>Order in a layer.</b> First by name, so the same network always gives the same layout.
  * Then a few sweeps by barycentre: going down, each node moves to the mean position of its
  * parents; going up, to the mean position of its children. This removes most arc crossings.</li>
- * <li><b>Coordinates.</b> Each layer is a row, centred on the widest one. Every node gets a box of
- * at least {@link #NODE_WIDTH} by {@link #NODE_HEIGHT} (a node with its belief bars) with
- * {@link #NODE_SPACING} between boxes in a row and {@link #LAYER_SPACING} between rows, so no
- * two boxes overlap.</li>
+ * <li><b>Coordinates.</b> Each layer is a row, centred on the widest one. Every node gets a box as
+ * large as it is ever painted: its edit-mode size or its compiled belief card
+ * ({@link NodeCardSize#width(int)} by {@link NodeCardSize#height(int)}, the canvas's own formula), whichever is larger,
+ * with {@link #NODE_SPACING} between boxes in a row and {@link #LAYER_SPACING} between rows, so no
+ * two nodes overlap before or after the network compiles (issue #2046).</li>
  * </ol>
- * Positions are node centres, as {@link Node#getPosition()} and {@code move_node} use.
+ * Positions are top-left corners, as {@link Node#getPosition()} is on the editor canvas
+ * ({@code GraphPane.createNode} puts the shape's corner there) and as {@code move_node} sets it.
+ * The compiled card keeps that corner and grows right and down, so the box starts there too.
  */
 final class LayeredLayout {
 
-	/** The smallest box a node gets, in pixels: a node with its belief bars (as the web editor's layout). */
-	static final double NODE_WIDTH = 160;
-	static final double NODE_HEIGHT = 80;
 	/** Space between boxes in a row, and between rows, in pixels (as the web editor's layout). */
 	static final double NODE_SPACING = 40;
 	static final double LAYER_SPACING = 60;
@@ -46,10 +47,10 @@ final class LayeredLayout {
 	}
 
 	/**
-	 * The new centre of every node, in the order given.
+	 * The new top-left corner of every node, in the order given.
 	 *
 	 * @param nodes the network's nodes; arcs to nodes not in the list are ignored
-	 * @return each node's centre, {x, y}
+	 * @return each node's top-left corner, {x, y}
 	 */
 	static Map<Node, double[]> positions(List<Node> nodes) {
 		Map<Node, Integer> layer = layers(nodes);
@@ -161,7 +162,10 @@ final class LayeredLayout {
 		});
 	}
 
-	/** Rows to centres: each row centred on the widest, rows stacked from the top margin. */
+	/**
+	 * Rows to top-left corners: each row centred on the widest, rows stacked from the top margin,
+	 * each row as tall as its tallest box, so a tall card pushes the next row down.
+	 */
 	private static Map<Node, double[]> coordinates(List<List<Node>> rows, List<Node> nodes) {
 		double widest = 0;
 		for (List<Node> row : rows) {
@@ -177,7 +181,7 @@ final class LayeredLayout {
 			double left = MARGIN + (widest - rowWidth(row)) / 2;
 			for (Node node : row) {
 				double width = boxWidth(node);
-				placed.put(node, new double[] { left + width / 2, top + height / 2 });
+				placed.put(node, new double[] { left, top });
 				left += width + NODE_SPACING;
 			}
 			top += height + LAYER_SPACING;
@@ -198,14 +202,20 @@ final class LayeredLayout {
 		return ret + NODE_SPACING * Math.max(0, row.size() - 1);
 	}
 
-	/** The width a node takes: its own, or a node with belief bars, whichever is larger. */
+	/**
+	 * The width a node takes on the canvas: its edit-mode width, or its compiled card's, whichever
+	 * is larger. The card is never narrower than the node, so that is the card's width.
+	 */
 	static double boxWidth(Node node) {
-		return Math.max(NODE_WIDTH, node.getWidth());
+		return Math.max(node.getWidth(), NodeCardSize.width(node.getWidth()));
 	}
 
-	/** The height a node takes: its own, or a node with belief bars, whichever is larger. */
+	/**
+	 * The height a node takes on the canvas: its edit-mode height, or the height of its compiled
+	 * card with one row per state, whichever is larger.
+	 */
 	static double boxHeight(Node node) {
-		return Math.max(NODE_HEIGHT, node.getHeight());
+		return Math.max(node.getHeight(), NodeCardSize.height(node.getStatesSize()));
 	}
 
 	private static List<Node> sortedByName(List<Node> nodes) {

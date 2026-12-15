@@ -20,8 +20,9 @@ import unbbayes.gui.Theme;
 /**
  * Pictures of {@code layout_network} for the review of issue #1729: a garden network as a model
  * left it after placing nodes one at a time (uneven, an arc going up, two nodes nearly on top of
- * each other), then after one {@code layout_network}. Painted with printAll on a real editor
- * canvas, never by screen capture.
+ * each other), then after one {@code layout_network}. Then, for issue #2046, the same network
+ * compiled, in the light and the dark theme: the belief cards must sit apart as laid out.
+ * Painted with printAll on a real editor canvas, never by screen capture.
  * <p>
  * Run with the window-placement agent in {@code JAVA_TOOL_OPTIONS}; arguments: the output
  * folder (default {@code target/layout}).
@@ -50,6 +51,33 @@ public final class LayoutScreenshots {
 
 	private static void shoot(File out) throws Exception {
 		Theme.LIGHT.apply();
+		NetworkSession session = garden();
+		NetworkWindow window = new NetworkWindow(session.getNetwork());
+		paint(window, new File(out, "layout-before.png"));
+		run(ActionRegistry.standard(), session, "layout_network", "{}");
+		paint(window, new File(out, "layout-after.png"));
+		window.dispose();
+		compiled(Theme.LIGHT, new File(out, "layout-compiled-light.png"));
+		compiled(Theme.DARK, new File(out, "layout-compiled-dark.png"));
+		Theme.LIGHT.apply();
+	}
+
+	/** The garden network laid out, compiled, and painted in the given theme. */
+	private static void compiled(Theme theme, File file) throws Exception {
+		theme.apply();
+		NetworkSession session = garden();
+		run(ActionRegistry.standard(), session, "layout_network", "{}");
+		NetworkWindow window = new NetworkWindow(session.getNetwork());
+		if (!window.getController().compileNetwork()) {
+			throw new IllegalStateException("Could not compile the garden network");
+		}
+		window.changeToPNCompilationPane();
+		paint(window, file);
+		window.dispose();
+	}
+
+	/** The garden network, nodes where a small model put them one move at a time. */
+	private static NetworkSession garden() {
 		ActionRegistry actions = ActionRegistry.standard();
 		NetworkSession session = new NetworkSession();
 		run(actions, session, "new_network", "{'name': 'Garden'}");
@@ -65,19 +93,16 @@ public final class LayoutScreenshots {
 		for (String[] arc : arcs) {
 			run(actions, session, "add_edge", "{'from': '" + arc[0] + "', 'to': '" + arc[1] + "'}");
 		}
-		NetworkWindow window = new NetworkWindow(session.getNetwork());
-		paint(window, new File(out, "layout-before.png"));
-		run(actions, session, "layout_network", "{}");
-		paint(window, new File(out, "layout-after.png"));
-		window.dispose();
+		return session;
 	}
 
 	/** Paints the canvas, at twice the size, into {@code file}. */
 	private static void paint(NetworkWindow window, File file) throws Exception {
 		GraphPane pane = window.getGraphPane();
 		pane.update();
+		// room for the compiled garden: rows of two 250-pixel cards, four rows of cards
 		int w = 760;
-		int h = 560;
+		int h = 680;
 		pane.setSize(w, h);
 		pane.doLayout();
 		int scale = 2;

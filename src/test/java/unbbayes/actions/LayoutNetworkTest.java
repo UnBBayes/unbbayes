@@ -13,6 +13,7 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeCardSize;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /** Tests {@code layout_network} and {@link LayeredLayout} (issue #1729). */
@@ -141,21 +142,52 @@ public class LayoutNetworkTest extends ActionTestSupport {
 		assertEquals((left + right) / 2, net.getNode("Effect").getPosition().getX(), 1e-6);
 	}
 
+	/**
+	 * Each box is as large as the node is ever painted: the compiled card is at least
+	 * {@link NodeCardSize#MIN_WIDTH} wide and one row taller per state, and it grows from the
+	 * node's top-left corner (issue #2046). So a six-state node's row ends below its tall card, and
+	 * nodes in a row start a card's width plus the spacing apart.
+	 */
+	@Test
+	public void boxesLeaveRoomForCompiledCards() {
+		ok("new_network", "{'name': 'Dice'}");
+		ok("add_node", "{'name': 'Die', 'states': ['1', '2', '3', '4', '5', '6'], 'x': 100, 'y': 100}");
+		ok("add_node", "{'name': 'Coin', 'states': ['heads', 'tails'], 'x': 100, 'y': 100}");
+		ok("add_node", "{'name': 'Win', 'states': ['yes', 'no'], 'x': 100, 'y': 100}");
+		ok("add_edge", "{'from': 'Die', 'to': 'Win'}");
+		ok("add_edge", "{'from': 'Coin', 'to': 'Win'}");
+		ok("layout_network", null);
+		ProbabilisticNetwork net = session.getNetwork();
+		Node die = net.getNode("Die");
+		Node coin = net.getNode("Coin");
+		Node win = net.getNode("Win");
+		assertEquals(NodeCardSize.height(6), LayeredLayout.boxHeight(die), 0);
+		assertTrue(LayeredLayout.boxWidth(coin) >= NodeCardSize.MIN_WIDTH);
+		// the roots share a row by their top edge, a card's width plus the spacing apart
+		assertEquals(die.getPosition().getY(), coin.getPosition().getY(), 0);
+		assertEquals(LayeredLayout.boxWidth(coin) + LayeredLayout.NODE_SPACING,
+				Math.abs(die.getPosition().getX() - coin.getPosition().getX()), 0);
+		// the child's row starts below the tall card, not below the short one
+		assertEquals(bottom(die) + LayeredLayout.LAYER_SPACING, top(win), 0);
+		assertEquals(LayeredLayout.MARGIN, Math.min(die.getPosition().getX(), coin.getPosition().getX()), 0);
+	}
+
+	/** Whether the boxes of two nodes overlap; positions are top-left corners (#2046). */
 	private static boolean overlap(Node a, Node b) {
 		double ax = a.getPosition().getX();
 		double ay = a.getPosition().getY();
 		double bx = b.getPosition().getX();
 		double by = b.getPosition().getY();
-		return Math.abs(ax - bx) < (LayeredLayout.boxWidth(a) + LayeredLayout.boxWidth(b)) / 2
-				&& Math.abs(ay - by) < (LayeredLayout.boxHeight(a) + LayeredLayout.boxHeight(b)) / 2;
+		return ax < bx + LayeredLayout.boxWidth(b) && bx < ax + LayeredLayout.boxWidth(a)
+				&& ay < by + LayeredLayout.boxHeight(b) && by < ay + LayeredLayout.boxHeight(a);
 	}
 
 	private static double top(Node node) {
-		return node.getPosition().getY() - LayeredLayout.boxHeight(node) / 2;
+		return node.getPosition().getY();
 	}
 
 	private static double bottom(Node node) {
-		return node.getPosition().getY() + LayeredLayout.boxHeight(node) / 2;
+		return node.getPosition().getY() + LayeredLayout.boxHeight(node);
 	}
 
 	private static Map<String, double[]> positions(ProbabilisticNetwork net) {
