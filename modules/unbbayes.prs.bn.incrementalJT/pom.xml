@@ -202,6 +202,9 @@
 	</organization>
 	<properties>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- the released core this plug-in compiles against, from Maven Central (#2060, as metaphor in #2040);
+		     check-tag.sh plugins checks it equals the team tag's core -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
  	</properties>
 	<build>
 		<plugins>
@@ -241,12 +244,13 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0-SNAPSHOT</version>
+			<version>${unbbayes.core.release}</version>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-junction-tree.md (#419, #443) -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
+			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
 			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
@@ -259,6 +263,139 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final Incremental Junction Tree release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- One exception (#1642, the Uber TL's ruling on #1503): the core's tests jar is not on Maven
+											     Central, so the page tests take TutorialPage from the reactor's core, at test scope only.
+											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. Any version (*,
+											     #2050): the tests jar follows main's core SNAPSHOT, which set_versions.py moves; the group,
+											     artifact, type and scope stay exact. -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- Central requires a sources jar, a javadoc jar and signatures (#2040, as Learning's, #1482, docs/design/maven-central.md). Doclint is off: the old Javadoc has comments it rejects. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-source-plugin</artifactId>
+						<version>3.3.1</version>
+						<executions>
+							<execution>
+								<id>attach-sources</id>
+								<goals>
+									<goal>jar-no-fork</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-javadoc-plugin</artifactId>
+						<version>3.12.0</version>
+						<configuration>
+							<doclint>none</doclint>
+							<source>8</source>
+							<encoding>UTF-8</encoding>
+							<quiet>true</quiet>
+						</configuration>
+						<executions>
+							<execution>
+								<id>attach-javadocs</id>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<version>3.2.8</version>
+						<configuration>
+							<signer>bc</signer>
+						</configuration>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- The published POM (#1482, #2040): flatten writes the POM that goes into the bundle, with the properties
+					     resolved and the test-scope dependencies left out. Central users never run these tests, and the core's
+					     tests jar is a SNAPSHOT that is not on Central; the release check lets it through at test scope only. -->
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>flatten-maven-plugin</artifactId>
+						<version>1.10.1</version>
+						<configuration>
+							<flattenMode>ossrh</flattenMode>
+							<updatePomFile>true</updatePomFile>
+							<outputDirectory>${project.build.directory}</outputDirectory>
+						</configuration>
+						<executions>
+							<execution>
+								<id>flatten</id>
+								<phase>process-resources</phase>
+								<goals>
+									<goal>flatten</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- One bundle to the Central Portal; autoPublish is off, so it waits there until Rommel presses
+					     Publish (a release on Central cannot be deleted or replaced). -->
+					<plugin>
+						<groupId>org.sonatype.central</groupId>
+						<artifactId>central-publishing-maven-plugin</artifactId>
+						<version>0.12.0</version>
+						<extensions>true</extensions>
+						<configuration>
+							<publishingServerId>central</publishingServerId>
+							<autoPublish>false</autoPublish>
+							<deploymentName>${project.groupId}:${project.artifactId}:${project.version}</deploymentName>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 	<reporting>
 		<plugins>
 			<plugin>

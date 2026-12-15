@@ -11,3 +11,4 @@
 # Add a plug-in here in the PR that gives it its release profile (one issue per plug-in, split from #1481).
 modules/unbbayes.metaphor
 modules/unbbayes.prs.bn.inference.extension.NoisyMax
+modules/unbbayes.prs.bn.incrementalJT
