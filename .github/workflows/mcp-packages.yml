@@ -174,13 +174,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            platform: windows-x64
-          - os: macos-latest
-            platform: macos-aarch64
-          - os: macos-15-intel
-            platform: macos-x64
+        # The Apple-silicon package must be checked on Apple silicon, and that pool (macos-latest) cancelled jobs with 0 steps
+        # on 2026-12-15 (#2070); so it runs on main, release/* and tags only, not on a pull request. macos-15-intel got a
+        # runner every time, so it stays on pull requests.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"}]' || '[{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-latest","platform":"macos-aarch64"},{"os":"macos-15-intel","platform":"macos-x64"}]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 (see build.yml, launchers).
     continue-on-error: ${{ startsWith(matrix.os, 'macos') }}

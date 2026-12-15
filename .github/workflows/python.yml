@@ -116,12 +116,12 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python: ['3.11', '3.12', '3.13', '3.14', '3.15']
-        include:
-          - { os: macos-latest, python: '3.11' }
-          - { os: macos-latest, python: '3.15' }
-          - { os: windows-latest, python: '3.11' }
-          - { os: windows-latest, python: '3.15' }
+        # No macOS on a pull request, and macos-15-intel elsewhere (#2070): the macOS arm64 pool (macos-latest) cancelled
+        # jobs with 0 steps on 2026-12-15 ("not acquired by Runner of type hosted"), while macos-15-intel got a runner.
+        # The macOS legs run on main, release/* and tags, and report without blocking.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","python":"3.11"},{"os":"windows-latest","python":"3.15"}]' || '[{"os":"macos-15-intel","python":"3.11"},{"os":"macos-15-intel","python":"3.15"},{"os":"windows-latest","python":"3.11"},{"os":"windows-latest","python":"3.15"}]') }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
