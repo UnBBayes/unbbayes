@@ -33,6 +33,11 @@ A aprendizagem incremental é um plug-in e precisa do plug-in de aprendizagem. N
 os dois na pasta `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo: o menu **Ferramentas**
 (*Tools*) passa a ter **Aprendizagem Incremental** (*Incremental Learning*), ao lado de **Aprendizagem**.
 
+**Arquivo > Abrir** (*File > Open*) de uma rede continua abrindo-a no editor de redes. Antes da versão 1.2.6, com
+este plug-in instalado, ele perguntava "Houve conflito de módulos/plugins." e oferecia *Incremental
+Learning* ou *Probabilistic Network* ([#1943](https://github.com/UnBBayes/unbbayes/issues/1943)). A aprendizagem
+incremental agora só abre os seus arquivos por **Ferramentas > Aprendizagem Incremental**.
+
 ## Como funciona
 
 A aprendizagem incremental guarda um **conjunto de fronteira** (*frontier set*): para cada nó, as contagens
@@ -58,7 +63,7 @@ no código-fonte):
 
 | Arquivo | O que é |
 |---|---|
-| `Chest_Clinic_learned.net` | A rede de [Aprender uma rede a partir de dados](aprendizagem.md), aprendida de `Chest_Clinic.txt` com K2 e MDL. Se você salvou a sua, pode usá-la. |
+| `Chest_Clinic_learned.net` | A rede de [Aprender uma rede a partir de dados](aprendizagem.md), aprendida de `Chest_Clinic.txt` com GES e BIC, com o seu arco tracejado Cance → Fumante invertido para Fumante → Cance, como aquela página mostra; é a mesma rede que o K2 e o MDL dão na ordem das colunas. Se você salvou a sua, pode usá-la. |
 | `Chest_Clinic.txt` | Os 1.000 pacientes de onde ela veio (descritos em [Os dados](aprendizagem.md#os-dados)). |
 | `Chest_Clinic_new_cases.txt` | 500 pacientes novos, com as mesmas colunas. |
 
@@ -86,8 +91,9 @@ Os pacientes novos foram sorteados da rede *Asia* com duas mudanças: metade del
 ![A janela de arquivo "Selecione o conjunto de treinamento."](../assets/tutorials/incremental-learning-pt/light/03-training-set.png#only-light)
 ![A janela de arquivo "Selecione o conjunto de treinamento."](../assets/tutorials/incremental-learning-pt/dark/03-training-set.png#only-dark)
 
-5. Como em [Aprender uma rede a partir de dados](aprendizagem.md#1-escolha-os-dados-e-as-variáveis), mantenha
-   todas as colunas (**Ok**) e responda **No** a *Do you want to use compacted file?*
+5. Como em [Aprender uma rede a partir de dados](aprendizagem.md#1-escolha-os-dados-e-as-variáveis), responda
+   **Não** (No) a *Este é um arquivo compactado (uma coluna conta quantas vezes cada linha ocorre)?* e depois
+   mantenha todas as colunas (**OK**).
 6. A janela **Edição da Rede de Aprendizagem** (*Edit the Learned Network*) mostra a estrutura: os mesmos arcos da rede, porque não havia com o que
    comparar. Alguns nós ficam fora de vista à direita: role ou aumente a janela
    ([#491](https://github.com/UnBBayes/unbbayes/issues/491)). Clique no segundo botão da barra,
@@ -112,8 +118,8 @@ Os pacientes novos foram sorteados da rede *Asia* com duas mudanças: metade del
 
 1. Feche a janela **learned net** e escolha **Ferramentas > Aprendizagem Incremental** de novo.
 2. Abra `clinica.net` como arquivo de rede, `clinica.obj` como conjunto de fronteira e
-   `Chest_Clinic_new_cases.txt` como conjunto de treinamento. Mantenha todas as colunas (**Ok**) e responda
-   **No**.
+   `Chest_Clinic_new_cases.txt` como conjunto de treinamento. Responda **Não** (No) à
+   pergunta do arquivo compactado e mantenha todas as colunas (**OK**).
 3. A janela **Edição da Rede de Aprendizagem** agora mostra dois arcos novos, chegando em Asia e em Tuberculose. Clique
    em **Rebuild net structure and return to edit mode**.
 
@@ -177,10 +183,9 @@ atualizada dá 25,43 %, perto dos 30 % com que os pacientes novos foram sorteado
 ## Problemas conhecidos
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é pequena para a
-  rede e corta os nomes dos nós; role ou aumente a janela.
-- [#492](https://github.com/UnBBayes/unbbayes/issues/492): as janelas de aprendizagem (**Ok**, a pergunta do
-  arquivo compactado, os botões da janela **Edição da Rede de Aprendizagem**, o título **learned net**) aparecem em
-  inglês em qualquer idioma.
+  rede; role ou aumente a janela.
+- [#492](https://github.com/UnBBayes/unbbayes/issues/492): os botões da janela **Edição da Rede de
+  Aprendizagem** e o título **learned net** aparecem em inglês em qualquer idioma.
 - [#567](https://github.com/UnBBayes/unbbayes/issues/567): as tabelas e o conjunto de fronteira salvo vêm só
   do último lote de casos, não de todos os casos vistos até agora.
 - Antes da Aprendizagem Incremental 1.2.5, uma atualização podia dar a dois nós um ao outro como pai
