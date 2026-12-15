@@ -26,7 +26,11 @@ Choices the plan's text does not make (each is also written to ``notes`` or the 
 * a relation whose foreign key has missing values is skipped (a row must point at exactly one row);
 * composite keys are not supported: such a relation is skipped;
 * the order of the templates, which the learner takes as given, is the table order sorted so that referenced tables
-  come first (ties by table name), then the column order in the source; a ``"order"`` list in the schema file overrides it.
+  come first, then the column order in the source; a ``"order"`` list in the schema file overrides it. The table order is
+  exact: at each step the next table is the first by name among those whose referenced tables are all placed; names are
+  compared by Unicode code point, case-sensitive, with no locale (``Bio`` before ``dispat``); every declared reference
+  counts for readiness (a table's reference to itself does not); if no table is ready (a cycle), the first remaining table
+  by name is placed (known limit: a table outside a cycle that references it can be placed before it).
 """
 
 from __future__ import annotations

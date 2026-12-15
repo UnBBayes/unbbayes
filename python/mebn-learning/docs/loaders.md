@@ -62,7 +62,19 @@ frequency ranking use only those rows.
 4. **Identifiers.** A string column with a different value in every row is an identifier. A numeric column is an
    identifier only if it is integer, unique per row, and named `id` or `…_id`; any other column of digits (for example a
    birth number) must be declared `"id"`, or it is binned as a number.
-5. **Template order** as above; the learner does not learn it.
+5. **Template order** as above; the learner does not learn it. The rule is exact (plan section 2.3; research lead, #1776), so that the
+   Java plug-in of mebn-learning 0.5.0 can match it:
+   - at each step the next table is the **first by name** among those whose referenced tables are all already placed;
+   - names are compared **by Unicode code point**, case-sensitive, with no locale (`Bio` before `dispat`; `Dispat` before `bio`).
+     Java's `String.compareTo` agrees except for characters outside the Basic Multilingual Plane; a `Collator` does not;
+   - **every declared reference counts** for readiness, even one that is not used later as a relation; a table's reference to
+     itself does not;
+   - if no table is ready (a cycle), the **first remaining table by name** is placed. Known limit: a table outside a cycle that
+     references it can be placed before it (`A` references `M`, `M` references `N`, `N` references `M` gives `A`, `M`, `N`).
+
+   `tests/test_relational.py` pins the order of the `uw-cse-like` fixture (`course`, `person`, `advisedBy`, `taughtBy`, worked by hand) and
+   each point above on small cases. The `"order"` list of a schema file replaces all of this. A registered run's per-database file has
+   **no `"order"` list** (research lead, #1776), so the order of such a run is this rule.
 
 ## The real data sets
 
