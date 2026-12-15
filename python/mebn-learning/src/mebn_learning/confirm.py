@@ -818,6 +818,13 @@ def h6(
 # ----------------------------------------------------------------------------------------------
 
 
+def _require_finite(what: str, values: np.ndarray) -> None:
+    """Ruling R21: a non-finite value in the input of a primary test stops the command instead of printing a verdict."""
+    bad = int((~np.isfinite(values)).sum())
+    if bad:
+        raise ValueError(f"{bad} of {len(values)} values in the input of {what} are not finite; no verdict is printed")
+
+
 def h6c(
     plan: SeedPlan,
     theories: int = THEORIES,
@@ -844,6 +851,7 @@ def h6c(
     base = plan.base(gshift)
     fr = _run(gshift_false_theory, [(base + i, size, margin) for i in range(theories)], jobs, gshift, drops, records)
     diffs = np.array([r["difference"] for r in sorted(ben, key=lambda r: r["seed"])], dtype=float)
+    _require_finite(f"the benefit test of H6 (C) on {gout}", diffs)
     iv = bs.cluster_bootstrap(diffs, bs.mean_stat, boot + 200, resamples)
     tests = [
         _test(

@@ -27,10 +27,11 @@ Why go through the MCP server and not write the side file directly? The side-fil
 belongs to the core (unbbayes.actions.Provenance), and save_network is its only writer. That
 way the importer can't drift from it, and every table is checked by the core as it is written.
 
-The default output folder, tools/gallery/out/, is not committed. The bnlearn files'
-redistribution licence is still an open question (docs/gallery/list.md), so nothing is shipped
-until it is settled. Then the output goes to examples/gallery/ (the path the Web gallery
-manifest, epic E1.2, will read).
+The default output folder, tools/gallery/out/, is not committed. The networks the gallery
+bundles (catalogue.SHIPPED, #1894: bnlearn's author permitted redistribution) are imported into
+examples/gallery/bnlearn/ and committed:
+
+    python3 -I tools/gallery/import_bnlearn.py --shipped --out examples/gallery/bnlearn
 
 The MCP server jar is taken from $UNBBAYES_MCP_JAR, else from mcp/target/unbbayes-mcp.jar
 (build it with ``mvn -q -pl mcp -am package -DskipTests``).
@@ -300,8 +301,9 @@ def manifest_entry(model_id, download_sha256, net_file, retrieved):
             "sha256": download_sha256,
             "retrieved": retrieved,
         },
-        "licence": dict(catalogue.BNLEARN_LICENCE),
-        "ship": catalogue.BNLEARN_SHIP,
+        "attribution": catalogue.attribution(model_id),
+        "licence": catalogue.licence(model_id),
+        "ship": catalogue.ship(model_id),
     }
 
 
@@ -356,12 +358,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("models", nargs="*", help="model ids from tools/gallery/catalogue.py")
     parser.add_argument("--all", action="store_true", help="import every model in the catalogue")
+    parser.add_argument("--shipped", action="store_true",
+                        help="import the models the gallery bundles (catalogue.SHIPPED, #1894)")
     parser.add_argument("--out", default=DEFAULT_OUT, help="output folder (default: %(default)s)")
     parser.add_argument("--jar", default=os.environ.get("UNBBAYES_MCP_JAR", DEFAULT_JAR))
     args = parser.parse_args(argv)
-    ids = sorted(catalogue.MODELS) if args.all else args.models
+    ids = sorted(catalogue.MODELS) if args.all else sorted(catalogue.SHIPPED) if args.shipped else args.models
     if not ids:
-        parser.error("name at least one model, or pass --all")
+        parser.error("name at least one model, or pass --all or --shipped")
     out_dir = os.path.abspath(args.out)
     os.makedirs(out_dir, exist_ok=True)
     entries, failed = [], []

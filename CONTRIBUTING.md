@@ -10,6 +10,13 @@ mentor are on the
 [mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
 start, so that two people don't do the same work.
 
+**Questions.** Ask in [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions), in the Q&A category: a question
+there helps the next person too. Ideas that aren't ready to be an issue go in its Ideas category.
+The SourceForge mailing lists and forums are retired (#1954).
+
+**Security problems.** Don't post them in public: report them privately, as
+[SECURITY.md](SECURITY.md) explains (Security tab → Report a vulnerability).
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers
@@ -94,6 +101,17 @@ The conventions used in this repository:
    what a page under `docs/` describes updates that page in the same PR (see
    [Contributing to the docs](docs/project/contributing-docs.md)). The PR
    template has the checklist.
+
+### PR labels check
+
+Every pull request needs two labels, or the `PR labels` check
+([`.github/workflows/pr-labels.yml`](.github/workflows/pr-labels.yml)) fails and says which one is missing:
+
+- a **gate**: `gate:auto` (merges when CI is green and the team's reviewer approves), `gate:tl` (also needs the Uber TL:
+  big or risky changes) or `gate:rommel` (a major direction change, waits for Rommel);
+- a **project**: `project:core`, `project:web`, `project:mcp`, `project:python`, ... so the PR goes to that team's reviewer.
+
+Add the label on the PR page and the check re-runs by itself. PRs opened by Dependabot are exempt.
 
 ### Fast PR checks
 

@@ -23,6 +23,14 @@
 				<include>RELEASE.txt</include>
 			</includes>
 		</fileSet>
+		<!-- default logging configuration, read by the launchers (#1735) -->
+		<fileSet>
+			<directory>src/assembly</directory>
+			<outputDirectory>.</outputDirectory>
+			<includes>
+				<include>log4j2.xml</include>
+			</includes>
+		</fileSet>
 		<fileSet>
 			<directory>release-examples</directory>
 			<outputDirectory>examples</outputDirectory>

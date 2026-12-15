@@ -19,7 +19,7 @@ passo 10.
 ## 1. A página inicial
 
 A página inicial tem **Nova rede**, **Abrir um arquivo…** (ou solte um arquivo na página), quatro
-exemplos e as redes deste servidor. Abaixo da linha de conexão estão as versões do editor web e do
+exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Abaixo da linha de conexão estão as versões do editor web e do
 núcleo.
 
 ![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/tutorials/web-pt/1-start.png)

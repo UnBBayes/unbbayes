@@ -1,7 +1,8 @@
 """The evaluation plan is frozen: its text and its hash change together, and only by an amendment.
 
 ``docs/evaluation-plan.md`` is the pre-registered plan, frozen at version 1.0 on 13 December 2026 and
-changed since only by amendments (version 1.1 is amendment 1; issues #1719 and #1721).
+changed since only by amendments (version 1.1 is amendment 1, issues #1719 and #1721; version 1.2 is
+amendment 2, issue #1909).
 ``docs/evaluation-plan.sha256`` holds its SHA-256 in the format of ``shasum -a 256``, and
 ``docs/evaluation-plan-freeze.md`` is the record of the freeze and the rule for amendments.
 
@@ -33,6 +34,7 @@ RECORD = DOCS / "evaluation-plan-freeze.md"
 VERSIONS = {
     "1.0": "871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d",
     "1.1": "2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f",
+    "1.2": "c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547",
 }
 
 #: The commit on ``main`` that holds the text of each version: the merge of the pull request that made it.
@@ -41,6 +43,7 @@ VERSIONS = {
 PINS = {
     "1.0": "7d7fa59acf53e30858cf18bf62e046f33d0bf756",
     "1.1": "e3bf858de6c791c5c6310ffa000032b9e5ddf0fc",
+    "1.2": "7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb",
 }
 
 #: Where the plan is at the pinned commits, from the root of the repository.
@@ -48,7 +51,7 @@ PLAN_IN_REPOSITORY = "python/mebn-learning/docs/evaluation-plan.md"
 
 #: The rulings on the measures of H1, H2 and H6 (issue #1719), by the tags that issues, pull requests and code
 #: cite. Each has one entry in the record's "Deviations and readings". A later ruling adds its tag; none is removed.
-RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 21)))
+RULINGS = ("Item 6a", "Item 6b", *(f"R{i}" for i in range(1, 23)))
 
 #: An invented commit SHA for the examples of the seed rule. It is no run freeze.
 EXAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"

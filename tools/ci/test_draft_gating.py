@@ -25,7 +25,7 @@ WEB_GATE = ("if: needs.changes.outputs.web == 'true' && "
 # workflow -> (jobs a draft skips, jobs a draft still runs)
 GATED = {
     "web.yml": ({"server", "e2e", "image"}, {"client", "openapi", "changes", "image-gate"}),
-    "python.yml": ({"test", "sdist"}, {"lint"}),
+    "python.yml": ({"test", "sdist", "live"}, {"lint"}),
 }
 GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft

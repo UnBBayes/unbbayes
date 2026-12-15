@@ -1,0 +1,363 @@
+net
+{
+     node_size = (0 0);
+     name = "child.source";
+     tree = "()";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node BirthAsphyxia
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node HypDistrib
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Equal" "Unequal");
+}
+
+node HypoxiaInO2
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Mild" "Moderate" "Severe");
+}
+
+node CO2
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Low" "High");
+}
+
+node ChestXray
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Oligaemic" "Plethoric" "Grd_Glass" "Asy/Patch");
+}
+
+node Grunting
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node LVHreport
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node LowerBodyO2
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("<5" "5-12" "12+");
+}
+
+node RUQO2
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("<5" "5-12" "12+");
+}
+
+node CO2Report
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("<7.5" ">=7.5");
+}
+
+node XrayReport
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Oligaemic" "Plethoric" "Grd_Glass" "Asy/Patchy");
+}
+
+node Disease
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("PFC" "TGA" "Fallot" "PAIVS" "TAPVD" "Lung");
+}
+
+node GruntingReport
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node Age
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("0-3_days" "4-10_days" "11-30_days");
+}
+
+node LVH
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+node DuctFlow
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Lt_to_Rt" "None" "Rt_to_Lt");
+}
+
+node CardiacMixing
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("None" "Mild" "Complete" "Transp.");
+}
+
+node LungParench
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Congested" "Abnormal");
+}
+
+node LungFlow
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Low" "High");
+}
+
+node Sick
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("yes" "no");
+}
+
+potential (BirthAsphyxia)
+{
+ data = ( 0.1 0.9 );
+}
+
+potential (HypDistrib | DuctFlow CardiacMixing)
+{
+ data = ((( 0.95 0.05 )
+( 0.95 0.05 )
+( 0.95 0.05 )
+( 0.95 0.05 ))
+(( 0.95 0.05 )
+( 0.95 0.05 )
+( 0.95 0.05 )
+( 0.95 0.05 ))
+(( 0.05 0.95 )
+( 0.5 0.5 )
+( 0.95 0.05 )
+( 0.5 0.5 )));
+}
+
+potential (HypoxiaInO2 | CardiacMixing LungParench)
+{
+ data = ((( 0.93 0.05 0.02 )
+( 0.15 0.8 0.05 )
+( 0.7 0.2 0.1 ))
+(( 0.1 0.8 0.1 )
+( 0.1 0.75 0.15 )
+( 0.1 0.65 0.25 ))
+(( 0.1 0.7 0.2 )
+( 0.05 0.65 0.3 )
+( 0.1 0.5 0.4 ))
+(( 0.02 0.18 0.8 )
+( 0.1 0.3 0.6 )
+( 0.02 0.18 0.8 )));
+}
+
+potential (CO2 | LungParench)
+{
+ data = (( 0.8 0.1 0.1 )
+( 0.65 0.05 0.3 )
+( 0.45 0.05 0.5 ));
+}
+
+potential (ChestXray | LungParench LungFlow)
+{
+ data = ((( 0.9 0.03 0.03 0.01 0.03 )
+( 0.14 0.8 0.02 0.02 0.02 )
+( 0.15 0.01 0.79 0.04 0.01 ))
+(( 0.05 0.02 0.15 0.7 0.08 )
+( 0.05 0.22 0.08 0.5 0.15 )
+( 0.05 0.02 0.4 0.4 0.13 ))
+(( 0.05 0.05 0.05 0.05 0.8 )
+( 0.05 0.15 0.05 0.05 0.7 )
+( 0.24 0.33 0.03 0.34 0.06 )));
+}
+
+potential (Grunting | LungParench Sick)
+{
+ data = ((( 0.2 0.8 )
+( 0.05 0.95 ))
+(( 0.4 0.6 )
+( 0.2 0.8 ))
+(( 0.8 0.2 )
+( 0.6 0.4 )));
+}
+
+potential (LVHreport | LVH)
+{
+ data = (( 0.9 0.1 )
+( 0.05 0.95 ));
+}
+
+potential (LowerBodyO2 | HypDistrib HypoxiaInO2)
+{
+ data = ((( 0.1 0.3 0.6 )
+( 0.3 0.6 0.1 )
+( 0.5 0.4 0.1 ))
+(( 0.4 0.5 0.1 )
+( 0.5 0.45 0.05 )
+( 0.6 0.35 0.05 )));
+}
+
+potential (RUQO2 | HypoxiaInO2)
+{
+ data = (( 0.1 0.3 0.6 )
+( 0.3 0.6 0.1 )
+( 0.5 0.4 0.1 ));
+}
+
+potential (CO2Report | CO2)
+{
+ data = (( 0.9 0.1 )
+( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
+potential (XrayReport | ChestXray)
+{
+ data = (( 0.8 0.06 0.06 0.02 0.06 )
+( 0.1 0.8 0.02 0.02 0.06 )
+( 0.1 0.02 0.8 0.02 0.06 )
+( 0.08 0.02 0.1 0.6 0.2 )
+( 0.08 0.02 0.1 0.1 0.7 ));
+}
+
+potential (Disease | BirthAsphyxia)
+{
+ data = (( 0.2 0.3 0.25 0.15 0.05 0.05 )
+( 0.03061224 0.33673468 0.29591838 0.23469388 0.05102041 0.05102041 ));
+}
+
+potential (GruntingReport | Grunting)
+{
+ data = (( 0.8 0.2 )
+( 0.1 0.9 ));
+}
+
+potential (Age | Disease Sick)
+{
+ data = ((( 0.95 0.03 0.02 )
+( 0.85 0.1 0.05 ))
+(( 0.8 0.15 0.05 )
+( 0.7 0.2 0.1 ))
+(( 0.7 0.15 0.15 )
+( 0.25 0.25 0.5 ))
+(( 0.8 0.15 0.05 )
+( 0.8 0.15 0.05 ))
+(( 0.8 0.15 0.05 )
+( 0.7 0.2 0.1 ))
+(( 0.9 0.08 0.02 )
+( 0.8 0.15 0.05 )));
+}
+
+potential (LVH | Disease)
+{
+ data = (( 0.1 0.9 )
+( 0.1 0.9 )
+( 0.1 0.9 )
+( 0.9 0.1 )
+( 0.05 0.95 )
+( 0.1 0.9 ));
+}
+
+potential (DuctFlow | Disease)
+{
+ data = (( 0.15 0.05 0.8 )
+( 0.1 0.8 0.1 )
+( 0.8 0.2 0.0 )
+( 1.0 0.0 0.0 )
+( 0.33 0.33 0.34 )
+( 0.2 0.4 0.4 ));
+}
+
+potential (CardiacMixing | Disease)
+{
+ data = (( 0.4 0.43 0.15 0.02 )
+( 0.02 0.09 0.09 0.8 )
+( 0.02 0.16 0.8 0.02 )
+( 0.01 0.02 0.95 0.02 )
+( 0.01 0.03 0.95 0.01 )
+( 0.4 0.53 0.05 0.02 ));
+}
+
+potential (LungParench | Disease)
+{
+ data = (( 0.6 0.1 0.3 )
+( 0.8 0.05 0.15 )
+( 0.8 0.05 0.15 )
+( 0.8 0.05 0.15 )
+( 0.1 0.6 0.3 )
+( 0.03 0.25 0.72 ));
+}
+
+potential (LungFlow | Disease)
+{
+ data = (( 0.3 0.65 0.05 )
+( 0.2 0.05 0.75 )
+( 0.15 0.8 0.05 )
+( 0.1 0.85 0.05 )
+( 0.3 0.1 0.6 )
+( 0.7 0.1 0.2 ));
+}
+
+potential (Sick | Disease)
+{
+ data = (( 0.4 0.6 )
+( 0.3 0.7 )
+( 0.2 0.8 )
+( 0.3 0.7 )
+( 0.7 0.3 )
+( 0.7 0.3 ));
+}
+

@@ -1,0 +1,38 @@
+# PR labels check (agent-org#282): a pull request must carry a `gate:*` label and a `project:*` label, or this check fails and
+# says which one to add. 36 % of merged PRs had no `project:` label (so no team reviewer could be routed to them) and 13 % had no
+# gate label (the slowest class to first review). The rules, and why, are in tools/ci/pr_labels.py (tests: tools/ci/test_pr_labels.py).
+#
+# One job, `labels`, that reports on every PR (no `paths:` filter), so it can be required (Settings > Branches / the ruleset: the
+# Chief of Staff adds it after Rommel's go; the check's name is `labels`). It re-runs when a label is added or removed, so adding the
+# missing label clears it without a push. Read-only token; it reads the event's labels and nothing else.
+#
+# Why pull_request_target, and why that is safe here: the job must run the BASE branch's tools/ci/pr_labels.py, not the PR's copy, or a PR
+# could edit the script to exit 0 and pass a required check. pull_request_target runs this workflow file from the base branch and gives a
+# token, so the usual danger is checking out and running the PR's code. This job never does: `actions/checkout` has no `ref`, so it checks
+# out the base branch (sparse: that single script); the PR's code is never fetched or run; the token is `contents: read` only; and the
+# script reads the event's JSON (labels, author) as data and prints. Nothing from the PR is interpolated into a shell command.
+name: PR labels
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/pr_labels.py
+          sparse-checkout-cone-mode: false
+      - name: Require a gate:* and a project:* label
+        run: python3 tools/ci/pr_labels.py

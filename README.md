@@ -15,7 +15,8 @@ UnBBayes is developed at the University of Brasília (UnB) and George Mason
 University (GMU), and has been in development since 2001.
 
 - Source, issues and releases: <https://github.com/UnBBayes/unbbayes> (official home since December 2026)
-- Former project page (read-only archive, mailing lists): <https://sourceforge.net/projects/unbbayes/>
+- Questions, ideas and showing your work: [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions) (it replaces the SourceForge forums and mailing lists, #1954)
+- Former project page (read-only archive): <https://sourceforge.net/projects/unbbayes/>
 - How to cite: [Cite UnBBayes](#cite-unbbayes) and [`CITATION.cff`](CITATION.cff); paper: [`paper.md`](paper.md)
 - Release notes: [`RELEASE.txt`](RELEASE.txt)
 - Older notes (Maven/Eclipse set-up, release steps, logging): [`README.txt`](README.txt)

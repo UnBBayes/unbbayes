@@ -39,6 +39,11 @@ exclude = [
   # mkdocs --strict at build time, and it is not published until GitHub Pages
   # is enabled for the repository.
   '^https://unbbayes\.github\.io/unbbayes',
+  # The same for the site's own domain since #1300. A page's canonical link names its live URL, which is 404 until
+  # the release that adds the page deploys, so a manual deploy's check reported every new page (#1929).
+  '^https://unbbayes\.org/unbbayes/',
+  # The web editor's own-computer address in the hosting pages: nothing listens there on a CI runner.
+  '^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$)',
   # Material's preconnect hints to Google Fonts: the bare hosts answer 404 by
   # design; they are not links a reader follows.
   '^https://fonts\.googleapis\.com/?$',

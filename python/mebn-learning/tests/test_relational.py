@@ -333,6 +333,57 @@ def test_table_order_is_referenced_first_with_ties_by_name_whatever_the_file_ord
         for f in load_csv_database(folder).foreign_keys:
             if f.references != f.table and f.table in first and f.references in first:
                 assert first[f.references] < first[f.table]
-        # among tables that are not in the way of each other the order is alphabetical at each step
-        assert tables == sorted(tables, key=lambda t: first[t])
+        # worked by hand: course and person have no references and course comes first by name; then person (both link tables
+        # wait for it); then advisedBy (references person), then taughtBy (references course and person)
+        from mebn_learning.relational import _table_order
+
+        assert _table_order(load_csv_database(folder)) == ["course", "person", "advisedBy", "taughtBy"]
+        assert list(first) == ["course", "person"]  # the two link tables have no attributes, so no template
     assert orders[0] == orders[1]
+
+
+def _database(tables: list[str], references: list[tuple[str, str]]) -> RawDatabase:
+    """Tables with one column each, listed in the given file order, and the declared foreign keys."""
+    raw = {t: RawTable(t, ["x"], {"x": [1]}, primary_key=[]) for t in tables}
+    return RawDatabase("t", raw, [ForeignKey(a, ("x",), b) for a, b in references])
+
+
+def _order(tables, references=()):
+    from mebn_learning.relational import _table_order
+
+    return _table_order(_database(list(tables), list(references)))
+
+
+def test_the_next_table_is_the_first_by_name_among_those_whose_references_are_placed():
+    """Issue #1795: written out by hand; a tie-break by any other key, or by file order, fails one of these."""
+    # no references: the order is by name whatever the file order; a file-order tie-break gives ["b", "a", "c"] here
+    assert _order(["b", "a", "c"]) == ["a", "b", "c"] == _order(["c", "b", "a"])
+    # x waits for z; y does not: y, z are ready at the start, y is first by name, then z, then x
+    assert _order(["x", "z", "y"], [("x", "z")]) == ["y", "z", "x"]
+    # a greedy walk down the references (depth first) would give z, x, y; by-name readiness gives y first
+    assert _order(["z", "y", "x"], [("x", "z")]) == ["y", "z", "x"]
+    # a table with two references waits for both
+    assert _order(["t", "a", "b", "c"], [("t", "c"), ("t", "a")]) == ["a", "b", "c", "t"]
+
+
+def test_names_are_compared_by_code_point_case_sensitive_and_without_a_locale():
+    assert _order(["dispat", "Bio"]) == [
+        "Bio",
+        "dispat",
+    ]  # a case-insensitive or locale order gives Bio, dispat only by luck
+    assert _order(["bio", "Dispat"]) == ["Dispat", "bio"]  # here a case-insensitive order would put bio first
+    assert _order(["a", "B", "_", "9"]) == ["9", "B", "_", "a"]  # '9' < 'B' < '_' < 'a'
+
+
+def test_every_declared_reference_counts_but_a_self_reference_does_not():
+    # a reference that no relation would use later still makes the table wait
+    assert _order(["a", "b"], [("a", "b")]) == ["b", "a"]
+    # a table that references itself is ready when its other references are placed
+    assert _order(["a", "b"], [("a", "a")]) == ["a", "b"]
+    assert _order(["a", "b"], [("a", "a"), ("a", "b")]) == ["b", "a"]
+
+
+def test_a_cycle_places_the_first_remaining_table_by_name_and_the_known_limit():
+    assert _order(["b", "a"], [("a", "b"), ("b", "a")]) == ["a", "b"]  # a two-table cycle
+    # known limit: A references M, M references N, N references M: the cycle M, N is entered by name, A is placed first
+    assert _order(["N", "M", "A"], [("A", "M"), ("M", "N"), ("N", "M")]) == ["A", "M", "N"]

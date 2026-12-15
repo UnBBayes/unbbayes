@@ -86,6 +86,9 @@
 				<exclude>*:xml-apis:*</exclude>
 				<!-- also in the core download's lib folder (#319) -->
 				<exclude>log4j:log4j</exclude>
+				<!-- the core's lib folder has SLF4J and Log4j 2 (#1735); the plug-in's class loader sees them -->
+				<exclude>org.apache.logging.log4j:*</exclude>
+				<exclude>org.slf4j:*</exclude>
 				<exclude>com.formdev:*</exclude>
 				<exclude>com.github.weisj:*</exclude>
 			</excludes>

@@ -1,10 +1,10 @@
-# Gallery models: the first nineteen
+# Gallery models: the first twenty
 
-This page lists the first nineteen models for the UnBBayes gallery. For each model it gives:
+This page lists the first twenty models for the UnBBayes gallery. For each model it gives:
 
 - where the model comes from and how to cite it;
 - what we know about its licence, and the evidence;
-- whether we **ship** a copy or only **link** to the source. **No model is shipped yet:** no licence clearly allows redistribution, so each entry links to its source.
+- whether we **ship** a copy or only **link** to the source. **Five bnlearn networks are shipped** (Sachs, CHILD, Insurance, Hailfinder and Win95pts), in [`examples/gallery/bnlearn/`](https://github.com/UnBBayes/unbbayes/tree/main/examples/gallery/bnlearn): bnlearn's author permitted their redistribution. Every other entry links to its source.
 
 **The rule:** a model without a clear licence to redistribute is linked, not shipped.
 
@@ -22,7 +22,8 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 
 - Every page has the same footer: "The contents of this page are licensed under the Creative Commons Attribution-Share Alike License", linking to CC BY-SA 3.0.
 - The pages say nothing about the downloadable network files. Those files encode models from the cited papers.
-- **Our reading:** the licence of the *files* is not clearly stated, so they are **linked**, not shipped.
+- **Permission (14 Dec 2026):** Prof. Marco Scutari, bnlearn's author, permitted redistribution of the network files (permission from M. Scutari by email, 14 Dec 2026). The gallery ships five of them; the others stay linked until they're picked for the gallery.
+- **Attribution** goes with every shipped file, in its `gallery.yaml` entry: the bnlearn repository, the HUJI Bayesian network repository (Gal Elidan, <https://www.cs.huji.ac.il/w~galel/Repository/>) where the parameters come from, and the original paper. CHILD isn't in HUJI, and Sachs was re-learned by bnlearn from the data of Sachs et al. (2005).
 - If the files were ever shipped under CC BY-SA 3.0, both of its terms would apply: **attribution** (each file's citation and its bnlearn source go with it) and **share-alike** (the converted `.net` files and their provenance stay under CC BY-SA 3.0).
 
 **bnRep** (Manuele Leonelli)
@@ -41,13 +42,13 @@ Every DOI on this page resolves at doi.org, and Crossref shows the title we cite
 
 We checked this on 2026-12-13 with UnBBayes MCP 1.0.0, using `open_network`, then `query` with no evidence. The files were the bnlearn `.net.gz` downloads; their SHA-256 values are in `tools/gallery/catalogue.py`.
 
-- **14 of the 16 bnlearn networks** we checked open and give exact marginals. (The 16 are the 15 on this list plus Win95pts, which is not listed because no source gives a primary citation for it.)
+- **14 of the 16 bnlearn networks** we checked open and give exact marginals. (The 16 are the 15 bnlearn networks on this list before Win95pts was added in #1894, plus Win95pts.)
 - **Pathfinder doesn't open.** The core's NET reader rejects numbers written in scientific notation (`0.000e+00`, line 462). This is a known bug ([#1684](https://github.com/UnBBayes/unbbayes/issues/1684)); once it's fixed, Pathfinder can be imported like the others.
 - **Barley opens, but `query` refuses it.** Its junction tree has 25,948,259 clique-table entries, and the MCP server's limit is 20,000,000. So Barley is listed as **desktop only: too large for the web query limit**.
 
 ## Credits for the test values
 
-The gallery's tests compare UnBBayes with reference marginals computed with pgmpy 1.1.2 from the [bnlearn Bayesian Network Repository](https://www.bnlearn.com/bnrepository/)'s BIF files (pages licensed under CC BY-SA 3.0) for Asia (Lauritzen & Spiegelhalter 1988), ALARM (Beinlich et al. 1989), CHILD (Spiegelhalter & Cowell 1992) and Cancer (Korb & Nicholson 2010). These are derived numbers, not copies of the networks; details in `tools/gallery/tests/fixtures/README.md`.
+The gallery's tests compare UnBBayes with reference marginals computed with pgmpy 1.1.2 from the [bnlearn Bayesian Network Repository](https://www.bnlearn.com/bnrepository/)'s BIF files (pages licensed under CC BY-SA 3.0) for Asia (Lauritzen & Spiegelhalter 1988), ALARM (Beinlich et al. 1989), CHILD (Spiegelhalter & Cowell 1992), Cancer (Korb & Nicholson 2010), and the five shipped networks: Sachs (Sachs et al. 2005), Insurance (Binder et al. 1997), Hailfinder (Abramson et al. 1996) and Win95pts (HUJI repository, contributed by J. Breese). The shipped copies give the same marginals within 1e-5. These are derived numbers, not copies of the networks; details in `tools/gallery/tests/fixtures/README.md`.
 
 ## The list
 
@@ -55,18 +56,18 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 **Ship / link** means:
 
-- **ship** would mean the gallery redistributes a copy. No entry is marked ship: no licence clearly allows it;
+- **ship** means the gallery redistributes a copy, in `examples/gallery/bnlearn/`, with its provenance file and its `gallery.yaml` entry (#1894);
 - **link** means a link to the source; nothing is redistributed;
-- **link → import** means linked now, and imported by `tools/gallery/import_bnlearn.py` (#1317) if a licence ever clearly allows shipping; until then, only into a local folder.
+- **link → import** means linked now, and imported by `tools/gallery/import_bnlearn.py` (#1317) into a local folder only, until it is picked for the gallery.
 
 ### Classic
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 1 | `asia` | Asia (chest clinic) | Medicine (teaching) | 8 / 8, 18 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-small.html#asia)** · bnlearn `asia`. S. L. Lauritzen, D. J. Spiegelhalter, "Local computations with probabilities on graphical structures and their application to expert systems", *JRSS B* 50(2), 1988. doi:[10.1111/j.2517-6161.1988.tb01721.x](https://doi.org/10.1111/j.2517-6161.1988.tb01721.x) | bnlearn files: not stated | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/asia.net`) |
-| 2 | `alarm` | ALARM | Medicine (patient monitoring) | 37 / 46, 509 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#alarm)** · bnlearn `alarm`. I. A. Beinlich, H. J. Suermondt, R. M. Chavez, G. F. Cooper, "The ALARM monitoring system…", AIME 1989, Springer. doi:[10.1007/978-3-642-93437-7_28](https://doi.org/10.1007/978-3-642-93437-7_28) | bnlearn files: not stated | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/alarm.net`) |
-| 3 | `sachs` | Sachs protein signalling | Biology | 11 / 17, 178 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-small.html#sachs)** · bnlearn `sachs`. K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan, "Causal protein-signaling networks derived from multiparameter single-cell data", *Science* 308, 2005. doi:[10.1126/science.1105809](https://doi.org/10.1126/science.1105809) | bnlearn files: not stated | link → import |
-| 4 | `child` | CHILD | Medicine (neonatal diagnosis) | 20 / 25, 230 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#child)** · bnlearn `child`. D. J. Spiegelhalter, R. G. Cowell, "Learning in probabilistic expert systems", *Bayesian Statistics 4*, Clarendon Press, 1992 (no DOI) | bnlearn files: not stated | link → import |
+| 1 | `asia` | Asia (chest clinic) | Medicine (teaching) | 8 / 8, 18 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-small.html#asia)** · bnlearn `asia`. S. L. Lauritzen, D. J. Spiegelhalter, "Local computations with probabilities on graphical structures and their application to expert systems", *JRSS B* 50(2), 1988. doi:[10.1111/j.2517-6161.1988.tb01721.x](https://doi.org/10.1111/j.2517-6161.1988.tb01721.x) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/asia.net`) |
+| 2 | `alarm` | ALARM | Medicine (patient monitoring) | 37 / 46, 509 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#alarm)** · bnlearn `alarm`. I. A. Beinlich, H. J. Suermondt, R. M. Chavez, G. F. Cooper, "The ALARM monitoring system…", AIME 1989, Springer. doi:[10.1007/978-3-642-93437-7_28](https://doi.org/10.1007/978-3-642-93437-7_28) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import (`ship: false`; UnBBayes already has an older copy in `examples/bn/net/alarm.net`) |
+| 3 | `sachs` | Sachs protein signalling | Biology | 11 / 17, 178 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-small.html#sachs)** · bnlearn `sachs`. K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan, "Causal protein-signaling networks derived from multiparameter single-cell data", *Science* 308, 2005. doi:[10.1126/science.1105809](https://doi.org/10.1126/science.1105809) Parameters re-learned by bnlearn from the paper's data. | bnlearn files: **redistribution permitted** (permission from M. Scutari by email, 14 Dec 2026) | **ship** ([`examples/gallery/bnlearn/sachs.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/sachs.net)) |
+| 4 | `child` | CHILD | Medicine (neonatal diagnosis) | 20 / 25, 230 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#child)** · bnlearn `child`. D. J. Spiegelhalter, R. G. Cowell, "Learning in probabilistic expert systems", *Bayesian Statistics 4*, Clarendon Press, 1992 (no DOI) Not in the HUJI repository. | bnlearn files: **redistribution permitted** (permission from M. Scutari by email, 14 Dec 2026) | **ship** ([`examples/gallery/bnlearn/child.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/child.net)) |
 
 1. **Asia.** It's the classic first network: a visit to Asia, smoking, and three lung diseases behind one X-ray and one symptom. It's small enough to read every table, and it shows explaining away (a positive X-ray raises both tuberculosis and cancer). It's the natural first stop in the gallery.
 2. **ALARM.** It's an anaesthesia monitoring model, and the standard medium-sized benchmark for inference and structure learning. In the gallery it shows a realistic diagnostic network with many observable alarms and a few hidden causes.
@@ -99,8 +100,8 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 10 | `hepar2` | HEPAR II | Medicine (liver disorders) | 70 / 123, 1,453 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-large.html#hepar2)** · bnlearn `hepar2`. A. Oniśko, *Probabilistic Causal Models in Medicine: Application to Diagnosis of Liver Disorders*, PhD thesis, Polish Academy of Sciences, 2003 (no DOI) | bnlearn files: not stated | link → import |
-| 11 | `pathfinder` | Pathfinder | Medicine (lymph-node pathology) | 109 / 195, 72,079 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-verylarge.html#pathfinder)** · bnlearn `pathfinder`. D. Heckerman, E. Horvitz, B. Nathwani, "Toward normative expert systems: Part I. The Pathfinder project", *Methods of Information in Medicine* 31, 1992. doi:[10.1055/s-0038-1634867](https://doi.org/10.1055/s-0038-1634867) | bnlearn files: not stated | link only: **the core can't read the bnlearn file yet** (scientific notation) |
+| 10 | `hepar2` | HEPAR II | Medicine (liver disorders) | 70 / 123, 1,453 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-large.html#hepar2)** · bnlearn `hepar2`. A. Oniśko, *Probabilistic Causal Models in Medicine: Application to Diagnosis of Liver Disorders*, PhD thesis, Polish Academy of Sciences, 2003 (no DOI) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import |
+| 11 | `pathfinder` | Pathfinder | Medicine (lymph-node pathology) | 109 / 195, 72,079 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-verylarge.html#pathfinder)** · bnlearn `pathfinder`. D. Heckerman, E. Horvitz, B. Nathwani, "Toward normative expert systems: Part I. The Pathfinder project", *Methods of Information in Medicine* 31, 1992. doi:[10.1055/s-0038-1634867](https://doi.org/10.1055/s-0038-1634867) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link only: **the core can't read the bnlearn file yet** (scientific notation) |
 
 10. **HEPAR II.** It diagnoses liver disorders from risk factors, symptoms and lab tests, and its numbers were learned from a clinical database. It's a real-sized diagnostic model that still runs instantly.
 11. **Pathfinder.** It was one of the first expert systems to use a Bayesian network, for diagnosing lymph-node diseases. It's historically important. UnBBayes already ships its own copy (`examples/bn/net/Pathfinder.net`), but that copy's provenance is not recorded, so this entry links the bnlearn source until the reader bug is fixed.
@@ -109,8 +110,8 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
-| 12 | `mildew` | Mildew (MIDAS) | Agriculture | 35 / 46, 540,150 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#mildew)** · bnlearn `mildew`. A. L. Jensen, F. V. Jensen, "MIDAS: an influence diagram for management of mildew in winter wheat", UAI 1996 (no DOI found) | bnlearn files: not stated | link → import |
-| 13 | `hailfinder` | Hailfinder | Weather forecasting | 56 / 66, 2,656 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-large.html#hailfinder)** · bnlearn `hailfinder`. B. Abramson, J. Brown, W. Edwards, A. Murphy, R. L. Winkler, "Hailfinder: a Bayesian system for forecasting severe weather", *Int. J. Forecasting* 12(1), 1996. doi:[10.1016/0169-2070(95)00664-8](https://doi.org/10.1016/0169-2070(95)00664-8) | bnlearn files: not stated | link → import |
+| 12 | `mildew` | Mildew (MIDAS) | Agriculture | 35 / 46, 540,150 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#mildew)** · bnlearn `mildew`. A. L. Jensen, F. V. Jensen, "MIDAS: an influence diagram for management of mildew in winter wheat", UAI 1996 (no DOI found) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import |
+| 13 | `hailfinder` | Hailfinder | Weather forecasting | 56 / 66, 2,656 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-large.html#hailfinder)** · bnlearn `hailfinder`. B. Abramson, J. Brown, W. Edwards, A. Murphy, R. L. Winkler, "Hailfinder: a Bayesian system for forecasting severe weather", *Int. J. Forecasting* 12(1), 1996. doi:[10.1016/0169-2070(95)00664-8](https://doi.org/10.1016/0169-2070(95)00664-8) Parameters from the [HUJI repository](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/hailfinder/hailfinder.htm). | bnlearn files: **redistribution permitted** (permission from M. Scutari by email, 14 Dec 2026) | **ship** ([`examples/gallery/bnlearn/hailfinder.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/hailfinder.net)) |
 
 12. **Mildew.** It's the chance part of MIDAS, which advises on fungicide for winter wheat from the weather, the crop and mildew. Its tables are large (over half a million parameters) but its structure is easy to read, so it shows how big a CPT can get.
 13. **Hailfinder.** It forecasts severe summer hail in north-eastern Colorado by combining meteorological observations with expert judgement. It's a classic example of a model elicited from experts.
@@ -120,10 +121,10 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 | # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
 |---|---|---|---|---|---|---|---|
 | 14 | `survey` | Survey (transport use) | Social science (teaching) | 6 / 6, 21 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-small.html#survey)** · bnlearn `survey`. M. Scutari, J.-B. Denis, *Bayesian Networks with Examples in R*, 2nd ed., Chapman & Hall, 2021. doi:[10.1201/9780429347436](https://doi.org/10.1201/9780429347436) | Book example: link only (textbook rule) | link only |
-| 15 | `insurance` | Insurance | Car-insurance risk | 27 / 52, 1,008 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#insurance)** · bnlearn `insurance`. J. Binder, D. Koller, S. Russell, K. Kanazawa, "Adaptive probabilistic networks with hidden variables", *Machine Learning* 29, 1997. doi:[10.1023/A:1007421730016](https://doi.org/10.1023/A:1007421730016) | bnlearn files: not stated | link → import |
-| 16 | `water` | Water (wastewater treatment) | Engineering (process control) | 32 / 66, 10,083 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#water)** · bnlearn `water`. F. V. Jensen, U. Kjærulff, K. G. Olesen, J. Pedersen, technical report (in Danish), Judex Datasystemer, Aalborg, 1989 (no DOI) | bnlearn files: not stated | link → import |
-| 17 | `andes` | ANDES (physics tutoring) | Education (student modelling) | 223 / 338, 1,157 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-verylarge.html#andes)** · bnlearn `andes`. C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel, "On-line student modeling for coached problem solving using Bayesian networks", *User Modeling (UM97)*, Springer, 1997. doi:[10.1007/978-3-7091-2670-7_24](https://doi.org/10.1007/978-3-7091-2670-7_24) | bnlearn files: not stated | link → import |
-| 18 | `barley` | Barley | Agriculture | 48 / 84, 114,005 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#barley)** · bnlearn `barley`: a preliminary model from the Danish project on malting barley grown without pesticides (K. Kristensen, I. A. Rasmussen and others; no year or venue on the page) | bnlearn files: not stated | link only; **desktop only: too large for the web query limit** |
+| 15 | `insurance` | Insurance | Car-insurance risk | 27 / 52, 1,008 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#insurance)** · bnlearn `insurance`. J. Binder, D. Koller, S. Russell, K. Kanazawa, "Adaptive probabilistic networks with hidden variables", *Machine Learning* 29, 1997. doi:[10.1023/A:1007421730016](https://doi.org/10.1023/A:1007421730016) Parameters from the [HUJI repository](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/insurance/insurance.htm) (developed by Doug Edwards; contributed by John Binder). | bnlearn files: **redistribution permitted** (permission from M. Scutari by email, 14 Dec 2026) | **ship** ([`examples/gallery/bnlearn/insurance.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/insurance.net)) |
+| 16 | `water` | Water (wastewater treatment) | Engineering (process control) | 32 / 66, 10,083 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#water)** · bnlearn `water`. F. V. Jensen, U. Kjærulff, K. G. Olesen, J. Pedersen, technical report (in Danish), Judex Datasystemer, Aalborg, 1989 (no DOI) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import |
+| 17 | `andes` | ANDES (physics tutoring) | Education (student modelling) | 223 / 338, 1,157 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-verylarge.html#andes)** · bnlearn `andes`. C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel, "On-line student modeling for coached problem solving using Bayesian networks", *User Modeling (UM97)*, Springer, 1997. doi:[10.1007/978-3-7091-2670-7_24](https://doi.org/10.1007/978-3-7091-2670-7_24) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link → import |
+| 18 | `barley` | Barley | Agriculture | 48 / 84, 114,005 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#barley)** · bnlearn `barley`: a preliminary model from the Danish project on malting barley grown without pesticides (K. Kristensen, I. A. Rasmussen and others; no year or venue on the page) | bnlearn files: redistribution permitted (permission from M. Scutari by email, 14 Dec 2026); not bundled yet | link only; **desktop only: too large for the web query limit** |
 | 19 | `bnrep-estuary` | Estuary ecological health | Environment | 30 nodes | **[Source](https://github.com/manueleleonelli/bnRep/blob/master/man/estuary.Rd)** · bnRep `estuary`. J. R. Zeldis, D. R. Plew, "Predicting and scoring estuary ecological health using a Bayesian belief network", *Frontiers in Marine Science* 9, 2022, 898992. doi:[10.3389/fmars.2022.898992](https://doi.org/10.3389/fmars.2022.898992) | **Paper: CC BY 4.0** (Crossref licence record). bnRep: MIT; network: not stated | link now; a **ship** candidate, because the paper is CC BY |
 
 14. **Survey.** A six-node model of how age, sex, education, job and residence relate to the choice of transport. It's the first worked example in the bnlearn book, so it suits readers who come to UnBBayes from R.
@@ -133,10 +134,26 @@ Each row gives the network's size as nodes / arcs, with the parameter count wher
 18. **Barley.** It supports decisions on growing malting barley without pesticides. It has the largest junction tree on the list, and it shows when exact inference gets expensive. It runs in UnBBayes Desktop but is over the web query limit, so the gallery lists it as desktop only.
 19. **Estuary ecological health.** It scores an estuary's ecological health from nutrient loads, flushing and other stressors. The source paper is open access under CC BY 4.0, which makes it the best candidate for the first shipped bnRep import (follow-up).
 
+### Added with the bundle (#1894)
+
+| # | Id | Model | Domain | Size | Source and citation | Licence (evidence) | Ship / link |
+|---|---|---|---|---|---|---|---|
+| 20 | `win95pts` | Win95pts (printer troubleshooting) | Computing (troubleshooting) | 76 / 112, 574 parameters | **[Source](https://www.bnlearn.com/bnrepository/discrete-medium.html#win95pts)** · bnlearn `win95pts`. An expert system for printer troubleshooting in Windows 95 (Microsoft Research); parameters from the [HUJI repository](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), contributed by Jack Breese. No paper is cited for it (no DOI) | bnlearn files: **redistribution permitted** (permission from M. Scutari by email, 14 Dec 2026) | **ship** ([`examples/gallery/bnlearn/win95pts.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/gallery/bnlearn/win95pts.net)) |
+
+20. **Win95pts.** It finds why a document didn't print in Windows 95, from the printer, the driver, the network and the application. It's a troubleshooting network, unlike the diagnostic ones above, and a common structure-learning benchmark. Its bnlearn copy differs from the HUJI original (see below).
+
+## Cross-check against the HUJI originals
+
+bnlearn converted most of its networks from the HUJI repository. `tools/gallery/crosscheck_huji.py` compares bnlearn's copy with HUJI's original file, table row by table row (2026-12-15):
+
+- **Hailfinder:** the same structure and tables.
+- **Insurance:** the same, except one row of `OtherCarCost`, which differs by at most 3.4e-5: HUJI's row sums to 1.000035, and bnlearn's copy is renormalised to 1.
+- **Win95pts:** the same structure, but **269 of its 574 table rows differ**, in 22 variables. 238 rows are uniform (0.5, 0.5) in bnlearn's copy where HUJI's original has values, and 31 rows lack the original's leak factor (for example 0.1 where HUJI has 0.099). The gallery ships bnlearn's copy, the one structure-learning papers and the Learning benchmark use. HUJI's original can't be shipped instead: neither the [repository's index](https://www.cs.huji.ac.il/w~galel/Repository/), nor the [Win95pts page](https://www.cs.huji.ac.il/w~galel/Repository/Datasets/win95pts/win95pts.htm), nor the file itself states a licence, and Prof. Scutari's permission covers bnlearn's files only (checked 2026-12-15, #1976). The difference is noted in every Win95pts table's provenance and in its `gallery.yaml` entry.
+
 ## Totals
 
-- **Shipped:** none. The licence of the bnlearn files is not stated, so each entry links to its source.
-- **Link → import (locally; shipped only if a licence clearly allows it):** 10. Asia, ALARM, Sachs, CHILD, HEPAR II, Mildew, Hailfinder, ANDES, Insurance and Water. `tools/gallery/catalogue.py` lists exactly these, and the importer converts all ten today into a local, uncommitted folder.
+- **Shipped:** 5. Sachs, CHILD, Insurance, Hailfinder and Win95pts, in `examples/gallery/bnlearn/` (#1894).
+- **Link → import (locally):** 6. Asia, ALARM, HEPAR II, Mildew, ANDES and Water. `tools/gallery/catalogue.py` lists these and the five shipped ones, and the importer converts all eleven.
 - **Link only:** 9. That's the textbook examples (Darwiche's exam grade, both Korb & Nicholson, and Survey), the bnRep models (the two engineering-risk ones and Estuary), Pathfinder (until the reader bug #1684 is fixed) and Barley (desktop only).
 
 In Portuguese: [Modelos da galeria](../pt/galeria.md).

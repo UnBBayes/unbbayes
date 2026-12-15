@@ -35,6 +35,7 @@ the plug-in installed from its ZIP, as you install it.
 | UnBBayes Assistant (LLM, preview) | [Build and learn with the assistant](assistant.md) ([português](../pt/tutorial-assistente.md)) | Preview: lessons replayed by `LessonTest`; screenshots from scripted replies |
 | Web editor (Web 1.0) | [Your first network in the browser](web.md) ([português](../pt/tutorial-web.md)) | Screenshots taken by `npm run docs-shots` (web/client), which drives the editor in both languages |
 | MCP server (UnBBayes from an AI chat) | [Ask Claude for exact probabilities with UnBBayes](mcp.md) ([português](../pt/tutorial-mcp.md)) | Preview: transcripts are real runs of the 1.0.0 server; screenshots painted in-process |
+| Python package (UnBBayes from Python code) | [Use UnBBayes from Python](python.md) ([português](../pt/tutorial-python.md)) | Outputs are a real run of the 0.1.0 package against the web server built from the same commit |
 
 ### Experimental plug-ins
 

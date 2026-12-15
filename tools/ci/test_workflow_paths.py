@@ -97,6 +97,12 @@ class PathFilterTest(unittest.TestCase):
         got = (runs(WEB, files), runs(MCP, files), python_runs(files))
         self.assertEqual((web, mcp, py), got, "files %s: web, mcp, python" % files)
 
+    def test_the_python_tutorial_runs_the_full_python_matrix_and_other_docs_do_not(self):
+        # tests/test_tutorial.py runs the tutorial's code (#1965)
+        for page in ("docs/tutorials/python.md", "docs/pt/tutorial-python.md"):
+            self.assertTrue(runs(PY_FULL, [page]), page)
+        self.assertFalse(runs(PY_FULL, ["docs/tutorials/mcp.md"]))
+
     def test_docs_only_runs_none_of_them(self):
         self.check(["docs/user-guide/index.md"], False, False, False)
         self.check(["docs/pt/editor-web.md", "README.md", "CHANGELOG.md"], False, False, False)

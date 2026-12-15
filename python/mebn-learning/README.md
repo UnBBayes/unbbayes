@@ -70,13 +70,14 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
-- The numbers of the pilot (`pilot/`) come from generated data only; no confirmation run has been made
-  with this package.
+- The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
+  (H1, H2 and H6 supported) is described in [docs/release-0.1.0.md](docs/release-0.1.0.md); nothing here has run on real data.
 
 ## Evaluation plan and pilot
 
 - `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
-  (now version 1.1: version 1.0 with amendment 1): the hypotheses, the result that
+  (now version 1.2: version 1.0 with amendments 1 and 2; amendment 2 adds a learn-back demonstration on
+  hand-built MTheories and measures of usefulness, and no hypothesis): the hypotheses, the result that
   would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
   in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
   to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from

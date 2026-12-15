@@ -42,6 +42,11 @@ BIF = {
     "asia": "7d5e7b8549834824c1b05f367eb7860fa3fca3adaf3649f0c7be6035af197197",
     "alarm": "f5860caa7137b5817e0c4f169cce0f1451ce6c246b96f5ce4fb4a8167993be29",
     "child": "2bc3236dcbdbf9c9f1bbdeb060aa93c0bdee389d23a549b7248b9d89ed8a980c",
+    # The networks the gallery bundles (#1894), pinned on 2026-12-15.
+    "sachs": "ed1830fbde101ed50cce3c7a3c8cbf1d2f5225531cf35ff09fb3cec0af101bce",
+    "insurance": "92bcecd1b85387726af564bf1b50cd400ddbbea1b017303cc54d4654e50a8971",
+    "hailfinder": "efa122a88c4b550569ec821c7879bed9007f2b1e012e1ea52ea26069c7f26099",
+    "win95pts": "a4987cf8c09d3aa034504b03ea3e5dc01c57ca20228e2bd79ec9a861c3aef684",
     # Cancer is a Korb & Nicholson textbook example: linked, never shipped. It is here only so
     # the hand calculation in tests/test_hand_calculation.py has a second small network.
     "cancer": "dcfafbaadabcd1b8c9ec531e16721a19fc06829e980a3967d6345496ea081818",
@@ -52,6 +57,10 @@ EVIDENCE = {
     "asia": [{"xray": "yes"}, {"xray": "yes", "smoke": "no"}],
     "alarm": [{"HRBP": "HIGH", "BP": "LOW"}],
     "child": [{"LowerBodyO2": "<5", "CO2Report": ">=7.5"}],
+    "sachs": [{"PKA": "HIGH"}, {"PKA": "HIGH", "Erk": "LOW"}],
+    "insurance": [{"Accident": "Severe", "Age": "Adolescent"}],
+    "hailfinder": [{"Scenario": "A", "R5Fcst": "SVR"}],
+    "win95pts": [{"Problem1": "No_Output"}, {"Problem1": "No_Output", "PrtCbl": "Connected"}],
     "cancer": [{"Xray": "positive"}, {"Xray": "positive", "Smoker": "False"}],
 }
 
