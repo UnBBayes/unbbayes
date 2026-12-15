@@ -421,6 +421,9 @@ public class TheoryExporter {
 		String note;
 		if (shares != null && shares.has(name)) {
 			share = shares.getDouble(name);
+			if (!(share > 0.0 && share < 1.0)) {
+				throw new IllegalArgumentException("subclass_shares of " + name + " must be a number between 0 and 1: " + share);
+			}
 			note = name + ": P(true) = " + share + ", the share of the class among the training entities; added by the exporter, not learned";
 		} else {
 			note = name + ": P(true) = 0.5, assumed (the theory has no subclass_shares); added by the exporter, not learned";

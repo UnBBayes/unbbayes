@@ -229,6 +229,19 @@ public class TheoryExporterTest {
 	}
 
 	@Test
+	public void aSubclassShareOutOfRangeIsRefused() {
+		for (String bad : new String[] { "1.5", "-0.1", "0", "1" }) {
+			String theory = THEORY4.replace("\"families\":{", "\"subclass_shares\":{\"Course_s\":" + bad + "},\"families\":{");
+			try {
+				new TheoryExporter().export(new JSONObject(theory), "T");
+				fail("expected IllegalArgumentException for " + bad);
+			} catch (IllegalArgumentException expected) {
+				assertTrue(expected.getMessage(), expected.getMessage().contains("subclass_shares"));
+			}
+		}
+	}
+
+	@Test
 	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
 		try {
 			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");
