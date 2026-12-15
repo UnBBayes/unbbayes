@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { App } from './App';
 import { messagesFor } from './i18n';
@@ -266,9 +266,12 @@ describe('Home', () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith('asia-1'));
     expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
 
-    // the same browser again: the copy is asked for (version 1) and reopened; nothing is imported
+    // the same browser comes back to the start page: the copy is asked for (version 1) and reopened; nothing is imported
+    cleanup();
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
     fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
     await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(open).toHaveBeenLastCalledWith('asia-1');
     expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
     expect(calls.some((c) => c.url === '/api/networks/asia-1')).toBe(true);
   });

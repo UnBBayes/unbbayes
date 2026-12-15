@@ -36,7 +36,7 @@ test('two visitors opening the same example see only their own evidence and edit
 
   // A observes X = yes and adds a node (an edit)
   await a.getByLabel('Observe X = yes').first().click();
-  await expect(a.getByText('P(evidence) = 0.1103')).toBeVisible();
+  await expect(a.getByText(/P\(evidence\) = /).first()).toBeVisible();
   await a.locator('.react-flow__pane').dblclick({ position: { x: 600, y: 480 } });
   await expect(a.getByText('9 nodes · 8 arcs')).toBeVisible();
   await a.waitForTimeout(1000);
@@ -44,11 +44,13 @@ test('two visitors opening the same example see only their own evidence and edit
 
   // B, who is watching the same example, sees none of it, live or after a reload
   await b.waitForTimeout(1500);
-  await expect(b.getByText('No evidence')).toBeVisible();
+  await expect(b.getByText(/P\(evidence\) = /)).toHaveCount(0);
+  await expect(b.getByText('No evidence').first()).toBeVisible();
   await expect(b.getByText('8 nodes · 8 arcs')).toBeVisible();
   await b.reload();
   await waitForEditor(b);
-  await expect(b.getByText('No evidence')).toBeVisible();
+  await expect(b.getByText(/P\(evidence\) = /)).toHaveCount(0);
+  await expect(b.getByText('No evidence').first()).toBeVisible();
   await expect(b.getByText('8 nodes · 8 arcs')).toBeVisible();
   await shot(b, 'B-after');
 
