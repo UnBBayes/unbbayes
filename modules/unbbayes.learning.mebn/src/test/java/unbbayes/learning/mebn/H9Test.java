@@ -1,7 +1,6 @@
 package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -18,9 +17,9 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
  * H9, the export bar (#1758): 20 learned theories, 10 cases each, 5 queries per case, through the engine, against the learner's own
- * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and are not committed (about 3 MB);
- * run with <code>-Dh9.dir=OUTDIR</code> and, to write the table of the report, <code>-Dh9.out=FILE.md</code>. Without
- * <code>h9.dir</code> the test is skipped.
+ * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and committed under
+ * <code>src/test/resources/h9</code> (about 2.5 MB, development seeds 1 to 20, so they are fixed); <code>-Dh9.dir=OUTDIR</code> runs
+ * others and <code>-Dh9.out=FILE.md</code> writes the table of the report. The test always runs: it does not skip.
  */
 public class H9Test {
 
@@ -32,8 +31,7 @@ public class H9Test {
 
 	@Test
 	public void twentyTheoriesTenCasesFiveQueriesAgreeWithTheLearnerTo1e6() throws Exception {
-		String dir = System.getProperty("h9.dir");
-		assumeTrue("set -Dh9.dir=OUTDIR (python -m mebn_learning.h9 OUTDIR) to run H9", dir != null);
+		String dir = System.getProperty("h9.dir", "src/test/resources/h9");
 		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
 		Arrays.sort(theories);
 		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | queries | largest c | cells (largest) | worst difference |\n"

@@ -66,8 +66,7 @@ cd python/mebn-learning
 uv run python -m mebn_learning.h9 /tmp/h9            # 20 theories, 10 cases each (about 2 minutes)
 cd ../..
 mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfNoSpecifiedTests=false \
-  -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 2 minutes
+  -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 1.5 minutes
 ```
 
-`H9Test` is skipped without `-Dh9.dir`, so CI does not run it; the cases are not committed (about 3 MB). The Java side needs a built
-UnBBayes; do not install it into the shared Maven repository from a branch (use `-Dmaven.repo.local`).
+`H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (2.5 MB, written by the command above, development seeds 1 to 20); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).
