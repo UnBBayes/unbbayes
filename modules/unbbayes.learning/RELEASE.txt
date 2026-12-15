@@ -18,6 +18,7 @@ Number	Request ID	Summary
 2	391		CBL-B without a variable order could learn a cyclic structure; it now orients edges so that no directed cycle appears. Where the old output had a cycle, the learned structure can differ by one edge.
 3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure, both in the Java API (TextModeLearningToolkit) and in the Learning window (see 1906).
 4	1906		The Learning window's structure step refused to continue ("All arcs must be directed.") until the user clicked each edge the learner left undirected. Those edges now come oriented as in the Java API (1672), drawn dashed with a tooltip, and a click still reverses one; if the reversals take the network out of the equivalence class, a warning says so and the tables are learned anyway.
+5	1852		With the plug-in installed, File > Open of any .net file asked which reader to use (NET or NET (Dirichlet dist.)). The NET (Dirichlet dist.) reader now offers to open only .net files that have count tables, so a plain .net opens without the question; it can still save any .net.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
