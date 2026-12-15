@@ -26,7 +26,8 @@ import unbbayes.gui.UnBBayesFrame;
  * <p>
  * Another menu of the main window can be shot by naming its title's resource key in the
  * system property {@code shots.menu}, for example {@code samplingMenu} for the Sampling menu
- * (#1807); pass it through {@code JAVA_TOOL_OPTIONS}. The file is then {@code <key>.png}.
+ * (#1807), or {@code newMenu} for the File &gt; New submenu (#1808); pass it through
+ * {@code JAVA_TOOL_OPTIONS}. The file is then {@code <key>.png}.
  * <p>
  * An open popup closes as soon as the window loses focus, which happens while the shot
  * is taken, so the menu is painted onto the window image here instead of being opened:
@@ -38,7 +39,7 @@ public class ToolsMenuShots {
 	private static final String MENU_KEY = System.getProperty("shots.menu", "toolsMenu");
 
 	/** Size of the corner kept, in window points (before the 2x scale). */
-	private static final int CROP_WIDTH = 520, CROP_HEIGHT = 300;
+	private static final int CROP_WIDTH = 700, CROP_HEIGHT = 300;
 
 	/**
 	 * @param args the output folder, then the (unused) network file
@@ -55,16 +56,28 @@ public class ToolsMenuShots {
 				// the menu titled like the frame's own resource for it (English or Portuguese)
 				String title = unbbayes.util.ResourceController.newInstance()
 						.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString(MENU_KEY);
-				JMenu tools = null;
+				// a menu of the menu bar, or a submenu of one (File > New: #1808)
+				JMenu tools = null, parent = null;
 				for (int i = 0; i < bar.getMenuCount(); i++) {
-					if (bar.getMenu(i) != null && title.equals(bar.getMenu(i).getText())) {
-						tools = bar.getMenu(i);
+					JMenu top = bar.getMenu(i);
+					if (top == null) {
+						continue;
+					}
+					if (title.equals(top.getText())) {
+						tools = top;
+					}
+					for (int j = 0; j < top.getItemCount(); j++) {
+						if (top.getItem(j) instanceof JMenu && title.equals(top.getItem(j).getText())) {
+							tools = (JMenu) top.getItem(j);
+							parent = top;
+						}
 					}
 				}
 				if (tools == null) {
 					throw new IllegalStateException("no menu titled " + title);
 				}
-				tools.setSelected(true);
+				(parent != null ? parent : tools).setSelected(true);
+				tools.setArmed(parent != null);
 
 				double s = Shots.SCALE;
 				BufferedImage image = new BufferedImage((int) (CROP_WIDTH * s),
@@ -75,14 +88,20 @@ public class ToolsMenuShots {
 						RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 				root.printAll(g);
 
-				// the popup, laid out at its preferred size, just below the menu title
-				JPopupMenu popup = tools.getPopupMenu();
-				popup.setSize(popup.getPreferredSize());
-				popup.doLayout();
-				Point at = SwingUtilities.convertPoint(tools, 0, tools.getHeight(), root);
-				Graphics2D pg = (Graphics2D) g.create(at.x, at.y, popup.getWidth(), popup.getHeight());
-				popup.printAll(pg);
-				pg.dispose();
+				if (parent == null) {
+					// the popup, laid out at its preferred size, just below the menu title
+					Point at = SwingUtilities.convertPoint(tools, 0, tools.getHeight(), root);
+					paintPopup(g, tools.getPopupMenu(), at);
+				} else {
+					// the parent's popup below its title, then the submenu's popup to its right,
+					// level with the submenu's item
+					JPopupMenu parentPopup = tools.getParent() instanceof JPopupMenu
+							? (JPopupMenu) tools.getParent() : parent.getPopupMenu();
+					Point at = SwingUtilities.convertPoint(parent, 0, parent.getHeight(), root);
+					paintPopup(g, parentPopup, at);
+					paintPopup(g, tools.getPopupMenu(),
+							new Point(at.x + parentPopup.getWidth(), at.y + tools.getY()));
+				}
 				g.dispose();
 
 				out.mkdirs();
@@ -94,5 +113,20 @@ public class ToolsMenuShots {
 			}
 		});
 		Shots.quit();
+	}
+
+	/**
+	 * Lays a popup out at its preferred size and paints it at a point of the window image.
+	 *
+	 * @param g graphics of the window image, in window points
+	 * @param popup the popup
+	 * @param at where its top-left corner goes, in window points
+	 */
+	private static void paintPopup(Graphics2D g, JPopupMenu popup, Point at) {
+		popup.setSize(popup.getPreferredSize());
+		popup.doLayout();
+		Graphics2D pg = (Graphics2D) g.create(at.x, at.y, popup.getWidth(), popup.getHeight());
+		popup.printAll(pg);
+		pg.dispose();
 	}
 }

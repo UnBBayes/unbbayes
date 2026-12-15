@@ -1,0 +1,8 @@
+<!-- New OOBN (File > New and tool bar), #1808: a class, a box with a title bar, holding nodes joined by an arc. Drawn in Lucide's style (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 8h18" />
+  <circle cx="8.5" cy="14.5" r="2" />
+  <circle cx="15.5" cy="14.5" r="2" />
+  <path d="M10.5 14.5h3" />
+</svg>
