@@ -56,5 +56,5 @@ they are in each line.
 
 ## Results
 
-Run on 2026-12-12; the tables and the before/after comparison are in `results/SUMMARY.md` once the runs finish.
+Run on 2026-12-12 and 2026-12-15; the tables and the before/after comparison are in `results/SUMMARY.md`.
 Target: at least 80% tool-call rate on the should-use prompts in both clients, at most 10% on the should-not-use.
