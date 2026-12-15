@@ -81,6 +81,9 @@ public class Resources extends ListResourceBundle {
 		{"bootstrapSeedError","The seed must be a whole number, such as 1."},
 		{"bootstrapCompleteDataError","Bootstrap averaging needs complete data:\n{0}\nTurn it off to learn from data with missing values."},
 		{"bootstrapFailed","Bootstrap averaging failed:\n{0}"},
+		// the structure step: arcs a DAG of the learned class may point either way (#1906)
+		{"reversibleArcTooltip","<html>The data cannot tell which way this arc points: the learned class leaves it undirected.<br>Click it to reverse it. Do not point two such arcs at one node from two unlinked nodes.</html>"},
+		{"classLeftWarning","The arcs you reversed give a network outside the learned equivalence class:\nit has a v-structure (two arcs into one node from two unlinked nodes) the class does not have, or lacks one it has.\nThe probabilities are learned anyway, but the data fit this network less well.\nDashed arcs can be reversed without leaving the class as long as no two of them point at one node from two unlinked nodes."},
 	};
 
 }
