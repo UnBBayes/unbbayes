@@ -3,7 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' MEBN module. -->
 <plugin id="unbbayes.prs.mebn" version="1.20.20">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <!-- 4.37.52: the first core with SvgIcons.fromUrl and IconController.svgOrBitmap, which the icons use (#1805) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.37.52" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -248,7 +249,7 @@
         <parameter id="name" value="MEBN" />
         <parameter id="builder" value="unbbayes.gui.mebn.extension.MEBNWindowBuilder" />
 		<parameter id="description" value="Multi Entity Bayesian Network" />
-		<parameter id="icon" value="new-mebn.png" />
+		<parameter id="icon" value="new-mebn.svg" />
 		<parameter id="category" value="bn" />
     </extension>
     

@@ -56,8 +56,7 @@ public class ArgumentMappingDialog extends JDialog {
 	private static final long serialVersionUID = 3625868549455323214L;
 
 	/** Icon for button to change selected properties */
-    public static final Icon PROPERTY_USAGE_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
-			"/properties2node.png"));
+    public static final Icon PROPERTY_USAGE_ICON = Prowl2Icons.propertiesToNode(); // SVG, bitmap fallback (#1805)
 
 	private Object[] contentOfComboBox;
 
