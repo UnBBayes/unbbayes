@@ -63,6 +63,8 @@
 		<module>MarkovEngine</module>
 		<module>OptimizerUtils</module>
 		<module>unbbayes.prs.mebn.ssbn.noisymax</module>
+		<!-- Internal, not shipped until 0.5.0; Java side of python/mebn-learning (#1756, Uber TL rules on the issue) -->
+		<module>unbbayes.learning.mebn</module>
 		<module>unbbayes.prs.mebn.ssbn.ssmsbn</module>
 		<module>unbbayes.prs.mebn.ontology.prowl2.textmode</module>
 		<module>unbbayes.prs.mebn.simulation.sampling.GibbsSampling</module>
