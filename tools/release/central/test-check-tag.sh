@@ -68,7 +68,7 @@ git update-ref refs/remotes/origin/release/4.50.0 "$snaptip"
 fails=0
 expect() { # expected exit code, tag, sha, label; the kind follows the tag, as each workflow's own does
   local want=$1 tag=$2 sha=$3 label=$4 got=0 kind=core
-  case "$tag" in mcp-*) kind=mcp ;; esac
+  case "$tag" in mcp-*) kind=mcp ;; learning-*) kind=learning ;; esac
   "$here/check-tag.sh" "$kind" "$tag" "$sha" >/dev/null 2>&1 || got=$?
   if [ "$got" -eq "$want" ]; then echo "ok   $label"; else echo "FAIL $label (exit $got, wanted $want)"; fails=1; fi
 }
@@ -111,4 +111,35 @@ bothmcp=$(git rev-parse HEAD); git checkout -q main
 git update-ref refs/remotes/origin/release/mcp-9.9.9 "$bothmcp"
 expect_kind 1 core mcp-v9.9.9 "$bothmcp"  "core workflow refuses mcp-v9.9.9 though core's pom also says 9.9.9"
 expect_kind 1 mcp v9.9.9 "$both"          "mcp workflow refuses v9.9.9 though mcp/pom.xml also says 9.9.9"
+# Learning (#1482): modules/unbbayes.learning/pom.xml and its own branch release/learning-<version>
+learning_pom() { mkdir -p modules/unbbayes.learning; printf '<project xmlns="http://maven.apache.org/POM/4.0.0"><parent><groupId>g</groupId><artifactId>p</artifactId><version>9.9.9</version></parent><groupId>org.unbbayes</groupId><artifactId>unbbayes.learning</artifactId><version>%s</version></project>\n' "$1" > modules/unbbayes.learning/pom.xml; }
+git checkout -q -b learning-main "$snap"
+learning_pom 1.15.0-SNAPSHOT
+git add modules; git commit -q -m "learning on main, snapshot"
+lsnap=$(git rev-parse HEAD)
+git checkout -q -b release/learning-1.15.0
+learning_pom 1.15.0
+git commit -q -am "learning release commit"
+lrel=$(git rev-parse HEAD)
+git checkout -q main
+git checkout -q -b release/learning-1.16.0 "$lsnap"
+learning_pom 1.15.9
+git commit -q -am "learning other version"
+lother=$(git rev-parse HEAD)
+git checkout -q main
+git update-ref refs/remotes/origin/release/learning-1.15.0 "$lrel"
+git update-ref refs/remotes/origin/release/learning-1.16.0 "$lother"
+git update-ref refs/remotes/origin/release/learning-1.17.0 "$lsnap"
+expect 0 learning-v1.15.0 "$lrel"   "Learning tag on the tip of release/learning-1.15.0, its pom 1.15.0"
+expect 1 learning-v1.15.0 "$lsnap"  "Learning tag on main, whose Learning pom is -SNAPSHOT (not the branch tip either)"
+expect 1 learning-v1.17.0 "$lsnap"  "Learning tag on the tip of release/learning-1.17.0 whose pom is -SNAPSHOT"
+expect 1 learning-v1.16.0 "$lother" "Learning tag whose pom says another version"
+expect 1 learning-v1.14.11 "$lrel"  "Learning tag with no release/learning-1.14.11 branch"
+expect 1 learning-v1.15.0-rc1 "$lrel" "Learning release candidate tag"
+expect 1 learning-1.15.0 "$lrel"    "Learning tag without the v"
+expect 1 learning-v1.15.0 "$rel"    "Learning tag on a core release commit (no Learning pom)"
+expect_kind 1 core learning-v1.15.0 "$lrel"  "core workflow refuses a Learning tag"
+expect_kind 1 mcp learning-v1.15.0 "$lrel"   "mcp workflow refuses a Learning tag"
+expect_kind 1 learning v4.49.0 "$rel"        "Learning workflow refuses a core tag"
+expect_kind 1 learning mcp-v1.1.0 "$mcptip"  "Learning workflow refuses an mcp tag"
 exit $fails
