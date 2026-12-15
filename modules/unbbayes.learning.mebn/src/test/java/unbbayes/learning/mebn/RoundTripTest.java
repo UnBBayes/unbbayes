@@ -226,6 +226,21 @@ public class RoundTripTest {
 			unbbayes.controller.mebn.MEBNController controller = new unbbayes.controller.mebn.MEBNController(loaded,
 					new unbbayes.gui.mebn.MEBNNetworkWindow(loaded));
 			assertTrue(controller.getMebnEditionPane() != null);
+			String shots = System.getProperty("mebn.screenshots");
+			if (shots != null && world.equals("world-e")) { // painted with printAll, never a screen capture
+				java.awt.Component pane = controller.getMebnEditionPane();
+				java.awt.Dimension size = new java.awt.Dimension(1100, 700);
+				pane.setSize(size);
+				layoutAll(pane);
+				java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size.width, size.height,
+						java.awt.image.BufferedImage.TYPE_INT_RGB);
+				java.awt.Graphics2D g = img.createGraphics();
+				g.setColor(java.awt.Color.WHITE);
+				g.fillRect(0, 0, size.width, size.height);
+				pane.printAll(g);
+				g.dispose();
+				javax.imageio.ImageIO.write(img, "png", new File(shots, "mebn-editor-" + world + ".png"));
+			}
 		}
 	}
 
@@ -260,35 +275,47 @@ public class RoundTripTest {
 	/** The theory without subclass_shares still exports: 0.5 for each subclass, said to be assumed. And world-e as learned carries shares. */
 	@Test
 	public void aTheoryWithoutSubclassSharesGetsTheAssumedHalfAndSaysSo() throws Exception {
-		JSONObject theory = read("world-e", "theory.json");
+		JSONObject theory = read("world-c", "theory.json"); // gated by T0_s, whose share is not 0.5
 		assertTrue(theory.has("subclass_shares"));
 		TheoryExporter learned = new TheoryExporter();
-		learned.export(theory, "e");
+		learned.export(theory, "c");
 		for (String n : learned.getExportNotes()) {
 			assertTrue(n, !n.contains("assumed"));
 		}
+		MultiEntityBayesianNetwork withShares = learned.export(theory, "c");
+		assertTrue(withShares.getDomainResidentNode("T0_s").getTableFunction().contains("true = 0.611111111"));
 		theory.remove("subclass_shares");
 		TheoryExporter assumed = new TheoryExporter();
-		assumed.export(theory, "e");
+		assumed.export(theory, "c");
 		boolean said = false;
 		for (String n : assumed.getExportNotes()) {
 			said |= n.contains("0.5, assumed");
 		}
 		assertTrue(said);
+		MultiEntityBayesianNetwork without = assumed.export(theory, "c");
+		assertTrue(without.getDomainResidentNode("T0_s").getTableFunction().contains("true = 0.500000000"));
 	}
 
-	/** Prints A0 of world-e as exported, for the hand check on the pull request. */
+	/** The hand-checked A0 of world-e (VALUE(A2) on its own entity, gate T0_s positive, three rows) against a golden script. */
 	@Test
-	public void printA0OfWorldE() throws Exception {
+	public void a0OfWorldEIsTheHandCheckedScript() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(read("world-e", "theory.json"), "e");
 		ResidentNode a0 = mebn.getDomainResidentNode("A0");
-		StringBuilder sb = new StringBuilder("A0 script:\n" + a0.getTableFunction() + "\n\nA0 context nodes:\n");
-		for (unbbayes.prs.mebn.ContextNode c : a0.getMFrag().getContextNodeList()) {
-			sb.append("  ").append(c.getName()).append("  =  ").append(c.toString()).append("\n");
+		String golden = new String(Files.readAllBytes(new File("src/test/resources/golden/A0-world-e.lpd").toPath()),
+				StandardCharsets.UTF_8).replace("\r\n", "\n").trim();
+		assertEquals(golden, a0.getTableFunction().replace("\r\n", "\n").trim());
+		assertEquals(1, a0.getMFrag().getContextNodeList().size());
+		assertEquals("T0_s(oT0)", a0.getMFrag().getContextNodeList().get(0).toString());
+		assertEquals("context_node", exporter.getGateAs().get("A0"));
+	}
+
+	private static void layoutAll(java.awt.Component c) {
+		c.doLayout();
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component k : ((java.awt.Container) c).getComponents()) {
+				layoutAll(k);
+			}
 		}
-		sb.append("\nT0_s script:\n" + mebn.getDomainResidentNode("T0_s").getTableFunction() + "\n");
-		sb.append("\nnotes: " + exporter.getExportNotes() + "\ngate_as: " + exporter.getGateAs() + "\n");
-		System.out.println("HANDCHECK>>\n" + sb + "<<HANDCHECK");
 	}
 }
