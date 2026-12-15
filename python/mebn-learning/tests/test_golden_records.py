@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import golden_records
+import pytest
 
 from mebn_learning import confirm
 from mebn_learning.seeds import SeedPlan
@@ -33,6 +34,7 @@ def _equal(a, b, path, problems):
         problems.append(path)
 
 
+@pytest.mark.timeout(900)  # long on a loaded 2-core runner; the suite's default of 300 s (#2016) is too tight for it
 def test_records_equal_the_golden_file_written_before_the_grounding_change():
     """Byte for byte on the named reference platform, where the golden file was written by main's code. Elsewhere (R18) the libm differs in the
     last digits of the log-ML sums (about 1e-11) and of the noisy-or fits (Nelder-Mead; their fields get 1e-4 wherever they occur): the discrete
