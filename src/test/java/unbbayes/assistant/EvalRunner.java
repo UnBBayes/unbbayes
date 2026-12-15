@@ -137,6 +137,15 @@ public final class EvalRunner {
 		}
 	}
 
+	/**
+	 * The language the assistant runs in for {@code task}: its {@code locale} field ({@code "pt"} for
+	 * the Portuguese tasks of #1058), English when it has none. The panel passes the same locale.
+	 */
+	static Locale locale(JSONObject task) {
+		String tag = task.optString("locale", "").trim();
+		return tag.isEmpty() ? Locale.ENGLISH : Locale.forLanguageTag(tag);
+	}
+
 	/** Runs one task and grades it; a failure to reach the model counts as a failed task. */
 	Result run(JSONObject task) {
 		String id = task.getString("id");
@@ -155,7 +164,7 @@ public final class EvalRunner {
 			Map<String, List<Float>> tablesBefore = tables(net);
 			client = new ChatClient(settings, transport);
 			Assistant assistant = new Assistant(client,
-					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
+					new SessionWorkspace(session, registry), registry, docs, locale(task), ASK_FIRST);
 			// #1274: as in the desktop editor, the model can open a new, empty network window. Only
 			// for scope tasks, so the other kinds' results stay comparable with earlier runs.
 			final int[] opened = new int[1];
