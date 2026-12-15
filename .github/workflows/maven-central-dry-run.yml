@@ -15,6 +15,7 @@ on:
       - 'pom.xml'
       - 'modules/unbbayes.learning/pom.xml'
       - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
+      - 'modules/unbbayes.metaphor/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -23,6 +24,7 @@ on:
       - 'pom.xml'
       - 'modules/unbbayes.learning/pom.xml'
       - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
+      - 'modules/unbbayes.metaphor/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -103,6 +105,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # The Plug-ins team's plug-ins (#2040): every module in tools/release/central/plugins.txt, built, signed with
+      # a throwaway key and checked; nothing uploaded. A plug-in added to that list is covered here: add its
+      # pom.xml to the paths above too.
+      - name: Build and sign the plug-ins' bundles with a throwaway key, upload nothing
+        run: tools/release/central/dry-run-plugins.sh "$HOME/.m2/repository"
+      - name: Keep the plug-ins' bundles for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-plugins-dry-run
+          path: modules/*/target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
       # the MCP server (#1477): the same checks on mcp/pom.xml, built against the released core from
       # Central; it edits mcp/pom.xml in place, which is fine on this checkout
       - name: Build and sign the MCP bundle with a throwaway key, upload nothing
