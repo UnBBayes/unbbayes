@@ -146,7 +146,9 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
      (#1686). The dry run is `dry-run-learning.sh`. The publish is `maven-central-learning.yml`, run by hand
      on `learning-v<version>`, which must be the tip of `release/learning-<version>` with Learning's POM
      final and equal to the tag; incrementalLearning's version must be final too and its Learning
-     dependency must be that version. One run uploads both bundles, Learning first. Until #1642 puts the
+     dependency must be that version. One run uploads both bundles, Learning first. In the Portal, publish
+     Learning's deployment before incrementalLearning's, or both together, never incrementalLearning alone:
+     it depends on that Learning version, which must be on Central for it to resolve. Until #1642 puts the
      core's tests jar on Central, the run builds the core from the tagged commit so that the test-scope
      dependency resolves; nothing built against it is published. Learning 1.14.11's tag predates all
      this, so 1.15.0 is the first Learning version on Central.
