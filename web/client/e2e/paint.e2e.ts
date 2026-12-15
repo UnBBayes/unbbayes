@@ -28,7 +28,7 @@ async function clearlyDifferent(page: Page, a: Buffer, b: Buffer): Promise<numbe
     };
     const p = await load(x);
     const q = await load(y);
-    if (p.width !== q.width || p.height !== q.height) return 1;
+    if (p.width !== q.width || p.height !== q.height) throw new Error(`pictures differ in size: ${p.width}x${p.height} and ${q.width}x${q.height}`);
     let n = 0;
     for (let i = 0; i < p.data.length; i += 4) {
       if (Math.max(Math.abs(p.data[i] - q.data[i]), Math.abs(p.data[i + 1] - q.data[i + 1]), Math.abs(p.data[i + 2] - q.data[i + 2])) > 48) n++;
