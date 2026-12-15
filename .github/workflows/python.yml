@@ -176,11 +176,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Web's server cache, restored only: Web's jobs on main save it
+      # its own Maven cache, saved on main at the end of the job (CiCacheWiringTest)
       - uses: ./.github/actions/maven-setup
         with:
           java-version: '21'
-          scope: server
+          scope: python-live
           central-mirror: 'true'
       # The core and the MCP module web/server names, as Web's server job installs them (versioning.md
       # section 8); then the jar alone, without the editor (the tests use only the API)
@@ -212,3 +212,9 @@ jobs:
                   print(server.log.read_text(errors="replace")[-20000:])
           sys.exit(code)
           PYEOF
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: python-live
+          complete: ${{ job.status == 'success' }}
