@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 import { openFile, waitForEditor } from './helpers';
 
 /**
- * The share of pixels that differ clearly (more than 48 of 255 in some channel) between two PNG pictures of the
+ * The share of pixels that differ clearly (more than 24 of 255 in some channel, on a coarse grid) between two PNG pictures of the
  * same card. Decoded in the page with a canvas. Two draws of an identical card differ a little (anti-aliasing,
  * sub-pixel position: a few levels), so equality of bytes is too strict; a stale card (other numbers, other bar
  * length) differs clearly over several percent of its area.
@@ -16,32 +16,31 @@ import { openFile, waitForEditor } from './helpers';
 async function clearlyDifferent(page: Page, a: Buffer, b: Buffer): Promise<number> {
   // a picture of another size counts as entirely different
   return page.evaluate(async ([x, y]) => {
+    // both pictures are shrunk to a 46 x 20 grid of averaged blocks, so a shift of a pixel or two (sub-pixel layout,
+    // seen in WebKit) does not count, while other numbers or another bar length still do
+    const COLS = 46;
+    const ROWS = 20;
     const load = async (b64: string) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + b64;
       await img.decode();
       const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
+      c.width = COLS;
+      c.height = ROWS;
       const g = c.getContext('2d')!;
-      g.drawImage(img, 0, 0);
-      return g.getImageData(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, COLS, ROWS);
+      return { w: img.width, h: img.height, d: g.getImageData(0, 0, COLS, ROWS).data };
     };
     const p = await load(x);
     const q = await load(y);
-    // another size is clearly another card; a pixel or two (sub-pixel layout, seen in WebKit) is the same card
-    if (Math.abs(p.width - q.width) > 4 || Math.abs(p.height - q.height) > 4) return 1;
-    const w = Math.min(p.width, q.width);
-    const h = Math.min(p.height, q.height);
+    // another size is clearly another card
+    if (Math.abs(p.w - q.w) > 4 || Math.abs(p.h - q.h) > 4) return 1;
     let n = 0;
-    for (let yy = 0; yy < h; yy++) {
-      for (let xx = 0; xx < w; xx++) {
-        const i = (yy * p.width + xx) * 4;
-        const j = (yy * q.width + xx) * 4;
-        if (Math.max(Math.abs(p.data[i] - q.data[j]), Math.abs(p.data[i + 1] - q.data[j + 1]), Math.abs(p.data[i + 2] - q.data[j + 2])) > 48) n++;
-      }
+    for (let i = 0; i < p.d.length; i += 4) {
+      if (Math.max(Math.abs(p.d[i] - q.d[i]), Math.abs(p.d[i + 1] - q.d[i + 1]), Math.abs(p.d[i + 2] - q.d[i + 2])) > 24) n++;
     }
-    return n / (w * h);
+    return n / (COLS * ROWS);
   }, [a.toString('base64'), b.toString('base64')] as const);
 }
 
