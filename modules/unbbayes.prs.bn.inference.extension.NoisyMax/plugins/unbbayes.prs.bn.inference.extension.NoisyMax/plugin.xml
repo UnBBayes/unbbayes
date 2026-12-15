@@ -3,6 +3,7 @@
 <!-- This is a plugin descriptor for noisy-max feature -->
 <plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.5">
     <requires>
+        <!-- the .svg icons below are drawn by core 4.38.64 or later (CoreCPFPluginManager loads them with SvgIcons.fromUrl; #1808), which 4.48.85 is -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.48.85"/>
     </requires>
     <runtime>
@@ -39,7 +40,7 @@
         <parameter id="name" value="plugin.simpleICI.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.SimpleICIPanelBuilder"/>
 		<parameter id="description" value="plugin.simpleICI.description" />
-		<parameter id="icon" value="icon_SIMPLE.gif" />
+		<parameter id="icon" value="simple-ici.svg" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-adder (weighted average) distribution -->
@@ -49,7 +50,7 @@
         <parameter id="name" value="plugin.average.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyAveragePanelBuilder"/>
 		<parameter id="description" value="plugin.average.description" />
-		<parameter id="icon" value="icon_AVG.png" />
+		<parameter id="icon" value="noisy-average.svg" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy OR+/OR- (noisy-or with negative influence) -->
@@ -59,7 +60,7 @@
         <parameter id="name" value="plugin.orPlusMinus.name"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyOrPlusMinusPanelBuilder"/>
 		<parameter id="description" value="plugin.orPlusMinus.description" />
-		<parameter id="icon" value="icon_OR.gif" />
+		<parameter id="icon" value="noisy-or-plus-minus.svg" />
     </extension>
 
 </plugin>
