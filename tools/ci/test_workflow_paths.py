@@ -9,6 +9,7 @@ files), so a file nobody classified still runs them. Here, GitHub's matching is 
 decisions below are pinned. A workflow runs when ANY changed file of the PR matches.
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -68,8 +69,15 @@ def matches(patterns, path):
     return matched
 
 
+def pr_patterns(workflow):
+    """The list a PR is matched against. Web's PR trigger has no paths filter, so it always reports
+    (#1733); its ``changes`` job applies the push list to the PR's files (tools/ci/web_gate.py)."""
+    trigger = "push" if workflow == WEB else "pull_request"
+    return section_items(on_section_lines(workflow), trigger, "paths", 6)
+
+
 def runs(workflow, files):
-    patterns = section_items(on_section_lines(workflow), "pull_request", "paths", 6)
+    patterns = pr_patterns(workflow)
     assert patterns, workflow + " has no pull_request paths"
     return any(matches(patterns, f) for f in files)
 
@@ -147,8 +155,17 @@ class PathFilterTest(unittest.TestCase):
         for name in (WEB, MCP, PY_QUICK):
             text = on_section_lines(name)
             self.assertIn("    branches: [main, 'release/**', '!release/**-commit']\n    tags: ['**']\n", text, name)
-            self.assertEqual(section_items(text, "pull_request", "paths", 6),
-                             section_items(text, "push", "paths", 6), name)
+            self.assertEqual(pr_patterns(name), section_items(text, "push", "paths", 6), name)
+
+    def test_web_prs_always_start_the_workflow_and_its_changes_job_applies_the_push_list(self):
+        # a required check must report on every PR (#1733): no paths filter on Web's PR trigger
+        self.assertEqual([], section_items(on_section_lines(WEB), "pull_request", "paths", 6))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import web_gate
+
+        self.assertEqual(pr_patterns(WEB), web_gate.web_patterns())
+        for files in (["docs/a.md"], ["web/client/src/App.tsx"], ["python/x.py", "README.md"], ["new/file"]):
+            self.assertEqual(runs(WEB, files), web_gate.affected(files, web_gate.web_patterns()), files)
 
     def test_a_push_to_main_with_only_docs_skips_and_a_core_push_runs_web(self):
         for name, docs_runs in ((WEB, False), (MCP, False), (PY_FULL, False), (PY_QUICK, False)):
@@ -163,8 +180,7 @@ class PathFilterTest(unittest.TestCase):
 
     def test_every_filter_starts_with_everything(self):
         for name in (WEB, MCP, PY_FULL, PY_QUICK):
-            patterns = section_items(on_section_lines(name), "pull_request", "paths", 6)
-            self.assertEqual("**", patterns[0], name)
+            self.assertEqual("**", pr_patterns(name)[0], name)
 
 
 def on_block(text):

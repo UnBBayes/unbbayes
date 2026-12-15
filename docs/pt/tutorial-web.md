@@ -32,9 +32,7 @@ núcleo.
 
 ![A clínica de tórax no editor, sem evidências](../assets/tutorials/web-pt/2-asia.png)
 
-Esta cópia é compartilhada: enquanto ninguém a editar, todo mundo que abre a clínica de tórax recebe a mesma cópia, então
-na [cópia online](https://web.unbbayes.org) outro visitante pode mudar a evidência que você vê (#1879). Depois que alguém
-a edita, a próxima pessoa que abrir o exemplo recebe uma cópia nova.
+Abrir o mesmo exemplo de novo mais tarde, neste navegador, reabre esta cópia, enquanto você não a editar. A cópia é só sua: outros visitantes que abrem o mesmo exemplo recebem cópias próprias e nunca veem suas evidências nem suas edições.
 
 ## 3. Entre uma evidência e veja as crenças
 

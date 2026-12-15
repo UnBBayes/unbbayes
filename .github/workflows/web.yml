@@ -1,5 +1,6 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# On a PR it runs unless the change cannot affect it (docs, python/, modules/, plugins/: #1566).
+# On a PR it always starts, so its checks always report (#1733); the `changes` job skips the heavy jobs
+# when the change cannot affect the web server (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -21,22 +22,17 @@ on:
       - '!testdata/**'
       - '!modules/**'
       - '!plugins/**'
-  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
-  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
-  # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
-  # Tests pin this list: tools/ci/test_workflow_paths.py.
+  # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
+  # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
+  # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
+  # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
+  # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
+  # .github/ ...), mcp/ (it embeds the server) and examples/bn/. Tests pin the list:
+  # tools/ci/test_workflow_paths.py.
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
     # marking it ready runs everything (#1625)
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
-    paths:
-      - '**'
-      - '!docs/**'
-      - '!*.md'
-      - '!python/**'
-      - '!testdata/**'
-      - '!modules/**'
-      - '!plugins/**'
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -47,9 +43,43 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Whether this run can affect the web server (#1733). Pushes and manual runs already passed the push
+  # paths filter, so they say yes; a PR applies the same list to its files. Light: it runs on a draft too.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.pick.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Does this change affect the web server?
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT" != pull_request ]; then echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/files.txt") changed files"
+          python3 tools/ci/web_gate.py affected < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+
   server:
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -92,6 +122,8 @@ jobs:
           complete: ${{ job.status == 'success' }}
 
   client:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -123,7 +155,8 @@ jobs:
     # change needs /api/v2). The server job's OpenApiV1DocumentTest keeps the checked-in file equal to what
     # the server generates, so an additive change shows up here as a change to that file. Light: no Maven,
     # so it runs on a draft too (#1625).
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -155,7 +188,8 @@ jobs:
   e2e:
     # The editor in a real browser against the service's jar (#959).
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -219,7 +253,8 @@ jobs:
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -290,3 +325,28 @@ jobs:
           curl -fsS http://127.0.0.1:9090/actuator/health/readiness | grep -q '"UP"'
           curl -fsS http://127.0.0.1:9090/actuator/health/liveness | grep -q '"UP"'
           docker rm -f web
+
+  # The `image` check, made always-reporting so it can be required (#1733): it passes when `image` passed,
+  # when the change cannot affect the web server (`image` skipped), or on a draft (`image` waits for ready
+  # for review, which runs the workflow again); it fails otherwise, including when `changes` failed.
+  # The required check's name is this job's: image-gate.
+  image-gate:
+    needs: [changes, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Did the image pass, or was it not needed?
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WEB: ${{ needs.changes.outputs.web }}
+          IMAGE: ${{ needs.image.result }}
+        run: python3 tools/ci/web_gate.py gate

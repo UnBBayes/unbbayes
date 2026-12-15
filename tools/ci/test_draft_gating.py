@@ -18,11 +18,16 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 DRAFT_GATE = "if: github.event_name != 'pull_request' || github.event.pull_request.draft == false"
 TYPES = "types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]"
 
+# Web's heavy jobs also wait for its `changes` job (#1733): they run only when the change can affect the
+# web server, and then only when the PR is not a draft.
+WEB_GATE = ("if: needs.changes.outputs.web == 'true' && "
+            "(github.event_name != 'pull_request' || github.event.pull_request.draft == false)")
 # workflow -> (jobs a draft skips, jobs a draft still runs)
 GATED = {
-    "web.yml": ({"server", "e2e", "image"}, {"client", "openapi"}),
+    "web.yml": ({"server", "e2e", "image"}, {"client", "openapi", "changes", "image-gate"}),
     "python.yml": ({"test", "sdist"}, {"lint"}),
 }
+GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft
 UNGATED = {"docs.yml", "mcp-tests.yml", "python-quick.yml", "checks.yml"}
 
@@ -56,7 +61,7 @@ class DraftGatingTest(unittest.TestCase):
             self.assertEqual(heavy | light, set(found), name + ": a new job must be classified here")
             for job in heavy:
                 with self.subTest(workflow=name, job=job):
-                    self.assertEqual(DRAFT_GATE, job_if(found[job]))
+                    self.assertEqual(GATE_OF.get(name, DRAFT_GATE), job_if(found[job]))
             for job in light:
                 with self.subTest(workflow=name, job=job):
                     self.assertNotIn("draft", job_if(found[job]) or "")
