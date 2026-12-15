@@ -30,6 +30,14 @@ baixe `unbbayes.learning-<versão>-dist.zip` e descompacte-o na pasta `plugins/`
 Abra o UnBBayes de novo: o menu **Ferramentas** (*Tools*) passa a ter **Aprendizagem** (*Learning*),
 **TAN**, **BAN** e **Virtual Evidence Learning**.
 
+- **Arquivo > Abrir** (*File > Open*) de uma rede continua abrindo-a no editor de redes, sem perguntar qual
+  leitor usar. Antes da versão 1.15.0, o plug-in perguntava "NET ou NET (Dirichlet dist.)" para todo arquivo
+  `.net` ([#1852](https://github.com/UnBBayes/unbbayes/issues/1852)). O leitor Dirichlet agora só aceita os
+  arquivos `.net` que têm tabelas de contagens.
+- As janelas da aprendizagem seguem o idioma do UnBBayes, português ou inglês, e abrem centradas na janela do
+  UnBBayes, que é a dona delas ([#492](https://github.com/UnBBayes/unbbayes/issues/492)). As figuras desta página
+  estão em português; o [tutorial em inglês](../tutorials/learning.md) mostra as mesmas janelas em inglês.
+
 ## Os dados
 
 A pasta do plug-in tem o exemplo `examples/Chest_Clinic.txt`
@@ -50,6 +58,10 @@ vírgulas), como uma planilha o salva. Uma célula vazia é um valor ausente, e 
 `_`, então o estado `No visit` é lido como `No_visit`. Um código como `-99` para "desconhecido" é lido como um
 estado, não como ausente: apague-o antes, ou, em Java, declare-o com `CsvDataSet.read(reader, "?", Set.of("-99"))`,
 que também conta os valores ausentes de cada coluna ([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)).
+
+Um valor é lido como está escrito, com o sinal de mais: `+1` e `-1` são dois estados, `+1` e `-1`. Antes da
+versão 1.15.0, `+1` era lido como um estado chamado `0.0`, e o resto da linha passava uma coluna para a frente
+([#1539](https://github.com/UnBBayes/unbbayes/issues/1539)).
 
 | Coluna | Variável da *Asia* | Estados |
 |---|---|---|

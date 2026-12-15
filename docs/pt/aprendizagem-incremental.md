@@ -33,6 +33,11 @@ A aprendizagem incremental é um plug-in e precisa do plug-in de aprendizagem. N
 os dois na pasta `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo: o menu **Ferramentas**
 (*Tools*) passa a ter **Aprendizagem Incremental** (*Incremental Learning*), ao lado de **Aprendizagem**.
 
+**Arquivo > Abrir** (*File > Open*) de uma rede continua abrindo-a no editor de redes. Antes da versão 1.2.6, com
+este plug-in instalado, ele perguntava "Houve conflito de módulos/plugins." e oferecia *Incremental
+Learning* ou *Probabilistic Network* ([#1943](https://github.com/UnBBayes/unbbayes/issues/1943)). A aprendizagem
+incremental agora só abre os seus arquivos por **Ferramentas > Aprendizagem Incremental**.
+
 ## Como funciona
 
 A aprendizagem incremental guarda um **conjunto de fronteira** (*frontier set*): para cada nó, as contagens
