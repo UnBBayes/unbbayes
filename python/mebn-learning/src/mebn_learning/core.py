@@ -190,6 +190,13 @@ def variants(schema: Schema, slot: Slot) -> list[Feature]:
     return [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
 
 
+def _without_diagonal(m: sparse.csr_matrix) -> sparse.csr_matrix:
+    """``m`` with its diagonal removed, staying in CSR (no list-of-lists copy of every entry)."""
+    c = m.tocoo()
+    keep = c.row != c.col
+    return sparse.csr_matrix((c.data[keep], (c.row[keep], c.col[keep])), shape=m.shape)
+
+
 class Grounder:
     """Computes path matrices and aggregate columns on one skeleton, with caching."""
 
@@ -217,20 +224,38 @@ class Grounder:
                 t = f.src
             m.data[:] = 1  # set semantics: an entity is reached or it is not
         if path and t == start:
-            m = m.tolil()
-            m.setdiag(0)
-            m = m.tocsr()
-            m.eliminate_zeros()
+            m = _without_diagonal(m)
         self._pm[key] = m
         return m
 
     def counts(self, child_type: str, slot: Slot, values: dict[str, np.ndarray]) -> np.ndarray:
         """Influence counts: for each child entity, how many reached parents are in each state."""
         a = self.schema.attr(slot.attr)
-        m = self.path_matrix(child_type, slot.path)
         onehot = np.zeros((self.skel.n[a.etype], a.r), dtype=np.int32)
         onehot[np.arange(self.skel.n[a.etype]), values[slot.attr]] = 1
-        return np.asarray(m @ onehot)
+        p = slot.path
+        if len(p) == 2 and p[0].fwd and not p[1].fwd:
+            return self._up_down_counts(child_type, p, a.etype, onehot)
+        return np.asarray(self.path_matrix(child_type, p) @ onehot)
+
+    def _up_down_counts(self, start: str, path: Path, end: str, onehot: np.ndarray) -> np.ndarray:
+        """Counts of a path that goes up a foreign key and comes down another, without forming the pairs.
+
+        A foreign key gives each entity one target, so no instance is reached twice and the result equals
+        ``path_matrix @ onehot``: the up step applied to the down step applied to the states. At fan-in 12 the pair
+        matrix of such a path has hundreds of millions of entries; the counts have one row per entity.
+        """
+        up, down = self.schema.fk(path[0].fk), self.schema.fk(path[1].fk)
+        up_idx, down_idx = self.skel.fk[up.name], self.skel.fk[down.name]
+        if (up_idx < 0).any() or (down_idx < 0).any():  # numpy would wrap -1 to the last row; the matrix route raised
+            raise ValueError("a foreign key index is negative")
+        by_target = np.zeros((self.skel.n[up.dst], onehot.shape[1]), dtype=np.int32)
+        np.add.at(by_target, down_idx, onehot)  # states of the instances that point at each target
+        c = by_target[up_idx]
+        if end == start:  # an entity does not count itself, when it reaches itself
+            own = up_idx == down_idx
+            c[own] -= onehot[own]
+        return c
 
     def column(self, child_type: str, feat: Feature, values: dict[str, np.ndarray]) -> tuple[np.ndarray, int]:
         """The aggregate column of a feature and its number of states."""
