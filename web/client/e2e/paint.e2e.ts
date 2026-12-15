@@ -1,8 +1,10 @@
 // A canvas card is painted with the beliefs it holds (#1880). After observing X = yes in the evidence panel
 // with a real click, the screen showed X's card still painted "11.0% / no 89.0%" in one embedded Chromium while
 // the page itself held 100% / 0%. This checks, in every engine the editor's users have (Chromium, Firefox,
-// WebKit), that the card as painted after the click is pixel-equal to the card painted afresh (the view switched
-// to Compact and back, which makes the browser draw the card's text again), and that the text is right.
+// WebKit), that the card as painted after the click matches the card painted afresh (hidden and shown again, with
+// no change of layout or zoom) within a 1% tolerance on a coarse grid of averaged blocks, so anti-aliasing and a
+// one-pixel shift do not count, and that the text is right. A control checks the other side: the card before the
+// click (the priors) must differ clearly from the fresh one, so a stale card would fail the test.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { openFile } from './helpers';
