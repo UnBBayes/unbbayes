@@ -20,6 +20,10 @@ import unbbayes.prs.mebn.ResidentNode;
 
 public class TheoryExporterTest {
 
+	@org.junit.Rule
+	public org.junit.rules.TemporaryFolder tmp = new org.junit.rules.TemporaryFolder();
+
+
 	private static final String THEORY = "{\"format\":\"mebn-learning-theory/1\","
 			+ "\"schema\":{\"types\":[\"Person\",\"Course\"],\"fks\":[],\"attrs\":[],\"subs\":{},\"order\":[]},"
 			+ "\"families\":{}}";
@@ -35,7 +39,7 @@ public class TheoryExporterTest {
 	public void theMTheoryIsSavedAsUbfAndLoadsBack() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "T");
-		File dir = Files.createTempDirectory("export").toFile();
+		File dir = tmp.newFolder();
 		File ubf = new File(dir, "T.ubf");
 		exporter.save(mebn, ubf);
 		assertTrue(ubf.exists());
@@ -125,9 +129,101 @@ public class TheoryExporterTest {
 	}
 
 	@Test
-	public void aFamilyWithParentsIsListedAsNotExportedYet() {
+	public void aFamilyWithAValueParentOnItsOwnEntityHasAnInputNodeAndACompilingScript() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertNotNull(size);
+		assertEquals(1, size.getParentInputNodesList().size());
+		TheoryExporter.checkScript(size);
+		assertTrue(size.getTableFunction(), size.getTableFunction().contains("if any"));
+		assertTrue(size.getTableFunction(), size.getTableFunction().contains("Size_s1 = 0.900000000"));
+	}
+
+	/** Age of the teacher of a course is a parent of Size: a path of one relation, with its context node. */
+	private static final String THEORY3 = THEORY2.replace("\"path\":[],\"attr\":\"Level\"",
+			"\"path\":[{\"fk\":\"teacher\",\"fwd\":true}],\"attr\":\"Age\"").replace("[[0.5,0.5],[0.1,0.9]]",
+			"[[0.5,0.5],[0.1,0.9],[0.3,0.7]]");
+
+	@Test
+	public void aValueParentOverARelationNeedsAContextNodeThatTiesTheTwoEntities() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY3), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertEquals(1, size.getMFrag().getContextNodeList().size());
+		assertEquals(2, size.getMFrag().getOrdinaryVariableList().size());
+		TheoryExporter.checkScript(size);
+		File ubf = new File(tmp.newFolder(), "T.ubf");
+		exporter.save(mebn, ubf);
+		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
+		ResidentNode again = resident(loaded, "Size_MFrag", "Size");
+		assertEquals(1, again.getMFrag().getContextNodeList().size());
+		assertEquals(1, again.getParentInputNodesList().size());
+	}
+
+	@Test
+	public void aParentThatIsNotExportedMakesTheChildNotExportedInsteadOfFailingTheTheory() {
+		// Level has a MODE parent on Age, so it is not exported; Size has Level as a VALUE parent
+		String theory = THEORY2.replace("\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],",
+				"\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":[{\"path\":[{\"fk\":\"teacher\",\"fwd\":true}],\"attr\":\"Age\",\"agg\":[\"MODE\"]}],")
+				.replace("[[0.0901639344262295,0.9098360655737705]]", "[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6]]");
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(theory), "T");
+		assertNull(resident(mebn, "Level_MFrag", "Level"));
+		assertNull(resident(mebn, "Size_MFrag", "Size"));
+		assertEquals(2, exporter.getNotExported().size());
+		assertTrue(exporter.getNotExported().get(1), exporter.getNotExported().get(1).equals("Size: parent Level is not exported (not exported yet)"));
+	}
+
+	/** Size has two VALUE parents on its own course, Level then Kind, two states each: 2 x 2 distinct rows. */
+	private static final String THEORY5 = THEORY2
+			.replace("{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2}]", "{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2},{\"name\":\"Kind\",\"etype\":\"Course\",\"r\":2}]")
+			.replace("\"order\":[\"Age\",\"Level\",\"Size\"]", "\"order\":[\"Age\",\"Level\",\"Kind\",\"Size\"]")
+			.replace("\"Size\":{\"entity_type\"", "\"Kind\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,\"table\":[[0.5,0.5]]}},\"Size\":{\"entity_type\"")
+			.replace("\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9]]", "\"gate\":null,\"table\":[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6]]")
+			.replace("\"agg\":[\"VALUE\"]}]", "\"agg\":[\"VALUE\"]},{\"path\":[],\"attr\":\"Kind\",\"agg\":[\"VALUE\"]}]");
+
+	@Test
+	public void eachRowOfATwoByTwoTableLandsInItsOwnBranchFirstFeatureMostSignificant() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY5), "T");
+		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertEquals(2, size.getParentInputNodesList().size());
+		TheoryExporter.checkScript(size);
+		String script = size.getTableFunction();
+		// row = 2 * (state of Level) + (state of Kind): Level is the outer if, Kind the inner one
+		int level1 = script.indexOf(" ]\nelse"); // the end of the Level = s0 branch; the last state is the bare else
+		assertTrue(script, level1 > 0);
+		int[] at = new int[4];
+		String[] rows = { "0.100000000", "0.200000000", "0.300000000", "0.400000000" };
+		for (int r = 0; r < 4; r++) {
+			at[r] = script.indexOf("Size_s0 = " + rows[r]);
+			assertTrue(rows[r] + " in " + script, at[r] >= 0);
+		}
+		// rows 0 and 1 (Level = s0) come before the Level = s1 test, rows 2 and 3 after it
+		assertTrue(script, at[0] < at[1] && at[1] < level1 && level1 < at[2] && at[2] < at[3]);
+		// inside each Level branch, Kind = s0 is the "if" and Kind = s1 the else: row 0 is (0,0), row 1 is (0,1)
+		int kind0 = script.indexOf("Kind = Kind_s0");
+		assertTrue(script, kind0 < at[0] && at[0] < at[1]);
+	}
+
+	@Test
+	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
+		try {
+			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");
+			org.junit.Assert.fail("expected IllegalArgumentException");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("disagrees with the schema"));
+		}
+	}
+
+	@Test
+	public void aFamilyWithAMostCommonValueAggregatorIsListedAsNotExportedYet() {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2.replace("[\"VALUE\"]", "[\"MODE\"]")), "T");
 		assertNull(resident(mebn, "Size_MFrag", "Size"));
 		assertEquals(1, exporter.getNotExported().size());
 		assertTrue(exporter.getNotExported().get(0).startsWith("Size:"));
@@ -137,7 +233,7 @@ public class TheoryExporterTest {
 	public void theExportedMTheorySavesAndLoadsBackWithItsNodesAndTables() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
-		File ubf = new File(Files.createTempDirectory("export2").toFile(), "T.ubf");
+		File ubf = new File(tmp.newFolder(), "T.ubf");
 		exporter.save(mebn, ubf);
 		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
 		ResidentNode age = resident(loaded, "Age_MFrag", "Age");
