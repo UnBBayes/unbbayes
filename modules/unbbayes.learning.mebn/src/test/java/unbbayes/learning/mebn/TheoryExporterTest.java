@@ -20,6 +20,10 @@ import unbbayes.prs.mebn.ResidentNode;
 
 public class TheoryExporterTest {
 
+	@org.junit.Rule
+	public org.junit.rules.TemporaryFolder tmp = new org.junit.rules.TemporaryFolder();
+
+
 	private static final String THEORY = "{\"format\":\"mebn-learning-theory/1\","
 			+ "\"schema\":{\"types\":[\"Person\",\"Course\"],\"fks\":[],\"attrs\":[],\"subs\":{},\"order\":[]},"
 			+ "\"families\":{}}";
@@ -35,7 +39,7 @@ public class TheoryExporterTest {
 	public void theMTheoryIsSavedAsUbfAndLoadsBack() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "T");
-		File dir = Files.createTempDirectory("export").toFile();
+		File dir = tmp.newFolder();
 		File ubf = new File(dir, "T.ubf");
 		exporter.save(mebn, ubf);
 		assertTrue(ubf.exists());
@@ -151,12 +155,35 @@ public class TheoryExporterTest {
 		assertEquals(1, size.getMFrag().getContextNodeList().size());
 		assertEquals(2, size.getMFrag().getOrdinaryVariableList().size());
 		TheoryExporter.checkScript(size);
-		File ubf = new File(Files.createTempDirectory("export3").toFile(), "T.ubf");
+		File ubf = new File(tmp.newFolder(), "T.ubf");
 		exporter.save(mebn, ubf);
 		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
 		ResidentNode again = resident(loaded, "Size_MFrag", "Size");
 		assertEquals(1, again.getMFrag().getContextNodeList().size());
 		assertEquals(1, again.getParentInputNodesList().size());
+	}
+
+	@Test
+	public void twoValueFeaturesNestTheirIfsInsideBrackets() throws Exception {
+		// Size gets a second parent, Level, on its own entity: 2 x 2 rows
+		String two = THEORY2.replace("\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9]]",
+				"\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9],[0.2,0.8],[0.3,0.7]]").replace("\"agg\":[\"VALUE\"]}]",
+				"\"agg\":[\"VALUE\"]},{\"path\":[],\"attr\":\"Level\",\"agg\":[\"VALUE\"]}]");
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(two), "T");
+		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
+		assertEquals(2, size.getParentInputNodesList().size());
+		TheoryExporter.checkScript(size);
+	}
+
+	@Test
+	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
+		try {
+			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");
+			org.junit.Assert.fail("expected IllegalArgumentException");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("disagrees with the schema"));
+		}
 	}
 
 	@Test
@@ -172,7 +199,7 @@ public class TheoryExporterTest {
 	public void theExportedMTheorySavesAndLoadsBackWithItsNodesAndTables() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
-		File ubf = new File(Files.createTempDirectory("export2").toFile(), "T.ubf");
+		File ubf = new File(tmp.newFolder(), "T.ubf");
 		exporter.save(mebn, ubf);
 		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
 		ResidentNode age = resident(loaded, "Age_MFrag", "Age");

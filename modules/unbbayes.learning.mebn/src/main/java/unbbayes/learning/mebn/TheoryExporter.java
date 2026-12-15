@@ -87,6 +87,11 @@ public class TheoryExporter {
 				JSONObject fam = families.getJSONObject(attr);
 				JSONObject map = fam.getJSONObject("map");
 				JSONArray features = map.getJSONArray("features");
+				JSONObject declared = attrs.getJSONObject(attr);
+				if (!declared.getString("etype").equals(fam.getString("entity_type"))
+						|| declared.getInt("r") != fam.getInt("states")) {
+					throw new IllegalArgumentException(attr + ": the family disagrees with the schema (entity type or number of states)");
+				}
 				if (!map.isNull("gate")) {
 					notExported.add(attr + ": has a gate (not exported yet)");
 					continue;
@@ -369,6 +374,11 @@ public class TheoryExporter {
 		}
 	}
 
+	/** The "then" part of an if: the grammar wants a statement, "[ ... ]", so a nested if goes inside brackets. */
+	private static String then(String script) {
+		return script.startsWith("if") ? "[ " + script + " ]" : script;
+	}
+
 	/**
 	 * The script of the rows of a table: for feature {@code depth} one "if any o have (P = state)" per state, the
 	 * last as the else, and inside each the script of the next feature.
@@ -397,7 +407,7 @@ public class TheoryExporter {
 			String inner = familyScript(childStates, table, vars, parents, depth + 1, rowOffset + s * stride, features);
 			if (s + 1 < states.size()) {
 				sb.append(s == 0 ? "if" : "else if").append(" any ").append(vars.get(depth).getName()).append(" have ( ")
-						.append(parent.getName()).append(" = ").append(states.get(s)).append(" ) ").append(inner).append("\n");
+						.append(parent.getName()).append(" = ").append(states.get(s)).append(" ) ").append(then(inner)).append("\n");
 			} else {
 				sb.append("else ").append(inner).append("\n");
 			}
