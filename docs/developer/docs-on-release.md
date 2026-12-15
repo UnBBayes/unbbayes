@@ -25,7 +25,10 @@ What this means in practice:
   that core tag, or of an older core tag, no longer deploys: the Docs run for it builds and checks, and its "Decide whether this
   run deploys" step says why.
 - **A manual run is the way back.** To redeploy an older tag, or to put the site back after a bad deploy: **Actions → Docs →
-  Run workflow**, with `tag` set to a published release's tag. A manual run with a tag always deploys it.
+  Run workflow**, with `tag` set to a published release's tag. A manual run with a tag always deploys it. **Start it on the
+  tag itself**, not on a branch: `gh workflow run docs.yml --ref <tag> -f tag=<tag>` (in the web form, pick the tag under
+  "Use workflow from"). The `github-pages` environment judges the ref the run started on, and it refuses `release/*`
+  branches; the workflow stops such a run at its first step and prints the command to use (#1929).
 
 ## A docs release (when a core release's tag predates its pages)
 
@@ -41,8 +44,16 @@ branch. The tag needs the `docs-v*` pattern in the `github-pages` environment an
 
 Every component's release checklist gets one more check after publishing:
 
-- [ ] The **Docs** run for the release (Actions → Docs, event "release") is green, and the live docs show the
-      release's pages.
+- [ ] The **Docs** run for the release (Actions → Docs, event "release") finished, not cancelled, and its **deploy**
+      job shows **success**: a green build alone is not a deploy. Check it with
+      `gh run list --workflow docs.yml --event release --limit 3` and `gh run view <id>`.
+- [ ] Each new page returns 200 on the live site, signed out (`curl -s -o /dev/null -w '%{http_code}' <url>`).
+- [ ] **Only then** merge any news post that links those pages. On 2026-12-14 the gallery post went live while
+      docs-v4.49.0 had silently not deployed, and its links answered 404 for about 18.5 hours (#1929).
+
+Why "not cancelled" matters: publishing a release also pushes its tag, which starts a second Docs run (event "push") on the
+same ref. Until #1929 both runs shared one concurrency group, and the push run, which never deploys, cancelled the
+release run. The group now includes the event, so the two runs no longer touch each other.
 
 ## Setup (once, by a maintainer)
 
