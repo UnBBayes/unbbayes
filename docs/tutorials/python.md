@@ -92,17 +92,17 @@ What happened:
 ## 4. Build a network
 
 Rain makes the grass wet. It rains on 20% of days. The grass is wet on 90% of rainy days and on 10%
-of dry ones. The grass is wet: how likely is it that it rained?
+of dry ones. The grass is wet: how likely is it that it rained? This time the server stays up
+through steps 5 and 6, which go on with the same network.
 
 ```python
-with unbbayes.server.start(jar="unbbayes-web-1.1.0.jar") as server:
-    rain = unbbayes.new("Rain", server.client())
-    rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
-    rain.set_cpt("Rain", [0.2, 0.8])
-    rain.set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])   # one row per state of Rain: yes, then no
-    answer = rain.observe(Wet="yes").query("Rain")
-    print("P(Rain=yes | Wet=yes) =", round(answer["Rain"]["yes"], 4))
-    rain.delete()
+server = unbbayes.server.start(jar="unbbayes-web-1.1.0.jar")   # this time without with: it stays up until server.stop()
+rain = unbbayes.new("Rain", server.client())
+rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
+rain.set_cpt("Rain", [0.2, 0.8])
+rain.set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])   # one row per state of Rain: yes, then no
+answer = rain.observe(Wet="yes").query("Rain")
+print("P(Rain=yes | Wet=yes) =", round(answer["Rain"]["yes"], 4))
 ```
 
 ```text
@@ -115,15 +115,20 @@ server's tools: `add_node`, `add_edge`, `set_cpt`, `observe`, `clear`, `query`,
 
 ## 5. Any action, several at once
 
-The REST API has more actions than the methods above. `net.do("action_name", ...)` runs any of them,
-and `net.batch([...])` runs several as one: all of them or none.
+The REST API has more actions than the methods above. `rain.do("action_name", ...)` runs any of
+them, and `rain.batch([...])` runs several as one: all of them or none.
 
 ```python
-net.do("rename_node", name="Wet", new_name="WetGrass")
-net.batch([
+rain.do("rename_node", name="Wet", new_name="WetGrass")
+rain.batch([
     {"action": "add_node", "args": {"name": "Sprinkler", "states": ["on", "off"]}},
     {"action": "add_edge", "args": {"from": "Sprinkler", "to": "WetGrass"}},
 ])
+print([node["name"] for node in rain.describe()["nodes"]])
+```
+
+```text
+['Rain', 'WetGrass', 'Sprinkler']
 ```
 
 `do` and `batch` take the server's own argument names, which can differ from the methods' (the
@@ -133,7 +138,8 @@ lists the right ones.
 
 ## 6. When something is wrong
 
-Errors are `unbbayes.UnBBayesError`, with the server's code, message and a hint:
+Errors are `unbbayes.UnBBayesError`, with the server's code, message and a hint. Then the network
+and the server are done:
 
 ```python
 from unbbayes import UnBBayesError
@@ -142,10 +148,13 @@ try:
     rain.observe(Grass="wet")
 except UnBBayesError as e:
     print(e.code, "|", e.message, "|", e.hint)
+
+rain.delete()   # done: remove the network and stop the server
+server.stop()
 ```
 
 ```text
-unknown_node | no node named Grass | The nodes are [Rain, Wet].
+unknown_node | no node named Grass | The nodes are [Rain, WetGrass, Sprinkler].
 ```
 
 If the server is busy (`429` or `503`) or the connection drops, the package retries by itself. Each

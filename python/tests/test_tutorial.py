@@ -20,8 +20,6 @@ from pathlib import Path
 
 import pytest
 
-import unbbayes
-
 URL = os.environ.get("UNBBAYES_LIVE_URL")
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = [ROOT / "docs" / "tutorials" / "python.md", ROOT / "docs" / "pt" / "tutorial-python.md"]
@@ -57,14 +55,6 @@ def live_server(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("UNBBAYES_JAR", raising=False)
 
 
-def rain_network() -> unbbayes.Network:
-    """The network that step 4 builds, for the steps that go on with it."""
-    rain = unbbayes.new("Rain")
-    rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
-    rain.set_cpt("Rain", [0.2, 0.8]).set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])
-    return rain
-
-
 @pytest.mark.parametrize("page", PAGES, ids=["en", "pt"])
 def test_the_two_pages_show_the_same_code_and_outputs(page: Path) -> None:
     # PT translates the prose and the comments; the code's statements and the outputs stay the same
@@ -77,36 +67,17 @@ def test_the_two_pages_show_the_same_code_and_outputs(page: Path) -> None:
 
 @live
 @pytest.mark.usefixtures("live_server")
-def test_steps_3_and_4_print_what_the_page_shows() -> None:
-    steps = [(code, out) for code, out in blocks(PAGES[0]) if "server.start(" in code]
-    assert len(steps) == 2, "step 3 (Asia) and step 4 (Rain)"
-    session: dict = {}  # one namespace, as in a reader's session: step 4 uses step 3's import
-    for code, expected in steps:
-        assert expected is not None
-        assert run(code, session).strip() == expected.strip()
-
-
-@live
-@pytest.mark.usefixtures("live_server")
-def test_step_5_runs_any_action_and_a_batch() -> None:
-    code = next(code for code, _ in blocks(PAGES[0]) if "net.batch(" in code)
-    net = rain_network()
+def test_every_block_runs_in_order_and_prints_what_the_page_shows() -> None:
+    # One namespace, as in a reader's session, and nothing injected: a block that uses a name an
+    # earlier block deleted or never made fails here (Python review of #1968).
+    session: dict = {}
+    steps = blocks(PAGES[0])
+    assert len(steps) == 4, "steps 3, 4, 5 and 6"
     try:
-        run(code, {"net": net})
-        description = net.describe()
-        assert sorted(n["name"] for n in description["nodes"]) == ["Rain", "Sprinkler", "WetGrass"]
-        assert {"from": "Sprinkler", "to": "WetGrass"} in description["edges"]
+        for i, (code, expected) in enumerate(steps):
+            assert expected is not None, f"block {i} has no output block after it"
+            assert run(code, session).strip() == expected.strip(), f"block {i}"
     finally:
-        net.delete()
-
-
-@live
-@pytest.mark.usefixtures("live_server")
-def test_step_6_prints_the_error_the_page_shows() -> None:
-    code, expected = next((c, o) for c, o in blocks(PAGES[0]) if "except UnBBayesError" in c)
-    rain = rain_network()
-    try:
-        assert expected is not None
-        assert run(code, {"rain": rain}).strip() == expected.strip()
-    finally:
-        rain.delete()
+        server = session.get("server")
+        if server is not None:
+            server.stop()  # if a block failed before step 6 stopped it

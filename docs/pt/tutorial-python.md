@@ -93,17 +93,17 @@ O que aconteceu:
 ## 4. Monte uma rede
 
 A chuva molha a grama. Chove em 20% dos dias. A grama fica molhada em 90% dos dias de chuva e em 10%
-dos dias secos. A grama está molhada: qual a chance de ter chovido?
+dos dias secos. A grama está molhada: qual a chance de ter chovido? Desta vez o servidor fica no ar
+nos passos 5 e 6, que continuam com a mesma rede.
 
 ```python
-with unbbayes.server.start(jar="unbbayes-web-1.1.0.jar") as server:
-    rain = unbbayes.new("Rain", server.client())
-    rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
-    rain.set_cpt("Rain", [0.2, 0.8])
-    rain.set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])   # uma linha por estado de Rain: yes, depois no
-    answer = rain.observe(Wet="yes").query("Rain")
-    print("P(Rain=yes | Wet=yes) =", round(answer["Rain"]["yes"], 4))
-    rain.delete()
+server = unbbayes.server.start(jar="unbbayes-web-1.1.0.jar")   # desta vez sem with: fica no ar até server.stop()
+rain = unbbayes.new("Rain", server.client())
+rain.add_node("Rain", ["yes", "no"]).add_node("Wet", ["yes", "no"]).add_edge("Rain", "Wet")
+rain.set_cpt("Rain", [0.2, 0.8])
+rain.set_cpt("Wet", [[0.9, 0.1], [0.1, 0.9]])   # uma linha por estado de Rain: yes, depois no
+answer = rain.observe(Wet="yes").query("Rain")
+print("P(Rain=yes | Wet=yes) =", round(answer["Rain"]["yes"], 4))
 ```
 
 ```text
@@ -116,15 +116,20 @@ servidor MCP: `add_node`, `add_edge`, `set_cpt`, `observe`, `clear`, `query`, `e
 
 ## 5. Qualquer ação, várias de uma vez
 
-A API REST tem mais ações que os métodos acima. `net.do("nome_da_acao", ...)` roda qualquer uma delas,
-e `net.batch([...])` roda várias como uma só: todas ou nenhuma.
+A API REST tem mais ações que os métodos acima. `rain.do("nome_da_acao", ...)` roda qualquer uma
+delas, e `rain.batch([...])` roda várias como uma só: todas ou nenhuma.
 
 ```python
-net.do("rename_node", name="Wet", new_name="WetGrass")
-net.batch([
+rain.do("rename_node", name="Wet", new_name="WetGrass")
+rain.batch([
     {"action": "add_node", "args": {"name": "Sprinkler", "states": ["on", "off"]}},
     {"action": "add_edge", "args": {"from": "Sprinkler", "to": "WetGrass"}},
 ])
+print([node["name"] for node in rain.describe()["nodes"]])
+```
+
+```text
+['Rain', 'WetGrass', 'Sprinkler']
 ```
 
 `do` e `batch` usam os nomes de argumento do próprio servidor, que podem diferir dos métodos (o
@@ -134,7 +139,8 @@ lista os certos.
 
 ## 6. Quando algo está errado
 
-Os erros são `unbbayes.UnBBayesError`, com o código, a mensagem e uma dica do servidor:
+Os erros são `unbbayes.UnBBayesError`, com o código, a mensagem e uma dica do servidor. Depois, a
+rede e o servidor terminaram:
 
 ```python
 from unbbayes import UnBBayesError
@@ -143,10 +149,13 @@ try:
     rain.observe(Grass="wet")
 except UnBBayesError as e:
     print(e.code, "|", e.message, "|", e.hint)
+
+rain.delete()   # pronto: remova a rede e encerre o servidor
+server.stop()
 ```
 
 ```text
-unknown_node | no node named Grass | The nodes are [Rain, Wet].
+unknown_node | no node named Grass | The nodes are [Rain, WetGrass, Sprinkler].
 ```
 
 As mensagens do servidor vêm em inglês. Se o servidor estiver ocupado (`429` ou `503`) ou a conexão
