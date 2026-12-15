@@ -90,9 +90,13 @@ test('the card of an observed node is painted with its new beliefs', async ({ pa
   await testInfo.attach('drawn-afresh', { body: fresh, contentType: 'image/png' });
   await testInfo.attach('before-the-click', { body: before, contentType: 'image/png' });
 
+  const painter = await clearlyDifferent(page, painted, fresh);
+  const stale = await clearlyDifferent(page, before, fresh);
+  console.log(`paint check: painted against fresh differ in ${(painter * 100).toFixed(2)}% of the grid; stale (priors) against fresh in ${(stale * 100).toFixed(2)}%`);
+
   // the card as painted matches the card drawn afresh (up to anti-aliasing) ...
   const sizes = (b: Buffer) => `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; // PNG header
-  expect(await clearlyDifferent(page, painted, fresh), `the card as painted after the click (${sizes(painted)}) equals the card drawn afresh (${sizes(fresh)})`).toBeLessThan(0.01);
+  expect(painter, `the card as painted after the click (${sizes(painted)}) equals the card drawn afresh (${sizes(fresh)})`).toBeLessThan(0.01);
   // ... and the check can tell: the card before the click, with the priors, is clearly not the fresh one
-  expect(await clearlyDifferent(page, before, fresh), 'control: a stale card (the priors) is told from the fresh one').toBeGreaterThan(0.01);
+  expect(stale, 'control: a stale card (the priors) is told from the fresh one').toBeGreaterThan(0.01);
 });
