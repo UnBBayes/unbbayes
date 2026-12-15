@@ -15,9 +15,9 @@ import unbbayes.prs.NodeCardSize;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
- * The ALARM example ({@code examples/bn/net/alarm.net}) stores a layout in which no two nodes
- * overlap, in edit mode or as compiled belief cards (issue #1777). Its old positions put
- * nodes 6 pixels apart, so once compiled the cards covered each other's names and bars (the
+ * No two nodes of the ALARM example ({@code examples/bn/net/alarm.net}) overlap, in edit mode or
+ * as compiled belief cards (issue #1777). The file used to store a layout with nodes as little as
+ * 6 pixels apart, so once compiled the cards covered each other's names and bars (the
  * docs-gallery-1 kit pictures showed it). The new layout keeps the old arrangement (each node's
  * row and left-to-right column) on a grid sized for compiled cards: 260-pixel columns, and rows as
  * tall as their tallest card. It is 2630 by 1004 pixels; {@code layout_network} gave 3480 by 1974.
