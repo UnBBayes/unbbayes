@@ -343,3 +343,73 @@ and R15 and R16 in
       data set, theory seed, family and field. If a flip changes the outcome of a registered
       test, the report says so wherever it states that outcome. Nothing is changed in the code
       after the run to make a flip go away.
+26. **R19 (reading): what the first run on generated data holds, and "on the same data".** Ruled
+    on 15 December 2026 at 02:12 UTC on issue #1779, while the data-set list of the run freeze was
+    checked (https://github.com/UnBBayes/unbbayes/issues/1779#issuecomment-7720824460). No run
+    freeze of that part existed, and the research lead had seen no result of the confirmatory
+    measures.
+    - Rule 1 puts a run freeze "before any confirmatory run of a part of the study". The work of
+      step 3 of section 9, H1, H2 and H6 on generated data, has two parts.
+    - The first part is the run freeze of #1779. It holds the primary tests of H1, H2 and H6, and
+      every secondary output of the three hypotheses that their own data sets give. Its data sets
+      are `G-main/10`, `G-main/20`, `G-main/50`, `G-main/100`, `G-main/200`, `G-main/500`,
+      `G-shift/200` and `G-out/noisy-or/200`, with 200 theories each.
+    - The second part holds the registered outputs that need other data sets or other systems:
+      the two sensitivity settings of section 2.1, weak tables and rare subclass; the robustness
+      tables of H1 and H2 on G-out, which are the five mechanisms at 50 and 200 root entities
+      (exploratory); and the outside learners that section 3.2 gives to H1 and H2, which are hill
+      climbing in pgmpy and in bnlearn, FactorBase if it runs and its authors agree, and SLIPCOVER
+      with ProbLog `lfi`.
+    - The second part gets a run freeze of its own before it runs, and its seeds come from that
+      commit (rule 2).
+    - "On the same data" (H2, secondary) and "on the same two tables" (section 3.2) mean the data
+      sets of the second part. For the outside learners these are G-main as in the first part: the
+      same six sizes, with 200 theories each. The package's learner and its flat baselines run on
+      them again, and each outside learner is compared with them on the same data sets.
+    - Reason: rule 2 wants that nobody can run a system on confirmation data while its code can
+      still change. The data sets of the first part exist from its run freeze on, and the code
+      that runs the outside learners is not in that freeze.
+    - If an outside learner cannot run on all of them, the second run freeze says so before the
+      run and takes the first items of each data set, in order. It never chooses among them.
+    - The learner of the second part is the code of the first run freeze. If it has changed by
+      then, the second run freeze lists every change, and the report gives each as a deviation.
+    - The tests of H1, H2 and H6 and their verdicts are those of the first part alone. No number
+      of the second part replaces a number of the first. Where the second part measures the same
+      thing again on its own data sets, the report gives both and says which is which.
+    - No verdict waits for the second part. If H1 is refuted, section 9 stops the track. The
+      second part is then not run, and the report says so.
+    - The split was written first on #1719 on 14 December 2026
+      (https://github.com/UnBBayes/unbbayes/issues/1719#issuecomment-7685348798, end of its
+      section 4). New in this ruling: the reading of "on the same data", the rule on the learner's
+      code, and the full list.
+27. **R20 (reading): the template-level structural Hamming distance (section 4).** Ruled with
+    R19, in the same comment and under the same conditions. Section 4 defines the distance as
+    "slots and gates added, missed or wrong" and gives it to H1 "to compare with the bar of the
+    earlier note". That bar was a lower distance than the join-flattened baseline at equal data.
+    - The distance between a learned family and the planted one is the smallest number of steps
+      that turn one into the other. A step adds a slot or a gate, removes one, or corrects one.
+    - A slot is its typed path and its attribute. Slots are paired one to one. Equal slots come
+      first and cost nothing. Then each remaining planted slot is paired with a remaining learned
+      slot of the same attribute over another path, which is one correction: this is the "wrong"
+      slot. Every slot left over is one addition or one removal.
+    - A gate on another subclass, or with the other sign, is one correction. A gate added or
+      missed is one step.
+    - The aggregation is not part of the distance. Aggregator accuracy reports it.
+    - A0 is counted with slots and gates. `ONE` and `FLAT` state no gate: their distance counts
+      slots only, and a planted gate is not counted against them. The report also gives A0's
+      distance over slots alone.
+    - The distance of a theory is the sum over its families. The report gives the mean over
+      theories at each of the six sizes.
+    - The comparison with the earlier bar is A0's distance, with gates, against `FLAT`'s at each
+      size. This is the form least favourable to A0. It is a secondary output and carries no
+      verdict.
+    - What this asks of the records (R14): each family record of G-main names the slots that each
+      arm chose, which are A0 with gate search, A0 without it, `ONE` and `FLAT`, and for A0 the
+      aggregation of each. When this was ruled, a record held the three counts of each arm and
+      the recovered slots. It did not say which slot was added, so a slot over another path could
+      not be told from any other false parent.
+    - The fields are written in a fixed order, so that the records stay the same byte for byte
+      between runs (R18).
+    - The allowance of R14 holds here too. If the new fields would hold the run freeze for long,
+      the TL can leave them out. The distance is then computed after the run by later code, and
+      the report lists that as a deviation. It carries no bar.
