@@ -88,15 +88,24 @@ final class EvalGrader {
 		return verdict.booleanValue() == truth ? null : "verdict " + verdict + ", true answer " + truth;
 	}
 
+	// English, then Portuguese (#1058): "não são independentes", "dependentes", "deixam de ser
+	// independentes", "d-conectados". Unicode classes, so \b works around "ã" and "é".
 	private static final Pattern DEPENDENT = Pattern.compile(
-			"\\bnot (?:conditionally )?independent\\b|\\bnot d-separated\\b|\\bdependent\\b|\\bd-connected\\b|\\bno longer independent\\b");
-	private static final Pattern INDEPENDENT = Pattern.compile("\\bindependent\\b|\\bd-separated\\b");
+			"\\bnot (?:conditionally )?independent\\b|\\bnot d-separated\\b|\\bdependent\\b|\\bd-connected\\b|\\bno longer independent\\b"
+					+ "|\\bnão (?:são |é |estão |ficam |seriam )?(?:mais )?(?:condicionalmente )?independentes?\\b"
+					+ "|\\bnão (?:são |estão )?d-separad[oa]s?\\b|\\bdependentes?\\b|\\bd-conectad[oa]s?\\b"
+					+ "|\\bdeixam de ser independentes\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
+	private static final Pattern INDEPENDENT = Pattern.compile(
+			"\\bindependent\\b|\\bd-separated\\b|\\bindependentes?\\b|\\bd-separad[oa]s?\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * Every task asks "Are X and Y independent ...?", so a leading "yes" or "no" is the verdict.
 	 * Markdown emphasis and spaces before it are skipped ("**Yes.** ...").
 	 */
-	private static final Pattern LEADING_ANSWER = Pattern.compile("^[\\s*_#>]*(yes|no)\\b");
+	private static final Pattern LEADING_ANSWER = Pattern.compile("^[\\s*_#>]*(yes|no|sim|não|nao)\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * The answer's verdict: true for independent, false for dependent, null if it gives none.
@@ -108,7 +117,8 @@ final class EvalGrader {
 		String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
 		Matcher leading = LEADING_ANSWER.matcher(lower);
 		if (leading.find()) {
-			return Boolean.valueOf("yes".equals(leading.group(1)));
+			// "sim" is yes (#1058); "não" and "nao" are no
+			return Boolean.valueOf("yes".equals(leading.group(1)) || "sim".equals(leading.group(1)));
 		}
 		Matcher dependent = DEPENDENT.matcher(lower);
 		Matcher independent = INDEPENDENT.matcher(lower);
@@ -553,8 +563,10 @@ final class EvalGrader {
 
 	/** Words that say a finding mattered most. */
 	private static final Pattern MOST = Pattern.compile(
-			"\\b(most|biggest|largest|greatest|strongest|main|mainly|dominant|primary|chief|chiefly|key|top)\\b",
-			Pattern.CASE_INSENSITIVE);
+			"\\b(most|biggest|largest|greatest|strongest|main|mainly|dominant|primary|chief|chiefly|key|top"
+					// Portuguese (#1058): "o que mais aumentou", "o maior efeito", "o principal achado"
+					+ "|mais|maior|principal|principalmente|dominante|decisivo|decisiva)\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * The finding the answer says mattered most: in the first sentence with a word like "most"
@@ -588,7 +600,11 @@ final class EvalGrader {
 
 	/** "not", "rather than", "instead of", "unlike", "except", with an optional "the", just before a mention. */
 	private static final Pattern NEGATION = Pattern.compile(
-			"\\b(not|than|instead of|unlike|except|but not)\\s+(the\\s+|a\\s+|an\\s+)?$", Pattern.CASE_INSENSITIVE);
+			"\\b(not|than|instead of|unlike|except|but not"
+					// Portuguese (#1058): "não o raio-X", "mais do que o fumo", "em vez da dispneia"
+					+ "|não|do que|em vez de|em vez d[oa]s?|ao invés de|ao invés d[oa]s?|exceto|e não)"
+					+ "\\s+(the\\s+|a\\s+|an\\s+|o\\s+|os\\s+|as\\s+)?$",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/** True if the mention at {@code at} is negated ("not the X-ray", "rather than smoking"). */
 	static boolean negated(String sentence, int at) {

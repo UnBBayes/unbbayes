@@ -23,6 +23,21 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact` about the task's target and exactly the task's findings, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
 | `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
+### Portuguese tasks (#1058)
+
+The panel and its lessons speak English and Portuguese, so the evaluation asks in both. The 12 tasks
+whose id starts with `pt-` carry `"locale": "pt"`: four `number`, three `dsep`, three `explain` and two
+`show`, on the Asia network. Most are the English tasks asked in Portuguese, so the two languages can
+be compared task by task. For them the assistant runs in Portuguese, as the panel does for a Portuguese
+user, and the graders read Portuguese answers:
+- **verdicts:** a leading *sim* or *não*, or words such as *independentes*, *não são independentes*,
+  *dependentes* and *d-separados*;
+- **the finding that mattered most:** named next to *mais*, *maior* or *principal*, and not after
+  *não*, *do que* or *em vez de*; the task's `names` hold the Portuguese words (*fum*, *raio-x*, *dispn*);
+- **numbers:** decimal commas (*0,4888*, *48,9%*), which the number check already read.
+
+Run them alone with the prefix `pt-`. `EvalPortugueseTest` checks the grading with scripted answers.
+
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
