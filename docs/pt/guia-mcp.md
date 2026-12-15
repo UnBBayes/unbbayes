@@ -1,7 +1,7 @@
 # O servidor MCP do UnBBayes: guia do usuário
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
-suas **36 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
+suas **37 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
 influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
