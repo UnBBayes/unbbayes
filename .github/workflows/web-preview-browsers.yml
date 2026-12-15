@@ -4,6 +4,8 @@
 name: Web preview browsers
 
 on:
+  push:
+    branches: [web/1393-preview-browser-check]   # TEMPORARY: one run before the merge; reverted in the next commit
   workflow_dispatch:
     inputs:
       url:
@@ -37,7 +39,7 @@ jobs:
         run: npx playwright test -c playwright.preview.config.ts
         working-directory: web/client
         env:
-          PREVIEW_URL: ${{ inputs.url }}
+          PREVIEW_URL: ${{ inputs.url || 'https://rc6---unbbayes-web-ydsettmimq-uk.a.run.app' }}
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v7
