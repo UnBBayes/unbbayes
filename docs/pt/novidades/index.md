@@ -9,7 +9,7 @@ O núcleo no Maven Central como org.unbbayes, uma correção de evidência perma
 
 ## Outros componentes
 
-O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versões próprias: veja o guia [Usar o UnBBayes a partir de um chat com IA](../servidor-mcp.md) e o [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês).
+O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versões próprias: veja o guia [Usar o UnBBayes a partir de um chat com IA](../servidor-mcp.md) e o [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês). A mais recente: [Novidades da 1.2.0](../servidor-mcp.md#novidades-da-120): ChatGPT e claude.ai por meio de um túnel, e a avaliação da escolha de ferramentas.
 
 ## Versões anteriores
 
