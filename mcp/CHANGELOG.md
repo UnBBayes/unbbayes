@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.2.0)
+## 1.2.0 (2026-12-15)
 
 UnBBayes now works from ChatGPT and claude.ai, not only Claude Desktop and Claude Code, and the tool-selection eval
 is finished. The server's behaviour is the same as 1.1.0; this release is the guide, the evidence and a matching
