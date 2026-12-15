@@ -48,6 +48,17 @@ def test_learn_recovers_the_planted_arcs_of_the_example(example_theory):
     assert len(false) <= 0.2 * len(prob)
 
 
+def test_the_theory_records_the_share_of_every_subclass(example_theory):
+    schema, _order, skel, _values = read_dataset(EXAMPLE)
+    shares = example_theory["subclass_shares"]
+    assert set(shares) == {s for subs in schema.subs.values() for s in subs}
+    for sub, share in shares.items():
+        assert 0.0 <= share <= 1.0
+        n, k = len(skel.sub[sub]), int(skel.sub[sub].sum())
+        assert share == pytest.approx((k + 0.5) / (n + 1))  # smoothed as a table without parents, never 0 or 1
+        assert 0.0 < share < 1.0
+
+
 def test_every_arc_has_a_probability_and_a_source(example_theory):
     theory = example_theory
     for fam in theory["families"].values():

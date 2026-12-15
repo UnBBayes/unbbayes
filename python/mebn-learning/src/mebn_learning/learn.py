@@ -101,6 +101,14 @@ def learn_theory(
         "format": FORMAT,
         "min_support": min_support,
         "schema": schema_to_dict(schema, order),
+        # the share of each subclass among the training entities of its type, smoothed as the learner smooths a table
+        # without parents ((count + 0.5) / (n + 1)): the table of the subclass node of a gate in the MTheory export
+        # (UnBBayes needs one; it is no learned family and no gate is scored by it)
+        "subclass_shares": {
+            s: float(fitted_table(skel.sub[s].astype(np.int64), 2, [], [])[0, 1])
+            for subs in schema.subs.values()
+            for s in subs
+        },
         "families": families,
     }
 
