@@ -1,0 +1,38 @@
+"""Write the round-trip fixtures of the Java module (#1756): ``uv run python tests/make_roundtrip_fixtures.py OUTDIR``.
+
+Five small worlds of G-main (seeds below), each learned with ``aggregators=("VALUE", "ANY")`` (so that every family can be exported as
+an exact table), written as ``OUTDIR/<name>/theory.json`` and ``roundtrip.json`` (see ``mebn_learning.roundtrip``). Needs the
+learner of #1997 (``learn --aggregators``).
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from mebn_learning.configs import preset
+from mebn_learning.generate import generate_config
+from mebn_learning.learn import learn_theory
+from mebn_learning.roundtrip import roundtrip_fixture
+
+# the seeds were picked for coverage: gates (both routes), ANY, paths against a relation, several features
+SEEDS = {"world-a": 8, "world-b": 11, "world-c": 12, "world-d": 14, "world-e": 17}
+ROOTS = 6
+
+
+def main(out: Path) -> None:
+    for name, seed in SEEDS.items():
+        cfg = preset("G-main", root_entities=ROOTS, test_root_entities=2, test_fan_ins=())
+        g = generate_config(seed, cfg).train
+        order = list(g.theory.order)
+        theory = learn_theory(g.schema, order, g.skeleton, g.values, aggregators=("VALUE", "ANY"))
+        fx = roundtrip_fixture(g.schema, order, g.skeleton, g.values, theory, queries_per_template=3, seed=seed)
+        d = out / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
+        (d / "roundtrip.json").write_text(json.dumps(fx, indent=1) + "\n")
+        n_ent = sum(len(v) for v in fx["entities"].values())
+        print(f"{name}: seed {seed}, {n_ent} entities, {len(fx['queries'])} queries")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
