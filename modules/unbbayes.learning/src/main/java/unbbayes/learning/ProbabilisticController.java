@@ -89,10 +89,15 @@ public class ProbabilisticController extends LearningToolkit{
     	// the arcs the class leaves undirected are drawn dashed in the dialog, which reverses any arc on a click
     	ReversibleArcMarker marker = new ReversibleArcMarker(reversibleEdges);
     	marker.install();
+    	// wide enough for their names in the dialog, then back to their sizes for the network window (#1857)
+    	Map<Node, double[]> sizes = net == null ? null : LearnedNodeWidths.fit(net.getNodes());
     	try {
     		new LearningPNEditionDialog(net);
     	} finally {
     		marker.uninstall();
+    		if (sizes != null) {
+    			LearnedNodeWidths.restore(sizes);
+    		}
     	}
     	if (ClassOrientation.leftTheClass(proposed, ClassOrientation.graphOf(variables))) {
     		warnLeftTheClass();

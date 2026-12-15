@@ -17,9 +17,9 @@ import unbbayes.prs.Edge;
  * Run it with the Learning plug-in installed (see {@code capture.sh}, {@code UNBBAYES_HOME}). Each step is the
  * one the page describes, through the same menus and dialogs a reader uses:
  * <ol>
- * <li>{@code 01-variables.png}: Tools &gt; Learning, the data file chosen, the dialog that picks the
- * variables;</li>
- * <li>{@code 02-compacted.png}: the question whether the file is compacted;</li>
+ * <li>{@code 01-compacted.png}: Tools &gt; Learning, the data file chosen, the question whether the file is
+ * compacted, which comes first so that a count column is not offered as a variable (#1857);</li>
+ * <li>{@code 02-variables.png}: the dialog that picks the variables;</li>
  * <li>{@code 03-algorithm.png}: the variable order, paradigm, algorithm and metric, with the dialog's defaults
  * (GES and BIC since #1083) and the bootstrap option of #1863;</li>
  * <li>{@code 04-structure.png}: the learned arcs, in the dialog where they can be changed; the two edges GES
@@ -43,17 +43,18 @@ public final class LearningTutorial {
 		File out = new File(args[0]);
 		UnBBayesFrame frame = Shots.start();
 
-		// 1. Tools > Learning opens a file chooser; then the variables to use
+		// Tools > Learning opens a file chooser
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Learning", "Aprendizagem"));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
-		JDialog variables = Dialogs.waitForDialogOfClass("ChooseVariablesWindow");
-		Dialogs.shootWithDialog(frame, variables, out, "01-variables.png");
-		Dialogs.click(variables, "OK");
-
-		// 2. Not a compacted file (no count column)
+		// 1. Not a compacted file (no count column); the question comes first since #1857
 		JDialog compacted = Dialogs.waitForDialogOfClass("CompactFileWindow");
-		Dialogs.shootWithDialog(frame, compacted, out, "02-compacted.png");
+		Dialogs.shootWithDialog(frame, compacted, out, "01-compacted.png");
 		Dialogs.click(compacted, "No", "N\u00e3o"); // EN, PT (#492)
+
+		// 2. The variables to use
+		JDialog variables = Dialogs.waitForDialogOfClass("ChooseVariablesWindow");
+		Dialogs.shootWithDialog(frame, variables, out, "02-variables.png");
+		Dialogs.click(variables, "OK");
 
 		// 3. Keep the column order and the defaults: Scoring, GES, BIC (#1083); GES needs no order, so no K2
 		// warning comes up
