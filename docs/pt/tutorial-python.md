@@ -21,9 +21,10 @@ servidor web do UnBBayes no seu computador. O
 - **O servidor web do UnBBayes**, um arquivo jar: baixe `unbbayes-web-1.1.0.jar` da
   [página de versões](https://github.com/UnBBayes/unbbayes/releases). É preciso a versão 1.1.0 ou mais
   nova: ela serve a API REST (`/api/v1`) que o pacote fala.
-- **Uma rede para abrir.** Salve
-  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net), da pasta
-  `examples/` do repositório, ao lado do seu script.
+- **Duas redes para abrir.** Salve
+  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) e
+  [`oil-wildcatter.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/oil-wildcatter.net),
+  da pasta `examples/` do repositório, ao lado do seu script.
 
 ## 2. Instale o pacote
 
@@ -137,7 +138,33 @@ print([node["name"] for node in rain.describe()["nodes"]])
 `server.client().actions()` lista cada ação com seus argumentos; um nome errado gera um erro que
 lista os certos.
 
-## 6. Quando algo está errado
+## 6. Tome uma decisão
+
+Uma rede também pode ter decisões e utilidades: um diagrama de influência. `oil-wildcatter.net` é o
+clássico do prospector de petróleo. Decida se faz um teste sísmico (`Test`, que custa 10) e depois se
+perfura (`Drill`); o retorno depende de quanto petróleo há. `expected_utilities()` dá, para cada
+decisão, a utilidade esperada de cada opção, com as decisões anteriores escolhidas da melhor forma:
+
+```python
+oil = unbbayes.open("oil-wildcatter.net", server.client())
+for decision, options in oil.expected_utilities().items():
+    print(decision, {option: round(utility, 2) for option, utility in options.items()})
+oil.observe(Test="yes", Seismic="diffuse")
+print("Drill, after a diffuse test:", {o: round(u, 2) for o, u in oil.expected_utilities()["Drill"].items()})
+oil.delete()
+```
+
+```text
+Test {'yes': 22.5, 'no': 20.0}
+Drill {'yes': 20.0, 'no': 0.0}
+Drill, after a diffuse test: {'yes': -40.49, 'no': -10.0}
+```
+
+- **Primeiro, teste:** testar vale 22,5, contra 20 sem o teste.
+- **Depois, siga o teste:** se o resultado for difuso, não perfure. Parar perde só os 10 do teste,
+  enquanto perfurar espera -40,49. Evidência numa decisão (`Test="yes"`) registra a escolha feita.
+
+## 7. Quando algo está errado
 
 Os erros são `unbbayes.UnBBayesError`, com o código, a mensagem e uma dica do servidor. Depois, a
 rede e o servidor terminaram:

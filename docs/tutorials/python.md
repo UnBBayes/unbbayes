@@ -20,9 +20,10 @@ which runs in the UnBBayes web server on your computer. The package's
 - **The UnBBayes web server**, one jar file: download `unbbayes-web-1.1.0.jar` from the
   [releases page](https://github.com/UnBBayes/unbbayes/releases). Version 1.1.0 or later is needed: it
   serves the REST API (`/api/v1`) that the package speaks.
-- **A network to open.** Save
-  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) from the
-  repository's `examples/` folder next to your script.
+- **Two networks to open.** Save
+  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) and
+  [`oil-wildcatter.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/oil-wildcatter.net)
+  from the repository's `examples/` folder next to your script.
 
 ## 2. Install the package
 
@@ -136,7 +137,33 @@ print([node["name"] for node in rain.describe()["nodes"]])
 `server.client().actions()` lists every action with its arguments; a wrong name gets an error that
 lists the right ones.
 
-## 6. When something is wrong
+## 6. Make a decision
+
+A network can also hold decisions and utilities: an influence diagram. `oil-wildcatter.net` is the
+classic oil wildcatter. Decide whether to run a seismic test (`Test`, which costs 10), then whether to
+drill (`Drill`); the payoff depends on how much oil there is. `expected_utilities()` gives, for each
+decision, the expected utility of each option, with the decisions before it chosen at their best:
+
+```python
+oil = unbbayes.open("oil-wildcatter.net", server.client())
+for decision, options in oil.expected_utilities().items():
+    print(decision, {option: round(utility, 2) for option, utility in options.items()})
+oil.observe(Test="yes", Seismic="diffuse")
+print("Drill, after a diffuse test:", {o: round(u, 2) for o, u in oil.expected_utilities()["Drill"].items()})
+oil.delete()
+```
+
+```text
+Test {'yes': 22.5, 'no': 20.0}
+Drill {'yes': 20.0, 'no': 0.0}
+Drill, after a diffuse test: {'yes': -40.49, 'no': -10.0}
+```
+
+- **Test first:** testing is worth 22.5, against 20 without the test.
+- **Then follow the test:** if the result is diffuse, don't drill. Stopping loses only the test's
+  10, while drilling expects -40.49. Evidence on a decision (`Test="yes"`) records the choice made.
+
+## 7. When something is wrong
 
 Errors are `unbbayes.UnBBayesError`, with the server's code, message and a hint. Then the network
 and the server are done:
