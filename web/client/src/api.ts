@@ -1,6 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
-import { recentNetworks } from './home/recent';
+import { recentNetworks, rememberNetwork } from './home/recent';
 
 /** What GET /api/info answers. */
 export interface ServiceInfo {
@@ -241,6 +241,7 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
     try {
       // remembered so the start page offers no Delete the server would refuse
       localStorage.setItem(EXAMPLE_KEY + network.id, example);
+      rememberNetwork(network.id, null); // so the next open of this example finds this browser's own copy (#1879)
     } catch {
       // storage off: Delete shows and the server explains
     }
