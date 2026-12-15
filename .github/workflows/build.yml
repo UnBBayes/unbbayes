@@ -537,11 +537,7 @@ jobs:
         # prints one "Tests run" line per page test, so the log shows which pages were checked
         run: |
           set -o pipefail
-          # release/4.49.0 ONLY, never on main or any other branch (#2049, docs-v4.49.0.2, the Uber TL's go):
-          # LearningPageTest is left out here. This branch carries Learning 1.14.11-SNAPSHOT, while the Learning
-          # pages describe the released 1.15.0 (GES by default), so the test would recompute other numbers. The
-          # pages are byte-identical to main's at 170a81bf1, where this test passed (Build run 49568433065).
-          xvfb-run -a mvn -B -f modules/pom.xml surefire:test -Dtest='*PageTest,!LearningPageTest' \
+          xvfb-run -a mvn -B -f modules/pom.xml surefire:test -Dtest='*PageTest' \
             -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -E 'Tests run:|FAIL|ERROR|BUILD'
 
       - name: Run the API tutorials on the installed plug-ins

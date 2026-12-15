@@ -11,8 +11,6 @@ The core on Maven Central as org.unbbayes, a permanent-evidence fix, a real Buil
 
 The **MCP server** (use UnBBayes from an AI assistant) is released on its own, with its own version: see the [MCP server guide](../../developer/mcp-server.md) and its [changelog](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md). Latest: [What's new in 1.2.0](../../developer/mcp-server.md#whats-new-in-120): ChatGPT and claude.ai through a tunnel, and the tool-selection evaluation.
 
-The **Learning plug-ins** (learn a network from data) are released on their own too. Latest: Learning 1.15.0 and Incremental Learning 1.2.6, which read CSV files, learn with GES by default and are on Maven Central: see the [learning tutorial](../../tutorials/learning.md) and the [release notes](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0).
-
 ## Previous releases
 
 - [4.48.85](4.48.85.md), December 2026: A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes.
