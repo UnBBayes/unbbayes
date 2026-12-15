@@ -520,3 +520,53 @@ and R15 and R16 in
       verdict of H1 or H2, and Holm's correction does not cover it (threat T8).
     - The other secondary tables have no bar and get no label: families with a to-many parent,
       recall by variation, the distance of R20, and the slot F1 of H2.
+30. **R23 (reading): an H9 query that UnBBayes can't build.** Ruled on 15 December 2026 at 08:38
+    UTC on issue #1756 (https://github.com/UnBBayes/unbbayes/issues/1756#issuecomment-7728820508).
+    No H9 data existed.
+    - H9's bound limits related instances per entity, not per node. A node with three to-many slots
+      of 8 two-state instances still has 2^24 columns. H9's harness checks, before the run, that
+      every registered query builds. If some don't, an amendment changes the case rule before any
+      H9 data exist. Skipping them afterwards isn't allowed.
+    - A registered query that still can't be built has no posterior, so it doesn't "differ". Under
+      rule 5, H9 can't then be supported, because not every posterior agrees, and that query can't
+      refute it either. The outcome is inconclusive unless another query refutes H9. The query is
+      listed with its size in H9's secondary output, the largest fan-in that still compiles.
+31. **R24 (reading): H9's registered cases, queries and theories.** Ruled on 15 December 2026 on
+    pull request #2053 (https://github.com/UnBBayes/unbbayes/pull/2053#issuecomment-7740871865,
+    15:51 UTC) and pull request #2068
+    (https://github.com/UnBBayes/unbbayes/pull/2068#issuecomment-7747935178, 19:56 UTC). Development
+    runs on development seeds had been seen (#2053, #2068). No confirmatory H9 data existed. The
+    harness change is issue #2076.
+    - **Queries.** Section 5, H9 says the claim is about "the posterior of its situation-specific
+      network", against "exact enumeration or variable elimination on the ground network". A query
+      with every cause observed and no descendant observed only reads a table row. Of each case's 5
+      queries:
+      - at most 1 has every cause observed;
+      - at least 3 have at least one cause hidden. Each cause instance is hidden independently with
+        probability 1/2, at least one is hidden, and for a to-many slot behind `ANY`, c ≥ 2 with
+        one related instance hidden;
+      - at least 1 has evidence on a descendant.
+
+      The reference is exact elimination in Python on the ground network of the learner's own
+      theory, built with nothing from the exporter. The bar is unchanged: 1e-6.
+    - **Theories.** "20 learned theories from G-main" means G-main at one of its sizes (section 2.1).
+      The confirmatory run learns them on `G-main/200`, from the run freeze's seeds. The cases keep
+      at most 8 related instances per entity. Table size depends on the query worlds, not on the
+      training world.
+    - **Structural floor, checked before the run.** Across the 20 theories, at least 5 families of
+      each of these kinds are checked on a hidden-cause query:
+      - two parents;
+      - a gate;
+      - `ANY` over a to-many slot (c ≥ 2, an instance hidden);
+      - a hidden ancestor two steps above the queried node.
+
+      A shortfall is fixed by an amendment before the run (for example, more theories), never by
+      dropping or swapping seeds. A theory with no family that has a parent is passed over by the
+      rule of #2068, which the run freeze states with its own seeds.
+    - **Reported every time:** the families with a parent out of all families, each family's check
+      (a family over a to-many slot at c ≥ 2 with an instance hidden), and the four counts of the
+      floor.
+    - Reason: at 4 root entities, a size G-main doesn't have, the development run's theories had a
+      parent in 40 of 280 families. That checks too little inference to stand for theories as A0
+      learns them. The split 1/3/1, the probability 1/2 and the floor of 5 are the research lead's
+      judgement, not a calculation. They enter the plan's text with the next amendment of H9.
