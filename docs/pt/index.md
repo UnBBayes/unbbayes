@@ -14,4 +14,9 @@ O UnBBayes é software livre sob a [GNU LGPL v3](https://github.com/UnBBayes/unb
    de antes e depois, está no [site principal](https://unbbayes.org/news/2026-12-new-editor/) (em inglês).
 4. [O editor web](editor-web.md): o editor no navegador, rodando no seu computador.
 
+## Ajuda
+
+- Tire dúvidas, sugira ideias ou mostre o que você fez no [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions); pode escrever em português. Ele substitui os antigos fóruns e listas de e-mail do SourceForge.
+- Relate bugs nas [issues do GitHub](https://github.com/UnBBayes/unbbayes/issues).
+
 *In English: [Get started](../get-started/index.md).*
