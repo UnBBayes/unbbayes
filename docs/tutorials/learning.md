@@ -13,7 +13,7 @@ Before you start, [install and run UnBBayes](../get-started/install.md) and read
 <!-- tutorial-test: unbbayes.docs.LearningPageTest -->
 <!-- The test learns from the same file with the dialog's default settings (LearnerDefaults), then reads the
      edges table and the probabilities table from this page and from docs/pt/aprendizagem.md and checks them
-     (#414, #443, #1086). -->
+     (#414, #443, #1086, #1906). -->
 
 !!! success "Checked by a test"
     The learned edges and every probability on this page are recomputed from `Chest_Clinic.txt` on each build
@@ -116,8 +116,8 @@ UnBBayes learns the structure and shows it in the **Edit the Learned Network** d
 here with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
 ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
-![The Edit the Learned Network dialog: the learned nodes, arcs with arrows and two lines without an arrow, and two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
-![The Edit the Learned Network dialog: the learned nodes, arcs with arrows and two lines without an arrow, and two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
+![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
 
 The learned edges:
 
@@ -128,18 +128,24 @@ The learned edges:
 | TbOrca | XRay | arc |
 | Bronquite | Dispneia | arc |
 | Cance | Dispneia | arc |
-| Fumante | Cance | undirected edge |
-| Fumante | Bronquite | undirected edge |
+| Cance | Fumante | dashed arc |
+| Fumante | Bronquite | dashed arc |
 
-**Undirected edges.** GES returns an *equivalence class*: the networks that fit any data equally well. The
-five arcs point the same way in every network of the class. Fumante–Cance and Fumante–Bronquite don't: the
-data can't tell which way they point, so they are drawn as lines without an arrow. The one thing the data rule
-out is pointing both at Fumante, which would make smoking a common effect of cancer and bronchitis.
+**Dashed arcs.** GES returns an *equivalence class*: the networks that fit any data equally well. The five
+solid arcs point the same way in every network of the class. Cance–Fumante and Fumante–Bronquite don't: the
+data can't tell which way they point. The probability tables need a direction for every arc, so UnBBayes
+picks one network of the class, the same one it gives from Java: Cance → Fumante → Bronquite. It draws those
+two arcs dashed, and holding the mouse over one says why. You don't have to do anything with them.
 
-The probability tables need a direction for every edge, and the second toolbar button refuses a line without
-one (*All arcs must be directed.*). Click each of the two lines once: it gets an arrow pointing away from
-Fumante, as in the table above (a second click reverses it). Smoking then causes cancer and bronchitis, as
-in the *Asia* network.
+You can reverse a dashed arc with a click. Click Cance → Fumante, for example, and it becomes Fumante → Cance:
+smoking then causes cancer and bronchitis, as in the *Asia* network, and the network is still in the class,
+so it fits the data exactly as well. The one thing the data rule out is pointing both dashed arcs at Fumante,
+which would make smoking a common effect of cancer and bronchitis; if your clicks take the network out of the
+class like that, UnBBayes warns you when you go on, and learns the tables anyway
+([#1906](https://github.com/UnBBayes/unbbayes/issues/1906)). The rest of this page keeps the network as it
+comes. Reversing Cance → Fumante changes the probabilities of section 4 a little (Cance = Present given
+the abnormal X-ray goes from 46.17 % to 46.56 %): the tables are learned with a small prior count, which adds
+up differently when the arc points the other way.
 
 Compare the edges with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
 `E → D`:
@@ -155,11 +161,12 @@ necessarily the true causes.
 
 If you know an order, as here (the columns already go from causes to effects: visit to Asia, tuberculosis,
 smoking, cancer, then their effects), K2 is the other way: choose **K2** and **MDL**, answer **Run K2
-anyway** to the warning, and K2 learns the same seven connections, each with an arrow, pointing as above.
+anyway** to the warning, and K2 learns the same seven connections, each with an arrow: the solid arcs as
+above, and the two dashed ones pointing away from Fumante, the other network of the class mentioned above.
 
 ## 4. Learn the probabilities and use the network
 
-With both lines oriented, click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
+Click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
 probability table from the counts in the data and opens the network, named **learned net**, already compiled:
 the evidence tree on the left, the nodes with their probabilities on the right.
 
@@ -169,19 +176,19 @@ the evidence tree on the left, the nodes with their probabilities on the right.
 Now a patient's X-ray is abnormal. In the evidence tree, under **XRay**, double-click **Abnormal**, then click
 **Propagate evidence**.
 
-![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/light/06-xray.png#only-light)
-![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/dark/06-xray.png#only-dark)
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.17%](../assets/tutorials/learning/light/06-xray.png#only-light)
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.17%](../assets/tutorials/learning/dark/06-xray.png#only-dark)
 
 | Node | State | Before | Given XRay = Abnormal |
 |---|---|---|---|
 | Asia | Visit | 1.10 % | 1.10 % |
-| Tuberculose | Present | 0.70 % | 4.78 % |
-| Fumante | Smoker | 48.70 % | 62.93 % |
-| Cance | Present | 5.98 % | **46.56 %** |
-| TbOrca | True | 6.53 % | 51.86 % |
-| XRay | Abnormal | 12.21 % | 100.00 % |
-| Bronquite | Present | 43.92 % | 48.02 % |
-| Dispneia | Present | 41.67 % | 58.36 % |
+| Tuberculose | Present | 0.70 % | 4.81 % |
+| Fumante | Smoker | 48.67 % | 62.80 % |
+| Cance | Present | 5.89 % | **46.17 %** |
+| TbOrca | True | 6.45 % | 51.50 % |
+| XRay | Abnormal | 12.13 % | 100.00 % |
+| Bronquite | Present | 43.92 % | 47.98 % |
+| Dispneia | Present | 41.63 % | 58.20 % |
 
 The learned network gives answers close to the *Asia* network of
 [Your first Bayesian network](../get-started/first-network.md#4-enter-evidence-and-read-the-posteriors), which
@@ -205,8 +212,9 @@ values, so the numbers above don't change.
 independent given some of their neighbours, then orients arcs only where the data decide the direction
 (v-structures and Meek's rules). The **Parameter** box is the significance level: leave it empty for 0.05,
 or type a smaller value such as 0.01 to keep more arcs. The result is the *equivalence class*: an arc whose
-direction the data cannot tell is drawn without a direction, so orient it yourself before
-compiling. *PC-stable-DAG* orients those arcs for you, picking one network of the class. The result does not
+direction the data cannot tell is drawn dashed, pointing the way of one network of the class, and you can
+reverse it ([section 3](#3-check-the-learned-structure)). *PC-stable-DAG* also picks one network of the class,
+and draws all its arcs solid. The result does not
 depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
 tuberculosis changes "either", only a little.
@@ -216,12 +224,12 @@ tuberculosis changes "either", only a little.
 *GES* (greedy equivalence search, paradigm *Scoring*) adds arcs while the score rises, then removes them
 while the score rises, but it moves between *equivalence classes*, the sets of networks that fit any data
 equally well, instead of between single networks. Like PC-stable it returns the class: an arc whose
-direction the data cannot tell is drawn without a direction, so orient it yourself before compiling, or
-choose *GES_DAG*, which picks one network of the class. GES is the dialog's default since version 1.15.0 of the
-plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)); [section 3](#3-check-the-learned-structure)
-shows its undirected edges on this tutorial's data. From Java, the learner gives each undirected edge a
-direction that adds no new v-structure before it learns the tables
-([#1672](https://github.com/UnBBayes/unbbayes/issues/1672)). Use a score that gives equivalent networks the same
+direction the data cannot tell is given a direction that adds no new v-structure, the same in the dialog and
+from Java ([#1672](https://github.com/UnBBayes/unbbayes/issues/1672),
+[#1906](https://github.com/UnBBayes/unbbayes/issues/1906)), and the dialog draws it dashed so you can reverse
+it. *GES_DAG* also picks one network of the class, and draws all its arcs solid. GES is the dialog's default
+since version 1.15.0 of the plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
+[section 3](#3-check-the-learned-structure) shows its dashed arcs on this tutorial's data. Use a score that gives equivalent networks the same
 score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
 after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
 required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true

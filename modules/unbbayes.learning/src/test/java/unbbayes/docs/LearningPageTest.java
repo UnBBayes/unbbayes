@@ -1,6 +1,7 @@
 package unbbayes.docs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
+import unbbayes.learning.ClassOrientation;
 import unbbayes.learning.LearnerDefaults;
 import unbbayes.learning.TextModeConstructionController;
 import unbbayes.learning.TextModeLearningToolkit;
@@ -29,18 +31,19 @@ import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * Tutorial test for "Learn a network from data" ({@code docs/tutorials/learning.md}) and its Portuguese
- * version ({@code docs/pt/aprendizagem.md}), issues #414, #443 and #1086.
+ * version ({@code docs/pt/aprendizagem.md}), issues #414, #443, #1086 and #1906.
  * <p>
  * It learns from the same file with the settings the page keeps in Tools &gt; Learning: all columns, not
  * compacted, the column order, and the algorithm dialog's defaults read from {@link LearnerDefaults} (GES with
  * BIC since #1083), so the test follows the dialog if its default changes. As the GUI does, it learns the
  * structure first, then the probability tables. It reads two tables <em>from the page</em>:
  * <ul>
- * <li>the learned edges, which must be exactly the edges learned: an arc by its direction, an edge GES leaves
- * undirected by its two ends (the page writes it in the direction the reader gives it);</li>
+ * <li>the learned edges, which must be exactly the edges learned, each in the direction it is learned: an edge
+ * GES leaves undirected is written in the direction the Edit the Learned Network dialog shows it (dashed), the
+ * one the API gives it (#1672, #1906), and the page says which ones the class leaves undirected;</li>
  * <li>the probabilities before and after XRay = Abnormal, checked to the two decimals of a percentage the page
- * shows, on the network the reader ends up with: each undirected edge oriented as the page's table says, as
- * the reader does by clicking it in the Edit the Learned Network dialog.</li>
+ * shows, on the network the reader ends up with: the learned one as it comes, since the dialog now goes on
+ * with no click (#1906).</li>
  * </ul>
  * <p>
  * <b>If this test fails, the page and UnBBayes disagree.</b> Either the learning code changed a result (fix
@@ -61,9 +64,9 @@ public class LearningPageTest {
 	@Parameters(name = "{0}")
 	public static Collection<Object[]> pages() {
 		return Arrays.asList(new Object[][] {
-			{ "docs/tutorials/learning.md", "From", "To", "Learned as", "arc", "undirected edge", "Node", "State",
+			{ "docs/tutorials/learning.md", "From", "To", "Learned as", "arc", "dashed arc", "Node", "State",
 				"Before", "Given XRay = Abnormal" },
-			{ "docs/pt/aprendizagem.md", "De", "Para", "Aprendida como", "arco", "aresta sem direção", "Nó",
+			{ "docs/pt/aprendizagem.md", "De", "Para", "Aprendida como", "arco", "arco tracejado", "Nó",
 				"Estado", "Antes", "Dado XRay = Abnormal" },
 		});
 	}
@@ -82,7 +85,7 @@ public class LearningPageTest {
 	 * @param to header of its second column
 	 * @param learnedAs header of its column that says whether the edge was learned with a direction
 	 * @param arc that column's word for an edge learned with a direction
-	 * @param undirected that column's word for an edge learned without one
+	 * @param undirected that column's word for an edge the class leaves undirected (a dashed arc)
 	 * @param node header of the probabilities table's node column
 	 * @param state header of its state column
 	 * @param before header of the column before evidence
@@ -104,8 +107,8 @@ public class LearningPageTest {
 
 	/**
 	 * Learns the structure as Tools &gt; Learning does with the page's choices (the dialog's defaults). The
-	 * probability tables come later, in {@link #learnTablesAsTheReaderDoes()}, once the undirected edges are
-	 * oriented as the page says.
+	 * probability tables come later, in {@link #learnTablesAsTheReaderDoes()}, as the rebuild button learns them
+	 * after the structure step.
 	 */
 	@Before
 	public void learn() throws Exception {
@@ -127,22 +130,11 @@ public class LearningPageTest {
 	}
 
 	/**
-	 * What the reader does in the Edit the Learned Network dialog, then the second toolbar button: each
-	 * undirected edge is clicked until it points the way the page's table says (the dialog's rebuild button
-	 * refuses undirected edges), then the tables are learned from the counts and the network is compiled.
-	 * {@link Edge#changeDirection()} is what a click on the line calls.
+	 * What the reader does in the Edit the Learned Network dialog: nothing but the second toolbar button. The
+	 * edges GES leaves undirected already have the direction of a network of the class (#1906), the one the API
+	 * gives them, so the tables are learned from the counts on the network as learned, and it is compiled.
 	 */
 	private void learnTablesAsTheReaderDoes() {
-		Set<String> pageArcs = new TreeSet<String>(edgesOnThePage().keySet());
-		for (Edge edge : net.getEdges()) {
-			if (!edge.hasDirection()) {
-				if (!pageArcs.contains(arcName(edge))) {
-					edge.changeDirection();
-				}
-				edge.setDirection(true);
-				assertTrue(table().where() + ": the page orients " + arcName(edge), pageArcs.contains(arcName(edge)));
-			}
-		}
 		learner.runParameterLearning(reader.getVariablesList(), reader.getMatrix(), reader.getRepeatingRows(),
 				reader.getCaseNumber());
 		algorithm = new JunctionTreeAlgorithm(net);
@@ -157,30 +149,26 @@ public class LearningPageTest {
 	}
 
 	/**
-	 * Section 3: the table of learned edges lists every learned edge and nothing else. An arc must be on the page
-	 * in its direction; an edge learned without a direction may be written either way round, since the reader
-	 * chooses it.
+	 * Section 3: the table of learned edges lists every learned edge, in the direction it is learned, and
+	 * nothing else; its last column says which ones the class leaves undirected (the dashed arcs, #1906).
 	 */
 	@Test
 	public void learnedEdges() {
-		Set<String> onPage = new TreeSet<String>();
-		for (Map.Entry<String, Boolean> edge : edgesOnThePage().entrySet()) {
-			onPage.add(edge.getValue() ? edge.getKey() : undirectedName(edge.getKey().split(" -> ")));
-		}
-		Set<String> learned = new TreeSet<String>();
+		Map<String, Boolean> learned = new TreeMap<String, Boolean>();
 		int undirectedEdges = 0;
 		for (Edge edge : net.getEdges()) {
-			learned.add(edge.hasDirection() ? arcName(edge)
-					: undirectedName(edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
+			learned.put(arcName(edge), edge.hasDirection());
 			undirectedEdges += edge.hasDirection() ? 0 : 1;
 		}
-		assertEquals(table().where() + ": the learned edges", learned, onPage);
+		assertEquals(table().where() + ": the learned edges (true: an arc; false: undirected in the class)", learned,
+				edgesOnThePage());
 		assertTrue("GES leaves some edges of Chest_Clinic undirected; the page explains them", undirectedEdges > 0);
 	}
 
 	/**
 	 * Section 3's last paragraph: with a known order (the file's columns) K2 with MDL learns the same seven
-	 * connections, each with an arrow, pointing as the page's table says once the undirected edges are oriented.
+	 * connections, each with an arrow: the arcs as the page's table points them, and the edges the class leaves
+	 * undirected pointing away from Fumante, as the page says, so its network is in the same class as GES's.
 	 * K2 is the run the page offers when the reader knows the order; this keeps that sentence true.
 	 */
 	@Test
@@ -197,7 +185,15 @@ public class LearningPageTest {
 			assertTrue("K2 learns arcs only: " + edge, edge.hasDirection());
 			learned.add(arcName(edge));
 		}
-		assertEquals(table().where() + ": K2 with MDL on the column order", edgesOnThePage().keySet(), learned);
+		Set<String> expected = new TreeSet<String>();
+		for (Map.Entry<String, Boolean> edge : edgesOnThePage().entrySet()) {
+			String[] ends = edge.getKey().split(" -> ");
+			// the page: K2 points the class's undirected edges away from Fumante
+			expected.add(edge.getValue() || ends[0].equals("Fumante") ? edge.getKey() : ends[1] + " -> " + ends[0]);
+		}
+		assertEquals(table().where() + ": K2 with MDL on the column order", expected, learned);
+		assertFalse("K2's network is in GES's class", ClassOrientation.leftTheClass(
+				ClassOrientation.graphOf(net.getNodes()), ClassOrientation.graphOf(k2.getLearnedNet().getNodes())));
 	}
 
 	/** @return the page's edges, "from -> to", each with whether the page says it was learned with a direction */
@@ -221,11 +217,6 @@ public class LearningPageTest {
 
 	private static String arcName(Edge edge) {
 		return edge.getOriginNode().getName() + " -> " + edge.getDestinationNode().getName();
-	}
-
-	/** @return the two ends in alphabetical order, so that an undirected edge has one name */
-	private static String undirectedName(String... ends) {
-		return ends[0].compareTo(ends[1]) < 0 ? ends[0] + " - " + ends[1] : ends[1] + " - " + ends[0];
 	}
 
 	/** Section 4: one row per node, before any evidence and given XRay = Abnormal. */

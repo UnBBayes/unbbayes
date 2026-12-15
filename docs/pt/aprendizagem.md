@@ -15,7 +15,7 @@ botões abaixo são os da interface em português; entre parênteses, os da inte
 <!-- tutorial-test: unbbayes.docs.LearningPageTest -->
 <!-- The test learns from the same file with the dialog's default settings (LearnerDefaults), then reads the
      edges table and the probabilities table from this page and from docs/tutorials/learning.md and checks them
-     (#414, #443, #1086). -->
+     (#414, #443, #1086, #1906). -->
 
 !!! success "Verificado por um teste"
     As arestas aprendidas e cada probabilidade desta página são recalculados a partir de `Chest_Clinic.txt` a
@@ -124,8 +124,8 @@ O UnBBayes aprende a estrutura e a mostra na janela **Edição da Rede de Aprend
 Network*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
 à direita: role a janela ou aumente-a ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
-![A janela Edição da Rede de Aprendizagem: os nós aprendidos, arcos com seta e duas linhas sem seta, e dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
-![A janela Edição da Rede de Aprendizagem: os nós aprendidos, arcos com seta e duas linhas sem seta, e dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
+![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
+![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
 
 As arestas aprendidas:
 
@@ -136,19 +136,25 @@ As arestas aprendidas:
 | TbOrca | XRay | arco |
 | Bronquite | Dispneia | arco |
 | Cance | Dispneia | arco |
-| Fumante | Cance | aresta sem direção |
-| Fumante | Bronquite | aresta sem direção |
+| Cance | Fumante | arco tracejado |
+| Fumante | Bronquite | arco tracejado |
 
-**Arestas sem direção.** O GES devolve uma *classe de equivalência*: as redes que se ajustam igualmente bem a
-quaisquer dados. Os cinco arcos apontam para o mesmo lado em todas as redes da classe. Fumante–Cance e
-Fumante–Bronquite não: os dados não dizem para que lado elas apontam, então aparecem como linhas sem seta. A
-única coisa que os dados descartam é apontar as duas para Fumante, o que faria do fumo um efeito comum do
-câncer e da bronquite.
+**Arcos tracejados.** O GES devolve uma *classe de equivalência*: as redes que se ajustam igualmente bem a
+quaisquer dados. Os cinco arcos contínuos apontam para o mesmo lado em todas as redes da classe. Cance–Fumante
+e Fumante–Bronquite não: os dados não dizem para que lado eles apontam. As tabelas de probabilidade precisam
+de uma direção para cada arco, então o UnBBayes escolhe uma rede da classe, a mesma que ele dá em Java:
+Cance → Fumante → Bronquite. Ele desenha esses dois arcos tracejados, e deixar o mouse sobre um deles diz por
+quê. Você não precisa fazer nada com eles.
 
-As tabelas de probabilidade precisam de uma direção para cada aresta, e o segundo botão da barra recusa uma
-linha sem direção (*All arcs must be directed.*). Clique uma vez em cada uma das duas linhas: ela ganha uma
-seta que sai de Fumante, como na tabela acima (um segundo clique a inverte). O fumo passa então a causar o
-câncer e a bronquite, como na rede *Asia*.
+Você pode inverter um arco tracejado com um clique. Clique em Cance → Fumante, por exemplo, e ele vira
+Fumante → Cance: o fumo passa então a causar o câncer e a bronquite, como na rede *Asia*, e a rede continua na
+classe, então se ajusta aos dados exatamente tão bem. A única coisa que os dados descartam é apontar os dois
+arcos tracejados para Fumante, o que faria do fumo um efeito comum do câncer e da bronquite; se os seus
+cliques tirarem a rede da classe assim, o UnBBayes avisa quando você continua, e aprende as tabelas mesmo
+assim ([#1906](https://github.com/UnBBayes/unbbayes/issues/1906)). O resto desta página mantém a rede como
+ela vem. Inverter Cance → Fumante muda um pouco as probabilidades da seção 4 (Cance = Present dado o raio X
+anormal vai de 46,17 % para 46,56 %): as tabelas são aprendidas com uma pequena contagem a priori, que soma
+de outro jeito quando o arco aponta para o outro lado.
 
 Compare as arestas com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` e
 `E → D`:
@@ -164,11 +170,12 @@ sustentam, não necessariamente as causas verdadeiras.
 
 Se você conhece uma ordem, como aqui (as colunas já vão das causas aos efeitos: visita à Ásia, tuberculose,
 fumo, câncer e depois os seus efeitos), o K2 é o outro caminho: escolha **K2** e **MDL**, responda **Rodar o
-K2 assim mesmo** ao aviso, e o K2 aprende as mesmas sete ligações, cada uma com seta, apontando como acima.
+K2 assim mesmo** ao aviso, e o K2 aprende as mesmas sete ligações, cada uma com seta: os arcos contínuos como
+acima, e os dois tracejados saindo de Fumante, a outra rede da classe citada acima.
 
 ## 4. Aprenda as probabilidades e use a rede
 
-Com as duas linhas orientadas, clique no segundo botão da barra, **Remontar a estrutura da rede e voltar para o modo de edição** (*Rebuild net
+Clique no segundo botão da barra, **Remontar a estrutura da rede e voltar para o modo de edição** (*Rebuild net
 structure and return to edit mode*). O UnBBayes aprende cada tabela de probabilidade com as contagens dos
 dados e abre a rede, chamada **learned net**, já compilada: a árvore de evidências à esquerda, os nós com as
 suas probabilidades à direita.
@@ -179,19 +186,19 @@ suas probabilidades à direita.
 Agora o raio X de um paciente é anormal. Na árvore de evidências, em **XRay**, clique duas vezes em
 **Abnormal** e depois em **Propagar as evidências** (*Propagate evidence*).
 
-![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/light/06-xray.png#only-light)
-![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/dark/06-xray.png#only-dark)
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,17%](../assets/tutorials/learning-pt/light/06-xray.png#only-light)
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,17%](../assets/tutorials/learning-pt/dark/06-xray.png#only-dark)
 
 | Nó | Estado | Antes | Dado XRay = Abnormal |
 |---|---|---|---|
 | Asia | Visit | 1,10 % | 1,10 % |
-| Tuberculose | Present | 0,70 % | 4,78 % |
-| Fumante | Smoker | 48,70 % | 62,93 % |
-| Cance | Present | 5,98 % | **46,56 %** |
-| TbOrca | True | 6,53 % | 51,86 % |
-| XRay | Abnormal | 12,21 % | 100,00 % |
-| Bronquite | Present | 43,92 % | 48,02 % |
-| Dispneia | Present | 41,67 % | 58,36 % |
+| Tuberculose | Present | 0,70 % | 4,81 % |
+| Fumante | Smoker | 48,67 % | 62,80 % |
+| Cance | Present | 5,89 % | **46,17 %** |
+| TbOrca | True | 6,45 % | 51,50 % |
+| XRay | Abnormal | 12,13 % | 100,00 % |
+| Bronquite | Present | 43,92 % | 47,98 % |
+| Dispneia | Present | 41,63 % | 58,20 % |
 
 A rede aprendida dá respostas próximas às da rede *Asia* de
 [Sua primeira rede bayesiana](primeira-rede.md#4-insira-evidências-e-leia-as-probabilidades-a-posteriori),
@@ -216,9 +223,9 @@ O *PC-stable* (paradigma *IC*) remove o arco entre duas variáveis quando um tes
 independentes dados alguns dos seus vizinhos; depois orienta os arcos só onde os dados decidem a direção
 (estruturas em V e regras de Meek). A caixa **Parâmetro** (Parameter) é o nível de significância: deixe-a
 vazia para 0,05, ou digite um valor menor, como 0.01 (com ponto decimal), para manter mais arcos. O resultado é a
-*classe de equivalência*: um arco cuja direção os dados não decidem aparece sem direção, e
-você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos por você, escolhendo uma rede da
-classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
+*classe de equivalência*: um arco cuja direção os dados não decidem aparece tracejado, apontando para o lado de
+uma rede da classe, e você pode invertê-lo ([seção 3](#3-confira-a-estrutura-aprendida)). O *PC-stable-DAG*
+também escolhe uma rede da classe, e desenha todos os seus arcos contínuos. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
 neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
 à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
 
@@ -227,12 +234,12 @@ neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 
 O *GES* (busca gulosa por equivalência, paradigma *Scoring*) acrescenta arcos enquanto a pontuação sobe e
 depois os remove enquanto a pontuação sobe, mas anda entre *classes de equivalência*, os conjuntos de redes
 que se ajustam igualmente bem a quaisquer dados, em vez de entre redes isoladas. Como o PC-stable, ele
-devolve a classe: um arco cuja direção os dados não decidem aparece sem direção, e você deve orientá-lo antes
-de compilar, ou escolher o *GES_DAG*, que escolhe uma rede da classe. O GES é o padrão da janela desde a versão
-1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)); a
-[seção 3](#3-confira-a-estrutura-aprendida) mostra as suas arestas sem direção nos dados deste tutorial. Em
-Java, o algoritmo dá a cada aresta sem direção uma direção que não cria nova estrutura em V antes de aprender
-as tabelas ([#1672](https://github.com/UnBBayes/unbbayes/issues/1672)). Use uma pontuação que dê a mesma
+devolve a classe: um arco cuja direção os dados não decidem recebe uma direção que não cria nova estrutura em V,
+a mesma na janela e em Java ([#1672](https://github.com/UnBBayes/unbbayes/issues/1672),
+[#1906](https://github.com/UnBBayes/unbbayes/issues/1906)), e a janela o desenha tracejado para que você possa
+invertê-lo. O *GES_DAG* também escolhe uma rede da classe, e desenha todos os seus arcos contínuos. O GES é o
+padrão da janela desde a versão 1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
+a [seção 3](#3-confira-a-estrutura-aprendida) mostra os seus arcos tracejados nos dados deste tutorial. Use uma pontuação que dê a mesma
 pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parâmetro** (Parameter)
 pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
 e os arcos obrigatórios e proibidos do botão **Relações** são mantidos. Em dados amostrados da rede Ásia, o
