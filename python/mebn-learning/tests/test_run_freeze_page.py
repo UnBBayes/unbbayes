@@ -44,7 +44,8 @@ def test_the_page_names_the_reference_platform_and_the_tolerances_of_the_golden_
     from golden_records import NOISY_OR_FIELDS, RTOL, RTOL_NOISY_OR
 
     assert f"`{confirm.REFERENCE_PLATFORM}`" in PAGE
-    assert f"CPython {confirm.REFERENCE_PYTHON}" in PAGE and "numpy 2.4.6" in PAGE and "scipy 1.17.1" in PAGE
+    assert f"CPython {confirm.REFERENCE_PYTHON}" in PAGE
+    assert f"numpy {confirm.REFERENCE_NUMPY}" in PAGE and f"scipy {confirm.REFERENCE_SCIPY}" in PAGE
     assert all(f"`{f}`" in PAGE for f in NOISY_OR_FIELDS)
     assert f"{RTOL:.0e}".replace("e-0", "e-") in PAGE and f"{RTOL_NOISY_OR:.0e}".replace("e-0", "e-") in PAGE
     assert (

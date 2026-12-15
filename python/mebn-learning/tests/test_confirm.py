@@ -861,14 +861,22 @@ def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent()
     assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None
 
 
-def test_reference_platform_is_the_named_one_only(monkeypatch):
+def test_reference_platform_needs_platform_python_minor_numpy_and_scipy_to_match(monkeypatch):
+    import scipy
+
+    ref = (confirm.REFERENCE_PLATFORM, "3.11.18", confirm.REFERENCE_NUMPY, confirm.REFERENCE_SCIPY)
     cases = (
-        (confirm.REFERENCE_PLATFORM, confirm.REFERENCE_PYTHON, True),
-        (confirm.REFERENCE_PLATFORM, "3.13.18", False),  # another Python resolves other numpy and scipy
-        ("macOS-26.0-arm64-arm-64bit", confirm.REFERENCE_PYTHON, False),
-        ("Linux-6.8-x86_64", confirm.REFERENCE_PYTHON, False),
+        (ref, True),
+        ((ref[0], "3.11.9", ref[2], ref[3]), True),  # the patch version is free
+        ((ref[0], "3.13.18", ref[2], ref[3]), False),
+        (("macOS-26.0-arm64-arm-64bit", *ref[1:]), False),
+        (("Linux-6.8-x86_64", *ref[1:]), False),
+        ((ref[0], ref[1], "2.5.5", ref[3]), False),
+        ((ref[0], ref[1], ref[2], "1.18.1"), False),
     )
-    for name, python, expected in cases:
+    for (name, python, numpy_v, scipy_v), expected in cases:
         monkeypatch.setattr(platform, "platform", lambda n=name: n)
-        monkeypatch.setattr(platform, "python_version", lambda v=python: v)
+        monkeypatch.setattr(platform, "python_version_tuple", lambda v=python: tuple(v.split(".")))
+        monkeypatch.setattr(np, "__version__", numpy_v)
+        monkeypatch.setattr(scipy, "__version__", scipy_v)
         assert confirm.is_reference_platform() is expected

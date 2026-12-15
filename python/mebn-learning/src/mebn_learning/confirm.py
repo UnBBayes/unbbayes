@@ -927,16 +927,25 @@ def _scrub(command: str) -> str:
 
 
 # R18: the named platform that byte-exact comparisons of records refer to: the machine of the development runs and of the
-# confirmation run (Apple M5 Max, CPython 3.11.18). A run on any other platform, or after a macOS update, is a reproduction.
+# confirmation run (Apple M5 Max, CPython 3.11, numpy 2.4.6, scipy 1.17.1). A run on any other platform, or after a macOS update, is a reproduction.
 REFERENCE_PLATFORM = "macOS-27.2.1-arm64-arm-64bit"
-REFERENCE_PYTHON = (
-    "3.11.18"  # the lock resolves other numpy and scipy from Python 3.12 on, so the version is part of it
-)
+# The lock resolves other numpy and scipy from Python 3.12 on, so Python, numpy and scipy are part of the platform:
+REFERENCE_PYTHON = "3.11"  # the minor version (3.11.18 on the development runs)
+REFERENCE_NUMPY = "2.4.6"
+REFERENCE_SCIPY = "1.17.1"
 
 
 def is_reference_platform() -> bool:
-    """True when ``platform.platform()`` is the named reference platform (R18); elsewhere compare with tolerances by field."""
-    return platform.platform() == REFERENCE_PLATFORM and platform.python_version() == REFERENCE_PYTHON
+    """True when the platform text, the Python minor version, numpy and scipy are the named ones (R18); elsewhere compare with
+    tolerances by field."""
+    import scipy
+
+    return (
+        platform.platform() == REFERENCE_PLATFORM
+        and ".".join(platform.python_version_tuple()[:2]) == REFERENCE_PYTHON
+        and np.__version__ == REFERENCE_NUMPY
+        and scipy.__version__ == REFERENCE_SCIPY
+    )
 
 
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
