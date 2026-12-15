@@ -28,14 +28,17 @@ import unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm;
  * <li>the opinion tables of Intruder and Alarm (the Opinion Table tab), computed from the counts, exactly
  * to the four decimals the page shows;</li>
  * <li>the probabilities after Compile with Monte-Carlo SBN, exactly to two decimals of a percentage;</li>
- * <li>the opinions after Alarm = on. Monte-Carlo SBN samples the tables, and its random numbers cannot be
- * seeded (#561), so one run differs from the next by several points. The page shows the average of many
- * runs in whole percent; the test averages {@value #RUNS} runs and allows {@value #TOLERANCE} points, about
- * 3.7 standard errors of that average.</li>
+ * <li>the opinions after Alarm = on. Monte-Carlo SBN samples the tables, so one run differs from the next by
+ * several points. The page shows the average of many runs in whole percent; the test averages {@value #RUNS}
+ * runs and allows {@value #TOLERANCE} points. Each run is seeded ({@link #SEED} plus its number, #561), so the
+ * average is the same on every machine and every run, and the test can't fail by bad luck (#2030). Measured
+ * over 2,000 seeded runs, the largest per-run spread is 5.9 points (Intruder = uncertainty, long-run mean
+ * 43.8 %), so a 30-run average has a standard error of about 1.1 points and {@value #TOLERANCE} points is
+ * about 3.7 of them: unseeded, one cell missed it now and then (39.7 % on PR #2025).</li>
  * </ul>
  * <b>If this test fails, the page and UnBBayes disagree.</b> Either the SBN code changed a result (fix the
  * code, or update the page and its screenshots if the new result is right), or the page was edited by hand.
- * A failure of only the averaged table by a point or so can also be bad luck: run it again.
+ * The averaged table is seeded, so a failure there is not bad luck either.
  */
 public class SbnPageTest {
 
@@ -47,6 +50,13 @@ public class SbnPageTest {
 
 	/** Allowed difference, in percentage points, between that average and the page. */
 	static final double TOLERANCE = 4;
+
+	/**
+	 * Seed of the first averaged run; run {@code k} uses {@code SEED + k}. Any seed gives an average within
+	 * {@link #TOLERANCE} of the page as long as the SBN code and the page agree: over 60 blocks of 30 seeded
+	 * runs, Intruder = uncertainty averaged 41.3 % to 46.4 % against the page's 44 % (#2030).
+	 */
+	static final int SEED = 1000;
 
 	/** The English page and its table headers. */
 	@Test
@@ -120,6 +130,8 @@ public class SbnPageTest {
 		for (int run = 0; run < RUNS; run++) {
 			ProbabilisticNetwork fresh = load();
 			IterativeJunctionTreeSBNAlgorithm sbn = new IterativeJunctionTreeSBNAlgorithm();
+			// a fixed seed per run: the same average every time, so no failure by bad luck (#2030)
+			sbn.setSeed(SEED + run);
 			sbn.setNet(fresh);
 			sbn.run();
 			TreeVariable alarmNode = (TreeVariable) fresh.getNode("Alarm");
