@@ -7,6 +7,34 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SHOTS = 'test-results/preview';
+
+/** The server allows 10 new networks a minute per address (create-per-minute); one run makes about 18 from one address. */
+const CREATE_LIMIT = 10;
+const WINDOW_MS = 60_000;
+const created: number[] = [];
+
+/**
+ * Reserves `count` network creations before a test makes them: waits, and says so in the log, until the last
+ * minute holds room for them under the server's limit, so a project never meets a 429 partway (the red would
+ * mean nothing). Keeps one slot of margin for the clock difference between here and the server.
+ */
+async function reserveCreations(count: number) {
+  for (;;) {
+    const now = Date.now();
+    while (created.length && now - created[0] >= WINDOW_MS) {
+      created.shift();
+    }
+    if (created.length + count <= CREATE_LIMIT - 1) {
+      for (let i = 0; i < count; i++) {
+        created.push(now);
+      }
+      return;
+    }
+    const wait = WINDOW_MS - (now - created[0]) + 500;
+    console.log(`pacing: ${created.length} networks created in the last minute, waiting ${Math.ceil(wait / 1000)} s for the server's limit of ${CREATE_LIMIT} a minute`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
 /** examples/bn/net in the repository. */
 const EXAMPLES = fileURLToPath(new URL('../../../examples/bn/net/', import.meta.url));
 
@@ -31,12 +59,14 @@ async function openAsia(page: Page): Promise<string> {
 }
 
 test('open an example', async ({ page }, testInfo) => {
+  await reserveCreations(1);
   await openAsia(page);
   await page.waitForTimeout(1000);
   await shot(page, testInfo, '1-open-example');
 });
 
 test('new network with one node', async ({ page }, testInfo) => {
+  await reserveCreations(1);
   await page.goto('/');
   await page.getByRole('button', { name: 'New network', exact: true }).click();
   await page.waitForURL(/\?network=/);
@@ -49,6 +79,7 @@ test('new network with one node', async ({ page }, testInfo) => {
 });
 
 test('open a file from disk', async ({ page }, testInfo) => {
+  await reserveCreations(1);
   await page.goto('/');
   await page.getByLabel('Open a file…').setInputFiles(EXAMPLES + 'asia.net');
   await page.waitForURL(/\?network=/);
@@ -59,6 +90,7 @@ test('open a file from disk', async ({ page }, testInfo) => {
 });
 
 test('evidence and beliefs', async ({ page }, testInfo) => {
+  await reserveCreations(1);
   await openAsia(page);
   await page.getByLabel('Observe X = yes').first().click();
   await expect(page.getByText(/P\(evidence\) = 0\.1103/).first()).toBeVisible();
@@ -67,6 +99,7 @@ test('evidence and beliefs', async ({ page }, testInfo) => {
 });
 
 test('two visitors see only their own evidence and edits', async ({ browser }, testInfo) => {
+  await reserveCreations(2);
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
   const idA = await openAsia(a);
