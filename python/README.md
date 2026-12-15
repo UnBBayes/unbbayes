@@ -3,8 +3,9 @@
 A thin Python client for [UnBBayes](https://unbbayes.org), the Bayesian network and influence
 diagram toolkit, over the UnBBayes web server's REST API v1.
 
-**Status: pre-alpha.** The client arrives with python-0.1.0 (#1320). Nothing is published on PyPI
-yet.
+**Status: alpha (0.1.0).** Not on PyPI yet: install from the repository, as the
+[tutorial](https://unbbayes.org/unbbayes/tutorials/python/) shows. `pip install unbbayes` comes with 0.2.0.
+Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Using it
 

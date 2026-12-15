@@ -23,7 +23,7 @@ from .network import Beliefs, Network
 __all__ = ["Beliefs", "Client", "Network", "UnBBayesError", "__version__", "new", "open", "server"]
 
 #: The package version, kept in step with ``pyproject.toml`` (checked by the tests).
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 
 def open(path: str | Path, client: Client | None = None) -> Network:  # noqa: A001 - the API's name
