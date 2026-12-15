@@ -10,6 +10,10 @@ mentor are on the
 [mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
 start, so that two people don't do the same work.
 
+**Questions.** Ask in [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions), in the Q&A category: a question
+there helps the next person too. Ideas that aren't ready to be an issue go in its Ideas category.
+The SourceForge mailing lists and forums are retired (#1954).
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers

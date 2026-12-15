@@ -42,6 +42,8 @@ BibTeX, the MEBN and PR-OWL chapter, and the plug-ins: [Cite UnBBayes](project/c
 
 ## Getting help
 
+- Ask a question, suggest an idea or show what you built in
+  [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions). It replaces the old SourceForge forums and mailing lists.
 - Report a bug or ask for a feature in the
   [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 - The source code is at [github.com/UnBBayes/unbbayes](https://github.com/UnBBayes/unbbayes).
