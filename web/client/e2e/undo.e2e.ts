@@ -75,7 +75,10 @@ test('undo and redo of remove_edge, set_cpt, set_states and remove_node return a
 
   // remove_edge: select the arc A -> T and press Delete
   await roundTrip('remove_edge', async () => {
-    await page.locator('.react-flow__edge').first().click({ force: true });
+    // an edge exists in the DOM before the layout gives it a box; wait until it is visible (#1963)
+    const edge = page.locator('.react-flow__edge').first();
+    await expect(edge).toBeVisible();
+    await edge.click({ force: true });
     await page.keyboard.press('Delete');
   });
 
