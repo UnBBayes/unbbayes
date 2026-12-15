@@ -3,7 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' MEBN module. -->
 <plugin id="unbbayes.umpst" version="1.1.7">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- core 4.38.64 or later: it draws the .svg icon below, and the plug-in's IconController calls SvgIcons.fromUrl, SvgIcons.lucide and svgOrBitmap (#1809) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -26,7 +27,7 @@
         here <parameter id="builder" value="PomcModuleBuilder">  -->
         
 		<parameter id="description" value="Uncertainity Modeling Process for Semantic Technologies " />
-		<parameter id="icon" value="ump.png" />
+		<parameter id="icon" value="svg/umpst.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

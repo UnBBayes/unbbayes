@@ -1,0 +1,5 @@
+<!-- UMP-ST: the relationships, an orange circle with R (the model cycle) (#1809). The fill is the category's colour, mid-tone so it reads on light and dark backgrounds; the outline is currentColor, so it follows the theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" fill="#E08A2E" stroke-width="1.5" />
+  <path d="M9 16.5v-9h3.5a2.5 2.5 0 0 1 0 5H9M12.4 12.5l3.1 4" stroke="#FFFFFF" />
+</svg>
