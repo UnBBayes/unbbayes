@@ -1,0 +1,47 @@
+# Runs the web release gate's browser flows against a deployed preview, in Chromium, Firefox and WebKit (#1393).
+# Started by hand: Actions > "Web preview browsers" > Run workflow, with the preview URL. It reads the preview
+# and starts nothing else; the screenshots are in the run's artifact. Not part of any PR check.
+name: Web preview browsers
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'The preview to check, e.g. https://rc6---unbbayes-web-ydsettmimq-uk.a.run.app'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/client/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: web/client
+      - name: Install the browsers for Playwright (Chromium, Firefox and WebKit)
+        run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: web/client
+      - name: Browser flows against the preview
+        run: npx playwright test -c playwright.preview.config.ts
+        working-directory: web/client
+        env:
+          PREVIEW_URL: ${{ inputs.url }}
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-preview-screenshots
+          path: web/client/test-results/preview/
+          if-no-files-found: warn
