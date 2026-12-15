@@ -4,8 +4,8 @@
 // WebKit), that the card as painted after the click is pixel-equal to the card painted afresh (the view switched
 // to Compact and back, which makes the browser draw the card's text again), and that the text is right.
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { openFile, waitForEditor } from './helpers';
+import type { Locator, Page } from '@playwright/test';
+import { openFile } from './helpers';
 
 /**
  * The share of pixels that differ clearly (more than 24 of 255 in some channel, on a coarse grid) between two PNG pictures of the
@@ -44,26 +44,45 @@ async function clearlyDifferent(page: Page, a: Buffer, b: Buffer): Promise<numbe
   }, [a.toString('base64'), b.toString('base64')] as const);
 }
 
+/** Waits until the card stops moving or resizing (the view fits itself after the editor opens), then returns. */
+async function settled(card: Locator) {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    const b = await card.boundingBox();
+    const now = JSON.stringify(b);
+    if (now === last) return;
+    last = now;
+    await card.page().waitForTimeout(100);
+  }
+}
+
 test('the card of an observed node is painted with its new beliefs', async ({ page }, testInfo) => {
   await openFile(page, 'asia.net');
   const card = page.getByTestId('node-X');
   await expect(card).toContainText('11.0%');
 
+  await settled(card);
   const before = await card.screenshot(); // the card with the priors, for the control below
 
   // a real mouse click on the panel's button, as a person does it
   await page.getByLabel('Observe X = yes').first().click();
   await expect(card).toContainText('100%');
   await expect(card).toContainText('0%');
+  await settled(card);
   await page.waitForTimeout(500); // let any transition and repaint settle
   const painted = await card.screenshot();
 
-  // draw the card afresh: reload the page (the observation is kept on the server), so the browser paints it new.
-  // Switching Compact/Beliefs is not used: it also re-fits the view, which changes the card's size.
-  await page.reload();
-  await waitForEditor(page);
+  // draw the card afresh without touching the layout or the zoom: hide it, force a reflow and a frame, show it again
+  await card.evaluate(async (el) => {
+    const node = el as HTMLElement;
+    node.style.visibility = 'hidden';
+    void node.offsetHeight;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    node.style.visibility = '';
+  });
+  await settled(card);
   await expect(card).toContainText('100%');
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(300);
   const fresh = await card.screenshot();
 
   // keep both pictures with the report so a difference can be looked at, not guessed
