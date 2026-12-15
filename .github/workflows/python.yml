@@ -7,6 +7,7 @@
 # runner, build files) runs python-quick.yml instead: the same tests on one Python, one job. The filter is
 # "everything except what is known to need only one Python", so a file nobody classified still runs the
 # full matrix. Tests pin both lists: tools/ci/test_workflow_paths.py.
+# The Python tutorial's two pages run it too: tests/test_tutorial.py runs their code (#1965).
 name: Python
 
 on:
@@ -33,6 +34,8 @@ on:
       - '!.github/**'
       - '.github/workflows/python.yml'
       - '.github/workflows/python-quick.yml'
+      - 'docs/tutorials/python.md'
+      - 'docs/pt/tutorial-python.md'
   # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
   # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
   pull_request:
@@ -57,6 +60,8 @@ on:
       - '!.github/**'
       - '.github/workflows/python.yml'
       - '.github/workflows/python-quick.yml'
+      - 'docs/tutorials/python.md'
+      - 'docs/pt/tutorial-python.md'
   # Weekly, so the Pythons and OSes the quick job skips are still exercised when nothing in python/ changes.
   schedule:
     - cron: '23 5 * * 1'
