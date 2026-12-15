@@ -104,8 +104,10 @@ The ruling asks that each family be checked on at least one hidden-cause query, 
 * Only families the exporter writes exactly (`VALUE`, `ANY`); `MODE` and noisy-or are not exported (see `docs/export-mtheory.md`).
 * Tables above 2^20 cells are over the exporter's guard (not an engine limit: UnBBayes builds bigger ones, slowly); the cases do not draw them (0 were excluded here), and `docs/export-mtheory.md` says
   what a query on such an entity returns (`built: false`).
-* `MODE` and noisy-or are not exported (see the same page). The 20 theories are learned with `VALUE` and `ANY` only, as the
-  hypothesis states.
+* The 20 theories are learned with `VALUE` and `ANY` only, as the hypothesis states.
+* **Gates are never hidden.** A hidden cause is an attribute of a parent entity; the subclass membership a gate tests is always
+  observed in these cases. Summing out an unobserved gate is covered by `GatedFamilyPosteriorTest` (a unit test), not by H9's cases; whether
+  H9 should hide gates is for the research lead.
 * Development seeds only. A confirmatory run is a separate freeze.
 
 ## Repeat it
@@ -118,4 +120,4 @@ mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfN
   -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 1.5 minutes
 ```
 
-`H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (3.5 MB, written by the command above, development seeds 1 to 20); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).
+`H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (3.5 MB, written by the command above, development seeds 1 to 6 and 8 to 21); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).

@@ -63,6 +63,12 @@ public class H9Test {
 				excluded += fx.getJSONObject("selection").getInt("excluded_over_2^20_cells");
 				JSONArray order = fx.getJSONObject("states").getJSONArray("order");
 				JSONArray qs = fx.getJSONArray("queries");
+				int[] split = new int[3]; // all causes, hidden cause, descendant
+				for (int k = 0; k < qs.length(); k++) {
+					String kd = qs.getJSONObject(k).getString("kind");
+					split[kd.equals("all_causes") ? 0 : kd.equals("hidden_cause") ? 1 : 2]++;
+				}
+				assertTrue(cf.getName() + " must have 1 / 3 / 1 queries", split[0] == 1 && split[1] == 3 && split[2] == 1);
 				for (int q = 0; q < qs.length(); q++) {
 					JSONObject query = qs.getJSONObject(q);
 					String attr = query.getString("attr");
@@ -89,7 +95,7 @@ public class H9Test {
 						worst = Math.max(worst, d);
 						double[] k = byKind.computeIfAbsent(kindOf(query), x -> new double[2]);
 						k[1] = Math.max(k[1], d);
-						if (d > TOLERANCE) {
+						if (!(d <= TOLERANCE)) {
 							bad++;
 							System.out.println("H9 DIFFERENT " + t.getName() + " " + cf.getName() + " " + attr + "(" + query.getString("entity")
 									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + r.marginals[i]);

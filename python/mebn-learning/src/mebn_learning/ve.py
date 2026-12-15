@@ -159,4 +159,7 @@ def posterior(net: Net, query: Node, evidence: dict[Node, int]) -> np.ndarray:
             out = out * float(f)
         else:
             raise AssertionError(vs)
-    return out / out.sum()
+    total = out.sum()
+    if not np.isfinite(total) or total <= 0:
+        raise ZeroDivisionError("the evidence has probability zero")
+    return out / total
