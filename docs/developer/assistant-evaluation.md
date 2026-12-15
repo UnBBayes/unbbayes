@@ -118,6 +118,24 @@ tools, then as usual. The report starts with a comparison table, per kind:
 `-Dunbbayes.eval.arm=no-tools` runs the baseline alone; `tools`, the default, runs as before.
 `NoToolsBaselineTest` checks the request, the grading and the table with scripted replies.
 
+The no-tools request is streamed. Without tools, a model can reason for minutes, and a plain request
+would hit the client's 120 s read limit before the answer came.
+
+First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
+
+| Kind | With tools | No tools | Median time, tools | Median time, no tools |
+|---|---|---|---|---|
+| number | 8 / 8 | 7 / 8 | 3 s | 216 s |
+| dsep | 6 / 6 | 6 / 6 | 5 s | 67 s |
+| explain | 6 / 10 | 7 / 10 | 11 s | 626 s |
+| **all** | **20 / 24** | **20 / 24** | | |
+
+- **Correctness ties:** asia is small enough to compute by hand from its tables.
+- **Time doesn't tie:** without tools, one answer took 75 minutes and was still wrong.
+- **The explain kind is graded more strictly with tools:** three of its four failures there are a
+  missing `evidence_impact` call, not a wrong finding.
+- **Bigger networks and a hosted model (#1057) are the next comparison.**
+
 ## Results
 
 ### Alpha 2: all 41 tasks on main before the release (2026-12-12)
