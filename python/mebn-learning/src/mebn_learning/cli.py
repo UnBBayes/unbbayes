@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, confirm
+from . import __version__, confirm, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
@@ -154,10 +154,47 @@ def _build_parser() -> argparse.ArgumentParser:
         help="nats of BIC the noisy-or must win by to be chosen (default 5, the plan's margin; 0 = plain BIC; needs --noisy-or)",
     )
 
+    e = sub.add_parser("export", help="write a learned theory as an MTheory (UBF), through UnBBayes (needs Java)")
+    e.add_argument("theory", type=Path)
+    e.add_argument("out", type=Path, help="the UBF file to write")
+    e.add_argument("--name", default=None, help="the MTheory's name (default: the file's name)")
+    e.add_argument(
+        "--report", type=Path, default=None, help="write the export report (fidelity class per family) as JSON"
+    )
+    e.add_argument(
+        "--gate-as",
+        choices=("context_node", "input_node"),
+        default=None,
+        help="how a gate is written (default context_node)",
+    )
+    _java_options(e)
+
+    q = sub.add_parser("query", help="query an exported theory, posteriors as JSON, through UnBBayes (needs Java)")
+    q.add_argument("model", type=Path, help="a .ubf file, or a theory.json that is exported in memory")
+    q.add_argument("findings", type=Path, help="the findings file (entities, relations, subclasses, attribute states)")
+    q.add_argument("--node", action="append", default=[], required=True, help="the node to query; repeat with --entity")
+    q.add_argument(
+        "--entity", action="append", default=[], required=True, help="the entity of the query; one per --node"
+    )
+    q.add_argument(
+        "--observe", default=None, help="comma-separated attributes whose states in the findings are observed"
+    )
+    q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
+    _java_options(q)
+
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
     return p
+
+
+def _java_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--classpath",
+        default=None,
+        help="Java class path of modules/unbbayes.learning.mebn and the UnBBayes core (default: $MEBN_LEARNING_CLASSPATH)",
+    )
+    p.add_argument("--java", default=None, help="the java executable (default: the one on the PATH)")
 
 
 def _overrides(args: argparse.Namespace) -> dict:
@@ -231,6 +268,25 @@ def main(argv: list[str] | None = None) -> int:
             (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
             (out / "report.md").write_text(render_report(theory))
             print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+        elif args.command == "export":
+            return mtheory.run_java(
+                mtheory.export_args(args.theory, args.out, args.name, args.report, args.gate_as),
+                args.classpath,
+                args.java,
+            )
+        elif args.command == "query":
+            return mtheory.run_java(
+                mtheory.query_args(
+                    args.model,
+                    args.findings,
+                    args.node,
+                    args.entity,
+                    args.out,
+                    args.observe.split(",") if args.observe else None,
+                ),
+                args.classpath,
+                args.java,
+            )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
             out = args.out or args.theory.with_name("report.md")

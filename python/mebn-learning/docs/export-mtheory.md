@@ -1,0 +1,75 @@
+# Run a learned theory in UnBBayes (`export` and `query`)
+
+`mebn-learning export` turns a learned `theory.json` into an MTheory that UnBBayes opens, and `mebn-learning query` asks it a question
+(an SSBN query) and writes the posterior as JSON. Both run the Java module `modules/unbbayes.learning.mebn` (class
+`unbbayes.learning.mebn.Main`) through `java -cp`; the learner itself stays pure Python. No window opens. (0.2.0, #1756.)
+
+## First use
+
+Two folders: `REPO` is the repository root and `LEARNER` is `REPO/python/mebn-learning`. Every block says where it runs.
+
+1. In `LEARNER`: learn a theory. For an export that is exact, limit the aggregators to the ones the stock editor can write (see the
+   limits below). This writes `examples/example/learned/theory.json`:
+
+   ```bash
+   uv run mebn-learning learn examples/example --aggregators VALUE,ANY
+   ```
+
+2. In `REPO`: build the Java side once (JDK 21 builds it; the code targets Java 8) and put its classes and the UnBBayes core with its
+   dependencies on the class path:
+
+   ```bash
+   mvn -q -DskipTests install
+   mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn -am -DskipTests install
+   mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath -Dmdep.outputFile=mebn-cp.txt
+   export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
+   ```
+
+   (The class path is the module's classes plus the jars Maven lists for it; the third command writes the list next to the module.)
+
+3. In `LEARNER` (the environment variable from step 2 is still set): make the findings file from the data and the theory, export, then
+   query. The example's first attribute is `A0` and its first entity `T0x0`; use the names of your own data:
+
+   ```bash
+   uv run python -m mebn_learning.roundtrip examples/example examples/example/learned/theory.json examples/example/learned/findings.json
+   uv run mebn-learning export examples/example/learned/theory.json examples/example/learned/example.ubf --report examples/example/learned/export-report.json
+   uv run mebn-learning query examples/example/learned/example.ubf examples/example/learned/findings.json --node A0 --entity T0x0 --out examples/example/learned/posteriors.json
+   ```
+
+   On the example data the export says `counts: false`: two families (`A10` and `A12`) have entities with more related instances than UnBBayes can
+   build a table for, so the theory does not count as exactly run on its own training data. `export-report.json` shows it per family
+   (`buildable_on_training_data: false`); this is the size limit described below, and a query on such an entity comes back `built: false`.
+   The query above, on `A0`, is built.
+
+   `--classpath` and `--java` replace the environment variable and the `java` on the PATH. A theory file can be given instead of the
+   `.ubf`: it is then exported in memory.
+
+The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
+command lists its options.
+
+## The findings file
+
+`findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
+(foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
+the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
+theory infers.
+
+`posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
+`warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
+
+## Limits (read these first)
+
+* **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
+  table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
+* **UnBBayes builds a query's network only while each node's table fits.** A node with c related instances of an r-state parent needs
+  states x r^c cells, in an array of floats; above about 2^20 cells (a million) the network cannot be built, however exact the script is.
+  In the round trip every query up to that size matched the learner's own answer (largest difference 8.6e-08, tolerance 1e-4), and 3 of
+  252 queries were larger and were not built. **Real data often have entities with dozens of related instances, so you will hit this**:
+  the query then comes back `built: false` with its size. The export report states per family the largest number of related
+  instances on the training data and whether its table can be built there (`buildable_on_training_data`).
+* **A gate written as a context node** (`gate_as: context_node`, the default) needs the subclass observed for every queried entity;
+  if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
+  `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family
+  whose first feature is `ANY`.
+* The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.

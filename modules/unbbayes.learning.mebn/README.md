@@ -39,11 +39,17 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   gate-false row. `RoundTrip.query` warns about every such entity, and `getExportNotes()` says so. The input-node form marginalises.
 * The editor needs `pr-owl/pr-owl1-base.owl` on the class path and a canonical file path for UBF (#1996).
 
+## Command line
+
+`unbbayes.learning.mebn.Main` has `export THEORY.json OUT.ubf [--name] [--report] [--gate-as]` and `query MODEL FINDINGS.json --node N --entity E ... --out POSTERIORS.json`
+(`--help`; exit 0 done, 1 failed, 2 usage; errors on stderr). The Python `mebn-learning export` and `query` call it through `java -cp`; the first-use page and the limits
+are in `python/mebn-learning/docs/export-mtheory.md`. The module stays on the public MEBN API (no core class is changed, #1720).
+
 ## Tests
 
 `RoundTripTest` exports the five worlds of `src/test/resources/roundtrip` (made by `python/mebn-learning/tests/make_roundtrip_fixtures.py`, learned
 with `--aggregators VALUE,ANY` so every family is exact), loads the data as findings and queries a sample of entities through a real SSBN
-against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes.
+against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes. `MainTest` runs the command line (exit codes, streams, posteriors through the files).
 
 ## The editor opens an exported theory
 

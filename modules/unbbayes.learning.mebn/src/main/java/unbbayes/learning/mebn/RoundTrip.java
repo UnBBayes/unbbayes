@@ -2,6 +2,7 @@ package unbbayes.learning.mebn;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -46,7 +47,16 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
 			String... arguments) throws Exception {
-		List<String> warnings = unobservedGates(mebn, exporter);
+		return query(mebn, nativeGates(exporter), resident, arguments);
+	}
+
+	/**
+	 * Same, for an MTheory that was loaded from a file: {@code gates} maps each family whose gate is a context node to its subclass
+	 * (see {@link #nativeGatesOf(MultiEntityBayesianNetwork)}).
+	 */
+	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
+			String... arguments) throws Exception {
+		List<String> warnings = unobservedGates(mebn, gates);
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
@@ -74,17 +84,45 @@ public final class RoundTrip {
 		return new Result(marginals, warnings);
 	}
 
+	/** The families whose gate the exporter wrote as a context node, with the subclass of each. */
+	static Map<String, String> nativeGates(TheoryExporter exporter) {
+		Map<String, String> gates = new LinkedHashMap<String, String>();
+		for (Map.Entry<String, String> e : exporter.getGateAs().entrySet()) {
+			if (TheoryExporter.GATE_AS_CONTEXT_NODE.equals(e.getValue())) {
+				gates.put(e.getKey(), exporter.getGateSubclass().get(e.getKey()));
+			}
+		}
+		return gates;
+	}
+
+	/**
+	 * The same, read from a loaded MTheory: a context node named {@code <family>_gate} whose formula is {@code Sub(oX)} or
+	 * {@code not(Sub(oX))} (what the exporter writes).
+	 */
+	public static Map<String, String> nativeGatesOf(MultiEntityBayesianNetwork mebn) {
+		Map<String, String> gates = new LinkedHashMap<String, String>();
+		for (unbbayes.prs.mebn.MFrag mfrag : mebn.getDomainMFragList()) {
+			for (unbbayes.prs.mebn.ContextNode c : mfrag.getContextNodeList()) {
+				if (!c.getName().endsWith("_gate")) {
+					continue;
+				}
+				java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\w+)\\(").matcher(c.toString().replace("not(", ""));
+				if (m.find()) {
+					gates.put(c.getName().substring(0, c.getName().length() - "_gate".length()), m.group(1));
+				}
+			}
+		}
+		return gates;
+	}
+
 	/**
 	 * For every family whose gate was written as a context node: each entity of the subclass's type for which the
 	 * subclass has no finding. For such an entity UnBBayes cannot prove the context and silently uses the gate-false row.
 	 */
-	static List<String> unobservedGates(MultiEntityBayesianNetwork mebn, TheoryExporter exporter) {
+	static List<String> unobservedGates(MultiEntityBayesianNetwork mebn, Map<String, String> gates) {
 		List<String> warnings = new ArrayList<String>();
-		for (Map.Entry<String, String> e : exporter.getGateAs().entrySet()) {
-			if (!TheoryExporter.GATE_AS_CONTEXT_NODE.equals(e.getValue())) {
-				continue;
-			}
-			String sub = exporter.getGateSubclass().get(e.getKey());
+		for (Map.Entry<String, String> e : gates.entrySet()) {
+			String sub = e.getValue();
 			ResidentNode node = mebn.getDomainResidentNode(sub);
 			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
 				if (!instance.getInstanceOf().getType().equals(node.getOrdinaryVariableList().get(0).getValueType())) {
