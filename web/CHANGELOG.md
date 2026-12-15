@@ -8,7 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased (Web 1.0)
 
-Nothing yet.
+- Every visitor now gets a private copy of a start-page example. Before, opening Chest clinic (or another example) gave everyone the same network until someone edited it, so strangers saw each other's evidence and edits live. The service no longer reuses a copy across visitors (`POST /api/networks/import` with `example` always answers `201`, never `200`); this browser reopens its own unedited copy of an example. Storage is bounded by the creation limit (`create-per-minute`, 10 per client per minute) and the network cap (#1879).
 
 ## 1.0.0-rc5 (unreleased until it is published)
 
