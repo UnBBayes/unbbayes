@@ -294,10 +294,11 @@
 											<onlyWhenRelease>false</onlyWhenRelease>
 											<!-- One exception (#1642, the Uber TL's ruling on #1503): the core's tests jar is not on Maven
 											     Central, so the page tests take TutorialPage from the reactor's core, at test scope only.
-											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. The version is
-											     the test-jar dependency's above and must move with it. -->
+											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. Any version (*,
+											     #2050): the tests jar follows main's core SNAPSHOT, which set_versions.py moves; the group,
+											     artifact, type and scope stay exact. -->
 											<excludes>
-												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
 											</excludes>
 										</requireReleaseDeps>
 									</rules>

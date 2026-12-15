@@ -373,9 +373,9 @@
 										<requireReleaseDeps>
 											<message>A final release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
 											<onlyWhenRelease>false</onlyWhenRelease>
-											<!-- the core's tests jar is not on Central (#1642): exactly that artifact, at test scope -->
+											<!-- the core's tests jar is not on Central (#1642): exactly that artifact, at test scope; any version (*, #2050), since set_versions.py moves the core SNAPSHOT -->
 											<excludes>
-												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
 											</excludes>
 										</requireReleaseDeps>
 									</rules>
