@@ -10,7 +10,7 @@ No confirmatory result is computed or shown in the pull request.
 | | |
 |---|---|
 | Code | `python/mebn-learning/` at the run-freeze commit; the run refuses to start unless `--freeze` equals the checked-out commit and the working tree is clean |
-| Plan | `docs/evaluation-plan.md`, version 1.1 (SHA-256 `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f`, see `evaluation-plan-freeze.md`); if version 1.2 has merged before this pull request, the line and the hash in `evaluation-plan.sha256` are the ones of version 1.2 |
+| Plan | `docs/evaluation-plan.md`, version 1.1, SHA-256 `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` (the hash in `evaluation-plan.sha256`; `evaluation-plan-freeze.md` records the versions) |
 | Generator settings | the presets of `docs/generator.md` (section 2.1 of the plan): G-main, G-shift (trained at fan-in 3 with 200 root entities; test worlds of 150 root entities at fan-in 1, 3, 6 and 12), G-out with the noisy-or mechanism |
 | Noisy-or rule of H6 | `learn.family_noisy_or`, margin 5 nats (`REGISTERED_MARGIN`; `docs/noisy-or.md`) |
 | Theories, resamples | 200 theories per data set; 10,000 resamples (cluster bootstrap, 95% percentile); the command line refuses other numbers with `--freeze` |
@@ -55,6 +55,8 @@ python3 core/heavyrun.py --label "run h6a" -- uv run mebn-learning measure h6a -
 python3 core/heavyrun.py --label "run h6b" -- uv run mebn-learning measure h6b --freeze $FREEZE --jobs 4 --out ../out/h6b
 python3 core/heavyrun.py --label "run h6c-confirm" -- uv run mebn-learning measure h6c-confirm --freeze $FREEZE --jobs 4 --out ../out/h6c-confirm
 ```
+
+`core/heavyrun.py` is the machine's memory guard (one heavy job at a time, a memory cap, workers die with their parent); it is not part of the experiment and changes no number.
 
 Each writes `report.md`, `records.jsonl`, `worlds.jsonl`, `tests.json` and `run.json`; `run.json` holds the commit, the
 versions, the machine, the exact platform and whether it is the reference platform (macOS on arm64), and the theories dropped.

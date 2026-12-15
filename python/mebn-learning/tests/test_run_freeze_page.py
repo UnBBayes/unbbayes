@@ -28,4 +28,7 @@ def test_the_page_lists_every_data_set_and_stream_the_commands_use():
 def test_the_page_names_the_theories_resamples_and_plan_hash():
     assert f"{confirm.THEORIES} theories per data set" in PAGE and "10,000 resamples" in PAGE
     plan_hash = (DOCS / "evaluation-plan.sha256").read_text().split()[0]
-    assert plan_hash in PAGE or "version 1.2" in PAGE
+    assert plan_hash in PAGE  # the plan line names the version in force and its hash; rebase it when the plan changes
+    assert len(re.findall(r"[0-9a-f]{64}", PAGE)) == 1  # one hash, no "or"
+    version = re.search(r"version (1\.\d+)", PAGE).group(1)
+    assert f"**Version {version}.**" in (DOCS / "evaluation-plan.md").read_text()
