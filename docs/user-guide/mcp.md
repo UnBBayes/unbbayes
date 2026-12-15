@@ -192,12 +192,14 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
    1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
    call in the answer.
    ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-   ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+   ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty (the address shown is the example one used for the test)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
 
    What you should see: ChatGPT's answer comes with a result card from UnBBayes, and claude.ai's shows
-   "Used <connector name>".
+   "Used <connector name>". The test question named UnBBayes ("Use the screening.net network in UnBBayes"), so
+   it shows that the connection works and the numbers come from UnBBayes; whether an app picks UnBBayes on
+   its own is a different question, measured in the [tool-selection eval](https://github.com/UnBBayes/unbbayes/issues/1496).
 
-   ![ChatGPT answering the screening question with 9.1743% from the UnBBayes tool, and the network diagram](../assets/mcp-tunnel/chatgpt-answer.png)
+   ![ChatGPT answering the screening question with 9.1743% from the UnBBayes tool](../assets/mcp-tunnel/chatgpt-answer.png)
    ![claude.ai answering "about 9.2% (0.0917)" with the connector's tool row shown](../assets/mcp-tunnel/claudeai-answer.png)
 
 5. **When you are done,** press Ctrl-C in both terminals. The tunnel and the token stop working.

@@ -191,12 +191,14 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
    condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
    chamada à ferramenta do UnBBayes na resposta.
    ![O formulário Add custom MCP server do ChatGPT: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-   ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+   ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio (o endereço mostrado é o de exemplo usado no teste)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
 
    O que você deve ver: a resposta do ChatGPT vem com um cartão de resultado do UnBBayes, e a do claude.ai mostra
-   "Used <nome do conector>".
+   "Used <nome do conector>". A pergunta do teste citava o UnBBayes ("Use the screening.net network in UnBBayes"),
+   então ela mostra que a conexão funciona e que os números vêm do UnBBayes; se um aplicativo escolhe o UnBBayes
+   sozinho é outra pergunta, medida na [avaliação de seleção de ferramentas](https://github.com/UnBBayes/unbbayes/issues/1496).
 
-   ![O ChatGPT respondendo a pergunta de triagem com 9,1743% da ferramenta do UnBBayes, e o diagrama da rede](../assets/mcp-tunnel/chatgpt-answer.png)
+   ![O ChatGPT respondendo a pergunta de triagem com 9,1743% da ferramenta do UnBBayes](../assets/mcp-tunnel/chatgpt-answer.png)
    ![O claude.ai respondendo "cerca de 9,2% (0,0917)" com a linha da ferramenta do conector](../assets/mcp-tunnel/claudeai-answer.png)
 
 5. **Ao terminar,** aperte Ctrl-C nos dois terminais. O túnel e o token deixam de funcionar.
