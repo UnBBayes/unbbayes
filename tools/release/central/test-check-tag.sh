@@ -142,4 +142,7 @@ expect_kind 1 core learning-v1.15.0 "$lrel"  "core workflow refuses a Learning t
 expect_kind 1 mcp learning-v1.15.0 "$lrel"   "mcp workflow refuses a Learning tag"
 expect_kind 1 learning v4.49.0 "$rel"        "Learning workflow refuses a core tag"
 expect_kind 1 learning mcp-v1.1.0 "$mcptip"  "Learning workflow refuses an mcp tag"
+# the same version on the Learning release commit: refused for the prefix alone, not for a version mismatch
+expect_kind 1 learning v1.15.0 "$lrel"     "Learning workflow refuses v1.15.0 on its own release commit"
+expect_kind 1 learning mcp-v1.15.0 "$lrel" "Learning workflow refuses mcp-v1.15.0 on its own release commit"
 exit $fails

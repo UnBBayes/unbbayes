@@ -31,9 +31,7 @@ core.
 
 ![The chest clinic in the editor, with no evidence](../assets/tutorials/web/2-asia.png)
 
-This copy is shared: until someone edits it, everyone who opens the chest clinic gets the same copy, so on the
-[online copy](https://web.unbbayes.org) another visitor may change the evidence you see (#1879). Once anyone edits
-it, the next person to open the example gets a fresh copy.
+Opening the same example again later in this browser reopens this copy, as long as you have not edited it. The copy is yours alone: other visitors who open the same example get copies of their own, and never see your evidence or edits.
 
 ## 3. Enter evidence and watch the beliefs
 

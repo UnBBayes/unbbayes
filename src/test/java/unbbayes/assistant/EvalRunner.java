@@ -64,6 +64,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * {@link Assistant.WindowOpener} that opens an empty session, as the desktop editor does; the task
  * passes when a window was opened ({@code expect.newWindow}) and the open network is unchanged
  * (see {@link EvalGrader#scope}).
+ * <p>
+ * {@code -Dunbbayes.eval.arm=no-tools} or {@code both} adds the baseline arm (#1060; LLM plan
+ * section 6): the same model and questions with the network as text and no tools, graded on the
+ * answer alone for the number, dsep and explain kinds. See {@link NoToolsBaseline}.
  */
 public final class EvalRunner {
 
@@ -625,6 +629,23 @@ public final class EvalRunner {
 	/** The most proposals of one edit task that are applied, one after the other. */
 	static final int MAX_PROPOSALS = 3;
 
+	/**
+	 * Which arm to run (#1060): {@code -Dunbbayes.eval.arm=tools} (the default: the assistant with
+	 * UnBBayes tools), {@code no-tools} (the baseline alone, see {@link NoToolsBaseline}) or
+	 * {@code both} (the baseline, then the tools arm, and a comparison at the top of the report; the
+	 * comparison uses the tools arm's first run).
+	 */
+	static final String ARM = System.getProperty("unbbayes.eval.arm", "tools").trim();
+
+	/** The tasks as a list, for code that iterates over them. */
+	static List<JSONObject> list(JSONArray tasks) {
+		List<JSONObject> list = new ArrayList<JSONObject>();
+		for (int i = 0; i < tasks.length(); i++) {
+			list.add(tasks.getJSONObject(i));
+		}
+		return list;
+	}
+
 	/** How many times to run every task: {@code -Dunbbayes.eval.runs=N} (default 1). */
 	static final int RUNS = Math.max(1, Integer.getInteger("unbbayes.eval.runs", 1));
 
@@ -670,6 +691,23 @@ public final class EvalRunner {
 		String prefix = args.length > 3 ? args[3] : "";
 		EvalRunner runner = new EvalRunner(settings, Transport.DEFAULT, new DocsSearch(DOCS_SITE, Transport.DEFAULT));
 		JSONArray tasks = tasks();
+		String arm = ARM;
+		if (!"tools".equals(arm) && !"no-tools".equals(arm) && !"both".equals(arm)) {
+			System.err.println("unbbayes.eval.arm must be tools, no-tools or both, not " + arm);
+			System.exit(2);
+		}
+		// #1060: the baseline arm, same model and questions, no UnBBayes tools
+		List<Result> baseline = null;
+		if (!"tools".equals(arm)) {
+			baseline = new NoToolsBaseline(runner, settings, Transport.DEFAULT).runAll(list(tasks), prefix);
+		}
+		if ("no-tools".equals(arm)) {
+			String text = report(provider + " " + args[0] + " (no tools)", baseline);
+			report.getParentFile().mkdirs();
+			Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
+			System.out.println(text);
+			return;
+		}
 		List<List<Result>> runs = new ArrayList<List<Result>>();
 		for (int run = 1; run <= RUNS; run++) {
 			if (RUNS > 1) {
@@ -679,6 +717,11 @@ public final class EvalRunner {
 		}
 		String text = RUNS == 1 ? report(provider + " " + args[0], runs.get(0))
 				: summary(provider + " " + args[0], runs) + "\n" + report(provider + " " + args[0] + ", run 1", runs.get(0));
+		if (baseline != null) {
+			// the comparison first, then each arm's own table
+			text = NoToolsBaseline.comparison(provider + " " + args[0], runs.get(0), baseline) + "\n" + text + "\n"
+					+ report(provider + " " + args[0] + " (no tools)", baseline);
+		}
 		report.getParentFile().mkdirs();
 		Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
 		System.out.println(text);

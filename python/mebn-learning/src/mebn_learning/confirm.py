@@ -200,6 +200,11 @@ def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_s
 _slot_key = slot_key
 
 
+def _chosen(feats) -> list:
+    """R20: the slots of a learned family with their aggregation, sorted by slot key so that the bytes are stable."""
+    return sorted(([_slot_key(f.slot), list(f.agg)] for f in feats), key=lambda x: x[0])
+
+
 def _planted_facts(fam, learned_feats, gr: Grounder, etype: str, values) -> dict:
     """What the records carry for W5: the aggregator of each recovered planted slot, whether a planted parent is to-many,
     and for each planted parent (with its planted aggregator) the share of child groundings whose aggregated column
@@ -274,10 +279,14 @@ def gmain_theory(args) -> list[dict]:
             "gate_true": _gate_key(fam.gate),
             "gate_pred": _gate_key(m["gate"]),
             "a0": [len(pred & true_slots), len(pred - true_slots), len(true_slots - pred)],
+            # R20: the slots each arm chose, by key in a fixed (sorted) order; for A0 with the aggregation of each
+            "true_slots": sorted(_slot_key(s) for s in true_slots),
+            "a0_slots": _chosen(m["feats"]),
         }
         nog = map_family(train.schema, gr, train.values, child, cand, 2, False)  # A0 without gate search, every family
         pred_nog = {f.slot for f in nog["feats"]}
         rec["a0_nogate"] = [len(pred_nog & true_slots), len(pred_nog - true_slots), len(true_slots - pred_nog)]
+        rec["a0_nogate_slots"] = _chosen(nog["feats"])
         rec.update(_planted_facts(fam, m["feats"], gr, a.etype, train.values))
         if "h1" in flags:
             y = train.values[child]
@@ -287,6 +296,8 @@ def gmain_theory(args) -> list[dict]:
             flat = {cand[j] for j in _best_flat_set(gr, a.etype, y, a.r, cand, train.values, base)}
             rec["one"] = [len(one & true_slots), len(one - true_slots), len(true_slots - one)]
             rec["flat"] = [len(flat & true_slots), len(flat - true_slots), len(true_slots - flat)]
+            rec["one_slots"] = sorted(_slot_key(s) for s in one)
+            rec["flat_slots"] = sorted(_slot_key(s) for s in flat)
         if "h2" in flags and fam.gate is not None:
             subs = train.schema.subs.get(a.etype, [])
             rec["ll_gate"] = _heldout(train, test, child, m["feats"], m["gate"])

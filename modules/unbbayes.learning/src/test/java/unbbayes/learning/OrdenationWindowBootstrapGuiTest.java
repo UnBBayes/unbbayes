@@ -44,10 +44,12 @@ public class OrdenationWindowBootstrapGuiTest {
 	@Before
 	public void setUp() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
-		final ConstructionController chest = new ConstructionController(new File("examples/Chest_Clinic.txt"));
-		assertTrue(chest.isLoaded());
 		window = onEdt(new Callable<OrdenationWindow>() {
 			public OrdenationWindow call() {
+				// on the event thread too (#1924): reading the data sets the main window's cursor when one is open
+				// (another GUI test of this JVM may have left it registered)
+				final ConstructionController chest = new ConstructionController(new File("examples/Chest_Clinic.txt"));
+				assertTrue(chest.isLoaded());
 				OrdenationWindow w = new OrdenationWindow(chest.getVariables(), chest.getMatrix(), chest.getVector(),
 						chest.getCaseNumber(), chest.isCompacted(), false);
 				w.getController().setErrorPrompt(new OrdenationInterationController.ErrorPrompt() {
@@ -73,6 +75,16 @@ public class OrdenationWindowBootstrapGuiTest {
 		}
 	}
 
+	/**
+	 * Runs {@code task} on the event thread and waits for it; shared by the Learning GUI tests. Don't call it from
+	 * the event thread, and don't pass a task that opens a modal dialog: it would wait until the dialog closes
+	 * (see {@code StructureStepGuiTest#startOnTheEventThread} for that case, #1924).
+	 *
+	 * @param task what to run
+	 * @return the task's result
+	 * @throws Exception the task's exception; an {@link Error} (a failed assertion) comes back as the
+	 *         {@code InvocationTargetException} of {@code invokeAndWait}
+	 */
 	static <T> T onEdt(Callable<T> task) throws Exception {
 		final AtomicReference<T> result = new AtomicReference<T>();
 		final AtomicReference<Exception> failure = new AtomicReference<Exception>();

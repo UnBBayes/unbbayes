@@ -1,6 +1,7 @@
 package unbbayes.web.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -93,19 +94,23 @@ class NetworkApiEndToEndTest {
 		return body.getString("id");
 	}
 
-	/** The start page's examples (#1260): the second open of Asia answers 200 with the first copy. */
+	/**
+	 * The start page's examples (#1260, #1879): every open of Asia is a new network of its own, answered 201
+	 * with its own owner token; the 200 "reopened" answer is gone (the start page reopens the visitor's own copy).
+	 */
 	@Test
-	void anExampleOpenedTwiceIsOneNetwork() throws Exception {
+	void anExampleOpenedTwiceIsTwoNetworks() throws Exception {
 		HttpResponse<String> first = importFile("asia.net", asia(), "asia");
 		assertEquals(201, first.statusCode(), first.body());
 		HttpResponse<String> again = importFile("asia.net", asia(), "asia");
-		assertEquals(200, again.statusCode(), again.body());
+		assertEquals(201, again.statusCode(), again.body());
 		String id = new JSONObject(first.body()).getString("id");
-		assertEquals(id, new JSONObject(again.body()).getString("id"));
-		assertEquals("/api/networks/" + id, again.headers().firstValue("Location").orElse(null));
-		// only the import that made the copy gets its owner token (#1283)
+		String other = new JSONObject(again.body()).getString("id");
+		assertNotEquals(id, other);
+		assertEquals("/api/networks/" + other, again.headers().firstValue("Location").orElse(null));
+		// each visitor gets an owner token of their own (#1283)
 		assertTrue(new JSONObject(first.body()).has("ownerToken"));
-		assertFalse(new JSONObject(again.body()).has("ownerToken"), again.body());
+		assertTrue(new JSONObject(again.body()).has("ownerToken"), again.body());
 		assertEquals(400, importFile("asia.net", asia(), "Not An Id").statusCode());
 	}
 

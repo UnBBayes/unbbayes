@@ -11,6 +11,7 @@ import {
   editorUrl,
   fetchInfo,
   importNetwork,
+  ownUneditedCopy,
   importWarnings,
   listNetworks,
   deleteNetwork,
@@ -62,7 +63,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     }
   };
 
-  // `example` marks a start-page example, so opening it again reuses its unedited copy (#1260)
+  // `example` marks a start-page example's copy; opening it again reopens this browser's own unedited copy (#1260, #1879)
   const openFile = async (file: File, example?: string) => {
     if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
@@ -84,6 +85,11 @@ export function Home({ messages, fetcher, open }: HomeProps) {
 
   const openExample = async (example: Example) => {
     setWork({ kind: 'busy' });
+    const mine = await ownUneditedCopy(example.id, fetcher);
+    if (mine) {
+      open(mine);
+      return;
+    }
     let text: string;
     try {
       text = await example.load();
