@@ -1,0 +1,8 @@
+<!-- Learning module (Tools menu and toolbar), #1806: a network learned from rows of data. Drawn in Lucide's style (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="4.5" r="2.5" />
+  <circle cx="5.5" cy="12" r="2.5" />
+  <circle cx="18.5" cy="12" r="2.5" />
+  <path d="M10.4 6.4 7.1 10.1M13.6 6.4l3.3 3.7" />
+  <path d="M3 18h18M3 21.5h18" />
+</svg>
