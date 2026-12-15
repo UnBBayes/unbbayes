@@ -79,8 +79,8 @@ The new patients were drawn at random from the *Asia* network with two changes: 
 ![The file dialog "Choose the training set"](../assets/tutorials/incremental-learning/light/03-training-set.png#only-light)
 ![The file dialog "Choose the training set"](../assets/tutorials/incremental-learning/dark/03-training-set.png#only-dark)
 
-5. As in [Learn a network from data](learning.md#1-choose-the-data-and-the-variables), keep every column
-   (**Ok**) and answer **No** to *Do you want to use compacted file?*
+5. As in [Learn a network from data](learning.md#1-choose-the-data-and-the-variables), answer **No** to
+   *Do you want to use compacted file?*, then keep every column (**Ok**).
 6. The **Edit the Learned Network** dialog shows the structure: the same arcs as the network, since there was
    nothing to compare with. Some nodes are out of sight to the right: scroll, or enlarge the dialog
    ([#491](https://github.com/UnBBayes/unbbayes/issues/491)). Click the second toolbar button,

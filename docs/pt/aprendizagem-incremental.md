@@ -86,8 +86,8 @@ Os pacientes novos foram sorteados da rede *Asia* com duas mudanças: metade del
 ![A janela de arquivo "Selecione o conjunto de treinamento."](../assets/tutorials/incremental-learning-pt/light/03-training-set.png#only-light)
 ![A janela de arquivo "Selecione o conjunto de treinamento."](../assets/tutorials/incremental-learning-pt/dark/03-training-set.png#only-dark)
 
-5. Como em [Aprender uma rede a partir de dados](aprendizagem.md#1-escolha-os-dados-e-as-variáveis), mantenha
-   todas as colunas (**Ok**) e responda **No** a *Do you want to use compacted file?*
+5. Como em [Aprender uma rede a partir de dados](aprendizagem.md#1-escolha-os-dados-e-as-variáveis), responda
+   **No** a *Do you want to use compacted file?* e depois mantenha todas as colunas (**Ok**).
 6. A janela **Edição da Rede de Aprendizagem** (*Edit the Learned Network*) mostra a estrutura: os mesmos arcos da rede, porque não havia com o que
    comparar. Alguns nós ficam fora de vista à direita: role ou aumente a janela
    ([#491](https://github.com/UnBBayes/unbbayes/issues/491)). Clique no segundo botão da barra,

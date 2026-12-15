@@ -108,4 +108,21 @@ public class LearningWindowTextsTest {
 		assertEquals("Ordem das variáveis", pt.getString("variableOrderLabel"));
 		assertEquals("Escolha a variável de classe", pt.getString("chooseClassVariableLabel"));
 	}
+
+	/**
+	 * The frequency window's texts that #1857 found in Learning 1.14.12, all fixed with #492 (Learning 1.15.0):
+	 * the title read "UnbBayes", the prompt "the field that contain the frequencies", and Cancel was "Cancelar"
+	 * in English. The window reads its title and buttons from the bundles ({@link #noWindowHardCodesAText}).
+	 */
+	@Test
+	public void theFrequencyWindowReadsWell() {
+		unbbayes.learning.resources.Resources en = new unbbayes.learning.resources.Resources();
+		assertEquals("UnBBayes - Learning", en.getString("learningWindowTitle"));
+		assertEquals("Select the column that has the frequencies", en.getString("compactChooseLabel"));
+		assertEquals("Cancel", en.getString("cancel"));
+		unbbayes.learning.resources.Resources_pt pt = new unbbayes.learning.resources.Resources_pt();
+		assertEquals("UnBBayes - Aprendizagem", pt.getString("learningWindowTitle"));
+		assertEquals("Selecione a coluna com as frequências", pt.getString("compactChooseLabel"));
+		assertEquals("Cancelar", pt.getString("cancel"));
+	}
 }

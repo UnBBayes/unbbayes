@@ -64,16 +64,18 @@ The variables are those of the *Asia* network, so you can compare what UnBBayes 
 
 1. Choose **Tools > Learning**.
 2. In the file dialog, open `Chest_Clinic.txt`.
-3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **OK**.
+3. The first dialog asks *Is this a compacted file (one column counts how many times each row occurs)?* This
+   file has no such column: click **No**. (For a compacted file, click **Yes** and choose the count column; a
+   column named `tot` or `count` comes chosen. That column is then not listed as a variable.)
 
-![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/light/01-variables.png#only-light)
-![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
+![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/01-compacted.png#only-light)
+![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/01-compacted.png#only-dark)
 
-4. The next dialog asks *Is this a compacted file (one column counts how many times each row occurs)?* This
-   file has no such column: click **No**.
+4. The next dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click
+   **OK**.
 
-![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/02-compacted.png#only-light)
-![The question "Is this a compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/02-compacted.png#only-dark)
+![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/light/02-variables.png#only-light)
+![The UnBBayes - Learning dialog: the eight columns of Chest_Clinic.txt, all checked, and an OK button](../assets/tutorials/learning/dark/02-variables.png#only-dark)
 
 ## 2. Choose the algorithm
 
@@ -292,7 +294,7 @@ the data are about each one.
 ## Known issues
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
-  the network and cuts node names; scroll or enlarge it.
+  the network; scroll or enlarge it.
 
 ## Next steps
 

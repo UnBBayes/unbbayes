@@ -69,16 +69,19 @@ de cada variável são os valores encontrados na sua coluna.
 
 1. Escolha **Ferramentas > Aprendizagem** (*Tools > Learning*).
 2. Na janela de arquivos, abra `Chest_Clinic.txt`.
-3. Uma janela lista as colunas, todas marcadas: cada coluna marcada vira um nó. Deixe todas e clique em **OK**.
+3. A primeira janela pergunta *Este é um arquivo compactado (uma coluna conta quantas vezes cada linha
+   ocorre)?* (*Is this a compacted file...?*). Este arquivo não tem essa coluna: clique em **Não** (No). (Para
+   um arquivo compactado, clique em **Sim** e escolha a coluna de contagem; uma coluna chamada `tot` ou `count`
+   já vem escolhida. Essa coluna não aparece depois na lista de variáveis.)
 
-![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/light/01-variables.png#only-light)
-![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/dark/01-variables.png#only-dark)
+![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/light/01-compacted.png#only-light)
+![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/dark/01-compacted.png#only-dark)
 
-4. A janela seguinte pergunta *Este é um arquivo compactado (uma coluna conta quantas vezes cada linha
-   ocorre)?* (*Is this a compacted file...?*). Este arquivo não tem essa coluna: clique em **Não** (No).
+4. A janela seguinte lista as colunas, todas marcadas: cada coluna marcada vira um nó. Deixe todas e clique em
+   **OK**.
 
-![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/light/02-compacted.png#only-light)
-![A pergunta "Este é um arquivo compactado?" com os botões Sim e Não](../assets/tutorials/learning-pt/dark/02-compacted.png#only-dark)
+![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/light/02-variables.png#only-light)
+![A janela UnBBayes - Aprendizagem: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão OK](../assets/tutorials/learning-pt/dark/02-variables.png#only-dark)
 
 ## 2. Escolha o algoritmo
 
@@ -325,7 +328,7 @@ com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segund
 ## Problemas conhecidos
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é
-  pequena demais para a rede e corta os nomes dos nós; role ou aumente a janela.
+  pequena demais para a rede; role ou aumente a janela.
 
 ## Próximos passos
 
