@@ -80,7 +80,8 @@ The new patients were drawn at random from the *Asia* network with two changes: 
 ![The file dialog "Choose the training set"](../assets/tutorials/incremental-learning/dark/03-training-set.png#only-dark)
 
 5. As in [Learn a network from data](learning.md#1-choose-the-data-and-the-variables), answer **No** to
-   *Do you want to use compacted file?*, then keep every column (**Ok**).
+   *Is this a compacted file (one column counts how many times each row occurs)?*, then keep every column
+   (**OK**).
 6. The **Edit the Learned Network** dialog shows the structure: the same arcs as the network, since there was
    nothing to compare with. Some nodes are out of sight to the right: scroll, or enlarge the dialog
    ([#491](https://github.com/UnBBayes/unbbayes/issues/491)). Click the second toolbar button,
@@ -104,7 +105,7 @@ The new patients were drawn at random from the *Asia* network with two changes: 
 
 1. Close the **learned net** window and choose **Tools > Incremental Learning** again.
 2. Open `clinic.net` as the network file, `clinic.obj` as the frontier set and `Chest_Clinic_new_cases.txt`
-   as the training set. Keep every column (**Ok**) and answer **No**.
+   as the training set. Answer **No** to the compacted-file question and keep every column (**OK**).
 3. The **Edit the Learned Network** dialog now shows two new arcs, into Asia and into Tuberculose. Click
    **Rebuild net structure and return to edit mode**.
 
@@ -167,9 +168,9 @@ network gives 25.43 %, close to the 30 % the new patients were drawn with; 500 c
 ## Known issues
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
-  the network and cuts node names; scroll or enlarge it.
-- [#492](https://github.com/UnBBayes/unbbayes/issues/492): the Learning dialogs (**Ok**, the compacted-file
-  question, **Edit the Learned Network**) are in English in every language.
+  the network; scroll or enlarge it.
+- [#492](https://github.com/UnBBayes/unbbayes/issues/492): the toolbar buttons of **Edit the Learned Network** and
+  the **learned net** title stay in English in the Portuguese interface.
 - [#567](https://github.com/UnBBayes/unbbayes/issues/567): the tables and the saved frontier set come from the
   last batch of cases only, not from all the cases seen so far.
 - Before Incremental Learning 1.2.5, an update could give two nodes each other as parents
