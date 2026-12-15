@@ -145,9 +145,9 @@ It makes no network calls and calls no language model.
 
 ## ChatGPT and claude.ai through a tunnel
 
-> **Draft (#727).** ChatGPT (Plus, web) was tried live on 2026-12-15 with UnBBayes MCP 1.1.0 and the steps
-> below worked: the screening question came back as 9.1743% from the UnBBayes tool. The claude.ai steps are
-> from Anthropic's documentation and are not yet tried; this note comes out when they are.
+> **Tried live on 2026-12-15** with UnBBayes MCP 1.1.0. ChatGPT (Plus, web): the screening question came back as
+> 9.1743% from the UnBBayes tool. claude.ai: the same question gave "about 9.2%" and the chat showed the connector
+> as used. Screens change often; if one differs, the field names above are what to look for.
 
 ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you
 start UnBBayes in HTTP mode and put a tunnel in front of it.
@@ -173,9 +173,11 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
    (`cloudflared tunnel login`, `cloudflared tunnel create NAME`, then `cloudflared tunnel run --url http://127.0.0.1:8765 NAME`
    with a DNS name on your own domain).
 3. **Add it in the app**, with the address from step 2 and the token from step 1:
-   - **claude.ai:** Settings → Connectors → Add custom connector. Paste the address, then in the **Request
-     headers** section add `Authorization` with the value `Bearer <your token>`. Claude cannot change a
-     connector's authentication afterwards: to change it, remove the connector and add it again.
+   - **claude.ai:** Settings → Connectors → Add custom connector (you do this yourself in the app). Paste the
+     address. claude.ai detects the sign-in method **API key** by itself: paste only the token into the *API
+     key* field (*Send as* is `Authorization: Bearer` by default; no extra header is needed). Claude cannot
+     change a connector's authentication afterwards: to change it, remove the connector and add it again. In a
+     new chat, the connector is under + → Plugins → Connectors; the answer shows "Used <connector name>".
    - **ChatGPT:** Plugins → Add → **Add custom MCP server** (seen on a Plus account on 2026-12-15; OpenAI's
      [help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
      documents it for Business, Enterprise and Edu). The form asks for a name and description, then a

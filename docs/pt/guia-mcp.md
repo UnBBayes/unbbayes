@@ -144,9 +144,9 @@ de rede e não chama nenhum modelo de linguagem.
 
 ## ChatGPT e claude.ai por um túnel
 
-> **Rascunho (#727).** O ChatGPT (Plus, web) foi testado ao vivo em 15/12/2026 com o UnBBayes MCP 1.1.0 e os
-> passos abaixo funcionaram: a pergunta de triagem voltou como 9,1743% da ferramenta do UnBBayes. Os passos do
-> claude.ai vêm da documentação da Anthropic e ainda não foram testados; este aviso sai quando forem.
+> **Testado ao vivo em 15/12/2026** com o UnBBayes MCP 1.1.0. ChatGPT (Plus, web): a pergunta de triagem voltou
+> como 9,1743% da ferramenta do UnBBayes. claude.ai: a mesma pergunta deu "cerca de 9,2%" e o chat mostrou o
+> conector como usado. As telas mudam com frequência; se alguma for diferente, procure os nomes de campo acima.
 
 O ChatGPT e o claude.ai se conectam a um endereço **HTTPS** público, não a um programa no seu computador.
 Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
@@ -172,9 +172,11 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
    nomeado (`cloudflared tunnel login`, `cloudflared tunnel create NOME`, depois
    `cloudflared tunnel run --url http://127.0.0.1:8765 NOME`, com um nome DNS no seu domínio).
 3. **Adicione no aplicativo**, com o endereço do passo 2 e o token do passo 1:
-   - **claude.ai:** Settings → Connectors → Add custom connector. Cole o endereço e, na seção **Request
-     headers**, acrescente `Authorization` com o valor `Bearer <seu token>`. O Claude não deixa mudar a
-     autenticação de um conector depois: para mudar, remova o conector e adicione de novo.
+   - **claude.ai:** Settings → Connectors → Add custom connector (você mesmo faz isso no aplicativo). Cole o
+     endereço. O claude.ai detecta sozinho o método de entrada **API key**: cole só o token no campo *API key*
+     (*Send as* já vem como `Authorization: Bearer`; nenhum cabeçalho extra). O Claude não deixa mudar a
+     autenticação de um conector depois: para mudar, remova o conector e adicione de novo. Num chat novo, o
+     conector fica em + → Plugins → Connectors; a resposta mostra "Used <nome do conector>".
    - **ChatGPT:** Plugins → Add → **Add custom MCP server** (visto numa conta Plus em 15/12/2026; a
      [página de ajuda](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
      da OpenAI o documenta para Business, Enterprise e Edu). O formulário pede nome e descrição, depois uma
