@@ -15,13 +15,15 @@ from mebn_learning.learn import learn_theory
 from mebn_learning.roundtrip import roundtrip_fixture
 
 # the seeds were picked for coverage: gates (both routes), ANY, paths against a relation, several features
-SEEDS = {"world-a": 8, "world-b": 11, "world-c": 12, "world-d": 14, "world-e": 17}
-ROOTS = 6
+# fan-in 2 keeps the number of related instances small enough for UnBBayes to build every table (see CELL_LIMIT_BITS in the exporter)
+SEEDS = {"world-a": 2, "world-b": 4, "world-c": 8, "world-d": 12, "world-e": 17}
+ROOTS = 8
+FAN_IN = 2
 
 
 def main(out: Path) -> None:
     for name, seed in SEEDS.items():
-        cfg = preset("G-main", root_entities=ROOTS, test_root_entities=2, test_fan_ins=())
+        cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
         g = generate_config(seed, cfg).train
         order = list(g.theory.order)
         theory = learn_theory(g.schema, order, g.skeleton, g.values, aggregators=("VALUE", "ANY"))

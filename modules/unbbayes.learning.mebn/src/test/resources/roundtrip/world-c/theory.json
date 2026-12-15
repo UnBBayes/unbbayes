@@ -28,23 +28,18 @@
     "name": "f3",
     "src": "T2",
     "dst": "T0"
-   },
-   {
-    "name": "f4",
-    "src": "T3",
-    "dst": "T0"
    }
   ],
   "attrs": [
    {
     "name": "A0",
     "etype": "T0",
-    "r": 3
+    "r": 4
    },
    {
     "name": "A1",
     "etype": "T0",
-    "r": 2
+    "r": 3
    },
    {
     "name": "A2",
@@ -53,53 +48,53 @@
    },
    {
     "name": "A3",
-    "etype": "T1",
-    "r": 3
+    "etype": "T0",
+    "r": 2
    },
    {
     "name": "A4",
     "etype": "T1",
-    "r": 2
+    "r": 3
    },
    {
     "name": "A5",
     "etype": "T1",
-    "r": 2
+    "r": 3
    },
    {
     "name": "A6",
     "etype": "T1",
-    "r": 4
+    "r": 3
    },
    {
     "name": "A7",
     "etype": "T2",
-    "r": 4
+    "r": 2
    },
    {
     "name": "A8",
     "etype": "T2",
-    "r": 4
+    "r": 2
    },
    {
     "name": "A9",
     "etype": "T2",
-    "r": 2
+    "r": 3
    },
    {
     "name": "A10",
     "etype": "T3",
-    "r": 3
+    "r": 4
    },
    {
     "name": "A11",
     "etype": "T3",
-    "r": 3
+    "r": 2
    },
    {
     "name": "A12",
     "etype": "T3",
-    "r": 2
+    "r": 4
    }
   ],
   "subs": {
@@ -118,24 +113,24 @@
   },
   "order": [
    "A10",
-   "A3",
    "A2",
    "A5",
    "A11",
-   "A1",
+   "A4",
+   "A3",
    "A7",
    "A12",
    "A6",
-   "A9",
    "A8",
-   "A4",
+   "A9",
+   "A1",
    "A0"
   ]
  },
  "families": {
   "A10": {
    "entity_type": "T3",
-   "states": 3,
+   "states": 4,
    "arcs": [],
    "map": {
     "features": [],
@@ -144,20 +139,22 @@
     "posterior_weight": 1.0,
     "table": [
      [
-      0.5603271983640081,
-      0.40081799591002043,
-      0.038854805725971366
+      0.17307692307692307,
+      0.05,
+      0.4653846153846154,
+      0.31153846153846154
      ]
     ],
     "source": "data",
     "rows": [
      {
       "label": "all groundings",
-      "cases": 162,
+      "cases": 64,
       "probabilities": [
-       0.5603271983640081,
-       0.40081799591002043,
-       0.038854805725971366
+       0.17307692307692307,
+       0.05,
+       0.4653846153846154,
+       0.31153846153846154
       ],
       "low": false
      }
@@ -167,105 +164,10 @@
    "log_evidence": 0.0,
    "local_distribution": "table"
   },
-  "A3": {
-   "entity_type": "T1",
-   "states": 3,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f2",
-     "probability": 0.2458957387160842,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f4",
-     "probability": 0.15641419791148828,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.13337825792995872,
-    "posterior_weight": 0.6292449504981581,
-    "table": [
-     [
-      0.07017543859649122,
-      0.543859649122807,
-      0.38596491228070173
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 18,
-      "probabilities": [
-       0.07017543859649122,
-       0.543859649122807,
-       0.38596491228070173
-      ],
-      "low": true
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -19.228468646978605,
-   "local_distribution": "table"
-  },
   "A2": {
    "entity_type": "T0",
    "states": 4,
    "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f3 . f1",
-     "probability": 0.6492185119151214,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via ~f4",
-     "probability": 0.1849472687427473,
-     "source": "data"
-    },
     {
      "path": [
       {
@@ -275,158 +177,46 @@
      ],
      "attr": "A10",
      "description": "A10 via ~f2",
-     "probability": 0.08428925079538561,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f0",
-     "probability": 0.08353134040832634,
+     "probability": 0.38385375976553676,
      "source": "data"
     }
    ],
    "map": {
-    "features": [
-     {
-      "path": [
-       {
-        "fk": "f3",
-        "fwd": false
-       },
-       {
-        "fk": "f1",
-        "fwd": true
-       }
-      ],
-      "attr": "A3",
-      "agg": [
-       "ANY",
-       0
-      ]
-     }
-    ],
+    "features": [],
     "gate": null,
-    "gate_probability": 0.04352817873681947,
-    "posterior_weight": 0.39185098905912297,
+    "gate_probability": 0.045038721198285725,
+    "posterior_weight": 0.6161462402344628,
     "table": [
      [
-      0.8928571428571429,
-      0.03571428571428571,
-      0.03571428571428571,
-      0.03571428571428571
-     ],
-     [
-      0.03571428571428571,
-      0.32142857142857145,
-      0.6071428571428571,
-      0.03571428571428571
+      0.027777777777777776,
+      0.1388888888888889,
+      0.8055555555555556,
+      0.027777777777777776
      ]
     ],
     "source": "data",
     "rows": [
      {
-      "label": "no A3 via ~f3 . f1 = 0",
-      "cases": 3,
+      "label": "all groundings",
+      "cases": 8,
       "probabilities": [
-       0.8928571428571429,
-       0.03571428571428571,
-       0.03571428571428571,
-       0.03571428571428571
-      ],
-      "low": true
-     },
-     {
-      "label": "some A3 via ~f3 . f1 = 0",
-      "cases": 3,
-      "probabilities": [
-       0.03571428571428571,
-       0.32142857142857145,
-       0.6071428571428571,
-       0.03571428571428571
+       0.027777777777777776,
+       0.1388888888888889,
+       0.8055555555555556,
+       0.027777777777777776
       ],
       "low": true
      }
     ],
-    "related": [
-     {
-      "attr": "A3",
-      "path": [
-       {
-        "fk": "f3",
-        "fwd": false
-       },
-       {
-        "fk": "f1",
-        "fwd": true
-       }
-      ],
-      "min": 6,
-      "max": 9,
-      "mean": 6.833333333333333
-     }
-    ]
+    "related": []
    },
-   "log_evidence": -9.11231699452965,
+   "log_evidence": -6.60445820123671,
    "local_distribution": "table"
   },
   "A5": {
    "entity_type": "T1",
-   "states": 2,
+   "states": 3,
    "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f0 . ~f0",
-     "probability": 0.1949850702708711,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f2",
-     "probability": 0.09424267583968644,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f4",
-     "probability": 0.070864641622375,
-     "source": "data"
-    },
     {
      "path": [
       {
@@ -440,14 +230,23 @@
      ],
      "attr": "A2",
      "description": "A2 via ~f1 . f3",
-     "probability": 0.05759206201239746,
+     "probability": 0.4669736625469732,
      "source": "data"
     },
     {
-     "path": [],
-     "attr": "A3",
-     "description": "A3 via same entity",
-     "probability": 0.02220447275643579,
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f0 . ~f2",
+     "probability": 0.15475176595843043,
      "source": "data"
     },
     {
@@ -459,41 +258,43 @@
      ],
      "attr": "A2",
      "description": "A2 via f0",
-     "probability": 0.005547258948802701,
+     "probability": 0.1518748671088578,
      "source": "data"
     }
    ],
    "map": {
     "features": [],
     "gate": null,
-    "gate_probability": 0.08916137964936018,
-    "posterior_weight": 0.6024582380509323,
+    "gate_probability": 0.5712379275553755,
+    "posterior_weight": 0.29990452446073335,
     "table": [
      [
-      0.39473684210526316,
-      0.6052631578947368
+      0.19607843137254902,
+      0.19607843137254902,
+      0.607843137254902
      ]
     ],
     "source": "data",
     "rows": [
      {
       "label": "all groundings",
-      "cases": 18,
+      "cases": 16,
       "probabilities": [
-       0.39473684210526316,
-       0.6052631578947368
+       0.19607843137254902,
+       0.19607843137254902,
+       0.607843137254902
       ],
       "low": true
      }
     ],
     "related": []
    },
-   "log_evidence": -14.28474439420887,
+   "log_evidence": -17.860164544144798,
    "local_distribution": "table"
   },
   "A11": {
    "entity_type": "T3",
-   "states": 3,
+   "states": 2,
    "arcs": [
     {
      "path": [
@@ -502,13 +303,13 @@
        "fwd": true
       },
       {
-       "fk": "f0",
+       "fk": "f2",
        "fwd": false
       }
      ],
-     "attr": "A3",
-     "description": "A3 via f2 . ~f0",
-     "probability": 0.5737121901459039,
+     "attr": "A10",
+     "description": "A10 via f2 . ~f2",
+     "probability": 0.13295421533878535,
      "source": "data"
     },
     {
@@ -524,110 +325,7 @@
      ],
      "attr": "A5",
      "description": "A5 via f2 . ~f0",
-     "probability": 0.4316163649478905,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f2 . ~f2",
-     "probability": 0.008845516959344834,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f2 . ~f4",
-     "probability": 0.008754496520538424,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f4 . ~f4",
-     "probability": 0.008356106171729352,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f4 . ~f2",
-     "probability": 0.008240329851438313,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f4 . ~f0",
-     "probability": 0.00471970407820644,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f4 . ~f0",
-     "probability": 0.0009680156187180208,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A10",
-     "description": "A10 via same entity",
-     "probability": 0.00011369079553495867,
+     "probability": 0.04361966737931973,
      "source": "data"
     },
     {
@@ -639,19 +337,130 @@
      ],
      "attr": "A2",
      "description": "A2 via f2",
-     "probability": 1.0558740214166225e-06,
+     "probability": 0.021212080613889954,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A10",
+     "description": "A10 via same entity",
+     "probability": 0.00044050983222114406,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.011435682884175173,
+    "posterior_weight": 0.8094910104105708,
+    "table": [
+     [
+      0.5,
+      0.5
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 64,
+      "probabilities": [
+       0.5,
+       0.5
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -47.51728884617933,
+   "local_distribution": "table"
+  },
+  "A4": {
+   "entity_type": "T1",
+   "states": 3,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f0 . ~f0",
+     "probability": 0.6315929766530954,
      "source": "data"
     },
     {
      "path": [
       {
-       "fk": "f4",
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f0 . ~f2",
+     "probability": 0.058445891519661314,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f0 . ~f2",
+     "probability": 0.055008662212427645,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": false
+      },
+      {
+       "fk": "f3",
        "fwd": true
       }
      ],
      "attr": "A2",
-     "description": "A2 via f4",
-     "probability": 1.4183390257601668e-09,
+     "description": "A2 via ~f1 . f3",
+     "probability": 0.03145289571400543,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f0",
+     "probability": 0.009684156257675939,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A5",
+     "description": "A5 via same entity",
+     "probability": 0.000356238924116681,
      "source": "data"
     }
    ],
@@ -660,7 +469,7 @@
      {
       "path": [
        {
-        "fk": "f2",
+        "fk": "f0",
         "fwd": true
        },
        {
@@ -671,46 +480,46 @@
       "attr": "A5",
       "agg": [
        "ANY",
-       1
+       2
       ]
      }
     ],
     "gate": null,
-    "gate_probability": 3.4213960844187696e-09,
-    "posterior_weight": 0.409145328703753,
+    "gate_probability": 0.0016674036736335507,
+    "posterior_weight": 0.5469246415811068,
     "table": [
      [
-      0.03703703703703704,
-      0.6402116402116402,
-      0.32275132275132273
+      0.9393939393939394,
+      0.0303030303030303,
+      0.0303030303030303
      ],
      [
-      0.08491761723700887,
-      0.031685678073510776,
-      0.8833967046894804
+      0.18840579710144925,
+      0.2753623188405797,
+      0.5362318840579711
      ]
     ],
     "source": "data",
     "rows": [
      {
-      "label": "no A5 via f2 . ~f0 = 1",
-      "cases": 31,
+      "label": "no A5 via f0 . ~f0 = 2",
+      "cases": 5,
       "probabilities": [
-       0.03703703703703704,
-       0.6402116402116402,
-       0.32275132275132273
+       0.9393939393939394,
+       0.0303030303030303,
+       0.0303030303030303
       ],
-      "low": false
+      "low": true
      },
      {
-      "label": "some A5 via f2 . ~f0 = 1",
-      "cases": 131,
+      "label": "some A5 via f0 . ~f0 = 2",
+      "cases": 11,
       "probabilities": [
-       0.08491761723700887,
-       0.031685678073510776,
-       0.8833967046894804
+       0.18840579710144925,
+       0.2753623188405797,
+       0.5362318840579711
       ],
-      "low": false
+      "low": true
      }
     ],
     "related": [
@@ -718,7 +527,7 @@
       "attr": "A5",
       "path": [
        {
-        "fk": "f2",
+        "fk": "f0",
         "fwd": true
        },
        {
@@ -726,19 +535,38 @@
         "fwd": false
        }
       ],
-      "min": 2,
-      "max": 5,
-      "mean": 2.876543209876543
+      "min": 0,
+      "max": 3,
+      "mean": 1.625
      }
     ]
    },
-   "log_evidence": -92.19595258345012,
+   "log_evidence": -19.898729034018658,
    "local_distribution": "table"
   },
-  "A1": {
+  "A3": {
    "entity_type": "T0",
    "states": 2,
    "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via ~f2",
+     "probability": 0.22335896303742303,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A2",
+     "description": "A2 via same entity",
+     "probability": 0.2012012611059725,
+     "source": "data"
+    },
     {
      "path": [
       {
@@ -752,67 +580,7 @@
      ],
      "attr": "A5",
      "description": "A5 via ~f3 . f1",
-     "probability": 0.09743888780417975,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": false
-      },
-      {
-       "fk": "f4",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via ~f2 . f4",
-     "probability": 0.0877199768344909,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      },
-      {
-       "fk": "f2",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via ~f4 . f2",
-     "probability": 0.08771997683449088,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via ~f4",
-     "probability": 0.0826238200108472,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f3 . f1",
-     "probability": 0.08253586858943238,
+     "probability": 0.19102254465937235,
      "source": "data"
     },
     {
@@ -824,2067 +592,7 @@
      ],
      "attr": "A10",
      "description": "A10 via ~f2",
-     "probability": 0.08246954021691441,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via ~f4",
-     "probability": 0.08228095770297891,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via ~f2",
-     "probability": 0.08221363781905058,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f0",
-     "probability": 0.07094276223883064,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via ~f0",
-     "probability": 0.05900636305741434,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A2",
-     "description": "A2 via same entity",
-     "probability": 0.03783553076520149,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.13650509000359706,
-    "posterior_weight": 0.3445863172575817,
-    "table": [
-     [
-      0.9285714285714286,
-      0.07142857142857142
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 6,
-      "probabilities": [
-       0.9285714285714286,
-       0.07142857142857142
-      ],
-      "low": true
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -1.5187973564929809,
-   "local_distribution": "table"
-  },
-  "A7": {
-   "entity_type": "T2",
-   "states": 4,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f3",
-     "probability": 0.01930622789978584,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f1 . f0",
-     "probability": 0.01930622789978584,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f3 . ~f0",
-     "probability": 0.017049067589114855,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f2",
-     "probability": 0.013480533701317894,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f2",
-     "probability": 0.013141211924995056,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f4",
-     "probability": 0.012979886315110984,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f4",
-     "probability": 0.012959633369672461,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f3 . ~f0",
-     "probability": 0.008007139479007589,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f1",
-     "probability": 0.000801403256707628,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f1 . f0",
-     "probability": 3.5796861361287636e-05,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f1",
-     "probability": 5.843392249305055e-06,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f3",
-     "probability": 2.324388575328085e-06,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.001087462434542559,
-    "posterior_weight": 0.8865033792114528,
-    "table": [
-     [
-      0.11363636363636363,
-      0.4954545454545455,
-      0.35,
-      0.04090909090909091
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 54,
-      "probabilities": [
-       0.11363636363636363,
-       0.4954545454545455,
-       0.35,
-       0.04090909090909091
-      ],
-      "low": false
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -65.8953641186952,
-   "local_distribution": "table"
-  },
-  "A12": {
-   "entity_type": "T3",
-   "states": 2,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f4 . ~f4",
-     "probability": 0.16791255689829251,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f4",
-     "probability": 0.08664478268878294,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f2",
-     "probability": 0.08664478268878292,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f4 . ~f0",
-     "probability": 0.08347554597563553,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f2 . ~f4",
-     "probability": 0.07143033370567306,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f4 . ~f4",
-     "probability": 0.06628194623231186,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f4 . ~f2",
-     "probability": 0.06491837140410657,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f2 . ~f4",
-     "probability": 0.06461584346404459,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f4 . ~f2",
-     "probability": 0.06363079032703298,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f2 . ~f2",
-     "probability": 0.06238065017400893,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f2 . ~f2",
-     "probability": 0.056706535792079786,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f4 . ~f0",
-     "probability": 0.049818370132673255,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f2 . ~f0",
-     "probability": 0.046154335273788,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f2",
-     "probability": 0.03990925500940674,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f2 . ~f3",
-     "probability": 0.03645784789580127,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f4 . ~f3",
-     "probability": 0.03202919295904619,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f2 . ~f0",
-     "probability": 0.01860311361229506,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A11",
-     "description": "A11 via same entity",
-     "probability": 0.013161611911617344,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A10",
-     "description": "A10 via same entity",
-     "probability": 0.009859863122795735,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f4",
-     "probability": 0.0026479657691441225,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [
-     {
-      "path": [
-       {
-        "fk": "f4",
-        "fwd": true
-       },
-       {
-        "fk": "f4",
-        "fwd": false
-       }
-      ],
-      "attr": "A11",
-      "agg": [
-       "ANY",
-       0
-      ]
-     }
-    ],
-    "gate": {
-     "sub": "T3_s",
-     "positive": false
-    },
-    "gate_probability": 1.0000000000000033,
-    "posterior_weight": 0.08707255823198874,
-    "table": [
-     [
-      0.9945054945054946,
-      0.005494505494505494
-     ],
-     [
-      0.863970588235294,
-      0.13602941176470587
-     ],
-     [
-      0.12786259541984732,
-      0.8721374045801528
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "no A11 via f4 . ~f4 = 0",
-      "cases": 30,
-      "probabilities": [
-       0.9945054945054946,
-       0.005494505494505494
-      ],
-      "low": false
-     },
-     {
-      "label": "some A11 via f4 . ~f4 = 0",
-      "cases": 45,
-      "probabilities": [
-       0.863970588235294,
-       0.13602941176470587
-      ],
-      "low": false
-     },
-     {
-      "label": "outside the gate (default row)",
-      "cases": 87,
-      "probabilities": [
-       0.12786259541984732,
-       0.8721374045801528
-      ],
-      "low": false
-     }
-    ],
-    "related": [
-     {
-      "attr": "A11",
-      "path": [
-       {
-        "fk": "f4",
-        "fwd": true
-       },
-       {
-        "fk": "f4",
-        "fwd": false
-       }
-      ],
-      "min": 21,
-      "max": 32,
-      "mean": 26.706666666666667
-     }
-    ]
-   },
-   "log_evidence": -62.17551815443754,
-   "local_distribution": "table"
-  },
-  "A6": {
-   "entity_type": "T1",
-   "states": 4,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f0",
-     "probability": 0.13353282250974893,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via ~f1",
-     "probability": 0.11777057088640838,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f2",
-     "probability": 0.05007126937032688,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A5",
-     "description": "A5 via same entity",
-     "probability": 0.046050617379192735,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f0 . ~f2",
-     "probability": 0.04000104317648374,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f0 . ~f4",
-     "probability": 0.030207015389200596,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f0 . ~f2",
-     "probability": 0.030207015389200585,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f0",
-     "probability": 0.03020701538920058,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      },
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via ~f1 . f3",
-     "probability": 0.02991043042078176,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f0 . ~f4",
-     "probability": 0.029435946578153665,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f4",
-     "probability": 0.029101998529115276,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f0 . ~f0",
-     "probability": 0.02703171759524707,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f0 . ~f3",
-     "probability": 0.025080716174543,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      },
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via ~f1 . f3",
-     "probability": 0.024965876054678822,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f0 . ~f0",
-     "probability": 0.019210591796592697,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A3",
-     "description": "A3 via same entity",
-     "probability": 0.010523038254815417,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.32451778151448957,
-    "posterior_weight": 0.48326364441885594,
-    "table": [
-     [
-      0.06578947368421052,
-      0.5921052631578947,
-      0.2236842105263158,
-      0.11842105263157894
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 18,
-      "probabilities": [
-       0.06578947368421052,
-       0.5921052631578947,
-       0.2236842105263158,
-       0.11842105263157894
-      ],
-      "low": true
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -24.085616231635115,
-   "local_distribution": "table"
-  },
-  "A9": {
-   "entity_type": "T2",
-   "states": 2,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f3 . ~f2",
-     "probability": 0.030326535909626293,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f3 . ~f4",
-     "probability": 0.030326535909626286,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f3",
-     "probability": 0.030326535909626164,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f1 . f0",
-     "probability": 0.03032653590962616,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f4",
-     "probability": 0.02347941998255665,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f2",
-     "probability": 0.022011961537118162,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f4",
-     "probability": 0.021658132782779786,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f2",
-     "probability": 0.02162950197293924,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f3 . ~f0",
-     "probability": 0.015281822214075152,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via f3 . ~f0",
-     "probability": 0.011309293491604297,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f3 . ~f3",
-     "probability": 0.011165405104830809,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f1",
-     "probability": 0.00793358339629954,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f3 . ~f0",
-     "probability": 0.007437695813603407,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f1 . ~f1",
-     "probability": 0.00689179531198508,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f1",
-     "probability": 0.0030572873705305326,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f1 . f0",
-     "probability": 0.00020959979826460962,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f3",
-     "probability": 0.00015057200906593734,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via f1",
-     "probability": 0.00011964178971653867,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A7",
-     "description": "A7 via same entity",
-     "probability": 7.306188776918481e-05,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.007755430821197642,
-    "posterior_weight": 0.7500635336550457,
-    "table": [
-     [
-      0.6272727272727273,
-      0.37272727272727274
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 54,
-      "probabilities": [
-       0.6272727272727273,
-       0.37272727272727274
-      ],
-      "low": false
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -38.635645408937506,
-   "local_distribution": "table"
-  },
-  "A8": {
-   "entity_type": "T2",
-   "states": 4,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f3",
-     "probability": 0.010473963751472755,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f1 . f0",
-     "probability": 0.010473963751472751,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f3 . ~f2",
-     "probability": 0.010473963751472744,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A9",
-     "description": "A9 via f3 . ~f3",
-     "probability": 0.010473963751472743,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f3 . ~f4",
-     "probability": 0.010473963751472741,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f2",
-     "probability": 0.007425439398055388,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f4",
-     "probability": 0.007048974008181028,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via f3 . ~f0",
-     "probability": 0.007042911088622275,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f3 . ~f4",
-     "probability": 0.007021643873427372,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f3 . ~f2",
-     "probability": 0.007013098765036443,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f3 . ~f0",
-     "probability": 0.004197467272998731,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f3 . ~f3",
-     "probability": 0.002677977357150935,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A9",
-     "description": "A9 via f1 . ~f1",
-     "probability": 0.0016492592375795222,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f1 . ~f1",
-     "probability": 0.0009364582610588647,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f3 . ~f0",
-     "probability": 0.0009138840479793197,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f1",
-     "probability": 0.00014789882047609425,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A9",
-     "description": "A9 via same entity",
-     "probability": 4.412484981591641e-05,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f1",
-     "probability": 6.861588683747107e-06,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f3",
-     "probability": 6.358864403099928e-06,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via f1",
-     "probability": 2.931208052330725e-07,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A7",
-     "description": "A7 via same entity",
-     "probability": 2.649211136650231e-07,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f1 . f0",
-     "probability": 2.0969247687294273e-07,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [],
-    "gate": null,
-    "gate_probability": 0.00016016860329180226,
-    "posterior_weight": 0.9047143478664954,
-    "table": [
-     [
-      0.05909090909090909,
-      0.5863636363636363,
-      0.2590909090909091,
-      0.09545454545454546
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "all groundings",
-      "cases": 54,
-      "probabilities": [
-       0.05909090909090909,
-       0.5863636363636363,
-       0.2590909090909091,
-       0.09545454545454546
-      ],
-      "low": false
-     }
-    ],
-    "related": []
-   },
-   "log_evidence": -63.819474052508305,
-   "local_distribution": "table"
-  },
-  "A4": {
-   "entity_type": "T1",
-   "states": 2,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via f0",
-     "probability": 0.6439563226014744,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f0 . ~f4",
-     "probability": 0.13794052254542236,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via f0 . ~f0",
-     "probability": 0.06640269969804177,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via f0 . ~f3",
-     "probability": 0.06091606090200471,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via f0 . ~f0",
-     "probability": 0.057369234850138534,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f4",
-     "probability": 0.051184066130896766,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via ~f1",
-     "probability": 0.036655270136857314,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via f0 . ~f2",
-     "probability": 0.03653325713190704,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      },
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via ~f1 . f3",
-     "probability": 0.02904371380603791,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      },
-      {
-       "fk": "f3",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via ~f1 . f3",
-     "probability": 0.028825365908022815,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A9",
-     "description": "A9 via f0 . ~f3",
-     "probability": 0.028587314199570495,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f0 . ~f4",
-     "probability": 0.028587314199570495,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via f0",
-     "probability": 0.028587314199570488,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via f0 . ~f2",
-     "probability": 0.028587314199570488,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A8",
-     "description": "A8 via f0 . ~f3",
-     "probability": 0.028152340225473874,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via f0 . ~f2",
-     "probability": 0.023934718581495484,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A6",
-     "description": "A6 via same entity",
-     "probability": 0.021363678233450565,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": true
-      },
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via f0 . ~f0",
-     "probability": 0.02065024570321678,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A8",
-     "description": "A8 via ~f1",
-     "probability": 0.016941250080164443,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A9",
-     "description": "A9 via ~f1",
-     "probability": 0.014961858584663224,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A5",
-     "description": "A5 via same entity",
-     "probability": 0.014185726207953924,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A3",
-     "description": "A3 via same entity",
-     "probability": 0.005882620257264959,
-     "source": "data"
-    }
-   ],
-   "map": {
-    "features": [
-     {
-      "path": [
-       {
-        "fk": "f0",
-        "fwd": true
-       }
-      ],
-      "attr": "A2",
-      "agg": [
-       "VALUE"
-      ]
-     }
-    ],
-    "gate": {
-     "sub": "T1_s",
-     "positive": true
-    },
-    "gate_probability": 0.9083667249127404,
-    "posterior_weight": 0.30099290300277237,
-    "table": [
-     [
-      0.65625,
-      0.34375
-     ],
-     [
-      0.9545454545454545,
-      0.045454545454545456
-     ],
-     [
-      0.016129032258064516,
-      0.9838709677419354
-     ],
-     [
-      0.5,
-      0.5
-     ],
-     [
-      0.986111111111111,
-      0.01388888888888889
-     ]
-    ],
-    "source": "data",
-    "rows": [
-     {
-      "label": "A2 via f0 = 0",
-      "cases": 3,
-      "probabilities": [
-       0.65625,
-       0.34375
-      ],
-      "low": true
-     },
-     {
-      "label": "A2 via f0 = 1",
-      "cases": 2,
-      "probabilities": [
-       0.9545454545454545,
-       0.045454545454545456
-      ],
-      "low": true
-     },
-     {
-      "label": "A2 via f0 = 2",
-      "cases": 6,
-      "probabilities": [
-       0.016129032258064516,
-       0.9838709677419354
-      ],
-      "low": true
-     },
-     {
-      "label": "A2 via f0 = 3",
-      "cases": 0,
-      "probabilities": [
-       0.5,
-       0.5
-      ],
-      "low": true
-     },
-     {
-      "label": "outside the gate (default row)",
-      "cases": 7,
-      "probabilities": [
-       0.986111111111111,
-       0.01388888888888889
-      ],
-      "low": true
-     }
-    ],
-    "related": [
-     {
-      "attr": "A2",
-      "path": [
-       {
-        "fk": "f0",
-        "fwd": true
-       }
-      ],
-      "min": 1,
-      "max": 1,
-      "mean": 1.0
-     }
-    ]
-   },
-   "log_evidence": -11.16052580118302,
-   "local_distribution": "table"
-  },
-  "A0": {
-   "entity_type": "T0",
-   "states": 3,
-   "arcs": [
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via ~f3 . f1",
-     "probability": 0.16648587940542575,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via ~f2",
-     "probability": 0.16404119060123667,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A2",
-     "description": "A2 via same entity",
-     "probability": 0.146795951456207,
+     "probability": 0.17662405235707462,
      "source": "data"
     },
     {
@@ -2896,126 +604,7 @@
      ],
      "attr": "A4",
      "description": "A4 via ~f0",
-     "probability": 0.04390400081331167,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A10",
-     "description": "A10 via ~f4",
-     "probability": 0.02920577185248706,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": true
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f3 . f1",
-     "probability": 0.02601327901472272,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via ~f0 . ~f1",
-     "probability": 0.02551816221820137,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A11",
-     "description": "A11 via ~f4",
-     "probability": 0.02486067348224342,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A8",
-     "description": "A8 via ~f0 . ~f1",
-     "probability": 0.023144806121368423,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A8",
-     "description": "A8 via ~f3",
-     "probability": 0.02239186329083142,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f3",
-       "fwd": false
-      }
-     ],
-     "attr": "A7",
-     "description": "A7 via ~f3",
-     "probability": 0.020211469849644958,
-     "source": "data"
-    },
-    {
-     "path": [],
-     "attr": "A1",
-     "description": "A1 via same entity",
-     "probability": 0.01468433172335938,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      },
-      {
-       "fk": "f1",
-       "fwd": false
-      }
-     ],
-     "attr": "A9",
-     "description": "A9 via ~f0 . ~f1",
-     "probability": 0.014684331723359374,
+     "probability": 0.16186994189767548,
      "source": "data"
     },
     {
@@ -3031,23 +620,1316 @@
      ],
      "attr": "A4",
      "description": "A4 via ~f3 . f1",
-     "probability": 0.014684331723359374,
+     "probability": 0.15872968273223567,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via ~f0",
+     "probability": 0.14049422908068646,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [
+     {
+      "path": [],
+      "attr": "A2",
+      "agg": [
+       "VALUE"
+      ]
+     }
+    ],
+    "gate": {
+     "sub": "T0_s",
+     "positive": false
+    },
+    "gate_probability": 0.9542122848449839,
+    "posterior_weight": 0.07534014044725341,
+    "table": [
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.96875,
+      0.03125
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.019230769230769232,
+      0.9807692307692306
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "A2 via same entity = 0",
+      "cases": 0,
+      "probabilities": [
+       0.5,
+       0.5
+      ],
+      "low": true
+     },
+     {
+      "label": "A2 via same entity = 1",
+      "cases": 0,
+      "probabilities": [
+       0.5,
+       0.5
+      ],
+      "low": true
+     },
+     {
+      "label": "A2 via same entity = 2",
+      "cases": 3,
+      "probabilities": [
+       0.96875,
+       0.03125
+      ],
+      "low": true
+     },
+     {
+      "label": "A2 via same entity = 3",
+      "cases": 0,
+      "probabilities": [
+       0.5,
+       0.5
+      ],
+      "low": true
+     },
+     {
+      "label": "outside the gate (default row)",
+      "cases": 5,
+      "probabilities": [
+       0.019230769230769232,
+       0.9807692307692306
+      ],
+      "low": true
+     }
+    ],
+    "related": [
+     {
+      "attr": "A2",
+      "path": [],
+      "min": 1,
+      "max": 1,
+      "mean": 1.0
+     }
+    ]
+   },
+   "log_evidence": -3.845717114916639,
+   "local_distribution": "table"
+  },
+  "A7": {
+   "entity_type": "T2",
+   "states": 2,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f3 . ~f2",
+     "probability": 0.08340776869564644,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f3 . ~f0",
+     "probability": 0.07011517227069491,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f3 . ~f2",
+     "probability": 0.054660596947535715,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f1",
+     "probability": 0.046144889556685845,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f1",
+     "probability": 0.03997033477096854,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f3",
+     "probability": 0.03245201210406066,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f3 . ~f0",
+     "probability": 0.02865512052043512,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f1 . f0",
+     "probability": 0.025700823673957793,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f1 . f0",
+     "probability": 0.011755130158063797,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f3",
+     "probability": 0.003908472808667494,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.028266332258712546,
+    "posterior_weight": 0.6375891038279685,
+    "table": [
+     [
+      0.4090909090909091,
+      0.5909090909090909
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 32,
+      "probabilities": [
+       0.4090909090909091,
+       0.5909090909090909
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -24.224537468740362,
+   "local_distribution": "table"
+  },
+  "A12": {
+   "entity_type": "T3",
+   "states": 4,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f2",
+     "probability": 0.05737920872193188,
      "source": "data"
     },
     {
      "path": [
       {
        "fk": "f2",
-       "fwd": false
+       "fwd": true
       },
       {
-       "fk": "f4",
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f2 . ~f2",
+     "probability": 0.02940121808385824,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": true
+      },
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f2 . ~f3",
+     "probability": 0.029209938397053825,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f2 . ~f0",
+     "probability": 0.020220863734459246,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f2 . ~f2",
+     "probability": 0.010715714928984856,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f2 . ~f0",
+     "probability": 0.005348555686989869,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
        "fwd": true
       }
      ],
-     "attr": "A1",
-     "description": "A1 via ~f2 . f4",
-     "probability": 0.014684331723359373,
+     "attr": "A2",
+     "description": "A2 via f2",
+     "probability": 0.0009589154479779044,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A11",
+     "description": "A11 via same entity",
+     "probability": 7.126086379629738e-05,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A10",
+     "description": "A10 via same entity",
+     "probability": 8.413323466437988e-10,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.04377766408448714,
+    "posterior_weight": 0.8510708325046943,
+    "table": [
+     [
+      0.1576923076923077,
+      0.45,
+      0.1576923076923077,
+      0.23461538461538461
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 64,
+      "probabilities": [
+       0.1576923076923077,
+       0.45,
+       0.1576923076923077,
+       0.23461538461538461
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -89.92322884916149,
+   "local_distribution": "table"
+  },
+  "A6": {
+   "entity_type": "T1",
+   "states": 3,
+   "arcs": [
+    {
+     "path": [],
+     "attr": "A5",
+     "description": "A5 via same entity",
+     "probability": 0.17291195464050638,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f0 . ~f0",
+     "probability": 0.1046797965164586,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f0 . ~f2",
+     "probability": 0.09343370182744193,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A12",
+     "description": "A12 via f0 . ~f2",
+     "probability": 0.09142701954781506,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f0",
+     "probability": 0.06578413522745888,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f0 . ~f3",
+     "probability": 0.06513961492653342,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A4",
+     "description": "A4 via same entity",
+     "probability": 0.05736283362983989,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f0 . ~f0",
+     "probability": 0.05580611581003825,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": false
+      },
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via ~f1 . f3",
+     "probability": 0.0462237007778155,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f0 . ~f2",
+     "probability": 0.045616719526339944,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": false
+      },
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via ~f1 . f3",
+     "probability": 0.04241685975974844,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via ~f1",
+     "probability": 0.038800390394263716,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f0",
+     "probability": 0.01472180836517566,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.4361333733501804,
+    "posterior_weight": 0.3462987596375991,
+    "table": [
+     [
+      0.0784313725490196,
+      0.8431372549019608,
+      0.0784313725490196
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 16,
+      "probabilities": [
+       0.0784313725490196,
+       0.8431372549019608,
+       0.0784313725490196
+      ],
+      "low": true
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -10.468517160992203,
+   "local_distribution": "table"
+  },
+  "A8": {
+   "entity_type": "T2",
+   "states": 2,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f3 . ~f2",
+     "probability": 0.03623779855020214,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via f1",
+     "probability": 0.03250458414768834,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via f3 . ~f0",
+     "probability": 0.02621293534345547,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f3",
+     "probability": 0.022832113410438462,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A12",
+     "description": "A12 via f3 . ~f2",
+     "probability": 0.021334904857816257,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f1 . ~f1",
+     "probability": 0.019383452145148618,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f3 . ~f0",
+     "probability": 0.01790963212205945,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f1 . f0",
+     "probability": 0.017000325267900733,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f3 . ~f2",
+     "probability": 0.016428718316702104,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f3 . ~f0",
+     "probability": 0.014294439813770545,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A7",
+     "description": "A7 via same entity",
+     "probability": 0.013473926724493688,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f3 . ~f3",
+     "probability": 0.013184207486193065,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f1 . f0",
+     "probability": 0.008275508010629729,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f1",
+     "probability": 0.007059859415910919,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f3",
+     "probability": 0.004069914346945041,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f1",
+     "probability": 0.0011643004144924964,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.029135813351648554,
+    "posterior_weight": 0.7482593440717454,
+    "table": [
+     [
+      0.5909090909090909,
+      0.4090909090909091
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 32,
+      "probabilities": [
+       0.5909090909090909,
+       0.4090909090909091
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -24.39315306671539,
+   "local_distribution": "table"
+  },
+  "A9": {
+   "entity_type": "T2",
+   "states": 3,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f3",
+     "probability": 0.22433543107816814,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A12",
+     "description": "A12 via f3 . ~f2",
+     "probability": 0.1103801862248597,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A8",
+     "description": "A8 via same entity",
+     "probability": 0.10506327824398448,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via f3 . ~f2",
+     "probability": 0.09559717302380627,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via f3 . ~f0",
+     "probability": 0.062273109236702165,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via f3 . ~f2",
+     "probability": 0.06071196032938078,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f3 . ~f0",
+     "probability": 0.05580606146585233,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via f1",
+     "probability": 0.05120839720337191,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f3 . ~f3",
+     "probability": 0.05118798522703377,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via f1 . ~f1",
+     "probability": 0.04595345413233862,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via f3 . ~f3",
+     "probability": 0.04505774825688658,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via f1",
+     "probability": 0.04049756685732606,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A7",
+     "description": "A7 via same entity",
+     "probability": 0.03799970906295787,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via f1 . ~f1",
+     "probability": 0.03434222360703029,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f3 . ~f0",
+     "probability": 0.03308535616515771,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A3",
+     "description": "A3 via f1 . f0",
+     "probability": 0.024390717185867036,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      },
+      {
+       "fk": "f0",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f1 . f0",
+     "probability": 0.020653052546253766,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via f1",
+     "probability": 0.016403095375257942,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": true
+      }
+     ],
+     "attr": "A2",
+     "description": "A2 via f3",
+     "probability": 0.00869028054716576,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [
+     {
+      "path": [
+       {
+        "fk": "f3",
+        "fwd": true
+       }
+      ],
+      "attr": "A3",
+      "agg": [
+       "VALUE"
+      ]
+     }
+    ],
+    "gate": {
+     "sub": "T2_s",
+     "positive": true
+    },
+    "gate_probability": 0.9957806696682059,
+    "posterior_weight": 0.1697960236565197,
+    "table": [
+     [
+      0.047619047619047616,
+      0.47619047619047616,
+      0.47619047619047616
+     ],
+     [
+      0.007246376811594202,
+      0.007246376811594202,
+      0.9855072463768115
+     ],
+     [
+      0.6594202898550724,
+      0.07246376811594203,
+      0.2681159420289855
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "A3 via f3 = 0",
+      "cases": 2,
+      "probabilities": [
+       0.047619047619047616,
+       0.47619047619047616,
+       0.47619047619047616
+      ],
+      "low": true
+     },
+     {
+      "label": "A3 via f3 = 1",
+      "cases": 15,
+      "probabilities": [
+       0.007246376811594202,
+       0.007246376811594202,
+       0.9855072463768115
+      ],
+      "low": true
+     },
+     {
+      "label": "outside the gate (default row)",
+      "cases": 15,
+      "probabilities": [
+       0.6594202898550724,
+       0.07246376811594203,
+       0.2681159420289855
+      ],
+      "low": true
+     }
+    ],
+    "related": [
+     {
+      "attr": "A3",
+      "path": [
+       {
+        "fk": "f3",
+        "fwd": true
+       }
+      ],
+      "min": 1,
+      "max": 1,
+      "mean": 1.0
+     }
+    ]
+   },
+   "log_evidence": -25.904814634786803,
+   "local_distribution": "table"
+  },
+  "A1": {
+   "entity_type": "T0",
+   "states": 3,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via ~f3 . f1",
+     "probability": 0.09957060693489317,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via ~f3",
+     "probability": 0.05445889675897961,
      "source": "data"
     },
     {
@@ -3063,35 +1945,7 @@
      ],
      "attr": "A5",
      "description": "A5 via ~f3 . f1",
-     "probability": 0.014684331723359373,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      },
-      {
-       "fk": "f2",
-       "fwd": true
-      }
-     ],
-     "attr": "A1",
-     "description": "A1 via ~f4 . f2",
-     "probability": 0.014684331723359373,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f2",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via ~f2",
-     "probability": 0.01468433172335937,
+     "probability": 0.05046693178762344,
      "source": "data"
     },
     {
@@ -3101,37 +1955,9 @@
        "fwd": false
       }
      ],
-     "attr": "A9",
-     "description": "A9 via ~f3",
-     "probability": 0.01468433172335937,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      }
-     ],
-     "attr": "A12",
-     "description": "A12 via ~f4",
-     "probability": 0.01468433172335937,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f4",
-       "fwd": false
-      },
-      {
-       "fk": "f2",
-       "fwd": true
-      }
-     ],
-     "attr": "A2",
-     "description": "A2 via ~f4 . f2",
-     "probability": 0.014465342359561852,
+     "attr": "A7",
+     "description": "A7 via ~f3",
+     "probability": 0.03993436463522004,
      "source": "data"
     },
     {
@@ -3139,51 +1965,11 @@
       {
        "fk": "f2",
        "fwd": false
-      },
-      {
-       "fk": "f4",
-       "fwd": true
       }
      ],
-     "attr": "A2",
-     "description": "A2 via ~f2 . f4",
-     "probability": 0.014465342359561845,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A3",
-     "description": "A3 via ~f0",
-     "probability": 0.013693866094911437,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A6",
-     "description": "A6 via ~f0",
-     "probability": 0.012976335937495791,
-     "source": "data"
-    },
-    {
-     "path": [
-      {
-       "fk": "f0",
-       "fwd": false
-      }
-     ],
-     "attr": "A5",
-     "description": "A5 via ~f0",
-     "probability": 0.012378759344512134,
+     "attr": "A11",
+     "description": "A11 via ~f2",
+     "probability": 0.03900378664853471,
      "source": "data"
     },
     {
@@ -3195,38 +1981,438 @@
      ],
      "attr": "A10",
      "description": "A10 via ~f2",
-     "probability": 0.01195682115681392,
+     "probability": 0.03799093137382464,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via ~f3 . f1",
+     "probability": 0.032659676394627316,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via ~f0 . ~f1",
+     "probability": 0.030269699818077964,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via ~f0",
+     "probability": 0.02880701575804168,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A12",
+     "description": "A12 via ~f2",
+     "probability": 0.026707871110910747,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via ~f0 . ~f1",
+     "probability": 0.02576992731782162,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A9",
+     "description": "A9 via ~f0 . ~f1",
+     "probability": 0.02485143560583225,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A9",
+     "description": "A9 via ~f3",
+     "probability": 0.021917809988052227,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A3",
+     "description": "A3 via same entity",
+     "probability": 0.020197091658840607,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via ~f0",
+     "probability": 0.019501019985574217,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via ~f0",
+     "probability": 0.018857415914799343,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A2",
+     "description": "A2 via same entity",
+     "probability": 0.012118724739343556,
      "source": "data"
     }
    ],
    "map": {
     "features": [],
     "gate": null,
-    "gate_probability": 0.07440514306648684,
-    "posterior_weight": 0.3396172289847335,
+    "gate_probability": 0.04596286139797099,
+    "posterior_weight": 0.5382888427524809,
     "table": [
      [
-      0.19047619047619047,
-      0.4761904761904762,
-      0.33333333333333337
+      0.2592592592592593,
+      0.037037037037037035,
+      0.7037037037037037
      ]
     ],
     "source": "data",
     "rows": [
      {
       "label": "all groundings",
-      "cases": 6,
+      "cases": 8,
       "probabilities": [
-       0.19047619047619047,
-       0.4761904761904762,
-       0.33333333333333337
+       0.2592592592592593,
+       0.037037037037037035,
+       0.7037037037037037
       ],
       "low": true
      }
     ],
     "related": []
    },
-   "log_evidence": -8.479570904358686,
+   "log_evidence": -7.517986507290091,
+   "local_distribution": "table"
+  },
+  "A0": {
+   "entity_type": "T0",
+   "states": 4,
+   "arcs": [
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via ~f3",
+     "probability": 0.14490295437947806,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via ~f3 . f1",
+     "probability": 0.10356511216992126,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A1",
+     "description": "A1 via same entity",
+     "probability": 0.05588052287634558,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via ~f3",
+     "probability": 0.04864714175417755,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A10",
+     "description": "A10 via ~f2",
+     "probability": 0.03957095866993125,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A3",
+     "description": "A3 via same entity",
+     "probability": 0.037704369477802514,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via ~f3 . f1",
+     "probability": 0.03436736454804376,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A6",
+     "description": "A6 via ~f0",
+     "probability": 0.0343363670016009,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": true
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via ~f3 . f1",
+     "probability": 0.03137591105678446,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A11",
+     "description": "A11 via ~f2",
+     "probability": 0.027736952624976215,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f3",
+       "fwd": false
+      }
+     ],
+     "attr": "A9",
+     "description": "A9 via ~f3",
+     "probability": 0.023137709071453513,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f2",
+       "fwd": false
+      }
+     ],
+     "attr": "A12",
+     "description": "A12 via ~f2",
+     "probability": 0.02303004034492105,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A4",
+     "description": "A4 via ~f0",
+     "probability": 0.020684707284311488,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      }
+     ],
+     "attr": "A5",
+     "description": "A5 via ~f0",
+     "probability": 0.018742950854328477,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A9",
+     "description": "A9 via ~f0 . ~f1",
+     "probability": 0.0135715555353967,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A8",
+     "description": "A8 via ~f0 . ~f1",
+     "probability": 0.013145321528020809,
+     "source": "data"
+    },
+    {
+     "path": [
+      {
+       "fk": "f0",
+       "fwd": false
+      },
+      {
+       "fk": "f1",
+       "fwd": false
+      }
+     ],
+     "attr": "A7",
+     "description": "A7 via ~f0 . ~f1",
+     "probability": 0.010459238612081999,
+     "source": "data"
+    },
+    {
+     "path": [],
+     "attr": "A2",
+     "description": "A2 via same entity",
+     "probability": 0.009641424972448747,
+     "source": "data"
+    }
+   ],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.16962815494936304,
+    "posterior_weight": 0.4467557671522556,
+    "table": [
+     [
+      0.5833333333333334,
+      0.027777777777777776,
+      0.1388888888888889,
+      0.25
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 8,
+      "probabilities": [
+       0.5833333333333334,
+       0.027777777777777776,
+       0.1388888888888889,
+       0.25
+      ],
+      "low": true
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": -11.178160682236395,
    "local_distribution": "table"
   }
  },

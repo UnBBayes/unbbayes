@@ -33,7 +33,7 @@ public class RoundTripTest {
 	 * states gets a table of states * r^c cells. Above 2^MAX_BITS cells UnBBayes cannot build it (the table is an array of
 	 * floats); the query is then beyond the cap K and is counted, not compared.
 	 */
-	static final int MAX_BITS = 20;
+	static final int MAX_BITS = TheoryExporter.CELL_LIMIT_BITS;
 	static final String[] WORLDS = { "world-a", "world-b", "world-c", "world-d", "world-e" };
 
 	private static JSONObject read(String world, String file) throws Exception {
@@ -116,6 +116,7 @@ public class RoundTripTest {
 	public void everyExportedFamilyOfTheFiveWorldsAnswersLikeTheLearner() throws Exception {
 		StringBuilder report = new StringBuilder();
 		int compared = 0;
+		double lowest = 1, highest = 0;
 		for (String world : WORLDS) {
 			JSONObject theory = read(world, "theory.json");
 			JSONObject fx = read(world, "roundtrip.json");
@@ -150,6 +151,8 @@ public class RoundTripTest {
 				load(mebn, fx, before);
 				RoundTrip.Result result = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
 				JSONArray expected = query.getJSONArray("expected");
+				lowest = Math.min(lowest, expected.getDouble(0));
+				highest = Math.max(highest, expected.getDouble(0));
 				for (int i = 0; i < expected.length(); i++) {
 					double err = Math.abs(expected.getDouble(i) - result.marginals[i]);
 					worst = Math.max(worst, err);
@@ -179,7 +182,9 @@ public class RoundTripTest {
 					viaContext, viaInput, any));
 		}
 		System.out.println("ROUNDTRIP>>\n" + report + "<<ROUNDTRIP");
-		assertTrue(compared > 0);
+		assertTrue(compared > 150);
+		// not a vacuous comparison: the learner's answers differ a lot from one query to another
+		assertTrue("spread " + lowest + ".." + highest, highest - lowest > 0.3);
 	}
 
 	/** Every script of every exported theory compiles, after a save and a load of the UBF too. */
@@ -222,5 +227,33 @@ public class RoundTripTest {
 					new unbbayes.gui.mebn.MEBNNetworkWindow(loaded));
 			assertTrue(controller.getMebnEditionPane() != null);
 		}
+	}
+
+	/** The export report puts every family in a class, and says which tables UnBBayes can build on the training data. */
+	@Test
+	public void theExportReportClassifiesEveryFamilyOfTheFiveWorlds() throws Exception {
+		StringBuilder out = new StringBuilder();
+		for (String world : WORLDS) {
+			JSONObject theory = read(world, "theory.json");
+			TheoryExporter exporter = new TheoryExporter();
+			exporter.export(theory, world);
+			JSONObject report = exporter.getReport();
+			JSONObject families = report.getJSONObject("families");
+			assertEquals(theory.getJSONObject("families").length(), families.length());
+			int exact = 0, unbuildable = 0;
+			for (String attr : families.keySet()) {
+				JSONObject f = families.getJSONObject(attr);
+				assertEquals(world + " " + attr, "exact", f.getString("fidelity"));
+				exact++;
+				if (!f.getBoolean("buildable_on_training_data")) {
+					unbuildable++;
+				}
+			}
+			assertEquals(false, report.getBoolean("approximated"));
+			assertEquals(world, unbuildable == 0, report.getBoolean("counts"));
+			out.append(String.format("%s: %d families exact, %d of them with a table UnBBayes cannot build on some training entity "
+					+ "(counts: %b)%n", world, exact, unbuildable, report.getBoolean("counts")));
+		}
+		System.out.println("REPORT>>\n" + out + "<<REPORT");
 	}
 }

@@ -49,7 +49,9 @@ def expected_rows(schema: Schema, skel: Skeleton, values: dict[str, np.ndarray],
     return table[cfg]
 
 
-def related_counts(schema: Schema, skel: Skeleton, values: dict[str, np.ndarray], theory: dict, attr: str) -> list[dict]:
+def related_counts(
+    schema: Schema, skel: Skeleton, values: dict[str, np.ndarray], theory: dict, attr: str
+) -> list[dict]:
     """For every feature of ``attr``'s family, the number of related instances each entity has and the parent's states.
 
     An SSBN has one parent node per related instance, so the size of the entity's table in UnBBayes is the child's states
@@ -81,9 +83,7 @@ def roundtrip_fixture(
         f.name: [[entity_name(f.src, i), entity_name(f.dst, int(j))] for i, j in enumerate(skel.fk[f.name])]
         for f in schema.fks
     }
-    subclasses = {
-        s: [bool(b) for b in skel.sub[s]] for subs in schema.subs.values() for s in subs if s in skel.sub
-    }
+    subclasses = {s: [bool(b) for b in skel.sub[s]] for subs in schema.subs.values() for s in subs if s in skel.sub}
     states = {a.name: [int(x) for x in values[a.name]] for a in schema.attrs}
     queries = []
     for attr in order:

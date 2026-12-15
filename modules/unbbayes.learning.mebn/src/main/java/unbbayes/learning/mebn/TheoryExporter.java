@@ -65,6 +65,25 @@ public class TheoryExporter {
 		return gateAs;
 	}
 
+	private JSONObject report = new JSONObject();
+
+	/**
+	 * log2 of the largest table UnBBayes can build for one node: an SSBN has one parent node per related instance, so the
+	 * table of an entity with c related instances of a parent with r states has states * r^c cells, in an array of floats.
+	 */
+	public static final int CELL_LIMIT_BITS = 20;
+
+	/**
+	 * The export report of the last export: for every family its fidelity class ({@code exact}, or {@code not_exported}
+	 * with the reason, which is the research lead's {@code substituted} class: it is never counted), how its gate was
+	 * written, the largest number of related instances it has in the training data and the log2 of the size of its table
+	 * there, and whether UnBBayes can build that table; and the notes. {@code approximated} is true when some family is not
+	 * exported. {@code counts} is true when every family is exact and can be built on the training data.
+	 */
+	public JSONObject getReport() {
+		return report;
+	}
+
 	private final Map<String, String> gateSub = new java.util.LinkedHashMap<String, String>();
 
 	/** For each gated family of the last export, the name of its subclass node. */
@@ -114,6 +133,7 @@ public class TheoryExporter {
 		}
 		notExported.clear();
 		gateAs.clear();
+		report = new JSONObject();
 		gateSub.clear();
 		addedByExporter.clear();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
@@ -165,6 +185,7 @@ public class TheoryExporter {
 				}
 				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, theory.optJSONObject("subclass_shares"), attr, fam, features));
 			}
+			report = buildReport(schema, order, families, residents);
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
 		}
@@ -264,6 +285,68 @@ public class TheoryExporter {
 		}
 		node.setTableFunction(LpdScript.table(stateNames, p));
 		return node;
+	}
+
+	private JSONObject buildReport(JSONObject schema, JSONArray order, JSONObject families,
+			Map<String, ResidentNode> residents) throws JSONException {
+		JSONObject out = new JSONObject();
+		JSONObject fams = new JSONObject();
+		boolean approximated = false;
+		boolean counts = true;
+		for (int i = 0; i < order.length(); i++) {
+			String attr = order.getString(i);
+			JSONObject fam = families.getJSONObject(attr);
+			JSONObject entry = new JSONObject();
+			if (!residents.containsKey(attr)) {
+				String why = "";
+				for (String n : notExported) {
+					if (n.startsWith(attr + ":")) {
+						why = n.substring(attr.length() + 1).trim();
+					}
+				}
+				entry.put("fidelity", "not_exported").put("reason", why).put("approximated", true);
+				approximated = true;
+				counts = false;
+			} else {
+				JSONObject map = fam.getJSONObject("map");
+				JSONArray related = map.optJSONArray("related");
+				double bits = Math.log(fam.getInt("states")) / Math.log(2);
+				int most = 0;
+				JSONArray features = map.getJSONArray("features");
+				for (int j = 0; j < features.length(); j++) {
+					JSONObject f = features.getJSONObject(j);
+					int c = 1;
+					if (related != null && j < related.length()) {
+						c = Math.max(1, related.getJSONObject(j).getInt("max"));
+					}
+					most = Math.max(most, c);
+					bits += c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
+				}
+				boolean buildable = bits <= CELL_LIMIT_BITS;
+				entry.put("fidelity", "exact").put("max_related_instances", most).put("table_cells_log2", bits)
+						.put("buildable_on_training_data", buildable);
+				if (!buildable) {
+					counts = false;
+				}
+				if (gateAs.containsKey(attr)) {
+					entry.put("gate_as", gateAs.get(attr));
+				}
+			}
+			fams.put(attr, entry);
+		}
+		out.put("families", fams).put("approximated", approximated).put("counts", counts)
+				.put("cell_limit_bits", CELL_LIMIT_BITS).put("notes", new JSONArray(getExportNotes()));
+		return out;
+	}
+
+	private static int parentStates(JSONObject schema, String attr) throws JSONException {
+		JSONArray attrs = schema.getJSONArray("attrs");
+		for (int i = 0; i < attrs.length(); i++) {
+			if (attrs.getJSONObject(i).getString("name").equals(attr)) {
+				return attrs.getJSONObject(i).getInt("r");
+			}
+		}
+		throw new IllegalArgumentException("Unknown attribute: " + attr);
 	}
 
 	/** The reason why a family with parents cannot be written yet, or null. */
