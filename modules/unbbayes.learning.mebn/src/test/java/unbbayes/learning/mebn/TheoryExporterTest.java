@@ -2,17 +2,21 @@ package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.Arrays;
 
 import org.json.JSONObject;
 import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 
 public class TheoryExporterTest {
 
@@ -60,5 +64,88 @@ public class TheoryExporterTest {
 		} catch (IllegalArgumentException expected) {
 			assertTrue(expected.getMessage().contains("Duplicate"));
 		}
+	}
+
+	/** Two types, one foreign key Course -> Person, and two attributes without parents; one has parents. */
+	private static final String THEORY2 = "{\"format\":\"mebn-learning-theory/1\","
+			+ "\"schema\":{\"types\":[\"Person\",\"Course\"],"
+			+ "\"fks\":[{\"name\":\"teacher\",\"src\":\"Course\",\"dst\":\"Person\"}],"
+			+ "\"attrs\":[{\"name\":\"Age\",\"etype\":\"Person\",\"r\":3},"
+			+ "{\"name\":\"Level\",\"etype\":\"Course\",\"r\":2},{\"name\":\"Size\",\"etype\":\"Course\",\"r\":2}],"
+			+ "\"subs\":{},\"order\":[\"Age\",\"Level\",\"Size\"]},"
+			+ "\"families\":{"
+			+ "\"Age\":{\"entity_type\":\"Person\",\"states\":3,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,"
+			+ "\"table\":[[0.2,0.3,0.5]]}},"
+			+ "\"Level\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[],\"map\":{\"features\":[],\"gate\":null,"
+			+ "\"table\":[[0.0901639344262295,0.9098360655737705]]}},"
+			+ "\"Size\":{\"entity_type\":\"Course\",\"states\":2,\"arcs\":[{}],\"map\":{\"features\":[{\"path\":[],"
+			+ "\"attr\":\"Level\",\"agg\":[\"VALUE\"]}],\"gate\":null,\"table\":[[0.5,0.5],[0.1,0.9]]}}}}";
+
+	private static ResidentNode resident(MultiEntityBayesianNetwork mebn, String mfrag, String name) {
+		for (MFrag m : mebn.getDomainMFragList()) {
+			if (m.getName().equals(mfrag)) {
+				return m.getDomainResidentNodeByName(name);
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void aRelationIsAResidentNodeWithEntityValuesAndNoParents() {
+		MultiEntityBayesianNetwork mebn = new TheoryExporter().export(new JSONObject(THEORY2), "T");
+		ResidentNode teacher = resident(mebn, "teacher_MFrag", "teacher");
+		assertNotNull(teacher);
+		assertEquals(1, teacher.getOrdinaryVariableList().size());
+		assertEquals("Course_label", teacher.getOrdinaryVariableList().get(0).getValueType().getName());
+		assertEquals(1, teacher.getPossibleValueList().size());
+		assertEquals("Person", teacher.getPossibleValueList().get(0).getName());
+		assertTrue(teacher.getParentInputNodesList().isEmpty());
+	}
+
+	@Test
+	public void anAttributeWithoutParentsHasCategoricalStatesAndOneTableThatCompiles() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
+		ResidentNode age = resident(mebn, "Age_MFrag", "Age");
+		assertNotNull(age);
+		assertEquals(Arrays.asList("Age_s0", "Age_s1", "Age_s2"), names(age));
+		TheoryExporter.checkScript(age);
+		assertTrue(age.getTableFunction(), age.getTableFunction().contains("Age_s2 = 0.500000000"));
+		ResidentNode level = resident(mebn, "Level_MFrag", "Level");
+		TheoryExporter.checkScript(level);
+		assertTrue(level.getTableFunction(), level.getTableFunction().contains("Level_s0 = 0.090163934"));
+	}
+
+	private static java.util.List<String> names(ResidentNode node) {
+		java.util.List<String> out = new java.util.ArrayList<String>();
+		for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
+			out.add(e.getName());
+		}
+		return out;
+	}
+
+	@Test
+	public void aFamilyWithParentsIsListedAsNotExportedYet() {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
+		assertNull(resident(mebn, "Size_MFrag", "Size"));
+		assertEquals(1, exporter.getNotExported().size());
+		assertTrue(exporter.getNotExported().get(0).startsWith("Size:"));
+	}
+
+	@Test
+	public void theExportedMTheorySavesAndLoadsBackWithItsNodesAndTables() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2), "T");
+		File ubf = new File(Files.createTempDirectory("export2").toFile(), "T.ubf");
+		exporter.save(mebn, ubf);
+		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
+		ResidentNode age = resident(loaded, "Age_MFrag", "Age");
+		assertNotNull(age);
+		assertEquals(Arrays.asList("Age_s0", "Age_s1", "Age_s2"), names(age));
+		assertTrue(age.getTableFunction(), age.getTableFunction().contains("Age_s1 = 0.300000000"));
+		ResidentNode teacher = resident(loaded, "teacher_MFrag", "teacher");
+		assertNotNull(teacher);
+		assertEquals("Person", teacher.getPossibleValueList().get(0).getName());
 	}
 }
