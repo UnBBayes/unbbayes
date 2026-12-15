@@ -141,3 +141,13 @@ def test_no_module_the_five_commands_import_knows_this_one():
                 w.strip("\"'.,()") for w in p.read_text().split() if w.startswith(("import", "from"))
             }
             assert "from . import secondary" not in p.read_text() and "from .secondary" not in p.read_text()
+
+
+def test_a_bar_is_read_in_rule_5s_form_from_the_interval():
+    def iv(lo, hi):
+        return sec.bs.Interval((lo + hi) / 2, lo, hi, np.array([lo, hi]))
+
+    assert sec._bar_at_most(iv(1, 4), 5) == "met" and sec._bar_at_most(iv(6, 8), 5) == "not met"
+    assert sec._bar_at_most(iv(3, 7), 5) == "interval crosses the bar"
+    assert sec._bar_at_least(iv(0.96, 0.99), 0.95) == "met" and sec._bar_at_least(iv(0.8, 0.9), 0.95) == "not met"
+    assert sec._bar_at_least(iv(0.9, 0.97), 0.95) == "interval crosses the bar"

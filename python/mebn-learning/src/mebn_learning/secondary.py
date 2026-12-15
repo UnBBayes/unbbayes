@@ -126,6 +126,15 @@ def _recall_bins(rows: list[dict]) -> list[int]:
 # ---------------------------------------------------------------- tables
 
 
+def _bar_at_most(iv: bs.Interval, bar: float) -> str:
+    """Rule 5's form: met when the whole interval is at or below the bar, not met when it is above, else it crosses."""
+    return "met" if iv.hi <= bar else ("not met" if iv.lo > bar else "interval crosses the bar")
+
+
+def _bar_at_least(iv: bs.Interval, bar: float) -> str:
+    return "met" if iv.lo >= bar else ("not met" if iv.hi < bar else "interval crosses the bar")
+
+
 def _iv(data, stat, seed, resamples) -> bs.Interval:
     return bs.cluster_bootstrap(np.asarray(data, dtype=float), stat, seed, resamples)
 
@@ -150,8 +159,9 @@ def h1_tables(by_size: dict[int, dict[int, list[dict]]], boot: int, resamples: i
         "### False parents per 100 families (A0)",
         "",
         (
-            f"Bar: at most {FALSE_PARENT_BAR:g} from {FALSE_PARENT_FROM} root entities up. The point estimate is compared with the bar;"
-            " the interval is shown beside it. Sizes below the bar's start are shown without one."
+            f"Bar: at most {FALSE_PARENT_BAR:g} from {FALSE_PARENT_FROM} root entities up. A false parent is any chosen slot that is not"
+            " a planted slot, so a planted attribute reached over another path counts. Rule 5's form: met when the whole 95% interval is at"
+            " or below the bar, not met when it is above, otherwise the interval crosses the bar. Sizes below the bar's start have none."
         ),
         "",
         "| root entities | families | false parents per 100 families | 95% interval | bar |",
@@ -161,14 +171,14 @@ def h1_tables(by_size: dict[int, dict[int, list[dict]]], boot: int, resamples: i
         th = _theories(by_size, size)
         data = [[*_false_parents(t)] for t in th]
         iv = _iv(data, lambda x: 100 * bs.ratio_stat(x), boot + SEED_OFFSET["false_parents"] + i, resamples)
-        bar = "—" if size < FALSE_PARENT_FROM else ("met" if iv.point <= FALSE_PARENT_BAR else "not met")
+        bar = "—" if size < FALSE_PARENT_FROM else _bar_at_most(iv, FALSE_PARENT_BAR)
         out.append(f"| {size} | {sum(len(t) for t in th)} | {iv.point:.2f} | [{iv.lo:.2f}, {iv.hi:.2f}] | {bar} |")
 
     out += [
         "",
         "### Aggregator accuracy (A0)",
         "",
-        f"Among the recovered planted slots, the share with the planted aggregator. Bar: at least {AGG_BAR:g} at {AGG_SIZE}.",
+        f"Among the recovered planted slots, the share with the planted aggregator. Bar: at least {AGG_BAR:g} at {AGG_SIZE}, in rule 5's form (met when the whole interval is at or above it, not met when below, otherwise the interval crosses the bar).",
         "",
         "| root entities | recovered planted slots | accuracy [95% interval] | bar |",
         "|---|---|---|---|",
@@ -177,7 +187,7 @@ def h1_tables(by_size: dict[int, dict[int, list[dict]]], boot: int, resamples: i
         th = _theories(by_size, size)
         data = [[*_aggregators(t)] for t in th]
         iv = _iv(data, bs.ratio_stat, boot + SEED_OFFSET["aggregators"] + i, resamples)
-        bar = "—" if size != AGG_SIZE else ("met" if iv.point >= AGG_BAR else "not met")
+        bar = "—" if size != AGG_SIZE else _bar_at_least(iv, AGG_BAR)
         out.append(f"| {size} | {int(np.sum(data, axis=0)[1])} | {_fmt(iv)} | {bar} |")
 
     out += [
