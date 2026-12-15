@@ -28,7 +28,9 @@ from .seeds import SeedPlan
 
 FAN_INS = (1, 3, 6, 12)
 WORLDS = ("train", "test1", "test3", "test6", "test12")
-SEED_OFFSET = 200  # the primary tests use offsets 1 to 112 of the stream bootstrap/H6; the tables here start above them
+SEED_OFFSET = (
+    300  # the primary tests of confirm.py use offsets up to 201 of the stream bootstrap/H6; the tables start above them
+)
 
 
 def read_run(run_dir: Path) -> tuple[SeedPlan, dict, list[dict], list[dict]]:

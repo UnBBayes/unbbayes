@@ -2,9 +2,8 @@
 
 import csv
 import json
+import re
 from pathlib import Path
-
-import numpy as np
 
 from mebn_learning import h6_report as h6
 
@@ -76,7 +75,6 @@ def test_the_report_is_reproducible(tmp_path):
     d = _run(tmp_path)
     assert h6.render(d, 100) == h6.render(d, 100)
     assert "development seed 3" in h6.render(d, 100)
-    assert np.isfinite(h6.SEED_OFFSET)
 
 
 def test_no_other_module_imports_this_one():
@@ -85,3 +83,10 @@ def test_no_other_module_imports_this_one():
         if p.name != "h6_report.py":
             text = p.read_text()
             assert "h6_report" not in text
+
+
+def test_the_seed_offsets_are_disjoint_from_those_of_the_primary_tests():
+    """The primary tests of ``confirm.py`` draw from ``boot + <literal>`` (plus a fan-in or size index of at most 12)."""
+    literals = [int(m) for m in re.findall(r"boot \+ (\d+)", (SRC / "confirm.py").read_text())]
+    assert max(literals) >= 201  # the part C tests are among them
+    assert all(h6.SEED_OFFSET + i > max(literals) + 12 for i in range(len(h6.FAN_INS)))

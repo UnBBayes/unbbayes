@@ -121,4 +121,4 @@ numbers") and ruling R3 for the means. It runs no learner and no generator; no m
 - **Mean excess log-loss by fan-in with the tests' weighting**: the mean per theory over its families with a to-many parent, then the
   mean over theories, with its 95% interval and `ONE` minus A0 paired on the theories; the pooled mean of `report.md` (which weights a
   theory by its number of families) stays in that report and is shown beside it. The bootstrap seeds come from the stream
-  `bootstrap/H6` at offsets from 200 (the primary tests use offsets up to 112).
+  `bootstrap/H6` at offsets from 300 (the primary tests, parts A to C, use offsets up to 201). These offsets are fixed by this commit, before any run on the confirmation records.
