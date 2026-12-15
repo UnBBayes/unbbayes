@@ -183,7 +183,9 @@ docs are not counted.
   manifests (`plugin.xml` jar paths) and `application.properties`
   (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
   After a change that counts as a feature or a bug fix, add it to the
-  component's `RELEASE.txt` and raise its number in `versions.txt`.
+  component's `RELEASE.txt` and raise its number in `versions.txt`. Before a
+  release, `tools/release/notes_check.py` lists the fixes merged since the last
+  tag that have no line (README.txt, "CREATING A RELEASE", step 2b; #1101).
 - A plug-in that did not change keeps its number. Its ZIP is still rebuilt
   against the current core.
 
