@@ -191,6 +191,15 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
 4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
    1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
    call in the answer.
+   ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
+   ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+
+   What you should see: ChatGPT's answer comes with a result card from UnBBayes, and claude.ai's shows
+   "Used <connector name>".
+
+   ![ChatGPT answering the screening question with 9.1743% from the UnBBayes tool, and the network diagram](../assets/mcp-tunnel/chatgpt-answer.png)
+   ![claude.ai answering "about 9.2% (0.0917)" with the connector's tool row shown](../assets/mcp-tunnel/claudeai-answer.png)
+
 5. **When you are done,** press Ctrl-C in both terminals. The tunnel and the token stop working.
 
 Anyone who has the address and the token can open every network in the folder, so share only what you

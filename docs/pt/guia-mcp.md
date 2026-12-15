@@ -190,6 +190,15 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
 4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
    condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
    chamada à ferramenta do UnBBayes na resposta.
+   ![O formulário Add custom MCP server do ChatGPT: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
+   ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+
+   O que você deve ver: a resposta do ChatGPT vem com um cartão de resultado do UnBBayes, e a do claude.ai mostra
+   "Used <nome do conector>".
+
+   ![O ChatGPT respondendo a pergunta de triagem com 9,1743% da ferramenta do UnBBayes, e o diagrama da rede](../assets/mcp-tunnel/chatgpt-answer.png)
+   ![O claude.ai respondendo "cerca de 9,2% (0,0917)" com a linha da ferramenta do conector](../assets/mcp-tunnel/claudeai-answer.png)
+
 5. **Ao terminar,** aperte Ctrl-C nos dois terminais. O túnel e o token deixam de funcionar.
 
 Quem tiver o endereço e o token abre todas as redes da pasta, então compartilhe só o que quiser. Se o
