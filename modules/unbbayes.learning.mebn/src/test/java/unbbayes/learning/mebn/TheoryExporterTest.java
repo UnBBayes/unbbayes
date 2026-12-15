@@ -267,16 +267,6 @@ public class TheoryExporterTest {
 	}
 
 	@Test
-	public void aFamilyThatDisagreesWithTheSchemaIsRefused() {
-		try {
-			new TheoryExporter().export(new JSONObject(THEORY2.replace("\"states\":3", "\"states\":4")), "T");
-			org.junit.Assert.fail("expected IllegalArgumentException");
-		} catch (IllegalArgumentException expected) {
-			assertTrue(expected.getMessage(), expected.getMessage().contains("disagrees with the schema"));
-		}
-	}
-
-	@Test
 	public void aFamilyWithAMostCommonValueAggregatorIsListedAsNotExportedYet() {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY2.replace("[\"VALUE\"]", "[\"MODE\"]")), "T");

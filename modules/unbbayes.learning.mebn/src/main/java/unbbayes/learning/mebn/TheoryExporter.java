@@ -476,11 +476,6 @@ public class TheoryExporter {
 		}
 	}
 
-	/** The "then" part of an if: the grammar wants a statement, "[ ... ]", so a nested if goes inside brackets. */
-	private static String then(String script) {
-		return script.startsWith("if") ? "[ " + script + " ]" : script;
-	}
-
 	/**
 	 * The script of the rows of a table. For feature {@code depth}: a <code>VALUE</code> one gets one "if any o have
 	 * (P = state)" per state of the parent, the last as the else; an <code>ANY(v)</code> one gets one branch,
