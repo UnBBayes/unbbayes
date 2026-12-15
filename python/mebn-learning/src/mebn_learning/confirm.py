@@ -926,10 +926,14 @@ def _scrub(command: str) -> str:
     return " ".join(one(t) for t in command.split())
 
 
+# R18: the named platform that byte-exact comparisons of records refer to: the machine of the development runs and of the
+# confirmation run (Apple M5 Max). A run on any other platform, or after a macOS update, is a reproduction.
+REFERENCE_PLATFORM = "macOS-27.2.1-arm64-arm-64bit"
+
+
 def is_reference_platform() -> bool:
-    """True on the platform that byte-exact comparisons of records refer to (R18): macOS on arm64, where the golden file
-    of the grounding tests was written. Elsewhere the last digits of floats may differ, so compare with a tolerance."""
-    return platform.system() == "Darwin" and platform.machine() == "arm64"
+    """True when ``platform.platform()`` is the named reference platform (R18); elsewhere compare with tolerances by field."""
+    return platform.platform() == REFERENCE_PLATFORM
 
 
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
@@ -938,7 +942,7 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
     * ``records.jsonl``: one line per family, with its data set (``dataset``); the exact input of every test.
     * ``tests.json``: per test the estimate, the interval, ``k`` (resamples not on the claimed side, ruling R10) and
       the number of resamples, so that the report's share on the wrong side is ``k / resamples``.
-    * ``run.json``: the versions of Python, numpy and scipy, the machine, the exact platform and whether it is the reference platform
+    * ``run.json``: the versions of Python, numpy and scipy, the machine, the exact platform and whether it is the named reference platform
       for byte-exact comparison (R18), the time, the commit or development seed,
       the number of theories and resamples, and the theories dropped.
     """

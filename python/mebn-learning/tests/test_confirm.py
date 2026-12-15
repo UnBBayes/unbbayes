@@ -861,12 +861,11 @@ def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent()
     assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None
 
 
-def test_reference_platform_is_macos_arm64_only(monkeypatch):
-    for system, machine, expected in (
-        ("Darwin", "arm64", True),
-        ("Darwin", "x86_64", False),
-        ("Linux", "arm64", False),
+def test_reference_platform_is_the_named_one_only(monkeypatch):
+    for name, expected in (
+        (confirm.REFERENCE_PLATFORM, True),
+        ("macOS-26.0-arm64-arm-64bit", False),
+        ("Linux-6.8-x86_64", False),
     ):
-        monkeypatch.setattr(platform, "system", lambda s=system: s)
-        monkeypatch.setattr(platform, "machine", lambda m=machine: m)
+        monkeypatch.setattr(platform, "platform", lambda n=name: n)
         assert confirm.is_reference_platform() is expected

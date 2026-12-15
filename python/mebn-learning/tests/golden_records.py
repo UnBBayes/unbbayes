@@ -19,6 +19,13 @@ DEV = SeedPlan(dev_seed0=8400000)
 TEST_ROOTS = 10
 SHIFT_SEEDS = range(8)  # several theories: some with an up-then-down slot at fan-in 6 and 12
 GOLDEN = Path(__file__).parent / "golden" / "records.json"
+# R18: off the reference platform floats are compared by kind of field. The noisy-or fields come from Nelder-Mead fits,
+# which can move by more than libm differences; everything else is arithmetic on counts and log-gamma sums.
+NOISY_OR_FIELDS = frozenset(
+    {"bic_gain", "bic_gain_slots", "gain", "gain_slots", "difference", "excess_no", "excess_with"}
+)
+RTOL = 1e-9
+RTOL_NOISY_OR = 1e-4
 
 
 def _small_test_worlds(real):

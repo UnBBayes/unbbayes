@@ -1,10 +1,12 @@
 """docs/run-freeze.md lists every data set and resampling stream the five commands use, and the plan hash of the freeze."""
 
 import re
+import sys
 from pathlib import Path
 
 from mebn_learning import confirm
 
+sys.path.insert(0, str(Path(__file__).parent))
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 PAGE = (DOCS / "run-freeze.md").read_text()
 
@@ -32,3 +34,14 @@ def test_the_page_names_the_theories_resamples_and_plan_hash():
     assert len(re.findall(r"[0-9a-f]{64}", PAGE)) == 1  # one hash, no "or"
     version = re.search(r"version (1\.\d+)", PAGE).group(1)
     assert f"**Version {version}.**" in (DOCS / "evaluation-plan.md").read_text()
+
+
+def test_the_page_names_the_reference_platform_and_the_tolerances_of_the_golden_test():
+    from golden_records import NOISY_OR_FIELDS, RTOL, RTOL_NOISY_OR
+
+    assert f"`{confirm.REFERENCE_PLATFORM}`" in PAGE
+    assert all(f"`{f}`" in PAGE for f in NOISY_OR_FIELDS)
+    assert f"{RTOL:.0e}".replace("e-0", "e-") in PAGE and f"{RTOL_NOISY_OR:.0e}".replace("e-0", "e-") in PAGE
+    assert (
+        PAGE.count("python3 $HEAVYRUN") == 5 and "python3 core/heavyrun.py" not in PAGE
+    )  # no path that the clone lacks
