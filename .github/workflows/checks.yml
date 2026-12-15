@@ -8,6 +8,8 @@
 # - doc-links: relative links and anchors in changed Markdown files resolve, and when the
 #   PR touches the docs site, `mkdocs build --strict` passes;
 # - release-kit: every changed REVIEW*.md file accounts for the whole release kit.
+# - version-steps: each next version in tools/release/versions.txt is the released one or one
+#   versioning.md section 4 step from it (#2073).
 #
 # The scripts are in tools/checks/ (tests: python3 -m unittest discover tools/checks) and the
 # one allow-list is tools/checks/allowlist.toml. CONTRIBUTING.md, "Fast PR checks", says how to
@@ -105,6 +107,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/checks/release_kit.py $CHECK_MODE
 
+      # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
+      # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
+      # a final tag since (Learning released on its own, the plug-ins team's tags). The tags come at depth 1: the
+      # check reads their files and dates, never their history.
+      - name: version-steps
+        id: version-steps
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          python3 tools/release/check_version_steps.py
+
       # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
       - name: Summary of the three checks
         if: ${{ !cancelled() }}
@@ -113,6 +126,7 @@ jobs:
           DOC_LINKS: ${{ steps.doc-links.outcome }}
           MKDOCS: ${{ steps.mkdocs.outcome }}
           RELEASE_KIT: ${{ steps.release-kit.outcome }}
+          VERSION_STEPS: ${{ steps.version-steps.outcome }}
         run: |
           {
             echo '### Checks'
@@ -121,4 +135,5 @@ jobs:
             echo "| private-paths | $PRIVATE_PATHS |"
             echo "| doc-links | $DOC_LINKS (docs site build: $MKDOCS) |"
             echo "| release-kit | $RELEASE_KIT |"
+            echo "| version-steps | $VERSION_STEPS |"
           } >> "$GITHUB_STEP_SUMMARY"
