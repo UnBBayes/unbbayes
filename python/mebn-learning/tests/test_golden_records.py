@@ -13,15 +13,20 @@ from mebn_learning import confirm
 from mebn_learning.seeds import SeedPlan
 
 
-def _equal(a, b, path, rtol, problems):
-    """Discrete values exactly; floats within rtol (and an absolute 1e-9)."""
+def _equal(a, b, path, problems):
+    """Discrete values exactly; floats within an absolute 1e-9 plus a relative tolerance chosen by the kind of field."""
     if isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys():
         for k in a:
-            _equal(a[k], b[k], f"{path}/{k}", rtol, problems)
+            _equal(a[k], b[k], f"{path}/{k}", problems)
     elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
         for x, y in zip(a, b):
-            _equal(x, y, path + "[]", rtol, problems)
+            _equal(x, y, path + "[]", problems)
     elif isinstance(a, float) and isinstance(b, float):
+        rtol = (
+            golden_records.RTOL_NOISY_OR
+            if path.rsplit("/", 1)[-1] in golden_records.NOISY_OR_FIELDS
+            else golden_records.RTOL
+        )
         if abs(a - b) > 1e-9 + rtol * max(abs(a), abs(b)):
             problems.append(path)
     elif a != b or type(a) is not type(b):
@@ -29,12 +34,12 @@ def _equal(a, b, path, rtol, problems):
 
 
 def test_records_equal_the_golden_file_written_before_the_grounding_change():
-    """Byte for byte on macOS, where the golden file was written by main's code. On Linux (R18) the libm differs in the
-    last digits of the log-ML sums (about 1e-11) and of the noisy-or fits (Nelder-Mead, 1e-4 registered): the discrete
+    """Byte for byte on the named reference platform, where the golden file was written by main's code. Elsewhere (R18) the libm differs in the
+    last digits of the log-ML sums (about 1e-11) and of the noisy-or fits (Nelder-Mead; their fields get 1e-4 wherever they occur): the discrete
     fields must still be equal and the floats within a tolerance per kind. That main's code and this change give the
     same bytes on Linux was shown on CI for Python 3.11 and 3.13 (#1845)."""
     text = golden_records.dump(golden_records.collect())  # NaN cannot occur: dump refuses it (allow_nan=False)
-    if sys.platform == "darwin":
+    if confirm.is_reference_platform():
         assert text == golden_records.GOLDEN.read_text()
         return
     got = json.loads(text)  # like with like: both sides went through JSON
@@ -42,7 +47,7 @@ def test_records_equal_the_golden_file_written_before_the_grounding_change():
     assert golden.keys() == got.keys()
     problems: list = []
     for name in golden:
-        _equal(golden[name], got[name], name, 1e-4 if name == "gout" else 1e-9, problems)
+        _equal(golden[name], got[name], name, problems)
     assert not problems, sorted(set(problems))[:10]
 
 
@@ -71,3 +76,19 @@ def test_h6_records_are_the_same_with_one_job_and_with_two_jobs():
     one = confirm.h6(plan, theories=2, size=30, resamples=100, jobs=1)
     two = confirm.h6(plan, theories=2, size=30, resamples=100, jobs=2)
     assert [r.records for r in one] == [r.records for r in two]
+
+
+def test_the_tolerance_is_set_by_kind_of_field_not_by_data_set():
+    problems: list = []
+    slight = {"a": [{"gain": 1.0, "other": 1.0}]}
+    _equal(slight, {"a": [{"gain": 1.00001, "other": 1.0}]}, "x", problems)  # a noisy-or field, anywhere
+    assert not problems
+    _equal(slight, {"a": [{"gain": 1.0, "other": 1.00001}]}, "x", problems)  # anything else stays at 1e-9
+    assert problems == ["x/a[]/other"]
+
+
+def test_h6c_confirm_records_are_the_same_with_one_job_and_with_two_jobs():
+    plan = SeedPlan(dev_seed0=8400000)
+    one = confirm.h6c(plan, theories=2, size=30, resamples=100, jobs=1)
+    two = confirm.h6c(plan, theories=2, size=30, resamples=100, jobs=2)
+    assert one.records == two.records

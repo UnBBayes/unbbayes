@@ -937,13 +937,36 @@ def _scrub(command: str) -> str:
     return " ".join(one(t) for t in command.split())
 
 
+# R18: the named platform that byte-exact comparisons of records refer to: the machine of the development runs and of the
+# confirmation run (Apple M5 Max, CPython 3.11, numpy 2.4.6, scipy 1.17.1). A run on any other platform, or after a macOS update, is a reproduction.
+REFERENCE_PLATFORM = "macOS-27.2.1-arm64-arm-64bit"
+# The lock resolves other numpy and scipy from Python 3.12 on, so Python, numpy and scipy are part of the platform:
+REFERENCE_PYTHON = "3.11"  # the minor version (3.11.18 on the development runs)
+REFERENCE_NUMPY = "2.4.6"
+REFERENCE_SCIPY = "1.17.1"
+
+
+def is_reference_platform() -> bool:
+    """True when the platform text, the Python minor version, numpy and scipy are the named ones (R18); elsewhere compare with
+    tolerances by field."""
+    import scipy
+
+    return (
+        platform.platform() == REFERENCE_PLATFORM
+        and ".".join(platform.python_version_tuple()[:2]) == REFERENCE_PYTHON
+        and np.__version__ == REFERENCE_NUMPY
+        and scipy.__version__ == REFERENCE_SCIPY
+    )
+
+
 def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str = "") -> list[Path]:
     """Write the records beside ``report.md`` (W3): the run record, the tests with their counts and every family record.
 
     * ``records.jsonl``: one line per family, with its data set (``dataset``); the exact input of every test.
     * ``tests.json``: per test the estimate, the interval, ``k`` (resamples not on the claimed side, ruling R10) and
       the number of resamples, so that the report's share on the wrong side is ``k / resamples``.
-    * ``run.json``: the versions of Python, numpy and scipy, the machine, the time, the commit or development seed,
+    * ``run.json``: the versions of Python, numpy and scipy, the machine, the exact platform and whether it is the named reference platform
+      for byte-exact comparison (R18), the time, the commit or development seed,
       the number of theories and resamples, and the theories dropped.
     """
     import scipy
@@ -987,6 +1010,8 @@ def write_records(results: list[Result], plan: SeedPlan, out: Path, command: str
                 "numpy": np.__version__,
                 "scipy": scipy.__version__,
                 "machine": f"{platform.system()} {platform.machine()}, {os.cpu_count()} CPUs",
+                "platform": platform.platform(),
+                "reference_platform": is_reference_platform(),
                 "time": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
                 "theories": results[0].theories if results else None,
                 "resamples": results[0].resamples if results else None,

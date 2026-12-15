@@ -1,5 +1,6 @@
 """The confirmatory measures H1, H2, H6 A and H6 B, their seeds, bootstrap and verdicts: development seeds only."""
 
+import platform
 import subprocess
 
 import numpy as np
@@ -419,6 +420,8 @@ def test_records_are_written_and_the_report_can_be_checked_against_them(tmp_path
     assert {p.name for p in paths} == {"records.jsonl", "worlds.jsonl", "tests.json", "run.json"}
     run = json.loads((tmp_path / "run.json").read_text())
     assert run["python"] and run["numpy"] and run["scipy"] and run["machine"] and run["time"]
+    assert run["platform"] == platform.platform() and run["reference_platform"] is confirm.is_reference_platform()
+    assert isinstance(run["reference_platform"], bool)
     assert run["dev_seed0"] == DEV.dev_seed0 and run["theories"] == 3 and run["resamples"] == 300
     lines = [json.loads(x) for x in (tmp_path / "records.jsonl").read_text().splitlines()]
     assert lines and all(r["dataset"] == "G-main/20" for r in lines)
@@ -523,7 +526,6 @@ def test_run_json_has_no_hostname_user_or_absolute_path(tmp_path):
     import getpass
     import json
     import os
-    import platform
 
     res = confirm.h1(DEV, theories=2, sizes=(20,), resamples=100, test_sizes=(20,))
     confirm.write_records([res], DEV, tmp_path, f"measure h1 --dev-seed0 1 --out {tmp_path}")
@@ -875,3 +877,24 @@ def test_cnt4_minus_a0_uses_the_count_tables_of_check_one_not_the_first_parent()
     none_parents, _ = h6c_dev.shift_inputs(gr, a, only_mode, g.values, m)
     nothing = h6c_dev.training_checks(gr, a, y, m, deg, none_parents)
     assert nothing["cnt4_minus_a0"] is None and nothing["cnt4_minus_best_one_parent"] is None
+
+
+def test_reference_platform_needs_platform_python_minor_numpy_and_scipy_to_match(monkeypatch):
+    import scipy
+
+    ref = (confirm.REFERENCE_PLATFORM, "3.11.18", confirm.REFERENCE_NUMPY, confirm.REFERENCE_SCIPY)
+    cases = (
+        (ref, True),
+        ((ref[0], "3.11.9", ref[2], ref[3]), True),  # the patch version is free
+        ((ref[0], "3.13.18", ref[2], ref[3]), False),
+        (("macOS-26.0-arm64-arm-64bit", *ref[1:]), False),
+        (("Linux-6.8-x86_64", *ref[1:]), False),
+        ((ref[0], ref[1], "2.5.5", ref[3]), False),
+        ((ref[0], ref[1], ref[2], "1.18.1"), False),
+    )
+    for (name, python, numpy_v, scipy_v), expected in cases:
+        monkeypatch.setattr(platform, "platform", lambda n=name: n)
+        monkeypatch.setattr(platform, "python_version_tuple", lambda v=python: tuple(v.split(".")))
+        monkeypatch.setattr(np, "__version__", numpy_v)
+        monkeypatch.setattr(scipy, "__version__", scipy_v)
+        assert confirm.is_reference_platform() is expected
