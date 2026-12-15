@@ -72,7 +72,7 @@ def test_every_block_runs_in_order_and_prints_what_the_page_shows() -> None:
     # earlier block deleted or never made fails here (Python review of #1968).
     session: dict = {}
     steps = blocks(PAGES[0])
-    assert len(steps) == 4, "steps 3, 4, 5 and 6"
+    assert len(steps) == 5, "steps 3 to 7"
     try:
         for i, (code, expected) in enumerate(steps):
             assert expected is not None, f"block {i} has no output block after it"
@@ -80,4 +80,4 @@ def test_every_block_runs_in_order_and_prints_what_the_page_shows() -> None:
     finally:
         server = session.get("server")
         if server is not None:
-            server.stop()  # if a block failed before step 6 stopped it
+            server.stop()  # if a block failed before step 7 stopped it

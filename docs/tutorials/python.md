@@ -20,9 +20,10 @@ which runs in the UnBBayes web server on your computer. The package's
 - **The UnBBayes web server**, one jar file: download `unbbayes-web-1.1.0.jar` from the
   [releases page](https://github.com/UnBBayes/unbbayes/releases). Version 1.1.0 or later is needed: it
   serves the REST API (`/api/v1`) that the package speaks.
-- **A network to open.** Save
-  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) from the
-  repository's `examples/` folder next to your script.
+- **Two networks to open.** Save
+  [`asia.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net) and
+  [`oil-wildcatter.net`](https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/oil-wildcatter.net)
+  from the repository's `examples/` folder next to your script.
 
 ## 2. Install the package
 
@@ -136,7 +137,45 @@ print([node["name"] for node in rain.describe()["nodes"]])
 `server.client().actions()` lists every action with its arguments; a wrong name gets an error that
 lists the right ones.
 
-## 6. When something is wrong
+## 6. Make a decision
+
+A network can also hold decisions and utilities: an influence diagram. `oil-wildcatter.net` is the
+classic oil wildcatter: decide whether to run a seismic test (`Test`, which costs 10), then whether
+to drill (`Drill`); the payoff depends on how much oil there is. `expected_utilities()` gives each
+decision's options with their expected utilities, given the evidence so far. Take the decisions in
+order, and enter each choice as evidence before you ask about the next one:
+
+```python
+oil = unbbayes.open("oil-wildcatter.net", server.client())
+
+
+def options(decision):
+    return {option: round(eu, 2) for option, eu in oil.expected_utilities()[decision].items()}
+
+
+print("Test:", options("Test"))
+oil.observe(Test="yes")
+print("Drill, having tested:", options("Drill"))
+oil.observe(Seismic="diffuse")
+print("Drill, after a diffuse result:", options("Drill"))
+oil.delete()
+```
+
+```text
+Test: {'yes': 22.5, 'no': 20.0}
+Drill, having tested: {'yes': 10.0, 'no': -10.0}
+Drill, after a diffuse result: {'yes': -40.49, 'no': -10.0}
+```
+
+- **Test first:** testing is worth 22.5, against 20 without the test.
+- **Having tested,** drilling is worth 10 before the result is known; not drilling loses the test's 10.
+- **After a diffuse result,** don't drill: stopping loses only the test's 10, while drilling expects
+  -40.49.
+
+Before `Test` is entered, `Drill`'s numbers are those of drilling without a test (20 against 0): an
+earlier decision without evidence counts as not taken. That is why the step enters `Test="yes"` first.
+
+## 7. When something is wrong
 
 Errors are `unbbayes.UnBBayesError`, with the server's code, message and a hint. Then the network
 and the server are done:
