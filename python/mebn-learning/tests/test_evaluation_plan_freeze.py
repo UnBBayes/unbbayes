@@ -2,7 +2,7 @@
 
 ``docs/evaluation-plan.md`` is the pre-registered plan, frozen at version 1.0 on 13 December 2026 and
 changed since only by amendments (version 1.1 is amendment 1, issues #1719 and #1721; version 1.2 is
-amendment 2, issue #1909).
+amendment 2, issue #1909; version 1.3 is amendment 3, issue #1982).
 ``docs/evaluation-plan.sha256`` holds its SHA-256 in the format of ``shasum -a 256``, and
 ``docs/evaluation-plan-freeze.md`` is the record of the freeze and the rule for amendments.
 
@@ -35,6 +35,7 @@ VERSIONS = {
     "1.0": "871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d",
     "1.1": "2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f",
     "1.2": "c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547",
+    "1.3": "4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c",
 }
 
 #: The commit on ``main`` that holds the text of each version: the merge of the pull request that made it.
