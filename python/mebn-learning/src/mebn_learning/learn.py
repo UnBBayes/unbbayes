@@ -105,7 +105,9 @@ def learn_theory(
         # without parents ((count + 0.5) / (n + 1)): the table of the subclass node of a gate in the MTheory export
         # (UnBBayes needs one; it is no learned family and no gate is scored by it)
         "subclass_shares": {
-            s: float(fitted_table(skel.sub[s].astype(np.int64), 2, [], [])[0, 1]) for subs in schema.subs.values() for s in subs
+            s: float(fitted_table(skel.sub[s].astype(np.int64), 2, [], [])[0, 1])
+            for subs in schema.subs.values()
+            for s in subs
         },
         "families": families,
     }
