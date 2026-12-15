@@ -1,5 +1,6 @@
 UNBBAYES PLUGIN - MSBN VERSION 1.2.0
 ----------------------------
+Published to Maven Central as org.unbbayes:unbbayes.prs.msbn:1.2.0, built on core 4.49.0 (#2061).
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
 
