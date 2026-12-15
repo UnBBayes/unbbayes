@@ -56,8 +56,8 @@
       <scope>runtime</scope>
       <includes>
       <!-- Only include UnBMiner-specific libs - do not include UnBBayes' dependency. Patterns are groupId:artifactId, not file names (#316) -->
-        <include>guess:plot</include>
-        <include>guess:miglayout15-swing</include>
+        <include>com.miglayout:miglayout-swing</include>
+        <include>com.miglayout:miglayout-core</include>
       </includes>
     </dependencySet>
   </dependencySets>

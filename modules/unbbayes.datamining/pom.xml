@@ -267,27 +267,18 @@
 				<scope>test</scope>
 			</dependency>
 
-			<!-- PLOT-GRAPHICS -->
-			<!-- Used for plotting some graphics. -->
-			<dependency>
-				<groupId>guess</groupId>
-				<artifactId>plot</artifactId>
-				<!-- If you change the below version, -->
-				<!-- change library settings on plugin.xml too, because this is included into lib folder -->
-				<version>1.0</version>
-			</dependency>
-		
 			<!--
-				MiGLayout is the most versatile and flexible Swing and SWT Layout
-				Manager for Java, yet it is very easy to learn and use.
-				http://www.miglayout.com/
+				MiGLayout, the Swing layout manager of the batch evaluation tabs: BSD licence, from Maven Central (#1478).
+				5.3 is the last release built for Java 8 (5.x is class version 52); 11.x needs Java 11. It replaces
+				guess:miglayout15-swing:1.0, a copy of an older MiGLayout kept in lib/repository. If you change the version,
+				change the library paths in plugins/unbbayes.datamining/plugin.xml too: the jars go to the zip's lib folder.
+				The neural network's error chart used Ptolemy's PtPlot (guess:plot:1.0, not on Central); it is now
+				unbbayes.datamining.gui.neuralnetwork.ErrorChart.
 			-->
 			<dependency>
-				<groupId>guess</groupId>
-				<artifactId>miglayout15-swing</artifactId>
-				<!-- If you change the below version, -->
-				<!-- change library settings on plugin.xml too, because this is included into lib folder -->
-				<version>1.0</version>
+				<groupId>com.miglayout</groupId>
+				<artifactId>miglayout-swing</artifactId>
+				<version>5.3</version>
 			</dependency>
 
 			<!-- JUNIT -->
@@ -369,13 +360,5 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
-	<!-- Dependencies that are not in Maven Central are here (#148) -->
-	<repositories>
-		<repository>
-			<id>unbbayes.datamining-repo</id>
-			<name>Jars kept in this module</name>
-			<url>file://${project.basedir}/lib/repository</url>
-		</repository>
-	</repositories>
 	<description>UnBMiner, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>
