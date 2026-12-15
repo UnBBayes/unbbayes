@@ -403,6 +403,46 @@ public class AssistantTest {
 		assertTrue(turn.getSteps().get(0).isOk());
 	}
 
+	/**
+	 * A number on a docs page is no support for a number about the network (#1726): the docs
+	 * search found 0.35 in the learning page, and the answer's 0.35 is still flagged.
+	 */
+	@Test
+	public void docsNumbersDoNotSupportAnswers() throws Exception {
+		model.reply(200, DocsSearchTest.INDEX.replace("(K2, B&amp;B)", "(K2, B&amp;B, threshold 0.35)"));
+		model.text("Your prior is 0.35.");
+		model.text("Your prior is 0.35.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		// the docs did reach the model
+		assertTrue(model.lastMessages().toString(), model.lastMessages().toString().contains("threshold 0.35"));
+		assertEquals(Collections.singletonList("0.35"), turn.getUnsupportedNumbers());
+	}
+
+	/** The same for a docs search the model asks for itself (#1726). */
+	@Test
+	public void docsNumbersFromASearchCallDoNotSupportAnswers() throws Exception {
+		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+		model.reply(200, DocsSearchTest.INDEX.replace("(K2, B&amp;B)", "(K2, B&amp;B, threshold 0.35)"));
+		model.text("The Test prior is 0.35.");
+		model.text("The Test prior is 0.35.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Could I learn the Test table from data?");
+		assertEquals(Collections.singletonList("0.35"), turn.getUnsupportedNumbers());
+	}
+
+	/** Rule 1 asks for a query before saying a probability went up or down (#1726). */
+	@Test
+	public void promptAsksForThePriorBeforeAShift() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false, false, false);
+		assertTrue(prompt, prompt.contains("Before saying a probability went up or down, call query"));
+		assertTrue(prompt, prompt.contains("a table entry (get_cpt) is not the prior"));
+	}
+
 	/** If the docs cannot be reached (offline), the question goes to the model unchanged. */
 	@Test
 	public void unreachableDocsAreSkipped() throws Exception {

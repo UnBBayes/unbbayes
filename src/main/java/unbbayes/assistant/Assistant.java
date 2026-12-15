@@ -571,7 +571,7 @@ public class Assistant {
 	private final DocsSearch docs;
 	private final Locale locale;
 	private final List<JSONObject> messages = new ArrayList<JSONObject>();
-	/** Text of every tool result and user message so far, for the number check. */
+	/** Text of every tool result and user message so far, for the number check; docs search results are left out (#1726). */
 	private final List<String> knownText = new ArrayList<String>();
 	private final boolean askFirst;
 	/** Every change made in this conversation, to tell the model about undos. */
@@ -794,7 +794,9 @@ public class Assistant {
 				+ "say in one sentence that you help with UnBBayes.\n"
 				+ "Rules:\n"
 				+ "1. Every probability, expected utility or other number about the network must come from a "
-				+ "tool result. Never compute or guess one yourself. If a tool fails, say so.\n"
+				+ "tool result. Never compute or guess one yourself. If a tool fails, say so. Before saying a "
+				+ "probability went up or down, call query for its value with no evidence and compare with that; a "
+				+ "table entry (get_cpt) is not the prior.\n"
 				+ "2. Show, don't tell. To answer a question about probabilities given evidence (\"if the X-ray is "
 				+ "abnormal, how likely is cancer?\"), call show_in_window with that evidence: the window compiles "
 				+ "and its bars move. Go one step at a time: say in a sentence what you are about to do, call the "
@@ -987,7 +989,7 @@ public class Assistant {
 			return question;
 		}
 		JSONArray results = docsResults(hits, sources);
-		knownText.add(results.toString());
+		// not added to knownText: a number on a docs page says nothing about the user's network (#1726)
 		steps.add(new Step(SEARCH_DOCS, new JSONObject().put("query", question), true,
 				hits.size() + " docs sections for \"" + question + "\""));
 		return question + "\n\n" + DOCS_NOTE + results;
@@ -1466,7 +1468,7 @@ public class Assistant {
 		String content = new JSONObject().put("ok", true).put("results", hits).toString();
 		String query = call.getArguments().optString("query", "");
 		addStep(steps, new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
-		knownText.add(content);
+		// not added to knownText, as in withDocs: docs numbers are no support for numbers about the network (#1726)
 		return toolMessage(call, content);
 	}
 
