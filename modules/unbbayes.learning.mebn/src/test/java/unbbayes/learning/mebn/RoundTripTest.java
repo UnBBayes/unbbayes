@@ -256,4 +256,39 @@ public class RoundTripTest {
 		}
 		System.out.println("REPORT>>\n" + out + "<<REPORT");
 	}
+
+	/** The theory without subclass_shares still exports: 0.5 for each subclass, said to be assumed. And world-e as learned carries shares. */
+	@Test
+	public void aTheoryWithoutSubclassSharesGetsTheAssumedHalfAndSaysSo() throws Exception {
+		JSONObject theory = read("world-e", "theory.json");
+		assertTrue(theory.has("subclass_shares"));
+		TheoryExporter learned = new TheoryExporter();
+		learned.export(theory, "e");
+		for (String n : learned.getExportNotes()) {
+			assertTrue(n, !n.contains("assumed"));
+		}
+		theory.remove("subclass_shares");
+		TheoryExporter assumed = new TheoryExporter();
+		assumed.export(theory, "e");
+		boolean said = false;
+		for (String n : assumed.getExportNotes()) {
+			said |= n.contains("0.5, assumed");
+		}
+		assertTrue(said);
+	}
+
+	/** Prints A0 of world-e as exported, for the hand check on the pull request. */
+	@Test
+	public void printA0OfWorldE() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(read("world-e", "theory.json"), "e");
+		ResidentNode a0 = mebn.getDomainResidentNode("A0");
+		StringBuilder sb = new StringBuilder("A0 script:\n" + a0.getTableFunction() + "\n\nA0 context nodes:\n");
+		for (unbbayes.prs.mebn.ContextNode c : a0.getMFrag().getContextNodeList()) {
+			sb.append("  ").append(c.getName()).append("  =  ").append(c.toString()).append("\n");
+		}
+		sb.append("\nT0_s script:\n" + mebn.getDomainResidentNode("T0_s").getTableFunction() + "\n");
+		sb.append("\nnotes: " + exporter.getExportNotes() + "\ngate_as: " + exporter.getGateAs() + "\n");
+		System.out.println("HANDCHECK>>\n" + sb + "<<HANDCHECK");
+	}
 }
