@@ -51,7 +51,7 @@ in the source code):
 
 | File | What |
 |---|---|
-| `Chest_Clinic_learned.net` | The network of [Learn a network from data](learning.md), learned from `Chest_Clinic.txt` with GES and BIC, its two undirected edges oriented as that page says (K2 and MDL on the column order give the same network). If you saved yours, you can use it instead. |
+| `Chest_Clinic_learned.net` | The network of [Learn a network from data](learning.md), learned from `Chest_Clinic.txt` with GES and BIC, with its dashed arc Cance → Fumante reversed to Fumante → Cance, as that page shows; this is the same network as K2 and MDL on the column order. If you saved yours, you can use it instead. |
 | `Chest_Clinic.txt` | The 1,000 patients it was learned from (described in [The data](learning.md#the-data)). |
 | `Chest_Clinic_new_cases.txt` | 500 new patients, same columns. |
 

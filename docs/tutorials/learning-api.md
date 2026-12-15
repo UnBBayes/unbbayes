@@ -48,7 +48,8 @@ public class LearnFromData {
         System.out.println("Read " + reader.getCaseNumber() + " cases of "
                 + reader.getVariablesList().size() + " variables.");
 
-        // 2. Learn the structure with K2 and the MDL metric, the defaults of Tools > Learning
+        // 2. Learn the structure with K2 and the MDL metric on the column order (Tools > Learning
+        //    defaults to GES with BIC since Learning 1.15.0, #1083)
         TextModeLearningToolkit learner = new TextModeLearningToolkit(null, reader.getVariablesList());
         learner.setData(reader.getVariablesList(), reader.getMatrix(), reader.getRepeatingRows(),
                 reader.getCaseNumber(), reader.isCompacted());
