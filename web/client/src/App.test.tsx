@@ -254,8 +254,38 @@ describe('Home', () => {
     const file = (calls[0].init!.body as FormData).get('file') as File;
     expect(file.name).toBe('asia.net');
     expect(await file.text()).toContain('Dyspnoea');
-    // marked as the example, so opening it again reuses an unedited copy (#1260)
+    // marked as the example's copy, so this browser can reopen it (#1260, #1879)
     expect((calls[0].init!.body as FormData).get('example')).toBe('asia');
+  });
+
+  it('opening an example again reopens this browser\'s own unedited copy, not another import (#1879)', async () => {
+    const { calls, fetcher } = service(() => Response.json({ id: 'asia-1', version: 1, ownerToken: 'tok', data: { warnings: [] } }, { status: 201 }));
+    const open = vi.fn();
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('asia-1'));
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+
+    // the same browser again: the copy is asked for (version 1) and reopened; nothing is imported
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+    expect(calls.some((c) => c.url === '/api/networks/asia-1')).toBe(true);
+  });
+
+  it('opens a new copy when this browser\'s copy has been edited, or this browser has none (#1879)', async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: null, openedAt: '2026-12-15T10:00:00.000Z' }]));
+    localStorage.setItem('unbbayes.example.old', 'asia');
+    const { calls, fetcher } = service((): Response => Response.json({ id: 'fresh', version: 1, data: { warnings: [] } }, { status: 201 }));
+    // GET /api/networks/old answers version 5: edited
+    const edited = ((url: string, init?: RequestInit) =>
+      url === '/api/networks/old' ? Promise.resolve(Response.json({ id: 'old', version: 5 })) : fetcher(url, init)) as unknown as typeof fetch;
+    const open = vi.fn();
+    render(<App messages={messagesFor('en')} fetcher={edited} open={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('fresh'));
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+    localStorage.clear();
   });
 
   it('a file dropped or picked is not marked as an example', async () => {

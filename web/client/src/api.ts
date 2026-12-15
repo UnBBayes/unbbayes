@@ -1,5 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
+import { recentNetworks } from './home/recent';
 
 /** What GET /api/info answers. */
 export interface ServiceInfo {
@@ -195,9 +196,36 @@ export async function restoreNetwork(networkId: string, fetcher: typeof fetch = 
 }
 
 /**
- * Reads a .net, .dne or .xml file into a new network. With `example` (a start-page example's id,
- * #1260) the service reopens the newest unedited copy of that example holding the same file, if
- * there is one, instead of importing another.
+ * This browser's own unedited copy of a start-page example, if it has one: the newest network it opened
+ * as that example (remembered when it was imported, #1283) that is still at version 1. Opening an example
+ * again reopens it instead of making another (#1260). Only this browser's copies count: the service gives
+ * every import a network of its own, so no visitor lands in another's (#1879).
+ */
+export async function ownUneditedCopy(example: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+  for (const { id } of recentNetworks()) {
+    try {
+      if (localStorage.getItem(EXAMPLE_KEY + id) !== example) {
+        continue;
+      }
+      const response = await fetcher(`/api/networks/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) {
+        continue;
+      }
+      const network = (await response.json()) as { version?: number };
+      if (network.version === 1) {
+        return id;
+      }
+    } catch {
+      // storage off, the service unreachable or a body that is not a network: no copy to reopen
+    }
+  }
+  return null;
+}
+
+/**
+ * Reads a .net, .dne or .xml file into a new network of its own. With `example` (a start-page example's
+ * id, #1260) the network is marked as that example's copy: it is remembered here, so the start page can
+ * reopen it, and the service will not delete it while unedited.
  */
 export async function importNetwork(file: File, fetcher: typeof fetch = fetch, example?: string): Promise<NetworkView> {
   const form = new FormData();

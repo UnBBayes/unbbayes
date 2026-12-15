@@ -31,7 +31,7 @@ core.
 
 ![The chest clinic in the editor, with no evidence](../assets/tutorials/web/2-asia.png)
 
-Opening the same example again later reopens this copy, as long as nobody has edited it.
+Opening the same example again later in this browser reopens this copy, as long as you have not edited it. The copy is yours alone: other visitors who open the same example get copies of their own, and never see your evidence or edits.
 
 ## 3. Enter evidence and watch the beliefs
 
