@@ -48,77 +48,6 @@ public class RoundTripTest {
 		return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
 	}
 
-	/** Loads the data as findings: every entity and relation, every subclass, and the states of the templates in {@code observed}. */
-	static void load(MultiEntityBayesianNetwork mebn, JSONObject fx, List<String> observed) throws Exception {
-		JSONObject entities = fx.getJSONObject("entities");
-		for (String type : entities.keySet()) {
-			JSONArray names = entities.getJSONArray(type);
-			for (int i = 0; i < names.length(); i++) {
-				ObjectEntityInstance e = mebn.getObjectEntityContainer().getObjectEntityByName(type).addInstance(names.getString(i));
-				mebn.getObjectEntityContainer().addEntityInstance(e);
-			}
-		}
-		JSONObject relations = fx.getJSONObject("relations");
-		for (String fk : relations.keySet()) {
-			ResidentNode node = mebn.getDomainResidentNode(fk);
-			JSONArray pairs = relations.getJSONArray(fk);
-			for (int i = 0; i < pairs.length(); i++) {
-				ObjectEntityInstance src = instance(mebn, pairs.getJSONArray(i).getString(0));
-				ObjectEntityInstance dst = instance(mebn, pairs.getJSONArray(i).getString(1));
-				node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { src }, dst, mebn));
-			}
-		}
-		JSONObject subs = fx.getJSONObject("subclasses");
-		for (String sub : subs.keySet()) {
-			ResidentNode node = mebn.getDomainResidentNode(sub);
-			if (node == null) {
-				continue; // a subclass no exported family is gated by
-			}
-			String type = typeOf(mebn, node);
-			JSONArray flags = subs.getJSONArray(sub);
-			JSONArray names = entities.getJSONArray(type);
-			for (int i = 0; i < flags.length(); i++) {
-				Entity truth = flags.getBoolean(i) ? mebn.getBooleanStatesEntityContainer().getTrueStateEntity()
-						: mebn.getBooleanStatesEntityContainer().getFalseStateEntity();
-				node.addRandomVariableFinding(new RandomVariableFinding(node,
-						new ObjectEntityInstance[] { instance(mebn, names.getString(i)) }, truth, mebn));
-			}
-		}
-		JSONObject values = fx.getJSONObject("states").getJSONObject("values");
-		for (String attr : observed) {
-			ResidentNode node = mebn.getDomainResidentNode(attr);
-			if (node == null) {
-				continue; // not exported
-			}
-			JSONArray names = entities.getJSONArray(typeOf(mebn, node));
-			JSONArray states = values.getJSONArray(attr);
-			for (int i = 0; i < states.length(); i++) {
-				Entity state = null;
-				for (Entity s : node.getPossibleValueList()) {
-					if (s.getName().equals(attr + "_s" + states.getInt(i))) {
-						state = s;
-					}
-				}
-				node.addRandomVariableFinding(new RandomVariableFinding(node,
-						new ObjectEntityInstance[] { instance(mebn, names.getString(i)) }, state, mebn));
-			}
-		}
-	}
-
-	private static String typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {
-		String label = node.getOrdinaryVariableList().get(0).getValueType().getName();
-		return label.substring(0, label.length() - "_label".length());
-	}
-
-	private static ObjectEntityInstance instance(MultiEntityBayesianNetwork mebn, String name) {
-		for (ObjectEntityInstance e : mebn.getObjectEntityContainer().getListEntityInstances()) {
-			if (e.getName().equals(name)) {
-				return e;
-			}
-		}
-		throw new IllegalArgumentException(name);
-	}
-
 	/** The cells of the table of a query: states * the product over the related slots of states^count. */
 	private static java.math.BigInteger cells(JSONObject query) throws Exception {
 		java.math.BigInteger c = java.math.BigInteger.valueOf(query.getInt("states"));
@@ -177,7 +106,7 @@ public class RoundTripTest {
 				}
 				TheoryExporter exporter = new TheoryExporter();
 				MultiEntityBayesianNetwork mebn = exporter.export(theory, world);
-				load(mebn, fx, before);
+				Findings.load(mebn, fx, before);
 				RoundTrip.Result result = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
 				JSONArray expected = query.getJSONArray("expected");
 				lowest = Math.min(lowest, expected.getDouble(0));
