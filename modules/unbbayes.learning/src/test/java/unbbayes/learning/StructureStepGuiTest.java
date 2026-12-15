@@ -18,9 +18,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -30,6 +29,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JToolBar;
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -55,7 +55,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * learned arcs are the API's. Reversing a dashed arc within the class is quiet; leaving the class warns.
  * <p>
  * The windows are driven in the test's JVM through their own components (doClick, a dispatched mouse event on a
- * line); nothing touches the real mouse or keyboard. Needs a display; skipped when headless.
+ * line); nothing touches the real mouse or keyboard. Every window is built, shown and read on the event thread, as
+ * in the application (#1924); the test thread only waits and posts. Needs a display; skipped when headless.
  */
 public class StructureStepGuiTest {
 
@@ -66,7 +67,10 @@ public class StructureStepGuiTest {
 
 	private static String userHome;
 
-	private final ExecutorService worker = Executors.newSingleThreadExecutor();
+	/** The learning path on the event thread, while a test runs; see {@link #startOnTheEventThread}. */
+	private Future<Learner> run;
+	/** Records Swing work done off the event thread while a test runs (#1924). */
+	private OffTheEventThread offTheEventThread;
 	private UnBBayesFrame frame;
 	private final AtomicReference<ProbabilisticNetwork> shown = new AtomicReference<ProbabilisticNetwork>();
 	private MainController controller;
@@ -101,11 +105,18 @@ public class StructureStepGuiTest {
 			}
 		});
 		frame = controller.getScreen();
+		offTheEventThread = OffTheEventThread.install();
 	}
 
 	@After
 	public void close() throws Exception {
-		worker.shutdownNow();
+		if (offTheEventThread != null) {
+			offTheEventThread.uninstall();
+		}
+		if (run != null) {
+			run.cancel(false); // not started yet; never interrupt the event thread
+		}
+		// closing the dialogs also ends a structure step a failed test left open, which lets the path finish
 		OrdenationWindowBootstrapGuiTest.onEdt(new Callable<Void>() {
 			public Void call() {
 				for (Window window : Window.getWindows()) {
@@ -136,61 +147,83 @@ public class StructureStepGuiTest {
 
 	/**
 	 * The window path of {@link ConstructionController#ConstructionController(File, MainController)} from the
-	 * algorithm window on, on a worker thread (the structure dialog is modal): the data read with every column, not
-	 * compacted (what the variables and compacted-file dialogs give when the user keeps their defaults); the
-	 * algorithm window's Continue with its defaults; the learner; then {@link ProbabilisticController}, which runs the
-	 * core's {@code makeProbabilisticNetwork} and opens the structure dialog. {@code inTheDialog} runs on the event
-	 * thread with the dialog's lines, then the rebuild button is pressed, as a user does.
+	 * algorithm window on: the data read with every column, not compacted (what the variables and compacted-file
+	 * dialogs give when the user keeps their defaults); the algorithm window's Continue with its defaults; the
+	 * learner; then {@link ProbabilisticController}, which runs the core's {@code makeProbabilisticNetwork} and opens
+	 * the structure dialog. {@code inTheDialog} runs on the event thread with the dialog's lines, then the rebuild
+	 * button is pressed, as a user does.
+	 * <p>
+	 * The whole path runs on the event thread, as in the application, where it starts from the Tools menu and each
+	 * modal window blocks the event thread in its own event loop (#1924). It used to run on a worker thread, so the
+	 * structure dialog was built and shown off the event thread while this test read and clicked it from the event
+	 * thread; Swing's focus traversal then sorted a component tree that was still changing and failed now and then
+	 * with a {@code ClassCastException} in {@code LayoutComparator}. Now this (test) thread only posts the path,
+	 * waits for the modal dialog, and drives it with {@code invokeAndWait}, which the dialog's event loop runs.
 	 *
 	 * @return the learner, once the network is shown
 	 */
 	private Learner learnThroughTheWindows(final LineAction inTheDialog) throws Exception {
-		Future<Learner> run = worker.submit(new Callable<Learner>() {
+		final Future<Learner> learning = startOnTheEventThread(new Callable<Learner>() {
 			public Learner call() throws Exception {
 				final ConstructionController data = new ConstructionController(DATA);
 				assertTrue(data.isLoaded());
-				final OrdenationWindow window = OrdenationWindowBootstrapGuiTest.onEdt(new Callable<OrdenationWindow>() {
-					public OrdenationWindow call() {
-						return new OrdenationWindow(data.getVariables(), data.getMatrix(), data.getVector(),
-								data.getCaseNumber(), data.isCompacted(), false);
-					}
-				});
-				final OrdenationInterationController ordenation = window.getController();
-				OrdenationWindowBootstrapGuiTest.onEdt(new Callable<Void>() {
-					public Void call() {
-						window.getContinueButton().doClick();
-						return null;
-					}
-				});
+				// built, not shown (it is modal), and continued with its defaults
+				OrdenationWindow window = new OrdenationWindow(data.getVariables(), data.getMatrix(), data.getVector(),
+						data.getCaseNumber(), data.isCompacted(), false);
+				OrdenationInterationController ordenation = window.getController();
+				window.getContinueButton().doClick();
 				assertEquals("the defaults", java.util.Arrays.asList(LearnerDefaults.PARADIGM, LearnerDefaults.ALGORITHM,
 						LearnerDefaults.METRIC), java.util.Arrays.asList(ordenation.getPamp()).subList(0, 3));
 				ArrayList<Node> variables = ordenation.getVariables();
 				new AlgorithmController(variables, data.getMatrix(), data.getVector(), data.getCaseNumber(),
 						ordenation.getPamp(), data.isCompacted());
+				// blocks in the structure dialog's event loop until the rebuild button closes it
 				return new Learner(variables, data.getMatrix(), data.getVector(), data.getCaseNumber(), controller,
 						data.isCompacted());
 			}
 		});
-		final JDialog structure = waitForStructureDialog(run);
-		OrdenationWindowBootstrapGuiTest.onEdt(new Callable<Void>() {
-			public Void call() {
+		final JDialog structure = waitForStructureDialog(learning);
+		final AbstractButton rebuild = OrdenationWindowBootstrapGuiTest.onEdt(new Callable<AbstractButton>() {
+			public AbstractButton call() {
 				inTheDialog.run(lines(structure));
-				return null;
+				// the second toolbar button: "Rebuild net structure and return to edit mode"
+				return (AbstractButton) toolbar(structure).getComponent(1);
 			}
 		});
-		// the second toolbar button: "Rebuild net structure and return to edit mode"
-		clickLater((AbstractButton) toolbar(structure).getComponent(1));
-		for (int i = 0; i < 600 && !run.isDone(); i++) {
+		clickLater(rebuild);
+		for (int i = 0; i < 600 && !learning.isDone(); i++) {
 			String refusal = closeAnyMessage();
 			if (refusal != null) {
-				structure.dispose();
+				OrdenationWindowBootstrapGuiTest.onEdt(new Callable<Void>() {
+					public Void call() {
+						structure.dispose();
+						return null;
+					}
+				});
 				fail("the structure step refused to continue: " + refusal);
 			}
 			Thread.sleep(50);
 		}
-		Learner learner = run.get(5, TimeUnit.SECONDS);
+		Learner learner = learning.get(5, TimeUnit.SECONDS);
 		assertNotNull("the network was shown", shown.get());
+		assertEquals("Swing work off the event thread (#1924)", new ArrayList<String>(), offTheEventThread.calls());
 		return learner;
+	}
+
+	/**
+	 * Runs {@code path} on the event thread, later, and returns at once (#1924): the path opens a modal dialog, so
+	 * waiting for it here, as {@code invokeAndWait} would, would wait for the dialog to close. Its result, or its
+	 * failure (an assertion included), comes back through the returned future. {@link #close()} cancels it if it has
+	 * not started.
+	 *
+	 * @param path the windows the user goes through, ending with the structure step
+	 * @return the path's outcome
+	 */
+	private Future<Learner> startOnTheEventThread(Callable<Learner> path) {
+		FutureTask<Learner> task = new FutureTask<Learner>(path);
+		run = task;
+		SwingUtilities.invokeLater(task);
+		return task;
 	}
 
 	/** What the test does in the structure dialog, on the event thread. */
@@ -344,7 +377,7 @@ public class StructureStepGuiTest {
 	}
 
 	private static void clickLater(final AbstractButton button) {
-		javax.swing.SwingUtilities.invokeLater(new Runnable() {
+		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				button.doClick();
 			}
