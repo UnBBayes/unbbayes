@@ -197,25 +197,23 @@ class NetworkServiceDeleteTest {
 	}
 
 	@Test
-	void aReusedExampleCopyStaysUndeletableAndADeletedCopyIsNeverReused() throws Exception {
+	void anExampleCopyStaysUndeletableWhileUneditedAndEachOpenIsItsOwnCopy() throws Exception {
 		NetworkService service = service(new InMemoryOpLog(), new InMemorySnapshotStore(), Limits.DEFAULTS);
 		byte[] net = "net { }\nnode A { states = (\"y\" \"n\"); }\npotential (A) { data = (0.5 0.5); }\n".getBytes();
 		OpResult first = service.importNetwork("ana", "asia.net", net, null, "asia").get(60, TimeUnit.SECONDS);
 		assertTrue(first.logged());
 		String token = service.issueOwnerToken(first.networkId());
 
-		// opening the example again reuses the copy (#1260); its maker still cannot delete it unedited (#1283)
+		// opening the example again is a copy of its own (#1879); its maker still cannot delete it unedited (#1283)
 		OpResult again = service.importNetwork("bob", "asia.net", net, null, "asia").get(60, TimeUnit.SECONDS);
-		assertFalse(again.logged());
-		assertEquals(first.networkId(), again.networkId());
+		assertTrue(again.logged());
+		assertNotEquals(first.networkId(), again.networkId());
 		assertEquals(NetworkService.EXAMPLE_COPY, code(() -> service.delete(first.networkId(), null, token)));
 
-		// a copy deleted all the same (by the server, or with the admin token) is not handed out again
+		// a copy deleted by the server (or with the admin token) is gone; the other visitor's copy is untouched
 		assertTrue(service.delete(first.networkId()));
-		OpResult fresh = service.importNetwork("bob", "asia.net", net, null, "asia").get(60, TimeUnit.SECONDS);
-		assertTrue(fresh.logged(), "a new copy, not the deleted one");
-		assertNotEquals(first.networkId(), fresh.networkId());
 		assertTrue(service.isDeleted(first.networkId()));
+		assertFalse(service.isDeleted(again.networkId()));
 	}
 
 	@Test

@@ -61,7 +61,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks?limit=N` | the networks, latest change first. `unbbayes.web.list-networks` chooses what it shows: `all` (default), `gallery` (lists nothing until curated models exist, #1882) or `none`; a hosted server sets `gallery` (#1332) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
-    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) it reopens, with 200, the newest copy of that example nobody has edited that holds the same file (#1260) |
+    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) the new network is marked as that example's copy; it is always a new network, answered 201 (#1260, #1879) |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
@@ -92,7 +92,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.0.0-rc5.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.0.0-rc6.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves

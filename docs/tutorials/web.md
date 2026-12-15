@@ -18,7 +18,7 @@ and edit it, so keep private models off it, and deleting is turned off, so skip 
 ## 1. The start page
 
 The start page has **New network**, **Open a file…** (or drop a file on the page), four examples, and
-the networks on this server. Under the connection line are the versions of the web editor and of the
+your recent networks (on a public server, only those this browser opened). Under the connection line are the versions of the web editor and of the
 core.
 
 ![The start page: new network, open a file, examples and the networks on this server](../assets/tutorials/web/1-start.png)
@@ -31,7 +31,7 @@ core.
 
 ![The chest clinic in the editor, with no evidence](../assets/tutorials/web/2-asia.png)
 
-Opening the same example again later reopens this copy, as long as nobody has edited it.
+Opening the same example again later in this browser reopens this copy, as long as you have not edited it. The copy is yours alone: other visitors who open the same example get copies of their own, and never see your evidence or edits.
 
 ## 3. Enter evidence and watch the beliefs
 

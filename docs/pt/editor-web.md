@@ -44,10 +44,14 @@ rede, 1000 por padrão).
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
-  Abrir o mesmo exemplo de novo reabre a sua cópia enquanto ninguém a editar, para a lista não se encher
-  de cópias.
-- A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
-  encontrar uma rede de novo.
+  Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
+  que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
+  não a editar, para a lista não se encher de cópias. O link de uma rede continua compartilhado de
+  propósito: quem receber o link abre a mesma rede, porque o id no link é a chave.
+- A lista abaixo mostra as suas redes recentes, das mais novas para as mais antigas, para você
+  encontrar uma rede de novo. Em um servidor público ela traz só as redes que este navegador abriu (o título
+  diz "Suas redes recentes (neste navegador)"): outro navegador ou aparelho não as mostra. Um servidor que
+  lista as suas redes, como um no seu computador, mostra todas em "Redes neste servidor".
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
   oferecer **Restaurar** por alguns dias (7 por padrão). Uma cópia de exemplo que ninguém editou não pode
   ser excluída, porque outras pessoas podem estar com ela aberta.

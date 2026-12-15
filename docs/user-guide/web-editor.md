@@ -44,9 +44,14 @@ may have, 1000 by default).
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
-  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
-  fill up with copies.
-- The list below shows the networks on this server, newest first, so you can find one again.
+  Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
+  who opens the same example. Opening it again in this browser reopens your copy as long as you have not
+  edited it, so the list doesn't fill up with copies. A network's link is still shared on purpose: anyone
+  you send the link to opens the same network, because the id in the link is the key.
+- The list below shows your recent networks, newest first, so you can find one again. On a public server
+  it holds only the networks this browser opened (its heading says "Your recent networks (this browser)"):
+  another browser or device does not show them. A server that lists its networks, such as one on your own
+  computer, shows them all under "Networks on this server".
 - **Delete** removes a network you made in this browser, after you confirm. The row then offers
   **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
   because others may have it open.

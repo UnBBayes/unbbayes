@@ -77,7 +77,7 @@ logic of its own: it is routing, validation and the contract.
 | `GET /api/v1/networks` | **lists the gallery's models only. Every other network is unlisted: anyone with its link (its id) can open it.** **(Rommel to confirm; ties to decision 15, the data notice)** | paged: `?limit`, `?cursor`. Each entry links to `/gallery/{id}@{version}`. Web 2.0 (logins) may add the caller's own networks: an additive change |
 | `GET /api/v1/gallery/{id}@{version}` | one immutable gallery model (the model document) | the only way to fetch a gallery model; no `?gallery=` flag |
 | `POST /api/v1/networks` | create; body `{"name"?, "from"?: "<gallery id>@<version>"}` | `201`, `Location`, `ownerToken` (#1283); counts towards `create-per-minute` (#1263) |
-| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`** for a new network; **`200`** when `example` names an example whose unedited copy exists (that copy is reopened); size caps from #1263 |
+| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`**, always a new network of its own: since #1879 an import never reuses another visitor's copy (the **`200`** "reopened" answer of #1260 is gone; the start page reopens the visitor's own copy from the browser); size caps from #1263 |
 | `GET /api/v1/networks/{id}` | the network: nodes, states, arcs, tables, version | `ETag` (§5) |
 | `PATCH /api/v1/networks/{id}` | rename | same as `rename_network` |
 | `DELETE /api/v1/networks/{id}` | soft delete | `X-Owner-Token` (#1283) |
