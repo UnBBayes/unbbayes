@@ -70,7 +70,7 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 		// this is a workaround in order to start process only when the UnBBayesFrame is set (that means
 		// this module has been added as its internal frame, since this method is called on UnBBayesFrame#add(JUnBBayesModule))
 		try {
-			lastBuiltMcMainController = new MCMainController(new LikelihoodWeightingSampling());
+			lastBuiltMcMainController = new MCMainController(new LikelihoodWeightingSampling(), true, unbbayesFrame); // owned by the UnBBayes window (#552)
 		} catch (Throwable t) {
 			t.printStackTrace();
 		}
@@ -111,7 +111,7 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 	 */
 	public UnBBayesModule openFile(File file) throws IOException {
 		try {
-			this.lastBuiltMcMainController = new MCMainController(new LikelihoodWeightingSampling(), false);
+			this.lastBuiltMcMainController = new MCMainController(new LikelihoodWeightingSampling(), false, this.getUnbbayesFrame()); // #552
 			this.lastBuiltMcMainController.setPn((ProbabilisticNetwork)this.getIO().load(file));
 		} catch (ClassCastException e) {
 			throw new IllegalArgumentException("The loaded file must be a ProbabilisticNetwork", e);

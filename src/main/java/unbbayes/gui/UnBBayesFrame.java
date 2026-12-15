@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -66,6 +67,7 @@ import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.PluginCore;
+import unbbayes.util.extension.PluginTexts;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.UnBBayesModuleBuilder;
 import unbbayes.util.extension.builder.NetworkWindowBuilder;
@@ -1641,9 +1643,15 @@ public class UnBBayesFrame extends JFrame {
 					icon = IconController.getInstance().getNewIcon();
 				}
 
+				// the tool tip and the menu name in UnBBayes' language, from the plug-in's optional
+				// <plugin id>.PluginResources bundle; plugin.xml's text otherwise (#552)
+				Locale language = unbbayes.util.ResourceController.newInstance().getDefaultLocale();
+				String description = PluginTexts.text(classLoader, descr.getId(), ext.getId(),
+						PluginTexts.DESCRIPTION, descriptionParam.valueAsString(), language);
+
 				// instantiate the button
 				JButton button = new JButton(icon);
-				button.setToolTipText(descriptionParam.valueAsString());
+				button.setToolTipText(description);
 
 				// extracting the module's name
 				String moduleName = "";
@@ -1657,9 +1665,12 @@ public class UnBBayesFrame extends JFrame {
 					}
 				}
 
+				moduleName = PluginTexts.text(classLoader, descr.getId(), ext.getId(), PluginTexts.NAME,
+						moduleName, language);
+
 				// filling menu item
 				JMenuItem menuItem = new JMenuItem(moduleName, icon);
-				menuItem.setToolTipText(descriptionParam.valueAsString());
+				menuItem.setToolTipText(description);
 
 				// creating action listener
 				ActionListener listener = new ActionListenerSupportingConstructorParam(

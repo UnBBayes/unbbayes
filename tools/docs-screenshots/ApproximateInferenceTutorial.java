@@ -6,7 +6,6 @@ import java.util.Random;
 
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
-import javax.swing.JFrame;
 import javax.swing.JTextField;
 
 import unbbayes.gui.NetworkWindow;
@@ -73,27 +72,28 @@ public final class ApproximateInferenceTutorial {
 		UnBBayesFrame frame = Shots.start();
 
 		// 1. Sampling > Logic Sampling: choose the network, then the sample size
-		Dialogs.clickLater(Dialogs.menuItem(frame, "Logic Sampling", "Amostragem Lógica"));
+		Dialogs.clickLater(Dialogs.menuItem(frame, "Logic Sampling", "Amostragem lógica", "Amostragem Lógica"));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), net);
-		JFrame parameters = Dialogs.waitForFrameOfClass("MCParametersPane");
+		// a modal dialog owned by the main window since #552 (it was a JFrame)
+		JDialog parameters = Dialogs.waitForDialogOfClass("MCParametersPane");
 		JTextField size = Dialogs.component(parameters, JTextField.class);
 		Shots.onEdt(() -> size.setText("10000"));
-		Dialogs.shootWithFrame(frame, parameters, out, "01-sample-size.png");
+		Dialogs.shootWithDialog(frame, parameters, out, "01-sample-size.png");
 		AbstractButton ok = Dialogs.component(parameters, AbstractButton.class);
 		seedController(ok);
 		Dialogs.clickLater(ok);
 
 		// 2. Save the samples, then the confirmation
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), samples);
-		JDialog saved = Dialogs.waitForDialog("OK");
+		JDialog saved = Dialogs.waitForMessage(); // not waitForDialog("OK"): the sample size dialog has OK too
 		Dialogs.shootWithDialog(frame, saved, out, "02-saved.png");
-		Dialogs.click(saved, "OK");
-		Shots.onEdt(parameters::dispose);
+		Dialogs.click(saved, "OK"); // the sample size dialog closes itself after saving (#552)
 		System.out.println("samples in " + samples + ": " + (samples.isFile() ? samples.length() : -1) + " bytes");
 
 		// 3. Open asia.net, choose likelihood weighting in the Global Option dialog, compile, enter evidence
 		NetworkWindow window = Shots.open(frame, net);
-		chooseAlgorithm(frame, window, out, "03-options-lw.png", "Likelihood weighting", "Likelihood");
+		chooseAlgorithm(frame, window, out, "03-options-lw.png", "Likelihood weighting",
+				"Pondera\u00e7\u00e3o pela verossimilhan\u00e7a", "Likelihood");
 		compileAndPropagate(frame, window, out, "04-lw.png");
 
 		// 4. The same with Gibbs, from edit mode
