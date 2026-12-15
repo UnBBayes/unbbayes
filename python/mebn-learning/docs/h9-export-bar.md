@@ -69,5 +69,5 @@ mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfN
   -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 2 minutes
 ```
 
-`H9Test` is skipped without `-Dh9.dir`, so CI does not run it; the cases are not committed (about 10 MB). The Java side needs a built
+`H9Test` is skipped without `-Dh9.dir`, so CI does not run it; the cases are not committed (about 3 MB). The Java side needs a built
 UnBBayes; do not install it into the shared Maven repository from a branch (use `-Dmaven.repo.local`).

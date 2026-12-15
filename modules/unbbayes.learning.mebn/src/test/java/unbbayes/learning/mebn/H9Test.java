@@ -18,7 +18,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
  * H9, the export bar (#1758): 20 learned theories, 10 cases each, 5 queries per case, through the engine, against the learner's own
- * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and are not committed (about 10 MB);
+ * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and are not committed (about 3 MB);
  * run with <code>-Dh9.dir=OUTDIR</code> and, to write the table of the report, <code>-Dh9.out=FILE.md</code>. Without
  * <code>h9.dir</code> the test is skipped.
  */
