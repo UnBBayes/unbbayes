@@ -56,8 +56,9 @@ exclude = [
   '^https://dl\.acm\.org/',
   # DOIs whose publisher answers 403 or 404 to automated clients after doi.org redirects (#817): ACM
   # (dl.acm.org), Science, Oxford Academic for the Royal Statistical Society, PeerJ and Thieme. Listed one by
-  # one, so a new DOI from the same publishers is still checked. Each is checked as registered with Crossref
-  # instead: curl https://api.crossref.org/works/<doi> answers 200. Add a DOI here only after that check.
+  # one, so a new DOI from the same publishers is still checked. Nothing checks these automatically: each was
+  # checked by hand with Crossref on 2026-12-15 (#817; curl https://api.crossref.org/works/<doi> answers 200).
+  # Add a DOI here only after the same check.
   '^https://(dx\.)?doi\.org/10\.1145/1102351\.1102407$',
   '^https://(dx\.)?doi\.org/10\.1126/science\.1105809$',
   '^https://(dx\.)?doi\.org/10\.1111/j\.2517-6161\.1988\.tb01721\.x$',
