@@ -69,6 +69,7 @@ public class TheoryExporter {
 	 * The path is made canonical first: {@link UbfIO} writes the name of the .owl file relative to the canonical
 	 * folder of the .ubf, and where a folder is reached through a link (/var is /private/var on macOS) it would
 	 * write an absolute path instead, which does not load back.
+	 * Workaround for https://github.com/UnBBayes/unbbayes/issues/1996 (the fix belongs in {@link UbfIO}).
 	 */
 	public void save(MultiEntityBayesianNetwork mebn, File ubf) throws IOException {
 		UbfIO.getInstance().saveMebn(ubf.getCanonicalFile(), mebn);
