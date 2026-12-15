@@ -10,7 +10,7 @@ Number	Request ID	Summary
 
 BUG LIST
 Number	Request ID	Summary
-1	552		In Portuguese the Sampling menu item said "Likelihood Weighting Sampling" and Global Option said just "Likelihood"; both now say "Ponderação pela verossimilhança", and the sample size window is a dialog of the UnBBayes window that closes after saving. Needs Monte Carlo simulation 1.2.0 or later (its sample size dialog, #552), which plugin.xml now requires.
+1	552		In Portuguese the Sampling menu item said "Likelihood Weighting Sampling" and Global Option said just "Likelihood"; both now say "Ponderação pela verossimilhança", and the sample size window is a dialog of the UnBBayes window that closes after saving. Needs Monte Carlo simulation 1.2.0 or later (its sample size dialog, #552), released with it.
 
 
 UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.1.0

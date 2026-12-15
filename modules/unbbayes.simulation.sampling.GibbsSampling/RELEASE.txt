@@ -9,7 +9,7 @@ Number	Request ID	Summary
 
 BUG LIST
 Number	Request ID	Summary
-1	552		In Portuguese the Sampling menu item said "Gibbs Sampling"; it is now "Amostragem de Gibbs", and the sample size window is a dialog of the UnBBayes window that closes after saving. Needs Monte Carlo simulation 1.2.0 or later (its sample size dialog, #552), which plugin.xml now requires.
+1	552		In Portuguese the Sampling menu item said "Gibbs Sampling"; it is now "Amostragem de Gibbs", and the sample size window is a dialog of the UnBBayes window that closes after saving. Needs Monte Carlo simulation 1.2.0 or later (its sample size dialog, #552), released with it.
 
 
 UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.3.4
