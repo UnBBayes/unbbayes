@@ -45,7 +45,7 @@ public final class Main {
 			"        context_node does not).",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
-			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings. A query whose network",
+			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
 			"        UnBBayes cannot build (a table over about 2^20 cells) has built=false and the reason, and is not an error.",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
@@ -232,7 +232,8 @@ public final class Main {
 					probabilities.put(p);
 				}
 				r.put("states", states).put("probabilities", probabilities).put("built", true)
-						.put("warnings", new JSONArray(result.warnings));
+						.put("warnings", new JSONArray(result.warnings))
+						.put("context_failures", new JSONArray(result.contextFailures));
 			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException e) {
 				r.put("built", false).put("error", "UnBBayes could not build this query's network (a table over about 2^20 cells): "
 						+ e.getClass().getSimpleName()).put("warnings", new JSONArray());

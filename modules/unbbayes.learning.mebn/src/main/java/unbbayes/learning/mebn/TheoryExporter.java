@@ -413,33 +413,26 @@ public class TheoryExporter {
 		for (int j = 0; j < features.length(); j++) {
 			JSONObject f = features.getJSONObject(j);
 			JSONArray path = f.getJSONArray("path");
-			String key = "";
-			OrdinaryVariable current = own;
-			String currentType = fam.getString("entity_type");
-			for (int k = 0; k < path.length(); k++) {
-				String fk = path.getJSONObject(k).getString("fk");
-				boolean fwd = path.getJSONObject(k).getBoolean("fwd");
-				key = key + (fwd ? "/" : "\\") + fk;
-				OrdinaryVariable next = byPath.get(key);
-				String nextType = stepEnd(schema, fk, fwd, currentType);
-				if (next == null) {
-					next = new OrdinaryVariable(uniqueOvName(mfrag, "o" + nextType), entity(mebn, nextType).getType(), mfrag);
-					mfrag.addOrdinaryVariable(next);
-					if (fwd) {
-						addEqualToContext(mebn, mfrag, name, byPath.size(), next, residentOf(mebn, fk), current);
-					} else {
-						addEqualToContext(mebn, mfrag, name, byPath.size(), current, residentOf(mebn, fk), next);
+			String kind0 = f.getJSONArray("agg").getString(0);
+			if ("ANY".equals(kind0) && toMany(path) && (features.length() > 1 || !fam.getJSONObject("map").isNull("gate"))) {
+				// an ANY over a to-many slot next to another parent (a feature or a gate) is a helper resident node of its own (#1756, slice 7); a lone one needs none (the else row is its empty slot). With its path context in this MFrag,
+				// an entity with no related instance would fail the context of the whole MFrag and drop every other parent (the gate,
+				// the other features), whose conditions then read false and give the last else row
+				ResidentNode helper = addAnyHelper(mebn, schema, residents, name, j, fam.getString("entity_type"), f);
+				addInput(mebn, mfrag, node, helper, own, name + "_in" + j);
+				vars.add(own);
+				parents.add(helper);
+				kinds.add("ANY");
+				int trueAt = 0;
+				for (int e = 0; e < helper.getPossibleValueList().size(); e++) {
+					if (helper.getPossibleValueList().get(e).getName().equals("true")) {
+						trueAt = e; // the list is false, true, absurd, not in the order they were added
 					}
-					byPath.put(key, next);
 				}
-				current = next;
-				currentType = nextType;
+				values.add(trueAt);
+				continue;
 			}
-			if (current != own && currentType.equals(fam.getString("entity_type")) && !byPath.containsKey("neq" + key)) {
-				// the learner does not count an entity as its own parent when a path returns to it
-				addNotEqualContext(mebn, mfrag, name, byPath.size() + byPath.size() * 100, current, own);
-				byPath.put("neq" + key, current);
-			}
+			OrdinaryVariable current = walkPath(mebn, schema, mfrag, name, own, fam.getString("entity_type"), path, byPath);
 			ResidentNode parent = residents.get(f.getString("attr"));
 			if (parent == null) {
 				throw new IllegalArgumentException(name + " has the parent " + f.getString("attr") + ", which is not exported");
@@ -491,6 +484,87 @@ public class TheoryExporter {
 		}
 		node.setTableFunction(body);
 		return node;
+	}
+
+
+	private static boolean toMany(JSONArray path) throws JSONException {
+		for (int k = 0; k < path.length(); k++) {
+			if (!path.getJSONObject(k).getBoolean("fwd")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Walks a path from {@code own}: an ordinary variable per step (shared by paths with the same prefix, through {@code byPath}), the context
+	 * node that ties it, and for a path that returns to the entity's own type the not-equal context node. Returns the variable at the end.
+	 */
+	private OrdinaryVariable walkPath(MultiEntityBayesianNetwork mebn, JSONObject schema, MFrag mfrag, String name,
+			OrdinaryVariable own, String ownType, JSONArray path, Map<String, OrdinaryVariable> byPath) throws JSONException {
+		String key = "";
+		OrdinaryVariable current = own;
+		String currentType = ownType;
+		for (int k = 0; k < path.length(); k++) {
+			String fk = path.getJSONObject(k).getString("fk");
+			boolean fwd = path.getJSONObject(k).getBoolean("fwd");
+			key = key + (fwd ? "/" : "\\") + fk;
+			OrdinaryVariable next = byPath.get(key);
+			String nextType = stepEnd(schema, fk, fwd, currentType);
+			if (next == null) {
+				next = new OrdinaryVariable(uniqueOvName(mfrag, "o" + nextType), entity(mebn, nextType).getType(), mfrag);
+				mfrag.addOrdinaryVariable(next);
+				if (fwd) {
+					addEqualToContext(mebn, mfrag, name, byPath.size(), next, residentOf(mebn, fk), current);
+				} else {
+					addEqualToContext(mebn, mfrag, name, byPath.size(), current, residentOf(mebn, fk), next);
+				}
+				byPath.put(key, next);
+			}
+			current = next;
+			currentType = nextType;
+		}
+		if (current != own && currentType.equals(ownType) && !byPath.containsKey("neq" + key)) {
+			// the learner does not count an entity as its own parent when a path returns to it
+			addNotEqualContext(mebn, mfrag, name, byPath.size() + byPath.size() * 100, current, own);
+			byPath.put("neq" + key, current);
+		}
+		return current;
+	}
+
+	/**
+	 * The helper of an ANY feature over a to-many slot: a boolean resident node on the entity type, in its own MFrag with the path's context
+	 * nodes, "true" when any related instance of the parent is in state v and "false" otherwise (also when there is none).
+	 */
+	private ResidentNode addAnyHelper(MultiEntityBayesianNetwork mebn, JSONObject schema, Map<String, ResidentNode> residents,
+			String family, int j, String ownType, JSONObject feature) throws JSONException {
+		String name = family + "_any" + j;
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode helper = addResident(mebn, mfrag, name, entity(mebn, ownType));
+		helper.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		OrdinaryVariable own = helper.getOrdinaryVariableList().get(0);
+		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
+		byPath.put("", own);
+		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, own, ownType, feature.getJSONArray("path"), byPath);
+		ResidentNode parent = residents.get(feature.getString("attr"));
+		if (parent == null) {
+			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
+		}
+		addInput(mebn, mfrag, helper, parent, end, name + "_in");
+		String state = parent.getPossibleValueList().get(feature.getJSONArray("agg").getInt(1)).getName();
+		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
+		helper.setTableFunction("if any " + end.getName() + " have ( " + parent.getName() + " = " + state + " ) "
+				+ LpdScript.table(boolStates, new double[] { 1, 0, 0 }) + "\nelse "
+				+ LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+		String note = name + ": added by the exporter, deterministic, not learned: true when any related " + parent.getName() + " is " + state
+				+ ", false otherwise (also with no related instance; its default distribution is false), so that an entity with none keeps the other parents of "
+				+ family + " (#1756)";
+		addedByExporter.add(note);
+		helper.setDescription(note);
+		return helper;
 	}
 
 	/**

@@ -72,4 +72,10 @@ theory infers.
   if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
   `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family
   whose first feature is `ANY`.
+* **`ANY` over a to-many slot is a helper node** (#1756, slice 7). The exporter writes each such feature as a Boolean resident node of its
+  own (`<family>_any<j>`), deterministic (true when some related instance is in the state, false otherwise), with `false` as its default
+  distribution, so an entity with no related instance reads `false` as the learner does, and the family keeps its other parents (gate,
+  second feature). The export report lists each helper as "added by the exporter, deterministic, not learned". `query` reports the nodes
+  UnBBayes built from a default distribution because a path context failed in `context_failures`; for a helper this is expected at c = 0.
+  Before this fix such an entity got the family's last row, silently (a wrong answer); do not use an export made before it.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.

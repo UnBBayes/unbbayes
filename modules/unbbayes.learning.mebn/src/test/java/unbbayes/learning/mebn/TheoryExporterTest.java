@@ -190,12 +190,16 @@ public class TheoryExporterTest {
 		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
 		// an ANY first feature cannot use the native route (the default must be the last block): input node
 		assertEquals(TheoryExporter.GATE_AS_INPUT_NODE, exporter.getGateAs().get("Size"));
-		assertEquals(1, exporter.getAddedByExporter().size());
-		assertTrue(exporter.getAddedByExporter().get(0), exporter.getAddedByExporter().get(0).contains("added by the exporter, not learned"));
+		// the subclass, and the helper of the ANY over the to-many slot (#1756, slice 7)
+		assertEquals(2, exporter.getAddedByExporter().size());
+		assertTrue(exporter.getAddedByExporter().get(0), exporter.getAddedByExporter().get(0).contains("added by the exporter, deterministic, not learned"));
+		assertTrue(exporter.getAddedByExporter().get(1), exporter.getAddedByExporter().get(1).contains("added by the exporter, not learned"));
 		ResidentNode size = resident(mebn, "Size_MFrag", "Size");
 		assertEquals(3, size.getParentInputNodesList().size());
-		// teacher context, sibling context, and "the sibling is not the course itself"
-		assertEquals(3, size.getMFrag().getContextNodeList().size());
+		// the family keeps the teacher context of Age only; the sibling slot and "the sibling is not the course itself" are the helper's
+		assertEquals(1, size.getMFrag().getContextNodeList().size());
+		assertEquals(3, resident(mebn, "Size_any0_MFrag", "Size_any0").getMFrag().getContextNodeList().size());
+		TheoryExporter.checkScript(resident(mebn, "Size_any0_MFrag", "Size_any0"));
 		String script = size.getTableFunction();
 		TheoryExporter.checkScript(size);
 		assertTrue(script, script.indexOf("Course_s = false") >= 0);
@@ -209,7 +213,7 @@ public class TheoryExporterTest {
 		File ubf = new File(tmp.newFolder(), "T.ubf");
 		exporter.save(mebn, ubf);
 		MultiEntityBayesianNetwork loaded = UbfIO.getInstance().loadMebn(ubf);
-		assertEquals(3, resident(loaded, "Size_MFrag", "Size").getMFrag().getContextNodeList().size());
+		assertEquals(1, resident(loaded, "Size_MFrag", "Size").getMFrag().getContextNodeList().size());
 		assertEquals(size.getTableFunction(), resident(loaded, "Size_MFrag", "Size").getTableFunction());
 	}
 

@@ -1,4 +1,4 @@
-if any oCourse have ( Course_s = false ) [ if any oCourse2 have ( Level = Level_s0 ) [ if any oPerson have ( Age = Age_s0 ) [
+if any oCourse have ( Course_s = false ) [ if any oCourse have ( Size_any0 = true ) [ if any oPerson have ( Age = Age_s0 ) [
    Size_s0 = 0.400000000,
    Size_s1 = 0.600000000
 ]
