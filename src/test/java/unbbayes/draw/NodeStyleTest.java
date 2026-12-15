@@ -36,6 +36,25 @@ public class NodeStyleTest {
 		assertEquals(NodeStyle.EMPHASIS_WIDTH, NodeStyle.borderWidth(false, false, true), 0);
 	}
 
+	/**
+	 * The compiled card's size, shared by the canvas and {@code layout_network} (#2046): at least
+	 * {@link NodeStyle#CARD_MIN_WIDTH} wide, wider nodes keep their width, and one row per state.
+	 */
+	@Test
+	public void cardSizeIsSharedAndGrowsWithStates() {
+		assertEquals(NodeStyle.CARD_MIN_WIDTH, NodeStyle.cardWidth(80));
+		assertEquals(NodeStyle.CARD_MIN_WIDTH, NodeStyle.cardWidth(NodeStyle.CARD_MIN_WIDTH));
+		assertEquals(400, NodeStyle.cardWidth(400));
+		assertEquals(NodeStyle.cardHeight(2) + 4 * NodeStyle.STATE_ROW_HEIGHT, NodeStyle.cardHeight(6));
+		assertEquals(NodeStyle.cardHeight(6), NodeStyle.cardHeight(6, NodeStyle.STATE_ROW_HEIGHT));
+		// the margin above and below, the title row and the bottom padding, with no state rows
+		assertEquals(UShape.GAP * 2 + NodeStyle.HEADER_HEIGHT + NodeStyle.CARD_BOTTOM_PADDING,
+				NodeStyle.cardHeight(0, 99));
+		// the headless copy the layout uses has the canvas's own margin
+		assertEquals(UShape.GAP, unbbayes.prs.NodeCardSize.MARGIN);
+		assertEquals(NodeStyle.cardHeight(3), unbbayes.prs.NodeCardSize.height(3));
+	}
+
 	@Test
 	public void haloIsTranslucentAccent() {
 		Color halo = NodeStyle.haloColor(P);
