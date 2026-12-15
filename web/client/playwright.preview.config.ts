@@ -14,6 +14,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  // A test may wait up to about a minute for the server's creation limit (reserveCreations), so the default 30 s is too short.
+  timeout: 150_000,
   reporter: [['list']],
   use: { baseURL: url, viewport: { width: 1400, height: 860 }, trace: 'off' },
   projects: [
