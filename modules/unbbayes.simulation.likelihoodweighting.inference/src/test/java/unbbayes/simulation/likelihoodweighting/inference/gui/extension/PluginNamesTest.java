@@ -2,6 +2,7 @@ package unbbayes.simulation.likelihoodweighting.inference.gui.extension;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 
 import java.io.File;
 import java.util.Locale;
@@ -42,6 +43,29 @@ public class PluginNamesTest {
 			assertEquals(field, pluginXml(field),
 					PluginTexts.text(loader, PLUGIN, EXTENSION, field, null, Locale.ENGLISH));
 		}
+	}
+
+	/**
+	 * This plug-in calls the {@code MCMainController} constructor with an owner window, new in Monte Carlo
+	 * simulation 1.1.3 (#552): its {@code plugin.xml} must require that version, or next to Monte Carlo 1.1.2 it
+	 * would load and then fail with {@code NoSuchMethodError}.
+	 */
+	@Test
+	public void requiresMonteCarloWithTheOwnerConstructor() throws Exception {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		Document xml = factory.newDocumentBuilder().parse(new File("plugins/" + PLUGIN + "/plugin.xml"));
+		NodeList imports = xml.getElementsByTagName("import");
+		Element monteCarlo = null;
+		for (int i = 0; i < imports.getLength(); i++) {
+			Element e = (Element) imports.item(i);
+			if ("unbbayes.simulation.montecarlo.sampling".equals(e.getAttribute("plugin-id"))) {
+				monteCarlo = e;
+			}
+		}
+		assertNotNull("plugin.xml imports the Monte Carlo plug-in", monteCarlo);
+		assertEquals("1.1.3", monteCarlo.getAttribute("plugin-version"));
+		assertEquals("greater-or-equal", monteCarlo.getAttribute("match"));
 	}
 
 	/** @return the value of one parameter of this plug-in's Module extension in {@code plugin.xml} */
