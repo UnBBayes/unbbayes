@@ -26,14 +26,21 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
  */
 public final class RoundTrip {
 
-	/** The marginals of the queried node and the warnings. */
+	/**
+	 * The marginals of the queried node, the warnings, and the context failures of the SSBN: each MFrag instance whose context nodes
+	 * failed, so that UnBBayes used the default distribution (the last else of the script) for its nodes without a word (#1756, slice 7).
+	 * A failed path context is expected for a helper node of an entity with no related instance (its default is "false"), and is
+	 * a wrong answer anywhere else, so the list is there to be read.
+	 */
 	public static final class Result {
 		public final double[] marginals;
 		public final List<String> warnings;
+		public final List<String> contextFailures;
 
-		Result(double[] marginals, List<String> warnings) {
+		Result(double[] marginals, List<String> warnings, List<String> contextFailures) {
 			this.marginals = marginals;
 			this.warnings = warnings;
+			this.contextFailures = contextFailures;
 		}
 	}
 
@@ -81,7 +88,26 @@ public final class RoundTrip {
 		for (int i = 0; i < marginals.length; i++) {
 			marginals[i] = node.getMarginalAt(i);
 		}
-		return new Result(marginals, warnings);
+		List<String> failures = new ArrayList<String>();
+		if (ssbn.getWarningList() != null) {
+			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
+				if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.CONTEXT_NODE_FAILURE) {
+					failures.add(String.valueOf(w.getExplanation()));
+				}
+			}
+		}
+		// a node built with the default distribution because the context of its MFrag could not be proved (UnBBayes says nothing about it for
+		// a parent node): for an ANY helper of an entity with no related instance this is expected, the default is false, which is the
+		// learner's ANY with none; for any other node it is a wrong answer in waiting
+		if (ssbn.getSsbnNodeList() != null) {
+			for (unbbayes.prs.mebn.ssbn.SSBNNode n : ssbn.getSsbnNodeList()) {
+				if (n.isUsingDefaultCPT()) {
+					failures.add(n.getName() + ": the path or context nodes of its MFrag failed, so UnBBayes used its default distribution"
+							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)" : ""));
+				}
+			}
+		}
+		return new Result(marginals, warnings, failures);
 	}
 
 	/** The families whose gate the exporter wrote as a context node, with the subclass of each. */

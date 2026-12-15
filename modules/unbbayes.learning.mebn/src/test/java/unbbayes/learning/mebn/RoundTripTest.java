@@ -49,7 +49,7 @@ public class RoundTripTest {
 	}
 
 	/** The cells of the table of a query: states * the product over the related slots of states^count. */
-	private static java.math.BigInteger cells(JSONObject query) throws Exception {
+	static java.math.BigInteger cells(JSONObject query) throws Exception {
 		java.math.BigInteger c = java.math.BigInteger.valueOf(query.getInt("states"));
 		JSONArray related = query.getJSONArray("related");
 		for (int j = 0; j < related.length(); j++) {

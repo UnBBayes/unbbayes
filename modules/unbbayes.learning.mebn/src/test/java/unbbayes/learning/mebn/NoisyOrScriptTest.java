@@ -40,6 +40,7 @@ public class NoisyOrScriptTest {
 	@Test
 	public void theScriptCompilesStatically() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
+		exporter.anyHelpers = false; // the noisy-or script reads the related instances itself, with the path context in the family
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "N");
 		ResidentNode y = mebn.getDomainResidentNode("Y");
 		y.setTableFunction(script());
@@ -53,6 +54,7 @@ public class NoisyOrScriptTest {
 
 	private double[] query(int causeOn, int causeOff) throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
+		exporter.anyHelpers = false; // the noisy-or script reads the related instances itself, with the path context in the family
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "N");
 		mebn.getDomainResidentNode("Y").setTableFunction(script());
 		ObjectEntityInstance p1 = mebn.getObjectEntityContainer().getObjectEntityByName("P").addInstance("p1");
