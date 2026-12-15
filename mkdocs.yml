@@ -138,6 +138,7 @@ nav:
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
+          - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -189,6 +190,7 @@ nav:
       - Build and learn with the assistant: tutorials/assistant.md
       - Your first network in the browser: tutorials/web.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
+      - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
