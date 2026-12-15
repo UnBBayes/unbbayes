@@ -5,7 +5,7 @@
 // to Compact and back, which makes the browser draw the card's text again), and that the text is right.
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openFile } from './helpers';
+import { openFile, waitForEditor } from './helpers';
 
 /**
  * The share of pixels that differ clearly (more than 48 of 255 in some channel) between two PNG pictures of the
@@ -52,9 +52,10 @@ test('the card of an observed node is painted with its new beliefs', async ({ pa
   await page.waitForTimeout(500); // let any transition and repaint settle
   const painted = await card.screenshot();
 
-  // draw the card afresh: Compact hides the bars, Beliefs draws them again
-  await page.getByRole('button', { name: 'Compact', exact: true }).click();
-  await page.getByRole('button', { name: 'Beliefs', exact: true }).click();
+  // draw the card afresh: reload the page (the observation is kept on the server), so the browser paints it new.
+  // Switching Compact/Beliefs is not used: it also re-fits the view, which changes the card's size.
+  await page.reload();
+  await waitForEditor(page);
   await expect(card).toContainText('100%');
   await page.waitForTimeout(500);
   const fresh = await card.screenshot();
@@ -65,7 +66,8 @@ test('the card of an observed node is painted with its new beliefs', async ({ pa
   await testInfo.attach('before-the-click', { body: before, contentType: 'image/png' });
 
   // the card as painted matches the card drawn afresh (up to anti-aliasing) ...
-  expect(await clearlyDifferent(page, painted, fresh), 'the card as painted after the click equals the card drawn afresh').toBeLessThan(0.01);
+  const sizes = (b: Buffer) => `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; // PNG header
+  expect(await clearlyDifferent(page, painted, fresh), `the card as painted after the click (${sizes(painted)}) equals the card drawn afresh (${sizes(fresh)})`).toBeLessThan(0.01);
   // ... and the check can tell: the card before the click, with the priors, is clearly not the fresh one
   expect(await clearlyDifferent(page, before, fresh), 'control: a stale card (the priors) is told from the fresh one').toBeGreaterThan(0.01);
 });
