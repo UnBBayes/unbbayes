@@ -44,8 +44,10 @@ may have, 1000 by default).
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
-  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
-  fill up with copies.
+  The copy is shared: until someone edits it, everyone who opens that example gets the same copy, so
+  another visitor may see your evidence and you theirs (#1879). Once anyone edits it, the next person to
+  open the example gets a fresh copy. To work on your own, start a new network. Making a change
+  stops new visitors from getting this copy, but anyone who already has it open still shares it.
 - The list below shows the networks on this server, newest first, so you can find one again.
 - **Delete** removes a network you made in this browser, after you confirm. The row then offers
   **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
@@ -186,8 +188,8 @@ Nodes that a result is about are ringed on the canvas.
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
   can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
-  10 new networks a minute. Its network list shows only example copies nobody edited
-  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc2), so no one can find your networks by listing,
+  10 new networks a minute. Its network list shows only curated gallery models, none yet
+  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run
   a server that others can reach, set it too: see the
   [security note](../project/security-web-network-list.md).

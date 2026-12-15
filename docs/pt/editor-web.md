@@ -44,8 +44,10 @@ rede, 1000 por padrão).
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
-  Abrir o mesmo exemplo de novo reabre a sua cópia enquanto ninguém a editar, para a lista não se encher
-  de cópias.
+  A cópia é compartilhada: enquanto ninguém a editar, todo mundo que abre esse exemplo recebe a mesma cópia,
+  então outro visitante pode ver a sua evidência e você a dele (#1879). Depois que alguém a edita, a próxima
+  pessoa que abrir o exemplo recebe uma cópia nova. Para trabalhar sozinho, comece uma rede nova. Fazer uma
+  alteração impede que novos visitantes recebam esta cópia, mas quem já a abriu continua a compartilhá-la.
 - A lista abaixo mostra as redes deste servidor, das mais novas para as mais antigas, para você
   encontrar uma rede de novo.
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
@@ -193,8 +195,8 @@ Não há login. Rode no seu próprio computador, ou em uma rede privada em que v
 servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
 A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
 qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
-cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes mostra só cópias de
-exemplos que ninguém editou (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc2): ninguém acha as suas
+cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes mostra só modelos
+selecionados da galeria, nenhum ainda (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
 isso também: veja o [aviso de segurança](../pt/seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em

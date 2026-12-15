@@ -90,6 +90,13 @@ ALLOW: tuple[Allow, ...] = (
         exact=False,
     ),
     Allow(
+        paths=("docs/get-started/downloads.md",),
+        url=r"sourceforge\.net/projects/unbbayes/files/.*",
+        reason="History: the legacy-release list names each file's original SourceForge folder (#190), and the "
+               "page points to the read-only SourceForge files area as a fallback mirror.",
+        exact=False,
+    ),
+    Allow(
         paths=(WIKI + "*.md",),
         url=r"sourceforge\.net/p/unbbayes/wiki/[^/]+/",
         line=r"^> \*\*Source:\*\* ",

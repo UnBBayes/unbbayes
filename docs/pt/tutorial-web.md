@@ -32,7 +32,9 @@ núcleo.
 
 ![A clínica de tórax no editor, sem evidências](../assets/tutorials/web-pt/2-asia.png)
 
-Abrir o mesmo exemplo de novo mais tarde reabre esta cópia, enquanto ninguém a editar.
+Esta cópia é compartilhada: enquanto ninguém a editar, todo mundo que abre a clínica de tórax recebe a mesma cópia, então
+na [cópia online](https://web.unbbayes.org) outro visitante pode mudar a evidência que você vê (#1879). Depois que alguém
+a edita, a próxima pessoa que abrir o exemplo recebe uma cópia nova.
 
 ## 3. Entre uma evidência e veja as crenças
 
@@ -93,7 +95,7 @@ P(evidência) = 0,6471 é a probabilidade de a grama estar molhada.
 
 ## 8. Dê um nome à sua rede
 
-A sua rede se chama Sem_titulo. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
+A sua rede se chama Sem título. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
 tecle Enter. Esc cancela. Renomear é uma edição: **Desfazer** volta atrás.
 
 ![Renomeando a rede pelo título](../assets/tutorials/web-pt/8-rename.png)

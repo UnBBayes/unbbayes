@@ -18,6 +18,6 @@ Em resumo:
    com `gh auth login`. Na raiz do repositório, rode `deploy/cloudrun/deploy.sh` com `PROJECT`, `DATABASE_URL` e
    `DATABASE_USER`. Depois confira com `SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh URL`.
 
-Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc2: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=false`, pois não há login), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
+Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc3: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=false`, pois não há login), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
 WebSockets, 1 GiB de memória. O plano gratuito do Neon tem 0,5 GB: reduza
 `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` para cerca de 400000000.
