@@ -34,12 +34,12 @@ def _equal(a, b, path, problems):
 
 
 def test_records_equal_the_golden_file_written_before_the_grounding_change():
-    """Byte for byte on macOS, where the golden file was written by main's code. On Linux (R18) the libm differs in the
+    """Byte for byte on the named reference platform, where the golden file was written by main's code. Elsewhere (R18) the libm differs in the
     last digits of the log-ML sums (about 1e-11) and of the noisy-or fits (Nelder-Mead; their fields get 1e-4 wherever they occur): the discrete
     fields must still be equal and the floats within a tolerance per kind. That main's code and this change give the
     same bytes on Linux was shown on CI for Python 3.11 and 3.13 (#1845)."""
     text = golden_records.dump(golden_records.collect())  # NaN cannot occur: dump refuses it (allow_nan=False)
-    if sys.platform == "darwin":
+    if confirm.is_reference_platform():
         assert text == golden_records.GOLDEN.read_text()
         return
     got = json.loads(text)  # like with like: both sides went through JSON
