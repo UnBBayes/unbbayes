@@ -549,6 +549,12 @@ and R15 and R16 in
 
       The reference is exact elimination in Python on the ground network of the learner's own
       theory, built with nothing from the exporter. The bar is unchanged: 1e-6.
+    - **Gates are observed.** A gate is subclass membership given as data, like the relations. The
+      learned theory has no distribution for it, so its ground network has nothing to sum a gate
+      out of. A hidden-cause query hides a parent instance, never a gate, and the floor's gated
+      families are checked with the gate observed. How the engine handles an unknown context node
+      is outside H9; `GatedFamilyPosteriorTest` checks it as a unit test. Ruled on pull request
+      #2068, after the review that found no query hides a gate.
     - **Theories.** "20 learned theories from G-main" means G-main at one of its sizes (section 2.1).
       The confirmatory run learns them on `G-main/200`, from the run freeze's seeds. The cases keep
       at most 8 related instances per entity. Table size depends on the query worlds, not on the
