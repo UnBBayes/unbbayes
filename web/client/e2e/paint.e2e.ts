@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { openFile } from './helpers';
 
-test('the card of an observed node is painted with its new beliefs', async ({ page }) => {
+test('the card of an observed node is painted with its new beliefs', async ({ page }, testInfo) => {
   await openFile(page, 'asia.net');
   const card = page.getByTestId('node-X');
   await expect(card).toContainText('11.0%');
@@ -25,5 +25,8 @@ test('the card of an observed node is painted with its new beliefs', async ({ pa
   await page.waitForTimeout(500);
   const fresh = await card.screenshot();
 
+  // keep both pictures with the report so a difference can be looked at, not guessed
+  await testInfo.attach('painted-after-click', { body: painted, contentType: 'image/png' });
+  await testInfo.attach('drawn-afresh', { body: fresh, contentType: 'image/png' });
   expect(painted.equals(fresh), 'the card as painted after the click equals the card drawn afresh').toBe(true);
 });
