@@ -173,12 +173,16 @@ start UnBBayes in HTTP mode and put a tunnel in front of it.
    - **claude.ai:** Settings → Connectors → Add custom connector. Paste the address, then in the **Request
      headers** section add `Authorization` with the value `Bearer <your token>`. Claude cannot change a
      connector's authentication afterwards: to change it, remove the connector and add it again.
-   - **ChatGPT:** custom MCP servers are documented for Business, Enterprise and Edu workspaces only
-     ([OpenAI help](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)),
-     and ChatGPT's authentication choices are OAuth, none, or either: there is no field for a fixed token or
-     a header. UnBBayes' HTTP mode accepts a token only, so for now ChatGPT works only on a workspace that
-     offers the tunnel route above, or with `--no-auth` for a short test (read-only, example networks only,
-     tunnel stopped right after). OAuth in HTTP mode is not built yet.
+   - **ChatGPT:** Plugins → Add → **Add custom MCP server** (seen on a Plus account on 2026-12-15; OpenAI's
+     [help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+     documents it for Business, Enterprise and Edu). The form asks for a name and description, then a
+     **Connection**: *Server URL* (paste the address from step 2) or *Tunnel* (OpenAI's own tunnel, which needs a
+     tunnel ID and an API key from the OpenAI Platform and OpenAI's `tunnel-client` program, so it is more work
+     than the Cloudflare route). Then **Authentication**: *OAuth*, *No authentication* or *OAuth or no
+     authentication*. There is no field for a fixed token or header, and UnBBayes' HTTP mode does not do OAuth
+     yet, so for ChatGPT start the server with `--no-auth` instead of a token and choose *No authentication*.
+     Do that only for a short test with read-only mode and a folder of example networks, and stop the tunnel
+     right after: anyone who learns the address can call the tools while it is up.
 4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
    1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
    call in the answer.

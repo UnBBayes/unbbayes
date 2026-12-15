@@ -172,13 +172,16 @@ Então você inicia o UnBBayes em modo HTTP e coloca um túnel na frente.
    - **claude.ai:** Settings → Connectors → Add custom connector. Cole o endereço e, na seção **Request
      headers**, acrescente `Authorization` com o valor `Bearer <seu token>`. O Claude não deixa mudar a
      autenticação de um conector depois: para mudar, remova o conector e adicione de novo.
-   - **ChatGPT:** servidores MCP personalizados estão documentados só para espaços de trabalho Business,
-     Enterprise e Edu
-     ([ajuda da OpenAI](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)),
-     e as formas de autenticação do ChatGPT são OAuth, nenhuma ou qualquer uma: não há campo para um token
-     fixo nem para um cabeçalho. O modo HTTP do UnBBayes aceita só token, então por ora o ChatGPT só funciona
-     num espaço que ofereça o túnel acima, ou com `--no-auth` num teste curto (somente leitura, só redes de
-     exemplo, túnel encerrado logo depois). OAuth no modo HTTP ainda não existe.
+   - **ChatGPT:** Plugins → Add → **Add custom MCP server** (visto numa conta Plus em 15/12/2026; a
+     [página de ajuda](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+     da OpenAI o documenta para Business, Enterprise e Edu). O formulário pede nome e descrição, depois uma
+     **Connection**: *Server URL* (cole o endereço do passo 2) ou *Tunnel* (o túnel da própria OpenAI, que
+     exige um ID de túnel e uma chave de API da OpenAI Platform e o programa `tunnel-client` da OpenAI, então dá
+     mais trabalho que a rota da Cloudflare). Depois **Authentication**: *OAuth*, *No authentication* ou *OAuth
+     or no authentication*. Não há campo para token fixo nem cabeçalho, e o modo HTTP do UnBBayes ainda não faz
+     OAuth, então, para o ChatGPT, inicie o servidor com `--no-auth` em vez de um token e escolha *No
+     authentication*. Faça isso só num teste curto, com o modo somente leitura e uma pasta de redes de exemplo, e
+     encerre o túnel logo depois: quem souber o endereço pode chamar as ferramentas enquanto ele estiver no ar.
 4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
    condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
    chamada à ferramenta do UnBBayes na resposta.
