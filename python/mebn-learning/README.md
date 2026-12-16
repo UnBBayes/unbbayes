@@ -72,6 +72,7 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - The order of the templates is given, not learned.
 - At most two parents per template; relational paths up to length 2.
 - The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
+- A learned theory's query can be too large for exact inference in UnBBayes (billions of clique cells, from aggregations over the siblings under one parent). Then select **Grounded Gibbs Sampling** as the SSBN algorithm in UnBBayes and check its warnings (R-hat and standard error); see [docs/export-mtheory.md](docs/export-mtheory.md) and the [MEBN tutorial, step 6](../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
 - The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
