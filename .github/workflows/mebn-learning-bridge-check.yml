@@ -1,5 +1,5 @@
 # Dry run of the bridge jar build on a pull request (#2100): builds the jar from the released core, runs the first-use check on it and
-# uploads nothing. It calls mebn-learning-bridge.yml, which publishes only on a pushed tag; this file has no push trigger.
+# uploads nothing. It calls the read-only build workflow (mebn-learning-bridge-build.yml); it has no push trigger and nothing to publish.
 name: mebn-learning bridge jar check
 
 on:
@@ -10,6 +10,7 @@ on:
       - 'python/mebn-learning/pyproject.toml'
       - 'modules/unbbayes.learning.mebn/**'
       - '.github/workflows/mebn-learning-bridge.yml'
+      - '.github/workflows/mebn-learning-bridge-build.yml'
       - '.github/workflows/mebn-learning-bridge-check.yml'
 
 permissions:
@@ -21,6 +22,6 @@ concurrency:
 
 jobs:
   build:
-    uses: ./.github/workflows/mebn-learning-bridge.yml
+    uses: ./.github/workflows/mebn-learning-bridge-build.yml
     permissions:
       contents: read
