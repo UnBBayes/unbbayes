@@ -637,8 +637,9 @@ public class TheoryExporter {
 		byPath.put("", ov);
 		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, ov, ownType, feature.getJSONArray("path"), byPath);
 		addInput(mebn, mfrag, copy, parent, end, name + "_in");
-		// The last block is also the default distribution: it is what UnBBayes uses when the path context fails. Today that happens only for a
-		// context that fails on a relation FINDING that says so, never for a missing finding (UnBBayes reads that as unknown, #2118). The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
+		// The last block is also the default distribution: it is what UnBBayes uses when the path context fails. It is not reached from the
+		// learner's exports today: the learner has no null key, and a relation with no finding is read by UnBBayes as unknown, not as absent (#2118). A finding
+		// that a relation is ABSENT does not exist in the export yet. The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
 		StringBuilder sb = new StringBuilder();
 		for (int s = n - 1; s >= 1; s--) {
 			double[] row = new double[n];

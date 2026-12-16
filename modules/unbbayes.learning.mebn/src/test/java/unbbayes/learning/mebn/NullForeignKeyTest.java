@@ -76,4 +76,23 @@ public class NullForeignKeyTest {
 		assertTrue("the open-world answer is not the learner's", differs);
 		assertEquals(full.marginals.length, open.marginals.length);
 	}
+
+	@Test
+	public void manyMissingRelationsAreListedUpToACapWithACount() throws Exception {
+		JSONObject fx = read("case.json");
+		int dropped = fx.getJSONObject("relations").getJSONArray("f2").length(); // every f2 finding goes
+		fx.getJSONObject("relations").put("f2", new JSONArray());
+		assertTrue(dropped > RoundTrip.MAX_RELATION_WARNINGS);
+		int listed = 0;
+		String tail = null;
+		for (String w : run(read("theory.json"), fx).warnings) {
+			if (w.startsWith("the relation ")) {
+				listed++;
+			} else if (w.startsWith("... and ")) {
+				tail = w;
+			}
+		}
+		assertEquals(RoundTrip.MAX_RELATION_WARNINGS, listed);
+		assertTrue(String.valueOf(tail), tail != null && tail.startsWith("... and " + (dropped - RoundTrip.MAX_RELATION_WARNINGS) + " more relations"));
+	}
 }
