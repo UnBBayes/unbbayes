@@ -5,7 +5,8 @@ diagram toolkit, over the UnBBayes web server's REST API v1.
 
 **Status: alpha (0.1.0).** Not on PyPI yet: install from the repository, as the
 [tutorial](https://unbbayes.org/unbbayes/tutorials/python/) shows. `pip install unbbayes` comes with 0.2.0.
-Changes: [CHANGELOG.md](CHANGELOG.md).
+Needs Python 3.11 or later: check `python3 --version` before installing (macOS's built-in `python3`
+is 3.9). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Using it
 
