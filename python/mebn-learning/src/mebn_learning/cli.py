@@ -182,6 +182,16 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
 
+    j = sub.add_parser(
+        "setup-java",
+        help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
+    )
+    j.add_argument("--force", action="store_true", help="fetch it again even if it is in the cache")
+    j.add_argument("--version", default=None, help="the release to fetch (default: this package's version)")
+    j.add_argument(
+        "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
+    )
+
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
@@ -302,12 +312,18 @@ def main(argv: list[str] | None = None) -> int:
                 args.classpath,
                 args.java,
             )
+        elif args.command == "setup-java":
+            from mebn_learning import bridge
+
+            jar = bridge.setup_java(args.version, args.url_base, args.force)
+            print(f"bridge jar ready: {jar}")
+            print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
             out = args.out or args.theory.with_name("report.md")
             out.write_text(render_report(theory))
             print(f"wrote {out}")
-    except (OSError, ValueError, KeyError, RuntimeError) as e:
+    except (OSError, ValueError, KeyError, RuntimeError) as e:  # BridgeError and JavaSideError are RuntimeErrors
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0

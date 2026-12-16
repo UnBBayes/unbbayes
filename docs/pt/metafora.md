@@ -44,6 +44,13 @@ Na [versão do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 o menu **Ferramentas** (Tools) passa a ter **Medical Metaphor** e **AFIN Metaphor**. Cada plug-in funciona
 sozinho.
 
+### Encontre os plug-ins
+
+Abra o menu **Ferramentas** (*Tools*): **Medical Metaphor** e **AFIN Metaphor** têm cada um o seu ícone. Desde Medical Metaphor e AFIN Metaphor 1.3.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![O menu Ferramentas com Medical Metaphor e AFIN Metaphor e seus ícones](../assets/tutorials/metaphor-pt/light/00-menu.png#only-light)
+![O menu Ferramentas com Medical Metaphor e AFIN Metaphor e seus ícones](../assets/tutorials/metaphor-pt/dark/00-menu.png#only-dark)
+
 ## A rede
 
 O exemplo da metáfora médica é `examples/bn/net/Cardio7Final4.net`, na sua pasta do UnBBayes. Tem 31

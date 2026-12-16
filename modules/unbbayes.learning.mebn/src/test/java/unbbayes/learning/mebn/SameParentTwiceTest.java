@@ -90,18 +90,39 @@ public class SameParentTwiceTest {
 		assertTrue(tail, tail.matches("(?s)else\\s*\\[\\s*Y_v1_s0\\s*=\\s*1(\\.0*)?\\b.*"));
 	}
 
+	/** Whether the MEBN plug-in on the class path has the fix of #2086 (#2093), which added {@code SSBNNode.getAllArgumentsForMFrag}. */
+	static boolean engineHasTheFixOf2086() {
+		try {
+			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
+			return true;
+		} catch (NoSuchMethodException e) {
+			return false;
+		}
+	}
+
 	/**
-	 * Marker for the engine bug behind #2086: without the copy node UnBBayes still gives [0.32, 0.68] where the learner gives [0.48, 0.52]. When
-	 * the engine is fixed this test fails: that is the signal to remove the copy node (and this test).
+	 * Marker for the engine bug behind #2086, per class path. The fix (#2093) is in the MEBN plug-in (not the core). A build in the reactor (CI) has
+	 * the plug-in's source and so the fix; a standalone build and the 0.2.0 bridge jar use the plug-in released as 1.20.20 (#2100), which does not,
+	 * and the source and the release share that version number: so the test looks for the fix itself (the method #2093 added). Without the copy
+	 * node, a plug-in with the fix must give the learner's row [0.48, 0.52] (a regression of #2086 fails here), and one without it the old wrong
+	 * row [0.32, 0.68]. The copy node and this test go when the plug-in moves to 1.21.0, the first release with the fix: change the module POM and
+	 * MEBN_PLUGIN_VERSION in python/mebn-learning/bridge/build_bridge.py together (#2120).
 	 */
 	@Test
-	public void withoutTheCopyTheEngineStillGivesTheWrongRow() throws Exception {
+	public void withoutTheCopyTheEngineGivesTheRowOfItsVersion() throws Exception {
 		TheoryExporter ex = new TheoryExporter();
 		ex.copyForSameParent = false;
 		MultiEntityBayesianNetwork mebn = ex.export(new JSONObject(theory()), "S");
 		Findings.load(mebn, findings(), new ArrayList<String>());
 		double[] got = RoundTrip.query(mebn, ex, "Y", "c1").marginals;
-		assertEquals("the engine bug of #2086 is fixed: remove the copy node", 0.4 * 0.5 + 0.6 * 0.2, got[0], 1e-6);
+		if (engineHasTheFixOf2086()) {
+			assertEquals("a MEBN plug-in with the fix of #2086 must give the learner's row: #2086 is back", 0.4 * 0.9 + 0.6 * 0.2, got[0], 1e-6);
+			assertEquals(0.4 * 0.1 + 0.6 * 0.8, got[1], 1e-6);
+		} else {
+			assertEquals("remove the copy when the plug-in moves to 1.21.0, which has #2093 (the released 1.20.20's row)", 0.4 * 0.5 + 0.6 * 0.2, got[0],
+					1e-6);
+		}
+		System.out.println("SAMEPARENT engine without the copy: " + (engineHasTheFixOf2086() ? "MEBN plug-in has the fix of #2086 (#2093)" : "MEBN plug-in is the old one, #2086 still in it"));
 	}
 
 	/** #2090: the second feature is an ANY (state 1) over a to-one path, read through a copy. Same hidden parent, so the same answer as for VALUE. */

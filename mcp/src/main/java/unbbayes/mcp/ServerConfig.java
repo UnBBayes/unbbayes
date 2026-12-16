@@ -37,7 +37,13 @@ public final class ServerConfig {
 			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
 			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
 			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
+			"  --version, -V           print the server's version (to stdout) and exit",
 			"  --help                  print this text (to stderr) and exit");
+
+	/** The options that take a value; any other argument is an unknown option. */
+	private static final java.util.Set<String> VALUE_OPTIONS = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"--root", "--examples", "--max-file-mb", "--max-nodes", "--max-clique-entries", "--max-networks",
+			"--timeout-seconds", "--http", "--host", "--token", "--allow-origin"));
 
 	private final List<Path> roots;
 	/** Folders the tools may read but not write: the extension's bundled examples. */
@@ -48,6 +54,7 @@ public final class ServerConfig {
 	private int maxNetworks = 8;
 	private long timeoutMillis = 30_000L;
 	private boolean help;
+	private boolean version;
 	private boolean debug;
 	private boolean readOnly;
 	/** The HTTP port, or -1 for the stdio transport. */
@@ -108,6 +115,10 @@ public final class ServerConfig {
 				config.help = true;
 				continue;
 			}
+			if (arg.equals("--version") || arg.equals("-V")) {
+				config.version = true;
+				continue;
+			}
 			if (arg.equals("--read-only")) {
 				config.readOnly = true;
 				continue;
@@ -127,6 +138,10 @@ public final class ServerConfig {
 			if (arg.equals("--root") && (i + 1 >= args.length || args[i + 1].startsWith("--"))) {
 				// a launcher dropped an empty setting: the next argument is an option, not a folder
 				continue;
+			}
+			if (!VALUE_OPTIONS.contains(arg)) {
+				// name the culprit first: a misspelt flag must not read as "missing value", nor swallow the next argument
+				throw new IllegalArgumentException("unknown option: " + arg);
 			}
 			if (i + 1 >= args.length) {
 				throw new IllegalArgumentException("missing value after " + arg);
@@ -167,7 +182,7 @@ public final class ServerConfig {
 				config.allowedOrigins.add(origin(value));
 				break;
 			default:
-				throw new IllegalArgumentException("unknown option " + arg);
+				throw new IllegalArgumentException("unknown option: " + arg);
 			}
 		}
 		for (String value : rootValues) {
@@ -176,14 +191,14 @@ public final class ServerConfig {
 				roots.add(realFolder(value, createRoots));
 			}
 		}
-		if (roots.isEmpty() && createRoots && !config.help) {
+		if (roots.isEmpty() && createRoots && !config.help && !config.version) {
 			roots.add(realFolder(defaultRoot().toString(), true));
 		}
 		for (String value : exampleValues) {
 			Path examples = realFolder(value, false);
 			config.readOnlyRoots.add(examples);
 		}
-		if (roots.isEmpty() && !config.help) {
+		if (roots.isEmpty() && !config.help && !config.version) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
 		}
 		config.checkHttpOptions(env);
@@ -430,6 +445,11 @@ public final class ServerConfig {
 	ServerConfig withMaxNetworks(int count) {
 		this.maxNetworks = count;
 		return this;
+	}
+
+	/** True when {@code --version} or {@code -V} was given: print the version and exit. */
+	boolean isVersion() {
+		return version;
 	}
 
 	boolean isHelp() {

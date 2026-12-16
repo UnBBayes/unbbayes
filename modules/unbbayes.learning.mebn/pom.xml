@@ -39,6 +39,9 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- Internal until 0.5.0: nothing to deploy. -->
 		<maven.deploy.skip>true</maven.deploy.skip>
+		<!-- The released core this module is pinned to (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8). The
+		     bridge jar of a release (python/mebn-learning/bridge/build_bridge.py) is built on this core and on the released MEBN plug-in. -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 	</properties>
 
 	<dependencies>
@@ -51,7 +54,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0-SNAPSHOT</version>
+			<version>${unbbayes.core.release}</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- reads theory.json; the core uses the same version -->
@@ -104,4 +107,42 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<!--
+		Released dependencies only (#2100): no SNAPSHOT in a dependency, the core included. The module's own version (0.2.0-SNAPSHOT) is not a
+		dependency; it is set by the release process. Run: mvn -Prelease validate. The bridge jar is not built by Maven at all; see
+		python/mebn-learning/bridge/build_bridge.py.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<rules>
+										<requireReleaseDeps>
+											<message>The module cannot depend on a SNAPSHOT, the core included (#2100).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

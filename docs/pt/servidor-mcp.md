@@ -68,7 +68,10 @@ nos zips de cada sistema, `runtime/`, o Java em que o servidor roda. Confira se 
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # mostra a versão (vem na 1.2.1), por exemplo "unbbayes-mcp 1.2.1"
 ```
+
+Uma opção digitada errado aparece no erro (`unknown option: --x`), seguida do mesmo texto de ajuda.
 
 No macOS, se o sistema recusar executar o lançador porque ele veio da internet, rode uma vez
 `xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp`.

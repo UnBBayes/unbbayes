@@ -40,6 +40,13 @@ nó e suas mensagens. Descompacte-o também em `plugins/` e abra o UnBBayes em j
 `JAVA_OPTS="-Duser.language=ja" ./unbbayes.sh`. O resto do UnBBayes e a janela da MSBN continuam em inglês, e
 quatro textos da OOBN ainda não estão traduzidos ([#520](https://github.com/UnBBayes/unbbayes/issues/520)).
 
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **OOBN** e **MSBN** têm seus próprios ícones, ao lado de **BN**, do núcleo. Desde a OOBN 1.4.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/dark/00-menu.png#only-dark)
+
 ## O modelo
 
 A pasta do plug-in tem o exemplo `examples/oobn/StarTrek/`
