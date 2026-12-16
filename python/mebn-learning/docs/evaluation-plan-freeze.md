@@ -10,6 +10,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.1 | written 13 December 2026; in force since its merge on 14 December 2026 UTC | `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | `e3bf858de6c791c5c6310ffa000032b9e5ddf0fc` (#1791) | amendment 1, after the review of the hand-over (#1755): seeds derived from the run-freeze commit; the run freeze and the seal told apart; the brief rehearsed before the run freeze. Rommel approved it before the merge (#1719) |
 | 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | `7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb` (#1920) | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
 | 1.3 | written 15 December 2026 (UTC); in force since its merge | `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | `8f29d3945155903a76e8dc36d7edb34274a7fdf0` (#2013) | amendment 3, after Rommel's approval of benchmark B1 on 15 December 2026 (#1982), its pilot on OWL2Bench and a development study of the contexts named where none was planted: the set B1 (section 2.7), its arms (section 3.4), four measures (section 4), hypothesis H11 with three primary tests and their bars (section 5), threats T18 to T21. It changes nothing that H1 to H10 use. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (#1982) |
+| 1.4 | written 16 December 2026 (UTC); in force since its merge | `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 4, the size cap of H9 that reading R27 (entry 34) asked for: each drawn query is sized before any query runs, by build and triangulation only, with no table, no inference and no posterior seen; the size is the largest clique of the triangulated network, in cells; a query above L is redrawn, and the redraws are counted and reported; H9's claim narrows to queries whose largest clique is at most L cells; L is fixed in the run freeze from the frozen harness's measurement (#2127). No bar changes. Rommel's decision, verbatim, recorded by the Chief of Staff on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7759636881): "B", on 16 December 2026 at 04:50 UTC, answering the Uber TL's question of 03:51 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758547533), whose option (b) is this cap |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -25,6 +26,14 @@ None existed when version 1.2 was written.
 When version 1.3 was written, the confirmation runs of H1, H2 and H6 had been made (#1719) and the research lead had
 read their reports. No confirmation data of benchmark B1 existed, and no seed of B1 exists before its run freeze. The
 amendment concerns B1 only and changes nothing that H1 to H10 use.
+
+When version 1.4 was written, development runs of H9 had been seen (#2053, #2068, #2076) and no confirmatory data
+of H9 existed. Confirmatory data of H1, H2 and H6 existed; the amendment concerns H9 only. On the development run of
+`G-main/200`, 1 query of 1000 did not fit (h9-12 case-00 q3, largest clique 1,162,261,467 cells), and a query of
+387,420,489 cells peaked at 19.33 GB of resident memory, one process per query. These are development figures, not
+L: L is the largest number of cells such that every development query at or under it stayed under 20.00 GB of peak
+physical footprint (reading R27) in the frozen harness's measurement, rounded down to two significant figures, and
+it is written in the run freeze.
 
 ## Check it
 
@@ -88,6 +97,9 @@ run freeze).
 Since version 1.3 two more are open: the run freeze of benchmark B1, which fixes its harness, the generator with its
 options and the pool of universities before any confirmation seed of B1 exists (section 2.7); and a second ontology,
 chosen by an amendment before its data are seen (section 2.7).
+
+Since version 1.4 one more is open: L, the size cap of H9's queries, fixed in the run freeze from the frozen
+harness's measurement on development data (section 5, H9).
 
 ## Seeds that do not exist before the run freeze
 
