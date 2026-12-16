@@ -275,3 +275,14 @@ def test_an_all_causes_not_drawn_row_leaves_an_unchecked_family_unmarked(tmp_pat
     cov = json.loads((tmp_path / "h9-01" / "coverage.json").read_text())
     assert not any("unchecked_reason" in c for c in cov.values())
     assert "## Coverage: families left" not in (tmp_path / "size-cap.md").read_text()
+
+
+def test_only_a_family_whose_hidden_cause_query_the_cap_removed_is_stamped():
+    cov = {
+        "A": {"hidden": 0, "many": 0, "to_many_family": True},
+        "B": {"hidden": 0, "many": 0, "to_many_family": False},
+    }
+    assert [g["family"] for g in h9.coverage_gaps("h9-01", cov, {"A"})] == [
+        "A"
+    ]  # B was never covered for another reason: not stamped
+    assert h9.coverage_gaps("h9-01", cov, set()) == []

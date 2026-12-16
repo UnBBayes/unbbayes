@@ -261,11 +261,12 @@ def new_coverage(theory: dict) -> dict:
     }
 
 
-def coverage_gaps(theory: str, cov: dict) -> list[dict]:
+def coverage_gaps(theory: str, cov: dict, removed_by_cap: set[str] | None = None) -> list[dict]:
     """The families of a theory that ended without their class B check (no hidden-cause query, or, for a to-many family, none with a hidden slot instance).
 
     Called for a theory in which a query was not drawn for size: the coverage table says so for that family, and no query is moved to fill the gap
-    (the research lead's ruling on #2138).
+    (the research lead's ruling on #2138). With ``removed_by_cap`` only the families that a hidden-cause query was redrawn or not drawn for are
+    listed: a family that was never covered for another reason keeps its own reason (or none).
     """
     return [
         {
@@ -276,7 +277,8 @@ def coverage_gaps(theory: str, cov: dict) -> list[dict]:
             "to_many_family": c["to_many_family"],
         }
         for a, c in cov.items()
-        if c["hidden"] == 0 or (c["to_many_family"] and c["many"] == 0)
+        if (c["hidden"] == 0 or (c["to_many_family"] and c["many"] == 0))
+        and (removed_by_cap is None or a in removed_by_cap)
     ]
 
 
@@ -532,7 +534,8 @@ def main(argv: list[str] | None = None) -> int:
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
         if cap is not None and any(r["theory"] == d.name and r["kind"] == "hidden_cause" for r in log["not_drawn"]):
             # only a not-drawn hidden-cause query can leave a family without its class B check
-            gaps = coverage_gaps(d.name, cov)
+            asked = {r["attr"] for r in log["redrawn"] if r["theory"] == d.name and r["kind"] == "hidden_cause"}
+            gaps = coverage_gaps(d.name, cov, asked)
             for g in gaps:
                 cov[g["family"]]["unchecked_reason"] = "size_cap"  # marked in coverage.json, and listed in size-cap.md
             log["coverage_gaps"] += gaps
