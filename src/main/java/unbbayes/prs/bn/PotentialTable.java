@@ -243,6 +243,20 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	public int tableSize() {
 	   return dataPT.size;
 	}
+
+	/**
+	 * Checks that a cell count fits in a Java array.
+	 *
+	 * @param cells the number of cells a table would need, computed in <code>long</code>
+	 * @return <code>cells</code> as an <code>int</code>
+	 * @throws TableTooLargeException if <code>cells</code> is above {@link Integer#MAX_VALUE}
+	 */
+	public static int checkedTableSize(long cells) {
+		if (cells > Integer.MAX_VALUE) {
+			throw new TableTooLargeException(cells);
+		}
+		return (int) cells;
+	}
 	
 	// FIXME ROMMEL - THIS SHOULD NOT BE HERE!! FIX BUG REPORTED ABOUT ERROR WHEN REMOVING STATE FROM NODE
 	@Deprecated
@@ -399,7 +413,9 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 //			}
 		} else {
 			// the table will be expanded to this size
-			int newTableSize = numStatesOfNewVar * dataPT.size;
+			// #2194: multiply in long and refuse before allocating; an int product above 2^31 turns negative
+			// and used to crash with NegativeArraySizeException
+			int newTableSize = checkedTableSize((long) numStatesOfNewVar * dataPT.size);
 			// remember old values, because we are going to copy them into newer cells
 			int oldSize = dataPT.size;	// Unfortunately, dataPT.size can be different from dataPT.data.length
 			float[] oldValues = dataPT.data;
