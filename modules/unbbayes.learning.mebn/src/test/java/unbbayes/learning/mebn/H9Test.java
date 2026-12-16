@@ -174,30 +174,14 @@ public class H9Test {
 	}
 
 	/**
-	 * Which engine this run met (#2130): where the core and the MEBN plug-in are loaded from, and whether each has the fix that H9 needs, found by
-	 * reflection (the same two checks as the marker of #2120 and the H9 harness): the core's normalisation tolerance of 1e-6
-	 * (<code>PotentialTable.NORMALIZE_TOLERANCE</code>, #2124 for #2091) and <code>SSBNNode.getAllArgumentsForMFrag</code> (#2093). The module is
-	 * pinned to a released core, so a green run on the old tolerance says so here instead of looking the same as a run on the fixed one.
+	 * Which engine this run met (#2130): the one line the H9 harness prints, {@link H9Query#engine()} (where the core and the plug-in are loaded from
+	 * and whether they have #2124, #2116, #2151 and #2093, with the restart constants), with the home folder written as <code>~</code> so the line can be
+	 * pasted. The module is pinned to a released core, so a green run on an old core says so here instead of looking the same as a run on the fixed one.
 	 */
 	static String engine() {
-		boolean tolerance = true, plugin = true;
-		try {
-			unbbayes.prs.bn.PotentialTable.class.getDeclaredField("NORMALIZE_TOLERANCE");
-		} catch (NoSuchFieldException e) {
-			tolerance = false;
-		}
-		try {
-			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
-		} catch (NoSuchMethodException e) {
-			plugin = false;
-		}
-		return "engine: core " + where(unbbayes.prs.bn.PotentialTable.class) + " (normalisation tolerance 1e-6 of #2124: " + tolerance + "), plug-in "
-				+ where(unbbayes.prs.mebn.ssbn.SSBNNode.class) + " (#2093: " + plugin + ")";
-	}
-
-	private static String where(Class<?> c) {
-		java.security.CodeSource cs = c.getProtectionDomain().getCodeSource();
-		return cs == null || cs.getLocation() == null ? "unknown" : cs.getLocation().getPath();
+		String home = System.getProperty("user.home");
+		String line = "engine: " + H9Query.engine();
+		return home == null || home.isEmpty() ? line : line.replace(home, "~");
 	}
 
 	/** The kind of a query; a hidden-cause query is split by whether it has any other evidence (the doc reports both parts). */
