@@ -1,0 +1,696 @@
+"""H9's queries, each in its own JVM under ``heavyrun``, with the peak memory of each (R27, #2076, freeze record #2126).
+
+``python -m mebn_learning.h9_run H9DIR --out OUTDIR --heavyrun PATH [--classpath CP] [--heavy]`` answers the queries of the H9 cases in ``H9DIR`` (the
+folders written by ``python -m mebn_learning.h9``) one after the other, each in a fresh JVM with the same ``-Xmx`` (a constant of this file,
+:data:`XMX`) and under ``heavyrun --max-gb 20``. R17's 20 GB is judged on heavyrun's peak **physical footprint**, which counts the compressed and
+swapped pages that the resident size leaves out; the peak resident size is recorded next to it. The run writes ``h9-memory.json`` and
+``h9-memory.md``: for each query the cells of the largest clique and of all cliques, the peak footprint, the peak RSS, the time and the difference to
+the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
+listed with its clique size from the sizes pass when there is one, never dropped.
+
+**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093". The sizes pass (``--cliques-only``) and ``python -m mebn_learning.h9 --cap`` make the same check first (:func:`check_engine`), because the sizes decide which queries a frozen case keeps.
+
+``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum fill, with the seeded restarts above 2^20 cells) and writes
+the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
+L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from . import mtheory
+
+XMX = "19g"  # R27: one value for every query, fixed here before the run
+PEAK_LIMIT_GB = (
+    20.0  # R17: the whole process's physical footprint, at most 20 GB (GB = 2**30 bytes, as heavyrun counts)
+)
+BAR = 1e-6  # H9's bar for the difference to the learner's posterior
+H9_QUERY_CLASS = "unbbayes.learning.mebn.H9Query"
+SIZES_XMX = "4g"  # building the SSBN and triangulating it needs no tables
+LIMITS = (2**20, 10**7, 10**8, 10**9)  # the size limits L of the redraw estimate
+GB = 2**30
+HEAVYRUN_EXIT_CAP = 77  # heavyrun stopped the run: its footprint passed the cap (or swap or pressure rose)
+HEAVYRUN_EXIT_LOCK = 75  # heavyrun could not take the lock: another heavy run held it
+
+_HEAVYRUN_LINE = re.compile(r"peak total ([0-9.]+) GB, peak of one process ([0-9.]+) GB")
+
+
+def heavy_queries() -> list[str]:
+    """The 17 heaviest queries of H9, as keys (the list file next to this module)."""
+    text = (Path(__file__).parent / "h9_heavy_queries.txt").read_text()
+    return [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+
+
+def list_queries(h9dir: Path, only: list[str] | None = None) -> list[tuple[str, str, int]]:
+    """``[(theory folder, case file stem, query index)]`` in the order of the files; ``only`` keeps the keys ``h9-NN:case-CC:Q``."""
+    out: list[tuple[str, str, int]] = []
+    for t in sorted(p for p in h9dir.iterdir() if p.is_dir() and p.name.startswith("h9-")):
+        for cf in sorted(t.glob("case-*.json")):
+            for q in range(len(json.loads(cf.read_text())["queries"])):
+                out.append((t.name, cf.stem, q))
+    if only:
+        wanted = set(only)
+        out = [x for x in out if f"{x[0]}:{x[1]}:{x[2]}" in wanted]
+    return out
+
+
+def _process_table() -> dict[int, tuple[int, int]]:
+    """``{pid: (parent pid, resident bytes)}`` for every process."""
+    done = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True, check=False)
+    table: dict[int, tuple[int, int]] = {}
+    for line in done.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and all(x.isdigit() for x in parts):
+            table[int(parts[0])] = (int(parts[1]), int(parts[2]) * 1024)
+    return table
+
+
+def _largest_descendant_rss(root: int, table: dict[int, tuple[int, int]]) -> int:
+    """The largest resident size among the descendants of ``root`` (the JVM, under the wrapper), not the wrapper itself."""
+    children: dict[int, list[int]] = {}
+    for pid, (ppid, _rss) in table.items():
+        children.setdefault(ppid, []).append(pid)
+    best, stack = 0, list(children.get(root, []))
+    while stack:
+        pid = stack.pop()
+        best = max(best, table[pid][1])
+        stack.extend(children.get(pid, []))
+    return best
+
+
+def run_measured(cmd: list[str], interval: float = 0.1) -> tuple[int, str, str, int]:
+    """Runs ``cmd`` and returns ``(exit code, stdout, stderr, peak RSS in bytes)``.
+
+    The peak resident size is the largest of any descendant of ``cmd`` (the JVM under heavyrun), sampled from ``ps`` while it runs; with no
+    descendant (a command that is the JVM itself) it is the process's own.
+    """
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    chunks: dict[str, str] = {}
+
+    def drain(name: str, stream) -> None:
+        chunks[name] = stream.read()
+
+    threads = [threading.Thread(target=drain, args=(n, s)) for n, s in (("out", proc.stdout), ("err", proc.stderr))]
+    for t in threads:
+        t.start()
+    peak = 0
+    while proc.poll() is None:
+        table = _process_table()
+        sample = _largest_descendant_rss(proc.pid, table) or table.get(proc.pid, (0, 0))[1]
+        peak = max(peak, sample)
+        time.sleep(interval)
+    for t in threads:
+        t.join()
+    return proc.returncode, chunks.get("out", ""), chunks.get("err", ""), peak
+
+
+def heavyrun_command(
+    heavyrun: Path, key: str, cmd: list[str], limit_gb: float = PEAK_LIMIT_GB, wait_min: float = 600
+) -> list[str]:
+    """``python3 heavyrun.py --label KEY --max-gb LIMIT --wait-min N -- CMD``: one heavy job at a time, stopped past ``limit_gb`` of footprint."""
+    return [
+        sys.executable,
+        str(heavyrun),
+        "--label",
+        key,
+        "--max-gb",
+        f"{limit_gb:g}",
+        "--wait-min",
+        f"{wait_min:g}",
+        "--",
+        *cmd,
+    ]
+
+
+def parse_heavyrun(err: str) -> tuple[float | None, float | None]:
+    """``(peak total footprint GB, peak footprint of one process GB)`` from heavyrun's closing line, ``None`` when it is not there."""
+    found = _HEAVYRUN_LINE.findall(err)
+    if not found:
+        return None, None
+    total, one = found[-1]
+    return float(total), float(one)
+
+
+def classify(
+    key: str,
+    code: int,
+    out: str,
+    err: str,
+    rss: int,
+    limit_gb: float = PEAK_LIMIT_GB,
+    sizes: dict[str, int] | None = None,
+) -> dict:
+    """One row of the report.
+
+    ``status`` is ``ok`` or one of the R23 reasons: ``over_limit`` (footprint past the limit, heavyrun stopped it), ``out_of_memory``, ``failed``
+    or ``different`` (a posterior beyond the bar). ``peak_footprint_gb`` is heavyrun's peak total, ``peak_rss_gb`` the resident peak.
+    """
+    total, one = parse_heavyrun(err)
+    row: dict = {
+        "key": key,
+        "peak_footprint_gb": None if total is None else round(total, 2),
+        "peak_footprint_one_process_gb": None if one is None else round(one, 2),
+        "peak_rss_gb": round(rss / GB, 2),
+        "largest_clique_before_inference": (sizes or {}).get(key),
+    }
+    line = next((ln for ln in out.splitlines() if ln.startswith("H9Q ")), None)
+    if code != 0 or line is None:
+        oom = "OutOfMemoryError" in err or code == 137
+        stopped = code == HEAVYRUN_EXIT_CAP
+        row.update(difference=None, seconds=None, largest_clique_cells=None, total_clique_cells=None, kind=None)
+        if stopped:
+            row["status"] = "over_limit"
+            row["reason"] = f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
+        elif code == HEAVYRUN_EXIT_LOCK:
+            row["status"] = "failed"
+            row["reason"] = "heavyrun could not take its lock (another heavy run); not run"
+        elif oom:
+            row["status"] = "out_of_memory"
+            row["reason"] = "OutOfMemoryError"
+        else:
+            row["status"] = "failed"
+            row["reason"] = (
+                [ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"]
+            )[-1][:200]
+        return row
+    data = json.loads(line[4:])
+    row.update(
+        kind=data["kind"],
+        difference=data["difference"],
+        seconds=data["seconds"],
+        largest_clique_cells=data["largest_clique_cells"],
+        total_clique_cells=data["total_clique_cells"],
+    )
+    tri = data.get("triangulation") or {}
+    row.update(
+        first_order_largest_clique=tri.get("first_largest_clique_cells"),
+        restarts_run=tri.get("restarts_run"),
+        safety_net_fired=bool(tri.get("safety_net_fired")),
+    )
+    footprint = row["peak_footprint_gb"]
+    if row["safety_net_fired"]:
+        row["status"] = "failed"
+        row["reason"] = "the triangulation's wall-clock safety net fired, so its order depends on the machine"
+    elif footprint is not None and footprint > limit_gb:
+        row["status"] = "over_limit"
+    elif data["difference"] > BAR:
+        row["status"] = "different"
+    else:
+        row["status"] = "ok"
+    return row
+
+
+def _cells(v) -> str:
+    return "not measured" if v is None else f"{v:,}"
+
+
+def _gb(v) -> str:
+    return "not measured" if v is None else f"{v:.2f}"
+
+
+def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
+    out = [
+        "# H9 memory per query (R27)",
+        "",
+        (
+            f"One JVM per query under `heavyrun --max-gb {limit_gb:g}`, `-Xmx{xmx}`, sequential. **Footprint** = heavyrun's peak physical footprint "
+            f"(compressed and swapped pages included), the figure R17's {limit_gb:.2f} GB is judged on; **RSS** = the JVM's peak resident size. "
+            f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree."
+        ),
+        "",
+        "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        diff = "-" if r["difference"] is None else f"{r['difference']:.1e}"
+        secs = "-" if r["seconds"] is None else f"{r['seconds']:.0f}"
+        out.append(
+            f"| {r['key']} | {r['kind'] or '-'} | {_cells(r.get('first_order_largest_clique'))} | {_cells(r['largest_clique_cells'])} | "
+            f"{'-' if r.get('restarts_run') is None else r['restarts_run']} | {_cells(r['total_clique_cells'])} | "
+            f"{_gb(r['peak_footprint_gb'])} | {_gb(r['peak_rss_gb'])} | {secs} | {diff} | {r['status']} |"
+        )
+    r23 = [r for r in rows if r["status"] != "ok"]
+    out += ["", f"**{len(rows)} queries; {len(rows) - len(r23)} ok; {len(r23)} R23 rows.**", ""]
+    if r23:
+        out += ["## R23 rows (reported, not dropped)", ""]
+        for r in r23:
+            why = (
+                r.get("reason")
+                or {"over_limit": f"footprint above {limit_gb:.2f} GB", "different": "difference above the bar"}[
+                    r["status"]
+                ]
+            )
+            size = (
+                r["largest_clique_cells"]
+                if r["largest_clique_cells"] is not None
+                else r.get("largest_clique_before_inference")
+            )
+            out.append(
+                f"- `{r['key']}`: {r['status']} ({why}); footprint {_gb(r['peak_footprint_gb'])} GB; RSS {_gb(r['peak_rss_gb'])} GB; "
+                f"largest clique {_cells(size)} cells."
+            )
+        out.append("")
+    return "\n".join(out)
+
+
+STATES_LIMIT = 10  # R29 (#2182): the exporter picks states by position and the engine sorts them by name, which is wrong from 11 states up
+STATES_REFUSAL = "H9 refuses a world with an attribute of more than 10 states (R29, #2182)"
+
+
+def largest_states(h9dir: Path) -> tuple[int, str]:
+    """The largest number of states of any attribute (or node of the exported MTheory) in the H9 folder, and where it is.
+
+    Reads every theory (its schema and each family) and every case (the states it observes), so it covers the training and the query worlds
+    and every node the exporter will write. Reads only; it never drops a world.
+    """
+    best, where = 0, "no theory"
+    for theory in sorted(p for p in h9dir.iterdir() if p.is_dir() and p.name.startswith("h9-")):
+        doc = json.loads((theory / "theory.json").read_text())
+        found = [(a["r"], f"{theory.name}:{a['name']}") for a in doc["schema"]["attrs"]]
+        found += [(f["states"], f"{theory.name}:{name} (family)") for name, f in doc["families"].items()]
+        for case in sorted(theory.glob("case-*.json")):
+            fixture = json.loads(case.read_text())
+            for attr, values in fixture.get("states", {}).get("values", {}).items():
+                if values:
+                    found.append((max(values) + 1, f"{theory.name}:{case.stem}:{attr} (observed)"))
+        for n, w in found:
+            if n > best:
+                best, where = n, w
+    return best, where
+
+
+ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
+
+
+def _git_state(path: str) -> str | None:
+    """``COMMIT`` or ``COMMIT+dirty`` of the git checkout that holds ``path`` (a ``target/classes`` folder), ``None`` for a jar or no checkout."""
+    p = Path(path)
+    if not p.is_dir():
+        return None
+    head = subprocess.run(["git", "-C", str(p), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    if head.returncode != 0:
+        return None
+    dirty = subprocess.run(
+        ["git", "-C", str(p), "status", "--porcelain"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return head.stdout.strip() + ("+dirty" if dirty else "")
+
+
+def _sha256(path: str) -> str | None:
+    import hashlib
+
+    p = Path(path)
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+
+def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
+    """The engine the JVM runs on, from ``H9Query --engine``, with the commit of each code source (a ``target/classes`` folder's git HEAD, or a jar's sha256)."""
+    cmd = mtheory.java_command(["--engine"], classpath, java, main_class=H9_QUERY_CLASS)
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    line = next((ln for ln in done.stdout.splitlines() if ln.startswith("H9E ")), None)
+    if done.returncode != 0 or line is None:
+        raise mtheory.JavaSideError(
+            f"could not read the engine's code sources (exit {done.returncode}): {done.stderr.strip()[-300:]}"
+        )
+    info = json.loads(line[4:])
+    for k in ("core", "plugin", "harness"):
+        src = info[f"{k}_source"]
+        info[f"{k}_commit"] = _git_state(src)
+        info[f"{k}_sha256"] = _sha256(src)
+        info[f"{k}_source"] = _private(src)  # after the commit is read: the report must not carry the home folder
+    return info
+
+
+def _private(path: str) -> str:
+    """The path with the user's home folder written as ``~``, so that a committed report does not carry a private path."""
+    home = str(Path.home())
+    return "~" + path[len(home) :] if path.startswith(home) else path
+
+
+OLD_CORE_PROBLEMS = (
+    "#2109",
+    "#2116",
+    "#2151",
+)  # the only refusals --allow-old-core waives: the triangulation of the core
+
+
+def check_engine(
+    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False
+) -> tuple[dict, int]:
+    """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries.
+
+    ``allow_old_core`` (``--allow-old-core``, for a comparison with an old core only; a freeze run never sets it) waives the refusal for a core
+    without #2109's min-fill or #2151's restarts; it is printed and recorded in the engine (and so in every report), never silent.
+    """
+    engine = engine_info(classpath, java)
+    problems = engine_problems(engine)
+    if allow_old_core:
+        waived = [pr for pr in problems if any(tag in pr for tag in OLD_CORE_PROBLEMS)]
+        if waived:
+            engine["allow_old_core"] = True
+            print(
+                "WARNING --allow-old-core: " + "; ".join(waived) + " (comparison only, never a freeze run)",
+                file=sys.stderr,
+            )
+            problems = [pr for pr in problems if pr not in waived]
+    if problems:
+        print(
+            f"{ENGINE_REFUSAL}: "
+            + "; ".join(problems)
+            + f". Class path used: core from {engine['core_source']}, plug-in from {engine['plugin_source']}.",
+            file=sys.stderr,
+        )
+        return engine, 4
+    return engine, 0
+
+
+def engine_problems(info: dict) -> list[str]:
+    """Why this engine cannot run H9; empty when it can."""
+    out = []
+    if not info.get("core_has_2124_tolerance"):
+        out.append("the core lacks #2091's normalisation tolerance (PotentialTable.NORMALIZE_TOLERANCE, #2124)")
+    if not info.get("core_has_2109_min_fill"):
+        out.append("the core lacks #2109's minimum-fill triangulation (JunctionTreeAlgorithm.getMinFillNode, #2116)")
+    if not info.get("core_has_2151_restarts"):
+        out.append("the core lacks #2109's seeded restarts (JunctionTreeAlgorithm.getLastTriangulationReport, #2151)")
+    if not info.get("plugin_has_2093"):
+        out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
+    return out
+
+
+def render_engine(info: dict) -> str:
+    def src(k: str) -> str:
+        where = info[f"{k}_source"]
+        rev = info.get(f"{k}_commit") or (
+            f"sha256 {info[f'{k}_sha256']}" if info.get(f"{k}_sha256") else "no commit known"
+        )
+        return f"`{where}` ({rev})"
+
+    return "\n".join(
+        [
+            "## Engine used",
+            "",
+            f"- core: {src('core')}; has #2091's tolerance (#2124): {info['core_has_2124_tolerance']}; has #2109's minimum-fill triangulation (#2116): {info['core_has_2109_min_fill']}",
+            f"- triangulation restarts (#2151): {info.get('core_has_2151_restarts')}; constants of the core: "
+            + ", ".join(
+                f"{k.removeprefix('DEFAULT_TRIANGULATION_').lower()} {v:,}"
+                for k, v in (info.get("triangulation_constants") or {}).items()
+            ),
+            f"- MEBN plug-in: {src('plugin')}; has #2093: {info['plugin_has_2093']}",
+            f"- learning module (harness): {src('harness')}",
+            (
+                f"- largest number of states of any attribute in the worlds: {info.get('largest_states', '-')} "
+                f"({info.get('largest_states_where', '-')}); the run refuses above {STATES_LIMIT} (R29, #2182)"
+            ),
+            f"- Java: {info['java']}",
+            *(
+                ["- **OLD CORE ALLOWED (`--allow-old-core`): a comparison, never a freeze run.**"]
+                if info.get("allow_old_core")
+                else []
+            ),
+            "",
+        ]
+    )
+
+
+def load_references(h9dir: Path) -> dict[str, dict]:
+    """``{theory: references.json}`` for the theories that have it (``python -m mebn_learning.h9`` writes it, plan 2.3)."""
+    out: dict[str, dict] = {}
+    for t in sorted(p for p in h9dir.iterdir() if p.is_dir() and p.name.startswith("h9-")):
+        f = t / "references.json"
+        if f.is_file():
+            out[t.name] = json.loads(f.read_text())
+    return out
+
+
+def render_references(refs: dict[str, dict], theories: list[str]) -> str:
+    """The section of references left out per training world; a theory without the file is said to be unrecorded, never skipped."""
+    out = [
+        "## References left out, per training world (plan 2.3)",
+        "",
+        "| theory | relation rows checked in the training world | references left out | all worlds (training and cases): rows checked | left out |",
+        "|---|---|---|---|---|",
+    ]
+    for t in theories:
+        r = refs.get(t)
+        if r is None:
+            out.append(f"| {t} | not recorded | not recorded | not recorded | not recorded |")
+            continue
+        tw, aw = r["training_world"], r["all_worlds"]
+        out.append(
+            f"| {t} | {tw['relation_rows_checked']:,} | {tw['references_left_out']} | {aw['relation_rows_checked']:,} | {aw['references_left_out']} |"
+        )
+    return "\n".join(out) + "\n"
+
+
+def render_size_cap(h9dir: Path) -> str:
+    """The size-cap report of the plan (``h9.py --cap`` writes ``size-cap.json``) as a section; empty when the cases were drawn without a cap."""
+    f = h9dir / "size-cap.json"
+    if not f.is_file():
+        return ""
+    from .h9 import render_size_report
+
+    return (
+        render_size_report(json.loads(f.read_text()))
+        .replace("# H9 size cap", "## H9 size cap", 1)
+        .replace("\n## ", "\n### ")
+    )
+
+
+def load_sizes(out: Path) -> dict[str, int]:
+    f = out / "h9-sizes.json"
+    if not f.is_file():
+        return {}
+    return {
+        r["key"]: r["largest_clique_cells"]
+        for r in json.loads(f.read_text())["queries"]
+        if r.get("largest_clique_cells") is not None
+    }
+
+
+def run_all(
+    h9dir: Path,
+    out: Path,
+    heavyrun: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    only: list[str] | None = None,
+    xmx: str = XMX,
+    limit_gb: float = PEAK_LIMIT_GB,
+    engine: dict | None = None,
+) -> list[dict]:
+    rows: list[dict] = []
+    sizes = load_sizes(out)
+    refs = load_references(h9dir)
+    theories = sorted({t for t, _c, _q in list_queries(h9dir, only)})
+    for theory, case, q in list_queries(h9dir, only):
+        key = f"{theory}:{case}:{q}"
+        jvm = mtheory.java_command(
+            [str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{xmx}",)
+        )
+        code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
+        row = classify(key, code, so, se, rss, limit_gb, sizes)
+        rows.append(row)
+        print(
+            f"{key}: {row['status']} footprint {_gb(row['peak_footprint_gb'])} GB, RSS {_gb(row['peak_rss_gb'])} GB",
+            flush=True,
+        )
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "h9-memory.json").write_text(
+            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "queries": rows}, indent=1) + "\n"
+        )
+        (out / "h9-memory.md").write_text(
+            render(rows, xmx, limit_gb)
+            + "\n"
+            + (render_engine(engine) + "\n" if engine else "")
+            + render_references(refs, theories)
+        )
+    return rows
+
+
+def sizes_summary(rows: list[dict], limits: tuple[int, ...] = LIMITS) -> dict:
+    """How many queries have a largest clique above each limit L, of those that could be sized."""
+    sized = [r["largest_clique_cells"] for r in rows if r.get("largest_clique_cells") is not None]
+    return {
+        "queries": len(rows),
+        "sized": len(sized),
+        "errors": len(rows) - len(sized),
+        "largest": max(sized) if sized else None,
+        "above": {str(limit): sum(1 for c in sized if c > limit) for limit in limits},
+    }
+
+
+def render_sizes(rows: list[dict], summary: dict) -> str:
+    out = [
+        "# H9 largest clique per query, triangulated before inference",
+        "",
+        (
+            "Minimum-fill triangulation with the seeded restarts, as the engine does it, on the SSBN of each query; no tables, no propagation. "
+            f"{summary['queries']} queries; {summary['sized']} sized, {summary['errors']} could not be built or sized (an error row has the reason)."
+        ),
+        "",
+        "| limit L (cells) | queries with a largest clique above L | share |",
+        "|---|---|---|",
+    ]
+    for limit, n in summary["above"].items():
+        share = n / summary["sized"] if summary["sized"] else 0
+        out.append(f"| {int(limit):,} | {n} | {share:.1%} |")
+    out += [
+        "",
+        f"Largest of all: {_cells(summary['largest'])} cells.",
+        "",
+        "| query | kind | largest clique (cells) |",
+        "|---|---|---|",
+    ]
+    for r in rows:
+        cells = r.get("largest_clique_cells")
+        out.append(
+            f"| {r['key']} | {r.get('kind', '-')} | {'error: ' + r['error'][:80] if cells is None else f'{cells:,}'} |"
+        )
+    return "\n".join(out) + "\n"
+
+
+def size_case(
+    theory: dict,
+    fixture: dict,
+    name: str,
+    classpath: str | None = None,
+    java: str | None = None,
+    workdir: Path | None = None,
+) -> list[int]:
+    """The largest clique, triangulated before inference, of each query of one drawn case (no tables, no inference, no answers read).
+
+    Writes the theory and the case to a scratch folder and asks the sizes pass for them; one value per query, in order. A query that cannot be
+    built is an error, not a size: the draw must not go on with it unseen.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+        d = Path(tmp) / name
+        d.mkdir()
+        (d / "theory.json").write_text(json.dumps(theory))
+        (d / "case-00.json").write_text(json.dumps(fixture))
+        cmd = mtheory.java_command(
+            ["--sizes", tmp, name], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",)
+        )
+        done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
+    fired = [r for r in rows if (r.get("triangulation") or {}).get("safety_net_fired")]
+    if fired:
+        raise mtheory.JavaSideError(
+            f"{name}: the triangulation's wall-clock safety net fired on {fired[0]['key']}, so its size depends on the machine "
+            "and the draw cannot keep or redraw it"
+        )
+    if done.returncode != 0 or len(rows) != len(fixture["queries"]) or any("error" in r for r in rows):
+        raise mtheory.JavaSideError(
+            f"{name}: the size of the drawn queries could not be read (exit {done.returncode}): "
+            + (next((r["error"] for r in rows if "error" in r), "") or done.stderr.strip()[-300:])
+        )
+    return [r["largest_clique_cells"] for r in rows]
+
+
+def run_sizes(
+    h9dir: Path,
+    out: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    prefix: str | None = None,
+    states: tuple[int, str] | None = None,
+    engine: dict | None = None,
+) -> list[dict]:
+    args = ["--sizes", str(h9dir)] + ([prefix] if prefix else [])
+    cmd = mtheory.java_command(args, classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",))
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
+    if done.returncode != 0 or not rows:
+        raise mtheory.JavaSideError(f"the sizes pass failed (exit {done.returncode}): {done.stderr.strip()[-300:]}")
+    for r in rows:
+        if (r.get("triangulation") or {}).get("safety_net_fired"):
+            # its size depends on the machine's speed: not a size, an error (a failed query, as in the memory run)
+            r["unreliable_largest_clique_cells"] = r.pop("largest_clique_cells", None)
+            r["largest_clique_cells"] = None
+            r["error"] = "the triangulation's wall-clock safety net fired, so its size depends on the machine"
+    out.mkdir(parents=True, exist_ok=True)
+    summary = sizes_summary(rows)
+    (out / "h9-sizes.json").write_text(
+        json.dumps({"summary": summary, "engine": engine, "queries": rows}, indent=1) + "\n"
+    )
+    text = render_sizes(rows, summary)
+    if engine:
+        text += "\n" + render_engine(engine)
+    if states:
+        text += f"\nLargest number of states of any attribute in these worlds: {states[0]} ({states[1]}); the limit is {STATES_LIMIT} (R29).\n"
+    (out / "h9-sizes.md").write_text(text)
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument(
+        "h9dir", type=Path, help="the folder with the h9-NN theory folders (python -m mebn_learning.h9 writes them)"
+    )
+    p.add_argument("--out", type=Path, required=True, help="folder for h9-memory.* (or h9-sizes.* with --sizes)")
+    p.add_argument("--heavyrun", type=Path, help="the org's core/heavyrun.py (required for the memory run)")
+    p.add_argument(
+        "--classpath",
+        help="the Java class path, or a bridge jar (default: $MEBN_LEARNING_CLASSPATH, else the cached bridge jar)",
+    )
+    p.add_argument("--java", help="the java executable")
+    p.add_argument("--only", nargs="*", help="only these queries, as h9-NN:case-CC:Q")
+    p.add_argument(
+        "--heavy",
+        action="store_true",
+        help="only the 17 heaviest queries (h9_heavy_queries.txt), the ones R27 measures",
+    )
+    p.add_argument(
+        "--cliques-only",
+        "--sizes",
+        dest="sizes",
+        action="store_true",
+        help="no inference: the largest clique of every query, triangulated before inference",
+    )
+    p.add_argument(
+        "--allow-old-core",
+        action="store_true",
+        help="compare with a core that lacks #2109/#2151 (logged and recorded in the report); a freeze run never sets it",
+    )
+    p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
+    args = p.parse_args(argv)
+    if args.allow_old_core and args.heavy:
+        p.error("--allow-old-core is for a comparison; the --heavy run of the freeze never uses it")
+    states, states_where = largest_states(args.h9dir)
+    if states > STATES_LIMIT:
+        print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
+        return 5
+    if args.sizes:
+        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+        if refused:
+            return refused
+        rows = run_sizes(
+            args.h9dir, args.out, args.classpath, args.java, args.theory_prefix, (states, states_where), engine
+        )
+        print(f"sized {sum(1 for r in rows if r.get('largest_clique_cells') is not None)} of {len(rows)} queries")
+        return 0
+    if not args.heavyrun or not args.heavyrun.is_file():
+        p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
+    only = heavy_queries() if args.heavy else args.only
+    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+    engine["largest_states"], engine["largest_states_where"] = states, states_where
+    if refused:
+        return refused
+    rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
+    if any(r["status"] == "different" for r in rows):
+        return 1
+    return 3 if any(r["status"] != "ok" for r in rows) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

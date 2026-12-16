@@ -169,6 +169,13 @@ Text mode's `-i FILE` reads evidence with [`EvidenceIO`](../../src/main/java/unb
 one `NODE: STATE` per line, where `STATE` is a state name or its index starting at 1, and `#` starts a
 comment. See [Check it from the command line](../get-started/first-network.md#check-it-from-the-command-line).
 
+- A state name may hold spaces: the state is the rest of the line after the colon, so `C5: no defect` sets the
+  state `no defect`. Quotes around the name are allowed and removed (`C5: "no defect"`).
+- An unknown node, an unknown state, a state number outside the node's states, or a node with no state is an
+  error that names the file and the line (`evidence.txt, line 3: node C5 has no state "maybe" (its states: no
+  defect, defect).`), printed before the usage text. From 4.50.0 an unknown node is an error too; earlier
+  versions skipped such a line without a word ([#292](https://github.com/UnBBayes/unbbayes/issues/292)).
+
 ## Formats of plug-ins (not on `main`)
 
 These formats belong to plug-ins whose source is not on `main`. It is being imported in

@@ -47,6 +47,18 @@ export function Home({ messages, fetcher, open }: HomeProps) {
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
+  // Back from the editor: the browser may restore this page from its back/forward cache (bfcache) exactly as it was left,
+  // "Working…" with every button disabled, since the page never reloads (#2162). A restored page is idle again.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setWork({ kind: 'idle' });
+      }
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
   const explain = (error: unknown): string => {
     if (error instanceof ServiceError) {
       return explainServiceError(error, messages);

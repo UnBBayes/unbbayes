@@ -58,6 +58,17 @@ public class NetworkSession {
 	public static final int DEFAULT_MAX_STATES = 50;
 	/** Default for {@link #getMaxCliqueEntries()}: keeps compile and query fast. */
 	public static final long DEFAULT_MAX_CLIQUE_ENTRIES = 2000000L;
+	/** The most rows a data set may have unless {@link #setMaxDataRows} says otherwise (#1088). */
+	public static final int DEFAULT_MAX_DATA_ROWS = 100000;
+	/** The most columns a data set may have unless {@link #setMaxDataVariables} says otherwise (#1088). */
+	public static final int DEFAULT_MAX_DATA_VARIABLES = 200;
+	/**
+	 * The most cells (rows times columns) all of a session's data sets may hold together unless
+	 * {@link #setMaxDataCells} says otherwise: one data set of the largest size (#1088).
+	 */
+	public static final long DEFAULT_MAX_DATA_CELLS = (long) DEFAULT_MAX_DATA_ROWS * DEFAULT_MAX_DATA_VARIABLES;
+	/** How long learn_network and fit_cpts may run unless {@link #setLearnTimeoutSeconds} says otherwise. */
+	public static final int DEFAULT_LEARN_TIMEOUT_SECONDS = 120;
 
 	private ProbabilisticNetwork network;
 	private File file;
@@ -72,6 +83,12 @@ public class NetworkSession {
 	/** See {@link #setMaxEstimatedCells(long)}; 0 for no pre-check. */
 	private long maxEstimatedCells;
 	private boolean exactNodeNames;
+	/** The data sets load_data read, by name, in the order they were loaded (#1088). */
+	private final LinkedHashMap<String, DataTable> datasets = new LinkedHashMap<String, DataTable>();
+	private int maxDataRows = DEFAULT_MAX_DATA_ROWS;
+	private int maxDataVariables = DEFAULT_MAX_DATA_VARIABLES;
+	private long maxDataCells = DEFAULT_MAX_DATA_CELLS;
+	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -203,6 +220,67 @@ public class NetworkSession {
 	/** @see #isExactNodeNames() */
 	public void setExactNodeNames(boolean exactNodeNames) {
 		this.exactNodeNames = exactNodeNames;
+	}
+
+	/** The most rows load_data accepts (#1088). */
+	public int getMaxDataRows() {
+		return maxDataRows;
+	}
+
+	/** Sets the most rows load_data accepts; at least 1. */
+	public void setMaxDataRows(int maxDataRows) {
+		this.maxDataRows = Math.max(1, maxDataRows);
+	}
+
+	/** The most columns (variables) load_data accepts (#1088). */
+	public int getMaxDataVariables() {
+		return maxDataVariables;
+	}
+
+	/** Sets the most columns load_data accepts; at least 1. */
+	public void setMaxDataVariables(int maxDataVariables) {
+		this.maxDataVariables = Math.max(1, maxDataVariables);
+	}
+
+	/**
+	 * The most cells (rows times columns) the session's data sets may hold together; load_data
+	 * refuses a data set that would pass it with {@link ActionException#TOO_LARGE}, so a client
+	 * that loads data under new names cannot fill the memory (#1088).
+	 */
+	public long getMaxDataCells() {
+		return maxDataCells;
+	}
+
+	/** Sets the most cells all data sets may hold together; at least 1. */
+	public void setMaxDataCells(long maxDataCells) {
+		this.maxDataCells = Math.max(1, maxDataCells);
+	}
+
+	/**
+	 * How many seconds learn_network and fit_cpts may run before they are stopped with
+	 * {@link ActionException#TIMEOUT} (#1088; {@code --learn-timeout-seconds} in the MCP server).
+	 */
+	public int getLearnTimeoutSeconds() {
+		return learnTimeoutSeconds;
+	}
+
+	/** Sets the learning time limit in seconds; at least 1. */
+	public void setLearnTimeoutSeconds(int seconds) {
+		this.learnTimeoutSeconds = Math.max(1, seconds);
+	}
+
+	/**
+	 * The data sets load_data read, by name, oldest first (#1088). They belong to the session,
+	 * not to the network: opening another network keeps them, and undo does not touch them.
+	 */
+	public Map<String, DataTable> getDatasets() {
+		return Collections.unmodifiableMap(datasets);
+	}
+
+	/** Keeps {@code data} under its name, replacing a data set of the same name. */
+	void putDataset(DataTable data) {
+		datasets.remove(data.getName());
+		datasets.put(data.getName(), data);
 	}
 
 	/** Sets what runs after each edit and undo/redo; may be null. */

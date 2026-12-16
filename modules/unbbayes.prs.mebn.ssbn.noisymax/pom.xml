@@ -23,10 +23,9 @@
 	<inceptionYear>2017</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Mailing list </name>
-			<subscribe>
-				https://sourceforge.net/p/unbbayes/mailman/
-			</subscribe>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>

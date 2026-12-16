@@ -12,6 +12,21 @@ GitHub release is published, and it has no override.
 
 Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't run them.
 
+## Self-hosting: the files of Web 1.0.0
+
+The [release page](https://github.com/UnBBayes/unbbayes/releases/tag/web-v1.0.0) has the two files for running your own copy,
+and `SHA256SUMS.txt` with their checksums:
+
+| File | What it is | SHA-256 |
+|---|---|---|
+| `unbbayes-web-1.0.0.jar` | the server and editor in one jar, `java -jar` | `2ac0e244a7a1e0f2b3713b66e2dfbec93652c6ad85af153bc6391da4f18d8e57` |
+| `unbbayes-web-1.0.0-compose.zip` | `compose.yaml` pinned to the 1.0.0 image, plus a short README (EN and PT), for `docker compose up` | `da0a40dc013c8fd497922f41acff5b736fee6430ba423e766ad2a89f9e047918` |
+
+Check a download with `shasum -a 256 unbbayes-web-1.0.0.jar` (macOS) or `sha256sum unbbayes-web-1.0.0.jar` (Linux)
+and compare the result with the table. Both start on `127.0.0.1` only; see [the safety limits](web-limits.md).
+
+**Apple-silicon Macs (M1 and later):** the 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little slower. The jar runs natively. A native arm64 image comes in Web 1.1.0 (#2180).
+
 ## What you need to do once (about 30 minutes)
 
 1. **Neon.** Create an account at neon.tech, a project, and pick the region nearest to your Cloud Run region (the
@@ -67,7 +82,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
 | `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
-| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off |
+| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
