@@ -39,6 +39,13 @@ From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), downlo
 `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on Windows):
 the **Tools** menu now has **Medical Metaphor** and **AFIN Metaphor**. Each plug-in works on its own.
 
+### Find the plug-ins
+
+Open the **Tools** menu: **Medical Metaphor** and **AFIN Metaphor** each have their own icon. Since Medical Metaphor and AFIN Metaphor 1.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![The Tools menu with Medical Metaphor and AFIN Metaphor and their icons](../assets/tutorials/metaphor/light/00-menu.png#only-light)
+![The Tools menu with Medical Metaphor and AFIN Metaphor and their icons](../assets/tutorials/metaphor/dark/00-menu.png#only-dark)
+
 ## The network
 
 The medical metaphor's example is `examples/bn/net/Cardio7Final4.net`, in your UnBBayes folder. It is in
