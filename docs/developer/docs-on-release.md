@@ -1,5 +1,12 @@
 # When the docs go live
 
+!!! note "Each product's pages come from its own release (#2158)"
+    Since #2158 the site is **composed**. `tools/mkdocs/site-manifest.json` names one release for the site (the core
+    docs, the nav, every page no product claims) and one for each product (Learning, plug-ins, MCP, web). After every
+    Docs run for a published release, the **Docs site** workflow builds the site from those tags and deploys it, so a
+    deploy for one product can no longer roll another back. Then it checks the live site page by page. See
+    [The composed site](#the-composed-site) below; the table that follows still says which runs build and check.
+
 The docs site (unbbayes.org/unbbayes/) is published **only when a release is published** (#1487; Rommel,
 2026-12-12: "Docs only on release"). **Publishing a core release or a docs release publishes the docs; no other release does.**
 
@@ -54,6 +61,44 @@ Every component's release checklist gets one more check after publishing:
 Why "not cancelled" matters: publishing a release also pushes its tag, which starts a second Docs run (event "push") on the
 same ref. Until #1929 both runs shared one concurrency group, and the push run, which never deploys, cancelled the
 release run. The group now includes the event, so the two runs no longer touch each other.
+
+## The composed site
+
+**Why:** the site used to be the tree of whichever tag deployed last. On 2026-12-16 the docs-v4.49.0.x deploys from
+`release/4.49.0` put back Learning pages older than learning-v1.15.0 (#2158) and an SBN API tutorial older than
+plugins-v4.49.0-p1 (#2163), and nothing failed.
+
+**How it works** (`.github/workflows/docs-site.yml`, run from `main`):
+
+1. `tools/mkdocs/compose_site.py` extracts the `site` tag's whole tree, then writes each product's pages (the `pages`
+   globs) from that product's `tag`, with the pictures and downloads under `docs/` they link to. A product's page links
+   to source files at its own tag. Every page gets a stamp, `<meta name="unbbayes-docs-source" content="<product> <tag>">`.
+2. `mkdocs build --strict` builds it, and the deploy job publishes it.
+3. `tools/mkdocs/check_live.py` fetches every page (without the SourceForge and wiki archives) from the live site and
+   compares its main text and stamp with the page just built, retrying for 15 minutes while GitHub Pages' cache
+   expires. A page that regressed, is missing, or never got the deploy fails the run.
+4. A separate job fails when the release that started the run is a final release that the manifest does not name yet.
+
+**When it runs:** after every Docs run for a published release, whatever its result (a cancelled release run still gets
+its deploy), and by hand (Actions → Docs site → Run workflow). Never on a push or a pull request.
+
+**What a release does:** before publishing, change its product's `tag` line in `tools/mkdocs/site-manifest.json`
+through a pull request to `main` (a core or docs release changes `site.tag`). If the pages were written after the
+product's tag was cut, name the docs release that carries them (the web pages name `docs-v4.49.0.3`). A product page
+that is new must already be in the `site` tag's nav, or the strict build fails.
+
+**Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
+
+**Checking the live site any time:**
+
+```bash
+python3 tools/mkdocs/compose_site.py --out /tmp/composed
+(cd /tmp/composed && mkdocs build --strict --site-dir site)
+python3 tools/mkdocs/check_live.py --tree /tmp/composed --wait 0
+```
+
+The Docs workflow (`docs.yml`) still deploys a `docs-v*` or core tag's own tree as before; the composed deploy starts
+when that run ends and replaces it.
 
 ## Setup (once, by a maintainer)
 
