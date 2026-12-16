@@ -629,12 +629,29 @@ public class NetworkSession {
 
 	/**
 	 * Records an edit: in the open group if there is one, else in the undo manager. Also
-	 * drops the compiled tree and runs the refresh hook.
+	 * drops the compiled tree and runs the refresh hook (for a layout-only edit see
+	 * {@link #recordLayout(UndoableEdit)}).
 	 *
 	 * @param edit the edit; null records nothing (the action changed nothing)
 	 */
 	void record(UndoableEdit edit) {
 		invalidate();
+		recordKeepingTree(edit);
+	}
+
+	/**
+	 * Records an edit that changes only where nodes are drawn (move_node, layout_network): the same as
+	 * {@link #record(UndoableEdit)}, but the compiled tree is kept. Positions are not part of
+	 * {@link #fingerprint()} and the junction tree does not depend on them, so a layout must not cost a
+	 * recompile on the next query (issue #633). Use it only for edits that touch positions and nothing else.
+	 *
+	 * @param edit the edit; null records nothing
+	 */
+	void recordLayout(UndoableEdit edit) {
+		recordKeepingTree(edit);
+	}
+
+	private void recordKeepingTree(UndoableEdit edit) {
 		if (edit != null) {
 			if (!calls.isEmpty()) {
 				// endCall() tells this wrapper what the call did to the flags and evidence
