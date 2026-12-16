@@ -8,6 +8,11 @@ How to use the UnBBayes editor, task by task. For a first tour, see
   keyboard shortcuts.
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
+- [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the
+  confusion matrix), how to read it, sample size and error, conditions ([em português](../pt/avaliacao.md)).
+- Influence diagrams (decision and utility nodes, expected utilities): see the tutorial
+  [Make a decision with an influence diagram](../tutorials/influence-diagrams.md)
+  ([em português](../pt/diagramas-de-influencia.md)).
 
 ## Known limits
 
@@ -36,6 +41,4 @@ screenshots once the new editor look is merged:
 - **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
   (in open pull requests, not on `main` yet).
 - **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
-- **Influence diagrams**: decision and utility nodes, expected utilities (the oil wildcatter example).
-- **Evaluation dialog**: exact and Monte Carlo evaluation, PCC, conditions, what the error means.
 - **Load warnings** shown after opening a file.

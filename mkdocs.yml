@@ -93,6 +93,13 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  # Code included from a file, so a page shows code that a test runs (docs/developer/library.md):
+  #   --8<-- "src/test/java/unbbayes/docs/JavaApiPageTest.java:example"
+  # A missing file or section fails the build.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      dedent_subsections: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -157,6 +164,11 @@ nav:
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Seu primeiro plug-in, nomes traduzidos e ícones: pt/primeiro-plugin.md
+          - Avaliar uma rede: pt/avaliacao.md
+          - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
+          - Arquitetura: pt/arquitetura.md
+          - "Plug-ins: visão geral": pt/plugins.md
+          - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
               - pt/novidades/4.48.85.md
@@ -221,6 +233,7 @@ nav:
       - The UnBBayes Assistant: user-guide/assistant.md
       - The MCP server (UnBBayes from an AI chat): user-guide/mcp.md
       - Open a model from the gallery: user-guide/open-from-gallery.md
+      - Evaluating a network: user-guide/evaluation.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
@@ -234,7 +247,9 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
-      - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
+      - Using UnBBayes as a library: developer/library.md
+      - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
+      - Architecture: developer/architecture.md
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
@@ -249,6 +264,7 @@ nav:
       - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
+          - "Plug-ins: overview": developer/plugins.md
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
       - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
@@ -296,6 +312,7 @@ nav:
   - Project:
       - project/index.md
       - Cite UnBBayes: project/cite.md
+      - History: project/history.md
       - What's new:
           - project/whats-new/index.md
           - project/whats-new/4.48.85.md
