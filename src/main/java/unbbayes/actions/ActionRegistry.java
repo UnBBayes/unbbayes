@@ -14,7 +14,8 @@ import org.json.JSONObject;
 /**
  * The actions a client can call, by name, and the one way to run them (issue #486).
  * <p>
- * {@link #standard()} has every core action. Plug-ins and clients can {@link #register} more
+ * {@link #standard()} has every core action, and the learning actions when the Learning
+ * plug-in is on the class path ({@link LearningActions}, #1088). Plug-ins and clients can {@link #register} more
  * (the plan's section 3: plug-ins bring their own actions). {@link #run} never throws: it
  * returns a failed {@link ActionResult} instead, so a client (the MCP server, the assistant)
  * can hand any outcome straight back to a model.
@@ -59,6 +60,13 @@ public class ActionRegistry {
 		}
 		for (Action action : HistoryActions.all()) {
 			ret.register(action);
+		}
+		// load_data, learn_network and fit_cpts, only when a learner is on the class path (#1088, D2)
+		DataLearner learner = LearningActions.findLearner();
+		if (learner != null) {
+			for (Action action : LearningActions.all(learner)) {
+				ret.register(action);
+			}
 		}
 		ret.register(new Batch(ret));
 		return ret;
