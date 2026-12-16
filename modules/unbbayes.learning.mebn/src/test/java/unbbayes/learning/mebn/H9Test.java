@@ -130,6 +130,7 @@ public class H9Test {
 		for (java.util.Map.Entry<String, double[]> e : byKind.entrySet()) {
 			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
 		}
+		summary += "\n" + engine();
 		System.out.println("H9>>\n" + table + summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {
@@ -137,6 +138,33 @@ public class H9Test {
 		}
 		assertTrue(summary, bad == 0);
 		assertTrue(summary, theories.length == 20 && cases == 200 && queries == 1000);
+	}
+
+	/**
+	 * Which engine this run met (#2130): where the core and the MEBN plug-in are loaded from, and whether each has the fix that H9 needs, found by
+	 * reflection (the same two checks as the marker of #2120 and the H9 harness): the core's normalisation tolerance of 1e-6
+	 * (<code>PotentialTable.NORMALIZE_TOLERANCE</code>, #2124 for #2091) and <code>SSBNNode.getAllArgumentsForMFrag</code> (#2093). The module is
+	 * pinned to a released core, so a green run on the old tolerance says so here instead of looking the same as a run on the fixed one.
+	 */
+	static String engine() {
+		boolean tolerance = true, plugin = true;
+		try {
+			unbbayes.prs.bn.PotentialTable.class.getDeclaredField("NORMALIZE_TOLERANCE");
+		} catch (NoSuchFieldException e) {
+			tolerance = false;
+		}
+		try {
+			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
+		} catch (NoSuchMethodException e) {
+			plugin = false;
+		}
+		return "engine: core " + where(unbbayes.prs.bn.PotentialTable.class) + " (normalisation tolerance 1e-6 of #2124: " + tolerance + "), plug-in "
+				+ where(unbbayes.prs.mebn.ssbn.SSBNNode.class) + " (#2093: " + plugin + ")";
+	}
+
+	private static String where(Class<?> c) {
+		java.security.CodeSource cs = c.getProtectionDomain().getCodeSource();
+		return cs == null || cs.getLocation() == null ? "unknown" : cs.getLocation().getPath();
 	}
 
 	/** The kind of a query; a hidden-cause query is split by whether it has any other evidence (the doc reports both parts). */
