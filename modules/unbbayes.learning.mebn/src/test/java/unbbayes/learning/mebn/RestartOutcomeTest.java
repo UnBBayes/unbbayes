@@ -2,6 +2,7 @@ package unbbayes.learning.mebn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assume.assumeNotNull;
 
 import org.json.JSONArray;
@@ -21,7 +22,7 @@ public class RestartOutcomeTest {
 
 	/**
 	 * A SIDE x SIDE grid of attributes of one entity, each with STATES states and the attributes above it and to its left as VALUE parents: a small table per node, and a
-	 * moral graph whose treewidth makes the first-order largest clique STATES^(SIDE+1) = 2,097,152 cells, above 2^20 = 1,048,576.
+	 * moral graph whose treewidth makes the first-order largest clique STATES^(SIDE+2) = 16,777,216 cells, above 2^20 = 1,048,576.
 	 */
 	private static JSONObject theory() throws Exception {
 		StringBuilder attrs = new StringBuilder(), order = new StringBuilder(), families = new StringBuilder();
@@ -86,8 +87,10 @@ public class RestartOutcomeTest {
 		TheoryExporter running = new TheoryExporter();
 		RoundTrip.Result result = RoundTrip.query(mebn(running), running, "G55", "c0");
 		JSONObject ran = RoundTrip.lastTriangulation;
-		assumeNotNull(ran);
+		assertNotNull("the sizing path reported a triangulation, so the running path must too", ran);
 
+		assertTrue("restarts must have run on both paths (first-order clique above 2^20), sized " + sized.getInt("restarts_run") + ", ran " + ran.getInt("restarts_run"),
+				sized.getInt("restarts_run") > 0 && ran.getInt("restarts_run") > 0);
 		for (String key : new String[] { "first_largest_clique_cells", "chosen_largest_clique_cells", "restarts_run", "chosen_restart", "safety_net_fired" }) {
 			assertEquals(key + " of the sizing path and of the running path", sized.get(key), ran.get(key));
 		}
