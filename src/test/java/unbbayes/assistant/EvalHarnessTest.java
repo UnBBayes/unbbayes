@@ -71,6 +71,8 @@ public class EvalHarnessTest {
 			} else if ("explain".equals(t.getString("kind"))) {
 				String biggest = runner.biggest(t.getString("network"), t.getJSONObject("expect"));
 				assertTrue(t.getString("id") + ": " + biggest, t.getJSONObject("expect").getJSONObject("names").has(biggest));
+			} else if ("path".equals(t.getString("kind"))) {
+				runner.checkPath(t.getString("network"), t.getJSONObject("expect")); // throws if the path is wrong
 			} else if ("elicit".equals(t.getString("kind"))) {
 				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1);
 				assertTrue(t.getString("id"), t.getJSONArray("replies").length() > 0);
@@ -246,6 +248,76 @@ public class EvalHarnessTest {
 				.text("Smoking is the main reason; the X-ray matters less.");
 		String failure = runner.run(task("hands-explain-1")).failure;
 		assertTrue(failure, failure.startsWith("names S as the biggest mover"));
+	}
+
+	/**
+	 * Path (#1856): the task's route is checked against the network. On asia with X = yes, every
+	 * active trail to B passes through S, and D (unobserved, a child of B and E) carries nothing;
+	 * a task that claimed the route through D, or blocked S, would be refused.
+	 */
+	@Test
+	public void pathTaskIsTrueOfTheNetwork() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		runner.checkPath("examples/bn/net/asia.net", expect);
+		JSONObject throughD = new JSONObject(expect.toString()).put("through", new JSONObject("{\"D\": [\"dyspn\"]}"));
+		assertRefused(throughD, "avoids");
+		JSONObject blockedS = new JSONObject(expect.toString()).put("blocked", new JSONObject("{\"S\": [\"smok\"]}"));
+		assertRefused(blockedS, "S can carry influence");
+		JSONObject unmoved = new JSONObject(expect.toString()).put("node", "A").put("evidence", new JSONObject("{\"S\": \"yes\"}"));
+		assertRefused(unmoved, "does not move A");
+	}
+
+	private void assertRefused(JSONObject expect, String reason) throws Exception {
+		try {
+			runner.checkPath("examples/bn/net/asia.net", expect);
+			org.junit.Assert.fail("accepted " + expect);
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(reason));
+		}
+	}
+
+	/** Path (#1856): an explanation that names the route through smoking passes. */
+	@Test
+	public void pathTaskPasses() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The abnormal X-ray raises E, which makes lung cancer (L) more likely. Lung cancer is more "
+						+ "likely in smokers, so smoking (S) becomes more likely too, and smoking raises bronchitis. "
+						+ "Dyspnoea (D) is unobserved, so the route through it is blocked.");
+		EvalRunner.Result r = runner.run(task("hands-path-1"));
+		assertNull(r.failure, r.failure);
+	}
+
+	/**
+	 * Path (#1856): the walkthrough's answer (nemotron-3.5-lightning, 2026-12-14), which credited the
+	 * unobserved D, fails; so does one that never names smoking.
+	 */
+	@Test
+	public void pathTaskFailsOnTheWalkthroughAnswer() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("Bronchitis changed because the X-ray points to E. Smoking matters for both. "
+						+ "E influences D, which in turn affects the overall belief.");
+		String failure = runner.run(task("hands-path-1")).failure;
+		assertTrue(failure, failure.startsWith("claims an influence through D: \"E influences D"));
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The X-ray points to E, and E is connected to bronchitis in the network.");
+		assertEquals("does not name the path through S", runner.run(task("hands-path-1")).failure);
+	}
+
+	/** The path grader's sentence rules (#1856): negations and closed routes don't count as claims. */
+	@Test
+	public void pathGraderReadsClaims() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		List<String> none = java.util.Collections.<String>emptyList();
+		assertNull(EvalGrader.path("It goes through smoking, not through D.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. D is a collider, so no influence flows through it.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. And dyspnoea plays no part.", none, expect)); // no claim
+		assertTrue(EvalGrader.path("It flows via S, and dyspnoea carries it too.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertTrue(EvalGrader.path("Smoking (S) is the route, and (D) passes it on.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertEquals("unsupported numbers [0.9]", EvalGrader.path("Through S: 0.9.", Arrays.asList("0.9"), expect));
+		// "D" counts only as a whole word in capitals: "and", "Dice" and "d-separated" are not D
+		assertTrue(EvalGrader.pathMentions("and Dice, d-separated", "D", new JSONArray()).isEmpty());
 	}
 
 	/** The finding nearest to "most" in the first such sentence; labels or "(X)" both name it. */

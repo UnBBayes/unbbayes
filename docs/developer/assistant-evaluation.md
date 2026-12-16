@@ -21,6 +21,7 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
 | `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem at all (the network was healthy before the `setup`), the nodes the task names are still there, the table has the numbers the question gave (`expect.table`, where it gave any), and the number check flags nothing |
 | `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact` about the task's target and exactly the task's findings, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `path` | Explain why a finding moved a node, and by which route ("The X-ray came back abnormal. Why did bronchitis change?") | The answer names every node of the task's `through` (smoking, S), no sentence claims an influence through a `blocked` node (the unobserved D) unless it says the route is closed ("unobserved", "blocked", "collider", "does not"), and the number check flags nothing. Before grading, UnBBayes checks the task: the `through` nodes d-separate the target from the evidence, and each blocked node is unobserved and no ancestor of the evidence or the target, so nothing can flow through it (#1856) |
 | `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
 ### Portuguese tasks (#1058)
@@ -56,8 +57,11 @@ in turn (the user's numbers, then "Yes, go ahead."), until the table is filled i
 comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
 copy. The tools column shows where each reply came in (`reply 1:`).
 
-There are 84 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, and 10 of each
-hands-on kind (#1059): shows, builds, fixes, explanations, elicitations and scope tasks. A scope task (#1274)
+There are 85 English tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 10 of each
+hands-on kind (#1059): shows, builds, fixes, explanations, elicitations and scope tasks, and one
+explanation path (`hands-path-1`, #1856). The path task comes from a walkthrough where a model gave the
+engine's exact numbers on asia with X = yes, then explained that bronchitis moved because "E influences D";
+D is unobserved, so B moves only through smoking. A scope task (#1274)
 asks for a new network while one is open; it passes only if the open network is unchanged. A fix task
 (issue #720) first runs its `setup` actions on the network, as the user's own edits: a child node whose
 table was never filled in, a node whose arc was forgotten, states renamed to "state0" and "state1", a

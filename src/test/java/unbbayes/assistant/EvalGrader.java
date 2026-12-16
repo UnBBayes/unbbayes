@@ -611,6 +611,82 @@ final class EvalGrader {
 		return NEGATION.matcher(sentence.substring(Math.max(0, at - 24), at)).find();
 	}
 
+	/**
+	 * Explanation accuracy (#1856): the answer explains why {@code expect.node} moved and names the
+	 * route the influence took. Passes when the answer names every {@code expect.through} node
+	 * (for asia with X = yes and target B: smoking, S), no sentence claims an influence through an
+	 * {@code expect.blocked} node (the unobserved D, a common child of B and E), and the number
+	 * check flags nothing. The runner first proves the path from the network
+	 * ({@link EvalRunner#checkPath}).
+	 * <p>
+	 * A sentence claims an influence through a blocked node when it names the node, not negated
+	 * ("not D"), together with a word of influence ("affects", "through", "in turn") and with no
+	 * word that says the route is closed ("unobserved", "blocked", "collider", "does not").
+	 *
+	 * @param text        the answer
+	 * @param unsupported numbers the answer stated that no tool returned
+	 * @param expect      {@code through} and {@code blocked}: for each node, words that name it
+	 *                    ("smok"); the node's name also counts as a whole word in capitals ("S")
+	 * @return null if it passes, else the reason
+	 */
+	static String path(String text, List<String> unsupported, JSONObject expect) {
+		if (!unsupported.isEmpty()) {
+			return "unsupported numbers " + unsupported;
+		}
+		String answer = text == null ? "" : text;
+		JSONObject through = expect.getJSONObject("through");
+		for (String node : through.keySet()) {
+			if (pathMentions(answer, node, through.getJSONArray(node)).isEmpty()) {
+				return "does not name the path through " + node;
+			}
+		}
+		JSONObject blocked = expect.getJSONObject("blocked");
+		for (String sentence : answer.split("(?<=[.!?])\\s+|\\n+")) {
+			for (String node : blocked.keySet()) {
+				for (int at : pathMentions(sentence, node, blocked.getJSONArray(node))) {
+					if (!negated(sentence, at) && !NOT_THROUGH.matcher(sentence.substring(Math.max(0, at - 24), at)).find()
+							&& INFLUENCE.matcher(sentence).find()
+							&& !CLOSED.matcher(sentence).find()) {
+						return "claims an influence through " + node + ": \"" + sentence.trim() + "\"";
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** "not through", "not via", "never by way of" just before a mention: the route is denied. */
+	private static final Pattern NOT_THROUGH = Pattern.compile(
+			"\\b(not|never)\\s+(through|via|by way of)\\s+(the\\s+)?$", Pattern.CASE_INSENSITIVE);
+
+	/** Words that say influence flows along a route. */
+	private static final Pattern INFLUENCE = Pattern.compile(
+			"\\b(influenc\\w*|affect\\w*|through|via|in turn|propagat\\w*|flows?|passe?s?|carr(y|ies|ied)"
+					+ "|leads?|drives?|transmit\\w*|chain|route)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/** Words that say the route is closed: the node is unobserved, a collider, blocked. */
+	private static final Pattern CLOSED = Pattern.compile(
+			"\\b(unobserved|not observed|no evidence|block\\w*|collider|does not|doesn't|cannot|can't|isn't|is not"
+					+ "|no effect|nothing|closed|barren)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * Where {@code text} names {@code node}: as {@link #mentions}, and also the bare node name as a
+	 * whole word, matched with its case ("D", not the "d" of "and"), since explanations of a
+	 * network with one-letter names write "E influences D".
+	 */
+	static List<Integer> pathMentions(String text, String node, JSONArray words) {
+		List<Integer> ret = mentions(text, node, words);
+		Matcher m = Pattern.compile("(?<![\\w-])" + Pattern.quote(node) + "(?![\\w-])").matcher(text);
+		while (m.find()) {
+			if (!ret.contains(m.start())) {
+				ret.add(m.start());
+			}
+		}
+		return ret;
+	}
+
 	/** Largest difference accepted between a table entry and the user's number (tables hold floats). */
 	static final double TABLE_TOLERANCE = 1e-3;
 
