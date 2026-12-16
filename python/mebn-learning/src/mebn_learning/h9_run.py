@@ -353,6 +353,20 @@ def render_references(refs: dict[str, dict], theories: list[str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def render_size_cap(h9dir: Path) -> str:
+    """The size-cap report of the plan (``h9.py --cap`` writes ``size-cap.json``) as a section; empty when the cases were drawn without a cap."""
+    f = h9dir / "size-cap.json"
+    if not f.is_file():
+        return ""
+    from .h9 import render_size_report
+
+    return (
+        render_size_report(json.loads(f.read_text()))
+        .replace("# H9 size cap", "## H9 size cap", 1)
+        .replace("\n## ", "\n### ")
+    )
+
+
 def load_sizes(out: Path) -> dict[str, int]:
     f = out / "h9-sizes.json"
     if not f.is_file():

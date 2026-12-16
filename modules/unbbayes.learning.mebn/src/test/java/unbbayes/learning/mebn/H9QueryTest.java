@@ -51,4 +51,22 @@ public class H9QueryTest {
 		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
 		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
 	}
+
+	/** Sizing builds the SSBN and triangulates it, and stops there: no junction tree is compiled, so no clique table exists and nothing is propagated. */
+	@Test
+	public void sizingRunsNoInference() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		org.json.JSONObject theory = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(new File(dir, "h9-05/theory.json").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8));
+		org.json.JSONObject fx = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(new File(dir, "h9-05/case-00.json").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8));
+		org.json.JSONObject q = fx.getJSONArray("queries").getJSONObject(1);
+		TheoryExporter exporter = new TheoryExporter();
+		unbbayes.prs.mebn.MultiEntityBayesianNetwork mebn = exporter.export(theory, "h9-05");
+		java.util.List<String> before = new java.util.ArrayList<String>();
+		Findings.load(mebn, fx, before);
+		RoundTrip.SizesReached r = RoundTrip.sizesOnly(mebn, exporter, q.getString("attr"), q.getString("entity"));
+		assertTrue(r.largestCliqueCells > 0);
+		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
+	}
 }

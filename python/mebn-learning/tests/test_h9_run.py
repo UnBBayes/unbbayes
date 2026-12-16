@@ -195,3 +195,32 @@ def test_main_exits_4_and_says_why_when_the_engine_lacks_a_fix(tmp_path: Path, m
     assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--heavyrun", str(tmp_path / "heavyrun.py")]) == 4
     assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
     assert not (tmp_path / "o").exists()
+
+
+def test_the_size_cap_report_is_copied_into_the_memory_report(tmp_path: Path):
+    from mebn_learning import h9
+
+    assert h9_run.render_size_cap(tmp_path) == ""
+    log = {
+        "cases": 10,
+        "queries_kept": 49,
+        "redrawn": [
+            {
+                "theory": "h9-01",
+                "case": 3,
+                "kind": "hidden_cause",
+                "attr": "A2",
+                "entity": "T1x0",
+                "largest_clique_cells": 10**9,
+            }
+        ],
+        "not_drawn": [],
+    }
+    (tmp_path / "size-cap.json").write_text(json.dumps(h9.size_report(400_000_000, 20, log)))
+    md = h9_run.render_size_cap(tmp_path)
+    assert (
+        md.startswith("## H9 size cap")
+        and "L = 400,000,000 cells" in md
+        and "| h9-01 | 3 | hidden_cause | A2(T1x0) | 1,000,000,000 |" in md
+    )
+    assert "### Not drawn" in md and "\n## " not in md

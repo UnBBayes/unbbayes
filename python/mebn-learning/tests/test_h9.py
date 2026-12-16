@@ -52,33 +52,95 @@ def test_a_world_with_a_relation_row_without_a_target_is_counted():
     assert reference_rows(schema, short) == (3, 1)
 
 
-def test_a_case_with_a_query_above_the_size_cap_is_drawn_again_and_the_count_is_kept(tmp_path, monkeypatch):
+def _first_all_causes(out) -> set:
+    """The (attribute, entity) of the all-causes query that each case of an uncapped run drew first."""
+    cases = [json.loads(f.read_text()) for f in sorted((out / "h9-01").glob("case-*.json"))]
+    return {(q["attr"], q["entity"]) for fx in cases for q in fx["queries"] if q["kind"] == "all_causes"}
+
+
+def _sizer(monkeypatch, too_big):
+    """A stand-in for the Java sizes pass: the size of a one-query fixture is 10**9 when ``too_big(query)``, else 100."""
     from mebn_learning import h9_run
 
-    calls = []
-
     def fake(theory, fixture, name="h9-00", classpath=None, java=None, workdir=None):
-        calls.append(name)
-        n = len(fixture["queries"])
-        return (
-            [5_000] * (n - 1) + [10**9] if len(calls) == 1 else [100 + i for i in range(n)]
-        )  # the first draw has one query above the cap
+        return [10**9 if too_big(q) else 100 for q in fixture["queries"]]
 
     monkeypatch.setattr(h9_run, "size_case", fake)
-    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "400000000"]) == 0
-    log = json.loads((tmp_path / "size-cap.json").read_text())
-    assert (
-        log["cap_cells"] == 400_000_000
-        and log["cases"] == h9.CASES
-        and log["worlds_redrawn"] == 1
-        and log["queries_above_cap"] == 1
+
+
+def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_the_world(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    assert h9.main([str(base), "--seeds", "1"]) == 0
+    big = _first_all_causes(base)
+    _sizer(monkeypatch, lambda q: q["kind"] == "all_causes" and (q["attr"], q["entity"]) in big)
+    capped = tmp_path / "capped"
+    assert h9.main([str(capped), "--seeds", "1", "--cap", "1000"]) == 0
+    for case in range(h9.CASES):
+        a = json.loads((base / "h9-01" / f"case-{case:02d}.json").read_text())
+        b = json.loads((capped / "h9-01" / f"case-{case:02d}.json").read_text())
+        assert b["selection"]["worlds_drawn"] == a["selection"]["worlds_drawn"], "the world is kept, not drawn again"
+        kinds = [q["kind"] for q in b["queries"]]
+        assert kinds.count("all_causes") == 1 and kinds.count("hidden_cause") == 3 and kinds.count("descendant") == 1
+        assert [q for q in b["queries"] if q["kind"] != "all_causes"] == [
+            {k: v for k, v in q.items() if k != "largest_clique_cells"} | {"largest_clique_cells": 100}
+            for q in a["queries"]
+            if q["kind"] != "all_causes"
+        ], "the queries that fit are the ones drawn without a cap"
+        assert all((q["attr"], q["entity"]) not in big for q in b["queries"] if q["kind"] == "all_causes")
+    rep = json.loads((capped / "size-cap.json").read_text())
+    assert rep["cap_cells"] == 1000 and rep["not_drawn"] == [] and rep["queries_kept"] == h9.CASES * h9.QUERIES
+    assert rep["redrawn"] == len(rep["redrawn_queries"]) == sum(rep["redrawn_by_kind"].values()) > 0
+    assert set(rep["redrawn_by_kind"]) == {"all_causes"} and all(
+        r["largest_clique_cells"] == 10**9 for r in rep["redrawn_queries"]
     )
-    assert log["queries_sized"] == h9.CASES * h9.QUERIES and len(calls) == h9.CASES + 1
-    first = json.loads((tmp_path / "h9-01" / "case-00.json").read_text())["selection"]
+    assert abs(rep["redrawn_share"] - rep["redrawn"] / rep["queries_sized"]) < 1e-12
+    md = (capped / "size-cap.md").read_text()
     assert (
-        first["size_cap_cells"] == 400_000_000 and first["worlds_redrawn_for_size"] == 1 and first["worlds_drawn"] == 2
+        "L = 1,000 cells" in md
+        and "| all_causes |" in md
+        and "1,000,000,000" in md
+        and "None: every query was drawn" in md
     )
-    assert all(c <= 400_000_000 for c in first["largest_clique_cells"])
+
+
+def test_the_same_seed_gives_the_same_draw_with_a_cap(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    assert h9.main([str(base), "--seeds", "1"]) == 0
+    big = _first_all_causes(base)
+    _sizer(monkeypatch, lambda q: (q["attr"], q["entity"]) in big)
+    for name in ("one", "two"):
+        assert h9.main([str(tmp_path / name), "--seeds", "1", "--cap", "1000"]) == 0
+    for f in sorted((tmp_path / "one").rglob("*.json")):
+        assert f.read_text() == (tmp_path / "two" / f.relative_to(tmp_path / "one")).read_text(), f.name
+
+
+def test_a_kind_that_reaches_the_maximum_attempts_is_reported_as_not_drawn(tmp_path, monkeypatch):
+    monkeypatch.setattr(h9, "MAX_ATTEMPTS", 3)
+    _sizer(monkeypatch, lambda q: q["kind"] == "all_causes")
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 0
+    rep = json.loads((tmp_path / "size-cap.json").read_text())
+    assert (
+        rep["max_attempts"] == 3
+        and len(rep["not_drawn"]) == h9.CASES
+        and rep["queries_kept"] == h9.CASES * (h9.QUERIES - 1)
+    )
+    assert all(r["kind"] == "all_causes" and r["redrawn_for_size"] == 3 and r["missing"] == 1 for r in rep["not_drawn"])
+    case = json.loads((tmp_path / "h9-01" / "case-00.json").read_text())
+    assert [q["kind"] for q in case["queries"]].count("all_causes") == 0 and len(
+        case["selection"]["size_not_drawn"]
+    ) == 1
+    assert (
+        "## Not drawn" in (tmp_path / "size-cap.md").read_text()
+        and "| h9-01 | 0 | all_causes | 1 | 3 | 3 |" in (tmp_path / "size-cap.md").read_text()
+    )
+
+
+def test_the_cap_constant_fails_while_it_is_unset(tmp_path):
+    import pytest
+
+    assert h9.SIZE_CAP_CELLS is None
+    with pytest.raises(SystemExit, match="not fixed"):
+        h9.main([str(tmp_path), "--seeds", "1", "--cap"])
 
 
 def test_without_a_cap_nothing_is_sized_and_no_size_file_is_written(tmp_path):
