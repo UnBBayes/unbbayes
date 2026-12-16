@@ -55,5 +55,8 @@ COPY --from=build /unbbayes-web.jar /opt/unbbayes/unbbayes-web.jar
 ENV SERVER_ADDRESS=0.0.0.0
 # inside the container only: compose.yaml publishes the port on 127.0.0.1 (#1263)
 ENV UNBBAYES_WEB_ALLOW_REMOTE=true
+# Says the published port is limited by whoever runs the container (compose: 127.0.0.1 only), so the
+# "no sign-in" warning is an INFO line (#2181). Remove it if you publish the port beyond this computer.
+ENV UNBBAYES_WEB_EXPOSURE_ACK=container
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/opt/unbbayes/unbbayes-web.jar"]

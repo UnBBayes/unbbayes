@@ -77,6 +77,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | session affinity | on | a returning client reaches the same instance |
 | `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` | networks in Neon; listen inside the container |
 | `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
+| `UNBBAYES_WEB_EXPOSURE_ACK` | unset | the image and `compose.yaml` set it to `container`, which turns the "no sign-in" start-up warning into an info line because the port is published on `127.0.0.1` only. A public host sets it to empty (`UNBBAYES_WEB_EXPOSURE_ACK=`), so the warning stays (#2181) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
 | `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
