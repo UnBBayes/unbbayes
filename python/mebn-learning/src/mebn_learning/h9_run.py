@@ -369,7 +369,9 @@ def main(argv: list[str] | None = None) -> int:
         help="only the 17 heaviest queries (h9_heavy_queries.txt), the ones R27 measures",
     )
     p.add_argument(
+        "--cliques-only",
         "--sizes",
+        dest="sizes",
         action="store_true",
         help="no inference: the largest clique of every query, triangulated before inference",
     )
