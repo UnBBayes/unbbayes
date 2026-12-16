@@ -416,7 +416,8 @@ them by hand, from the Mac.
 
 **Status: prepared, not listed.** Listing is under Rommel's accounts, so each registry waits for his OK (#1313).
 Searched on 2026-12-16: the official registry's API (names containing "bayes", "bayesian": one unrelated
-energy-modelling server, no discrete Bayesian-network server), and web searches for the other three. None
+energy-modelling server, no discrete Bayesian-network server), the search pages of Glama and mcp.so (no UnBBayes
+listing), and web searches for the three others. None
 turned up a discrete-BN server, but only the official registry's list could be queried by program; Glama,
 Smithery and mcp.so were checked through search results, so say "the first" only after looking at their sites by hand.
 
@@ -424,7 +425,7 @@ Smithery and mcp.so were checked through search results, so say "the first" only
 |---|---|---|---|
 | **Official MCP registry** | A `server.json` (schema `2025-12-11`) with an `mcpb` package: the release URL of the `.mcpb` and its `fileSha256` (the registry doesn't check the hash, clients do). Namespace **`org.unbbayes/*`** (Rommel, 2026-12-16), verified by a TXT record on the apex of `unbbayes.org`; the publish signs in with the matching private key. | `mcp/registry/server.json`, `tools/release/mcp/registry.py`, `.github/workflows/mcp-registry.yml`; one-time setup below | Rommel: the TXT record, the `mcp-registry` environment and its secret, approving each run |
 | **Glama** | The repository is indexed on its own; a `glama.json` at the repository root names the maintainers who may claim it (organization repositories must use the file). Claiming signs in on glama.ai. | `glama.json` (maintainer `rommelnc`) | Rommel: claim the listing |
-| **Smithery** | A local stdio server is published as an `.mcpb` bundle: `smithery mcp publish <file.mcpb> -n <namespace>/<name>` (or the "local" option on smithery.ai/new). Reported limits (from third-party issues, to confirm on the site): 25 MB (ours is 16 MB), and a manifest whose tools lack input schemas can be refused; ours lists names and descriptions only. | the release's `.mcpb` | Rommel: the Smithery account and the namespace |
+| **Smithery** | **Not possible now.** smithery.ai's notice (read 2026-12-16): its accounts, API keys, CLI and API stopped on 2026-10-31; it stays only as a public directory of curated, verified servers, now run by Arcade, and `smithery.ai/new` and its docs return 404. There is nothing for us to publish to; if its directory later takes submissions, list it then. | nothing | nobody (Rommel's yes to Smithery is moot) |
 | **mcp.so** | A GitHub issue "Submit MCP Server: ..." in `chatmcp/mcpso` with the name, repository, website, licence, install command and a config snippet. | the text below | Rommel: file the issue, or tell us to |
 
 The same icon goes everywhere: the UnBBayes mark (`src/main/resources/icons/brand/unbbayes-512.png`), as the `.mcpb` already has (#1674).
@@ -497,9 +498,44 @@ below are the registry's own (its authentication page, "DNS Authentication", and
 The workflow reads only `MCP_PRIVATE_KEY`, passes it to `mcp-publisher login dns --domain unbbayes.org` through the
 environment (never a command line), and that is the only secret of this workflow.
 
-**For mcp.so**, a text to paste (edit the version): *UnBBayes MCP server: build, edit and query Bayesian networks
-with exact inference (junction tree) from Claude, ChatGPT or any MCP client. Open source (LGPL-3.0),
-Java 17+, stdio or Streamable HTTP. Repository https://github.com/UnBBayes/unbbayes (folder `mcp`), docs
-https://unbbayes.org/unbbayes/developer/mcp-server/, install: download `unbbayes-mcp-<version>.mcpb` from the release.*
+**Click-through steps once mcp-1.2.1 is published** (Rommel's yes to the official registry, Glama and mcp.so is on #1313,
+2026-12-16; nobody but Rommel submits anything under his accounts). Do them in this order; each takes a few minutes.
+
+*Official registry* (needs the one-time setup above): `gh workflow run mcp-registry.yml --ref mcp-v1.2.1`, approve the
+`mcp-registry` environment in the Actions run, then check:
+`python3 tools/release/mcp/registry.py smoke --name org.unbbayes/unbbayes-mcp --version 1.2.1 --run-server`.
+
+*Glama* ([claim FAQ](https://glama.ai/mcp/faq): free, no form; access comes from the GitHub repository):
+1. `glama.json` (already at the repository root, maintainer `rommelnc`) must be on `main` before this.
+2. Sign in at glama.ai with GitHub (`rommelnc`) and connect the account.
+3. Open `https://glama.ai/mcp/servers/UnBBayes/unbbayes` (the listing appears after Glama indexes the repository; on
+   2026-12-16 it answered 404 and a search for "unbbayes" found nothing). If it is still 404 a week after the
+   release, add the server with the "Add server" button on glama.ai/mcp/servers and give the repository URL.
+4. Open the listing's `/admin` page. Because an organization owns the repository, access comes from `glama.json` at
+   the next repository sync (a few minutes to hours); reload `/admin` until it shows the edit options.
+5. In the admin pages: check the description, set the icon (`src/main/resources/icons/brand/unbbayes-512.png`), and
+   note anything its "Discovery score" checklist asks for. Tell us the listing URL: it goes on #1313 and the docs.
+
+*mcp.so* (a GitHub issue in [`chatmcp/mcpso`](https://github.com/chatmcp/mcpso), as other submitters do; I
+could not find a formal template, so this follows the pattern of recent "Submit MCP Server: ..." issues):
+1. Open https://github.com/chatmcp/mcpso/issues/new while signed in as `rommelnc`.
+2. Title: `Submit MCP Server: UnBBayes (org.unbbayes/unbbayes-mcp)`.
+3. Body (paste, then replace `<version>` once):
+
+   ```text
+   Submitting a new MCP server for mcp.so listing.
+
+   - **Name**: UnBBayes
+   - **GitHub**: https://github.com/UnBBayes/unbbayes (folder `mcp`)
+   - **Website**: https://unbbayes.org/unbbayes/developer/mcp-server/
+   - **Install**: download unbbayes-mcp-<version>.mcpb from https://github.com/UnBBayes/unbbayes/releases/tag/mcp-v<version> and open it in Claude Desktop (needs Java 17+); or unzip unbbayes-mcp-<version>.zip and run its unbbayes-mcp launcher (see its README.txt)
+   - **License**: LGPL-3.0
+   - **Official MCP Registry**: org.unbbayes/unbbayes-mcp
+
+   **Description**: Build, edit and query Bayesian networks with exact inference (junction tree) from Claude, ChatGPT or any MCP client. Open and save .net/.xml/.ubf files, set evidence, query posteriors, d-separation, expected utilities, learn tables from counts. stdio and Streamable HTTP. Runs on your computer, no network calls, no language model inside: the numbers come from exact inference.
+   ```
+
+4. Submit, and note the issue link on #1313. Check the listing on mcp.so after it appears (search "unbbayes"), install
+   it from there in Claude Desktop and ask a probability question; note the result on #1313.
 
 A Portuguese version of the install steps is [Usar o UnBBayes a partir de um chat com IA](../pt/servidor-mcp.md).
