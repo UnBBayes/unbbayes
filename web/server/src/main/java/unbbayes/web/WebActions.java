@@ -49,6 +49,14 @@ public final class WebActions {
 
 	/** The registry every part of the server uses: the core's actions minus {@link #removed()}. */
 	public static ActionRegistry registry() {
-		return ActionRegistry.standardWithout(removed());
+		return filter(ActionRegistry.standard(), learningEnabled());
+	}
+
+	/**
+	 * {@code full} without the actions this server leaves out when learning is {@code learning}. {@link #registry()}
+	 * applies it to the core's registry; a test applies it to a registry that has a learner's actions.
+	 */
+	public static ActionRegistry filter(ActionRegistry full, boolean learning) {
+		return ActionRegistry.without(full, removed(learning));
 	}
 }

@@ -67,6 +67,29 @@ class WebActionsTest {
 	}
 
 	@Test
+	void filter_removesTheLearningActionsFromARegistryThatHasThem_unlessOn() {
+		ActionRegistry full = ActionRegistry.standard();
+		for (Action action : LearningActions.all(NOOP)) {
+			full.register(action);
+		}
+		for (String name : WebActions.LEARNING) {
+			assertNotNull(full.get(name), "the starting registry must have " + name);
+		}
+		ActionRegistry off = WebActions.filter(full, false);
+		for (String name : WebActions.LEARNING) {
+			assertNull(off.get(name), name + " must be left out when learning is off");
+		}
+		ActionRegistry on = WebActions.filter(full, true);
+		for (String name : WebActions.LEARNING) {
+			assertNotNull(on.get(name), name + " must stay when learning is on");
+		}
+		for (String refused : NetworkService.REFUSED) {
+			assertNull(off.get(refused), refused + " is refused when off");
+			assertNull(on.get(refused), refused + " is refused when on");
+		}
+	}
+
+	@Test
 	void on_keepsLearningAndStillRefusesTheRefusedActions() {
 		Set<String> removed = WebActions.removed(true);
 		assertTrue(Collections_disjoint(removed, WebActions.LEARNING));
