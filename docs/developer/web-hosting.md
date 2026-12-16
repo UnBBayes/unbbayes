@@ -25,7 +25,7 @@ and `SHA256SUMS.txt` with their checksums:
 Check a download with `shasum -a 256 unbbayes-web-1.0.0.jar` (macOS) or `sha256sum unbbayes-web-1.0.0.jar` (Linux)
 and compare the result with the table. Both start on `127.0.0.1` only; see [the safety limits](web-limits.md).
 
-**Apple-silicon Macs (M1 and later):** the 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little slower. The jar runs natively. A native arm64 image comes in Web 1.1.0 (#2180).
+**Apple-silicon Macs (M1 and later), Web 1.0.0 only:** the 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little slower. The jar runs natively. Web 1.1.0 and later publish one image for linux/amd64 and linux/arm64 (#2180), so this step is not needed there.
 
 ## What you need to do once (about 30 minutes)
 

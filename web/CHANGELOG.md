@@ -10,6 +10,7 @@ CI or docs are not listed.
 
 - A first start from the Docker image or `compose.yaml` no longer logs a "no sign-in" warning that you cannot act on: both set `UNBBAYES_WEB_EXPOSURE_ACK=container`, which turns the warning into an info line. Without that setting the warning stays (#2181).
 - Going Back from the editor to the start page no longer leaves it on "Working…" with every button disabled in browsers that keep pages for their Back button. A page restored that way is ready to use again (#2162).
+- The container image runs natively on Apple-silicon Macs and Arm servers: it is published for linux/amd64 and linux/arm64 (#2180). The `platform: linux/amd64` workaround of 1.0.0 is not needed.
 
 ## Unreleased (Web 1.0)
 

@@ -10,7 +10,7 @@ nome a ela, exporta, exclui e restaura. Leva cerca de quinze minutos. O
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
 `docker compose up`, ou rode `java -jar unbbayes-web-1.0.0.jar` com Java 21 (veja
-[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>. Em um Mac com Apple silicon, veja o problema conhecido ([#2180](https://github.com/UnBBayes/unbbayes/issues/2180), em [Iniciar](editor-web.md#iniciar)): acrescente `platform: linux/amd64`.
+[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>. Em um Mac com Apple silicon e a Web 1.0.0, veja o problema conhecido ([#2180](https://github.com/UnBBayes/unbbayes/issues/2180), em [Iniciar](editor-web.md#iniciar)): acrescente `platform: linux/amd64`.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
 pode abri-la e editá-la, então não coloque modelos privados, e excluir está desligado, então pule o
