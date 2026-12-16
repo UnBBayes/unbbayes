@@ -30,6 +30,16 @@ public class H9QueryTest {
 			JSONObject run = H9Query.run(dir, "h9-05", "case-00", q);
 			assertTrue(before + " vs " + run, before.getLong("largest_clique_cells") > 0);
 			assertEquals(before.toString(), run.getLong("largest_clique_cells"), before.getLong("largest_clique_cells"));
+			// with a core that has the restarts (#2151), sizing and running also agree on the plain order, the kept order and the restarts
+			if (!before.isNull("triangulation")) {
+				JSONObject a = before.getJSONObject("triangulation");
+				JSONObject b = run.getJSONObject("triangulation");
+				assertEquals(a + " vs " + b, a.toString(), b.toString());
+				assertEquals(a.toString(), before.getLong("largest_clique_cells"), a.getLong("chosen_largest_clique_cells"));
+				assertTrue(a.toString(), !a.getBoolean("safety_net_fired"));
+			} else {
+				assertTrue(run.toString(), run.isNull("triangulation"));
+			}
 		}
 	}
 
@@ -55,6 +65,14 @@ public class H9QueryTest {
 			minFill = false;
 		}
 		assertEquals(e.toString(), minFill, e.getBoolean("core_has_2109_min_fill"));
+		boolean restarts = true;
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getMethod("getLastTriangulationReport");
+		} catch (NoSuchMethodException x) {
+			restarts = false;
+		}
+		assertEquals(e.toString(), restarts, e.getBoolean("core_has_2151_restarts"));
+		assertEquals(e.toString(), restarts, e.getJSONObject("triangulation_constants").length() == 5);
 		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
 		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
 	}
