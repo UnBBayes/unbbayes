@@ -31,11 +31,11 @@ What this means in practice:
   three steps (versioning §8), so publish the docs release right after it. Once `docs-v<version>` exists, a later publication of
   that core tag, or of an older core tag, no longer deploys: the Docs run for it builds and checks, and its "Decide whether this
   run deploys" step says why.
-- **A manual run is the way back.** To redeploy an older tag, or to put the site back after a bad deploy: **Actions → Docs →
-  Run workflow**, with `tag` set to a published release's tag. A manual run with a tag always deploys it. **Start it on the
-  tag itself**, not on a branch: `gh workflow run docs.yml --ref <tag> -f tag=<tag>` (in the web form, pick the tag under
-  "Use workflow from"). The `github-pages` environment judges the ref the run started on, and it refuses `release/*`
-  branches; the workflow stops such a run at its first step and prints the command to use (#1929).
+- **Roll back with Docs site, not Docs (#2158).** To put a product's pages back, change its line in
+  `tools/mkdocs/site-manifest.json` through a pull request, then run **Actions → Docs site → Run workflow**. A manual run
+  of **Docs** with `tag` set still deploys that tag's whole tree (start it on the tag itself:
+  `gh workflow run docs.yml --ref <tag> -f tag=<tag>`; the `github-pages` environment refuses `release/*` branches,
+  #1929), but the Docs site run that follows it replaces that tree with the composed site.
 
 ## A docs release (when a core release's tag predates its pages)
 
@@ -88,6 +88,10 @@ product's tag was cut, name the docs release that carries them (the web pages na
 that is new must already be in the `site` tag's nav, or the strict build fails.
 
 **Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
+
+**Renamed or deleted pages:** a product's pages are laid over the site tag's tree; nothing is removed. A page that a
+product renamed or deleted at its newer tag stays on the site as the `site` tag has it, until a core or docs release
+whose tree no longer has it becomes the `site` tag. Remove it from the nav there.
 
 **Checking the live site any time:**
 

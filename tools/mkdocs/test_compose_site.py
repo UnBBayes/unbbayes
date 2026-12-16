@@ -190,6 +190,9 @@ class DocsSiteWorkflowTest(unittest.TestCase):
     def test_build_runs_only_for_a_release_or_by_hand(self):
         cond = self.jobs["build"]["if"]
         self.assertIn("github.event.workflow_run.event == 'release'", cond)
+        # A manual Docs run with a tag deploys that tag's whole tree; the composed site must replace it.
+        self.assertIn("github.event.workflow_run.event == 'workflow_dispatch'", cond)
+        self.assertNotIn("'push'", cond)
         self.assertIn("github.event_name == 'workflow_dispatch'", cond)
         # Whatever the release run's conclusion: a cancelled release run must still get its deploy.
         self.assertNotIn("conclusion", cond)

@@ -7,6 +7,8 @@
 #   cancelled or failed release run still gets a deploy (2026-12-16: the docs-v4.49.0.3 release run was cancelled and
 #   the site kept the old pages). A `workflow_run` workflow always runs from main, so the manifest and these tools are
 #   main's, even for a release cut from an older branch.
+# - After every manual run of the Docs workflow: a manual Docs run with `tag` deploys that tag's whole tree, which this
+#   run then replaces with the composed site, so #2158 cannot come back that way.
 # - By hand (Actions -> Docs site -> Run workflow): redeploys the composed site as the manifest on main says. To roll a
 #   product back, change its line in the manifest through a pull request, then run this.
 # Nothing else deploys it: pushes and pull requests only build and test (docs.yml), so "docs only on release"
@@ -32,8 +34,12 @@ concurrency:
 
 jobs:
   build:
-    # Only after a Docs run for a published release, or by hand.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'release'
+    # After a Docs run for a published release, after a manual Docs run (which may have deployed an old tag's whole
+    # tree: the composed site replaces it), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.event == 'release' ||
+      github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
