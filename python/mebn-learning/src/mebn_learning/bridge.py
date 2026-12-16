@@ -1,0 +1,145 @@
+"""The Java bridge jar of a release: fetch it once, check it, keep it in the user cache (#2100).
+
+``export`` and ``query`` run Java (the MEBN classes of UnBBayes). A release ships that side as one jar, ``mebn-learning-bridge-<version>.jar``
+with its ``.sha256``, attached to the GitHub release ``mebn-learning-v<version>`` (built by ``bridge/build_bridge.py`` from the released core and
+the released MEBN plug-in). ``mebn-learning setup-java`` downloads the one of this package's own version, checks the checksum and stores it in
+the cache; ``export`` and ``query`` use it when ``--classpath`` and ``$MEBN_LEARNING_CLASSPATH`` are not set. No Maven, nothing built.
+
+Besides the jar the run needs a small "home" folder next to it: the released MEBN plug-in reads its PR-OWL definitions from a file on the class
+path (not from inside a jar), and the core looks for a ``plugins`` folder under ``-Dunbbayes.home`` (without one it prints a warning on stderr).
+:func:`prepare_home` makes both from the jar.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
+from importlib import metadata
+from pathlib import Path
+
+CACHE_ENV = "MEBN_LEARNING_CACHE"
+URL_BASE_ENV = "MEBN_LEARNING_BRIDGE_URL_BASE"
+DEFAULT_URL_BASE = "https://github.com/UnBBayes/unbbayes/releases/download"
+OWL = "pr-owl/pr-owl1-base.owl"
+
+
+class BridgeError(RuntimeError):
+    """The bridge jar could not be fetched or checked; the message says what to do."""
+
+
+def package_version() -> str:
+    try:
+        return metadata.version("mebn-learning")
+    except metadata.PackageNotFoundError:  # pragma: no cover - run from a source tree without an install
+        raise BridgeError("the version of mebn-learning is unknown (the package is not installed)") from None
+
+
+def cache_dir() -> Path:
+    """``$MEBN_LEARNING_CACHE``, else the user's cache folder (``~/Library/Caches``, ``$XDG_CACHE_HOME`` or ``~/.cache``, ``%LOCALAPPDATA%``)."""
+    env = os.environ.get(CACHE_ENV)
+    if env:
+        return Path(env)
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Caches"
+    elif sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "mebn-learning"
+
+
+def jar_name(version: str) -> str:
+    return f"mebn-learning-bridge-{version}.jar"
+
+
+def cached_jar(version: str | None = None) -> Path:
+    v = version or package_version()
+    return cache_dir() / "bridge" / v / jar_name(v)
+
+
+def release_url(version: str, base: str | None = None) -> str:
+    root = (base or os.environ.get(URL_BASE_ENV) or DEFAULT_URL_BASE).rstrip("/")
+    return f"{root}/mebn-learning-v{version}/{jar_name(version)}"
+
+
+def _read(url: str) -> bytes:
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        raise BridgeError(
+            f"{url}: HTTP {e.code}. A bridge jar is published with each release; a development checkout has none. "
+            "Build it instead (python/mebn-learning/docs/export-mtheory.md, 'Developers')."
+        ) from None
+    except (urllib.error.URLError, OSError) as e:
+        raise BridgeError(f"{url}: {getattr(e, 'reason', e)}. Check the network, or pass --classpath.") from None
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def prepare_home(jar: Path) -> Path:
+    """The folder next to ``jar`` that goes on the class path and is ``-Dunbbayes.home``: ``pr-owl/pr-owl1-base.owl`` and an empty ``plugins``."""
+    home = jar.with_name(jar.name + ".home")
+    owl = home / OWL
+    if not owl.is_file():
+        try:
+            with zipfile.ZipFile(jar) as zf:
+                data = zf.read(OWL)
+        except (OSError, KeyError, zipfile.BadZipFile):
+            raise BridgeError(f"{jar} is not a mebn-learning bridge jar (no {OWL} inside)") from None
+        owl.parent.mkdir(parents=True, exist_ok=True)
+        owl.write_bytes(data)
+    (home / "plugins").mkdir(exist_ok=True)
+    return home
+
+
+def setup_java(version: str | None = None, url_base: str | None = None, force: bool = False) -> Path:
+    """Downloads the bridge jar of ``version`` (default: this package's), checks its sha256 and keeps it in the cache. Returns the jar."""
+    v = version or package_version()
+    dest = cached_jar(v)
+    if dest.is_file() and not force:
+        prepare_home(dest)
+        return dest
+    url = release_url(v, url_base)
+    want_line = _read(url + ".sha256").decode("utf-8", "replace").split()
+    if not want_line:
+        raise BridgeError(f"{url}.sha256 is empty")
+    want = want_line[0].lower()
+    data = _read(url)
+    got = hashlib.sha256(data).hexdigest()
+    if got != want:
+        raise BridgeError(f"{url}: sha256 is {got}, the release says {want}; nothing was stored")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    (dest.parent / (dest.name + ".sha256")).write_text(f"{got}  {dest.name}\n")
+    shutil.rmtree(dest.with_name(dest.name + ".home"), ignore_errors=True)
+    prepare_home(dest)
+    return dest
+
+
+def classpath_for(jar: Path) -> tuple[str, list[str]]:
+    """The class path (the home folder FIRST, then the jar) and the extra JVM options (``-Dunbbayes.home``) for a bridge jar.
+
+    The home folder goes first because the jar holds the OWL file too and the MEBN plug-in needs the one found on the class path to be a real file.
+    """
+    home = prepare_home(jar)
+    return os.pathsep.join([str(home), str(jar)]), [f"-Dunbbayes.home={home}"]

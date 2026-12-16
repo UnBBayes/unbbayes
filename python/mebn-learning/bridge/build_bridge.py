@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Build the Java bridge jar of mebn-learning: one shaded jar with the export and query entry points (#2100).
+
+    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.49.0] [--out DIR] [--core-zip F --mebn-zip F]
+
+What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
+  * the module's own classes (modules/unbbayes.learning.mebn/src/main/java, compiled here with javac --release 8);
+  * the MEBN plug-in jar and its lib/ from the released ``unbbayes.prs.mebn-<v>-dist.zip`` asset of the core release v<core>;
+  * the core jar and its lib/ from the released ``unbbayes-<core>.zip`` asset of the same release.
+Both assets are checked against the release's SHA256SUMS.txt before anything is read from them. The result is
+``mebn-learning-bridge-<version>.jar`` and ``mebn-learning-bridge-<version>.jar.sha256`` in --out (default ``bridge/out``). Run it from a
+checkout of the tag; needs a JDK (javac) and Python 3.11+, no Maven. Without --core-zip/--mebn-zip the assets are downloaded from the
+GitHub release.
+"""
+
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+REPO = "UnBBayes/unbbayes"
+MEBN_PLUGIN_VERSION = "1.20.20"  # the unbbayes.prs.mebn release the module is written against (its pom.xml)
+MAIN_CLASS = "unbbayes.learning.mebn.Main"
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
+SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(url: str, dest: Path) -> None:
+    with urllib.request.urlopen(url, timeout=120) as r, dest.open("wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+def expected_sums(sums_text: str) -> dict[str, str]:
+    out = {}
+    for ln in sums_text.splitlines():
+        parts = ln.split()
+        if len(parts) == 2:
+            out[parts[1].lstrip("*")] = parts[0].lower()
+    return out
+
+
+def checked_asset(name: str, given: str | None, sums: dict[str, str], work: Path, tag: str) -> Path:
+    path = Path(given) if given else work / name
+    if not given:
+        fetch(f"https://github.com/{REPO}/releases/download/{tag}/{name}", path)
+    want = sums.get(name)
+    if not want:
+        raise SystemExit(f"{name}: not listed in the SHA256SUMS.txt of release {tag}")
+    got = sha256(path)
+    if got != want:
+        raise SystemExit(f"{name}: sha256 {got} is not the release's {want}")
+    return path
+
+
+def jars_of(root: Path) -> list[Path]:
+    """The plug-in or core jar first, then its lib/ jars in name order."""
+    lib = sorted((root / "lib").glob("*.jar")) if (root / "lib").is_dir() else []
+    main = sorted(p for p in root.glob("*.jar"))
+    return main + lib
+
+
+def build(args: argparse.Namespace) -> Path:
+    here = Path(__file__).resolve().parent
+    repo_root = here.parents[2]
+    sources = repo_root / "modules" / "unbbayes.learning.mebn" / "src" / "main" / "java"
+    tag = f"v{args.core_release}"
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mebn-bridge-") as tmp:
+        work = Path(tmp)
+        sums_file = work / "SHA256SUMS.txt"
+        if args.sums:
+            shutil.copy(args.sums, sums_file)
+        else:
+            fetch(f"https://github.com/{REPO}/releases/download/{tag}/SHA256SUMS.txt", sums_file)
+        sums = expected_sums(sums_file.read_text())
+        core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
+        mebn_zip = checked_asset(f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, sums, work, tag)
+        core_dir, mebn_dir = work / "core", work / "mebn"
+        for z, d in ((core_zip, core_dir), (mebn_zip, mebn_dir)):
+            with zipfile.ZipFile(z) as zf:
+                for m in zf.infolist():  # no path may leave the folder
+                    if os.path.isabs(m.filename) or ".." in Path(m.filename).parts:
+                        raise SystemExit(f"{z.name}: unsafe member {m.filename}")
+                zf.extractall(d)
+        core_root = next(p for p in core_dir.iterdir() if p.is_dir())
+        mebn_root = next(p for p in mebn_dir.iterdir() if p.is_dir() and p.name.startswith("unbbayes.prs.mebn-"))
+        dep_jars = jars_of(mebn_root) + jars_of(core_root)
+        classes = work / "classes"
+        classes.mkdir()
+        java_files = sorted(str(p) for p in sources.rglob("*.java"))
+        subprocess.run(
+            [
+                "javac",
+                "--release",
+                "8",
+                "-encoding",
+                "UTF-8",
+                "-nowarn",
+                "-d",
+                str(classes),
+                "-cp",
+                os.pathsep.join(str(j) for j in dep_jars),
+                *java_files,
+            ],
+            check=True,
+        )
+        owl = (
+            mebn_root / "resources" / "pr-owl" / "pr-owl1-base.owl"
+        )  # PrOWLModelUser loads it as a class-loader resource
+        (classes / "pr-owl").mkdir()
+        shutil.copy(owl, classes / "pr-owl" / "pr-owl1-base.owl")
+        jar = out / f"mebn-learning-bridge-{args.version}.jar"
+        write_jar(jar, classes, dep_jars)
+        digest = sha256(jar)
+        (out / (jar.name + ".sha256")).write_text(f"{digest}  {jar.name}\n")
+        print(f"{jar} {digest} ({jar.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_PLUGIN_VERSION})")
+        return jar
+
+
+def write_jar(jar: Path, classes: Path, dep_jars: list[Path]) -> None:
+    seen: set[str] = set()
+    services: dict[str, list[bytes]] = {}
+    manifest = f"Manifest-Version: 1.0\r\nMain-Class: {MAIN_CLASS}\r\nCreated-By: mebn-learning bridge\r\n\r\n".encode()
+
+    def add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
+        zi = zipfile.ZipInfo(name, FIXED_TIME)
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        zi.external_attr = 0o644 << 16
+        zf.writestr(zi, data)
+
+    with zipfile.ZipFile(jar, "w") as zf:
+        add(zf, "META-INF/MANIFEST.MF", manifest)
+        seen.add("META-INF/MANIFEST.MF")
+        for p in sorted(classes.rglob("*")):
+            if p.is_file():
+                name = p.relative_to(classes).as_posix()
+                seen.add(name)
+                add(zf, name, p.read_bytes())
+        for dj in dep_jars:
+            with zipfile.ZipFile(dj) as src:
+                for m in src.infolist():
+                    n = m.filename
+                    if m.is_dir() or n in seen or n.endswith("module-info.class"):
+                        continue
+                    if n.startswith("META-INF/") and n.endswith(SIGNATURES):
+                        continue
+                    if n.startswith("META-INF/services/"):
+                        services.setdefault(n, []).append(src.read(m))
+                        continue
+                    seen.add(n)
+                    add(zf, n, src.read(m))
+        for n, parts in sorted(services.items()):
+            add(zf, n, b"\n".join(p.strip() for p in parts) + b"\n")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument(
+        "--version",
+        required=True,
+        help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
+    )
+    ap.add_argument(
+        "--core-release", default="4.49.0", help="the released core that provides the core jar and the MEBN plug-in zip"
+    )
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
+    ap.add_argument(
+        "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
+    )
+    ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
+    ap.add_argument("--sums", help="a local SHA256SUMS.txt (else downloaded from the release)")
+    args = ap.parse_args()
+    build(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
