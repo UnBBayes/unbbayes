@@ -483,6 +483,10 @@ def main(argv: list[str] | None = None) -> int:
         help="with --cap: size with a core that lacks #2109/#2151 (logged and recorded); a freeze run never sets it",
     )
     args = p.parse_args(argv)
+    if args.allow_old_core and args.cap == -1:
+        p.error(
+            "--allow-old-core is for a comparison with a --cap CELLS value; the cap of the freeze (--cap without a value) never uses it"
+        )
     cap = resolve_cap(args.cap)
     sizer = None
     engine = None
@@ -526,7 +530,8 @@ def main(argv: list[str] | None = None) -> int:
             checked += fx["selection"]["relation_rows"]
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
-        if cap is not None and any(r["theory"] == d.name for r in log["not_drawn"]):
+        if cap is not None and any(r["theory"] == d.name and r["kind"] == "hidden_cause" for r in log["not_drawn"]):
+            # only a not-drawn hidden-cause query can leave a family without its class B check
             gaps = coverage_gaps(d.name, cov)
             for g in gaps:
                 cov[g["family"]]["unchecked_reason"] = "size_cap"  # marked in coverage.json, and listed in size-cap.md

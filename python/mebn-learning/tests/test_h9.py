@@ -256,3 +256,22 @@ def test_a_family_left_without_its_class_b_check_is_marked_in_coverage_json_and_
     md = (tmp_path / "size-cap.md").read_text()
     assert "## Coverage: families left without their class B check" in md
     assert all(f"| h9-01 | {a} |" in md for a in marked)
+
+
+def test_the_freeze_cap_refuses_the_old_core_flag(tmp_path, capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9.main([str(tmp_path), "--seeds", "1", "--cap", "--allow-old-core"])
+    assert e.value.code == 2 and "--allow-old-core" in capsys.readouterr().err
+
+
+def test_an_all_causes_not_drawn_row_leaves_an_unchecked_family_unmarked(tmp_path, monkeypatch):
+    monkeypatch.setattr(h9, "MAX_ATTEMPTS", 2)
+    _sizer(monkeypatch, lambda q: q["kind"] == "all_causes")  # only the all-causes queries are above the cap
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 0
+    rep = json.loads((tmp_path / "size-cap.json").read_text())
+    assert {r["kind"] for r in rep["not_drawn"]} == {"all_causes"} and rep["coverage_gaps"] == []
+    cov = json.loads((tmp_path / "h9-01" / "coverage.json").read_text())
+    assert not any("unchecked_reason" in c for c in cov.values())
+    assert "## Coverage: families left" not in (tmp_path / "size-cap.md").read_text()
