@@ -36,6 +36,40 @@ public final class ProcurementRedFlagsBuilder {
 			nameMatch, related, sharesAddress, registerLink, collusion, singleBidder, procedureType, shortTenderPeriod,
 			turnDue, coverBid, priceBand, awarded, contractState;
 
+
+	/** What the file says about itself: its purpose, its limits, and every probability in it. */
+	static final String DESCRIPTION = String.join("\n",
+			"Procurement red flags: a demonstration MTheory (UnBBayes issue 1983), built by ProcurementRedFlagsBuilder.",
+			"It shows how MEBN can express the red flags of public procurement over time. It is not a model of any real organisation, "
+					+ "and nobody should read an answer from it as an assessment of one. Every probability below is an illustrative value "
+					+ "chosen by the builder, not a result.",
+			"Structure: 8 entity types, 19 random variables in 11 modelling MFrags, one invented helper (ControlsSecond, a copy of "
+					+ "Controls that lets Related read it once for each organisation), and the fact relations that context nodes read "
+					+ "(Previous, MarketOf, PeriodOf, ProcedureOf, BuyerOf, InLot, RivalPair, NamedIn, CandidatePair), each in an MFrag of its own. "
+					+ "Time is the entity type Period with the function Previous(q): CartelActive, Steers and ContractState depend on their "
+					+ "value in the previous period. The facts (which lot belongs to which market, the periods and their order, and so on) are "
+					+ "findings supplied with a query; Previous of the first period is itself, which stops the recursion.",
+			"Hidden on real data (never observed): CartelActive, Steers, Collusion, CoverBid, Related, Controls and SameOrganisation.",
+			"Limits: (1) The winner rule is unchecked. A winner chosen among the tenders of a lot, WinnerOf(l), cannot be written as a "
+					+ "local distribution for a lot with a varying number of tenders, so each tender has Awarded(k), true or false, and "
+					+ "exactly one winner per lot is NOT enforced. (2) Collusion is a noisy-or of three causes (an active cartel, a buyer that "
+					+ "steers awards, two related tenderers) written as its table of eight rows, with a leak; it is not the linear MIN form. "
+					+ "(3) SameOrganisation is a variable only: two records of one organisation are not merged. (4) The engine pairs two "
+					+ "variables of one type that separate context nodes enumerate wrongly, so the tenders of a lot are given as pairs of "
+					+ "organisations (RivalPair(l, o1, o2)) and the tenders of a lot as InLot(k, l), instead of LotOf and TendererOf.",
+			"Illustrative numbers. FewSuppliers true 0.30. CartelActive: 0.90 if active in the previous period, else 0.15 with few "
+					+ "suppliers or 0.03 without. Steers: 0.85 if steering before, else 0.05. Controls true 0.10; RecordedOwner true 0.95 "
+					+ "given control, 0.04 without. SameOrganisation true 0.05; NameMatch Exact/Close/Different 0.60/0.30/0.10 if the "
+					+ "same, 0.02/0.08/0.90 if not. Related true 0.92 if one person controls both, else 0.02; SharesAddress 0.90 if the "
+					+ "same organisation, else 0.50 if related, else 0.04; RegisterLink 0.60 if related, else 0.03. Collusion: leak 0.02 "
+					+ "and cause strengths 0.60 (cartel), 0.35 (steering), 0.45 (related tenderers). ProcedureType Open/Restricted/"
+					+ "Negotiated 0.60/0.30/0.10. SingleBidder given collusion 0.55/0.60/0.70 and without 0.10/0.20/0.35 by procedure type. "
+					+ "ShortTenderPeriod 0.60 if any lot is rigged, else 0.15. TurnDue true 0.25. CoverBid true given collusion 0.70 if "
+					+ "the turn is due, else 0.40; without collusion 0.05 or 0.02. PriceBand Low/Near/High 0.05/0.75/0.20 for a cover bid, "
+					+ "0.30/0.40/0.30 otherwise. Awarded true 0.10 for a cover bid, else 0.50, 0.20, 0.05 for a low, near or high price. "
+					+ "ContractState Running/Modified/Closed: Closed stays closed; after Modified 0.10/0.50/0.40; for a colluding lot whose "
+					+ "awarded tender is low-priced 0.60/0.30/0.10; for a colluding lot 0.75/0.20/0.05; otherwise 0.85/0.10/0.05.");
+
 	public MultiEntityBayesianNetwork build() {
 		for (String t : new String[] { "Market", "Period", "Buyer", "Procedure", "Lot", "Tender", "Organisation", "Person" }) {
 			d.type(t);
@@ -52,6 +86,7 @@ public final class ProcurementRedFlagsBuilder {
 		tender();
 		award();
 		contract();
+		d.mebn.setDescription(DESCRIPTION);
 		return d.mebn;
 	}
 
