@@ -53,6 +53,24 @@ public class EvaluationController {
 		setUpEvaluation();
 	}
 	
+	/**
+	 * Whether the evaluation dialog can work on {@code network} (issue #306). The samplers read every node of the
+	 * network as a {@link ProbabilisticNode}, so a network that has a decision or utility node (an influence diagram)
+	 * made them throw a {@code ClassCastException} when the dialog ran. Evaluation works on Bayesian networks, whose
+	 * nodes are all chance nodes.
+	 *
+	 * @param network the network to evaluate
+	 * @return true when every node of {@code network} is a {@link ProbabilisticNode}
+	 */
+	public static boolean canEvaluate(ProbabilisticNetwork network) {
+		for (Node node : network.getNodes()) {
+			if (!(node instanceof ProbabilisticNode)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public void setUpEvaluation() {
 		List<Node> nodeList = network.getNodes();
 		

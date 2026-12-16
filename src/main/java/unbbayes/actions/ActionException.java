@@ -54,6 +54,12 @@ public class ActionException extends Exception {
 	public static final String PATH_NOT_ALLOWED = "path_not_allowed";
 	/** Undo or redo was asked for, and there is nothing to undo or redo. */
 	public static final String NOTHING_TO_UNDO = "nothing_to_undo";
+	/** A learning call ran past its time limit and was stopped (#1088). */
+	public static final String TIMEOUT = "timeout";
+	/** Another learning call is still running; try again when it ends (#1088). */
+	public static final String BUSY = "busy";
+	/** No data set has this name; load one with load_data first (#1088). */
+	public static final String UNKNOWN_DATA = "unknown_data";
 	/** A bug: something that should not happen. The message has the details. */
 	public static final String INTERNAL = "internal";
 

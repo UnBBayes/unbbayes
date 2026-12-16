@@ -119,6 +119,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "error", "The model could not answer: {0}" },
 			{ "inputPlaceholder", "Ask about your network…" },
 			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. Every number comes from UnBBayes, and I only change your network after you click Apply." },
+			{ "examplesName", "Suggested questions" }, // the starter buttons' group, for screen readers (#1855)
 			{ "example1", "Show me how evidence changes the probabilities in this network." },
 			{ "example2", "Check my network for problems and fix them." },
 			{ "example3", "Build a small network with me, step by step." },

@@ -36,6 +36,11 @@ public class AssistantScreenshots {
 	public static void main(String[] args) throws Exception {
 		File out = new File(args.length > 0 ? args[0] : "target/assistant-screenshots");
 		out.mkdirs();
+		if (args.length > 1 && "welcome".equals(args[1])) {
+			// only the welcome with its starter buttons (#1855), for a quick retake
+			welcomeShots(out);
+			System.exit(0);
+		}
 		if (args.length > 1 && "build".equals(args[1])) {
 			// only the build scenario (#1725), for a quick retake
 			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
@@ -79,8 +84,31 @@ public class AssistantScreenshots {
 			save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
 		}
 		save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
+		welcomeShots(out);
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
+	}
+
+	/** The welcome, light, dark and Portuguese ({@code assistant-welcome-<suffix>.png}). */
+	private static void welcomeShots(File out) throws Exception {
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			welcome(theme, Locale.ENGLISH, new File(out, "assistant-welcome-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		welcome(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-welcome-pt-light.png"));
+	}
+
+	/**
+	 * A new conversation, docked next to asia.net: the welcome note and the starter suggestions,
+	 * which are buttons above the message box (#1855). No question is asked.
+	 */
+	private static void welcome(Theme theme, Locale locale, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		Thread.sleep(300); // the docked panel's width settles, then the starters wrap to it
+		SwingUtilities.invokeAndWait(() -> frame.getContentPane().validate());
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
 	}
 
 	private static void shoot(Theme theme, Locale locale, boolean chat, File file) throws Exception {

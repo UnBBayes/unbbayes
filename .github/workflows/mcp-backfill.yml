@@ -92,3 +92,10 @@ jobs:
           cat SHA256SUMS-platforms
           # no --clobber: if a name is already on the release the upload fails and nothing is replaced
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" *.zip SHA256SUMS-platforms
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: mcp
+          complete: ${{ job.status == 'success' }}

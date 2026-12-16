@@ -634,6 +634,7 @@ public class GuiResources extends ListResourceBundle {
 		{"evaluationValidationErrorTitle", "Validation Error"},
 		{"evaluationErrorTitle", "Evaluation Error"},
 		{"evaluationNotProbabilisticNetwork", "Evaluation can only be done in probabilistic networks."},
+		{"evaluationNoDecisionNodes", "Evaluation works on Bayesian networks only; this network has decision or utility nodes."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Opened with warnings: {0}"},

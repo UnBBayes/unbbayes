@@ -50,6 +50,7 @@
               "too_large",
               "unknown_action",
               "unknown_arc",
+              "unknown_data",
               "unknown_network",
               "unknown_node",
               "unknown_state",

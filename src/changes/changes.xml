@@ -9,11 +9,29 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="1088">
+				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				The junction tree is triangulated with the min-fill rule (the node whose elimination adds the fewest arcs; ties go to the smaller clique) instead of min-weight. Posteriors do not change. On its own this rule gave the same largest clique as min-weight on the ground networks of one MEBN study (143 million cells); the gain below comes from the restarts. Subclasses that override JunctionTreeAlgorithm.getMinWeightNode should also override getEliminationNode, which now picks the node. (2109)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				Triangulation restarts: when the first (deterministic min-fill) order has a largest clique above 2^20 cells, JunctionTreeAlgorithm.triangulate also tries up to 150 more min-fill orders with random ties, each from a fixed seed (2109 plus its index), and keeps the one with the fewest cells in all, so the same network always gives the same tree on every machine. The restarts end early, by count, after 40 in a row without an improvement or when the largest clique is down to 2^20 cells. Smaller networks run no restarts: none of the 43 networks in examples/bn, examples/gallery/bnlearn and examples/msbn that were measured has a clique above 2^20 cells (the largest is 36,565), and the worst triangulation of them takes 0.23 ms. A wall-clock safety net of 5 minutes stops the restarts with the best order so far; getLastTriangulationReport().isSafetyNetFired() says when it did. The report also gives the largest clique of the first order and of the kept one. Setters: setTriangulationRestarts (0 turns it off), setTriangulationRestartThresholdCells, setTriangulationPatience, setTriangulationRestartSeed, setTriangulationSafetyNetMillis. Posteriors do not change. Measured on the ground network of one MEBN study (h9-10, 36 nodes): the largest clique falls from 143,327,232 to 8,388,608 cells, in about 21 ms (re-measured 2026-12-16 on a MacBook, Java 21: 16 runs of the fixture, 21 ms once warm, 34 ms the first call in a JVM). Shipped networks are unaffected (0.23 ms worst). Networks above 2^20 cells can take seconds more to compile: up to 150 extra triangulations, measured 4.4 to 8.3 seconds on random 400-node networks with cliques far above 2^20 cells (100 to 180 ms without the restarts). The report of the last triangulation (getLastTriangulationReport) gives the restarts run and allowed, the patience, the seed and the threshold. (2109)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1894">
 				Five bnlearn networks are bundled for the gallery in examples/gallery/bnlearn/ (Sachs, CHILD, Insurance, Hailfinder, Win95pts), with per-table provenance and attribution to bnlearn, the HUJI repository and the original papers, redistributed with permission from M. Scutari by email, 14 Dec 2026. (1894)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="306">
+				The Evaluate probabilistic network dialog no longer fails with a ClassCastException on an influence diagram: it says that evaluation works on Bayesian networks only. (306)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="291">
+				Right-clicking a state of a decision node in the evidence tree does nothing, instead of showing a ClassCastException error; decision nodes take no likelihood evidence. (291)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="292">
+				The text-mode evidence file (-i FILE) accepts state names with spaces, quoted or not, and reports an unknown node, an unknown state or a state number out of range with its line number. (292)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1735">
 				log4j 1.2 (end of life, with open CVEs) is removed: logging goes through SLF4J with Log4j 2 as the backend; the zip's log4j2.xml sets the levels, and code that calls org.apache.log4j keeps working through log4j-1.2-api. (1735)

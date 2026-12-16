@@ -22,7 +22,11 @@ import unbbayes.gui.UnBBayesFrame;
  * attribute types;</li>
  * <li>{@code 03-attributes.png}: the Attributes tab, with the class attribute {@code play};</li>
  * <li>{@code 04-tree.png}: the learned tree, in the Inference tab;</li>
- * <li>{@code 05-walk.png}: the tree walked for a sunny, humid day: Sunny, then High.</li>
+ * <li>{@code 05-walk.png}: the tree walked for a sunny, humid day: Sunny, then High;</li>
+ * <li>{@code 06-nn-settings.png}: Select Program &gt; Neural Network, the same data file opened, its Settings
+ * tab (#2097);</li>
+ * <li>{@code 07-nn-chart.png}: Learn, then the Training Chart tab: the mean squared error of each epoch, drawn by
+ * UnBMiner's own chart in the theme's colours (#1478, #2097).</li>
  * </ol>
  * Arguments: output folder, data file ({@code weather.nominal.arff}).
  * <p>
@@ -85,6 +89,29 @@ public final class DataMiningTutorial {
 		chooseBranch(id3, "outlook = sunny");
 		chooseBranch(id3, "humidity = high");
 		Shots.shoot(frame, out, "05-walk.png");
+
+		// 6. Select Program > Neural Network, its Open button and the same data file (#2097)
+		Dialogs.clickLater(item(unbminer.getJMenuBar(), "Neural Network", "Rede Neural"));
+		JInternalFrame nn = waitForInternalFrame(frame, "NeuralNetworkMain");
+		Shots.onEdt(() -> {
+			try {
+				nn.setMaximum(true);
+			} catch (java.beans.PropertyVetoException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		Shots.settle();
+		Dialogs.clickLater(toolbarButton(nn, 0));
+		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
+		JOptionPane nnTypes = waitForOptionPane(frame);
+		Shots.onEdt(() -> nnTypes.setValue(JOptionPane.OK_OPTION));
+		Shots.settle();
+		Shots.shoot(frame, out, "06-nn-settings.png");
+
+		// 7. Learn trains the network on the event thread and opens the Training Chart tab, one point per epoch
+		Dialogs.clickLater(toolbarButton(nn, 1));
+		Shots.settle();
+		Shots.shoot(frame, out, "07-nn-chart.png");
 
 		Shots.quit();
 	}

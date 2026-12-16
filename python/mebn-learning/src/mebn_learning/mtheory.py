@@ -24,8 +24,14 @@ class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 
 
-def java_command(args: list[str], classpath: str | None = None, java: str | None = None) -> list[str]:
-    """``java -Djava.awt.headless=true -cp CLASSPATH unbbayes.learning.mebn.Main ARGS...``.
+def java_command(
+    args: list[str],
+    classpath: str | None = None,
+    java: str | None = None,
+    main_class: str = MAIN_CLASS,
+    jvm_options: tuple[str, ...] = (),
+) -> list[str]:
+    """``java -Djava.awt.headless=true [JVM_OPTIONS] -cp CLASSPATH unbbayes.learning.mebn.Main ARGS...``.
 
     The class path is ``--classpath``, else ``$MEBN_LEARNING_CLASSPATH``, else the release's bridge jar in the cache (``mebn-learning
     setup-java`` puts it there, #2100). A bridge jar given as the class path (or found in the cache) also gets its "home" folder.
@@ -52,7 +58,7 @@ def java_command(args: list[str], classpath: str | None = None, java: str | None
         raise JavaSideError(
             "no 'java' on the PATH: install a JDK (21 builds it; the code targets Java 8) or pass --java"
         )
-    return [exe, "-Djava.awt.headless=true", *jvm, "-cp", cp, MAIN_CLASS, *args]
+    return [exe, "-Djava.awt.headless=true", *jvm_options, *jvm, "-cp", cp, main_class, *args]
 
 
 def run_java(args: list[str], classpath: str | None = None, java: str | None = None) -> int:

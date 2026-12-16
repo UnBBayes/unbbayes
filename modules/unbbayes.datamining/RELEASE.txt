@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 9	517		UnBMiner window titles, status texts, the tree's top node and the discretize window ignored the interface language.
+10	2097		The neural network's chart tab was spelled "Trainning Chart" in English; it is now "Training Chart".
 
 
 UNBBAYES PLUGIN - UNBMINER VERSION 1.2.8
