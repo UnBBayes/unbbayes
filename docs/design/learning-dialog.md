@@ -1,7 +1,7 @@
 # Learning dialog flow
 
 **Status:** In review — **Issue:** #1082 (with #491, #492, #1083, #1084, #889, #391) —
-**Updated:** 2026-12-13
+**Updated:** 2026-12-16 (update with new data, #2207; look, from the UX audit #1811)
 
 ## Problem
 
@@ -108,6 +108,54 @@ The 2.0.0 API later replaces the runner's body, not the dialog.
    above the graph says which learner and score made it. *Finish* learns the CPTs
    (`ProbabilisticController`) and opens the network in a new window, as today.
 
+## Update with new data (incremental learning, #2207)
+
+The Incremental Learning plug-in reaches the same goal by its own five dialogs: three file choosers
+(network, *frontier set* `.obj`, training set), the structure window, then two save choosers. Nothing says what
+a frontier set is. Its instructions sit in the choosers' *Files of Type* box, and after the update nothing
+says what changed (UX audit, #1811). The fix: the same dialog gains a second way in.
+
+- **Entry:** *Tools > Learning*, then on the data step a choice at the top: **Learn a new network** (today's
+  flow) or **Update a network with new data**. *Tools > Incremental Learning* opens the dialog with the
+  second choice already selected.
+- **Data step (update):** two file fields, **Network** and **New data**, plus the preview. The frontier set
+  isn't a field the user fills in. It is the network's **learning state**, a file kept next to the network
+  (`clinic.net` → `clinic.learning-state`; the reader still accepts `.obj`), found automatically.
+  - State found: a line says *Uses the counts saved at the last update ({date}).*
+  - No state: a line says *First update: UnBBayes stores the counts of this data; the next update compares
+    with them.* The network is unchanged this time, which is how the algorithm works today; the tutorial
+    says so.
+  - A different `.obj` can still be chosen under **Advanced**.
+- **Variables and learner steps:** skipped. The update keeps the network's variables and uses the plug-in's
+  own learner.
+- **Review step:** the same graph, with the arcs the update **added** drawn in the accent role and
+  **removed** ones dashed. A summary line above it, e.g. *2 arcs added (into Asia, into Tuberculose), none
+  removed.*
+- **Finish:** one save step for both files. **Save as** proposes `clinic-updated.net`, and the learning state
+  is saved beside it under the same name. No second chooser.
+
+| | English | Português |
+|---|---|---|
+| Choice | Learn a new network · Update a network with new data | Aprender uma rede nova · Atualizar uma rede com dados novos |
+| Fields | Network · New data | Rede · Dados novos |
+| State found | Uses the counts saved at the last update ({date}). | Usa as contagens salvas na última atualização ({date}). |
+| First update | First update: UnBBayes stores the counts of this data; the next update compares with them. | Primeira atualização: o UnBBayes guarda as contagens destes dados; a próxima atualização compara com elas. |
+| Summary | {n} arcs added ({list}), {m} removed. | {n} arcos adicionados ({list}), {m} removidos. |
+
+ICU plurals for the counts. A phase 5 builds this path after phase 3 (the dialog). It reuses the steps, and
+its scenario test drives both updates of the incremental-learning tutorial.
+
+## Look (from the UX audit, #1811)
+
+What the current windows show, and the dialog must not repeat:
+
+- 12 px padding inside every step; no text touching the frame.
+- A step line under the title: *Step 2 of 5: Variables* / *Passo 2 de 5: Variáveis*.
+- *Back* / *Next* / *Cancel* at the bottom right, the default button last; never a lone *OK* beside a list.
+- Empty fields and zero progress bars are hidden until they mean something. Greyed controls say why in a
+  tooltip, e.g. bootstrap: *Available in Learning 1.22*.
+- The review graph fits the window on open, with no node cut off (#491), in both themes.
+
 ## Key decisions
 
 - **D1. One dialog with steps, not five windows.** The windows today open one after another with no owner,
@@ -167,3 +215,4 @@ until phase 3.
 | 2 | The data step and the CSV reader (#1084) | CSV with a header row and whitespace `.txt` load from the same step; tests on both formats and on a compacted file |
 | 3 | `LearningDialog` with the five steps, EN/PT bundles (#492), owned and sized (#491) | An in-process scenario test drives it from file to network; a test finds no hard-coded dialog strings; printAll screenshots in EN and PT |
 | 4 | Tutorials and screenshots (#826, #1086) | The page tests pass with the new default's numbers |
+| 5 | Update with new data (#2207): the second way in, the learning state beside the network, the added/removed arcs on review | A scenario test runs the incremental-learning tutorial's two updates through the dialog; the tutorial (EN and PT) and its printAll pictures follow |
