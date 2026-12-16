@@ -1738,6 +1738,53 @@ public class AssistantPanel extends JPanel {
 		bar.setValue(bar.getMaximum());
 	}
 
+	/** Pixels shown above a question's text when a turn is scrolled to its start: the padding and a gap. */
+	static final int QUESTION_TOP = 8 + 14;
+
+	/**
+	 * Scrolls the conversation so the user's last message is at the top: a turn is read from
+	 * its question down, so a picture of one starts there rather than at its last line (#2237).
+	 * The user's messages are the {@code row} tables of {@link #userMessage(String)}; with none,
+	 * the conversation scrolls to its start.
+	 *
+	 * @return the vertical scroll position it set, in pixels
+	 */
+	int scrollToLastQuestion() {
+		int offset = lastQuestionOffset();
+		conversationScroll.validate();
+		javax.swing.JScrollBar bar = conversationScroll.getVerticalScrollBar();
+		int y = 0;
+		if (offset >= 0) {
+			try {
+				java.awt.geom.Rectangle2D at = conversation.modelToView2D(offset);
+				// the offset is the text's top: the bubble's padding (8) and a gap (14) above it
+				y = at == null ? 0 : Math.max(0, (int) at.getY() - QUESTION_TOP);
+			} catch (javax.swing.text.BadLocationException e) {
+				y = 0; // the document changed under us: the start is a safe place
+			}
+		}
+		bar.setValue(y);
+		return bar.getValue();
+	}
+
+	/** The document offset of the user's last message, or -1 when there is none. */
+	private int lastQuestionOffset() {
+		int ret = -1;
+		java.util.Deque<javax.swing.text.Element> todo = new java.util.ArrayDeque<>();
+		todo.push(conversation.getDocument().getDefaultRootElement());
+		while (!todo.isEmpty()) {
+			javax.swing.text.Element e = todo.pop();
+			Object cls = e.getAttributes().getAttribute(javax.swing.text.html.HTML.Attribute.CLASS);
+			if ("row".equals(cls) && e.getStartOffset() > ret) {
+				ret = e.getStartOffset();
+			}
+			for (int i = 0; i < e.getElementCount(); i++) {
+				todo.push(e.getElement(i));
+			}
+		}
+		return ret;
+	}
+
 	/** A path for the user, with the home folder as {@code ~}. */
 	static String displayPath(File file) {
 		String home = System.getProperty("user.home");
@@ -2228,6 +2275,37 @@ public class AssistantPanel extends JPanel {
 	void sendForTest(String question) {
 		input.setText(question);
 		send();
+	}
+
+	/** For tests: the conversation's scroll pane. */
+	JScrollPane conversationScrollForTest() {
+		return conversationScroll;
+	}
+
+	/**
+	 * For tests: the conversation's text from the first character showing at the top of its
+	 * viewport, trimmed (what a reader sees first).
+	 */
+	String visibleConversationTextForTest() {
+		java.awt.Point top = conversationScroll.getViewport().getViewPosition();
+		int from = conversation.viewToModel2D(new java.awt.Point(10, top.y + 10));
+		try {
+			javax.swing.text.Document doc = conversation.getDocument();
+			return doc.getText(Math.max(0, from), doc.getLength() - Math.max(0, from)).trim();
+		} catch (javax.swing.text.BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** For tests: the y, in the conversation, of the first line of the last {@code text} in it. */
+	int questionTextTopForTest(String text) {
+		try {
+			javax.swing.text.Document doc = conversation.getDocument();
+			int at = doc.getText(0, doc.getLength()).lastIndexOf(text);
+			return (int) conversation.modelToView2D(at).getY();
+		} catch (javax.swing.text.BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** For tests: whether a call to the model is running. */
