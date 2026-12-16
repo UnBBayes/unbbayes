@@ -149,6 +149,10 @@ the example as it is.
 Defining the dependencies and their probabilities there takes more steps than a "try it" page; this page
 stops at the schema.
 
+With PRM - RU installed, **File > Open** goes straight to the file chooser, whatever you open. Before PRM - RU
+0.3.0 it first showed the **New data source** dialog
+([#2034](https://github.com/UnBBayes/unbbayes/issues/2034)).
+
 ## Known issues
 
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, opens but cannot be

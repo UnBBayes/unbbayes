@@ -119,6 +119,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "error", "O modelo não conseguiu responder: {0}" },
 			{ "inputPlaceholder", "Pergunte sobre a sua rede…" },
 			{ "welcomeAskFirst", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades. Todos os números vêm do UnBBayes, e só mudo a sua rede depois que você clicar em Aplicar." },
+			{ "examplesName", "Perguntas sugeridas" }, // the starter buttons' group, for screen readers (#1855)
 			{ "example1", "Mostre como as evidências mudam as probabilidades nesta rede." },
 			{ "example2", "Verifique se a minha rede tem problemas e corrija." },
 			{ "example3", "Monte comigo uma rede pequena, passo a passo." },

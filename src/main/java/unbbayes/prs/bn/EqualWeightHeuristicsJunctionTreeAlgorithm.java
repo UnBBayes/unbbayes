@@ -51,6 +51,15 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 	
 
 	/**
+	 * Keeps this class's own rule (see {@link #getMinWeightNode(List)}) instead of
+	 * the min-fill default of {@link JunctionTreeAlgorithm#getEliminationNode(List)}.
+	 */
+	@Override
+	protected Node getEliminationNode(List<Node> nodes) {
+		return getMinWeightNode(nodes);
+	}
+
+	/**
 	 * Extends implementation in superclass so that
 	 * smaller weights will be given to those whose
 	 * adjacent nodes have similar number of states,

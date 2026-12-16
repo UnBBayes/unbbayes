@@ -58,6 +58,31 @@ describe('Home', () => {
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
   }
 
+  it('a page restored from the back/forward cache is not stuck on "Working…" (#2162)', async () => {
+    // Opening a network navigates away; Back then restores this page as it was left, without a reload
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } });
+    try {
+      const { fetcher } = service(() => Response.json({ id: 'n1', version: 1 }));
+      render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+      fireEvent.click(await screen.findByRole('button', { name: /New network/ }));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+      // the page left for the editor in its busy state
+      expect(screen.getByText('Working…')).toBeTruthy();
+      expect((screen.getByRole('button', { name: /New network/ }) as HTMLButtonElement).disabled).toBe(true);
+
+      // a normal pageshow (first load) leaves it alone; one with persisted=true is a bfcache restore
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+      expect(screen.queryByText('Working…')).not.toBeNull();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      await waitFor(() => expect(screen.queryByText('Working…')).toBeNull());
+      expect((screen.getByRole('button', { name: /New network/ }) as HTMLButtonElement).disabled).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original });
+    }
+  });
+
   it("says the list is this browser's own when the server lists nothing, and is empty (#1918)", async () => {
     const { fetcher } = service(() => Response.json({}), () => Response.json([]));
     render(<App messages={messagesFor('en')} fetcher={fetcher} />);
