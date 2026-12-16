@@ -275,6 +275,7 @@ public class LearningActionsTest {
 		ok("load_data", "{'columns': ['A', 'B', 'Extra'], 'rows': [['yes', 'high', 'q']]}");
 		ActionResult result = okResult("fit_cpts", "{'prior_weight': 2, 'reference': 'survey 2026'}");
 		assertTrue(result.isUndoable());
+		assertTrue(result.getSummary(), result.getSummary().contains("worth 2 cases per row"));
 		JSONObject data = result.getData();
 		assertEquals(2, data.getJSONArray("fitted").length());
 		assertEquals("Extra", data.getJSONArray("ignoredColumns").getString(0));

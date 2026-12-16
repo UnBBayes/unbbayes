@@ -155,6 +155,13 @@ public final class LearningActions {
 		}
 	}
 
+	/** A number for a sentence: "10", not "10.0"; rounded as {@link NetworkSession#round(double)}. */
+	static String plain(double value) {
+		double rounded = NetworkSession.round(value);
+		return rounded == Math.rint(rounded) && Math.abs(rounded) < 1e15 ? String.valueOf((long) rounded)
+				: String.valueOf(rounded);
+	}
+
 	/** A {@link BooleanSupplier} over a flag. */
 	private static BooleanSupplier reader(final AtomicBoolean flag) {
 		return new BooleanSupplier() {
@@ -501,7 +508,7 @@ public final class LearningActions {
 			JSONObject entry = new JSONObject().put("source", Provenance.DATA).put("reference",
 					reference != null ? reference
 							: "fit_cpts from " + data.getName() + " (" + data.size() + " rows"
-									+ (weight > 0 ? ", prior weight " + NetworkSession.round(weight) : "") + ")");
+									+ (weight > 0 ? ", prior weight " + plain(weight) : "") + ")");
 			boolean ownGroup = !session.isGroupOpen();
 			if (ownGroup) {
 				session.beginGroup(StructureActions.RESOURCES.getString("setTableEdit"));
@@ -544,7 +551,7 @@ public final class LearningActions {
 			report.put("ignoredColumns", new JSONArray(ignored));
 			return ok("Fitted " + fittedNames.length() + " table" + (fittedNames.length() == 1 ? "" : "s") + " from "
 					+ data.getName() + " (" + data.size() + " rows"
-					+ (weight > 0 ? ", the current tables worth " + NetworkSession.round(weight) + " cases per row" : "")
+					+ (weight > 0 ? ", the current tables worth " + plain(weight) + " cases per row" : "")
 					+ ")" + (ignored.isEmpty() ? "." : "; columns that name no node were ignored: " + ignored + "."),
 					report, changed);
 		}
