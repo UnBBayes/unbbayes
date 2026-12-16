@@ -161,7 +161,10 @@ public abstract class ScoringToolkit extends LearningToolkit{
 
    /**
     * Natural logarithm of the gamma function, for x &gt; 0 (Lanczos approximation, g = 7, n = 9;
-    * relative error below 1e-13).
+    * relative error below 1e-13). Kept, not commons-math3's Gamma.logGamma like the rest of the
+    * learning module (#883): BDeu is score-equivalent, so equivalent networks tie in exact arithmetic
+    * and the last bits of this function decide which one HillClimbing keeps; switching moved
+    * HillClimbingBDeuTest's Asia run from SHD 2 / 1 to 9 / 6.
     */
    static double lnGamma(double x){
        if (x < 0.5){
