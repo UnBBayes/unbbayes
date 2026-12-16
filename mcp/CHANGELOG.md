@@ -7,6 +7,12 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.2.1)
 
+### Features
+
+| Issue | Summary |
+|---|---|
+| 739 | The release page now carries all five zips: 1.2.0 listed Linux, Windows and Intel macOS downloads in the docs but only the Apple-silicon one was attached. The packages workflow now attaches every file it built and checked, with `SHA256SUMS`, when an `mcp-v*` tag is pushed. |
+
 ### Bugs fixed
 
 | Issue | Summary |
