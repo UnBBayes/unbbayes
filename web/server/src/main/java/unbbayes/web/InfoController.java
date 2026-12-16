@@ -27,7 +27,7 @@ public class InfoController {
 	 * {@link NetworkService#REFUSED}), so nothing here advertises an action the server answers with
 	 * not_allowed (#1463, ADR #1315 §2).
 	 */
-	private final ActionRegistry actions = ActionRegistry.standardWithout(NetworkService.REFUSED);
+	private final ActionRegistry actions = WebActions.registry();
 	/** From META-INF/build-info.properties; missing when run from an IDE without a Maven build. */
 	private final BuildProperties build;
 	/** Whether deleting is allowed (#1261); null in tests that build the controller alone. */

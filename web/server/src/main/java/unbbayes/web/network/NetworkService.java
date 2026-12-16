@@ -45,6 +45,7 @@ import jakarta.annotation.PreDestroy;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.WebActions;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
@@ -152,7 +153,7 @@ public class NetworkService {
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
 	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
-	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
+	private final ActionRegistry actions = WebActions.registry();
 	private final int queueCapacity;
 	private final int maxNodes;
 	private final FileAccess noFiles;
