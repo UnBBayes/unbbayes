@@ -80,6 +80,8 @@ lilac rectangle, the utility the pink diamond.
 ![FisherMFrag: context nodes at the top, the input nodes ActualFishVolume(sea, tPrev) and AllowableCatchVolume(sea, tPrev), the resident nodes ActualFishVolume(sea, t) and ObservedFishVolume(sea, t), the decision AllowableCatchVolume(sea, t) and the utility UtilitySea](../assets/tutorials/medg/light/02-mtheory.png#only-light)
 ![FisherMFrag: context nodes at the top, the input nodes ActualFishVolume(sea, tPrev) and AllowableCatchVolume(sea, tPrev), the resident nodes ActualFishVolume(sea, t) and ObservedFishVolume(sea, t), the decision AllowableCatchVolume(sea, t) and the utility UtilitySea](../assets/tutorials/medg/dark/02-mtheory.png#only-dark)
 
+To add a decision or utility node yourself, open the last button of the node palette (**...**): MEDG adds **Decision** and **Utility** there, each with its icon. Since MEDG 0.1.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
 ## 2. Load the observations
 
 The first button right of **KB: Default** is **Load Knowledge Base**: click it, open `fisher.plm` from the

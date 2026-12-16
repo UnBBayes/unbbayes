@@ -33,6 +33,13 @@ UMP-ST is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbba
 [#510](https://github.com/UnBBayes/unbbayes/issues/510)) and unzip it into the `plugins/` folder of your
 UnBBayes folder. Start UnBBayes again: the **Tools** menu now has **UMPST**.
 
+### Find the plug-in
+
+Open the **Tools** menu: **UMPST** has its own icon, a clipboard with a checklist. Inside UMP-ST, the phase, goal, hypothesis, entity and rule markers and the add, edit, search and delete buttons have icons too. Since UMP-ST 1.2.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![The Tools menu with UMPST and its icon](../assets/tutorials/umpst/light/00-menu.png#only-light)
+![The Tools menu with UMPST and its icon](../assets/tutorials/umpst/dark/00-menu.png#only-dark)
+
 ## 1. Start a project
 
 1. Choose **Tools > UMPST**. The UMP-ST window opens inside UnBBayes, with its own **File** and **Help** menus.
