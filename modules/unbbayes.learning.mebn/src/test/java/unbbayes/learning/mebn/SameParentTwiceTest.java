@@ -90,26 +90,39 @@ public class SameParentTwiceTest {
 		assertTrue(tail, tail.matches("(?s)else\\s*\\[\\s*Y_v1_s0\\s*=\\s*1(\\.0*)?\\b.*"));
 	}
 
+	/** Whether the MEBN plug-in on the class path has the fix of #2086 (#2093), which added {@code SSBNNode.getAllArgumentsForMFrag}. */
+	static boolean engineHasTheFixOf2086() {
+		try {
+			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
+			return true;
+		} catch (NoSuchMethodException e) {
+			return false;
+		}
+	}
+
 	/**
-	 * Marker for the engine bug behind #2086, which is fixed in the core source (#2093) but not in the released core 4.49.0 that the 0.2.0 bridge jar
-	 * is built on (#2100). Without the copy node the engine gives either the old wrong row [0.32, 0.68] (4.49.0) or the learner's [0.48, 0.52] (a core
-	 * with #2093); anything else is a new bug. The copy stays the default export until the pin moves to a release with the fix; the day the module
-	 * builds on such a release and this test reports the fixed row, remove the copy node (and this test) (#2120).
+	 * Marker for the engine bug behind #2086, per class path. The fix (#2093) is in the MEBN plug-in (not the core). A build in the reactor (CI) has
+	 * the plug-in's source and so the fix; a standalone build and the 0.2.0 bridge jar use the plug-in released as 1.20.20 (#2100), which does not,
+	 * and the source and the release share that version number: so the test looks for the fix itself (the method #2093 added). Without the copy
+	 * node, a plug-in with the fix must give the learner's row [0.48, 0.52] (a regression of #2086 fails here), and one without it the old wrong
+	 * row [0.32, 0.68]. The copy node and this test go when the plug-in moves to 1.21.0, the first release with the fix: change the module POM and
+	 * MEBN_PLUGIN_VERSION in python/mebn-learning/bridge/build_bridge.py together (#2120).
 	 */
 	@Test
-	public void withoutTheCopyTheEngineGivesTheOldRowOrTheLearnersRow() throws Exception {
+	public void withoutTheCopyTheEngineGivesTheRowOfItsVersion() throws Exception {
 		TheoryExporter ex = new TheoryExporter();
 		ex.copyForSameParent = false;
 		MultiEntityBayesianNetwork mebn = ex.export(new JSONObject(theory()), "S");
 		Findings.load(mebn, findings(), new ArrayList<String>());
 		double[] got = RoundTrip.query(mebn, ex, "Y", "c1").marginals;
-		double old = 0.4 * 0.5 + 0.6 * 0.2; // the engine bug of #2086
-		double fixed = 0.4 * 0.9 + 0.6 * 0.2; // the learner's row
-		boolean isOld = Math.abs(got[0] - old) < 1e-6;
-		boolean isFixed = Math.abs(got[0] - fixed) < 1e-6;
-		assertTrue("neither the old engine's " + old + " nor the learner's " + fixed + ": " + got[0], isOld || isFixed);
-		assertEquals(1.0, got[0] + got[1], 1e-6);
-		System.out.println("SAMEPARENT engine without the copy: " + (isFixed ? "fixed (#2093 is in this core)" : "old row (#2086 still in this core)"));
+		if (engineHasTheFixOf2086()) {
+			assertEquals("a MEBN plug-in with the fix of #2086 must give the learner's row: #2086 is back", 0.4 * 0.9 + 0.6 * 0.2, got[0], 1e-6);
+			assertEquals(0.4 * 0.1 + 0.6 * 0.8, got[1], 1e-6);
+		} else {
+			assertEquals("remove the copy when the plug-in moves to 1.21.0, which has #2093 (the released 1.20.20's row)", 0.4 * 0.5 + 0.6 * 0.2, got[0],
+					1e-6);
+		}
+		System.out.println("SAMEPARENT engine without the copy: " + (engineHasTheFixOf2086() ? "MEBN plug-in has the fix of #2086 (#2093)" : "MEBN plug-in is the old one, #2086 still in it"));
 	}
 
 	/** #2090: the second feature is an ANY (state 1) over a to-one path, read through a copy. Same hidden parent, so the same answer as for VALUE. */
