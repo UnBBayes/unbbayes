@@ -73,8 +73,19 @@ public class GalleryGetAllDialog extends JDialog {
 		for (GalleryEntry e : catalogue.getEntries()) {
 			model.addElement(rowText(e, "·", resource.getString("galleryAllWaiting")));
 		}
-		JLabel intro = new JLabel("<html><body style='width:520px'>" + MessageFormat.format(resource.getString("galleryAllIntro"),
+		// a wrapping text area, not an HTML label: a label's width is not honoured until it is shown, and the text was cut
+		javax.swing.JTextArea intro = new javax.swing.JTextArea(MessageFormat.format(resource.getString("galleryAllIntro"),
 				catalogue.getEntries().size()));
+		intro.setEditable(false);
+		intro.setLineWrap(true);
+		intro.setWrapStyleWord(true);
+		intro.setOpaque(false);
+		intro.setFocusable(false);
+		intro.setBorder(null);
+		intro.setFont(new JLabel().getFont());
+		// the height of the text at the dialog's width (a wrapping area reports one line until it has a width)
+		intro.setSize(new java.awt.Dimension(600, Short.MAX_VALUE));
+		intro.setPreferredSize(new java.awt.Dimension(600, intro.getPreferredSize().height));
 		JPanel top = new JPanel(new BorderLayout(6, 6));
 		top.add(intro, BorderLayout.NORTH);
 		JPanel f = new JPanel(new BorderLayout(6, 0));

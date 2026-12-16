@@ -9,7 +9,8 @@ A galeria lista redes bayesianas clássicas (Asia, ALARM, CHILD, Hailfinder e ou
 
 Escolha **Arquivo > Abrir da galeria...**.
 
-![A janela Abrir da galeria, com Asia selecionado](../assets/gallery-desktop/open-from-gallery-pt.png)
+![A janela Abrir da galeria, com Asia selecionado](../assets/gallery-desktop/open-from-gallery-pt.png#only-light)
+![A janela Abrir da galeria, com Asia selecionado](../assets/gallery-desktop/open-from-gallery-pt-dark.png#only-dark)
 
 1. Digite na caixa de busca para reduzir a lista e escolha um modelo. O painel à direita mostra quem fez o modelo, como citá-lo, **de onde ele vem e a sua licença**, antes de qualquer download. A marca ao lado do nome é `LGPL` (arquivo do próprio UnBBayes), um visto (a fonte permite redistribuir) ou um traço (a licença não é declarada); o texto completo está sempre no painel.
 2. Clique em **Abrir**. A janela mostra o download e depois abre a rede numa janela nova.
@@ -24,7 +25,8 @@ Escolha **Um endereço (URL)**, digite um endereço https e clique em **Abrir**.
 
 Escolha **Arquivo > Baixar todos os modelos da galeria...** para baixar todos de uma vez, por exemplo para trabalhar sem internet.
 
-![A janela Baixar todos os modelos da galeria](../assets/gallery-desktop/get-all-pt.png)
+![A janela Baixar todos os modelos da galeria](../assets/gallery-desktop/get-all-pt.png#only-light)
+![A janela Baixar todos os modelos da galeria](../assets/gallery-desktop/get-all-pt-dark.png#only-dark)
 
 - Cada modelo é salvo na sua própria pasta em `~/.unbbayes/examples/gallery/` (use **Alterar...** para outra), como `<id>/<id>.net`, com um `CREDITS.txt` que registra o crédito, a fonte, a licença e o SHA-256.
 - Cada linha mostra o estado: aguardando, baixando, salvo, já atualizado (mesma impressão digital, nada é baixado de novo) ou ignorado com o motivo. Um modelo cuja fonte está fora do ar é ignorado e os outros continuam.

@@ -9,7 +9,8 @@ The gallery lists classic Bayesian networks (Asia, ALARM, CHILD, Hailfinder and 
 
 Choose **File > Open from Gallery...**.
 
-![The Open from Gallery dialog, with Asia selected](../assets/gallery-desktop/open-from-gallery-en.png)
+![The Open from Gallery dialog, with Asia selected](../assets/gallery-desktop/open-from-gallery-en.png#only-light)
+![The Open from Gallery dialog, with Asia selected](../assets/gallery-desktop/open-from-gallery-en-dark.png#only-dark)
 
 1. Type in the search box to narrow the list, then pick a model. The panel on the right shows who made it, how to cite it, **where it comes from and its licence**, before anything is downloaded. The mark next to a name is `LGPL` (UnBBayes's own file), a tick (the source permits redistribution) or a dash (the licence is not stated); the full text is always in the panel.
 2. Press **Open**. The dialog shows the download and then opens the network in a new window.
@@ -24,7 +25,8 @@ Choose **A URL**, type an https address and press **Open**. This file has no pin
 
 Choose **File > Get All Gallery Models...** to download every model in one go, for example to work offline.
 
-![The Get All Gallery Models dialog](../assets/gallery-desktop/get-all-en.png)
+![The Get All Gallery Models dialog](../assets/gallery-desktop/get-all-en.png#only-light)
+![The Get All Gallery Models dialog](../assets/gallery-desktop/get-all-en-dark.png#only-dark)
 
 - Each model is saved in its own folder under `~/.unbbayes/examples/gallery/` (press **Change...** to use another), as `<id>/<id>.net` with a `CREDITS.txt` that records the credit, the source, the licence and the SHA-256.
 - Each row shows its state: waiting, downloading, saved, already up to date (the same fingerprint, nothing is downloaded again) or skipped with the reason. A model whose source is down is skipped and the others carry on.
