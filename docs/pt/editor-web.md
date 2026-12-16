@@ -50,7 +50,7 @@ apaga todas.
     A imagem de contêiner da 1.0.0 foi gerada só para linux/amd64, então `docker compose up` com o arquivo compose da
     versão para com "no matching manifest for linux/arm64/v8". Acrescente `platform: linux/amd64` sob o serviço em
     `compose.yaml` (ou passe `--platform linux/amd64` ao `docker run`); o Docker a executa então sob emulação, um pouco
-    mais devagar. O jar roda nativamente. Uma imagem arm64 nativa vem na Web 1.1.0.
+    mais devagar. O jar roda nativamente. Uma imagem arm64 nativa vem na Web 1.1.0 (#2180).
 
 Sem Docker, com Java 21 ou mais novo, gere o jar uma vez e execute-o:
 

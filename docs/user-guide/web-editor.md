@@ -51,7 +51,7 @@ them.
     The 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip
     stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in
     `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little
-    slower. The jar runs natively. A native arm64 image comes in Web 1.1.0.
+    slower. The jar runs natively. A native arm64 image comes in Web 1.1.0 (#2180).
 
 Without Docker, with Java 21 or later, build the jar once and run it:
 
