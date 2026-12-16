@@ -635,17 +635,18 @@ public class TheoryExporter {
 		byPath.put("", ov);
 		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, ov, ownType, feature.getJSONArray("path"), byPath);
 		addInput(mebn, mfrag, copy, parent, end, name + "_in");
+		// The last block is also the default distribution: it is what UnBBayes uses when the path context fails (a nullable foreign key with no
+		// related instance). The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
 		StringBuilder sb = new StringBuilder();
-		for (int s = 0; s < n; s++) {
+		for (int s = n - 1; s >= 1; s--) {
 			double[] row = new double[n];
 			row[s] = 1;
-			if (s + 1 < n) {
-				sb.append(s == 0 ? "if" : "else if").append(" any ").append(end.getName()).append(" have ( ").append(parent.getName())
-						.append(" = ").append(parent.getPossibleValueList().get(s).getName()).append(" ) ").append(LpdScript.table(own, row)).append("\n");
-			} else {
-				sb.append("else ").append(LpdScript.table(own, row)).append("\n");
-			}
+			sb.append(s == n - 1 ? "if" : "else if").append(" any ").append(end.getName()).append(" have ( ").append(parent.getName())
+					.append(" = ").append(parent.getPossibleValueList().get(s).getName()).append(" ) ").append(LpdScript.table(own, row)).append("\n");
 		}
+		double[] first = new double[n];
+		first[0] = 1;
+		sb.append(n > 1 ? "else " : "").append(LpdScript.table(own, first)).append("\n");
 		copy.setTableFunction(sb.toString());
 		String note = name + ": added by the exporter, deterministic, not learned: a copy of " + parent.getName() + " reached by the same path as the feature, so that two features on one attribute stay apart in the SSBN (#2086)";
 		addedByExporter.add(note);

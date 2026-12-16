@@ -18,6 +18,8 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 - **Fix: two features on one attribute that reach the same hidden parent no longer give a wrong posterior** (#2086): the second feature reads a deterministic copy node (`<family>_v<j>`, listed under the nodes the exporter added) instead of a second input of the same node, because UnBBayes' CPT compiler mixes up two inputs bound to one SSBN parent node (engine bug, [#2086](https://github.com/UnBBayes/unbbayes/issues/2086), open on the MEBN team; the copy node comes out once the engine is fixed and released). It is the default export, behind no option. Found by the G-main/200 development cases of H9 (#2076).
 
+- **Fix: the copy node's default is state 0** (#2090). The copy's last block is now state 0, where the learner reads an empty VALUE slot, instead of the last state; the exported answer for a path with a failed context follows the learner. New tests: the copy's fallback, `ANY` over a to-one path through a copy, and a marker test that fails once the engine bug of #2086 is fixed (the signal to remove the copy node). Known, not fixed here: UnBBayes treats a missing relation finding as unknown, not as empty, so a nullable foreign key does not give an empty path in the engine at all (see #2090's comment).
+
 ### Where each 0.2.0 change is documented
 
 | Change | Page |
