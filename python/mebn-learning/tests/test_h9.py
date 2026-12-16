@@ -79,7 +79,7 @@ def _sizer(monkeypatch, too_big):
         "plugin_has_2093": True,
         "java": "21",
     }
-    monkeypatch.setattr(h9_run, "check_engine", lambda classpath=None, java=None: (engine, 0))
+    monkeypatch.setattr(h9_run, "check_engine", lambda classpath=None, java=None, allow_old_core=False: (engine, 0))
 
 
 def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_the_world(tmp_path, monkeypatch):
@@ -139,6 +139,8 @@ def test_a_kind_that_reaches_the_maximum_attempts_is_reported_as_not_drawn(tmp_p
         and rep["queries_kept"] == h9.CASES * (h9.QUERIES - 1)
     )
     assert all(r["kind"] == "all_causes" and r["redrawn_for_size"] == 3 and r["missing"] == 1 for r in rep["not_drawn"])
+    assert all(r["not_drawn_reason"] == "max_attempts" for r in rep["not_drawn"])
+    assert rep["not_drawn_by_kind_and_reason"] == {"all_causes: max_attempts": h9.CASES}
     case = json.loads((tmp_path / "h9-01" / "case-00.json").read_text())
     assert [q["kind"] for q in case["queries"]].count("all_causes") == 0 and len(
         case["selection"]["size_not_drawn"]
@@ -195,3 +197,35 @@ def test_a_size_pass_that_hit_the_safety_net_stops_the_draw(monkeypatch):
     monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
     with pytest.raises(mtheory.JavaSideError, match="safety net"):
         h9_run.size_case({}, {"queries": [{}]}, "h9-00")
+
+
+def test_a_kind_with_no_more_candidates_before_the_maximum_is_reported_with_its_own_reason():
+    log = {
+        "cases": 1,
+        "queries_kept": 4,
+        "redrawn": [],
+        "not_drawn": [
+            {
+                "theory": "t",
+                "case": 0,
+                "kind": "descendant",
+                "missing": 1,
+                "redrawn_for_size": 2,
+                "max_attempts": 20,
+                "not_drawn_reason": "no_candidates",
+            },
+            {
+                "theory": "t",
+                "case": 1,
+                "kind": "descendant",
+                "missing": 1,
+                "redrawn_for_size": 20,
+                "max_attempts": 20,
+                "not_drawn_reason": "max_attempts",
+            },
+        ],
+    }
+    rep = h9.size_report(1000, 20, log)
+    assert rep["not_drawn_by_kind_and_reason"] == {"descendant: no_candidates": 1, "descendant: max_attempts": 1}
+    md = h9.render_size_report(rep)
+    assert "| no_candidates |" in md and "descendant: max_attempts = 1" in md

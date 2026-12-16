@@ -331,3 +331,19 @@ def test_the_code_sources_in_a_report_do_not_carry_the_home_folder():
     home = str(h9_run.Path.home())
     assert h9_run._private(home + "/Developer/x/target/classes/") == "~/Developer/x/target/classes/"
     assert h9_run._private("/opt/repo/target/classes/") == "/opt/repo/target/classes/"
+
+
+def test_an_old_core_is_refused_unless_the_comparison_flag_is_given_and_then_it_is_recorded(monkeypatch, capsys):
+    monkeypatch.setattr(
+        h9_run, "engine_info", lambda classpath=None, java=None: _engine(min_fill=False, restarts=False)
+    )
+    assert h9_run.check_engine()[1] == 4
+    engine, code = h9_run.check_engine(allow_old_core=True)
+    assert code == 0 and engine["allow_old_core"] is True
+    assert "--allow-old-core" in capsys.readouterr().err
+    assert "OLD CORE ALLOWED" in h9_run.render_engine(
+        {**engine, "core_commit": "x", "plugin_commit": "x", "harness_commit": "x"}
+    )
+    # only the triangulation is waived: a core without #2124 is refused even then
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine(core=False, restarts=False))
+    assert h9_run.check_engine(allow_old_core=True)[1] == 4

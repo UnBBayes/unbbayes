@@ -335,10 +335,32 @@ def _private(path: str) -> str:
     return "~" + path[len(home) :] if path.startswith(home) else path
 
 
-def check_engine(classpath: str | None = None, java: str | None = None) -> tuple[dict, int]:
-    """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries."""
+OLD_CORE_PROBLEMS = (
+    "#2109",
+    "#2116",
+    "#2151",
+)  # the only refusals --allow-old-core waives: the triangulation of the core
+
+
+def check_engine(
+    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False
+) -> tuple[dict, int]:
+    """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries.
+
+    ``allow_old_core`` (``--allow-old-core``, for a comparison with an old core only; a freeze run never sets it) waives the refusal for a core
+    without #2109's min-fill or #2151's restarts; it is printed and recorded in the engine (and so in every report), never silent.
+    """
     engine = engine_info(classpath, java)
     problems = engine_problems(engine)
+    if allow_old_core:
+        waived = [pr for pr in problems if any(tag in pr for tag in OLD_CORE_PROBLEMS)]
+        if waived:
+            engine["allow_old_core"] = True
+            print(
+                "WARNING --allow-old-core: " + "; ".join(waived) + " (comparison only, never a freeze run)",
+                file=sys.stderr,
+            )
+            problems = [pr for pr in problems if pr not in waived]
     if problems:
         print(
             f"{ENGINE_REFUSAL}: "
@@ -389,6 +411,11 @@ def render_engine(info: dict) -> str:
                 f"({info.get('largest_states_where', '-')}); the run refuses above {STATES_LIMIT} (R29, #2182)"
             ),
             f"- Java: {info['java']}",
+            *(
+                ["- **OLD CORE ALLOWED (`--allow-old-core`): a comparison, never a freeze run.**"]
+                if info.get("allow_old_core")
+                else []
+            ),
             "",
         ]
     )
@@ -630,6 +657,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="no inference: the largest clique of every query, triangulated before inference",
     )
+    p.add_argument(
+        "--allow-old-core",
+        action="store_true",
+        help="compare with a core that lacks #2109/#2151 (logged and recorded in the report); a freeze run never sets it",
+    )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
     states, states_where = largest_states(args.h9dir)
@@ -637,7 +669,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
         return 5
     if args.sizes:
-        engine, refused = check_engine(args.classpath, args.java)
+        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
         if refused:
             return refused
         rows = run_sizes(
@@ -648,7 +680,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
-    engine, refused = check_engine(args.classpath, args.java)
+    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
     engine["largest_states"], engine["largest_states_where"] = states, states_where
     if refused:
         return refused

@@ -237,7 +237,13 @@ def draw_queries(
         if not rejected[kind]:
             return None  # the world has no such query at all (not a matter of size): another world, as before
         stats["size_not_drawn"].append(
-            {"kind": kind, "missing": missing, "redrawn_for_size": rejected[kind], "max_attempts": max_attempts}
+            {
+                "kind": kind,
+                "missing": missing,
+                "redrawn_for_size": rejected[kind],
+                "max_attempts": max_attempts,
+                "not_drawn_reason": "max_attempts" if rejected[kind] >= max_attempts else "no_candidates",
+            }
         )
     return out, stats
 
@@ -276,6 +282,10 @@ def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = No
     kinds: dict[str, int] = {}
     for r in redrawn:
         kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    by_reason: dict[str, int] = {}
+    for q in log["not_drawn"]:
+        k = f"{q['kind']}: {q['not_drawn_reason']}"
+        by_reason[k] = by_reason.get(k, 0) + q["missing"]
     return {
         "cap_cells": cap,
         "max_attempts": max_attempts,
@@ -287,6 +297,7 @@ def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = No
         "redrawn_by_kind": kinds,
         "redrawn_queries": redrawn,
         "not_drawn": log["not_drawn"],
+        "not_drawn_by_kind_and_reason": by_reason,
         "engine": engine,
     }
 
@@ -315,10 +326,18 @@ def render_size_report(r: dict) -> str:
         out.append("None.")
     out += ["", "## Not drawn", ""]
     if r["not_drawn"]:
-        out += ["| theory | case | kind | missing | redrawn for size | max attempts |", "|---|---|---|---|---|---|"]
         out += [
-            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['missing']} | {q['redrawn_for_size']} | {q['max_attempts']} |"
+            "| theory | case | kind | missing | redrawn for size | max attempts | reason |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['missing']} | {q['redrawn_for_size']} | {q['max_attempts']} | {q['not_drawn_reason']} |"
             for q in r["not_drawn"]
+        ]
+        out += [
+            "",
+            "Missing queries by kind and reason: "
+            + "; ".join(f"{k} = {n}" for k, n in sorted(r["not_drawn_by_kind_and_reason"].items())),
         ]
     else:
         out.append("None: every query was drawn within the cap.")
@@ -327,7 +346,7 @@ def render_size_report(r: dict) -> str:
             "",
             (
                 "A row here means the case went on without that query: the redraws reached the maximum number of attempts, **or** the world "
-                "had no more candidates of that kind after fewer redraws (`redrawn for size` below `max attempts`). No new world is drawn."
+                "had no more candidates of that kind after fewer redraws (`redrawn for size` below `max attempts`); `reason` says which (`max_attempts` or `no_candidates`). No new world is drawn."
             ),
         ]
     if r.get("engine"):
@@ -424,6 +443,11 @@ def main(argv: list[str] | None = None) -> int:
         help="with --cap: the Java class path (default: $MEBN_LEARNING_CLASSPATH or the cached bridge jar)",
     )
     p.add_argument("--java", help="with --cap: the java executable")
+    p.add_argument(
+        "--allow-old-core",
+        action="store_true",
+        help="with --cap: size with a core that lacks #2109/#2151 (logged and recorded); a freeze run never sets it",
+    )
     args = p.parse_args(argv)
     cap = resolve_cap(args.cap)
     sizer = None
@@ -432,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
         # the sizes decide which queries a frozen case keeps: size them with the frozen engine or not at all (exit 4)
         from . import h9_run
 
-        engine, refused = h9_run.check_engine(args.classpath, args.java)
+        engine, refused = h9_run.check_engine(args.classpath, args.java, args.allow_old_core)
         if refused:
             return refused
     log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": []}
