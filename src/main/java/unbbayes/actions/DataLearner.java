@@ -19,6 +19,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * Both methods run on a worker thread of their own and must not touch the session. They
  * should stop soon after {@code cancelled} turns true or their thread is interrupted, by
  * throwing any exception; the call has failed with {@link ActionException#TIMEOUT} by then.
+ * <p>
+ * <b>Compatibility.</b> Once released, this interface only grows in ways that keep existing
+ * learners working: a method added later is a Java 8 {@code default} method, and
+ * {@link Request} and {@link Learned} grow only by added constructors or getters, never by a
+ * changed one.
  */
 public interface DataLearner {
 

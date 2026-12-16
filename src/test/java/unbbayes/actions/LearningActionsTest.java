@@ -173,7 +173,22 @@ public class LearningActionsTest {
 		assertNull(standard.get("load_data"));
 		assertNull(standard.get("learn_network"));
 		assertNull(standard.get("fit_cpts"));
+		// and with a learner, all three are there
+		assertNotNull(actions.get("load_data"));
+		assertNotNull(actions.get("learn_network"));
 		assertNotNull(actions.get("fit_cpts"));
+	}
+
+	/** All data sets together stay under the cell limit; replacing one by name frees its cells. */
+	@Test
+	public void dataSetsShareACellLimit() {
+		session.setMaxDataCells(4);
+		ok("load_data", "{'name': 'a', 'columns': ['A', 'B'], 'rows': [['x', 'y'], ['z', 'w']]}");
+		ActionException e = fails(ActionException.TOO_LARGE, "load_data", "{'name': 'b', 'columns': ['A'], 'rows': [['x']]}");
+		assertNotNull(e.getHint());
+		ok("load_data", "{'name': 'a', 'columns': ['A'], 'rows': [['x'], ['y'], ['z']]}");
+		ok("load_data", "{'name': 'b', 'columns': ['A'], 'rows': [['x']]}");
+		assertEquals(2, session.getDatasets().size());
 	}
 
 	@Test

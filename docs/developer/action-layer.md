@@ -251,7 +251,7 @@ path, so without the Learning jar they are simply absent. A program with its own
 `data` names a data set; without it the last one loaded is used (`unknown_data` when there is
 none). Data sets belong to the session, not to the network: opening another network keeps them,
 and undo does not touch them. `session.setMaxDataRows` and `setMaxDataVariables` (100,000 and 200 by
-default) limit them; `load_data` refuses more with `too_large`, and an error names a row by its
+default) limit each one, and `setMaxDataCells` (20 million by default) all of them together; `load_data` refuses more with `too_large`, and an error names a row by its
 number, never by its values.
 
 **Time limit.** `learn_network` and `fit_cpts` run the learner on a daemon thread for at most

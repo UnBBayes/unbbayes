@@ -62,6 +62,11 @@ public class NetworkSession {
 	public static final int DEFAULT_MAX_DATA_ROWS = 100000;
 	/** The most columns a data set may have unless {@link #setMaxDataVariables} says otherwise (#1088). */
 	public static final int DEFAULT_MAX_DATA_VARIABLES = 200;
+	/**
+	 * The most cells (rows times columns) all of a session's data sets may hold together unless
+	 * {@link #setMaxDataCells} says otherwise: one data set of the largest size (#1088).
+	 */
+	public static final long DEFAULT_MAX_DATA_CELLS = (long) DEFAULT_MAX_DATA_ROWS * DEFAULT_MAX_DATA_VARIABLES;
 	/** How long learn_network and fit_cpts may run unless {@link #setLearnTimeoutSeconds} says otherwise. */
 	public static final int DEFAULT_LEARN_TIMEOUT_SECONDS = 120;
 
@@ -82,6 +87,7 @@ public class NetworkSession {
 	private final LinkedHashMap<String, DataTable> datasets = new LinkedHashMap<String, DataTable>();
 	private int maxDataRows = DEFAULT_MAX_DATA_ROWS;
 	private int maxDataVariables = DEFAULT_MAX_DATA_VARIABLES;
+	private long maxDataCells = DEFAULT_MAX_DATA_CELLS;
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
@@ -234,6 +240,20 @@ public class NetworkSession {
 	/** Sets the most columns load_data accepts; at least 1. */
 	public void setMaxDataVariables(int maxDataVariables) {
 		this.maxDataVariables = Math.max(1, maxDataVariables);
+	}
+
+	/**
+	 * The most cells (rows times columns) the session's data sets may hold together; load_data
+	 * refuses a data set that would pass it with {@link ActionException#TOO_LARGE}, so a client
+	 * that loads data under new names cannot fill the memory (#1088).
+	 */
+	public long getMaxDataCells() {
+		return maxDataCells;
+	}
+
+	/** Sets the most cells all data sets may hold together; at least 1. */
+	public void setMaxDataCells(long maxDataCells) {
+		this.maxDataCells = Math.max(1, maxDataCells);
 	}
 
 	/**
