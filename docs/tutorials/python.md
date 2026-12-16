@@ -34,8 +34,16 @@ python3 --version
 ```
 
 If it is older (macOS's built-in `python3` is 3.9), install a newer one, from
-[python.org](https://www.python.org/downloads/) or with `uv python install 3.12`, and use it from
-here on. With an older Python, pip can spend minutes searching before it gives up.
+[python.org](https://www.python.org/downloads/) or with `uv python install 3.12`. With an older
+Python, pip can spend minutes searching before it gives up.
+
+Then make a virtual environment with that Python and turn it on. Inside it, `python` and `pip` are
+that Python, so the commands below use it:
+
+```sh
+python3.12 -m venv .venv      # or python3, if python3 --version said 3.11 or later
+source .venv/bin/activate     # Windows: .venv\Scripts\activate
+```
 
 The package is not on PyPI yet (that comes with version 0.2.0). Install it from the repository:
 
