@@ -2,7 +2,7 @@
 // two visitors on one example (#1879), run in each browser against a deployed preview (#1393). Screenshots go to
 // test-results/preview/<browser>-<step>.png and are attached to the report. A browser context is a separate
 // browser profile (no shared storage, cookies or tabs), so the two visitors never share a profile.
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -210,4 +210,39 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   mkdirSync(SHOTS, { recursive: true });
   writeFileSync(`${SHOTS}/${testInfo.project.name}-6-first-five-minutes-alerts.json`, JSON.stringify({ unexpected_alerts: seen }, null, 1));
   expect(seen, 'alerts that appeared in the first five minutes').toEqual([]);
+});
+
+// Back from the editor to the start page (#2162). A browser may restore the start page from its back/forward cache
+// exactly as it was left, "Working…" with every button disabled. Playwright's Chromium switches that cache off, so this
+// test turns it back on; it asserts the page really was restored (pageshow with persisted=true), so it cannot pass by
+// reloading. Chromium only: it is the browser whose cache this models, and the other two behave as their own.
+test.describe('Back to the start page', () => {
+  test('the start page restored by Back is usable, not stuck on Working…', async ({ browserName, baseURL }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'back/forward cache is modelled in Chromium only');
+    await reserveCreations(1);
+    // a browser of its own, started without the flag that switches the cache off, so the other tests are unchanged
+    const browser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'], channel: testInfo.project.use.channel });
+    const page = await (await browser.newContext({ baseURL: baseURL! })).newPage();
+    await page.addInitScript(() => {
+      window.addEventListener('pageshow', (event) => {
+        (window as unknown as { __restored: boolean[] }).__restored ??= [];
+        (window as unknown as { __restored: boolean[] }).__restored.push(event.persisted);
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New network', exact: true }).click();
+    await page.waitForURL(/\?network=/);
+    await connected(page);
+
+    // a page restored from the cache fires no load event, so wait for the navigation to commit only
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((u) => !u.search.includes('network='), { waitUntil: 'commit' });
+    // the first pageshow after Back must be a restore from the cache, or this test proves nothing
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __restored?: boolean[] }).__restored ?? []))
+      .toContain(true);
+    await expect(page.getByText('Working…')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New network', exact: true })).toBeEnabled();
+    await browser.close();
+  });
 });
