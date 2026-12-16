@@ -52,6 +52,17 @@ public class TheoryExporter {
 	 * instances themselves, tabulated over r^c cells.
 	 */
 	private boolean anyChain = false;
+
+	/**
+	 * A second feature on an attribute that an earlier feature of the family reads gets a deterministic copy node of its own (#2086). Off, the
+	 * export is the plain one, which UnBBayes compiles wrongly when both features reach the same hidden parent instance (the engine's bug, kept
+	 * reproducible for its fix).
+	 */
+	private boolean copyForSameParent = true;
+
+	public void setCopyForSameParent(boolean copyForSameParent) {
+		this.copyForSameParent = copyForSameParent;
+	}
 	private final Map<String, String> gateAs = new java.util.LinkedHashMap<String, String>();
 	private final List<String> addedByExporter = new ArrayList<String>();
 
@@ -425,6 +436,7 @@ public class TheoryExporter {
 		List<ResidentNode> parents = new ArrayList<ResidentNode>();
 		List<String> kinds = new ArrayList<String>();
 		List<Integer> values = new ArrayList<Integer>();
+		java.util.Set<String> attrsRead = new java.util.HashSet<String>();
 		for (int j = 0; j < features.length(); j++) {
 			JSONObject f = features.getJSONObject(j);
 			JSONArray path = f.getJSONArray("path");
@@ -447,11 +459,24 @@ public class TheoryExporter {
 				values.add(trueAt);
 				continue;
 			}
-			OrdinaryVariable current = walkPath(mebn, schema, mfrag, name, own, fam.getString("entity_type"), path, byPath);
 			ResidentNode parent = residents.get(f.getString("attr"));
 			if (parent == null) {
 				throw new IllegalArgumentException(name + " has the parent " + f.getString("attr") + ", which is not exported");
 			}
+			if (!attrsRead.add(f.getString("attr")) && copyForSameParent) {
+				// a second feature on the same attribute can reach the same parent instance as the first (two paths that end at one entity).
+				// The SSBN has one node for that instance, and two inputs of one resident node on it are not compiled as two features
+				// (#2086): the feature reads a deterministic copy of its own instead, which is a node per entity, so the two stay apart
+				ResidentNode copy = addValueCopy(mebn, schema, name, j, fam.getString("entity_type"), f, parent);
+				addInput(mebn, mfrag, node, copy, own, name + "_in" + j);
+				vars.add(own);
+				parents.add(copy);
+				String kind = f.getJSONArray("agg").getString(0);
+				kinds.add(kind);
+				values.add("ANY".equals(kind) ? f.getJSONArray("agg").getInt(1) : -1);
+				continue;
+			}
+			OrdinaryVariable current = walkPath(mebn, schema, mfrag, name, own, fam.getString("entity_type"), path, byPath);
 			addInput(mebn, mfrag, node, parent, current, name + "_in" + j);
 			vars.add(current);
 			parents.add(parent);
@@ -595,6 +620,41 @@ public class TheoryExporter {
 		addedByExporter.add(note);
 		helper.setDescription(note);
 		return helper;
+	}
+
+	/**
+	 * A deterministic copy of the parent's state for the child's entity: a categorical resident node with the parent's states, in its own MFrag
+	 * with the path's context nodes (#2086). Used for a feature whose parent attribute an earlier feature of the family reads too.
+	 */
+	private ResidentNode addValueCopy(MultiEntityBayesianNetwork mebn, JSONObject schema, String family, int j, String ownType,
+			JSONObject feature, ResidentNode parent) throws JSONException {
+		String name = family + "_v" + j;
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode copy = addResident(mebn, mfrag, name, entity(mebn, ownType));
+		copy.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		int n = parent.getPossibleValueList().size();
+		List<String> own = addStates(mebn, copy, name, n);
+		OrdinaryVariable ov = copy.getOrdinaryVariableList().get(0);
+		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
+		byPath.put("", ov);
+		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, ov, ownType, feature.getJSONArray("path"), byPath);
+		addInput(mebn, mfrag, copy, parent, end, name + "_in");
+		StringBuilder sb = new StringBuilder();
+		for (int s = 0; s < n; s++) {
+			double[] row = new double[n];
+			row[s] = 1;
+			if (s + 1 < n) {
+				sb.append(s == 0 ? "if" : "else if").append(" any ").append(end.getName()).append(" have ( ").append(parent.getName())
+						.append(" = ").append(parent.getPossibleValueList().get(s).getName()).append(" ) ").append(LpdScript.table(own, row)).append("\n");
+			} else {
+				sb.append("else ").append(LpdScript.table(own, row)).append("\n");
+			}
+		}
+		copy.setTableFunction(sb.toString());
+		String note = name + ": added by the exporter, deterministic, not learned: a copy of " + parent.getName() + " reached by the same path as the feature, so that two features on one attribute stay apart in the SSBN (#2086)";
+		addedByExporter.add(note);
+		copy.setDescription(note);
+		return copy;
 	}
 
 	private static String ownerType(JSONObject feature, JSONObject schema, String ownType) throws JSONException {
