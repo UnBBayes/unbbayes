@@ -161,6 +161,9 @@
 		<!-- Tests run in alphabetical class order everywhere, locally and in CI, so a failure that
 			depends on order shows up the same way (issue #424, #400). Override with -Dsurefire.runOrder=... -->
 		<surefire.runOrder>alphabetical</surefire.runOrder>
+		<!-- Java level of the core: one place (#1440). Passed to javac as release 8, so the API is Java 8's too. -->
+		<maven.compiler.release>8</maven.compiler.release>
+		<maven.compiler.testRelease>11</maven.compiler.testRelease>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- Build ID shown in Help > About (#1402): UTC build time and the short git commit, stamped into
 			application.properties by resource filtering (see <resources> below). Maven fills
@@ -232,8 +235,11 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.8.0</version>
 				<configuration>
-					<source>1.8</source>
-					<target>1.8</target>
+					<!-- The one declared Java level of the core (#1440): bytecode and API are Java 8 on any JDK. -->
+					<release>${maven.compiler.release}</release>
+					<!-- The tests use the Java 11+ API (Files.readString, List.of and the like) but Java 8 syntax;
+						they are not shipped, so only the main code is held to the Java 8 API. -->
+					<testRelease>${maven.compiler.testRelease}</testRelease>
 					<encoding>UTF-8</encoding>
 				</configuration>
 			</plugin>

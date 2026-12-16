@@ -20,6 +20,7 @@ Number	Request ID	Summary
 5	292		The text-mode evidence file (-i FILE) accepts state names with spaces, with or without quotes, and reports an unknown node, an unknown state or a state number out of range with its line number, instead of printing the usage text or dropping the finding.
 6	2069		The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated, MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a hub's children are all parents of one node. It removes the same nodes as before wherever the old search finished.
 7	2194		A clique table of more than 2^31 cells (a network too large for exact inference) fails with a clear "clique of N cells exceeds the 2^31 table limit" error instead of NegativeArraySizeException.
+8	1440		The core is compiled with one declared Java level, release 8 (parent POM property maven.compiler.release), so its bytecode and API are Java 8's on any JDK; four calls that needed Java 9 or 10 (the Dock icon, the menu shortcut mask, two Assistant text-pane calls, a UTF-8 PrintStream) have Java 8 forms.
 
 
 API CHANGES (source and binary)
