@@ -491,7 +491,7 @@ def run_all(
         )
         out.mkdir(parents=True, exist_ok=True)
         (out / "h9-memory.json").write_text(
-            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "queries": rows}, indent=1) + "\n"
+            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "queries": rows}, indent=1) + "\n"
         )
         (out / "h9-memory.md").write_text(
             render(rows, xmx, limit_gb)
@@ -611,6 +611,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
+    if args.allow_old_core and args.heavy:
+        p.error("--allow-old-core is for a comparison; the --heavy run of the freeze never uses it")
     states, states_where = largest_states(args.h9dir)
     if states > STATES_LIMIT:
         print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)

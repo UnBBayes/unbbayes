@@ -5,6 +5,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **`--allow-old-core` is for a comparison only** (review of #2127): `h9_run --heavy --allow-old-core` is refused (exit 2), and `h9-memory.json` has the engine, with `allow_old_core` when it was given.
 - **`--allow-old-core`** (review of #2127): `h9_run` (the memory run and `--cliques-only`) refuses a core without #2109/#2151 unless `--allow-old-core` is given, which is printed and recorded in the report as OLD CORE ALLOWED (a comparison only, never a freeze run).
 - **The sizes pass checks and records its engine** (review of #2127): `--cliques-only` runs the same engine check as the memory run first (exit 4, one shared `check_engine`), writes the engine into `h9-sizes.json` and `h9-sizes.md`, and counts a query whose triangulation hit the wall-clock safety net as an error row, not as a size. The code sources in `h9-memory.*` and `h9-sizes.*` are written with `~` for the home folder, so a committed report carries no private path.
 - **The H9 run refuses a world with an attribute of more than 10 states** (R29, #2182): the exporter picks categorical states by position and the engine sorts them by name, which is wrong from 11 states up. Before the run the harness reads the state count of every attribute of every theory and case (training and query worlds, and every node the exporter will write), writes the largest in `h9-memory.md` and `h9-sizes.md`, and stops with exit 5 when it is above 10; it never drops or skips a world.

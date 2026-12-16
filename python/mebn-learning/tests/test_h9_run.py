@@ -318,3 +318,28 @@ def test_an_old_core_is_refused_unless_the_comparison_flag_is_given_and_then_it_
     # only the triangulation is waived: a core without #2124 is refused even then
     monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine(core=False, restarts=False))
     assert h9_run.check_engine(allow_old_core=True)[1] == 4
+
+
+def test_the_heavy_run_refuses_the_old_core_flag(tmp_path, capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--heavy", "--allow-old-core"])
+    assert e.value.code == 2 and "--allow-old-core" in capsys.readouterr().err
+
+
+def test_the_memory_json_records_the_engine_and_that_an_old_core_was_allowed(tmp_path, monkeypatch):
+    _world(tmp_path, "h9-01", 4)
+    engine = {
+        **_engine(min_fill=False, restarts=False),
+        "allow_old_core": True,
+        "core_commit": "x",
+        "plugin_commit": "x",
+        "harness_commit": "x",
+    }
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("h9-01", "case-00", 0)])
+    monkeypatch.setattr(h9_run, "run_measured", lambda cmd: (0, _line(), _hr(1.0), GB))
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    h9_run.run_all(tmp_path, tmp_path / "o", tmp_path / "heavyrun.py", engine=engine)
+    data = json.loads((tmp_path / "o" / "h9-memory.json").read_text())
+    assert data["engine"]["allow_old_core"] is True and len(data["queries"]) == 1
