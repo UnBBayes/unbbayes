@@ -57,6 +57,10 @@ def render_report(theory: dict, title: str = "Learned theory") -> str:
         "by the counts alone; no elicited statement was used."
     )
     out = [f"# {title}", "", note, ""]
+    left_out = theory.get("references_left_out", [])
+    if left_out:
+        out += ["## WARNING: references left out (the learner never saw them)", ""]
+        out += [f"- relation `{n['table']}.{n['column']}`: {n['reason']}" for n in left_out] + [""]
     for child in order:
         fam = theory["families"][child]
         m = fam["map"]

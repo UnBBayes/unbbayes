@@ -376,8 +376,11 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
     """
     notes: list[dict] = []
 
-    def note(table, column, action, reason):
-        notes.append({"table": table, "column": column, "action": action, "reason": reason})
+    def note(table, column, action, reason, rows=None):
+        entry = {"table": table, "column": column, "action": action, "reason": reason}
+        if rows is not None:
+            entry["rows"] = rows  # how many rows the decision concerns (a relation dropped for missing keys)
+        notes.append(entry)
 
     order_tables = _table_order(db)
     types = order_tables
@@ -431,6 +434,7 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
                 f.columns[0],
                 "relation skipped",
                 f"{len(miss)} rows have no target (a row must point at exactly one row)",
+                rows=len(miss),
             )
             continue
         arr = np.empty(len(cells), dtype=np.int64)

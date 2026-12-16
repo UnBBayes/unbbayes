@@ -64,6 +64,7 @@ public final class RoundTrip {
 	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
 		List<String> warnings = unobservedGates(mebn, gates);
+		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
@@ -181,6 +182,48 @@ public final class RoundTrip {
 							+ ") silently uses the gate-false row (gate_as: context_node)");
 				}
 			}
+		}
+		return warnings;
+	}
+
+	/**
+	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
+	 * a relation as UNKNOWN and sums over the entities it could point to; the learner has no such case (a key is never null in its data, #2118),
+	 * so the answer is the open-world one, not the learner's. The query still runs.
+	 */
+	static final int MAX_RELATION_WARNINGS = 10;
+
+	static List<String> missingRelations(MultiEntityBayesianNetwork mebn) {
+		List<String> warnings = new ArrayList<String>();
+		int missing = 0;
+		List<ResidentNode> relations = new ArrayList<ResidentNode>();
+		for (unbbayes.prs.mebn.MFrag m : mebn.getDomainMFragList()) {
+			for (ResidentNode r : m.getResidentNodeList()) {
+				if (r.getTypeOfStates() == unbbayes.prs.mebn.IResidentNode.OBJECT_ENTITY) {
+					relations.add(r);
+				}
+			}
+		}
+		for (ResidentNode node : relations) {
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				if (!instance.getInstanceOf().getType().equals(node.getOrdinaryVariableList().get(0).getValueType())) {
+					continue;
+				}
+				boolean seen = false;
+				for (RandomVariableFinding f : node.getRandomVariableFindingList()) {
+					for (ObjectEntityInstance a : f.getArguments()) {
+						seen |= a.getName().equals(instance.getName());
+					}
+				}
+				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: UnBBayes reads it as unknown "
+							+ "(it sums over every entity it could point to), not as 'none'; the learner's data has no null keys, so this answer is not "
+							+ "the learner's (#2118)");
+				}
+			}
+		}
+		if (missing > MAX_RELATION_WARNINGS) {
+			warnings.add("... and " + (missing - MAX_RELATION_WARNINGS) + " more relations with no finding (only the first " + MAX_RELATION_WARNINGS + " are listed)");
 		}
 		return warnings;
 	}

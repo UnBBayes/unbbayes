@@ -119,6 +119,8 @@ public class TheoryExporter {
 	 */
 	public List<String> getExportNotes() {
 		List<String> notes = new ArrayList<String>(addedByExporter);
+		notes.add("A relation (foreign key) with no finding for an entity is read by UnBBayes as unknown, not as none; the learner never has a null key, "
+				+ "so every family stays exact, but a query that leaves a relation finding out gets the open-world answer. RoundTrip warns (#2118).");
 		if (gateAs.containsValue(GATE_AS_CONTEXT_NODE)) {
 			notes.add("Native gates (gate_as: context_node) need the subclass observed for every queried entity: when it is not, UnBBayes "
 					+ "cannot prove the context node and silently uses the gate-false (default) row. Gates written as input nodes "
@@ -635,8 +637,9 @@ public class TheoryExporter {
 		byPath.put("", ov);
 		OrdinaryVariable end = walkPath(mebn, schema, mfrag, name, ov, ownType, feature.getJSONArray("path"), byPath);
 		addInput(mebn, mfrag, copy, parent, end, name + "_in");
-		// The last block is also the default distribution: it is what UnBBayes uses when the path context fails (a nullable foreign key with no
-		// related instance). The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
+		// The last block is also the default distribution: it is what UnBBayes uses when the path context fails. It is not reached from the
+		// learner's exports today: the learner has no null key, and a relation with no finding is read by UnBBayes as unknown, not as absent (#2118). A finding
+		// that a relation is ABSENT does not exist in the export yet. The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
 		StringBuilder sb = new StringBuilder();
 		for (int s = n - 1; s >= 1; s--) {
 			double[] row = new double[n];

@@ -327,3 +327,27 @@ def _noisy_or_json(schema: Schema, child: str, c: dict) -> dict:
         "bic_gain": c["bic_gain"],
         "chosen": c["chosen"],
     }
+
+
+def references_left_out(theory: dict) -> list[dict]:
+    """The references (foreign keys) the data had but the learner never saw: ``[{table, column, action, reason, rows?}]``, one per relation.
+
+    ``learn`` writes them as ``references_left_out`` in ``theory.json`` (the key is absent when none was left out, so the output of a clean run is
+    unchanged). Plan section 2.3: a reference left out is never silent.
+    """
+    return list(theory.get("references_left_out", []))
+
+
+def reference_rows(schema, skeleton) -> tuple[int, int]:
+    """``(rows checked, rows with no target)`` over every relation of a world: a source row must point at exactly one entity of the target type.
+
+    The check H9 makes on the worlds it uses (plan 2.3): the learner and the exporter read a null key differently (#2118), so a world must have none.
+    A relation array shorter than its source type, or with an index outside the target type, counts every missing row.
+    """
+    checked = bad = 0
+    for fk in schema.fks:
+        n_src, n_dst = skeleton.n[fk.src], skeleton.n[fk.dst]
+        arr = skeleton.fk[fk.name]
+        checked += n_src
+        bad += abs(n_src - len(arr)) + int(((arr < 0) | (arr >= n_dst)).sum())
+    return checked, bad
