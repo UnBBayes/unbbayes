@@ -473,6 +473,9 @@ Pdag dag = cpdag.toDag().getDag();           // one DAG of the class, every edge
 
 `ContingencyTest` is the G-squared or chi-squared test of conditional independence, with the degrees of
 freedom adjusted for empty cells; `pc.getSepset("A", "E")` gives the set that separated two variables.
+On wide or sparse data, bound the cost: `pc.setMinRowsPerDegreeOfFreedom(5)` treats a test with fewer than
+5 rows per degree of freedom as "not enough data" (independence), as the learning dialog does, and
+`pc.setMaxConditioningSize(3)` stops at conditioning sets of 3 variables. `PCStable` sets neither by default.
 
 ## GES: search over equivalence classes
 

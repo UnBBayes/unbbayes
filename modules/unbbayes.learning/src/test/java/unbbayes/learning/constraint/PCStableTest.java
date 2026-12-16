@@ -486,4 +486,16 @@ public class PCStableTest {
 				Statistic.G_SQUARED);
 		new PCStable(test, Arrays.asList("x", "y")).setMinRowsPerDegreeOfFreedom(-1);
 	}
+
+	/** #884: the toolkit path needs 5 rows per degree of freedom before a test shows a dependence. */
+	@Test
+	public void learnIntoNeedsFiveRowsPerDegreeOfFreedom() {
+		int[][] rows = { { 0, 0 }, { 1, 1 } };
+		// 4 rows with x = y: dependent at 0.05 (p = 0.019) but fewer than 5 rows for 1 df
+		assertTrue(skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows, new int[] { 2, 2 }, 2, "0.05",
+				true, false)).isEmpty());
+		// 6 rows: enough, and p = 0.0014
+		assertEquals(Collections.singleton("x|y"), skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows,
+				new int[] { 3, 3 }, 2, "0.05", true, false)));
+	}
 }
