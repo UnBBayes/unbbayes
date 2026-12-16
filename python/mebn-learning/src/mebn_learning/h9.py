@@ -229,7 +229,12 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
         fx["queries"] = queries
         rows, bad = reference_rows(w.schema, w.skeleton)
         assert bad == 0, f"seed {seed} case {case}: the world has {bad} relation rows with no target"
-        fx["selection"] = {"worlds_drawn": attempt + 1, "relation_rows": rows, **stats}
+        fx["selection"] = {
+            "worlds_drawn": attempt + 1,
+            "relation_rows": rows,
+            "relation_rows_without_target": bad,
+            **stats,
+        }
         return fx
     raise RuntimeError(f"seed {seed} case {case}: no world within the limits after 1000 draws")
 
@@ -253,8 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
-        checked, bad = reference_rows(g.schema, g.skeleton)  # the training world, plan 2.3
-        assert bad == 0, f"h9-{seed:02d}: the training world has {bad} relation rows with no target"
+        checked, left_out = reference_rows(g.schema, g.skeleton)  # the training world, plan 2.3
+        assert left_out == 0, f"h9-{seed:02d}: the training world has {left_out} relation rows with no target"
         if not any(f["map"]["features"] for f in theory["families"].values()):
             skipped.append(seed)  # nothing learned has a parent: no hidden cause to ask about
             continue
@@ -265,11 +270,12 @@ def main(argv: list[str] | None = None) -> int:
         for case in range(CASES):
             fx = draw_case(g, theory, seed, case, cov)
             checked += fx["selection"]["relation_rows"]
+            left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
         (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         done += 1
         print(
-            f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: 0 ({checked} relation rows checked in the training world and the {CASES} case worlds, none without a target)"
+            f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {left_out} ({checked} relation rows checked in the training world and the {CASES} case worlds)"
         )
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
     print("seeds skipped (the learned theory has no parent):", skipped)
