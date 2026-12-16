@@ -273,7 +273,7 @@ A network too big to compile within the limits is refused with a message that sa
   background. Retry later, raise `--timeout-seconds`, or restart the server.
 - **`401` or `403` over HTTP.** The token is missing or wrong (`Authorization: Bearer <token>`), or the request
   came from a web page on another site; see the install page.
-- **Which version is installed?** Run `unbbayes-mcp --version` in the unzipped folder (1.2.1 and later); it prints
+- **Which version is installed?** Run `unbbayes-mcp --version` in the unzipped folder (coming in 1.2.1); it prints
   the version and exits. A misspelt option is named in the error: `unknown option: --x`.
 - **The client says the server failed to start.** Run the launcher in a terminal: errors are printed on stderr.
   It looks for Java in `UNBBAYES_JAVA`, `runtime/` next to it, `JAVA_HOME`, the usual install places and
