@@ -685,3 +685,18 @@ and R15 and R16 in
       It writes the largest in the run report, and it refuses to start if any attribute has more than
       10 states. A world with 11 or more states is never dropped or skipped: the run waits until #2182
       merges. Under section 2.1 that can't happen, so the check narrows nothing.
+37. **R30 (reading): no old core in a registered H9 run.** Ruled on 16 December 2026 at 07:47 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7763178475). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The flag.** H9's harness refuses a core without the restarts of #2151. `--allow-old-core` (#2127)
+      waives that refusal for a comparison with an old core, and records it in the report: `allow_old_core`
+      in the engine block and an "OLD CORE ALLOWED" line. The harness doesn't stop a freeze run from
+      using it.
+    - **The check.** The report of the confirmatory H9 run, and that of the development measurement that
+      sets L (amendment 4), must have no `allow_old_core`, no "OLD CORE ALLOWED" line, and
+      `core_has_2151_restarts` true, with the core's triangulation constants as merged in `7dd6f3c78`.
+      The run-freeze pull request quotes those fields from the report of the run it records, and its
+      reviewer checks them.
+    - **A report that fails** belongs to a run that isn't the registered run and can't set L. The run is
+      made again on the right core. It is never kept with a note, and its numbers aren't mixed into the
+      record. A comparison run made with the flag may be reported as exploratory, under its own label.
