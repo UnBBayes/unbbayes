@@ -116,10 +116,12 @@ tree is too large. You change any limit when you start the server. As a test, st
 java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
 ```
 
-Create two networks (**New network** twice). The second is refused with the server's message:
-*this server already has 1 networks, the most it keeps. Delete some networks.* A script sees it as status `507`
+Create two networks (**New network** twice). The second is refused, and the start page shows the server's message under the buttons:
+*The service refused it: this server already has 1 networks, the most it keeps Delete some networks.* A script sees it as status `507`
 with the code `network_limit`; a client that goes too fast sees `429` with a `Retry-After` header. The server also
-refuses to listen on a public address unless you say `--unbbayes.web.allow-remote=true`. The operator's table of every limit,
+refuses to listen on a public address unless you say `--unbbayes.web.allow-remote=true`. ![The start page after the server refused a second network](../assets/tutorials/web-build/8-limit.png)
+
+The operator's table of every limit,
 with its default, is in [Safety limits of the web server](../developer/web-limits.md).
 
 ## What next

@@ -119,10 +119,12 @@ seria grande demais. Você muda qualquer limite ao iniciar o servidor. Para test
 java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
 ```
 
-Crie duas redes (**Nova rede** duas vezes). A segunda é recusada com a mensagem do servidor (*this server already has 1
-networks, the most it keeps. Delete some networks.*). Um script a vê como status `507` com o código `network_limit`; um cliente
+Crie duas redes (**Nova rede** duas vezes). A segunda é recusada, e a página inicial mostra a mensagem do servidor sob os botões (*O serviço recusou: this server already
+has 1 networks, the most it keeps Delete some networks.*, a parte depois dos dois-pontos vem do servidor, em inglês). Um script a vê como status `507` com o código `network_limit`; um cliente
 rápido demais recebe `429` com o cabeçalho `Retry-After`. O servidor também se recusa a escutar em um endereço público, a
-menos que você diga `--unbbayes.web.allow-remote=true`. A tabela do operador com todos os limites e seus padrões está em
+menos que você diga `--unbbayes.web.allow-remote=true`. ![A página inicial depois que o servidor recusou uma segunda rede](../assets/tutorials/web-build-pt/8-limit.png)
+
+A tabela do operador com todos os limites e seus padrões está em
 [Safety limits of the web server](../developer/web-limits.md) (em inglês).
 
 ## O que vem depois
