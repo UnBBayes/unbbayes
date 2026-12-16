@@ -576,3 +576,40 @@ and R15 and R16 in
       parent in 40 of 280 families. That checks too little inference to stand for theories as A0
       learns them. The split 1/3/1, the probability 1/2 and the floor of 5 are the research lead's
       judgement, not a calculation. They enter the plan's text with the next amendment of H9.
+32. **R25 (reading): how H9's query worlds are drawn.** Ruled on 16 December 2026 at 00:02 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7754043547). Only
+    development runs had been seen. No confirmatory H9 data existed.
+    - H9 and R24 fix two things for a case: it is a fresh world of the planted theory, and it has at
+      most 8 related instances per entity. They don't fix the root entities of a query world. With
+      4 root entities, no development world met the cap.
+    - A query world has **2 root entities** and is drawn by rejection until every entity has at most
+      8 related instances. Attempts are seeded `[seed, case, attempt]`. A maximum number of attempts
+      is fixed in the code before the run. A case that reaches it is reported as not drawn and is
+      treated like R23, never skipped quietly.
+    - Not allowed: cutting relations to fit the cap, raising the cap, or dropping cases for time.
+      Rejection keeps the generator's distribution, conditioned on the cap.
+    - The floor of R24 is counted on the hidden-cause queries that run, not on the theories'
+      families. The report gives the share of worlds accepted and the attempts per world (mean and
+      maximum).
+    - Training stays at `G-main/200` (R24).
+33. **R26 (reading): what H9 covers when the export works around an engine bug.** Ruled on 16
+    December 2026 at 00:13 UTC on pull request #2087
+    (https://github.com/UnBBayes/unbbayes/pull/2087#issuecomment-7754276977). Only development
+    runs had been seen (#2076). No confirmatory H9 data existed.
+    - **The bug.** UnBBayes's CPT compiler builds a node's table wrongly when two inputs of one
+      resident bind to the same node of the situation-specific network (#2086, MEBN team). The
+      exporter works around it: a second feature on an attribute that an earlier feature reads goes
+      through a deterministic copy node (#2087).
+    - **The claim.** H9 is about the export and the engine together, and the plan doesn't fix how
+      the export encodes a family. So the copy node is an encoding, like the `ANY` helper, and the
+      plan's text doesn't change. Families with two features that reach one parent instance stay in
+      H9. A supported H9 means the **default** export, with its encodings, gives the learner's
+      posteriors in UnBBayes. It doesn't mean the engine compiles any valid MTheory correctly.
+    - H9 runs the export as shipped. A non-default option, such as the plain export kept to
+      reproduce #2086, never enters H9's registered run.
+    - The report gives the queries of such families as their own row (their number and worst
+      difference). It names #2086 and the workaround, as does the release text. H9's secondary
+      output (time, memory, the largest fan-in that compiles) is measured with the copy nodes. A
+      registered query that they make unbuildable is treated by R23.
+    - If the engine fix lands before the run freeze, the copy node may go by a reading made before
+      the run, never after.
