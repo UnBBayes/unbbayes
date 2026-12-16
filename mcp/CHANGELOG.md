@@ -5,6 +5,25 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## 1.2.1 (2026-12-16)
+
+The server's tools are the same as 1.2.0 (36). This release fixes `--version`, puts every download on the release
+page, and adds a gallery demo and the registry entry.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1314 | A worked gallery demo, EN and PT (`docs/tutorials/mcp-gallery.md`): Claude Code opens the Insurance network, enters a teenager's severe accident and quotes 92.9% for a repair bill of $10,000 or more; the engine's four numbers match pgmpy's. `mcp/eval/demo_gallery.py` and `demo_gallery_claude_code.py` repeat it. |
+| 739 | The release page carries all five zips: 1.2.0 listed Linux, Windows and Intel macOS downloads in the docs but only the Apple-silicon one was attached (added to 1.2.0 afterwards, with `SHA256SUMS-platforms`). The packages workflow now attaches every file it built and checked, with `SHA256SUMS`, when an `mcp-v*` tag is pushed. |
+| 1313 | The entry for the official MCP registry is ready (`mcp/registry/server.json`, an `mcpb` package, checked against the registry's schema on every build; the release step writes its version, URL and SHA-256 from the built `.mcpb`), with a `glama.json`, the steps for Smithery and mcp.so, and a test of a listing after it is published. Nothing is listed until Rommel's account steps and OK. |
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 2043 | `unbbayes-mcp --version` (and `-V`) prints the server's version, the one `initialize` reports, and exits; before, it failed with "missing value after --version". A misspelt option now says `unknown option: --x` with the help text, instead of "missing value after" or swallowing the next argument. `--help` lists `--version`. |
+
 ## 1.2.0 (2026-12-15)
 
 UnBBayes now works from ChatGPT and claude.ai, not only Claude Desktop and Claude Code, and the tool-selection eval
