@@ -48,6 +48,13 @@ public class H9QueryTest {
 			tolerance = false;
 		}
 		assertEquals(e.toString(), tolerance, e.getBoolean("core_has_2124_tolerance"));
+		boolean minFill = true;
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getDeclaredMethod("getMinFillNode", java.util.List.class);
+		} catch (NoSuchMethodException x) {
+			minFill = false;
+		}
+		assertEquals(e.toString(), minFill, e.getBoolean("core_has_2109_min_fill"));
 		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
 		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
 	}
