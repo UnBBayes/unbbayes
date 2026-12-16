@@ -35,6 +35,13 @@ O UnBMiner é um plug-in e precisa do plug-in de aprendizagem. Na
 `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo: o menu **Ferramentas** (*Tools*) passa a ter
 **Data Mining Project**.
 
+### Encontre o plug-in
+
+Abra o menu **Ferramentas** (*Tools*): **Data Mining Project** tem seu próprio ícone, um banco de dados com uma lupa, ao lado dos itens do plug-in de aprendizagem. Desde o plug-in de mineração de dados 1.3.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![O menu Ferramentas com Data Mining Project e seu ícone](../assets/tutorials/data-mining-pt/light/00-menu.png#only-light)
+![O menu Ferramentas com Data Mining Project e seu ícone](../assets/tutorials/data-mining-pt/dark/00-menu.png#only-dark)
+
 ## Os dados
 
 A pasta do plug-in tem o exemplo `examples/weather.nominal.arff`

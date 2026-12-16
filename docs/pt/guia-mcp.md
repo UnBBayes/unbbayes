@@ -274,6 +274,8 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
   segundo plano. Tente depois, aumente `--timeout-seconds` ou reinicie o servidor.
 - **`401` ou `403` por HTTP.** O token falta ou está errado (`Authorization: Bearer <token>`), ou o pedido veio de
   uma página de outro site; veja a página de instalação.
+- **Qual versão está instalada?** Rode `unbbayes-mcp --version` na pasta descompactada (vem na 1.2.1); ele mostra a
+  versão e termina. Uma opção digitada errado aparece no erro: `unknown option: --x`.
 - **O cliente diz que o servidor não iniciou.** Rode o lançador num terminal: os erros saem no stderr. Ele procura
   o Java em `UNBBAYES_JAVA`, em `runtime/` ao lado dele, em `JAVA_HOME`, nos lugares usuais de instalação e no
   `PATH`.

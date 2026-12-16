@@ -37,6 +37,13 @@ MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
 
+### Find the plug-in
+
+Open **File > New...**: **MEBN** has its own icon, an MFrag; the same icon is on its tool-bar button. Since MEBN 1.21.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/light/00-menu.png#only-light)
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/dark/00-menu.png#only-dark)
+
 ## The model
 
 The plug-in folder has the example `examples/mebn/StarTrek/`

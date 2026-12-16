@@ -52,7 +52,7 @@ frequencies, path semantics, normalisation):
 uv run pytest
 ```
 
-`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java: see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
 
 ## What `learn` writes
 

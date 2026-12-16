@@ -39,6 +39,13 @@ barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seçõ
 **MEBN Noisy-MAX** (`unbbayes.prs.mebn.ssbn.noisymax-<versão>-dist.zip`) e o plug-in **MEBN Gibbs**
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<versão>-dist.zip`), instalados do mesmo jeito.
 
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **MEBN** tem seu próprio ícone, uma MFrag; o mesmo ícone está no seu botão da barra de ferramentas. Desde o MEBN 1.21.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e MEBN e seus ícones](../assets/tutorials/mebn-pt/dark/00-menu.png#only-dark)
+
 ## O modelo
 
 A pasta do plug-in tem o exemplo `examples/mebn/StarTrek/`

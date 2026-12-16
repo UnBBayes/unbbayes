@@ -30,6 +30,13 @@ MSBN é um plug-in. Na [página de releases do GitHub](https://github.com/UnBBay
 UnBBayes de novo: a barra de ferramentas ganha um botão para uma nova MSBN, e **Arquivo > Abrir...**
 (*File > Open...*) passa a abrir uma pasta de arquivos `.net` como uma MSBN.
 
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **MSBN** tem seu próprio ícone, ao lado de **BN**, do núcleo. Desde a MSBN 1.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/dark/00-menu.png#only-dark)
+
 ## O modelo
 
 Uma MSBN é uma **pasta**, com um arquivo `.net` por seção. A pasta do plug-in tem o exemplo
