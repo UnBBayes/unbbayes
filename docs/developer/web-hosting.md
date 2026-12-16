@@ -12,6 +12,19 @@ GitHub release is published, and it has no override.
 
 Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't run them.
 
+## Self-hosting: the files of Web 1.0.0
+
+The [release page](https://github.com/UnBBayes/unbbayes/releases/tag/web-v1.0.0) has the two files for running your own copy,
+and `SHA256SUMS.txt` with their checksums:
+
+| File | What it is | SHA-256 |
+|---|---|---|
+| `unbbayes-web-1.0.0.jar` | the server and editor in one jar, `java -jar` | `2ac0e244a7a1e0f2b3713b66e2dfbec93652c6ad85af153bc6391da4f18d8e57` |
+| `unbbayes-web-1.0.0-compose.zip` | `compose.yaml` pinned to the 1.0.0 image, plus a short README (EN and PT), for `docker compose up` | `da0a40dc013c8fd497922f41acff5b736fee6430ba423e766ad2a89f9e047918` |
+
+Check a download with `shasum -a 256 unbbayes-web-1.0.0.jar` (macOS) or `sha256sum unbbayes-web-1.0.0.jar` (Linux)
+and compare the result with the table. Both start on `127.0.0.1` only; see [the safety limits](web-limits.md).
+
 ## What you need to do once (about 30 minutes)
 
 1. **Neon.** Create an account at neon.tech, a project, and pick the region nearest to your Cloud Run region (the
