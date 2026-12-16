@@ -1,0 +1,112 @@
+# Build, organise and share in the browser
+
+This is the second part of the web editor's tutorials. [Your first network](web.md) builds a network, and
+[Ask more of your network](web-evidence.md) asks it more. Here you use an influence diagram, organise a network with
+folders, colours and an explanation, copy and paste nodes, bring files in and out, open a large network, watch a second
+tab follow your edits, and drive a server from an AI assistant. It takes about twenty minutes.
+
+*Em português: [Monte, organize e compartilhe no navegador](../pt/tutorial-web-construir.md).*
+
+Open <http://localhost:8080/> (or <https://web.unbbayes.org>).
+
+## 1. An influence diagram
+
+1. Click **Oil wildcatter** under **Examples**. It has decision nodes (purple squares: **Test** and **Drill**), a
+   utility node (pink diamonds: **Cost** and **Payoff**) and chance nodes (**Oil** and **Seismic**).
+2. A decision's card shows the expected utility of each option, and the best one is in bold: testing is worth 22.5, not
+   testing 20, and drilling is worth 20. Observing a decision's option (click it) fixes that decision, and the others update.
+3. Click the title of **Drill** to open its inspector. A utility node has a table with one row of values per
+   combination of its parents' states, edited the same way as a probability table.
+
+To add them to your own network, use the tool rail's decision (D) and utility (U) tools.
+
+![The oil wildcatter: the expected utilities of Test and Drill](../assets/tutorials/web-build/1-oil.png)
+
+![The inspector of the decision Drill](../assets/tutorials/web-build/1-decision.png)
+
+## 2. Folders, colours, explanations and Arrange
+
+Open **Chest clinic (Asia)** from the start page, then click the title of **L** to open its inspector.
+
+1. **Folder.** Type `Patient / Lungs` and click **Move to folder**. Do the same for **B**. The evidence panel now
+   groups L and B under *Patient* and *Lungs*, and `.net` files keep the folders. A folder with no node left goes away.
+2. **Color.** The inspector's **Color** pick sets a node's color, and **Default color** takes it back.
+3. **Explanation.** Tick **Explanation node**, write the **Explanation text** and click **Save explanation**: the card takes
+   the explanation color. For other nodes, **Add phrase** attaches a phrase to each evidence that matters (Trigger,
+   Necessary, Complementary, Exclusive or Not applicable), as in the desktop's explanation properties.
+4. **Arrange.** Press ⌘A / Ctrl+A to select every node (or drag a box, or select two or more with a modifier), then open
+   **Arrange** in the top bar to align them (left, centers, right, top, middles, bottom) or distribute them horizontally
+   or vertically. It is one undo step.
+
+![The evidence panel groups L and B in the folder Patient / Lungs](../assets/tutorials/web-build/2-folder.png)
+
+![A node's explanation settings](../assets/tutorials/web-build/2-explanation.png)
+
+![The Arrange menu, with every node selected](../assets/tutorials/web-build/2-arrange.png)
+
+## 3. Copy, cut and paste
+
+Click the node **S**, press ⌘C / Ctrl+C, then ⌘V / Ctrl+V. A copy named `S_copy` appears, with the arcs between the
+copied nodes and its table. Cut (⌘X / Ctrl+X) moves nodes instead. Undo takes the paste back.
+
+![S_copy next to S after a paste](../assets/tutorials/web-build/3-paste.png)
+
+## 4. Bring files in, take them out, print
+
+1. Click **Export** in the top bar. The menu offers `.net`, `.net.gz`, XMLBIF `.xml` and Netica `.dne` (the network,
+   without its evidence), the picture of the network as SVG or PNG, and **Print network…** (⌘P / Ctrl+P), which prints
+   the whole network on white, fitted to the page. **Print table…** in Find prints one node's table.
+2. Go back to the start page, click **Open a file…** (or drop a file on the page) and pick `asia.net` from the
+   repository's `examples/bn/net` folder. Import reads the same formats, and the editor lists any warnings from the file.
+
+![The Export menu](../assets/tutorials/web-build/4-export.png)
+
+![asia.net imported from a file](../assets/tutorials/web-build/4-imported.png)
+
+## 5. A large network
+
+Open **Alarm** from the examples: 37 nodes and 46 arcs. It opens at once, and evidence still updates the beliefs while you
+click. Click **High** on **HRBP** (the heart-rate blood-pressure sensor) and read the other beliefs move. The
+cards shrink to fit; **Compact** shows only names, and zoom and fit are on the tool rail. A server also caps
+file sizes and the cost of compiling, as the guide's [Known limits](../user-guide/web-editor.md#known-limits) says.
+
+![Alarm, with 37 nodes](../assets/tutorials/web-build/5-alarm.png)
+
+![Alarm with HRBP observed as High](../assets/tutorials/web-build/5-alarm-evidence.png)
+
+## 6. A second tab follows you
+
+Open the **Sprinkler** example, copy its address, and open it in a second tab. Click **yes** on **Wet** in the first tab:
+the second tab updates at once, with P(evidence) = 0.6471. Every open editor of a network sees every change, so two
+people can work on one network.
+
+![The second tab after Wet = yes was set in the first](../assets/tutorials/web-build/6-second-tab.png)
+
+## 7. From an AI assistant (MCP)
+
+A server can serve AI assistants over MCP (the Model Context Protocol), at `/mcp`. It is off unless you set a token.
+Start the server with one, and give the assistant the same token as a bearer token:
+
+```bash
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string java -jar unbbayes-web-1.0.0.jar
+```
+
+The web server offers 31 tools (the same actions as the editor: building a network, evidence, `query`,
+`expected_utilities` and so on). As a check with `curl`, ask the server to build a two-node network and query it:
+
+```bash
+curl -s http://localhost:8080/mcp \
+  -H 'Authorization: Bearer choose-a-long-random-string' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_network","arguments":{"name":"From_MCP","nodes":[{"name":"Rain","states":["yes","no"],"cpt":[0.2,0.8]},{"name":"Wet","states":["yes","no"],"parents":["Rain"],"cpt":[[0.9,0.1],[0.2,0.8]]}]}}}'
+```
+
+The answer carries the new network's `network` id. A second call to the `query` tool with
+`{"network":"<id>","evidence":{"Wet":"yes"},"targets":["Rain"]}` answers *P(Rain | Wet = yes) = yes 0.529412, no 0.470588*.
+Open `http://localhost:8080/?network=<id>` in the editor to see the same network. Without the token, `/mcp` answers 401.
+To connect an assistant such as Claude or ChatGPT, see [Ask Claude for exact probabilities with UnBBayes](mcp.md).
+
+## What next
+
+- The [user guide](../user-guide/web-editor.md) describes every part of the editor.
+- [Make a decision with an influence diagram](influence-diagrams.md) explains the diagrams of step 1 in the desktop program.
