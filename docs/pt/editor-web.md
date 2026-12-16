@@ -28,7 +28,7 @@ mais abaixo, e estas mudanças desde o primeiro candidato (rc1):
 - **A cópia hospedada abre redes atrás de um proxy.** O canal ao vivo funciona atrás do TLS do Cloud Run, e o
   servidor lista a própria origem como permitida (#1866).
 - **Assistentes de IA** (ChatGPT, Claude) podem usar um servidor por MCP em `/mcp`, com um token de acesso (#851).
-- **Contagem de visitas** na cópia pública, sem cookies próprios e sem nunca ver o link, o nome ou o conteúdo de uma rede (#1398).
+- **Contagem de visitas** na cópia pública: a contagem de visitas não usa cookies próprios e nunca vê o link, o nome ou o conteúdo de uma rede (#1398).
 - **Só versões publicadas.** A versão usa o núcleo 4.48.85 e o módulo MCP 1.0.0, e `GET /api/info` mostra a
   versão do núcleo.
 
