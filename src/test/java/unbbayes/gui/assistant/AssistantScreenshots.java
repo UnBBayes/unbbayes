@@ -95,6 +95,50 @@ public class AssistantScreenshots {
 			welcome(theme, Locale.ENGLISH, new File(out, "assistant-welcome-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		welcome(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-welcome-pt-light.png"));
+		narrowWelcome(Theme.LIGHT, new Locale("pt", "BR"), NARROW, new File(out, "assistant-welcome-pt-narrow.png"));
+	}
+
+	/** The narrowest docked width the Product designer asked to see (#2164), in pixels. */
+	private static final int NARROW = 280;
+
+	/**
+	 * The assistant panel alone, painted at {@code width}: the starters wrap to it, the longest
+	 * Portuguese one over several lines (#2164). It is moved into a window of that width, so it is
+	 * laid out as a narrow dock is: the strip's resize event lays it out again at its new width.
+	 */
+	private static void narrowWelcome(Theme theme, Locale locale, int width, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		Thread.sleep(300);
+		AssistantPanel panel = assistant.getPanel();
+		int height = 640;
+		JFrame narrow = new JFrame();
+		SwingUtilities.invokeAndWait(() -> {
+			// a window of its own at the narrow width: the docked split would size it back
+			panel.getParent().remove(panel);
+			narrow.getContentPane().add(panel);
+			narrow.getContentPane().setPreferredSize(new java.awt.Dimension(width, height));
+			narrow.pack();
+			narrow.setVisible(true);
+		});
+		Thread.sleep(300); // the strip's resize event and the layout it asks for
+		SwingUtilities.invokeAndWait(() -> {
+			narrow.getContentPane().validate();
+			BufferedImage image = new BufferedImage(width * 2, height * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			panel.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			narrow.dispose();
+		});
+		capture(frame, assistant, null);
 	}
 
 	/**
