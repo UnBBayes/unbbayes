@@ -147,4 +147,13 @@ public class MSeparationReachabilityTest extends TestCase {
 			executor.shutdownNow();
 		}
 	}
+
+	/**
+	 * The MEBN learning plug-in's H9 harness decides that the core has this pruner by looking up this exact method by reflection
+	 * (RoundTrip.pruner(), #2175). A rename must break this test, not the engine line of a registered run.
+	 */
+	public void testTheMethodTheLearningHarnessLooksUpExists() throws Exception {
+		java.lang.reflect.Method m = MSeparationUtility.class.getMethod("getAllNodesWithRouteTo", java.util.Set.class, java.util.Map.class, java.util.Set.class);
+		assertEquals(java.util.Set.class, m.getReturnType());
+	}
 }
