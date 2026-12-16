@@ -1793,7 +1793,7 @@ public class AssistantPanel extends JPanel {
 		int y = 0;
 		if (offset >= 0) {
 			try {
-				java.awt.geom.Rectangle2D at = conversation.modelToView2D(offset);
+				java.awt.Rectangle at = conversation.modelToView(offset); // Java 8 form of modelToView2D (#1440)
 				// the offset is the text's top: the bubble's padding (8) and a gap (14) above it
 				y = at == null ? 0 : Math.max(0, (int) at.getY() - QUESTION_TOP);
 			} catch (javax.swing.text.BadLocationException e) {
@@ -2395,7 +2395,7 @@ public class AssistantPanel extends JPanel {
 	 */
 	String visibleConversationTextForTest() {
 		java.awt.Point top = conversationScroll.getViewport().getViewPosition();
-		int from = conversation.viewToModel2D(new java.awt.Point(10, top.y + 10));
+		int from = conversation.viewToModel(new java.awt.Point(10, top.y + 10)); // Java 8 form of viewToModel2D (#1440)
 		try {
 			javax.swing.text.Document doc = conversation.getDocument();
 			return doc.getText(Math.max(0, from), doc.getLength() - Math.max(0, from)).trim();
@@ -2409,7 +2409,7 @@ public class AssistantPanel extends JPanel {
 		try {
 			javax.swing.text.Document doc = conversation.getDocument();
 			int at = doc.getText(0, doc.getLength()).lastIndexOf(text);
-			return (int) conversation.modelToView2D(at).getY();
+			return conversation.modelToView(at).y; // Java 8 form of modelToView2D (#1440)
 		} catch (javax.swing.text.BadLocationException e) {
 			throw new IllegalStateException(e);
 		}
