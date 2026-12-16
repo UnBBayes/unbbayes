@@ -179,7 +179,7 @@ only protection until there are logins (design D10). In Docker, publish the port
 ### Visit counting (off by default)
 
 The hosted public copy, <https://web.unbbayes.org>, counts how many people open the editor, with
-[GoatCounter](https://www.goatcounter.com) (#1398). It is cookie-free and aggregate. Each page load sends
+[GoatCounter](https://www.goatcounter.com) (#1398). GoatCounter uses no cookies, and the counts are aggregate (the hosting's own `GAESA` session-affinity cookie is separate, until #2140). Each page load sends
 one request to the counter with a fixed path (`/`), the title `UnBBayes` and an empty referrer, with no
 HTTP `Referer`. **A network's id, name and content are never sent**: the id is the only key to a network, so
 the editor never reads the address or the page title for the count (GoatCounter's own script isn't used,

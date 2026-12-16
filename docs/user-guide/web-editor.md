@@ -9,7 +9,9 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
     link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
     networks shows only the gallery, plus the networks your browser opened (#1332). This copy counts visits
-    with GoatCounter, which sets no cookies: it sends only a fixed page name, never a network's link, name or content.
+    with GoatCounter, which uses no cookies: it sends only a fixed page name, never a network's link, name or content.
+    The hosting sets one technical cookie, `GAESA` (session affinity, to be removed in #2140), and the editor keeps your
+    recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
 ## What's new in 1.0.0
@@ -27,7 +29,7 @@ you can read about below, plus these changes since the first candidate (rc1):
 - **The hosted copy opens networks behind a proxy.** The live channel works behind Cloud Run's TLS, and the
   server lists its own origin as allowed (#1866).
 - **AI assistants** (ChatGPT, Claude) can use a server over MCP at `/mcp` with a bearer token (#851).
-- **Visit counting** on the public copy is cookie-free and never sees a network's link, name or content (#1398).
+- **Visit counting** on the public copy uses no cookies of its own and never sees a network's link, name or content (#1398).
 - **Released versions only.** The release is built on core 4.48.85 and the MCP module 1.0.0, and
   `GET /api/info` shows the core version.
 

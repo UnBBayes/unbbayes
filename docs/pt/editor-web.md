@@ -10,7 +10,8 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
     A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
     com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
-    rede. As cópias que você roda por conta própria não enviam nada.
+    rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão, a ser removido em #2140), e o editor guarda
+    as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
 ## Novidades da 1.0.0
 
@@ -27,7 +28,7 @@ mais abaixo, e estas mudanças desde o primeiro candidato (rc1):
 - **A cópia hospedada abre redes atrás de um proxy.** O canal ao vivo funciona atrás do TLS do Cloud Run, e o
   servidor lista a própria origem como permitida (#1866).
 - **Assistentes de IA** (ChatGPT, Claude) podem usar um servidor por MCP em `/mcp`, com um token de acesso (#851).
-- **Contagem de visitas** na cópia pública, sem cookies e sem nunca ver o link, o nome ou o conteúdo de uma rede (#1398).
+- **Contagem de visitas** na cópia pública, sem cookies próprios e sem nunca ver o link, o nome ou o conteúdo de uma rede (#1398).
 - **Só versões publicadas.** A versão usa o núcleo 4.48.85 e o módulo MCP 1.0.0, e `GET /api/info` mostra a
   versão do núcleo.
 

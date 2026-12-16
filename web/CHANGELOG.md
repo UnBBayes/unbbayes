@@ -26,9 +26,9 @@ commit, not from a released core. `GET /api/info` shows it as `coreVersion` (a `
 final decides whether to pin a released core and a released MCP module (#1452).
 The MCP module is a `0.2.0-SNAPSHOT` build from the same tree.
 
-**Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter: no cookies, only a
+**Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter, which uses no cookies of its own: only a
 fixed page name, never a network's id, name or content. It is off unless a server sets
-`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. To turn it off on a deployment, clear
+`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. The hosting itself sets one technical cookie, `GAESA` (Cloud Run session affinity; removal is #2140), and the editor keeps recent networks and ownership in the browser's local storage. To turn counting off on a deployment, clear
 the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 
 ### Features
@@ -36,7 +36,7 @@ the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 | Issue | Summary |
 |---|---|
 | 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
-| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
+| 1398 | The hosted public copy counts visits with GoatCounter (no cookies of its own, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 
 ### Bugs
 
