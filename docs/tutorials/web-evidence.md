@@ -17,7 +17,8 @@ The numbers below are the ones the editor shows for that example.
    because Sprinkler no longer depends on the clouds.
 2. Click **Undo** in the top bar (⌘Z / Ctrl+Z). The arc is back, and Wet is at 64.7% again. **Redo** (⇧⌘Z / Ctrl+Y)
    takes it away again. Every edit is one step, so Undo also restores a table or a node you deleted.
-3. Click the moon in the top bar for the dark theme. The sun brings the light theme back.
+3. Click the moon in the top bar for the dark theme. The sun brings the light theme back. Hover over any button, or
+   tab to it, to see what it does and its shortcut.
 
 ![The arc from Cloudy to Sprinkler deleted: Undo is now available](../assets/tutorials/web-evidence/1-arc-deleted.png)
 
@@ -65,7 +66,8 @@ weight for each state of Wet in every combination of those nodes' states. **Appl
 2. In the evidence panel, click **Save evidence**. The findings are written to a file you can **Load evidence…**
    later, in this or another network with the same nodes. Only observed states fit the file; the editor says what
    was left out.
-3. Open the analysis panel (**Show the analysis panel** on the tool rail) and its **Scenarios** tab. Click **Load CSV…**
+3. The **Order** list above the nodes sorts them by graph position, alphabetically, evidence first or in the file's order.
+4. Open the analysis panel (**Show the analysis panel** on the tool rail) and its **Scenarios** tab. Click **Load CSV…**
    and pick a file whose header names the nodes and whose rows give one state each, for example:
 
    ```text
@@ -75,7 +77,7 @@ weight for each state of Wet in every combination of those nodes' states. **Appl
    yes,yes
    ```
 
-4. Tick the nodes you want to read (Cloudy and Wet) and click **Run scenarios**. Each row is run on its own, without
+5. Tick the nodes you want to read (Cloudy and Wet) and click **Run scenarios**. Each row is run on its own, without
    the evidence on the network: row 1 gives P(Cloudy = yes) = 87.8%. **Download results** saves the table as CSV.
 
 ![A scenarios run: three rows, two nodes](../assets/tutorials/web-evidence/5-scenarios.png)

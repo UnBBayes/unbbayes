@@ -18,7 +18,8 @@ Sprinkler, Rain, Wet).
    porque o Sprinkler deixa de depender das nuvens.
 2. Clique em **Desfazer** na barra superior (⌘Z / Ctrl+Z). O arco volta, e Wet volta a 64,7%. **Refazer**
    (⇧⌘Z / Ctrl+Y) o tira de novo. Cada edição é um passo, então Desfazer também devolve uma tabela ou um nó apagado.
-3. Clique na lua da barra superior para o tema escuro. O sol traz o tema claro de volta.
+3. Clique na lua da barra superior para o tema escuro. O sol traz o tema claro de volta. Passe o mouse sobre qualquer
+   botão, ou chegue a ele com Tab, para ver o que faz e seu atalho.
 
 ![O arco de Cloudy para Sprinkler apagado: Desfazer está disponível](../assets/tutorials/web-evidence-pt/1-arc-deleted.png)
 
@@ -67,7 +68,8 @@ peso a cada estado de Wet em cada combinação dos estados desses nós. **Aplica
 2. No painel de evidências, clique em **Salvar evidências**. Os achados vão para um arquivo que você pode **Carregar
    evidências…** depois, nesta ou noutra rede com os mesmos nós. Só estados observados cabem no arquivo; o editor diz o
    que ficou de fora.
-3. Abra o painel de análise (**Mostrar o painel de análise** na barra de ferramentas) e a aba **Cenários**. Clique em
+3. A lista **Ordem** acima dos nós os ordena pela posição no grafo, em ordem alfabética, com evidências primeiro ou na ordem do arquivo.
+4. Abra o painel de análise (**Mostrar o painel de análise** na barra de ferramentas) e a aba **Cenários**. Clique em
    **Carregar CSV…** e escolha um arquivo cujo cabeçalho nomeia os nós e cujas linhas dão um estado cada, por exemplo:
 
    ```text
@@ -77,7 +79,7 @@ peso a cada estado de Wet em cada combinação dos estados desses nós. **Aplica
    yes,yes
    ```
 
-4. Marque os nós que quer ler (Cloudy e Wet) e clique em **Rodar cenários**. Cada linha roda sozinha, sem a evidência
+5. Marque os nós que quer ler (Cloudy e Wet) e clique em **Rodar cenários**. Cada linha roda sozinha, sem a evidência
    da rede: a linha 1 dá P(Cloudy = yes) = 87,8%. **Baixar resultados** salva a tabela como CSV.
 
 ![Uma execução de cenários: três linhas, dois nós](../assets/tutorials/web-evidence-pt/5-scenarios.png)
