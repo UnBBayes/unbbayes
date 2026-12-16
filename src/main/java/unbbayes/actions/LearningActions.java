@@ -264,6 +264,19 @@ public final class LearningActions {
 			} catch (IllegalArgumentException e) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, e.getMessage());
 			}
+			// all data sets together stay under the cell limit; one of the same name is replaced
+			long cells = (long) data.size() * columns.size();
+			long others = 0;
+			for (DataTable kept : session.getDatasets().values()) {
+				if (!kept.getName().equals(name)) {
+					others += (long) kept.size() * kept.getColumns().size();
+				}
+			}
+			if (others + cells > session.getMaxDataCells()) {
+				throw new ActionException(ActionException.TOO_LARGE, "the data sets would hold " + (others + cells)
+						+ " cells together; the limit here is " + session.getMaxDataCells(),
+						"Load it under the name of a data set you no longer need, which replaces it, or use fewer rows.");
+			}
 			JSONArray described = new JSONArray();
 			int[] missing = new int[columns.size()];
 			for (String[] row : data.getRows()) {
