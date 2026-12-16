@@ -6,29 +6,27 @@
 
 ## First use
 
-Two folders: `REPO` is the repository root and `LEARNER` is `REPO/python/mebn-learning`. Every block says where it runs.
+Run from `python/mebn-learning/` (the learner's folder; `uv` creates its environment on the first command). You need a JDK or JRE of Java 8 or
+later on the PATH for the Java side, and the network once, for step 2.
 
-1. In `LEARNER`: learn a theory. For an export that is exact, limit the aggregators to the ones the stock editor can write (see the
-   limits below). This writes `examples/example/learned/theory.json`:
+1. Learn a theory. For an export that is exact, limit the aggregators to the ones the stock editor can write (see the limits below). This
+   writes `examples/example/learned/theory.json`:
 
    ```bash
    uv run mebn-learning learn examples/example --aggregators VALUE,ANY
    ```
 
-2. In `REPO`: build the Java side once (JDK 21 builds it; the code targets Java 8) and put its classes and the UnBBayes core with its
-   dependencies on the class path:
+2. Fetch the Java side once. This downloads the release's bridge jar (`mebn-learning-bridge-<version>.jar`, about 35 MB: the export and query
+   code, the released UnBBayes core and the released MEBN plug-in in one file), checks it against its published `sha256` and keeps it in your
+   user cache (`~/Library/Caches/mebn-learning` on macOS, `$XDG_CACHE_HOME` or `~/.cache/mebn-learning` on Linux, `%LOCALAPPDATA%` on Windows;
+   `$MEBN_LEARNING_CACHE` moves it). There is no Maven step and nothing is built:
 
    ```bash
-   mvn -q -DskipTests install
-   mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn -am -DskipTests install
-   mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath -Dmdep.outputFile=mebn-cp.txt
-   export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
+   uv run mebn-learning setup-java
    ```
 
-   (The class path is the module's classes plus the jars Maven lists for it; the third command writes the list next to the module.)
-
-3. In `LEARNER` (the environment variable from step 2 is still set): make the findings file from the data and the theory, export, then
-   query. The example's first attribute is `A0` and its first entity `T0x0`; use the names of your own data:
+3. Make the findings file from the data and the theory, export, then query. The example's first attribute is `A0` and its first entity
+   `T0x0`; use the names of your own data:
 
    ```bash
    uv run python -m mebn_learning.roundtrip examples/example examples/example/learned/theory.json examples/example/learned/findings.json
@@ -41,8 +39,33 @@ Two folders: `REPO` is the repository root and `LEARNER` is `REPO/python/mebn-le
    (`buildable_on_training_data: false`); this is the size limit described below, and a query on such an entity comes back `built: false`.
    The query above, on `A0`, is built.
 
-   `--classpath` and `--java` replace the environment variable and the `java` on the PATH. A theory file can be given instead of the
-   `.ubf`: it is then exported in memory.
+   `export` and `query` look for the Java class path in this order: `--classpath`, `$MEBN_LEARNING_CLASSPATH`, then the cached bridge jar of this
+   package's own version. `--java` replaces the `java` on the PATH. A theory file can be given instead of the `.ubf`: it is then exported in memory.
+
+   If `setup-java` says the release has no bridge jar (a development checkout, or a version that is not released yet), use the developer route below.
+
+### Developers: build the Java side yourself
+
+For a checkout of the repository (`REPO` is its root, `LEARNER` is `REPO/python/mebn-learning`), with a JDK 21 (it builds the code, which targets
+Java 8). In `REPO`, build the module and put its classes and the UnBBayes core with its dependencies on the class path:
+
+```bash
+mvn -q -DskipTests install
+mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn -am -DskipTests install
+mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath -Dmdep.outputFile=mebn-cp.txt
+export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
+```
+
+Or build the bridge jar the release ships, from the same released assets (the core release v4.49.0: its zip and the MEBN plug-in's zip, checked against
+that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+
+```bash
+uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
+uv run mebn-learning export theory.json out.ubf --classpath /tmp/bridge/mebn-learning-bridge-0.2.0.jar
+```
+
+The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at the tag, runs the first-use flow on the result and attaches the jar and its
+`.sha256` to the GitHub release.
 
 The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
 command lists its options.
