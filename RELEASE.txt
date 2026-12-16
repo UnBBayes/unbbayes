@@ -6,6 +6,7 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1894		The repository bundles five bnlearn networks for the gallery, in examples/gallery/bnlearn/: Sachs, CHILD, Insurance, Hailfinder and Win95pts, as UnBBayes .net files with per-table provenance and attribution (bnlearn, the HUJI repository, the original paper), redistributed with permission from M. Scutari by email, 14 Dec 2026. Their beliefs match reference marginals computed with pgmpy within 1e-5; bnlearn's Win95pts differs from the HUJI original in 269 of 574 table rows, named in the gallery notes.
 2	552		A plug-in can translate the menu name and tool tip of its extensions: it ships a resource bundle named <plugin id>.PluginResources (with _pt, _en ... variants) with the keys <extension id>.name and <extension id>.description, and the menus and toolbar show the text for the language UnBBayes runs in (class unbbayes.util.extension.PluginTexts). It is a naming convention, not a new plugin.xml parameter, so plug-ins that ship a bundle still load on 4.49.0, which shows the plugin.xml text.
+3	1088		Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network (structure and tables) from it with optional required and forbidden arcs and a variable order, and fit_cpts learns the tables of the network open now, with its current tables as an optional prior. The actions appear when a learner is on the class path (the Learning plug-in from 1.16.0 provides one through java.util.ServiceLoader; interface unbbayes.actions.DataLearner). learn_network and fit_cpts stop with the error code timeout after the session's learning time limit (120 s by default), and answer busy until a stopped learner has ended.
 
 BUG LIST
 Number	Request ID	Summary
@@ -16,6 +17,7 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
+2	1088		New public types unbbayes.actions.DataLearner, DataTable and LearningActions; ActionException gains the codes timeout, busy and unknown_data; NetworkSession gains getDatasets() and the limits setMaxDataRows, setMaxDataVariables and setLearnTimeoutSeconds. Additions only: no existing signature changes.
 
 UNBBAYES VERSION 4.49.0
 -----------------------------

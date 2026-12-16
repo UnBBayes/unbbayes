@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="1088">
+				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2109">
 				The junction tree is triangulated with the min-fill rule (the node whose elimination adds the fewest arcs; ties go to the smaller clique) instead of min-weight. Posteriors do not change; cliques can be much smaller: on the ground networks of one MEBN study the MEBN Learning team measured the largest clique falling from 143 million to 8 million cells (offline measurement reported in issue 2109; the tests here show smaller gains on other networks). Subclasses that override JunctionTreeAlgorithm.getMinWeightNode should also override getEliminationNode, which now picks the node. (2109)
 			</action>
