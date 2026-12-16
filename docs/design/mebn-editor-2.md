@@ -20,7 +20,7 @@ algorithms, the CPT (conditional probability table) formula editor's grammar.
 | Today | 2.0 |
 |---|---|
 | Five tab toggles drawn as bitmaps (MTheory tree, ordinary variables, entities, entity instances, findings) | A left side bar with **text tabs**: *Model*, *Variables*, *Entities*, *Findings* |
-| A vertical strip of 10 icon-only toggles, incl. letters **R I C**, plus a **…** drop-down for plug-in node types | An **Insert** group in the top tool bar, icon + word: *MFrag*, *Resident*, *Input*, *Context*, *Variable*, *Edge*; plug-in node types (Decision, Utility…) in the same group, not behind **…** |
+| A vertical strip of 10 icon-only toggles, incl. letters **R I C**, plus a **…** drop-down for plug-in node types | An **Insert** group in the top tool bar, icon + word: *MFrag*, *Resident*, *Input*, *Context*, *Variable*, *Edge*; plug-in node types (Decision, Utility…) appended to the same group as their own buttons, after *Edge*, not behind **…**; there is no "more types" drop-down. Below 1000 px they show icons only, like the rest of the group |
 | Global row: icon-only *Execute Query*, *Turn to SSBN Mode*, *Save graph as an image*, *Options* | **Query…** (primary button), **Edit / Results** mode switch, **Export image**, **Options** |
 | *KB: Default* + three icons (load, save, clear) | A **Knowledge base ▾** menu button: *Load findings…*, *Save findings…*, *Clear findings…*, then the KB name in the button's tooltip |
 | Floating *Query* panel over the drawing, red ✕ / green arrow | A **query side panel** on the right, two steps, buttons with words (below) |
@@ -33,7 +33,7 @@ algorithms, the CPT (conditional probability table) formula editor's grammar.
 ```
 ┌ Starship_MTheory — startrek.ubf ──────────────────────────────────────────────────────────────┐
 │ [Edit | Results]   Insert: [▭ MFrag] [◯ Resident] [⏢ Input] [⬠ Context] [x Variable] [↗ Edge] │
-│                    [⋯ More node types ▾]          [Knowledge base ▾]  [▶ Query…]  [Export image] [⚙] │
+│                    [◇ Decision] [⬡ Utility]       [Knowledge base ▾]  [▶ Query…]  [Export image] [⚙] │
 ├────────────────┬─────────────────────────────────────────────────────────┬────────────────────┤
 │ Model Variables│  DangerToSelf_MFrag                                     │ Node               │
 │ Entities Findi…│                                                         │  DangerToSelf(s,t) │
@@ -121,6 +121,8 @@ Opened by **Query…** (or **Ctrl/⌘+Enter**). Replaces the floating panel.
 
 - SSBN node names shown as `Name(ARG1, ARG2)`. The display name is built from the node and its arguments; nothing else
   changes (files, MCP, the internal name).
+- Each argument is the entity instance's own name, exactly as the user entered it in the findings (`ST3`, `T0`), never
+  an upper-cased or otherwise rewritten internal name.
 - The evidence tree uses the same display names.
 
 ## MEBN Options (MEBN Gibbs, MEBN Noisy-MAX)
@@ -135,7 +137,7 @@ Opened by **Query…** (or **Ctrl/⌘+Enter**). Replaces the floating panel.
 |---|---|---|
 | Tabs | Model · Variables · Entities · Findings | Modelo · Variáveis · Entidades · Evidências |
 | Insert group | Insert: MFrag, Resident, Input, Context, Variable, Edge | Inserir: MFrag, Residente, Entrada, Contexto, Variável, Arco |
-| More types | More node types | Mais tipos de nó |
+| Plug-in types | Each plug-in's own name for its node type (e.g. Decision, Utility) | O nome que cada plug-in dá ao tipo (ex.: Decisão, Utilidade) |
 | Knowledge base menu | Knowledge base: Load findings…, Save findings…, Clear findings… | Base de conhecimento: Carregar evidências…, Salvar evidências…, Limpar evidências… |
 | Query | Query… · Run query · Next › · ‹ Back | Consulta… · Executar consulta · Próximo › · ‹ Voltar |
 | Step titles | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
@@ -168,6 +170,9 @@ PR-OWL 2's polish (#2217) and MEDG's (#2218) follow on top; they reuse this chro
 - `tools/docs-screenshots/MebnTutorial` is updated to the new buttons, and its pictures, light and dark, EN and PT,
   replace `docs/assets/tutorials/mebn*/` and match this spec.
 - The MEBN tutorial pages (`docs/tutorials/mebn.md` and the PT page) name the new buttons.
+- The MEDG (`docs/assets/tutorials/medg*/`, e.g. `02-node-types.png` from #2125) and PR-OWL 2 tutorial pictures that
+  show the MEBN tool bar are retaken in the chrome PR, or move with their own polish issues (#2218, #2217) if those
+  land first; either way no tutorial picture shows the old tool bar after the three PRs.
 - Unit tests cover the display-name format and the query panel's states; the shape classes have no raw colours.
 
 ## Decisions taken here (to revisit if Rommel disagrees)
