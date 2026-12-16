@@ -175,4 +175,54 @@ public class ToolMentionsTest {
 		assertPlain(notes.get(0));
 		assertEquals(1, turn.getRewritten().size());
 	}
+	/**
+	 * #1872: a question that names a tool gets an answer naming it, not sent back and not
+	 * rewritten; the other tool names are still checked. Fails without {@code ToolMentions.asked}:
+	 * the answer is sent back and the second one rewritten to "setting the evidence".
+	 */
+	@Test
+	public void aQuestionNamingAToolGetsItsNameBack() throws Exception {
+		String answer = "The `set_evidence` tool sets a finding on a node, for example X = yes.";
+		model.text(answer);
+		Assistant.Turn turn = assistant.ask("What does set_evidence do?");
+		assertEquals(answer, turn.getText());
+		assertEquals(1, model.requests.size());
+		assertTrue(turn.getRewritten().isEmpty());
+		// a tool the question did not name is still sent back
+		model.text(ALPHA2[1]).text("I compiled the network.");
+		assistant.ask("What does set_evidence do to the bars?");
+		assertEquals(3, model.requests.size());
+	}
+
+	/** #1872: a question about the MCP server may be answered with every tool's name. */
+	@Test
+	public void aQuestionAboutTheMcpServerGetsToolNames() throws Exception {
+		String answer = "The UnBBayes MCP server has `open_network`, `set_evidence`, `query` and `d_separated`.";
+		model.text(answer);
+		Assistant.Turn turn = assistant.ask("Which tools does the UnBBayes MCP server have?");
+		assertEquals(answer, turn.getText());
+		assertEquals(1, model.requests.size());
+		assertTrue(turn.getRewritten().isEmpty());
+	}
+
+	/** {@code asked}: names as whole words, all of them for the MCP server or action layer, none for null. */
+	@Test
+	public void askedReadsTheQuestion() {
+		List<String> tools = Arrays.asList("set_evidence", "query", "show_in_window");
+		assertEquals(Collections.singleton("set_evidence"), ToolMentions.asked("Is set_evidence undoable?", tools));
+		assertTrue(ToolMentions.asked("Is reset_evidence_all a tool?", tools).isEmpty());
+		assertEquals(3, ToolMentions.asked("Quais ações a camada de ações tem?", tools).size());
+		assertEquals(3, ToolMentions.asked("what does the action layer expose", tools).size());
+		assertTrue(ToolMentions.asked("Why are there no bars?", tools).isEmpty());
+		assertTrue(ToolMentions.asked(null, tools).isEmpty());
+	}
+
+	/** The Table tab is named with the desktop's own label, so the Portuguese prompt says Tabela (#1872). */
+	@Test
+	public void theTableTabUsesTheDesktopsLabel() {
+		assertTrue(ToolMentions.uiPaths(Locale.ENGLISH).contains("in the **Table** tab"));
+		String pt = ToolMentions.uiPaths(new Locale("pt", "BR"));
+		assertTrue(pt, pt.contains("**Tabela**"));
+		assertFalse(pt, pt.contains("**Table**"));
+	}
 }
