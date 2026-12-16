@@ -241,8 +241,8 @@ public final class Main {
 			try {
 				RoundTrip.Result result = RoundTrip.query(mebn, gates, nodes.get(i), entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
-				for (unbbayes.prs.mebn.entity.Entity s : mebn.getDomainResidentNode(nodes.get(i)).getPossibleValueList()) {
-					states.put(s.getName());
+				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(nodes.get(i)))) {
+					states.put(s);
 				}
 				for (double p : result.marginals) {
 					probabilities.put(p);
