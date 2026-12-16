@@ -261,6 +261,32 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     return "\n".join(out)
 
 
+STATES_LIMIT = 10  # R29 (#2182): the exporter picks states by position and the engine sorts them by name, which is wrong from 11 states up
+STATES_REFUSAL = "H9 refuses a world with an attribute of more than 10 states (R29, #2182)"
+
+
+def largest_states(h9dir: Path) -> tuple[int, str]:
+    """The largest number of states of any attribute (or node of the exported MTheory) in the H9 folder, and where it is.
+
+    Reads every theory (its schema and each family) and every case (the states it observes), so it covers the training and the query worlds
+    and every node the exporter will write. Reads only; it never drops a world.
+    """
+    best, where = 0, "no theory"
+    for theory in sorted(p for p in h9dir.iterdir() if p.is_dir() and p.name.startswith("h9-")):
+        doc = json.loads((theory / "theory.json").read_text())
+        found = [(a["r"], f"{theory.name}:{a['name']}") for a in doc["schema"]["attrs"]]
+        found += [(f["states"], f"{theory.name}:{name} (family)") for name, f in doc["families"].items()]
+        for case in sorted(theory.glob("case-*.json")):
+            fixture = json.loads(case.read_text())
+            for attr, values in fixture.get("states", {}).get("values", {}).items():
+                if values:
+                    found.append((max(values) + 1, f"{theory.name}:{case.stem}:{attr} (observed)"))
+        for n, w in found:
+            if n > best:
+                best, where = n, w
+    return best, where
+
+
 ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
 
 
@@ -336,6 +362,10 @@ def render_engine(info: dict) -> str:
             ),
             f"- MEBN plug-in: {src('plugin')}; has #2093: {info['plugin_has_2093']}",
             f"- learning module (harness): {src('harness')}",
+            (
+                f"- largest number of states of any attribute in the worlds: {info.get('largest_states', '-')} "
+                f"({info.get('largest_states_where', '-')}); the run refuses above {STATES_LIMIT} (R29, #2182)"
+            ),
             f"- Java: {info['java']}",
             "",
         ]
@@ -466,7 +496,12 @@ def render_sizes(rows: list[dict], summary: dict) -> str:
 
 
 def run_sizes(
-    h9dir: Path, out: Path, classpath: str | None = None, java: str | None = None, prefix: str | None = None
+    h9dir: Path,
+    out: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    prefix: str | None = None,
+    states: tuple[int, str] | None = None,
 ) -> list[dict]:
     args = ["--sizes", str(h9dir)] + ([prefix] if prefix else [])
     cmd = mtheory.java_command(args, classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",))
@@ -477,7 +512,10 @@ def run_sizes(
     out.mkdir(parents=True, exist_ok=True)
     summary = sizes_summary(rows)
     (out / "h9-sizes.json").write_text(json.dumps({"summary": summary, "queries": rows}, indent=1) + "\n")
-    (out / "h9-sizes.md").write_text(render_sizes(rows, summary))
+    text = render_sizes(rows, summary)
+    if states:
+        text += f"\nLargest number of states of any attribute in these worlds: {states[0]} ({states[1]}); the limit is {STATES_LIMIT} (R29).\n"
+    (out / "h9-sizes.md").write_text(text)
     return rows
 
 
@@ -508,14 +546,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
+    states, states_where = largest_states(args.h9dir)
+    if states > STATES_LIMIT:
+        print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
+        return 5
     if args.sizes:
-        rows = run_sizes(args.h9dir, args.out, args.classpath, args.java, args.theory_prefix)
+        rows = run_sizes(args.h9dir, args.out, args.classpath, args.java, args.theory_prefix, (states, states_where))
         print(f"sized {sum(1 for r in rows if r.get('largest_clique_cells') is not None)} of {len(rows)} queries")
         return 0
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
     engine = engine_info(args.classpath, args.java)
+    engine["largest_states"], engine["largest_states_where"] = states, states_where
     problems = engine_problems(engine)
     if problems:
         print(
