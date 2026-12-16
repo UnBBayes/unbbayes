@@ -6,9 +6,12 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
-## Unreleased (Web 1.0)
+## Unreleased (Web 1.1.0)
 
 - Going Back from the editor to the start page no longer leaves it on "Working…" with every button disabled in browsers that keep pages for their Back button. A page restored that way is ready to use again (#2162).
+
+## Unreleased (Web 1.0)
+
 - A new, empty network no longer opens with the alert "Beliefs could not be computed: the network has no nodes". A network with no nodes has no beliefs yet, which is how every network starts, so the editor says nothing until the first node exists (#1881).
 - The start page's list is named for what it holds: on a public server, where the list is only the networks this browser opened, it reads "Your recent networks (this browser)", with a note and an empty state that say another browser or device will not show them; a server that lists its networks keeps "Networks on this server". The Delete message for an unedited example copy no longer says other people may be using it (#1918).
 - Every visitor now gets a private copy of a start-page example. Before, opening Chest clinic (or another example) gave everyone the same network until someone edited it, so strangers saw each other's evidence and edits live. The service no longer reuses a copy across visitors (`POST /api/networks/import` with `example` always answers `201`, never `200`); this browser reopens its own unedited copy of an example. Storage is bounded by the creation limit (`create-per-minute`, 10 per client per minute) and the network cap (#1879).
