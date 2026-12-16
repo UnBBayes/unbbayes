@@ -277,6 +277,41 @@ public class TheoryExporter {
 		target.addNodeToListIsPossibleValueOf(node);
 	}
 
+	/**
+	 * The states of a resident node in the learner's order: state k is {@code <node name>_s<k>} (#2182). UnBBayes keeps a node's possible-value list sorted by name,
+	 * not in creation order, so from 11 states up ({@code A_s10} sorts before {@code A_s2}) a position in that list is not a state index. A node whose states do
+	 * not all follow that pattern (a Boolean one, an object-entity one) keeps the list order.
+	 */
+	static List<String> stateNames(ResidentNode node) {
+		List<String> listed = new ArrayList<String>();
+		for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
+			listed.add(e.getName());
+		}
+		String prefix = node.getName() + "_s";
+		String[] byIndex = new String[listed.size()];
+		for (String name : listed) {
+			int k = stateIndex(prefix, name);
+			if (k < 0 || k >= byIndex.length || byIndex[k] != null) {
+				return listed;
+			}
+			byIndex[k] = name;
+		}
+		return java.util.Arrays.asList(byIndex);
+	}
+
+	/** The k of {@code <prefix>k}, or -1 when the name does not have that form. */
+	static int stateIndex(String prefix, String name) {
+		if (!name.startsWith(prefix) || name.length() == prefix.length() || name.length() > prefix.length() + 9) {
+			return -1;
+		}
+		for (int i = prefix.length(); i < name.length(); i++) {
+			if (!Character.isDigit(name.charAt(i))) {
+				return -1;
+			}
+		}
+		return Integer.parseInt(name.substring(prefix.length()));
+	}
+
 	/** An attribute without parents: a resident node with categorical states and one table. */
 	private ResidentNode addMarginalAttribute(MultiEntityBayesianNetwork mebn, String name, String type, int states,
 			JSONArray table) throws JSONException {
@@ -591,7 +626,7 @@ public class TheoryExporter {
 		if (parent == null) {
 			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
 		}
-		String state = parent.getPossibleValueList().get(feature.getJSONArray("agg").getInt(1)).getName();
+		String state = stateNames(parent).get(feature.getJSONArray("agg").getInt(1));
 		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
 		if (anyChain) {
 			// the parent of the helper is a Boolean indicator of each related instance ("the parent is in the state"), so that the helper is
@@ -645,7 +680,7 @@ public class TheoryExporter {
 			double[] row = new double[n];
 			row[s] = 1;
 			sb.append(s == n - 1 ? "if" : "else if").append(" any ").append(end.getName()).append(" have ( ").append(parent.getName())
-					.append(" = ").append(parent.getPossibleValueList().get(s).getName()).append(" ) ").append(LpdScript.table(own, row)).append("\n");
+					.append(" = ").append(stateNames(parent).get(s)).append(" ) ").append(LpdScript.table(own, row)).append("\n");
 		}
 		double[] first = new double[n];
 		first[0] = 1;
@@ -719,10 +754,7 @@ public class TheoryExporter {
 	private String defaultLastScript(List<String> childStates, JSONArray table, List<ResidentNode> parents,
 			List<String> kinds, List<Integer> values, List<OrdinaryVariable> vars, String dflt) throws JSONException {
 		ResidentNode parent = parents.get(0);
-		List<String> states = new ArrayList<String>();
-		for (unbbayes.prs.mebn.entity.Entity e : parent.getPossibleValueList()) {
-			states.add(e.getName());
-		}
+		List<String> states = stateNames(parent);
 		int stride = 1;
 		for (int d = 1; d < parents.size(); d++) {
 			stride *= "ANY".equals(kinds.get(d)) ? 2 : parents.get(d).getPossibleValueList().size();
@@ -892,10 +924,7 @@ public class TheoryExporter {
 		}
 		ResidentNode parent = parents.get(depth);
 		boolean any = "ANY".equals(kinds.get(depth));
-		List<String> states = new ArrayList<String>();
-		for (unbbayes.prs.mebn.entity.Entity e : parent.getPossibleValueList()) {
-			states.add(e.getName());
-		}
+		List<String> states = stateNames(parent);
 		int stride = 1;
 		for (int d = depth + 1; d < parents.size(); d++) {
 			stride *= "ANY".equals(kinds.get(d)) ? 2 : parents.get(d).getPossibleValueList().size();
