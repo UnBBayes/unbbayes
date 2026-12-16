@@ -143,6 +143,35 @@ Amanhã vai fazer sol, frio, umidade alta e vento. Vai ter jogo?
 Para guardar a árvore, escolha **Arquivo > Salvar Modelo ...** (*File > Save Model ...*): ele salva um
 arquivo `.id3` que **Arquivo > Abrir Modelo ...** (*File > Open Model ...*) lê de volta.
 
+## 4. Treine uma rede neural com os mesmos dias
+
+O UnBMiner também aprende uma *rede neural* a partir do mesmo arquivo. O gráfico de treinamento mostra como o
+erro da rede cai enquanto ela aprende.
+
+1. Na janela do UnBMiner, escolha **Selecione Programa > Rede Neural** (*Select Program > Neural Network*). A
+   janela **Backpropagation Neural Network** se abre.
+2. Clique no primeiro botão da barra de ferramentas (*Abrir arquivo de treinamento*), abra `weather.nominal.arff` de novo e clique em
+   **OK** no diálogo dos tipos de atributo. A aba **Configurações** mostra a classe, **play**, seus valores e os
+   outros atributos, com a taxa de aprendizagem, o momento e a função de ativação à esquerda. Mantenha os
+   valores padrão.
+
+![A janela Backpropagation Neural Network, aba Configurações: taxa de aprendizagem 0.3, momento 0.2, função de ativação sigmoide; classe play com yes e no; os atributos outlook, temperature, humidity e windy](../assets/tutorials/data-mining-pt/light/06-nn-settings.png#only-light)
+![A janela Backpropagation Neural Network, aba Configurações: taxa de aprendizagem 0.3, momento 0.2, função de ativação sigmoide; classe play com yes e no; os atributos outlook, temperature, humidity e windy](../assets/tutorials/data-mining-pt/dark/06-nn-settings.png#only-dark)
+
+3. Clique no segundo botão da barra de ferramentas (*Aprender dados*). O UnBMiner treina a rede e abre a aba
+   **Gráfico de treinamento**: o erro quadrado médio de cada *época* (uma passada pelos 14 dias). O erro começa
+   perto de 0,25 e cai para perto de 0 nas primeiras cem épocas; o treino para depois de 400 épocas, o tempo de
+   treino padrão (**Opções > Opções avançadas...**). Os pesos iniciais são aleatórios, então a sua curva sai um
+   pouco diferente.
+
+![A aba Gráfico de treinamento: Erro Quadrado Médio X Época, uma curva que cai de cerca de 0,25 para quase 0, em 400 épocas](../assets/tutorials/data-mining-pt/light/07-nn-chart.png#only-light)
+![A aba Gráfico de treinamento: Erro Quadrado Médio X Época, uma curva que cai de cerca de 0,25 para quase 0, em 400 épocas](../assets/tutorials/data-mining-pt/dark/07-nn-chart.png#only-dark)
+
+O gráfico é do próprio UnBMiner e acompanha o tema claro ou escuro (desde o plug-in de mineração de dados 1.3.0;
+antes era um gráfico PtPlot branco nos dois temas). Os botões ajustam os eixos aos pontos, voltam os eixos ao
+início, mostram ou escondem a grade e imprimem o gráfico. A aba **Inferência** classifica então um dia novo com
+a rede treinada.
+
 ## As outras ferramentas do UnBMiner
 
 O menu **Selecione Programa** tem mais ferramentas. Elas tinham uma ajuda JavaHelp própria, removida na
