@@ -48,6 +48,13 @@ public class SimpleSSBNNode implements INode {
 	private OrdinaryVariable                    ovArray[];       //ordinary variables for the home MFrag 
 	private ILiteralEntityInstance              entityArray[];   //values for each ordinary variable  
 	private Map<MFrag, OrdinaryVariable[]>      ovArrayForMFrag; //correspondence between ov of the Home mFrag with the ov of the input MFrags. 
+	/**
+	 * Every distinct correspondence set for each input MFrag, in the order they were set (issue #2086).
+	 * A node can be the parent of a child through two input nodes of the same resident in one MFrag,
+	 * e.g. Z(oP) and Z(oP2) when oP and oP2 are bound to the same entity; {@link #ovArrayForMFrag}
+	 * keeps only the last of them.
+	 */
+	private Map<MFrag, List<OrdinaryVariable[]>> allOvArraysForMFrag;
 
 	private Entity state;	//if <<state != null>> this node is a finding
 	
@@ -84,6 +91,7 @@ public class SimpleSSBNNode implements INode {
 		
 		
 		ovArrayForMFrag = new HashMap<MFrag, OrdinaryVariable[]>(); 
+		allOvArraysForMFrag = new HashMap<MFrag, List<OrdinaryVariable[]>>();
 		
 	}
 	
@@ -346,8 +354,39 @@ public class SimpleSSBNNode implements INode {
 		return ovArrayForMFrag.get(mFrag);
 	}
 	
+	/**
+	 * Sets the ordinary variables of {@code mFrag} that correspond to this node's arguments. The
+	 * last call wins for {@link #getOvArrayForMFrag(MFrag)}; every distinct array is also kept for
+	 * {@link #getAllOvArraysForMFrag(MFrag)}.
+	 */
 	public void setOVArrayForMFrag(MFrag mFrag, OrdinaryVariable[] ovArray){
 		this.ovArrayForMFrag.put(mFrag, ovArray); 
+		if (ovArray == null) {
+			return;
+		}
+		List<OrdinaryVariable[]> all = this.allOvArraysForMFrag.get(mFrag);
+		if (all == null) {
+			all = new ArrayList<OrdinaryVariable[]>();
+			this.allOvArraysForMFrag.put(mFrag, all);
+		}
+		for (OrdinaryVariable[] known : all) {
+			if (java.util.Arrays.equals(known, ovArray)) {
+				return;	// the same binding again
+			}
+		}
+		all.add(ovArray.clone());
+	}
+
+	/**
+	 * Every distinct array of ordinary variables set for {@code mFrag} by
+	 * {@link #setOVArrayForMFrag(MFrag, OrdinaryVariable[])}, oldest first: more than one when
+	 * this node is reached through several input nodes of that MFrag (issue #2086).
+	 *
+	 * @return the arrays; empty, never null, if none was set
+	 */
+	public List<OrdinaryVariable[]> getAllOvArraysForMFrag(MFrag mFrag) {
+		List<OrdinaryVariable[]> all = this.allOvArraysForMFrag.get(mFrag);
+		return all == null ? Collections.<OrdinaryVariable[]>emptyList() : Collections.unmodifiableList(all);
 	}
 	
 
@@ -363,6 +402,17 @@ public class SimpleSSBNNode implements INode {
 	 */
 	protected void setMapOvArrayForMFrag(Map<MFrag, OrdinaryVariable[]> ovArrayForMFrag) {
 		this.ovArrayForMFrag = ovArrayForMFrag;
+		// keep the list of all bindings in step: one binding per MFrag, as given
+		this.allOvArraysForMFrag = new HashMap<MFrag, List<OrdinaryVariable[]>>();
+		if (ovArrayForMFrag != null) {
+			for (Map.Entry<MFrag, OrdinaryVariable[]> entry : ovArrayForMFrag.entrySet()) {
+				if (entry.getValue() != null) {
+					List<OrdinaryVariable[]> one = new ArrayList<OrdinaryVariable[]>();
+					one.add(entry.getValue().clone());
+					this.allOvArraysForMFrag.put(entry.getKey(), one);
+				}
+			}
+		}
 	}
 
 	
