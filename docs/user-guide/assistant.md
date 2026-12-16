@@ -48,6 +48,11 @@ The assistant works on whichever network window is selected when you send a mess
 handles Bayesian networks and influence diagrams for now. To change the network, it must be in
 edit mode; if it's compiled, the assistant switches it back to edit mode first.
 
+A new conversation offers three suggested questions as buttons above the message box, such as
+**Show me how evidence changes the probabilities in this network.** Click one to send it, or
+press **Tab** to reach it and **Space** to send it. Screen readers such as VoiceOver read them as
+buttons. They go away once you send a message, and **New chat** brings them back.
+
 If no network is open, the assistant starts a new one when you send a message, so you can ask
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
 on a saved network.

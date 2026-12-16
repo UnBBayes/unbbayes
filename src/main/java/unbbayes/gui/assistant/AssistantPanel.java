@@ -163,9 +163,9 @@ public class AssistantPanel extends JPanel {
 
 	private static final String SETUP = "setup";
 	private static final String CHAT = "chat";
-	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code ask/N}. */
+	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code lesson/ID}, {@code new}, {@code open}. */
 	static final String LINK = "unbbayes-assistant:";
-	/** How many example questions the welcome note offers ({@code example1} ...). */
+	/** How many example questions the welcome offers as buttons ({@code example1} ...). */
 	private static final int EXAMPLES = 3;
 	/** The preference key for the "Step by step" box (issue #723), next to the dock state's. */
 	static final String STEP_BY_STEP_KEY = "assistant.stepByStep";
@@ -227,6 +227,14 @@ public class AssistantPanel extends JPanel {
 	private final JButton closeButton = quietButton("✕");
 	private Dock dock;
 	private final JLabel status = new JLabel(" ");
+	/**
+	 * The starter suggestions (#1855): one real button per example question, above the message box
+	 * while the conversation is new. They used to be links inside the conversation's text pane,
+	 * which has no link role for VoiceOver or UI automation; buttons are in the tab order, answer
+	 * Space, and have a push-button role, a name and a click action.
+	 */
+	private final JPanel startersPanel = new JPanel();
+	private final List<JButton> starterButtons = new ArrayList<JButton>();
 	/** "Step by step": pause after each change or evidence shown (issue #723). */
 	private final JCheckBox stepBox = new JCheckBox();
 	/** Shown when a turn paused after a step: a note and the Next button. */
@@ -577,6 +585,29 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
 
+		// the starter suggestions (#1855): real buttons, shown with the welcome until the first question
+		startersPanel.setLayout(new BoxLayout(startersPanel, BoxLayout.Y_AXIS));
+		startersPanel.setOpaque(false);
+		startersPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
+		startersPanel.getAccessibleContext().setAccessibleName(text("examplesName"));
+		for (int i = 1; i <= EXAMPLES; i++) {
+			final String question = text("example" + i);
+			JButton starter = new WrappingButton(question);
+			starter.putClientProperty(FlatClientProperties.STYLE, "arc: 12; margin: 4,10,4,10");
+			starter.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+			starter.setAlignmentX(LEFT_ALIGNMENT);
+			starter.getAccessibleContext().setAccessibleName(question); // the plain text, not the HTML
+			starter.addActionListener(e -> ask(question));
+			starterButtons.add(starter);
+			if (i > 1) {
+				startersPanel.add(Box.createVerticalStrut(4));
+			}
+			startersPanel.add(starter);
+		}
+		startersPanel.setVisible(false);
+		startersPanel.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(startersPanel);
+
 		// a lesson in progress (#914): the step, Check (or Next for a step with nothing to check), Hint, End
 		lessonPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
 				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
@@ -730,15 +761,54 @@ public class AssistantPanel extends JPanel {
 		input.requestFocusInWindow();
 	}
 
-	/** The welcome note and a few example questions, which send themselves when clicked. */
+	/** The welcome note, and the example questions as buttons that send themselves (#1855). */
 	private void welcome() {
 		note(text(settings.isAskFirst() ? "welcomeAskFirst" : "welcome"));
-		StringBuilder examples = new StringBuilder("<div class='examples'>");
-		for (int i = 1; i <= EXAMPLES; i++) {
-			examples.append("<a href='" + LINK + "ask/" + i + "'>").append(escape(text("example" + i)))
-					.append("</a><br>");
+		startersPanel.setVisible(true);
+		startersPanel.revalidate();
+	}
+
+	/** Sends {@code question} as if typed, as a starter button does. */
+	private void ask(String question) {
+		if (busy) {
+			return;
 		}
-		append(examples.append("</div>").toString());
+		input.setText(question);
+		send();
+	}
+
+	/**
+	 * A button whose text wraps to the width it is given, so a long example question shows whole
+	 * in a narrow docked panel. The text is HTML for the wrapping; its height is that of the text
+	 * laid out at the parent's width.
+	 */
+	private static final class WrappingButton extends JButton {
+		private static final long serialVersionUID = 1L;
+
+		WrappingButton(String text) {
+			super("<html>" + escape(text) + "</html>");
+			setToolTipText(text);
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension natural = super.getPreferredSize();
+			int width = getParent() == null ? 0 : getParent().getWidth();
+			if (width <= 0 || natural.width <= width) {
+				return natural;
+			}
+			// a view of its own: sizing the button's painted view would make it wrap at this width for good
+			javax.swing.text.View view = javax.swing.plaf.basic.BasicHTML.createHTMLView(this, getText());
+			Insets in = getInsets();
+			view.setSize(width - in.left - in.right, 0);
+			int height = (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + in.top + in.bottom;
+			return new Dimension(width, Math.max(height, natural.height));
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
 	}
 
 	// ------------------------------------------------------------------------------------
@@ -780,6 +850,7 @@ public class AssistantPanel extends JPanel {
 		assistant = null; // a new conversation, with the lesson in its instructions
 		target = null;
 		lesson = new unbbayes.assistant.LessonRun(chosen);
+		startersPanel.setVisible(false); // the lesson bar takes their place (#1855)
 		append("<div class='msg'><b>" + escape(chosen.getTitle(locale)) + "</b><br>" + escape(chosen.getSummary(locale))
 				+ " <a href='" + chosen.getTutorial(locale) + "'>" + escape(text("lessonTutorial")) + "</a></div>");
 		postStep();
@@ -906,6 +977,7 @@ public class AssistantPanel extends JPanel {
 			}
 		}
 		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
+		startersPanel.setVisible(false); // the starters are for a new conversation (#1855)
 		input.setText("");
 		log.networkBefore(current.getWorkspace().networkText()); // kept once, before the first message
 		log.user(question);
@@ -1036,11 +1108,6 @@ public class AssistantPanel extends JPanel {
 		}
 		if ("lesson".equals(what[0])) {
 			startLesson(what[1]);
-			return;
-		}
-		if ("ask".equals(what[0])) {
-			input.setText(text("example" + what[1]));
-			send();
 			return;
 		}
 		Assistant.Change change = changes.get(Integer.valueOf(what[1]));
@@ -1775,7 +1842,6 @@ public class AssistantPanel extends JPanel {
 				+ " h1, h2, h3, h4 { font-size: " + (size + 1) + "pt; margin-top: 4px; margin-bottom: 4px; }"
 				+ " .steps { margin-bottom: 6px; } .msg { margin-bottom: 10px; } .row { margin-bottom: 10px; }"
 				+ " .note { color: " + hex(muted, "#777777") + "; margin-bottom: 8px; }"
-				+ " .examples { margin-bottom: 12px; }"
 				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
 				+ " .draft { color: " + hex(muted, "#777777") + "; margin-bottom: 10px; }"
 				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; margin-bottom: 6px; }"
@@ -2147,6 +2213,16 @@ public class AssistantPanel extends JPanel {
 	/** For tests: applies or rejects. */
 	void decideForTest(boolean apply) {
 		decide(apply);
+	}
+
+	/** For tests: the starter suggestion buttons (#1855), in order. */
+	List<JButton> starterButtonsForTest() {
+		return Collections.unmodifiableList(starterButtons);
+	}
+
+	/** For tests: whether the starter suggestions are showing. */
+	boolean startersShownForTest() {
+		return startersPanel.isVisible();
 	}
 
 	/** For tests: follows a link in the conversation, as a click would. */
