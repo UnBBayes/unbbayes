@@ -33,6 +33,20 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 	/** Smallest score gain that counts as an improvement, against floating-point noise. */
 	public static final double MIN_GAIN = 1e-9;
 
+	/**
+	 * Whether a move's gain beats the best so far by more than {@link #MIN_GAIN} (#883). Moves are
+	 * offered in a fixed order, so among gains within the tolerance of each other the first one is
+	 * kept: floating-point noise in a score (a score-equivalent score gives equivalent networks
+	 * the same value only in exact arithmetic) cannot decide which move a search takes.
+	 *
+	 * @param gain the candidate's gain.
+	 * @param best the best gain so far.
+	 * @return true if the candidate should replace the best.
+	 */
+	public static boolean clearlyBetter(double gain, double best) {
+		return gain > best + MIN_GAIN;
+	}
+
 	/** The default {@link #setMaxMoves(int)}. */
 	public static final int DEFAULT_MAX_MOVES = 100000;
 
@@ -333,7 +347,7 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 		while (applied < budget) {
 			Candidate best = null;
 			for (Candidate candidate : legalMoves(dag, familyScores)) {
-				if (candidate.gain > MIN_GAIN && (best == null || candidate.gain > best.gain)) {
+				if (candidate.gain > MIN_GAIN && (best == null || clearlyBetter(candidate.gain, best.gain))) {
 					best = candidate;
 				}
 			}

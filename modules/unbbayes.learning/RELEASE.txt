@@ -7,6 +7,7 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1806		The Learning, TAN, BAN and Virtual Evidence Learning menu items and the count-table tab of the second-order junction tree have SVG icons that follow the light and dark themes.
 2	1088		Learning runs through the core's action layer: with this jar on the class path, the actions load_data, learn_network (GES, K2, HillClimbing, Tabu or MMHC with BIC, with required and forbidden arcs and a variable order) and fit_cpts (the tables of a given structure, with EM for missing values and the current tables as an optional prior) appear in ActionRegistry.standard(), for the MCP server, the Assistant and Java programs. Class unbbayes.learning.EngineDataLearner. Needs core 4.50.0.
+3	883		Hill climbing, Tabu and GES break near-ties in a fixed order: a move must beat the best one by more than 1e-9 to replace it, so floating-point noise in a score no longer picks between equivalent networks (BDeu, for one, gives them the same value only in exact arithmetic). Results can differ from 1.15.0's on such data; on 5,000 Asia cases hill climbing's structural Hamming distance went from 2 to 1 with BDeu and from 9 to 1 with MDL. The chi-squared p-values of PC-stable and MMHC come from commons-math3.
 3	888		A conditional-independence test can be built on the same data as the scores: ContingencyTest.fromData(DiscreteData, Statistic) counts DiscreteData's complete, weighted rows (DiscreteData.getRows and getWeights), and MMHC builds its tests and its score from one DiscreteData.
 
 
