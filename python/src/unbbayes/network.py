@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from .client import Client
+from .client import Client, default_client
 from .errors import UnBBayesError
 
 
@@ -75,20 +75,23 @@ class Network:
 
     @classmethod
     def open(cls, path: str | Path, client: Client | None = None) -> Network:
-        """Uploads a ``.net``, ``.dne`` or XMLBIF file to the server and returns the new network."""
-        client = client or Client()
+        """Uploads a ``.net``, ``.dne`` or XMLBIF file to the server and returns the new network.
+
+        With no ``client``, the shared :func:`~unbbayes.client.default_client` is used.
+        """
+        client = client or default_client()
         return cls(client, client.import_file(path))
 
     @classmethod
     def new(cls, name: str | None = None, client: Client | None = None) -> Network:
-        """Creates an empty network on the server."""
-        client = client or Client()
+        """Creates an empty network on the server (with no ``client``, the shared default)."""
+        client = client or default_client()
         return cls(client, client.create(name))
 
     @classmethod
     def attach(cls, network_id: str, client: Client | None = None) -> Network:
-        """Wraps a network that already exists on the server, by id."""
-        client = client or Client()
+        """Wraps a network that already exists on the server, by id (default client as in open)."""
+        client = client or default_client()
         return cls(client, client.network(network_id))
 
     # --- any action -----------------------------------------------------------------------------
