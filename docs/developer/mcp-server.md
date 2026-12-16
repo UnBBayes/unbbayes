@@ -14,6 +14,20 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
+## What's new in 1.2.1
+
+A small release: the server's tools are the same as 1.2.0 (36).
+
+- **`unbbayes-mcp --version`** prints the server's version and exits, and a misspelt option is named in the error
+  (`unknown option: --x`) instead of "missing value after".
+- **Every download is on the release page.** The zips with their own Java for Linux, Windows and macOS with Intel
+  are attached, with `SHA256SUMS`, as the Apple-silicon one is. They were missing from the 1.2.0 page and have been
+  added there too (`SHA256SUMS-platforms`).
+- **A worked gallery demo.** [Ask a gallery network a question through Claude](../tutorials/mcp-gallery.md) opens the
+  Insurance network, enters a teenager's severe accident and checks the answer against pgmpy.
+- **Registry listing, prepared.** The entry for the official MCP registry is in the repository
+  (see [Registry listings](#registry-listings)); nothing is listed until its owner approves.
+
 ## What's new in 1.2.0
 
 UnBBayes now works from ChatGPT and claude.ai as well. The server's behaviour is the same as 1.1.0.
@@ -65,7 +79,7 @@ and, in the per-system zips, `runtime/`, the Java the server runs on. Check that
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
-~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version, coming in 1.2.1, for example "unbbayes-mcp 1.2.1"
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version, for example "unbbayes-mcp 1.2.1"
 ```
 
 A misspelt option is named in the error (`unknown option: --x`), followed by the same help text.
