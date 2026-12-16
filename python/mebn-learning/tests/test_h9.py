@@ -5,8 +5,11 @@ import json
 from mebn_learning import h9
 
 
-def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path):
+def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path, capsys):
     assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
+    assert (
+        "h9-01: 10 cases of 5 queries; references left out: 0" in capsys.readouterr().out
+    )  # plan 2.3, asserted in the harness too
     d = tmp_path / "h9-01"
     assert (d / "theory.json").exists()
     cases = sorted(d.glob("case-*.json"))
@@ -29,3 +32,18 @@ def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path):
         assert c["hidden"] >= 1, f"{fam} has no hidden-cause query"
         if c["to_many_family"]:
             assert c["many"] >= 1, f"{fam} has no query with a hidden instance of a to-many slot"
+
+
+def test_a_world_with_a_relation_row_without_a_target_is_counted():
+    import numpy as np
+
+    from mebn_learning.core import FK, Schema, Skeleton
+    from mebn_learning.learn import reference_rows
+
+    schema = Schema(["A", "B"], [FK("f", "B", "A")], [], {})
+    ok = Skeleton({"A": 2, "B": 3}, {"f": np.array([0, 1, 1])})
+    assert reference_rows(schema, ok) == (3, 0)
+    outside = Skeleton({"A": 2, "B": 3}, {"f": np.array([0, -1, 2])})  # one null, one past the end
+    assert reference_rows(schema, outside) == (3, 2)
+    short = Skeleton({"A": 2, "B": 3}, {"f": np.array([0, 1])})  # a source row with no entry at all
+    assert reference_rows(schema, short) == (3, 1)
