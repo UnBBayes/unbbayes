@@ -73,7 +73,7 @@ the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 | 964 | Align and distribute selected nodes, give nodes colours, and set node width. |
 | 965 | The compilation log and the junction tree view. |
 | 966 | Conditional likelihood evidence (a finding that depends on another node's state). |
-| 967 | Inference options. |
+| 967 | Soft evidence by Jeffrey's rule: give each state the probability it should end up with, instead of a weight. |
 | 968 | Evaluation of a network against data: PCC, mutual information and cost. |
 | 969 | Node folders (the desktop's hierarchy) to group nodes. |
 | 970 | Explanation nodes and explanation phrases. |
