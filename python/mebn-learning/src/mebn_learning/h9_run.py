@@ -8,7 +8,7 @@ swapped pages that the resident size leaves out; the peak resident size is recor
 the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
 listed with its clique size from the sizes pass when there is one, never dropped.
 
-**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and a MEBN plug-in with #2093".
+**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093".
 
 ``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
 the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
@@ -251,7 +251,7 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     return "\n".join(out)
 
 
-ENGINE_REFUSAL = "H9 needs a core with #2091 and a MEBN plug-in with #2093"
+ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093"
 
 
 def _git_state(path: str) -> str | None:
@@ -297,6 +297,8 @@ def engine_problems(info: dict) -> list[str]:
     out = []
     if not info.get("core_has_2124_tolerance"):
         out.append("the core lacks #2091's normalisation tolerance (PotentialTable.NORMALIZE_TOLERANCE, #2124)")
+    if not info.get("core_has_2109_min_fill"):
+        out.append("the core lacks #2109's minimum-fill triangulation (JunctionTreeAlgorithm.getMinFillNode, #2116)")
     if not info.get("plugin_has_2093"):
         out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
     return out
@@ -314,7 +316,7 @@ def render_engine(info: dict) -> str:
         [
             "## Engine used",
             "",
-            f"- core: {src('core')}; has #2091's tolerance (#2124): {info['core_has_2124_tolerance']}",
+            f"- core: {src('core')}; has #2091's tolerance (#2124): {info['core_has_2124_tolerance']}; has #2109's minimum-fill triangulation (#2116): {info['core_has_2109_min_fill']}",
             f"- MEBN plug-in: {src('plugin')}; has #2093: {info['plugin_has_2093']}",
             f"- learning module (harness): {src('harness')}",
             f"- Java: {info['java']}",

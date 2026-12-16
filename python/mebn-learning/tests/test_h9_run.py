@@ -159,10 +159,11 @@ def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
     assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md
 
 
-def _engine(core: bool = True, plugin: bool = True) -> dict:
+def _engine(core: bool = True, plugin: bool = True, min_fill: bool = True) -> dict:
     return {
         "core_source": "/repo/target/classes/",
         "core_has_2124_tolerance": core,
+        "core_has_2109_min_fill": min_fill,
         "plugin_source": "/repo/modules/unbbayes.prs.mebn/target/classes/",
         "plugin_has_2093": plugin,
         "harness_source": "/nowhere/h9.jar",
@@ -180,13 +181,19 @@ def test_an_engine_without_either_fix_is_refused_with_the_reason():
     assert h9_run.engine_problems(_engine()) == []
     assert "#2124" in h9_run.engine_problems(_engine(core=False))[0]
     assert "#2093" in h9_run.engine_problems(_engine(plugin=False))[0]
-    assert len(h9_run.engine_problems(_engine(False, False))) == 2
-    assert h9_run.ENGINE_REFUSAL == "H9 needs a core with #2091 and a MEBN plug-in with #2093"
+    assert "#2109" in h9_run.engine_problems(_engine(min_fill=False))[0]
+    assert len(h9_run.engine_problems(_engine(False, False, False))) == 3
+    assert h9_run.ENGINE_REFUSAL == "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093"
 
 
 def test_the_engine_section_names_the_code_sources_and_commits():
     md = h9_run.render_engine(_engine())
-    assert "`/repo/target/classes/` (abc123+dirty)" in md and "has #2093: True" in md and "no commit known" in md
+    assert (
+        "`/repo/target/classes/` (abc123+dirty)" in md
+        and "has #2093: True" in md
+        and "minimum-fill triangulation (#2116): True" in md
+        and "no commit known" in md
+    )
 
 
 def test_main_exits_4_and_says_why_when_the_engine_lacks_a_fix(tmp_path: Path, monkeypatch, capsys):

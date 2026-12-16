@@ -108,7 +108,8 @@ public final class H9Query {
 	/**
 	 * The engine this JVM runs on: where the core and the MEBN plug-in are loaded from, and whether each has the fix that H9 needs, found by
 	 * reflection: {@code PotentialTable.NORMALIZE_TOLERANCE} (#2124, the normalisation tolerance of 1e-6 for #2091) and
-	 * {@code SSBNNode.getAllArgumentsForMFrag(MFrag)} (#2093, two inputs of one resident bound to one SSBN node).
+	 * {@code SSBNNode.getAllArgumentsForMFrag(MFrag)} (#2093, two inputs of one resident bound to one SSBN node), and the minimum-fill triangulation of
+	 * #2109/#2116 ({@code JunctionTreeAlgorithm.getMinFillNode(List)}), which changes the clique sizes the harness measures.
 	 */
 	public static JSONObject engine() {
 		boolean core;
@@ -118,6 +119,13 @@ public final class H9Query {
 		} catch (NoSuchFieldException e) {
 			core = false;
 		}
+		boolean minFill;
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getDeclaredMethod("getMinFillNode", java.util.List.class);
+			minFill = true;
+		} catch (NoSuchMethodException e) {
+			minFill = false;
+		}
 		boolean plugin;
 		try {
 			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
@@ -125,7 +133,7 @@ public final class H9Query {
 		} catch (NoSuchMethodException e) {
 			plugin = false;
 		}
-		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core)
+		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill)
 				.put("plugin_source", where(unbbayes.prs.mebn.ssbn.SSBNNode.class)).put("plugin_has_2093", plugin)
 				.put("harness_source", where(H9Query.class)).put("java", System.getProperty("java.version"));
 	}
