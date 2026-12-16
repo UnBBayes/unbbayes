@@ -164,9 +164,17 @@ def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
 
 
 def _engine(
-    core: bool = True, plugin: bool = True, min_fill: bool = True, restarts: bool = True, hub: bool = True
+    core: bool = True,
+    plugin: bool = True,
+    min_fill: bool = True,
+    restarts: bool = True,
+    hub: bool = True,
+    pruner: str = "bayes-ball",
+    forced: str | None = None,
 ) -> dict:
     return {
+        "pruner": pruner,
+        "pruner_forced": forced,
         "core_source": "/repo/target/classes/",
         "core_has_2124_tolerance": core,
         "core_has_2109_min_fill": min_fill,
@@ -387,3 +395,17 @@ def test_a_row_says_how_many_hub_counts_the_query_used_and_in_how_many_families(
     )
     assert row["hub_count_nodes"] == 3 and row["hub_count_families"] == ["A3", "A12"]
     assert "3 nodes, 2 families" in h9_run.render([row], "19g", 20.0)
+
+
+def test_a_pruner_that_is_not_bayes_ball_or_that_is_forced_is_refused_and_only_the_comparison_flag_waives_it(
+    monkeypatch, capsys
+):
+    for engine in (_engine(pruner="off"), _engine(pruner="routes"), _engine(forced="off")):
+        monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None, e=engine: dict(e))
+        assert h9_run.check_engine()[1] == 4
+        assert "#2069" in capsys.readouterr().err
+        waived, code = h9_run.check_engine(allow_old_core=True)
+        assert code == 0 and waived["allow_old_core"] is True
+        capsys.readouterr()
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine())
+    assert h9_run.check_engine()[1] == 0

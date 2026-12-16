@@ -206,4 +206,21 @@ public class HubCountTest {
 			}
 		}
 	}
+
+	/** The cell guard (2^20) of the hub count: the entity is one of the children of its own hub, so the own shape reads c + 1 indicators. */
+	private static boolean buildable(int related0) throws Exception {
+		JSONObject theory = new JSONObject(THEORY);
+		JSONObject w = theory.getJSONObject("families").getJSONObject("W").getJSONObject("map");
+		w.put("related", new JSONArray().put(new JSONObject().put("max", related0)).put(new JSONObject().put("max", 1)));
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.export(theory, "H");
+		return exporter.getReport().getJSONObject("families").getJSONObject("W").getBoolean("buildable_on_training_data");
+	}
+
+	@Test
+	public void theGuardCountsTheEntityItselfAsOneMoreChildOfItsOwnHub() throws Exception {
+		// 3 x 2^(c+1) cells: c = 17 gives 3 x 2^18 (buildable), c = 18 gives 3 x 2^19 (above 2^20); counting only c would let 18 through
+		assertEquals(true, buildable(17));
+		assertEquals(false, buildable(18));
+	}
 }

@@ -36,7 +36,7 @@ public class H9Test {
 		Arrays.sort(theories);
 		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |\n"
 				+ "|---|---|---|---|---|---|---|---|---|---|---|\n");
-		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0;
+		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0, skipped = 0;
 		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
 		double worstAll = 0;
 		java.util.Map<String, double[]> byKind = new java.util.TreeMap<String, double[]>(); // kind -> {queries, worst}
@@ -182,7 +182,6 @@ public class H9Test {
 
 	/** Queries refused in a development run (R29): one <code>theory:case-NN:index CELLS</code> per line of <code>-Dh9.skip=FILE</code>, for example the queries whose largest clique is too big to infer with pruning off (#2069). Empty by default. A refusal is not a failure: the test then asserts equal + refused == 1000 (the refusals are printed with their sizes), and still fails on any difference above the bar. */
 	static final java.util.Map<String, String> SKIP = skipList();
-	static int skipped = 0;
 
 	static java.util.Map<String, String> skipList() {
 		java.util.Map<String, String> keys = new java.util.TreeMap<String, String>();

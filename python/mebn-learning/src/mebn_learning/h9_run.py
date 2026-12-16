@@ -342,7 +342,8 @@ OLD_CORE_PROBLEMS = (
     "#2109",
     "#2116",
     "#2151",
-)  # the only refusals --allow-old-core waives: the triangulation of the core
+    "#2069",
+)  # the only refusals --allow-old-core waives: the triangulation of the core and the d-separation pruner
 
 
 def check_engine(
@@ -386,6 +387,15 @@ def engine_problems(info: dict) -> list[str]:
         out.append("the core lacks #2109's seeded restarts (JunctionTreeAlgorithm.getLastTriangulationReport, #2151)")
     if not info.get("plugin_has_2093"):
         out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
+    if info.get("pruner") != "bayes-ball":
+        out.append(
+            f"the d-separation pruner is {info.get('pruner')!r}, not 'bayes-ball' (#2069): the cliques and memory of an unpruned or route-enumerating run "
+            "are not those of the pruned network, and an L measured on one setting never caps a run on the other"
+        )
+    if info.get("pruner_forced"):
+        out.append(
+            f"the pruner is forced with -Dh9.pruner={info['pruner_forced']} (#2069), a setting for a comparison only"
+        )
     if info.get("exporter_hub_counts_default") is not True:
         out.append(
             "the exporter does not write an ANY over the children of a hub as count nodes by default (R28, #2175); "
@@ -426,6 +436,9 @@ def render_engine(info: dict) -> str:
                 f"- largest number of states of any attribute in the worlds: {info.get('largest_states', '-')} "
                 f"({info.get('largest_states_where', '-')}); the run refuses above {STATES_LIMIT} (R29, #2182)"
             ),
+            f"- d-separation pruner: **{info.get('pruner')}**"
+            + (f" (forced with -Dh9.pruner={info['pruner_forced']})" if info.get("pruner_forced") else "")
+            + "; an L measured on one setting never caps a run on another (#2069)",
             f"- Java: {info['java']}",
             *(
                 ["- **OLD CORE ALLOWED (`--allow-old-core`): a comparison, never a freeze run.**"]

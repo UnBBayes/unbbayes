@@ -377,8 +377,10 @@ public class TheoryExporter {
 							? hubShape(schema, fam.getString("entity_type"), f.getJSONArray("path")) : null;
 					if (hub != null) {
 						// the feature is a Boolean parent of the family; the hub count has 3 x 2^c cells for c children, and the guard applies to it
-						bits += 1;
-						hubBits = Math.max(hubBits, Math.log(3) / Math.log(2) + c);
+						// the feature is a three-state parent (true, false, absurd), as the chained helper's; the entity itself is one of the children of its own hub,
+						// so for the own shape the hub count reads c + 1 indicators (the learner's c leaves the entity out)
+						bits += Math.log(3) / Math.log(2);
+						hubBits = Math.max(hubBits, Math.log(3) / Math.log(2) + c + (hub.own ? 1 : 0));
 						continue;
 					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance

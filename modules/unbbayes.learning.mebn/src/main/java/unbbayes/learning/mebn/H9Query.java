@@ -151,7 +151,7 @@ public final class H9Query {
 		}
 		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill).put("core_has_2151_restarts", restarts).put("exporter_hub_counts_default", new TheoryExporter().isHubCounts() && !new TheoryExporter().isAnyChain()).put("triangulation_constants", constants)
 				.put("plugin_source", where(unbbayes.prs.mebn.ssbn.SSBNNode.class)).put("plugin_has_2093", plugin)
-				.put("harness_source", where(H9Query.class)).put("pruner", RoundTrip.pruner()).put("java", System.getProperty("java.version"));
+				.put("harness_source", where(H9Query.class)).put("pruner", RoundTrip.pruner()).put("pruner_forced", System.getProperty("h9.pruner") == null ? JSONObject.NULL : System.getProperty("h9.pruner")).put("java", System.getProperty("java.version"));
 	}
 
 	/**

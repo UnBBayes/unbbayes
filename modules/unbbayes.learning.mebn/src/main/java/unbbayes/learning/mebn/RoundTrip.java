@@ -60,6 +60,7 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
 			String... arguments) throws Exception {
+		currentHubReport = exporter.getHubReport();
 		return query(mebn, nativeGates(exporter), resident, arguments);
 	}
 
@@ -98,6 +99,7 @@ public final class RoundTrip {
 
 	static SizesReached sizesOnly(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident, String... arguments)
 			throws Exception {
+		currentHubReport = exporter.getHubReport();
 		try {
 			query(mebn, nativeGates(exporter), true, resident, arguments);
 		} catch (Exception e) {
@@ -123,17 +125,27 @@ public final class RoundTrip {
 	/** The families whose ANY features read a hub count in the last SSBN. */
 	static volatile java.util.Set<String> lastHubFamilies = new java.util.TreeSet<String>();
 
+	/** The exporter's hub report of the query that runs (one query at a time in a JVM): the exact names of its hub counts and of the feature nodes that read them. */
+	static volatile org.json.JSONArray currentHubReport = new org.json.JSONArray();
+
+	/** The SSBN nodes that are hub counts, found from the exporter's hub report (an SSBN node is its resident's name, two underscores and the instance), never from a name pattern. */
 	static int hubCountNodes(ProbabilisticNetwork net) {
 		int n = 0;
 		java.util.Set<String> families = new java.util.TreeSet<String>();
 		for (unbbayes.prs.Node node : net.getNodes()) {
-			if (node.getName().matches(".*_hub\\d+_by_.*")) {
-				n++;
-				for (unbbayes.prs.INode child : node.getChildNodes()) {
-					String c = child.getName();
-					int i = c.indexOf("_any");
-					if (i > 0) {
-						families.add(c.substring(0, i));
+			boolean isCount = false;
+			for (int i = 0; i < currentHubReport.length() && !isCount; i++) {
+				isCount = node.getName().startsWith(currentHubReport.getJSONObject(i).getString("hub_count") + "__");
+			}
+			if (!isCount) {
+				continue;
+			}
+			n++;
+			for (unbbayes.prs.INode child : node.getChildNodes()) {
+				for (int i = 0; i < currentHubReport.length(); i++) {
+					org.json.JSONObject row = currentHubReport.getJSONObject(i);
+					if (child.getName().startsWith(row.getString("node") + "__")) {
+						families.add(row.getString("family"));
 					}
 				}
 			}
