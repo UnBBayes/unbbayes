@@ -100,11 +100,45 @@ public final class H9Query {
 		return kind;
 	}
 
+	private static String where(Class<?> c) {
+		java.security.CodeSource cs = c.getProtectionDomain().getCodeSource();
+		return cs == null || cs.getLocation() == null ? "unknown" : cs.getLocation().getPath();
+	}
+
 	/**
-	 * {@code H9Query H9DIR THEORY CASE INDEX} answers one query; {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
+	 * The engine this JVM runs on: where the core and the MEBN plug-in are loaded from, and whether each has the fix that H9 needs, found by
+	 * reflection: {@code PotentialTable.NORMALIZE_TOLERANCE} (#2124, the normalisation tolerance of 1e-6 for #2091) and
+	 * {@code SSBNNode.getAllArgumentsForMFrag(MFrag)} (#2093, two inputs of one resident bound to one SSBN node).
+	 */
+	public static JSONObject engine() {
+		boolean core;
+		try {
+			unbbayes.prs.bn.PotentialTable.class.getDeclaredField("NORMALIZE_TOLERANCE");
+			core = true;
+		} catch (NoSuchFieldException e) {
+			core = false;
+		}
+		boolean plugin;
+		try {
+			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
+			plugin = true;
+		} catch (NoSuchMethodException e) {
+			plugin = false;
+		}
+		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core)
+				.put("plugin_source", where(unbbayes.prs.mebn.ssbn.SSBNNode.class)).put("plugin_has_2093", plugin)
+				.put("harness_source", where(H9Query.class)).put("java", System.getProperty("java.version"));
+	}
+
+	/**
+	 * {@code H9Query --engine} prints the engine this JVM runs on (one {@code H9E {json}} line); {@code H9Query H9DIR THEORY CASE INDEX} answers one query; {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
 	 * inference, of every query of every case in one JVM, one {@code H9S {json}} line each (a query that cannot be built prints its error).
 	 */
 	public static void main(String[] args) throws Exception {
+		if (args.length == 1 && args[0].equals("--engine")) {
+			System.out.println("H9E " + engine());
+			System.exit(0);
+		}
 		if (args.length >= 2 && args[0].equals("--sizes")) {
 			String only = args.length > 2 ? args[2] : "h9-";
 			File[] theories = new File(args[1]).listFiles(f -> f.isDirectory() && f.getName().startsWith(only));
@@ -129,7 +163,7 @@ public final class H9Query {
 			System.exit(0);
 		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX]");
+			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX]");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));

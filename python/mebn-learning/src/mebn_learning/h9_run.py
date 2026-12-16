@@ -8,6 +8,8 @@ swapped pages that the resident size leaves out; the peak resident size is recor
 the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
 listed with its clique size from the sizes pass when there is one, never dropped.
 
+**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and a MEBN plug-in with #2093".
+
 ``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
 the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
 L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
@@ -249,6 +251,78 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     return "\n".join(out)
 
 
+ENGINE_REFUSAL = "H9 needs a core with #2091 and a MEBN plug-in with #2093"
+
+
+def _git_state(path: str) -> str | None:
+    """``COMMIT`` or ``COMMIT+dirty`` of the git checkout that holds ``path`` (a ``target/classes`` folder), ``None`` for a jar or no checkout."""
+    p = Path(path)
+    if not p.is_dir():
+        return None
+    head = subprocess.run(["git", "-C", str(p), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    if head.returncode != 0:
+        return None
+    dirty = subprocess.run(
+        ["git", "-C", str(p), "status", "--porcelain"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return head.stdout.strip() + ("+dirty" if dirty else "")
+
+
+def _sha256(path: str) -> str | None:
+    import hashlib
+
+    p = Path(path)
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+
+def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
+    """The engine the JVM runs on, from ``H9Query --engine``, with the commit of each code source (a ``target/classes`` folder's git HEAD, or a jar's sha256)."""
+    cmd = mtheory.java_command(["--engine"], classpath, java, main_class=H9_QUERY_CLASS)
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    line = next((ln for ln in done.stdout.splitlines() if ln.startswith("H9E ")), None)
+    if done.returncode != 0 or line is None:
+        raise mtheory.JavaSideError(
+            f"could not read the engine's code sources (exit {done.returncode}): {done.stderr.strip()[-300:]}"
+        )
+    info = json.loads(line[4:])
+    for k in ("core", "plugin", "harness"):
+        src = info[f"{k}_source"]
+        info[f"{k}_commit"] = _git_state(src)
+        info[f"{k}_sha256"] = _sha256(src)
+    return info
+
+
+def engine_problems(info: dict) -> list[str]:
+    """Why this engine cannot run H9; empty when it can."""
+    out = []
+    if not info.get("core_has_2124_tolerance"):
+        out.append("the core lacks #2091's normalisation tolerance (PotentialTable.NORMALIZE_TOLERANCE, #2124)")
+    if not info.get("plugin_has_2093"):
+        out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
+    return out
+
+
+def render_engine(info: dict) -> str:
+    def src(k: str) -> str:
+        where = info[f"{k}_source"]
+        rev = info.get(f"{k}_commit") or (
+            f"sha256 {info[f'{k}_sha256']}" if info.get(f"{k}_sha256") else "no commit known"
+        )
+        return f"`{where}` ({rev})"
+
+    return "\n".join(
+        [
+            "## Engine used",
+            "",
+            f"- core: {src('core')}; has #2091's tolerance (#2124): {info['core_has_2124_tolerance']}",
+            f"- MEBN plug-in: {src('plugin')}; has #2093: {info['plugin_has_2093']}",
+            f"- learning module (harness): {src('harness')}",
+            f"- Java: {info['java']}",
+            "",
+        ]
+    )
+
+
 def load_references(h9dir: Path) -> dict[str, dict]:
     """``{theory: references.json}`` for the theories that have it (``python -m mebn_learning.h9`` writes it, plan 2.3)."""
     out: dict[str, dict] = {}
@@ -299,6 +373,7 @@ def run_all(
     only: list[str] | None = None,
     xmx: str = XMX,
     limit_gb: float = PEAK_LIMIT_GB,
+    engine: dict | None = None,
 ) -> list[dict]:
     rows: list[dict] = []
     sizes = load_sizes(out)
@@ -320,7 +395,12 @@ def run_all(
         (out / "h9-memory.json").write_text(
             json.dumps({"xmx": xmx, "limit_gb": limit_gb, "queries": rows}, indent=1) + "\n"
         )
-        (out / "h9-memory.md").write_text(render(rows, xmx, limit_gb) + "\n" + render_references(refs, theories))
+        (out / "h9-memory.md").write_text(
+            render(rows, xmx, limit_gb)
+            + "\n"
+            + (render_engine(engine) + "\n" if engine else "")
+            + render_references(refs, theories)
+        )
     return rows
 
 
@@ -416,7 +496,17 @@ def main(argv: list[str] | None = None) -> int:
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
-    rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only)
+    engine = engine_info(args.classpath, args.java)
+    problems = engine_problems(engine)
+    if problems:
+        print(
+            f"{ENGINE_REFUSAL}: "
+            + "; ".join(problems)
+            + f". Class path used: core from {engine['core_source']}, plug-in from {engine['plugin_source']}.",
+            file=sys.stderr,
+        )
+        return 4
+    rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1
     return 3 if any(r["status"] != "ok" for r in rows) else 0

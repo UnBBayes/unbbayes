@@ -157,3 +157,41 @@ def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
     (tmp_path / "h9-01" / "references.json").write_text(json.dumps(refs))
     md = h9_run.render_references(h9_run.load_references(tmp_path), ["h9-01", "h9-02"])
     assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md
+
+
+def _engine(core: bool = True, plugin: bool = True) -> dict:
+    return {
+        "core_source": "/repo/target/classes/",
+        "core_has_2124_tolerance": core,
+        "plugin_source": "/repo/modules/unbbayes.prs.mebn/target/classes/",
+        "plugin_has_2093": plugin,
+        "harness_source": "/nowhere/h9.jar",
+        "java": "21",
+        "core_commit": "abc123+dirty",
+        "plugin_commit": "abc123",
+        "harness_commit": None,
+        "core_sha256": None,
+        "plugin_sha256": None,
+        "harness_sha256": None,
+    }
+
+
+def test_an_engine_without_either_fix_is_refused_with_the_reason():
+    assert h9_run.engine_problems(_engine()) == []
+    assert "#2124" in h9_run.engine_problems(_engine(core=False))[0]
+    assert "#2093" in h9_run.engine_problems(_engine(plugin=False))[0]
+    assert len(h9_run.engine_problems(_engine(False, False))) == 2
+    assert h9_run.ENGINE_REFUSAL == "H9 needs a core with #2091 and a MEBN plug-in with #2093"
+
+
+def test_the_engine_section_names_the_code_sources_and_commits():
+    md = h9_run.render_engine(_engine())
+    assert "`/repo/target/classes/` (abc123+dirty)" in md and "has #2093: True" in md and "no commit known" in md
+
+
+def test_main_exits_4_and_says_why_when_the_engine_lacks_a_fix(tmp_path: Path, monkeypatch, capsys):
+    (tmp_path / "heavyrun.py").write_text("")
+    monkeypatch.setattr(h9_run, "engine_info", lambda cp=None, java=None: _engine(core=False))
+    assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--heavyrun", str(tmp_path / "heavyrun.py")]) == 4
+    assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()

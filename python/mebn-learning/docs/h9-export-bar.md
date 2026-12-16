@@ -121,3 +121,11 @@ mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfN
 ```
 
 `H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (3.5 MB, written by the command above, development seeds 1 to 6 and 8 to 21); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`).
+
+## Running the memory harness (R27)
+
+`python -m mebn_learning.h9_run H9DIR --out OUT --heavyrun PATH --classpath CP [--heavy]` answers the queries one JVM each at `-Xmx19g` under `heavyrun --max-gb 20` and writes `h9-memory.md` and `h9-memory.json`; `--cliques-only` gives the largest clique of every query before inference. The 20 GB is judged on heavyrun's peak physical footprint, with the resident peak next to it.
+
+**The class-path order decides which engine answers.** The first copy of a class on the path wins, so put the classes built from source *before* any jar of the same code: the core's `target/classes` (repository root, after `mvn -q -DskipTests compile` there), then `modules/unbbayes.prs.mebn/target/classes`, then the module's own classes and the dependencies. The core jar of the local Maven repository (4.49.0) and the release's bridge jar have the old normalisation tolerance (5e-5, #2091: a query was off by 1.8e-5 on h9-03 case-05 q4; 2.8e-8 with the fix) and the 1.20.20 plug-in lacks #2093.
+
+The run does not rely on you getting this right. Before it starts it asks the JVM it will use where the core and the plug-in are loaded from, checks by reflection that `PotentialTable.NORMALIZE_TOLERANCE` (#2124) and `SSBNNode.getAllArgumentsForMFrag` (#2093) exist, and **exits with code 4 without running** (`H9 needs a core with #2091 and a MEBN plug-in with #2093`) if either is missing. When it runs, `h9-memory.*` records the code sources (jar path or `target/classes`) and the commit of each (`+dirty` if the checkout has uncommitted changes; a jar's sha256 instead).

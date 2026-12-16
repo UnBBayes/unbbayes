@@ -32,4 +32,23 @@ public class H9QueryTest {
 			assertEquals(before.toString(), run.getLong("largest_clique_cells"), before.getLong("largest_clique_cells"));
 		}
 	}
+
+	/**
+	 * The engine report tells what is on the class path, as the H9 run reads it before it starts: the MEBN plug-in is built from source in the
+	 * reactor and has #2093; whether the core has #2124 depends on where it is loaded from (the released 4.49.0 jar does not), so this test
+	 * checks that the report agrees with the classes themselves and does not assume either.
+	 */
+	@Test
+	public void theEngineReportAgreesWithTheClassesOnThePath() throws Exception {
+		JSONObject e = H9Query.engine();
+		boolean tolerance = true;
+		try {
+			unbbayes.prs.bn.PotentialTable.class.getDeclaredField("NORMALIZE_TOLERANCE");
+		} catch (NoSuchFieldException x) {
+			tolerance = false;
+		}
+		assertEquals(e.toString(), tolerance, e.getBoolean("core_has_2124_tolerance"));
+		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
+		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
+	}
 }
