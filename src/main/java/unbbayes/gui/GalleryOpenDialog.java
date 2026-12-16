@@ -66,6 +66,8 @@ public class GalleryOpenDialog extends JDialog {
 	private final JProgressBar progress = new JProgressBar();
 	private final JButton openButton, cancelButton;
 	private SwingWorker<File, Long> worker;
+	/** True once the user closed or cancelled: a download that finishes later must not open the model. */
+	private volatile boolean closed;
 
 	/**
 	 * @param owner the main window
@@ -112,6 +114,7 @@ public class GalleryOpenDialog extends JDialog {
 		});
 		list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 		list.addListSelectionListener(e -> {
+			openButton.setText(resource.getString("galleryOpen")); // a new choice: back from "Try again"
 			showDetails(list.getSelectedValue());
 			updateState();
 		});
@@ -133,9 +136,9 @@ public class GalleryOpenDialog extends JDialog {
 		urlRadio.addActionListener(e -> updateState());
 		urlField.getAccessibleContext().setAccessibleName(resource.getString("galleryAUrl"));
 		urlField.getDocument().addDocumentListener(new DocumentListener() {
-			public void insertUpdate(DocumentEvent e) { updateState(); }
-			public void removeUpdate(DocumentEvent e) { updateState(); }
-			public void changedUpdate(DocumentEvent e) { updateState(); }
+			public void insertUpdate(DocumentEvent e) { urlChanged(); }
+			public void removeUpdate(DocumentEvent e) { urlChanged(); }
+			public void changedUpdate(DocumentEvent e) { urlChanged(); }
 		});
 		urlWarning.setText(resource.getString("galleryUrlWarning"));
 		urlWarning.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
@@ -174,6 +177,13 @@ public class GalleryOpenDialog extends JDialog {
 
 		openButton.addActionListener(e -> start());
 		cancelButton.addActionListener(e -> cancel());
+		setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+		addWindowListener(new java.awt.event.WindowAdapter() {
+			@Override
+			public void windowClosing(java.awt.event.WindowEvent e) {
+				close();
+			}
+		});
 		getRootPane().setDefaultButton(openButton);
 		getRootPane().registerKeyboardAction(e -> cancel(), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
 				javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
@@ -218,9 +228,17 @@ public class GalleryOpenDialog extends JDialog {
 
 	/** Shows the licence and the credit of the entry: this is on screen before any download. */
 	private void showDetails(GalleryEntry e) {
+		details.setText(detailsHtml(e, resource));
+		details.setCaretPosition(0);
+	}
+
+	/**
+	 * @return the HTML of the details panel for an entry: credit, source and licence. Static so that a headless test can check
+	 *         that all of it is there before any download.
+	 */
+	static String detailsHtml(GalleryEntry e, ResourceBundle resource) {
 		if (e == null) {
-			details.setText("");
-			return;
+			return "";
 		}
 		StringBuilder h = new StringBuilder("<html><body style='font-family:sans-serif'>");
 		h.append("<h3>").append(esc(e.getTitle())).append("</h3>");
@@ -247,8 +265,13 @@ public class GalleryOpenDialog extends JDialog {
 		if (e.getNote() != null) {
 			h.append("<p><b>").append(esc(resource.getString("galleryNote"))).append("</b> ").append(esc(e.getNote())).append("</p>");
 		}
-		details.setText(h.append("</body></html>").toString());
-		details.setCaretPosition(0);
+		return h.append("</body></html>").toString();
+	}
+
+
+	private void urlChanged() {
+		openButton.setText(resource.getString("galleryOpen"));
+		updateState();
 	}
 
 	private void updateState() {
@@ -281,9 +304,8 @@ public class GalleryOpenDialog extends JDialog {
 		final GalleryEntry entry;
 		if (urlRadio.isSelected()) {
 			String u = urlField.getText().trim();
-			String name = u.substring(u.lastIndexOf('/') + 1);
 			// a typed address has no pin: the dialog has said so, and the fetcher does not check it
-			entry = new GalleryEntry("url", name.isEmpty() ? u : name, u, null, 0, 0, null, null, null, null, null, null, null, null, null);
+			entry = new GalleryEntry("url", targetName(u), u, null, 0, 0, null, null, null, null, null, null, null, null, null);
 		} else {
 			entry = list.getSelectedValue();
 			if (entry == null || entry.getSha256() == null) {
@@ -298,7 +320,7 @@ public class GalleryOpenDialog extends JDialog {
 			protected File doInBackground() throws Exception {
 				File dir = java.nio.file.Files.createTempDirectory("unbbayes-gallery").toFile();
 				dir.deleteOnExit();
-				String file = entry.getId().equals("url") ? "model.net" : entry.getId() + ".net";
+				String file = entry.getId().equals("url") ? targetName(entry.getUrl()) : entry.getId() + ".net";
 				File target = new File(dir, file);
 				target.deleteOnExit();
 				return fetcher.fetch(entry, target, (read, total) -> !isCancelled());
@@ -307,8 +329,12 @@ public class GalleryOpenDialog extends JDialog {
 			@Override
 			protected void done() {
 				progress.setVisible(false);
+				if (closed) {
+					return; // the user closed or cancelled while it downloaded: nothing is opened
+				}
 				try {
 					File f = get();
+					closed = true;
 					setVisible(false);
 					dispose();
 					opener.accept(f);
@@ -328,13 +354,44 @@ public class GalleryOpenDialog extends JDialog {
 		worker.execute();
 	}
 
+	/** Cancel button and Esc: stops a running download, else closes. */
 	private void cancel() {
 		if (worker != null && !worker.isDone()) {
 			worker.cancel(true);
 			return;
 		}
+		close();
+	}
+
+	/** The close box: stops any download and closes; whatever finishes later is not opened. */
+	private void close() {
+		closed = true;
+		if (worker != null && !worker.isDone()) {
+			worker.cancel(true);
+		}
 		setVisible(false);
 		dispose();
+	}
+
+	/** @return the file name for a typed URL: its last path segment minus .gz, made safe; "model.net" if nothing usable is left. */
+	static String targetName(String url) {
+		String path = url;
+		int cut = path.indexOf('?') >= 0 ? path.indexOf('?') : path.length();
+		if (path.indexOf('#') >= 0) {
+			cut = Math.min(cut, path.indexOf('#'));
+		}
+		path = path.substring(0, cut);
+		String name = path.substring(path.lastIndexOf('/') + 1);
+		if (url.toLowerCase(Locale.ROOT).endsWith(".gz") && name.toLowerCase(Locale.ROOT).endsWith(".gz")) { // the fetcher unpacks only these
+			name = name.substring(0, name.length() - 3);
+		}
+		name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+		return name.isEmpty() || name.equals(".") || name.equals("..") ? "model.net" : name;
+	}
+
+	/** Test hook: the close box. */
+	void closeBox() {
+		close();
 	}
 
 	/** Test hook: the selected entry. */

@@ -52,6 +52,21 @@ public class GalleryOpenDialogTest {
 			ex.getResponseBody().write(gz);
 			ex.close();
 		});
+		server.createContext("/slow.net.gz", ex -> {
+			try {
+				Thread.sleep(700);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			ex.sendResponseHeaders(200, gz.length);
+			ex.getResponseBody().write(gz);
+			ex.close();
+		});
+		server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
+			Thread th = new Thread(r);
+			th.setDaemon(true);
+			return th;
+		}));
 		server.start();
 	}
 
@@ -203,5 +218,50 @@ public class GalleryOpenDialogTest {
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/** Headless: credit, source and licence are all in the details HTML (the Uber TL's second condition). */
+	@Test
+	public void detailsHtmlHasCreditSourceAndLicenceHeadless() throws Exception {
+		GalleryEntry e = catalogue("a".repeat(64)).find("m");
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			String html = GalleryOpenDialog.detailsHtml(e, ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l));
+			assertTrue(html, html.contains("Model M"));
+			assertTrue(html, html.contains("A. Author. A paper. 2000."));
+			assertTrue(html, html.contains("test repository"));
+			assertTrue(html, html.contains("/m.net.gz"));
+			assertTrue(html, html.contains("redistribution permitted"));
+			assertTrue(html, html.contains("an email"));
+		}
+		assertEquals("", GalleryOpenDialog.detailsHtml(null, ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources")));
+	}
+
+	@Test
+	public void typedUrlKeepsItsFileNameMinusGz() {
+		assertEquals("asia.net", GalleryOpenDialog.targetName("https://x.org/m/asia.net.gz"));
+		assertEquals("asia.net", GalleryOpenDialog.targetName("https://x.org/m/asia.net"));
+		assertEquals("a.net", GalleryOpenDialog.targetName("https://x.org/a.net?token=1#top"));
+		assertEquals("a.net.gz", GalleryOpenDialog.targetName("https://x.org/a.net.gz?dl=1")); // not unpacked, so not renamed
+		assertEquals("a_b_.net", GalleryOpenDialog.targetName("https://x.org/a b%.net"));
+		assertEquals("model.net", GalleryOpenDialog.targetName("https://x.org/"));
+		assertEquals("model.net", GalleryOpenDialog.targetName("https://x.org/.."));
+	}
+
+	/** Closing the window during a download stops it, and the model is not opened when the download ends anyway. */
+	@Test
+	public void closingDuringADownloadOpensNothing() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		AtomicReference<File> opened = new AtomicReference<File>();
+		String slowJson = "{\"version\":1,\"models\":[{\"id\":\"s\",\"title\":\"Slow\",\"url\":\"http://127.0.0.1:" + server.getAddress().getPort()
+				+ "/slow.net.gz\",\"sha256\":\"" + GalleryFetcher.sha256(gz) + "\",\"nodes\":1,\"arcs\":0}]}";
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> GalleryCatalogue.parse(new StringReader(slowJson))), new GalleryFetcher(true, 5000),
+				opened::set));
+		edt(d[0]::clickOpen);
+		Thread.sleep(100);
+		edt(d[0]::closeBox);
+		Thread.sleep(1200);
+		edt(() -> { });
+		assertEquals(null, opened.get());
 	}
 }
