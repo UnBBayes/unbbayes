@@ -261,3 +261,35 @@ def test_a_query_whose_triangulation_hit_the_safety_net_is_a_failed_query_and_bo
         "k", 0, "H9Q " + json.dumps({**data, "triangulation": {**tri, "safety_net_fired": True}}), _hr(1.0), 1 * GB
     )
     assert fired["status"] == "failed" and "safety net" in fired["reason"]
+
+
+def _world(root, name: str, states: int, observed: int | None = None) -> None:
+    folder = root / name
+    folder.mkdir()
+    attrs = [{"name": "A", "etype": "T", "r": states}]
+    theory = {"schema": {"attrs": attrs}, "families": {"A": {"states": states}}}
+    (folder / "theory.json").write_text(json.dumps(theory))
+    values = {"A": [0, observed if observed is not None else 1]}
+    (folder / "case-00.json").write_text(json.dumps({"states": {"values": values}}))
+
+
+def test_the_largest_number_of_states_is_read_from_every_theory_and_case(tmp_path):
+    _world(tmp_path, "h9-01", 3)
+    _world(tmp_path, "h9-02", 4, observed=3)
+    assert h9_run.largest_states(tmp_path) == (4, "h9-02:A")
+
+
+def test_a_world_with_eleven_states_is_refused_and_the_normal_case_is_not(tmp_path, capsys):
+    _world(tmp_path, "h9-01", 4)
+    assert h9_run.largest_states(tmp_path)[0] <= h9_run.STATES_LIMIT
+    _world(tmp_path, "h9-02", 11)
+    assert h9_run.largest_states(tmp_path) == (11, "h9-02:A")
+    for extra in ([], ["--cliques-only"]):
+        assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), *extra]) == 5
+        assert h9_run.STATES_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()  # nothing was dropped or written: it refused before the run
+
+
+def test_an_observed_state_beyond_the_declared_ones_is_found_too(tmp_path):
+    _world(tmp_path, "h9-01", 4, observed=10)  # state index 10 = the 11th state
+    assert h9_run.largest_states(tmp_path)[0] == 11
