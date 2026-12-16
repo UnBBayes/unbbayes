@@ -30,7 +30,14 @@ Without the editor, from Java code: [Try PRM with the API](prm-api.md).*
 From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
 `unbbayes.prs.prm-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
 UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on Windows): **File > Open** now also opens PRM files
-(`.sql`), and the **Plugins** menu has **PRM**, which starts an empty one.
+(`.sql`), and **File > New...** has **PRM**, which starts an empty one (also a tool-bar button).
+
+### Find the plug-in
+
+Open **File > New...**: **PRM** has its own icon, two tables joined by a relation; the same icon is on its tool-bar button. Since PRM 0.2.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN and PRM and their icons](../assets/tutorials/prm/light/00-menu.png#only-light)
+![File > New... with BN and PRM and their icons](../assets/tutorials/prm/dark/00-menu.png#only-dark)
 
 ## The model
 
@@ -120,7 +127,11 @@ uncertainty*. It reads the tables from a real database through JDBC, and you dra
 columns in a diagram. Its examples are [Derby](https://db.apache.org/derby/) databases, which need no server.
 To see one:
 
-1. Choose **File > New... > PRM - RU**.
+1. Choose **File > New... > PRM - RU**. Its icon shows the same two tables as PRM's, with a dashed, uncertain relation. Since PRM - RU 0.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+   ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/light/00-menu.png#only-light)
+   ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/dark/00-menu.png#only-dark)
+
 2. In **New data source**, replace the URL by
    `jdbc:derby:plugins/unbbayes.prs.prm2-<version>/examples/bloodType/BloodType.db` (if you started UnBBayes
    from another folder, write the full path after `jdbc:derby:`) and click **OK**.
@@ -137,6 +148,10 @@ the example as it is.
 
 Defining the dependencies and their probabilities there takes more steps than a "try it" page; this page
 stops at the schema.
+
+With PRM - RU installed, **File > Open** goes straight to the file chooser, whatever you open. Before PRM - RU
+0.3.0 it first showed the **New data source** dialog
+([#2034](https://github.com/UnBBayes/unbbayes/issues/2034)).
 
 ## Known issues
 

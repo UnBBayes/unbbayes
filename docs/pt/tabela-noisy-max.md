@@ -48,7 +48,7 @@ Um paciente pode ter um resfriado (**Cold**, 30 % dos pacientes), gripe (**Flu**
 (**Malaria**, 1 %), e qualquer um deles pode dar febre. Cada nó é `no` (não) ou `yes` (sim). A tabela de
 **Fever** tem oito colunas, uma para cada combinação das três causas, e ainda está vazia: todas as colunas dizem
 *sem febre*. Ao lado da aba **Tabela** (*Table*), o plug-in acrescenta três abas: **Noisy Average**,
-**Noisy Min/Max/XOR/Add** e **Noisy OR+/OR-**.
+**Noisy Min/Max/XOR/Add** e **Noisy OR+/OR-**. Cada aba tem seu próprio ícone. Desde o NoisyMax 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
 
 ## 2. Um número por causa
 

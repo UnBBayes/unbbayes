@@ -1,9 +1,10 @@
 # Evaluation plan — pre-registered
 
-**Version 1.3.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
+**Version 1.4.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
 1.1 is version 1.0 with amendment 1 (§11), written the same night; version 1.2 adds amendment 2
 (§11), written on 14 December 2026 (local date; 15 December UTC); version 1.3 adds amendment 3
-(§11, last row), written on 15 December 2026 (UTC). Written by the
+(§11), written on 15 December 2026 (UTC); version 1.4 adds amendment 4 (§11, last row), written
+on 16 December 2026 (UTC). Written by the
 research lead of the MEBN Learning project. Rommel approved the plan on 13 December, and after the
 freeze he confirmed the four rows of §11 that had been written after his approval (the rows above
 "version 1.0, frozen"): who writes the confirmation domains and at what cost, the loader's rules,
@@ -27,6 +28,11 @@ the ablations, the cost, the order of work and the report (§7 to §10). It chan
 H1 to H10 use. It is merged only with his agreement to its text. When it was written, the
 confirmation runs of H1, H2 and H6 had been made and the research lead had read their reports;
 no confirmatory data of B1 existed, and no seed of B1 exists before its run freeze.
+
+Amendment 4 came from Rommel's decision of 16 December 2026 (issue #2076) to cap the size of
+H9's queries. It adds a size cap to H9's case rule and narrows H9's claim to the queries under
+the cap (§5, H9). It changes no bar and nothing that the other hypotheses use. When it was
+written, development runs of H9 had been seen; no confirmatory data of H9 existed.
 
 **What this file is.** The claims of this program, written as hypotheses with the result that
 would refute each, fixed before the confirmatory runs. Everything in `pilot/` is the **pilot**:
@@ -82,7 +88,7 @@ flowchart LR
 | **H6** | what is learned at one domain size holds at another | excess log-loss at 1, 6 and 12 related instances after training at 3 | the lead over the flat baseline is lost at any fan-in, or the loss at 6 and 12 exceeds the loss at 3 by more than 0.01 nats | lead +0.06 to +0.11; 0.009 and 0.010 against 0.013 |
 | **H7** | an explicit model loses on column prediction and wins on diagnostic and aggregate queries over small databases | AUROC (prediction); log-loss and absolute error (other queries) | a network trained with masking matches it on diagnostic and aggregate queries | none |
 | **H8** | a kept model answers sets of related first-order questions more accurately and more coherently than a model drafted per question | share of answers within 0.05 of the exact value; violation of probability identities | the per-question system matches on both | none |
-| **H9** | a learned theory runs in UnBBayes and gives the same answers | absolute difference between engine and reference posteriors | any difference above 1e-6 that is not a documented limit of the engine | none; one limit found by reading the source (§5, H9) |
+| **H9** | a learned theory runs in UnBBayes and gives the same answers, for queries whose largest clique is at most L cells (since version 1.4) | absolute difference between engine and reference posteriors | any difference above 1e-6 that is not a documented limit of the engine | none; one limit found by reading the source (§5, H9) |
 | **H10** | **model tier:** the learned trust follows the measured quality of the language model, a model with nothing to say is ignored, and the cap protects the small local tier | rank correlation of learned trust with statement quality over all elicitors; trust and loss of an elicitor at chance; recommended arm against the same arm without the cap and against a fixed weight, in the small tier | correlation below 0.5; trust above 1 or a loss beyond 0.01 for the elicitor at chance; the cap makes the small tier worse by more than 0.005 | correlation 1.00 over seven models (0.31 with size); the 3B model at chance: trust 0, loss 0.001; small tier: +0.009 against no cap, +0.043 against a fixed weight |
 | **H11** (since version 1.3) | **an ontology's defined classes:** on data with incomplete class assertions, recomputing a defined class lets the learner claim a planted context; it claims none where none is planted; and a definition mined from the record serves as well as the axiom | share of replicates in which a context is *claimed* (§4): the planted one, axioms applied minus the record as it is; any, where none is planted; the planted one, mined definition minus axiom | (a) the first difference reaches +0.10; (b) a context is claimed in more than 10% of the replicates where none is planted, at any size; (c) the axiom beats the mined definition by more than 0.05. Each part has its own verdict | development data of B1, a pilot and a study on one generated university (§5) |
 
@@ -964,10 +970,25 @@ changes.
   with at most 8 related instances per entity and 5 queries with evidence. The engine is driven
   headless through `TextModeRunner`; the reference is exact enumeration or variable elimination
   on the ground network.
+- **Size cap (since version 1.4).** The claim is about queries whose largest clique is at most
+  **L cells**. Each drawn query is sized before any query runs, by building its situation-specific
+  network and triangulating it with the engine, as frozen, and nothing more: no table is filled,
+  no inference is run, and no posterior is seen, from the engine or from the reference. The size
+  is the number of cells of the largest clique of the triangulated network: the product of the
+  numbers of states of its nodes. A query above L is redrawn by the rule that drew it, in the
+  same case and with the same kind of evidence, from seeded attempts. A maximum number of attempts
+  is fixed in the code before the run, and a query that reaches it is reported as not drawn. A
+  query at or under L that still cannot be built is not redrawn. **L** is fixed in the run freeze
+  from the measurement of the frozen harness on development data, each query in its own process
+  as for the run: the largest number of cells such that every development query with a largest
+  clique at or under it stayed under 20.00 GB of peak physical memory, rounded down to two
+  significant figures. The report gives L, the number and share of queries redrawn, by kind of
+  evidence, and the largest clique of each. The release text states L as a limit of the claim.
 - **Supported if** every posterior agrees within 1e-6, the tolerance of the MEBN golden tests.
   **Refuted if** any differs by more and the cause is not a documented limit of the engine.
 - **Secondary.** The largest fan-in at which a query still compiles, with and without the
-  engine's chain option for Boolean nodes; `MODE` written with `CARDINALITY`; time and memory.
+  engine's chain option for Boolean nodes; `MODE` written with `CARDINALITY`; time and memory;
+  since version 1.4, the queries redrawn by the size cap.
 - **What is known already (source read on 2026-12-13, commit 62e2a3909, nothing run).** The
   script compiler fills the table of a ground node cell by cell over every combination of parent
   instance states (`Compiler.getCPT`), so a node with n two-state parent instances has 2^n
@@ -1269,3 +1290,4 @@ the fact.
 | 2026-12-13 | **version 1.1, amendment 1.** §1, rule 2: confirmation seeds are derived from the SHA of the run-freeze commit, no longer from this file's hash. §1, rule 1: the run freeze is the commit made by merging the run-freeze pull request, merged by someone other than the author of the frozen code; for the named domains the seal is a later commit (version 1.0 put the method and the hash of the sealed domains in one commit, which cannot be). §2.2 and §9: the brief is tried and rehearsed before the run freeze, on two sections set apart by a rule known from the start (J and C); the eight test areas are drawn from the other 19 after it. Version 1.0 had SHA-256 `871afdbc09f8a63f6ecb9cc6b2850ce5892ddba7445a35fb8f617a04f75a470d` | the reviewer of the hand-over (pull request #1755) asked what kept builders from running on confirmation seeds before the run freeze: under version 1.0 anyone could compute them from public text. A rule would not have been a wall; a seed that depends on the frozen commit is one. No confirmatory data existed, and no seed of version 1.0 had been used. Rommel had confirmed the seed rule of version 1.0 by name, so this amendment is merged only with his agreement (issue #1719) |
 | 2026-12-14 | **version 1.2, amendment 2.** New §2.6: the set L-back of hand-built MTheories, learned back as a demonstration, with its label, its isolation rules, how its data are sampled, the learner's settings and the rules of coverage. §2.2: the set C-rich and the six rules of a second, richer brief. §4: three measures of usefulness (decision quality, repair effort, coverage). §6: threats T16 and T17. The header, the status, §0, §9 and §10: where the track stands in the plan, in the order of work and in the report. No hypothesis and no bar is added, and nothing that H1 to H10 use is changed. Version 1.1 had SHA-256 `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | Rommel's remark of 14 December 2026 that the theories being built are small and simplified; the research lead's note `realistic-mtheories.md`, which counts what hand-built MTheories have beyond them; and Rommel's decision of that day ("go on all four", issue #1761). The note and the decision call this "amendment 3"; amendments are numbered in the order in which they enter this file, and it is the second. No confirmatory data existed. It is merged only with Rommel's agreement to its text (issue #1909) |
 | 2026-12-15 | **version 1.3, amendment 3.** Benchmark B1: what an ontology adds when class assertions are incomplete. New §2.7: the set B1 (a pool of OWL2Bench universities, the added attributes and planted families, the two worlds, the defined class and an independent one, the records, five sizes, planted effects in a stated range, ten twins, six questions; a second ontology left open). New §3.4: the arms `UNAWARE`, `GIVEN`, `MINED`, `NOCLASS` and `ORACLE`, the likelihood rule of `MINED`, and the tree baseline with its tuning. §4: claimed context, kind of a learned family, loss per kind of entity, definition found. §5: hypothesis H11 with three primary tests and their bars. §6: threats T18 to T21. The header, the status, §0 and §7 to §10: where B1 stands in the plan, in the cost, in the order of work and in the report. It changes nothing that H1 to H10 use | Rommel's approval of B1 on 15 December 2026 (issue #1982), after the pilot on OWL2Bench and the development study of the contexts named where none was planted; the amendment takes up the ten design points of the first and the seven of the second. **Confirmatory data of H1, H2 and H6 existed when it was written, and the research lead had read their reports; no confirmatory data of B1 existed, and no seed of B1 exists before its run freeze.** The pilot and the development study are pilot data. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (issue #1982) |
+| 2026-12-16 | **version 1.4, amendment 4.** §5, H9: a size cap on the queries. Each drawn query is sized before any query runs (the situation-specific network built and triangulated, no table filled, no inference, no posterior seen); a query whose largest clique has more than L cells is redrawn; L is fixed in the run freeze from the frozen harness's measurement on development data; the number redrawn is reported. H9's claim is narrowed to queries whose largest clique is at most L cells. The header, §0 and H9's secondary output follow. No bar changes. Version 1.3 had SHA-256 `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | in the development runs of H9, one query in 1000 did not fit under the 20 GB rule of the machine. A registered query that cannot be built leaves H9 inconclusive, so a confirmatory set drawn the same way could end inconclusive on size alone. H9 tests whether the export is correct, not how large a network the engine holds; capacity stays a secondary output. Rommel chose to cap the size on 16 December 2026 ("B", issue #2076). **Development runs of H9 had been seen; no confirmatory data of H9 existed.** Confirmatory data of H1, H2 and H6 existed, and this amendment changes nothing that they use |

@@ -10,6 +10,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.1 | written 13 December 2026; in force since its merge on 14 December 2026 UTC | `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | `e3bf858de6c791c5c6310ffa000032b9e5ddf0fc` (#1791) | amendment 1, after the review of the hand-over (#1755): seeds derived from the run-freeze commit; the run freeze and the seal told apart; the brief rehearsed before the run freeze. Rommel approved it before the merge (#1719) |
 | 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | `7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb` (#1920) | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
 | 1.3 | written 15 December 2026 (UTC); in force since its merge | `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | `8f29d3945155903a76e8dc36d7edb34274a7fdf0` (#2013) | amendment 3, after Rommel's approval of benchmark B1 on 15 December 2026 (#1982), its pilot on OWL2Bench and a development study of the contexts named where none was planted: the set B1 (section 2.7), its arms (section 3.4), four measures (section 4), hypothesis H11 with three primary tests and their bars (section 5), threats T18 to T21. It changes nothing that H1 to H10 use. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (#1982) |
+| 1.4 | written 16 December 2026 (UTC); in force since its merge | `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | `763ddcb18da9a90c23792fcb0f43f989ea0c022c` (#2136) | amendment 4, the size cap of H9 that reading R27 (entry 34) asked for: each drawn query is sized before any query runs, by build and triangulation only, with no table, no inference and no posterior seen; the size is the largest clique of the triangulated network, in cells; a query above L is redrawn, and the redraws are counted and reported; H9's claim narrows to queries whose largest clique is at most L cells; L is fixed in the run freeze from the frozen harness's measurement (#2127). No bar changes. Rommel's decision, verbatim, recorded by the Chief of Staff on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7759636881): "B", on 16 December 2026 at 04:50 UTC, answering the Uber TL's question of 03:51 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758547533), whose option (b) is this cap |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -25,6 +26,14 @@ None existed when version 1.2 was written.
 When version 1.3 was written, the confirmation runs of H1, H2 and H6 had been made (#1719) and the research lead had
 read their reports. No confirmation data of benchmark B1 existed, and no seed of B1 exists before its run freeze. The
 amendment concerns B1 only and changes nothing that H1 to H10 use.
+
+When version 1.4 was written, development runs of H9 had been seen (#2053, #2068, #2076) and no confirmatory data
+of H9 existed. Confirmatory data of H1, H2 and H6 existed; the amendment concerns H9 only. On the development run of
+`G-main/200`, 1 query of 1000 did not fit (h9-12 case-00 q3, largest clique 1,162,261,467 cells), and a query of
+387,420,489 cells peaked at 19.33 GB of resident memory, one process per query. These are development figures, not
+L: L is the largest number of cells such that every development query at or under it stayed under 20.00 GB of peak
+physical footprint (reading R27) in the frozen harness's measurement, rounded down to two significant figures, and
+it is written in the run freeze.
 
 ## Check it
 
@@ -88,6 +97,9 @@ run freeze).
 Since version 1.3 two more are open: the run freeze of benchmark B1, which fixes its harness, the generator with its
 options and the pool of universities before any confirmation seed of B1 exists (section 2.7); and a second ontology,
 chosen by an amendment before its data are seen (section 2.7).
+
+Since version 1.4 one more is open: L, the size cap of H9's queries, fixed in the run freeze from the frozen
+harness's measurement on development data (section 5, H9).
 
 ## Seeds that do not exist before the run freeze
 
@@ -613,3 +625,78 @@ and R15 and R16 in
       registered query that they make unbuildable is treated by R23.
     - If the engine fix lands before the run freeze, the copy node may go by a reading made before
       the run, never after.
+34. **R27 (reading): how H9's queries are run, and what memory is measured.** Ruled on 16
+    December 2026 at 03:35 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758264281). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - R17's 20 GB is the peak **physical footprint** of a process, as the org's `heavyrun.py`
+      measures it (it counts compressed and swapped pages, which RSS leaves out). The Java heap
+      setting is not the measure. The 20.57 GB of the development run was the heap growing across
+      13 queries in one JVM. One of those queries alone peaked at 6.0 GB.
+    - Every H9 query runs in its own JVM, one at a time, under `heavyrun.py` with `--max-gb 20`.
+      One `-Xmx19g` is set in the code for all queries before the run, and it isn't tuned
+      afterwards. This is a harness setting and changes no number.
+    - Per query the report gives the largest clique (cells), the junction tree's total cells, the
+      peak footprint, the peak RSS and the time. The rule is judged on the footprint.
+    - A query that doesn't fit, or that `heavyrun` stops at 20 GB, is treated by R23. In the
+      development run on `G-main/200` that was one query of 1000 (h9-12 case-00 q3, largest clique
+      1,162,261,467 cells).
+    - R23 makes H9 inconclusive if one registered query can't be built. So a size guard on the
+      drawing of queries (a largest clique of at most a fixed number of cells, set from development
+      measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
+      agreement, before the run. Until it's agreed, this reading doesn't narrow H9.
+35. **R28 (reading): H9's `ANY` aggregations exported as counts.** Ruled on 16 December 2026 at 07:08 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762340388). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The construct.** A learned `ANY` feature is a deterministic OR over related instances (over the
+      *other* ones when the slot excludes the entity itself). The count form adds, for each parent entity,
+      aggregated attribute and state, one count of the related instances in that state, capped. Each
+      entity's feature is a deterministic function of that count and, where the slot excludes it, of its
+      own value. In exact arithmetic the distribution is the same, so this is an encoding, as the copy node
+      of R26 is. The plan's text doesn't change.
+    - **In the export, not after it.** The counts are written in the exported MTheory, and UnBBayes builds
+      the situation-specific network from it. A rewrite of the network after UnBBayes has built it never
+      enters H9's registered run. It may be reported as exploratory.
+    - **Chosen from the model, and the default.** The rule that picks the families reads the learned
+      theory and is fixed in code before the run freeze. It never depends on query sizes, cliques or
+      results. One form (a count node per parent entity, or a chain of capped counters) is the export as
+      shipped for every qualifying family in every query.
+    - **Exact.** The cap is above every threshold that a feature asks (2 for "any" and "any other"). A
+      family that would need more isn't exported with the construct, and isn't approximated.
+    - **Accepted before the run freeze** when its posteriors equal the direct form within 1e-6 on every
+      development query where the direct form fits, and the learner's exact reference within 1e-6 on all
+      development queries. A test makes the same comparison on a small fixture.
+    - **Reported** per query: whether the construct was used, and in how many families. If any query uses
+      it, those queries are their own row (count and worst difference), and the release text says the
+      export aggregates by counts.
+    - **The size cap of version 1.4 stays.** L is measured at the run freeze with this construct and the
+      core that has the seeded restarts of #2151 (`7dd6f3c78`). If the construct isn't in the exporter by
+      then, the cap and R23 apply as they stand.
+36. **R29 (reading): the exporter's state-order bug (#2182) and H9.** Ruled on 16 December 2026 at 07:34 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762911962). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The bug.** UnBBayes sorts a node's states by name, and the exporter picks states by list position.
+      From 11 states up, the exported MTheory silently uses the wrong state (#2182).
+    - **H9 is outside it.** Section 2.1 gives G-main 2 to 4 states per attribute. The generator draws them
+      in that range, and H9's harness keeps the G-main range. The nodes the exporter adds (the `ANY`
+      helpers, the copy nodes of R26, the counts of R28) have 2 or 3 states.
+    - **Checked, not asserted.** Before the run, H9's harness reads the state count of every attribute of
+      every training and query world and learned theory, and of every node of every exported MTheory.
+      It writes the largest in the run report, and it refuses to start if any attribute has more than
+      10 states. A world with 11 or more states is never dropped or skipped: the run waits until #2182
+      merges. Under section 2.1 that can't happen, so the check narrows nothing.
+37. **R30 (reading): no old core in a registered H9 run.** Ruled on 16 December 2026 at 07:47 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7763178475). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The flag.** H9's harness refuses a core without the restarts of #2151. `--allow-old-core` (#2127)
+      waives that refusal for a comparison with an old core, and records it in the report: `allow_old_core`
+      in the engine block and an "OLD CORE ALLOWED" line. The harness doesn't stop a freeze run from
+      using it.
+    - **The check.** The report of the confirmatory H9 run, and that of the development measurement that
+      sets L (amendment 4), must have no `allow_old_core`, no "OLD CORE ALLOWED" line, and
+      `core_has_2151_restarts` true, with the core's triangulation constants as merged in `7dd6f3c78`.
+      The run-freeze pull request quotes those fields from the report of the run it records, and its
+      reviewer checks them.
+    - **A report that fails** belongs to a run that isn't the registered run and can't set L. The run is
+      made again on the right core. It is never kept with a note, and its numbers aren't mixed into the
+      record. A comparison run made with the flag may be reported as exploratory, under its own label.

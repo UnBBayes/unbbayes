@@ -20,6 +20,13 @@ with `auth.mode=off`), and every number comes from the UnBBayes engine.
 - **Retries:** a `429` or `503`, or a dropped connection, is retried with the same
   `Idempotency-Key`; a request that may already have taken effect without a key (creating or
   uploading a network after a timeout) is not sent again (#1320).
+- **No socket left open:** the client that `open` and `new` use when given none (one per server,
+  shared), and the clients `Server.client()` makes, are closed when the server stops or Python
+  exits, so a script shows no `ResourceWarning` even with warnings on (#2102).
+- **What it writes and contacts** is listed in `python/docs/privacy-inventory.yaml`: no cookies,
+  no browser storage, no outside hosts (only the server you give it, or the local one it starts),
+  and one file, the started server's log in the temp folder. The release checks it against a real
+  run (#2143).
 - **The shared parity corpus** (`testdata/parity/`) runs through the client against a real server
   in CI, next to the Java runners (#1355).
 

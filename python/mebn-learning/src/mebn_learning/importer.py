@@ -22,10 +22,25 @@ def render_import_report(ld: Loaded) -> str:
         out.append(f"| {a.name} | {a.r} | {', '.join(ld.labels[a.name])} |")
     out += ["", "## Relations", ""]
     out += [f"- {f.name}: {f.src} -> {f.dst}" for f in ld.schema.fks] or ["(none)"]
+    skipped = skipped_relations(ld)
+    if skipped:
+        out += ["", "## WARNING: relations dropped", ""] + [f"- {warning_text(n)}" for n in skipped]
     out += ["", "## Decisions on columns and tables", "", "| table | column | action | reason |", "|---|---|---|---|"]
     out += [f"| {n['table']} | {n['column']} | {n['action']} | {n['reason']} |" for n in ld.notes]
     out += ["", "Template order given to the learner: " + ", ".join(ld.order), ""]
     return "\n".join(out)
+
+
+WARNINGS_FILE = "import-warnings.json"
+
+
+def skipped_relations(ld: Loaded) -> list[dict]:
+    """The relations the import dropped (a null key, a composite key ...): structure the learner never sees."""
+    return [n for n in ld.notes if n["action"] == "relation skipped"]
+
+
+def warning_text(n: dict) -> str:
+    return f"relation skipped at import: {n['table']}.{n['column']}: {n['reason']}"
 
 
 def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) -> Loaded:
@@ -39,7 +54,13 @@ def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) ->
     write_dataset(folder, ld.schema, ld.order, ld.skeleton, ld.values)
     (folder / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n")
     (folder / "import-report.md").write_text(render_import_report(ld))
+    skipped = skipped_relations(ld)
+    marker = folder / WARNINGS_FILE
+    if skipped:
+        marker.write_text(json.dumps(skipped, indent=2) + "\n")
+    elif marker.exists():
+        marker.unlink()
     return ld
 
 
-__all__ = ["RULE_SETS", "import_database", "render_import_report"]
+__all__ = ["RULE_SETS", "WARNINGS_FILE", "import_database", "render_import_report", "skipped_relations", "warning_text"]

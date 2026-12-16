@@ -50,7 +50,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * working. Fix tasks (#720) first break the network with their {@code setup} actions, then
  * pass when {@code check_network} no longer reports the kinds of problem the setup caused;
  * {@code explain} (#722) checks that the model called {@code evidence_impact} and named the
- * finding UnBBayes finds moved the target most. The tools column also says when the model was
+ * finding UnBBayes finds moved the target most; {@code path} (#1856) checks that the explanation
+ * of why the target moved names the route the influence took, and claims none through a node it
+ * cannot pass ({@link #checkPath} proves both from the network first). The tools column also says when the model was
  * sent back (for guessed numbers, for text alone on an empty network or for an announced step)
  * or ran out of rounds.
  * <p>
@@ -190,6 +192,9 @@ public final class EvalRunner {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("explain".equals(kind)) {
 				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
+			} else if ("path".equals(kind)) {
+				checkPath(network, expect); // the task's path is true of the network, or the task is wrong
+				failure = EvalGrader.path(answer, turn.getUnsupportedNumbers(), expect);
 			} else if ("build".equals(kind)) {
 				// #919: the tables are asked for with a suggestion; the task's replies accept it
 				String suggestion = null;
@@ -516,6 +521,47 @@ public final class EvalRunner {
 			throw new IllegalStateException("no finding moves " + expect.getString("node"));
 		}
 		return (String) biggest;
+	}
+
+	/**
+	 * Checks a {@code path} task (#1856) against the network, so the task file can't hold a wrong
+	 * path: the evidence moves the target (they are not d-separated), the {@code through} nodes
+	 * d-separate them (every active trail passes through one), and each {@code blocked} node is on
+	 * no active trail. A blocked node must be unobserved and no ancestor of the evidence or the
+	 * target: such a node can be removed from the network without changing the target's posterior
+	 * (a barren node), so nothing flows through it.
+	 *
+	 * @throws IllegalStateException naming the first claim the network contradicts
+	 */
+	void checkPath(String network, JSONObject expect) throws Exception {
+		String target = expect.getString("node");
+		JSONObject evidence = expect.getJSONObject("evidence");
+		JSONArray x = new JSONArray().put(target);
+		JSONArray y = new JSONArray(evidence.keySet());
+		JSONArray through = new JSONArray(expect.getJSONObject("through").keySet());
+		if (dSeparated(network, new JSONObject().put("x", x).put("y", y))) {
+			throw new IllegalStateException("the evidence does not move " + target);
+		}
+		if (!dSeparated(network, new JSONObject().put("x", x).put("y", y).put("z", through))) {
+			throw new IllegalStateException(target + " is moved along a trail that avoids " + through);
+		}
+		ProbabilisticNetwork net = load(network);
+		Set<String> ancestors = new LinkedHashSet<String>();
+		List<String> todo = new ArrayList<String>(evidence.keySet());
+		todo.add(target);
+		while (!todo.isEmpty()) { // the evidence, the target and all their ancestors
+			String name = todo.remove(todo.size() - 1);
+			if (ancestors.add(name)) {
+				for (unbbayes.prs.Node parent : net.getNode(name).getParents()) {
+					todo.add(parent.getName());
+				}
+			}
+		}
+		for (String blocked : expect.getJSONObject("blocked").keySet()) {
+			if (net.getNode(blocked) == null || ancestors.contains(blocked)) {
+				throw new IllegalStateException(blocked + " can carry influence to " + target);
+			}
+		}
 	}
 
 	/** The true d-separation verdict, from the d_separated action on a fresh copy. */

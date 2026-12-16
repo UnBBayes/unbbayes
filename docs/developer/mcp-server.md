@@ -65,7 +65,10 @@ and, in the per-system zips, `runtime/`, the Java the server runs on. Check that
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version, coming in 1.2.1, for example "unbbayes-mcp 1.2.1"
 ```
+
+A misspelt option is named in the error (`unknown option: --x`), followed by the same help text.
 
 On macOS, if the system refuses to run it because it was downloaded from the internet, run
 `xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
@@ -409,12 +412,130 @@ artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 
-**MCP registry.** Not listed yet. For a server like this one the
-[MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`
-extension hosted on a GitHub release (`registryType: mcpb`, with its `fileSha256`), not the zips.
-The entry (`server.json`, schema `2025-12-11`) is written at the release that publishes the
-`.mcpb`, with its real URL and `shasum -a 256`, and submitted with the registry's `mcp-publisher`
-tool signed in as the UnBBayes GitHub organization. No draft is kept in the repository, so a
-placeholder can't be submitted by mistake.
+## Registry listings
+
+**Status: prepared, not listed.** Listing is under Rommel's accounts, so each registry waits for his OK (#1313).
+Searched on 2026-12-16: the official registry's API (names containing "bayes", "bayesian": one unrelated
+energy-modelling server, no discrete Bayesian-network server), the search pages of Glama and mcp.so (no UnBBayes
+listing), and web searches for the three others. None
+turned up a discrete-BN server, but only the official registry's list could be queried by program; Glama,
+Smithery and mcp.so were checked through search results, so say "the first" only after looking at their sites by hand.
+
+| Registry | What it takes | What is in the repository | Who does the last step |
+|---|---|---|---|
+| **Official MCP registry** | A `server.json` (schema `2025-12-11`) with an `mcpb` package: the release URL of the `.mcpb` and its `fileSha256` (the registry doesn't check the hash, clients do). Namespace **`org.unbbayes/*`** (Rommel, 2026-12-16), verified by a TXT record on the apex of `unbbayes.org`; the publish signs in with the matching private key. | `mcp/registry/server.json`, `tools/release/mcp/registry.py`, `.github/workflows/mcp-registry.yml`; one-time setup below | Rommel: the TXT record, the `mcp-registry` environment and its secret, approving each run |
+| **Glama** | The repository is indexed on its own; a `glama.json` at the repository root names the maintainers who may claim it (organization repositories must use the file). Claiming signs in on glama.ai. | `glama.json` (maintainer `rommelnc`) | Rommel: claim the listing |
+| **Smithery** | **Not possible now.** smithery.ai's notice (read 2026-12-16): its accounts, API keys, CLI and API stopped on 2026-10-31; it stays only as a public directory of curated, verified servers, now run by Arcade, and `smithery.ai/new` and its docs return 404. There is nothing for us to publish to; if its directory later takes submissions, list it then. | nothing | nobody (Rommel's yes to Smithery is moot) |
+| **mcp.so** | A GitHub issue "Submit MCP Server: ..." in `chatmcp/mcpso` with the name, repository, website, licence, install command and a config snippet. | the text below | Rommel: file the issue, or tell us to |
+
+The same icon goes everywhere: the UnBBayes mark (`src/main/resources/icons/brand/unbbayes-512.png`), as the `.mcpb` already has (#1674).
+
+**The entry and its hash.** `mcp/registry/server.json` holds the entry of the last release. Do not edit its
+version, URL or hash by hand: `registry.py generate` writes them from the built `.mcpb`, and the **MCP packages**
+workflow does that on every build, checks the result against the registry's JSON Schema and keeps it as
+`server.json` next to the packages. At a release:
+
+```sh
+python3 tools/release/mcp/registry.py generate --version 1.2.1 --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb \
+    --out mcp/registry/server.json            # the file name must be the name uploaded to the release
+python3 tools/release/mcp/registry.py check mcp/registry/server.json --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb --require-schema
+mcp-publisher validate mcp/registry/server.json     # the registry's own validator
+```
+
+Publishing is the **MCP Registry** workflow (`mcp-registry.yml`), run by hand on the release tag after the GitHub
+release exists: `gh workflow run mcp-registry.yml --ref mcp-v1.2.1`. It builds the entry from the `.mcpb` on that
+release (checked against the release's `SHA256SUMS`), validates it, signs in with the DNS key and publishes once. It
+waits in the `mcp-registry` environment for Rommel's approval.
+
+(`--require-schema` needs `pip install jsonschema`.) **After listing**, test the listing itself, not our files:
+
+```sh
+python3 tools/release/mcp/registry.py smoke --name org.unbbayes/unbbayes-mcp --version 1.2.1 --run-server
+```
+
+It asks the registry for that name and version, downloads the `.mcpb` the entry points to, compares its SHA-256 with
+the listed one, unpacks it and starts the server through `smoke-test.sh`. The other registries have no stable
+programmatic listing, so each is checked once by hand, from its own page: install from the listing in Claude Desktop
+and ask a probability question, and note the result on #1313.
+
+**One-time setup of the official registry (Rommel).** The registry's
+[DNS authentication](https://modelcontextprotocol.io/registry/authentication) proves that we control `unbbayes.org`:
+a TXT record holds the *public* key, and the publish step signs in with the *private* key. Rommel makes the key on his
+Mac, so the private key never goes through a chat, a log, a commit or an agent. The record format and the commands
+below are the registry's own (its authentication page, "DNS Authentication", and its
+[GitHub Actions page](https://modelcontextprotocol.io/registry/github-actions), "DNS authentication"), checked on
+2026-12-16 against the registry's docs at `modelcontextprotocol/registry` and tried with a throwaway key
+(public key 44 base64 characters, private key 64 hex characters).
+
+1. **OpenSSL that has Ed25519.** The Mac's own `/usr/bin/openssl` (LibreSSL) does not: it says `Algorithm Ed25519 not found`.
+   Use Homebrew's: `brew install openssl`, and call `/opt/homebrew/bin/openssl` below.
+2. **Make the key pair in a private, empty folder, and print only the public record:**
+
+   ```sh
+   O=/opt/homebrew/bin/openssl
+   umask 077; cd "$(mktemp -d)"
+   $O genpkey -algorithm Ed25519 -out key.pem
+   echo "unbbayes.org. IN TXT \"v=MCPv1; k=ed25519; p=$($O pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)\""
+   ```
+
+3. **Add the record in Cloudflare** (the DNS of `unbbayes.org`): type `TXT`, name `@` (the **apex**: a record under
+   `_mcp-auth` or any other name is not seen), content `v=MCPv1; k=ed25519; p=<the 44 characters printed above>`
+   (Cloudflare adds the quotes itself). The apex already has other TXT records (Maven Central's); keep them. Check it:
+   `dig +short TXT unbbayes.org | grep MCPv1`. If the key is ever replaced, **delete the old record**: a stale one is tried first and the sign-in fails.
+4. **Make the environment.** GitHub, `UnBBayes/unbbayes` > Settings > Environments > New environment `mcp-registry`:
+   Required reviewers: Rommel; Deployment branches and tags: tag rule `mcp-v*`. Without this the secret would be open to
+   every repository writer (the registry's docs warn about the same).
+5. **Store the private key as a secret of that environment, without showing it** (still in the same folder):
+
+   ```sh
+   $O pkey -in key.pem -noout -text | sed -n '/priv:/,/pub:/p' | sed '1d;$d' | tr -d ' :\n' \
+     | gh secret set MCP_PRIVATE_KEY --env mcp-registry --repo UnBBayes/unbbayes
+   ```
+
+6. **Delete the key file:** `rm -P key.pem` (the secret is the only copy; if it is lost, make a new pair, replace the
+   TXT record and the secret). Keep a copy in a password manager if you prefer, never in the repository.
+
+The workflow reads only `MCP_PRIVATE_KEY`, passes it to `mcp-publisher login dns --domain unbbayes.org` through the
+environment (never a command line), and that is the only secret of this workflow.
+
+**Click-through steps once mcp-1.2.1 is published** (Rommel's yes to the official registry, Glama and mcp.so is on #1313,
+2026-12-16; nobody but Rommel submits anything under his accounts). Do them in this order; each takes a few minutes.
+
+*Official registry* (needs the one-time setup above): `gh workflow run mcp-registry.yml --ref mcp-v1.2.1`, approve the
+`mcp-registry` environment in the Actions run, then check:
+`python3 tools/release/mcp/registry.py smoke --name org.unbbayes/unbbayes-mcp --version 1.2.1 --run-server`.
+
+*Glama* ([claim FAQ](https://glama.ai/mcp/faq): free, no form; access comes from the GitHub repository):
+1. `glama.json` (already at the repository root, maintainer `rommelnc`) must be on `main` before this.
+2. Sign in at glama.ai with GitHub (`rommelnc`) and connect the account.
+3. Open `https://glama.ai/mcp/servers/UnBBayes/unbbayes` (the listing appears after Glama indexes the repository; on
+   2026-12-16 it answered 404 and a search for "unbbayes" found nothing). If it is still 404 a week after the
+   release, add the server with the "Add server" button on glama.ai/mcp/servers and give the repository URL.
+4. Open the listing's `/admin` page. Because an organization owns the repository, access comes from `glama.json` at
+   the next repository sync (a few minutes to hours); reload `/admin` until it shows the edit options.
+5. In the admin pages: check the description, set the icon (`src/main/resources/icons/brand/unbbayes-512.png`), and
+   note anything its "Discovery score" checklist asks for. Tell us the listing URL: it goes on #1313 and the docs.
+
+*mcp.so* (a GitHub issue in [`chatmcp/mcpso`](https://github.com/chatmcp/mcpso), as other submitters do; I
+could not find a formal template, so this follows the pattern of recent "Submit MCP Server: ..." issues):
+1. Open https://github.com/chatmcp/mcpso/issues/new while signed in as `rommelnc`.
+2. Title: `Submit MCP Server: UnBBayes (org.unbbayes/unbbayes-mcp)`.
+3. Body (paste, then replace `<version>` once):
+
+   ```text
+   Submitting a new MCP server for mcp.so listing.
+
+   - **Name**: UnBBayes
+   - **GitHub**: https://github.com/UnBBayes/unbbayes (folder `mcp`)
+   - **Website**: https://unbbayes.org/unbbayes/developer/mcp-server/
+   - **Install**: download unbbayes-mcp-<version>.mcpb from https://github.com/UnBBayes/unbbayes/releases/tag/mcp-v<version> and open it in Claude Desktop (needs Java 17+); or unzip unbbayes-mcp-<version>.zip and run its unbbayes-mcp launcher (see its README.txt)
+   - **License**: LGPL-3.0
+   - **Official MCP Registry**: org.unbbayes/unbbayes-mcp
+
+   **Description**: Build, edit and query Bayesian networks with exact inference (junction tree) from Claude, ChatGPT or any MCP client. Open and save .net/.xml/.ubf files, set evidence, query posteriors, d-separation, expected utilities, learn tables from counts. stdio and Streamable HTTP. Runs on your computer, no network calls, no language model inside: the numbers come from exact inference.
+   ```
+
+4. Submit, and note the issue link on #1313. Check the listing on mcp.so after it appears (search "unbbayes"), install
+   it from there in Claude Desktop and ask a probability question; note the result on #1313.
 
 A Portuguese version of the install steps is [Usar o UnBBayes a partir de um chat com IA](../pt/servidor-mcp.md).

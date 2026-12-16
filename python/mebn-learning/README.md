@@ -52,7 +52,7 @@ frequencies, path semantics, normalisation):
 uv run pytest
 ```
 
-`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java: see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
 
 ## What `learn` writes
 
@@ -80,9 +80,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 ## Evaluation plan and pilot
 
 - `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
-  (now version 1.3: version 1.0 with amendments 1 to 3; amendment 2 adds a learn-back demonstration on
+  (now version 1.4: version 1.0 with amendments 1 to 4; amendment 2 adds a learn-back demonstration on
   hand-built MTheories and measures of usefulness, and no hypothesis; amendment 3 adds benchmark B1 on
-  data backed by an ontology, with hypothesis H11): the hypotheses, the result that
+  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries): the hypotheses, the result that
   would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
   in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
   to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from

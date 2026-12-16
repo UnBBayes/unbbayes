@@ -5,6 +5,20 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.2.1)
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1313 | The entry for the official MCP registry is ready (`mcp/registry/server.json`, an `mcpb` package, checked against the registry's schema on every build; the release step writes its version, URL and SHA-256 from the built `.mcpb`), with a `glama.json`, the steps for Smithery and mcp.so, and a test of a listing after it is published. Nothing is listed yet: each registry waits for Rommel's account and OK. |
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 2043 | `unbbayes-mcp --version` (and `-V`) prints the server's version, the one `initialize` reports, and exits; before, it failed with "missing value after --version". A misspelt option now says `unknown option: --x` with the help text, instead of "missing value after" or swallowing the next argument. `--help` lists `--version`. |
+
 ## Unreleased (1.2.0)
 
 UnBBayes now works from ChatGPT and claude.ai, not only Claude Desktop and Claude Code, and the tool-selection eval

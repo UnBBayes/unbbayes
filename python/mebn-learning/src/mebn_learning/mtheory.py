@@ -2,7 +2,8 @@
 
 The Java side is the internal module ``modules/unbbayes.learning.mebn`` (class ``unbbayes.learning.mebn.Main``); this file only builds
 its command line and runs it, so the learner stays pure Python. The Java class path comes from ``--classpath`` or the environment
-variable ``MEBN_LEARNING_CLASSPATH`` (the module's classes and the UnBBayes core with its dependencies).
+variable ``MEBN_LEARNING_CLASSPATH`` (the module's classes and the UnBBayes core with its dependencies); without either, the release's
+bridge jar that ``mebn-learning setup-java`` stored in the user cache (bridge.py).
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from mebn_learning import bridge
+
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
 
@@ -21,20 +24,41 @@ class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 
 
-def java_command(args: list[str], classpath: str | None = None, java: str | None = None) -> list[str]:
-    """``java -Djava.awt.headless=true -cp CLASSPATH unbbayes.learning.mebn.Main ARGS...``."""
+def java_command(
+    args: list[str],
+    classpath: str | None = None,
+    java: str | None = None,
+    main_class: str = MAIN_CLASS,
+    jvm_options: tuple[str, ...] = (),
+) -> list[str]:
+    """``java -Djava.awt.headless=true [JVM_OPTIONS] -cp CLASSPATH unbbayes.learning.mebn.Main ARGS...``.
+
+    The class path is ``--classpath``, else ``$MEBN_LEARNING_CLASSPATH``, else the release's bridge jar in the cache (``mebn-learning
+    setup-java`` puts it there, #2100). A bridge jar given as the class path (or found in the cache) also gets its "home" folder.
+    """
     cp = classpath or os.environ.get(CLASSPATH_ENV)
+    jvm: list[str] = []
+    if cp and cp.endswith(".jar") and Path(cp).name.startswith("mebn-learning-bridge-") and Path(cp).is_file():
+        cp, jvm = bridge.classpath_for(Path(cp))
+    if not cp:
+        try:
+            jar = bridge.cached_jar()
+        except bridge.BridgeError:
+            jar = None
+        if jar is not None and jar.is_file():
+            cp, jvm = bridge.classpath_for(jar)
     if not cp:
         raise JavaSideError(
-            f"the Java class path is not set: pass --classpath or set {CLASSPATH_ENV} to the classes of "
-            "modules/unbbayes.learning.mebn and the UnBBayes core with its dependencies (see the module's README)"
+            "the Java side is not set up: run 'mebn-learning setup-java' (downloads the release's bridge jar once, no Maven), "
+            f"or pass --classpath / set {CLASSPATH_ENV} to the classes of modules/unbbayes.learning.mebn and the UnBBayes core "
+            "with its dependencies (the developer route, see docs/export-mtheory.md)"
         )
     exe = java or shutil.which("java")
     if not exe:
         raise JavaSideError(
             "no 'java' on the PATH: install a JDK (21 builds it; the code targets Java 8) or pass --java"
         )
-    return [exe, "-Djava.awt.headless=true", "-cp", cp, MAIN_CLASS, *args]
+    return [exe, "-Djava.awt.headless=true", *jvm_options, *jvm, "-cp", cp, main_class, *args]
 
 
 def run_java(args: list[str], classpath: str | None = None, java: str | None = None) -> int:

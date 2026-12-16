@@ -46,6 +46,13 @@ public final class McpMain {
 			System.exit(2);
 			return;
 		}
+		if (config.isVersion()) {
+			// the version initialize reports in serverInfo; on the real stdout, which is the protocol stream otherwise
+			PrintStream out = new PrintStream(protocolOut, true);
+			out.println("unbbayes-mcp " + McpServer.SERVER_VERSION);
+			out.flush();
+			return;
+		}
 		if (config.isHelp()) {
 			System.err.println(ServerConfig.USAGE);
 			return;

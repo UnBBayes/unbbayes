@@ -28,6 +28,24 @@ servidor web do UnBBayes no seu computador. O
 
 ## 2. Instale o pacote
 
+Primeiro confira se o seu Python é 3.11 ou mais novo:
+
+```sh
+python3 --version
+```
+
+Se for mais antigo (o `python3` que vem com o macOS é 3.9), instale um mais novo, de
+[python.org](https://www.python.org/downloads/) ou com `uv python install 3.12`. Com um Python
+mais antigo, o pip pode passar minutos procurando antes de desistir.
+
+Depois crie um ambiente virtual com esse Python e ative-o. Dentro dele, `python` e `pip` são esse
+Python, então os comandos abaixo usam ele:
+
+```sh
+python3.12 -m venv .venv      # ou python3, se python3 --version mostrou 3.11 ou mais novo
+source .venv/bin/activate     # Windows: .venv\Scripts\activate
+```
+
 O pacote ainda não está no PyPI (isso vem com a versão 0.2.0). Instale-o a partir do repositório:
 
 ```sh

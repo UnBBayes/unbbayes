@@ -1,0 +1,345 @@
+"""The R27 harness: one JVM per H9 query under heavyrun, footprint and RSS, R23 rows, the sizes pass (#2076)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from mebn_learning import h9_run, mtheory
+
+GB = 2**30
+
+
+def _line(difference: float = 1e-8) -> str:
+    data = {
+        "key": "h9-01:case-00:0",
+        "kind": "all_causes",
+        "difference": difference,
+        "seconds": 1.5,
+        "largest_clique_cells": 1000,
+        "total_clique_cells": 5000,
+    }
+    return "noise\nH9Q " + json.dumps(data) + "\n"
+
+
+def _hr(total: float, one: float | None = None) -> str:
+    one = total if one is None else one
+    return f"heavyrun: k: exit 0; peak total {total} GB, peak of one process {one} GB (3 processes at most), 12 s, cap 20.0 GB, jobs limit 4\n"
+
+
+def test_an_answered_query_within_the_bar_and_the_limit_is_ok():
+    row = h9_run.classify("k", 0, _line(), _hr(6.02), int(5.9 * GB))
+    assert (
+        row["status"] == "ok"
+        and row["peak_footprint_gb"] == 6.02
+        and row["peak_rss_gb"] == 5.9
+        and row["largest_clique_cells"] == 1000
+    )
+
+
+def test_the_limit_is_judged_on_the_footprint_not_the_rss():
+    row = h9_run.classify("k", 0, _line(), _hr(20.4), int(18.0 * GB))
+    assert row["status"] == "over_limit" and row["peak_rss_gb"] == 18.0
+    assert h9_run.classify("k", 0, _line(), _hr(19.99), int(21.0 * GB))["status"] == "ok"
+
+
+def test_a_query_heavyrun_stopped_is_an_r23_row_with_its_size_before_inference():
+    row = h9_run.classify(
+        "k",
+        77,
+        "",
+        "heavyrun: k: exit 77; peak total 20.1 GB, peak of one process 20.1 GB; STOPPED: cap\n",
+        GB,
+        sizes={"k": 387420489},
+    )
+    assert (
+        row["status"] == "over_limit"
+        and row["peak_footprint_gb"] == 20.1
+        and row["largest_clique_before_inference"] == 387420489
+    )
+    assert "387,420,489" in h9_run.render([row], "19g", 20.0)
+
+
+def test_a_difference_above_the_bar_is_reported_as_different():
+    assert h9_run.classify("k", 0, _line(2e-6), _hr(1.0), GB)["status"] == "different"
+
+
+def test_an_out_of_memory_query_is_an_r23_row_not_dropped():
+    err = "Exception in thread main java.lang.OutOfMemoryError: Java heap space\n" + _hr(18.82)
+    row = h9_run.classify("k", 1, "", err, int(18.5 * GB), sizes={"k": 1162261467})
+    assert row["status"] == "out_of_memory" and row["peak_footprint_gb"] == 18.82 and row["difference"] is None
+    md = h9_run.render([row], "19g", 20.0)
+    assert "R23 rows" in md and "not measured" in md and "0 ok; 1 R23" in md and "1,162,261,467" in md
+
+
+def test_another_failure_keeps_its_last_line_and_a_busy_lock_is_not_a_result():
+    row = h9_run.classify("k", 1, "", "boom\nIllegalStateException: no theory\n" + _hr(1.0), GB)
+    assert row["status"] == "failed" and "no theory" in row["reason"]
+    assert "lock" in h9_run.classify("k", 75, "", "heavyrun: another heavy run holds the lock\n", 0)["reason"]
+
+
+def test_render_has_the_columns_of_the_ruling_with_two_decimals():
+    md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), _hr(8.254), int(8.1 * GB))], "19g", 20.0)
+    # the ruled columns, with the two sizes of the restarts (the plain order and the kept one) in place of the one
+    assert (
+        "| largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
+        in md
+    )
+    assert "| h9-01:case-00:0 | all_causes | not measured | 1,000 | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+
+
+def test_parse_heavyrun_reads_the_closing_line():
+    assert h9_run.parse_heavyrun("x\n" + _hr(19.33, 19.2)) == (19.33, 19.2)
+    assert h9_run.parse_heavyrun("nothing") == (None, None)
+
+
+def test_list_queries_orders_by_theory_case_and_index(tmp_path: Path):
+    for t in ("h9-02", "h9-01"):
+        (tmp_path / t).mkdir()
+        for c in ("case-01", "case-00"):
+            (tmp_path / t / f"{c}.json").write_text(json.dumps({"queries": [{}, {}]}))
+    keys = [f"{t}:{c}:{q}" for t, c, q in h9_run.list_queries(tmp_path)]
+    assert keys[0] == "h9-01:case-00:0" and keys[-1] == "h9-02:case-01:1" and len(keys) == 8
+    assert h9_run.list_queries(tmp_path, ["h9-02:case-00:1"]) == [("h9-02", "case-00", 1)]
+
+
+def test_the_java_command_runs_the_query_class_with_the_fixed_heap_under_heavyrun():
+    jvm = mtheory.java_command(
+        ["d", "t", "c", "0"], classpath="x.jar", java="java", main_class=h9_run.H9_QUERY_CLASS, jvm_options=("-Xmx19g",)
+    )
+    assert (
+        jvm[:3] == ["java", "-Djava.awt.headless=true", "-Xmx19g"]
+        and jvm[-5] == h9_run.H9_QUERY_CLASS
+        and h9_run.XMX == "19g"
+    )
+    cmd = h9_run.heavyrun_command(Path("/o/heavyrun.py"), "k", jvm)
+    assert cmd[1:3] == ["/o/heavyrun.py", "--label"] and "--max-gb" in cmd and cmd[cmd.index("--max-gb") + 1] == "20"
+    assert cmd[cmd.index("--") + 1 :] == jvm
+
+
+def test_the_peak_rss_of_a_child_of_the_command_is_measured():
+    code, _out, _err, peak = h9_run.run_measured(
+        [
+            "python3",
+            "-c",
+            "import subprocess; subprocess.run(['python3','-c','x=bytearray(60*2**20); import time; time.sleep(0.6); print(1)'])",
+        ],
+        0.05,
+    )
+    assert code == 0 and peak > 40 * 2**20
+
+
+def test_the_heavy_list_has_17_keys_in_the_driver_format():
+    keys = h9_run.heavy_queries()
+    assert len(keys) == 17 and len(set(keys)) == 17 and "h9-12:case-00:3" in keys
+    assert all(k.count(":") == 2 for k in keys)
+
+
+def test_the_sizes_summary_counts_the_queries_above_each_limit():
+    rows = [
+        {"key": "a", "largest_clique_cells": 10},
+        {"key": "b", "largest_clique_cells": 2**21},
+        {"key": "c", "largest_clique_cells": 3 * 10**9},
+        {"key": "d", "error": "x"},
+    ]
+    s = h9_run.sizes_summary(rows)
+    assert s["queries"] == 4 and s["sized"] == 3 and s["errors"] == 1 and s["largest"] == 3 * 10**9
+    assert s["above"][str(2**20)] == 2 and s["above"][str(10**9)] == 1
+    md = h9_run.render_sizes(rows, s)
+    assert "| 1,048,576 | 2 | 66.7% |" in md and "error: x" in md
+
+
+def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
+    (tmp_path / "h9-01").mkdir()
+    (tmp_path / "h9-02").mkdir()
+    refs = {
+        "training_world": {"relation_rows_checked": 120, "references_left_out": 0},
+        "all_worlds": {"relation_rows_checked": 1320, "references_left_out": 0},
+    }
+    (tmp_path / "h9-01" / "references.json").write_text(json.dumps(refs))
+    md = h9_run.render_references(h9_run.load_references(tmp_path), ["h9-01", "h9-02"])
+    assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md
+
+
+def _engine(core: bool = True, plugin: bool = True, min_fill: bool = True, restarts: bool = True) -> dict:
+    return {
+        "core_source": "/repo/target/classes/",
+        "core_has_2124_tolerance": core,
+        "core_has_2109_min_fill": min_fill,
+        "core_has_2151_restarts": restarts,
+        "triangulation_constants": {
+            "DEFAULT_TRIANGULATION_RESTARTS": 150,
+            "DEFAULT_TRIANGULATION_PATIENCE": 40,
+            "DEFAULT_TRIANGULATION_RESTART_SEED": 2109,
+        },
+        "plugin_source": "/repo/modules/unbbayes.prs.mebn/target/classes/",
+        "plugin_has_2093": plugin,
+        "harness_source": "/nowhere/h9.jar",
+        "java": "21",
+        "core_commit": "abc123+dirty",
+        "plugin_commit": "abc123",
+        "harness_commit": None,
+        "core_sha256": None,
+        "plugin_sha256": None,
+        "harness_sha256": None,
+    }
+
+
+def test_an_engine_without_either_fix_is_refused_with_the_reason():
+    assert h9_run.engine_problems(_engine()) == []
+    assert "#2124" in h9_run.engine_problems(_engine(core=False))[0]
+    assert "#2093" in h9_run.engine_problems(_engine(plugin=False))[0]
+    assert "#2109" in h9_run.engine_problems(_engine(min_fill=False))[0]
+    assert "#2151" in h9_run.engine_problems(_engine(restarts=False))[0]
+    assert len(h9_run.engine_problems(_engine(False, False, False, False))) == 4
+    assert (
+        h9_run.ENGINE_REFUSAL
+        == "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
+    )
+
+
+def test_the_engine_section_names_the_code_sources_and_commits():
+    md = h9_run.render_engine(_engine())
+    assert (
+        "`/repo/target/classes/` (abc123+dirty)" in md
+        and "has #2093: True" in md
+        and "minimum-fill triangulation (#2116): True" in md
+        and "no commit known" in md
+    )
+
+
+def test_main_exits_4_and_says_why_when_the_engine_lacks_a_fix(tmp_path: Path, monkeypatch, capsys):
+    (tmp_path / "heavyrun.py").write_text("")
+    monkeypatch.setattr(h9_run, "engine_info", lambda cp=None, java=None: _engine(core=False))
+    assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--heavyrun", str(tmp_path / "heavyrun.py")]) == 4
+    assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_a_query_whose_triangulation_hit_the_safety_net_is_a_failed_query_and_both_sizes_are_in_the_row():
+    data = json.loads(_line().splitlines()[-1][4:])
+    tri = {
+        "first_largest_clique_cells": 143327232,
+        "chosen_largest_clique_cells": 1000,
+        "restarts_run": 150,
+        "safety_net_fired": False,
+    }
+    ok = h9_run.classify("k", 0, "H9Q " + json.dumps({**data, "triangulation": tri}), _hr(1.0), 1 * GB)
+    assert ok["status"] == "ok" and ok["first_order_largest_clique"] == 143327232 and ok["restarts_run"] == 150
+    md = h9_run.render([ok], "19g", 20.0)
+    assert "143,327,232" in md and "largest clique, plain order" in md
+    fired = h9_run.classify(
+        "k", 0, "H9Q " + json.dumps({**data, "triangulation": {**tri, "safety_net_fired": True}}), _hr(1.0), 1 * GB
+    )
+    assert fired["status"] == "failed" and "safety net" in fired["reason"]
+
+
+def _world(root, name: str, states: int, observed: int | None = None) -> None:
+    folder = root / name
+    folder.mkdir()
+    attrs = [{"name": "A", "etype": "T", "r": states}]
+    theory = {"schema": {"attrs": attrs}, "families": {"A": {"states": states}}}
+    (folder / "theory.json").write_text(json.dumps(theory))
+    values = {"A": [0, observed if observed is not None else 1]}
+    (folder / "case-00.json").write_text(json.dumps({"states": {"values": values}}))
+
+
+def test_the_largest_number_of_states_is_read_from_every_theory_and_case(tmp_path):
+    _world(tmp_path, "h9-01", 3)
+    _world(tmp_path, "h9-02", 4, observed=3)
+    assert h9_run.largest_states(tmp_path) == (4, "h9-02:A")
+
+
+def test_a_world_with_eleven_states_is_refused_and_the_normal_case_is_not(tmp_path, capsys):
+    _world(tmp_path, "h9-01", 4)
+    assert h9_run.largest_states(tmp_path)[0] <= h9_run.STATES_LIMIT
+    _world(tmp_path, "h9-02", 11)
+    assert h9_run.largest_states(tmp_path) == (11, "h9-02:A")
+    for extra in ([], ["--cliques-only"]):
+        assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), *extra]) == 5
+        assert h9_run.STATES_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()  # nothing was dropped or written: it refused before the run
+
+
+def test_an_observed_state_beyond_the_declared_ones_is_found_too(tmp_path):
+    _world(tmp_path, "h9-01", 4, observed=10)  # state index 10 = the 11th state
+    assert h9_run.largest_states(tmp_path)[0] == 11
+
+
+def test_the_sizes_pass_and_the_cap_refuse_an_engine_without_the_restarts(tmp_path, monkeypatch, capsys):
+    _world(tmp_path, "h9-01", 4)
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine(restarts=False))
+    assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--cliques-only"]) == 4
+    assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+    engine, code = h9_run.check_engine()
+    assert code == 4 and engine["core_has_2151_restarts"] is False
+
+
+def test_the_sizes_report_names_the_engine_and_counts_a_fired_safety_net_as_an_error(tmp_path, monkeypatch):
+    _world(tmp_path, "h9-01", 4)
+    rows = [
+        'H9S {"key":"h9-01:case-00:0","kind":"all_causes","largest_clique_cells":12,"triangulation":{"safety_net_fired":false}}',
+        'H9S {"key":"h9-01:case-00:1","kind":"all_causes","largest_clique_cells":99,"triangulation":{"safety_net_fired":true}}',
+    ]
+
+    class Done:
+        returncode = 0
+        stdout = "\n".join(rows)
+        stderr = ""
+
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    out = tmp_path / "o"
+    got = h9_run.run_sizes(tmp_path, out, engine=_engine())
+    assert got[1]["largest_clique_cells"] is None and "safety net" in got[1]["error"]
+    data = json.loads((out / "h9-sizes.json").read_text())
+    assert data["summary"]["sized"] == 1 and data["summary"]["errors"] == 1 and data["engine"]["core_has_2151_restarts"]
+    assert "## Engine used" in (out / "h9-sizes.md").read_text()
+
+
+def test_the_code_sources_in_a_report_do_not_carry_the_home_folder():
+    home = str(h9_run.Path.home())
+    assert h9_run._private(home + "/Developer/x/target/classes/") == "~/Developer/x/target/classes/"
+    assert h9_run._private("/opt/repo/target/classes/") == "/opt/repo/target/classes/"
+
+
+def test_an_old_core_is_refused_unless_the_comparison_flag_is_given_and_then_it_is_recorded(monkeypatch, capsys):
+    monkeypatch.setattr(
+        h9_run, "engine_info", lambda classpath=None, java=None: _engine(min_fill=False, restarts=False)
+    )
+    assert h9_run.check_engine()[1] == 4
+    engine, code = h9_run.check_engine(allow_old_core=True)
+    assert code == 0 and engine["allow_old_core"] is True
+    assert "--allow-old-core" in capsys.readouterr().err
+    assert "OLD CORE ALLOWED" in h9_run.render_engine(
+        {**engine, "core_commit": "x", "plugin_commit": "x", "harness_commit": "x"}
+    )
+    # only the triangulation is waived: a core without #2124 is refused even then
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine(core=False, restarts=False))
+    assert h9_run.check_engine(allow_old_core=True)[1] == 4
+
+
+def test_the_heavy_run_refuses_the_old_core_flag(tmp_path, capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--heavy", "--allow-old-core"])
+    assert e.value.code == 2 and "--allow-old-core" in capsys.readouterr().err
+
+
+def test_the_memory_json_records_the_engine_and_that_an_old_core_was_allowed(tmp_path, monkeypatch):
+    _world(tmp_path, "h9-01", 4)
+    engine = {
+        **_engine(min_fill=False, restarts=False),
+        "allow_old_core": True,
+        "core_commit": "x",
+        "plugin_commit": "x",
+        "harness_commit": "x",
+    }
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("h9-01", "case-00", 0)])
+    monkeypatch.setattr(h9_run, "run_measured", lambda cmd: (0, _line(), _hr(1.0), GB))
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    h9_run.run_all(tmp_path, tmp_path / "o", tmp_path / "heavyrun.py", engine=engine)
+    data = json.loads((tmp_path / "o" / "h9-memory.json").read_text())
+    assert data["engine"]["allow_old_core"] is True and len(data["queries"]) == 1

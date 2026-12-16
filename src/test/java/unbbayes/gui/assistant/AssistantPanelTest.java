@@ -20,7 +20,10 @@ import javax.swing.SwingUtilities;
 
 import java.util.prefs.Preferences;
 
+import java.util.List;
+
 import javax.swing.JButton;
+import javax.swing.JPanel;
 
 import org.json.JSONObject;
 import org.junit.After;
@@ -346,16 +349,61 @@ public class AssistantPanelTest {
 		assertEquals("minimal", AssistantSettings.load(settings).getReasoningEffort());
 	}
 
-	/** Example questions on the welcome screen send themselves. */
+	/**
+	 * Starter suggestions (#1855) are real buttons: each has the push-button role, the question
+	 * as its accessible name, is in the tab order, and its accessible click action sends the
+	 * question. They hide once a question is sent and come back with a new chat. Before #1855
+	 * they were links inside the conversation's text pane, with no role a screen reader could use.
+	 */
 	@Test
-	public void exampleQuestionsSend() throws Exception {
+	public void starterSuggestionsAreAccessibleButtons() throws Exception {
 		AssistantPanel panel = fluPanel(false);
-		assertTrue(panel.getConversationHtml().contains(AssistantPanel.LINK + "ask/1"));
+		assertFalse(panel.getConversationHtml().contains(AssistantPanel.LINK + "ask/"));
+		List<JButton> starters = panel.starterButtonsForTest();
+		assertEquals(3, starters.size());
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.startersShownForTest());
+			for (JButton b : starters) {
+				javax.accessibility.AccessibleContext ac = b.getAccessibleContext();
+				assertEquals(javax.accessibility.AccessibleRole.PUSH_BUTTON, ac.getAccessibleRole());
+				assertFalse(ac.getAccessibleName(), ac.getAccessibleName().contains("<"));
+				assertTrue(b.isFocusable());
+				// Space presses it from the keyboard, as any Swing button
+				assertNotNull(b.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("pressed SPACE")));
+				assertEquals(1, ac.getAccessibleAction().getAccessibleActionCount());
+			}
+			assertEquals("Show me how evidence changes the probabilities in this network.",
+					starters.get(0).getAccessibleContext().getAccessibleName());
+		});
 		model.text("About 49%.").text("About 49%."); // the guess is sent back once (#711)
-		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "ask/1"));
+		SwingUtilities.invokeAndWait(() -> starters.get(0).getAccessibleContext().getAccessibleAction().doAccessibleAction(0));
 		settle(panel);
 		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));
 		assertTrue(panel.getConversationHtml().contains("About 49%."));
+		SwingUtilities.invokeAndWait(() -> assertFalse(panel.startersShownForTest()));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.newChat();
+			assertTrue(panel.startersShownForTest());
+		});
+	}
+
+	/** A long starter wraps to a narrow panel instead of being cut off (#1855). */
+	@Test
+	public void starterButtonsWrapInANarrowPanel() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			JButton first = panel.starterButtonsForTest().get(0);
+			java.awt.Dimension natural = first.getPreferredSize();
+			JPanel holder = new JPanel(null);
+			holder.setSize(natural.width / 2, 400);
+			java.awt.Container old = first.getParent();
+			int at = java.util.Arrays.asList(old.getComponents()).indexOf(first);
+			holder.add(first);
+			java.awt.Dimension narrow = first.getPreferredSize();
+			assertEquals(natural.width / 2, narrow.width);
+			assertTrue(narrow + " vs " + natural, narrow.height > natural.height);
+			old.add(first, at);
+		});
 	}
 
 	/**
