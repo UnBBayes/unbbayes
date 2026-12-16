@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,12 @@ CASES = 10
 QUERIES = 5
 MAX_RELATED = 8
 MAX_CELLS = 1 << 20
+# The size cap of the case rule (amendment 4 of the plan, #2136; decision "b" on #2076): a query whose largest clique, triangulated before
+# inference, has more cells than this is redrawn by the rule that drew it. Fixed in the run freeze from the harness measurement (about 4e8); left
+# unset on purpose, so a run that asks for the cap without a value fails instead of using a guess.
+SIZE_CAP_CELLS: int | None = None
+# How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
+MAX_ATTEMPTS = 20
 ROOTS = 4
 FAN_IN = 2
 
@@ -58,7 +65,17 @@ def _evidence_list(world, ev: dict) -> list[dict]:
     ]
 
 
-def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict) -> tuple[list[dict], dict] | None:
+def draw_queries(
+    w,
+    theory: dict,
+    order: list[str],
+    net: ve.Net,
+    rng,
+    cov: dict,
+    size_of=None,
+    cap: int | None = None,
+    max_attempts: int = MAX_ATTEMPTS,
+) -> tuple[list[dict], dict] | None:
     """5 queries answered by exact variable elimination on the learner's ground network.
 
     One has every possible cause observed (the class A query of the first part), three have a hidden cause (when the node has a
@@ -66,6 +83,11 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
     causes. ``cov`` is the coverage of the theory so far (per family: hidden-cause queries, and queries with a hidden instance of a
     slot that reaches two or more entities); families not yet covered are asked first. Returns the queries and the counts of what was
     drawn and left out, or None when the world has no such query.
+
+    With ``size_of`` and ``cap``: a candidate query is sized without inference (``size_of(query)``: the cells of its largest clique, triangulated
+    as the engine does) before it is kept; one above ``cap`` is redrawn by the same rule, in the same world and with the same kind of evidence, from
+    the seeded stream, and counted in ``stats["size_redrawn"]``. After ``max_attempts`` redraws of one kind the query is not drawn: it is listed in
+    ``stats["size_not_drawn"]`` and the case goes on without it. The decision reads sizes only, never an answer.
     """
     values = w.values
     inner = [n for n in net.parents if net.parents[n]]
@@ -77,6 +99,26 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
         "dropped_too_big": 0,
         "dropped_zero_probability_evidence": 0,
     }
+
+    rejected = {"all_causes": 0, "hidden_cause": 0, "descendant": 0}
+    if size_of is not None and cap is not None:
+        stats["size_cap_cells"] = cap
+        stats["size_redrawn"] = []
+        stats["size_not_drawn"] = []
+
+    def fits(q: dict) -> bool:
+        """Whether the sized candidate is within the cap; a kept query carries its size, a redrawn one is logged with it."""
+        if size_of is None or cap is None:
+            return True
+        cells_ = int(size_of(q))
+        if cells_ > cap:
+            rejected[q["kind"]] += 1
+            stats["size_redrawn"].append(
+                {"kind": q["kind"], "attr": q["attr"], "entity": q["entity"], "largest_clique_cells": cells_}
+            )
+            return False
+        q["largest_clique_cells"] = cells_
+        return True
 
     def ok(nodes) -> bool:
         stats["candidates"] += 1
@@ -111,9 +153,13 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
     pool = [n for n in inner]
     rng.shuffle(pool)
     for node in pool:
-        if ok([node]):
-            out.append(query("all_causes", node, {c: state(c) for c in causes(node)}, {}))
+        if rejected["all_causes"] >= max_attempts:
             break
+        if ok([node]):
+            q = query("all_causes", node, {c: state(c) for c in causes(node)}, {})
+            if fits(q):
+                out.append(q)
+                break
 
     # 2. a hidden cause; the families without one yet first (a to-many family needs a slot of two or more entities with one hidden)
     def many_slots(node) -> list:
@@ -131,7 +177,7 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
 
     hidden: list[dict] = []
     tried: set = set()
-    while len(hidden) < 3 and len(tried) < len(pool):
+    while len(hidden) < 3 and len(tried) < len(pool) and rejected["hidden_cause"] < max_attempts:
         node = min((n for n in pool if n not in tried), key=priority)
         tried.add(node)
         for _ in range(2):  # two draws of the evidence per node if the first does not give a query
@@ -156,6 +202,8 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
             except ZeroDivisionError:
                 stats["dropped_zero_probability_evidence"] += 1
                 continue
+            if not fits(q):
+                continue
             hidden.append(q)
             cov[node[0]]["hidden"] += 1
             cov[node[0]]["many"] += int(to_many)
@@ -167,19 +215,36 @@ def draw_queries(w, theory: dict, order: list[str], net: ve.Net, rng, cov: dict)
     for node, kid in kids:
         ev = {c: state(c) for c in causes(node)}
         ev[kid] = state(kid)
+        if rejected["descendant"] >= max_attempts:
+            break
         if ok([node, kid]):
             try:
-                out.append(query("descendant", node, ev, {}))
+                q = query("descendant", node, ev, {})
             except ve.TooBig:
                 stats["dropped_too_big"] += 1
                 continue
             except ZeroDivisionError:
                 stats["dropped_zero_probability_evidence"] += 1
                 continue
-            break
+            if fits(q):
+                out.append(q)
+                break
     kinds = [q["kind"] for q in out]
-    if kinds.count("all_causes") < 1 or kinds.count("hidden_cause") < 3 or kinds.count("descendant") < 1:
-        return None
+    for kind, wanted in (("all_causes", 1), ("hidden_cause", 3), ("descendant", 1)):
+        missing = wanted - kinds.count(kind)
+        if missing <= 0:
+            continue
+        if not rejected[kind]:
+            return None  # the world has no such query at all (not a matter of size): another world, as before
+        stats["size_not_drawn"].append(
+            {
+                "kind": kind,
+                "missing": missing,
+                "redrawn_for_size": rejected[kind],
+                "max_attempts": max_attempts,
+                "not_drawn_reason": "max_attempts" if rejected[kind] >= max_attempts else "no_candidates",
+            }
+        )
     return out, stats
 
 
@@ -196,8 +261,144 @@ def new_coverage(theory: dict) -> dict:
     }
 
 
-def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
-    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference."""
+def coverage_gaps(theory: str, cov: dict, removed_by_cap: set[str] | None = None) -> list[dict]:
+    """The families of a theory that ended without their class B check (no hidden-cause query, or, for a to-many family, none with a hidden slot instance).
+
+    Called for a theory in which a query was not drawn for size: the coverage table says so for that family, and no query is moved to fill the gap
+    (the research lead's ruling on #2138). With ``removed_by_cap`` only the families that a hidden-cause query was redrawn or not drawn for are
+    listed: a family that was never covered for another reason keeps its own reason (or none).
+    """
+    return [
+        {
+            "theory": theory,
+            "family": a,
+            "hidden_cause_queries": c["hidden"],
+            "hidden_slot_queries": c["many"],
+            "to_many_family": c["to_many_family"],
+        }
+        for a, c in cov.items()
+        if (c["hidden"] == 0 or (c["to_many_family"] and c["many"] == 0))
+        and (removed_by_cap is None or a in removed_by_cap)
+    ]
+
+
+def resolve_cap(arg: int | None) -> int | None:
+    """``--cap`` given a value is that value (development); given without one it is :data:`SIZE_CAP_CELLS`, and fails while that is unset."""
+    if arg is None:
+        return None
+    if arg != -1:
+        return arg
+    if SIZE_CAP_CELLS is None:
+        raise SystemExit(
+            "the size cap is not fixed: set SIZE_CAP_CELLS in h9.py at the run freeze, or pass --cap CELLS for a development run"
+        )
+    return SIZE_CAP_CELLS
+
+
+def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = None) -> dict:
+    """What the plan asks the report to give: L, how many queries were redrawn and their share (by kind of evidence), each one's largest clique, and
+    the queries not drawn."""
+    kept, redrawn = log["queries_kept"], log["redrawn"]
+    sized = kept + len(redrawn)
+    kinds: dict[str, int] = {}
+    for r in redrawn:
+        kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    by_reason: dict[str, int] = {}
+    for q in log["not_drawn"]:
+        k = f"{q['kind']}: {q['not_drawn_reason']}"
+        by_reason[k] = by_reason.get(k, 0) + q["missing"]
+    return {
+        "cap_cells": cap,
+        "max_attempts": max_attempts,
+        "cases": log["cases"],
+        "queries_kept": kept,
+        "queries_sized": sized,
+        "redrawn": len(redrawn),
+        "redrawn_share": len(redrawn) / sized if sized else 0.0,
+        "redrawn_by_kind": kinds,
+        "redrawn_queries": redrawn,
+        "not_drawn": log["not_drawn"],
+        "not_drawn_by_kind_and_reason": by_reason,
+        "coverage_gaps": log.get("coverage_gaps", []),
+        "engine": engine,
+    }
+
+
+def render_size_report(r: dict) -> str:
+    out = [
+        "# H9 size cap of the case rule",
+        "",
+        f"L = {r['cap_cells']:,} cells of the largest clique, triangulated before inference. Maximum attempts per kind in a case: {r['max_attempts']}.",
+        "",
+        f"{r['queries_sized']} queries sized, {r['queries_kept']} kept in {r['cases']} cases; **{r['redrawn']} redrawn ({r['redrawn_share']:.2%})**.",
+        "",
+        "| kind of evidence | redrawn |",
+        "|---|---|",
+    ]
+    for kind in ("all_causes", "hidden_cause", "descendant"):
+        out.append(f"| {kind} | {r['redrawn_by_kind'].get(kind, 0)} |")
+    out += ["", "## Redrawn queries (each one's largest clique)", ""]
+    if r["redrawn_queries"]:
+        out += ["| theory | case | kind | query | largest clique (cells) |", "|---|---|---|---|---|"]
+        out += [
+            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['attr']}({q['entity']}) | {q['largest_clique_cells']:,} |"
+            for q in r["redrawn_queries"]
+        ]
+    else:
+        out.append("None.")
+    out += ["", "## Not drawn", ""]
+    if r["not_drawn"]:
+        out += [
+            "| theory | case | kind | missing | redrawn for size | max attempts | reason |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['missing']} | {q['redrawn_for_size']} | {q['max_attempts']} | {q['not_drawn_reason']} |"
+            for q in r["not_drawn"]
+        ]
+        out += [
+            "",
+            "Missing queries by kind and reason: "
+            + "; ".join(f"{k} = {n}" for k, n in sorted(r["not_drawn_by_kind_and_reason"].items())),
+        ]
+    else:
+        out.append("None: every query was drawn within the cap.")
+    if r["not_drawn"]:
+        out += [
+            "",
+            (
+                "A row here means the case went on without that query: the redraws reached the maximum number of attempts, **or** the world "
+                "had no more candidates of that kind after fewer redraws (`redrawn for size` below `max attempts`); `reason` says which (`max_attempts` or `no_candidates`). No new world is drawn."
+            ),
+        ]
+    if r.get("coverage_gaps"):
+        out += [
+            "",
+            "## Coverage: families left without their class B check by a not-drawn query",
+            "",
+            "No query was moved to fill the gap.",
+            "",
+            "| theory | family | hidden-cause queries | with a hidden slot instance | to-many family |",
+            "|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {g['theory']} | {g['family']} | {g['hidden_cause_queries']} | {g['hidden_slot_queries']} | {g['to_many_family']} |"
+            for g in r["coverage_gaps"]
+        ]
+    if r.get("engine"):
+        from .h9_run import render_engine
+
+        out += ["", render_engine(r["engine"])]
+    return "\n".join(out) + "\n"
+
+
+def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap: int | None = None) -> dict:
+    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference.
+
+    With ``sizer`` and ``cap`` (the size cap of the case rule, amendment 4 of the plan and Rommel's decision "b" on #2076) a query above ``cap``
+    cells is redrawn inside the world, see :func:`draw_queries`; ``sizer(fixture)`` gives the cells of the largest clique of each query of a
+    fixture, triangulated as the engine does and without inference.
+    """
     for attempt in range(1000):
         rng = np.random.default_rng([seed, case, attempt])
         w = _world(rng, g.theory, g.mechanism, ROOTS, FAN_IN, 0.5)
@@ -216,9 +417,23 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
             net = ve.ground(w.schema, w.skeleton, w.values, theory, order)
         except ve.TooBig:
             continue
+
+        def size_of(q: dict, _fx=fx) -> int:
+            return sizer({**_fx, "queries": [q]})[0]
+
         try:
             trial = {a: dict(v) for a, v in cov.items()}
-            drawn = draw_queries(w, theory, order, net, rng, trial)
+            drawn = draw_queries(
+                w,
+                theory,
+                order,
+                net,
+                rng,
+                trial,
+                size_of if sizer is not None else None,
+                cap if sizer is not None else None,
+                MAX_ATTEMPTS,
+            )
         except ve.TooBig:
             continue
         if drawn is None:
@@ -249,7 +464,42 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="development seeds (default: the first 20 from 1 whose theory has a parent)",
     )
+    p.add_argument(
+        "--cap",
+        type=int,
+        nargs="?",
+        const=-1,
+        default=None,
+        help="the size cap of the case rule: a query whose largest clique, triangulated before inference, has more cells than this is redrawn "
+        "(same kind, same world, seeded; MAX_ATTEMPTS then 'not drawn'). Without a value it is SIZE_CAP_CELLS, which the run freeze sets and "
+        "which fails while unset; a value is for development. Needs the Java side.",
+    )
+    p.add_argument(
+        "--classpath",
+        help="with --cap: the Java class path (default: $MEBN_LEARNING_CLASSPATH or the cached bridge jar)",
+    )
+    p.add_argument("--java", help="with --cap: the java executable")
+    p.add_argument(
+        "--allow-old-core",
+        action="store_true",
+        help="with --cap: size with a core that lacks #2109/#2151 (logged and recorded); a freeze run never sets it",
+    )
     args = p.parse_args(argv)
+    if args.allow_old_core and args.cap == -1:
+        p.error(
+            "--allow-old-core is for a comparison with a --cap CELLS value; the cap of the freeze (--cap without a value) never uses it"
+        )
+    cap = resolve_cap(args.cap)
+    sizer = None
+    engine = None
+    if cap is not None:
+        # the sizes decide which queries a frozen case keeps: size them with the frozen engine or not at all (exit 4)
+        from . import h9_run
+
+        engine, refused = h9_run.check_engine(args.classpath, args.java, args.allow_old_core)
+        if refused:
+            return refused
+    log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": [], "coverage_gaps": []}
     seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
     done, skipped = 0, []
     for seed in seeds:
@@ -268,11 +518,27 @@ def main(argv: list[str] | None = None) -> int:
         d.mkdir(parents=True, exist_ok=True)
         (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
         cov = new_coverage(theory)
+        if cap is not None:
+            name = f"h9-{seed:02d}"
+            sizer = partial(h9_run.size_case, theory, name=name, classpath=args.classpath, java=args.java)
         for case in range(CASES):
-            fx = draw_case(g, theory, seed, case, cov)
+            fx = draw_case(g, theory, seed, case, cov, sizer, cap)
+            sel = fx["selection"]
+            if "size_cap_cells" in sel:
+                log["cases"] += 1
+                log["queries_kept"] += len(fx["queries"])
+                log["redrawn"] += [{"theory": f"h9-{seed:02d}", "case": case, **r} for r in sel["size_redrawn"]]
+                log["not_drawn"] += [{"theory": f"h9-{seed:02d}", "case": case, **r} for r in sel["size_not_drawn"]]
             checked += fx["selection"]["relation_rows"]
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
+        if cap is not None and any(r["theory"] == d.name and r["kind"] == "hidden_cause" for r in log["not_drawn"]):
+            # only a not-drawn hidden-cause query can leave a family without its class B check
+            asked = {r["attr"] for r in log["redrawn"] if r["theory"] == d.name and r["kind"] == "hidden_cause"}
+            gaps = coverage_gaps(d.name, cov, asked)
+            for g in gaps:
+                cov[g["family"]]["unchecked_reason"] = "size_cap"  # marked in coverage.json, and listed in size-cap.md
+            log["coverage_gaps"] += gaps
         (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         # what the memory run reports per training world (h9_run); the totals are the line printed below
         refs = {
@@ -283,6 +549,14 @@ def main(argv: list[str] | None = None) -> int:
         done += 1
         print(
             f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {left_out} ({checked} relation rows checked in the training world and the {CASES} case worlds)"
+        )
+    if cap is not None:
+        report = size_report(cap, MAX_ATTEMPTS, log, engine)
+        (args.out / "size-cap.json").write_text(json.dumps(report, indent=1) + "\n")
+        (args.out / "size-cap.md").write_text(render_size_report(report))
+        print(
+            f"size cap {cap:,} cells: {report['queries_kept']} queries kept, {report['redrawn']} redrawn for size "
+            f"({report['redrawn_share']:.2%} of the {report['queries_sized']} sized), {len(report['not_drawn'])} not drawn"
         )
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
     print("seeds skipped (the learned theory has no parent):", skipped)

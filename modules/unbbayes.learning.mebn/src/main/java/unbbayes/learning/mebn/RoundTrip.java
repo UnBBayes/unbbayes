@@ -76,10 +76,13 @@ public final class RoundTrip {
 	static final class SizesReached extends RuntimeException {
 		private static final long serialVersionUID = 1L;
 		final long largestCliqueCells;
+		/** The network that was sized, still without a junction tree: the proof that no inference ran. */
+		final ProbabilisticNetwork network;
 
-		SizesReached(long cells) {
+		SizesReached(long cells, ProbabilisticNetwork network) {
 			super("largest clique " + cells + " cells");
 			this.largestCliqueCells = cells;
+			this.network = network;
 		}
 	}
 
@@ -90,12 +93,17 @@ public final class RoundTrip {
 	 */
 	public static long largestCliqueBeforeInference(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
 			String... arguments) throws Exception {
+		return sizesOnly(mebn, exporter, resident, arguments).largestCliqueCells;
+	}
+
+	static SizesReached sizesOnly(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident, String... arguments)
+			throws Exception {
 		try {
 			query(mebn, nativeGates(exporter), true, resident, arguments);
 		} catch (Exception e) {
 			for (Throwable t = e; t != null; t = t.getCause()) {
 				if (t instanceof SizesReached) {
-					return ((SizesReached) t).largestCliqueCells;
+					return (SizesReached) t;
 				}
 			}
 			throw e;
@@ -165,7 +173,7 @@ public final class RoundTrip {
 		LaskeySSBNGenerator generator = sizesOnly ? new LaskeySSBNGenerator(parameters) {
 			@Override
 			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
-				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()));
+				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
 			}
 		} : new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());

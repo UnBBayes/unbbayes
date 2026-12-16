@@ -216,6 +216,35 @@ def test_main_exits_4_and_says_why_when_the_engine_lacks_a_fix(tmp_path: Path, m
     assert not (tmp_path / "o").exists()
 
 
+def test_the_size_cap_report_is_copied_into_the_memory_report(tmp_path: Path):
+    from mebn_learning import h9
+
+    assert h9_run.render_size_cap(tmp_path) == ""
+    log = {
+        "cases": 10,
+        "queries_kept": 49,
+        "redrawn": [
+            {
+                "theory": "h9-01",
+                "case": 3,
+                "kind": "hidden_cause",
+                "attr": "A2",
+                "entity": "T1x0",
+                "largest_clique_cells": 10**9,
+            }
+        ],
+        "not_drawn": [],
+    }
+    (tmp_path / "size-cap.json").write_text(json.dumps(h9.size_report(400_000_000, 20, log)))
+    md = h9_run.render_size_cap(tmp_path)
+    assert (
+        md.startswith("## H9 size cap")
+        and "L = 400,000,000 cells" in md
+        and "| h9-01 | 3 | hidden_cause | A2(T1x0) | 1,000,000,000 |" in md
+    )
+    assert "### Not drawn" in md and "\n## " not in md
+
+
 def test_a_query_whose_triangulation_hit_the_safety_net_is_a_failed_query_and_both_sizes_are_in_the_row():
     data = json.loads(_line().splitlines()[-1][4:])
     tri = {
