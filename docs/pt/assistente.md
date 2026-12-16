@@ -142,7 +142,7 @@ Quando uma resposta dá errado, ou quando você quer que a equipe veja como foi 
 salve-a: clique no ícone de salvar no alto do painel, ou clique com o botão direito na conversa e
 escolha **Salvar conversa...**.
 
-![A janela de salvar: o que ela salva, uma caixa para cada parte opcional e a pasta](../assets/user-guide/assistant-save-dialog-pt-light.png)
+![A janela Salvar conversa: o que ela salva, uma caixa para cada parte opcional, a pasta, e Salvar e Cancelar](../assets/user-guide/assistant-save-dialog-pt-light.png)
 
 Ela grava dois arquivos lado a lado, com a data e a hora no nome:
 
@@ -160,10 +160,20 @@ UnBBayes. Antes de salvar, escolha o que mais entra:
 - **As instruções do assistente para o modelo.** Desmarcada de início: são longas e iguais para
   todos.
 
+Salvar fica desligado enquanto uma resposta está sendo escrita: espere ela terminar, ou clique
+em Parar.
+
 Os arquivos vão para `~/.unbbayes/conversations`, a menos que você escolha outra pasta. Depois de
-salvar, **Abrir pasta** mostra os arquivos, e **Relatar à equipe...** abre uma nova *issue* no
-GitHub, no navegador, com o modelo e os nomes dos arquivos já preenchidos. Escreva o que
-aconteceu e arraste os arquivos para a *issue*.
+salvar, o assistente diz quantos arquivos gravou e onde.
+
+![A mensagem Conversa salva: quantos arquivos, a pasta, e Abrir pasta, Relatar à equipe e Fechar](../assets/user-guide/assistant-saved-pt-light.png)
+
+**Abrir pasta** mostra os arquivos. **Relatar à equipe...** também abre a pasta, e depois uma nova
+*issue* no GitHub, no navegador, com o modelo e os nomes dos arquivos já preenchidos. Escreva o
+que aconteceu e arraste os arquivos da pasta para a *issue*. O nome da pasta começa com um ponto,
+então o Finder e a janela de escolher arquivos do navegador a escondem: abri-la é o jeito fácil de
+chegar aos arquivos. Se ela não puder ser aberta, o assistente mostra o caminho completo, com um
+botão **Copiar caminho**.
 
 **Privacidade.** Nada é enviado sozinho: salvar é sempre escolha sua, e compartilhar também. A sua
 chave de API, qualquer chave ou *token* no seu ambiente e o caminho da sua pasta pessoal (escrito

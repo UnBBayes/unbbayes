@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -533,6 +534,89 @@ public class AssistantPanelTest {
 			layOut(panel);
 			assertEquals(0, panel.scrollToLastQuestion());
 		});
+	}
+
+	/**
+	 * Save waits for the answer (#1876): while a turn runs, the header button and the menu item
+	 * are off and the button says why; when it ends, both are on again.
+	 */
+	@Test
+	public void saveIsOffWhileAnAnswerRuns() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.holdAt(0).text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse(panel.saveButtonForTest().isEnabled());
+			assertFalse(panel.saveItemForTest().isEnabled());
+			assertEquals("Save is available when the answer is finished", panel.saveButtonForTest().getToolTipText());
+		});
+		model.release.countDown();
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.saveButtonForTest().isEnabled());
+			assertTrue(panel.saveItemForTest().isEnabled());
+			assertEquals("Save this conversation to share it with the UnBBayes team",
+					panel.saveButtonForTest().getToolTipText());
+		});
+	}
+
+	/**
+	 * Report to the team (#1876) opens the conversations folder before the browser, so the
+	 * files can be dragged into the issue form.
+	 */
+	@Test
+	public void reportOpensTheFolderBeforeTheBrowser() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		settle(panel);
+		File folder = this.folder.newFolder("conversations");
+		unbbayes.assistant.ConversationExport.Saved saved = panel.saveConversationTo(folder,
+				new unbbayes.assistant.ConversationExport.Parts());
+		List<String> calls = new ArrayList<>();
+		List<File> notices = new ArrayList<>();
+		panel.setOpenerForTest(new AssistantPanel.Opener() {
+			public void open(File f) {
+				calls.add("open " + f.getName());
+			}
+
+			public void browse(java.net.URI uri) {
+				calls.add("browse " + uri.getHost());
+			}
+		}, notices::add);
+		panel.report(folder, saved);
+		assertEquals(Arrays.asList("open conversations", "browse github.com"), calls);
+		assertTrue(notices.isEmpty());
+	}
+
+	/**
+	 * When the folder can't be opened (no file manager), the report says where the files are
+	 * instead of failing silently (#1876), and still opens the issue form.
+	 */
+	@Test
+	public void aFolderThatWontOpenShowsItsPath() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		settle(panel);
+		File folder = this.folder.newFolder("conversations");
+		unbbayes.assistant.ConversationExport.Saved saved = panel.saveConversationTo(folder,
+				new unbbayes.assistant.ConversationExport.Parts());
+		List<String> calls = new ArrayList<>();
+		List<File> notices = new ArrayList<>();
+		panel.setOpenerForTest(new AssistantPanel.Opener() {
+			public void open(File f) throws Exception {
+				throw new java.io.IOException("no file manager");
+			}
+
+			public void browse(java.net.URI uri) {
+				calls.add("browse");
+			}
+		}, notices::add);
+		panel.report(folder, saved);
+		assertEquals(Arrays.asList(folder), notices);
+		assertEquals(Arrays.asList("browse"), calls);
 	}
 
 	/**

@@ -235,8 +235,8 @@ When an answer goes wrong, or you'd like the team to see how a conversation went
 click the save icon at the top of the panel, or right-click the conversation and choose
 **Save conversation...**.
 
-![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-light.png#only-light)
-![The save dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-dark.png#only-dark)
+![The Save conversation dialog: what it saves, a box for each optional part, the folder, and Save and Cancel](../assets/user-guide/assistant-save-dialog-light.png#only-light)
+![The Save conversation dialog: what it saves, a box for each optional part, the folder, and Save and Cancel](../assets/user-guide/assistant-save-dialog-dark.png#only-dark)
 
 It writes two files side by side, named after the date and time:
 
@@ -254,10 +254,19 @@ choose what else goes in:
 - **The assistant's instructions to the model.** Off by default: they are long and the same
   for everyone.
 
+Save is off while an answer is being written: wait for it to finish, or click Stop.
+
 The files go to `~/.unbbayes/conversations` unless you pick another folder. When they're saved,
-**Open folder** shows them, and **Report to the team...** opens a new GitHub issue in your
-browser, with the model and the file names filled in. Write what happened, then drag the files
-into the issue.
+the assistant says how many files it wrote and where.
+
+![The Conversation saved message: how many files, the folder, and Open folder, Report to the team and Close](../assets/user-guide/assistant-saved-light.png#only-light)
+![The Conversation saved message: how many files, the folder, and Open folder, Report to the team and Close](../assets/user-guide/assistant-saved-dark.png#only-dark)
+
+**Open folder** shows the files. **Report to the team...** opens the folder too, then a new
+GitHub issue in your browser, with the model and the file names filled in. Write what happened,
+then drag the files from the folder into the issue. The folder starts with a dot, so Finder and
+the browser's file picker hide it: opening it is the easy way to reach the files. If it can't
+be opened, the assistant shows its full path, with a **Copy path** button.
 
 **Privacy.** Nothing is sent by itself: saving is always your choice, and so is sharing. Your
 API key, any key or token in your environment, and your home folder's path (written as `~`)
