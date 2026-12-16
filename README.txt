@@ -48,6 +48,9 @@ and the candidates features and bugs for the next version in README.txt.
 last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with
 --ignore N:reason for a fix that only touched tests, the build or the docs, and paste the output on the
 release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for want of this step.
+2c. A released section never changes: a fix merged after a release goes under the next version's section,
+not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
+python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

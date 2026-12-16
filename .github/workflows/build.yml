@@ -135,9 +135,14 @@ jobs:
       # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt: a raised minor or
       # major has its section (#1403). Then the release tools' own tests, the notes check's
       # included (#1101; it needs GitHub, so it runs at release time, not here). Plain Python, a second.
+      # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
+      # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
       - name: Release notes agree with versions.txt
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
+          tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
+          git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
 
