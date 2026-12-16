@@ -593,7 +593,7 @@ public class AssistantPanel extends JPanel {
 		for (int i = 1; i <= EXAMPLES; i++) {
 			final String question = text("example" + i);
 			JButton starter = new WrappingButton(question);
-			starter.putClientProperty(FlatClientProperties.STYLE, "arc: 12; margin: 4,10,4,10");
+			starter.putClientProperty(FlatClientProperties.STYLE, STARTER_STYLE);
 			starter.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
 			starter.setAlignmentX(LEFT_ALIGNMENT);
 			starter.getAccessibleContext().setAccessibleName(question); // the plain text, not the HTML
@@ -604,6 +604,22 @@ public class AssistantPanel extends JPanel {
 			}
 			startersPanel.add(starter);
 		}
+		// a starter's height depends on the strip's width, which its parent sets only after asking
+		// the strip's preferred size: when the width changes, lay out again, or a starter that now
+		// wraps to more lines keeps its old height and its last lines are cut off (#2164)
+		startersPanel.addComponentListener(new java.awt.event.ComponentAdapter() {
+			private int laidOutAt = -1;
+
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				int width = startersPanel.getWidth();
+				if (width != laidOutAt) {
+					laidOutAt = width;
+					starterRelayouts++;
+					startersPanel.revalidate();
+				}
+			}
+		});
 		startersPanel.setVisible(false);
 		startersPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(startersPanel);
@@ -761,11 +777,49 @@ public class AssistantPanel extends JPanel {
 		input.requestFocusInWindow();
 	}
 
-	/** The welcome note, and the example questions as buttons that send themselves (#1855). */
+	/**
+	 * The starters' look in both themes (#2164, the Product designer's review of #2129): the
+	 * input's own look, the panel surface with a 1 px border, and the focus colour on hover and
+	 * focus. FlatLaf's default button is a solid grey fill in dark, which read as disabled.
+	 * Style keys, not colours, so each theme picks its own.
+	 */
+	static final String STARTER_STYLE = "arc: 12; margin: 4,10,4,10; borderWidth: 1; "
+			+ "background: $Panel.background; hoverBackground: $Panel.background; "
+			+ "pressedBackground: $Panel.background; borderColor: $Component.borderColor; "
+			+ "hoverBorderColor: $Component.focusColor; focusedBorderColor: $Component.focusColor";
+
+	/**
+	 * The welcome note, and the example questions as buttons that send themselves (#1855). Focus
+	 * goes to the message box, since typing is the main path; the starters come before it in the
+	 * Tab order, so Shift-Tab reaches them (#2164).
+	 */
 	private void welcome() {
 		note(text(settings.isAskFirst() ? "welcomeAskFirst" : "welcome"));
 		startersPanel.setVisible(true);
 		startersPanel.revalidate();
+		focusInput();
+	}
+
+	/** The component the panel last asked to focus, for tests: focus can't be seen headless. */
+	private java.awt.Component focusAsked;
+
+	/** Puts the focus in the message box now, or when the panel is first shown (#2164). */
+	private void focusInput() {
+		focusAsked = input;
+		if (!input.requestFocusInWindow() && !input.isShowing()) {
+			// not on screen yet (the window is still being built): once it is, unless the user moved on
+			input.addHierarchyListener(new java.awt.event.HierarchyListener() {
+				@Override
+				public void hierarchyChanged(java.awt.event.HierarchyEvent e) {
+					if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && input.isShowing()) {
+						input.removeHierarchyListener(this);
+						if (focusAsked == input) {
+							input.requestFocusInWindow();
+						}
+					}
+				}
+			});
+		}
 	}
 
 	/** Sends {@code question} as if typed, as a starter button does. */
@@ -786,8 +840,8 @@ public class AssistantPanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		WrappingButton(String text) {
+			// no tooltip: it would repeat the label, and screen readers read both (#2164)
 			super("<html>" + escape(text) + "</html>");
-			setToolTipText(text);
 		}
 
 		@Override
@@ -2213,6 +2267,29 @@ public class AssistantPanel extends JPanel {
 	/** For tests: applies or rejects. */
 	void decideForTest(boolean apply) {
 		decide(apply);
+	}
+
+	/** For tests: the component the panel last asked to have the focus (#2164). */
+	java.awt.Component focusAskedForTest() {
+		return focusAsked;
+	}
+
+	/** How many times the starter strip asked to be laid out again for a new width (#2164). */
+	private int starterRelayouts;
+
+	/** For tests: how many times the starter strip was laid out again for a new width. */
+	int starterRelayoutsForTest() {
+		return starterRelayouts;
+	}
+
+	/** For tests: the strip that holds the starter buttons. */
+	JPanel startersPanelForTest() {
+		return startersPanel;
+	}
+
+	/** For tests: the message box. */
+	JTextArea inputForTest() {
+		return input;
 	}
 
 	/** For tests: the starter suggestion buttons (#1855), in order. */
