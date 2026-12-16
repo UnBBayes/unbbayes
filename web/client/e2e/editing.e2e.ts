@@ -54,6 +54,29 @@ async function connect(page: Page, from: string, to: string) {
   }
 }
 
+// A new network has no nodes, which is how every network starts: the editor says nothing about beliefs that
+// cannot be computed yet (#1881). The server does answer the beliefs request with that error, so the check waits
+// for the answer before it looks for an alert.
+test('a new empty network shows no alert about beliefs', async ({ page }) => {
+  const answers: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => answers.push(typeof payload === 'string' ? payload : payload.toString())));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
+  await page.waitForURL(/\?network=/);
+  await waitForEditor(page);
+  await expect(page.getByText('0 nodes · 0 arcs')).toBeVisible();
+  await expect.poll(() => answers.some((a) => a.includes('beliefs')), { message: 'the server answered the beliefs request' }).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText(/Beliefs could not be computed/)).toHaveCount(0);
+
+  // placing the first node leaves the canvas without an alert too
+  await page.getByRole('button', { name: /^Chance node/ }).click();
+  await page.locator('.react-flow__pane').click({ position: { x: 300, y: 150 } });
+  await expect(page.getByTestId('node-Node1')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('build a two-node network, fill a table, undo and redo', async ({ page }) => {
   const ops = sentOps(page);
   const beliefs = new Beliefs(page);

@@ -137,3 +137,77 @@ test('two visitors see only their own evidence and edits', async ({ browser }, t
   await a.context().close();
   await b.context().close();
 });
+
+// The first five minutes of a new visitor (#1881): an empty canvas, two nodes and an arc, evidence. A visitor
+// did none of the things that could go wrong yet, so nothing here may raise an alert or a toast the visitor did
+// not cause. A watcher in the page records every alert that ever appears (an alert can come and go between two
+// looks), and the test fails on any. On rc6 the empty canvas already showed "Beliefs could not be computed".
+test('first five minutes: no alert nobody asked for', async ({ page }, testInfo) => {
+  await reserveCreations(1);
+  await page.addInitScript(() => {
+    (window as unknown as { __alerts: string[] }).__alerts = [];
+    const seen = (window as unknown as { __alerts: string[] }).__alerts;
+    new MutationObserver(() => {
+      document.querySelectorAll('[role="alert"]').forEach((el) => {
+        const text = (el.textContent ?? '').trim();
+        if (text && !seen.includes(text)) {
+          seen.push(text);
+        }
+      });
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  const alerts = () => page.evaluate(() => (window as unknown as { __alerts: string[] }).__alerts);
+  const frames: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => frames.push(typeof payload === 'string' ? payload : payload.toString())));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
+  await page.waitForURL(/\?network=/);
+  await connected(page);
+  await expect(page.getByText('0 nodes · 0 arcs')).toBeVisible();
+  // the server answers the beliefs request of an empty network; give that answer time to arrive and to show
+  await expect.poll(() => frames.some((f) => f.includes('beliefs'))).toBe(true);
+  await page.waitForTimeout(1000);
+  await shot(page, testInfo, '6-first-five-minutes-1-empty');
+
+  const pane = page.locator('.react-flow__pane');
+  const chance = page.getByRole('button', { name: /^Chance node/ });
+  await chance.click();
+  await pane.click({ position: { x: 300, y: 150 } });
+  await expect(page.getByTestId('node-Node1')).toBeVisible();
+  await chance.click();
+  await pane.click({ position: { x: 300, y: 450 } });
+  await expect(page.getByTestId('node-Node2')).toBeVisible();
+
+  // an arc from Node1 to Node2, drawn by hand; the drag is tried again if it started before the handles were ready
+  const centre = async (selector: string) => {
+    const box = (await page.locator(selector).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  for (let attempt = 0; attempt < 3 && (await page.locator('.react-flow__edge').count()) === 0; attempt++) {
+    await page.waitForTimeout(500);
+    const a = await centre('[data-testid="node-Node1"] .react-flow__handle.source');
+    const b = await centre('[data-testid="node-Node2"] .react-flow__handle.target');
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + (b.x - a.x) / 4, a.y + (b.y - a.y) / 4, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  }
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1);
+  await expect(page.getByText('2 nodes · 1 arc')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await shot(page, testInfo, '6-first-five-minutes-2-two-nodes-one-arc');
+
+  await page.getByLabel('Observe Node1 = yes').first().click();
+  await expect(page.getByText(/P\(evidence\) = /).first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  await shot(page, testInfo, '6-first-five-minutes-3-evidence');
+
+  // the alerts go to a file per browser, for the gate's manifest (flow first-five-minutes, unexpected_alerts)
+  const seen = await alerts();
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(`${SHOTS}/${testInfo.project.name}-6-first-five-minutes-alerts.json`, JSON.stringify({ unexpected_alerts: seen }, null, 1));
+  expect(seen, 'alerts that appeared in the first five minutes').toEqual([]);
+});
