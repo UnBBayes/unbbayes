@@ -155,7 +155,8 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
 1. **Read the data.** `TextModeConstructionController` reads the file: the first line gives the variable
    names, every other line a case. It makes one `LearningNode` per column, whose states are the values in that
    column, and a matrix of state indexes. The second argument, `null` here, can be a network whose nodes fix
-   the states each variable may take.
+   the states each variable may take. Since version 1.15.0 it also reads comma-separated files with a header
+   row; see [Read a CSV file](#read-a-csv-file).
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
    (`Scoring` or `IC`), the algorithm (`K2`, `B`, `HillClimbing`, `Tabu`, `GES`, `GES_DAG` or `MMHC`; `CBL-A`,
@@ -164,7 +165,13 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    parameter (empty for the default). K2 follows the order of the columns and keeps a parent only if the score
    rises by more than 10 to the power of the parameter; `BIC`, `AIC` and `K2` are natural logarithms, 2.3 times the base-10 `MDL` and `GH`, so the same
    threshold lets more arcs through. See [Choose the score and the search](#choose-the-score-and-the-search).
-   `buildNet(true)` adds the arcs to the learning nodes.
+   `buildNet(true)` adds the arcs to the learning nodes. In code nothing is chosen for you: the program
+   passes the four strings. **Tools > Learning** starts on GES with BIC since version 1.15.0, the best single
+   learner on the benchmark, and warns before running K2 on a variable order nobody chose
+   ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083)). This program keeps K2 because the order of
+   Chest_Clinic.txt's columns follows the causes. Undirected edges, which GES, PC-stable and CBL-B leave
+   when the data can't tell a direction, come out of `buildNet` oriented as one DAG of their equivalence
+   class, with no new v-structure ([#1672](https://github.com/UnBBayes/unbbayes/issues/1672)).
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
    as the **Rebuild net structure and return to edit mode** button does. Until then every table is uniform.
    `getLearnedNet()` is the result, an ordinary `ProbabilisticNetwork`: save it with `new NetIO().save(file, net)`.
@@ -174,6 +181,76 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    marginals, as **Propagate evidence** does.
 
 To try another algorithm, change the four strings: for example `{ "Scoring", "B", "GHS", "" }`.
+
+## Read a CSV file
+
+Since version 1.15.0 the reader takes comma-separated files with a header row
+([#1084](https://github.com/UnBBayes/unbbayes/issues/1084)). A file is read as CSV when its name ends in `.csv` or
+its first line has a comma, so `new TextModeConstructionController(new File("survey.csv"), null)` works as it
+does for a `.txt` file. `CsvDataSet` (in `unbbayes.learning.io`) turns the CSV into the whitespace table the
+learners read. It follows RFC 4180 quoting, drops Excel's byte order mark, and turns spaces inside a value into
+`_`, so `"No visit"` becomes the state `No_visit`. An empty field is a missing value. Other markers, such as
+`-99` or `NA`, count as missing only when you declare them
+([#1308](https://github.com/UnBBayes/unbbayes/issues/1308)); a category such as `None` stays a state unless declared.
+`CsvDataSet.read` counts each column's missing values, which helps before you learn.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=ReadCsv -->
+
+```java title="ReadCsv.java"
+import java.io.File;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.Set;
+
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.io.CsvDataSet;
+import unbbayes.prs.bn.LearningNode;
+
+/** Reads a comma-separated file with a header row, with -99 declared as a missing value. */
+public class ReadCsv {
+
+    public static void main(String[] args) throws Exception {
+        // a small export: a quoted value with a space, an empty field, and -99 for "not asked"
+        String csv = "Visit,Smoker,Cancer\n"
+                + "\"No visit\",yes,absent\n"
+                + "Visit,no,absent\n"
+                + "\"No visit\",,present\n"
+                + "Visit,yes,-99\n";
+        File file = File.createTempFile("survey", ".csv");
+        file.deleteOnExit();
+        Files.write(file.toPath(), csv.getBytes(StandardCharsets.UTF_8));
+        Set<String> missing = Collections.singleton("-99");
+
+        // 1. What the reader will make of it: missing values per column
+        CsvDataSet.Reading reading = CsvDataSet.read(new StringReader(csv), "?", missing);
+        System.out.println("Missing values: " + reading.getMissingCounts());
+
+        // 2. Read it for learning: the header names the variables
+        TextModeConstructionController reader = new TextModeConstructionController(
+                CsvDataSet.open(file, "?", missing), null);
+        System.out.println("Read " + reader.getCaseNumber() + " cases");
+        for (LearningNode variable : reader.getVariablesList()) {
+            StringBuilder states = new StringBuilder();
+            for (int s = 0; s < variable.getStatesSize(); s++) {
+                states.append(s == 0 ? "" : ", ").append(variable.getStateAt(s));
+            }
+            System.out.println("  " + variable.getName() + ": " + states);
+        }
+    }
+}
+```
+
+```text title="Output"
+Missing values: {Visit=0, Smoker=1, Cancer=1}
+Read 4 cases
+  Visit: No_visit, Visit
+  Smoker: yes, no
+  Cancer: absent, present
+```
+
+Missing values are not states: the learners skip them, and `ParameterFitter` uses EM for them (next section).
 
 ## Add what you know: constraints, priors, counts and missing values
 
@@ -416,8 +493,10 @@ Pdag dag = ges.getDag();                       // one DAG of the class
 double[] trace = ges.getTrace();               // the score after every Insert and Delete
 ```
 
-In `TextModeLearningToolkit` it is the algorithm `GES` (the class, undirected edges as mutual parents) or
-`GES_DAG` (one DAG), with any metric; the parameter may be `maxMoves=N`. Parents the variables already
+In `TextModeLearningToolkit` it is the algorithm `GES` or `GES_DAG`, with any metric. `AlgorithmController`
+leaves the class's undirected edges as mutual parents for `GES`, and `buildNet` then orients them as one DAG
+of the class (since 1.15.0, [#1672](https://github.com/UnBBayes/unbbayes/issues/1672)); `GES_DAG` gives
+that DAG directly; the parameter may be `maxMoves=N`. Parents the variables already
 have are kept as required arcs. On data sampled from Alarm (37 variables, 10,000 cases), GES with BIC
 finds 44 of the 46 edges with 4 extra in about 0.15 seconds, and ends at a higher BIC than hill climbing
 and tabu search.

@@ -51,8 +51,9 @@ public final class ToolMentions {
 					"double-click a state in the evidence tree on the left, then click **%s**" },
 			{ "clear_evidence", "resetBeliefsToolTip", "click **%s** in the toolbar" },
 			{ "add_edge", "arcToolTip", "click **%s**, then drag from the parent to the child" },
-			{ "set_cpt", null, "select the node to show its table in the **Table** tab, and edit it there" },
-			{ "suggest_cpt", null, "select the node to show its table in the **Table** tab, and edit it there" },
+			{ "set_cpt", "CPFTableTitle", "select the node to show its table in the **%s** tab, and edit it there" },
+			{ "suggest_cpt", "CPFTableTitle",
+					"select the node to show its table in the **%s** tab, and edit it there" },
 	};
 
 	static {
@@ -73,6 +74,14 @@ public final class ToolMentions {
 		PHRASES.put("expected_utilities", "the expected utilities");
 		PHRASES.put("search_docs", "the user guide");
 	}
+
+	/**
+	 * A question about the tools themselves (#1872): the MCP server, or the action layer whose
+	 * actions the tools are, in English or Portuguese. Its answer is meant to name tools.
+	 */
+	private static final Pattern ABOUT_TOOLS = Pattern.compile(
+			"\\bmcp\\b|\\baction\\s+layer\\b|\\bcamada\\s+de\\s+a[cç][oõ]es\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/** JSON in prose: "({", or "{" followed by a quoted key. */
 	private static final Pattern JSON = Pattern.compile("\\(\\s*\\{|\\{\\s*\"[^\"]*\"\\s*:");
@@ -107,6 +116,33 @@ public final class ToolMentions {
 			ret.add("JSON");
 		}
 		return new ArrayList<String>(ret);
+	}
+
+	/**
+	 * The tool names an answer to {@code question} may use (#1872): every one when the question is
+	 * about the MCP server or the action layer ({@link #ABOUT_TOOLS}), else those the question
+	 * names itself, as a whole word ("what does set_evidence do?"). The check of #1728 skips them,
+	 * so the answer is neither sent back nor rewritten for naming them.
+	 *
+	 * @param question the user's message, may be null
+	 * @param tools    every tool name the model was offered
+	 * @return the names that are allowed, empty if none
+	 */
+	static Set<String> asked(String question, Collection<String> tools) {
+		Set<String> ret = new LinkedHashSet<String>();
+		if (question == null) {
+			return ret;
+		}
+		if (ABOUT_TOOLS.matcher(question).find()) {
+			ret.addAll(tools);
+			return ret;
+		}
+		for (String tool : tools) {
+			if (Pattern.compile("(?<![\\w])" + Pattern.quote(tool) + "(?![\\w])").matcher(question).find()) {
+				ret.add(tool);
+			}
+		}
+		return ret;
 	}
 
 	/**

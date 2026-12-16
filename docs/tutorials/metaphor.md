@@ -39,6 +39,9 @@ From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), downlo
 `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on Windows):
 the **Tools** menu now has **Medical Metaphor** and **AFIN Metaphor**. Each plug-in works on its own.
 
+For Java projects, Medical Metaphor is also on Maven Central, as `org.unbbayes:unbbayes.metaphor` (from 1.3.0;
+see the module's `README.txt` for the dependency).
+
 ### Find the plug-ins
 
 Open the **Tools** menu: **Medical Metaphor** and **AFIN Metaphor** each have their own icon. Since Medical Metaphor and AFIN Metaphor 1.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.

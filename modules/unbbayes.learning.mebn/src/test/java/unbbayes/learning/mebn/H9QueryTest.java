@@ -1,0 +1,97 @@
+package unbbayes.learning.mebn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+/** The one-query entry point of the R27 harness: a committed H9 query gives the learner's posterior and the junction tree's sizes. */
+public class H9QueryTest {
+
+	@Test
+	public void oneQueryReportsItsDifferenceAndItsCliqueSizes() throws Exception {
+		JSONObject r = H9Query.run(new File("src/test/resources/h9"), "h9-01", "case-00", 0);
+		assertEquals("h9-01:case-00:0", r.getString("key"));
+		assertTrue(r.toString(), r.getDouble("difference") <= 1e-6);
+		assertTrue(r.toString(), r.getLong("largest_clique_cells") > 0);
+		assertTrue(r.toString(), r.getLong("total_clique_cells") >= r.getLong("largest_clique_cells"));
+		assertTrue(r.getString("kind").length() > 0 && r.getDouble("seconds") >= 0);
+	}
+
+	/** The size before inference is the engine's own triangulation, so it is the largest clique that the full run then builds. */
+	@Test
+	public void theLargestCliqueBeforeInferenceIsWhatTheRunBuilds() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		for (int q = 0; q < 5; q++) {
+			JSONObject before = H9Query.sizes(dir, "h9-05", "case-00", q);
+			JSONObject run = H9Query.run(dir, "h9-05", "case-00", q);
+			assertTrue(before + " vs " + run, before.getLong("largest_clique_cells") > 0);
+			assertEquals(before.toString(), run.getLong("largest_clique_cells"), before.getLong("largest_clique_cells"));
+			// with a core that has the restarts (#2151), sizing and running also agree on the plain order, the kept order and the restarts
+			if (!before.isNull("triangulation")) {
+				JSONObject a = before.getJSONObject("triangulation");
+				JSONObject b = run.getJSONObject("triangulation");
+				assertEquals(a + " vs " + b, a.toString(), b.toString());
+				assertEquals(a.toString(), before.getLong("largest_clique_cells"), a.getLong("chosen_largest_clique_cells"));
+				assertTrue(a.toString(), !a.getBoolean("safety_net_fired"));
+			} else {
+				assertTrue(run.toString(), run.isNull("triangulation"));
+			}
+		}
+	}
+
+	/**
+	 * The engine report tells what is on the class path, as the H9 run reads it before it starts: the MEBN plug-in is built from source in the
+	 * reactor and has #2093; whether the core has #2124 depends on where it is loaded from (the released 4.49.0 jar does not), so this test
+	 * checks that the report agrees with the classes themselves and does not assume either.
+	 */
+	@Test
+	public void theEngineReportAgreesWithTheClassesOnThePath() throws Exception {
+		JSONObject e = H9Query.engine();
+		boolean tolerance = true;
+		try {
+			unbbayes.prs.bn.PotentialTable.class.getDeclaredField("NORMALIZE_TOLERANCE");
+		} catch (NoSuchFieldException x) {
+			tolerance = false;
+		}
+		assertEquals(e.toString(), tolerance, e.getBoolean("core_has_2124_tolerance"));
+		boolean minFill = true;
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getDeclaredMethod("getMinFillNode", java.util.List.class);
+		} catch (NoSuchMethodException x) {
+			minFill = false;
+		}
+		assertEquals(e.toString(), minFill, e.getBoolean("core_has_2109_min_fill"));
+		boolean restarts = true;
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getMethod("getLastTriangulationReport");
+		} catch (NoSuchMethodException x) {
+			restarts = false;
+		}
+		assertEquals(e.toString(), restarts, e.getBoolean("core_has_2151_restarts"));
+		assertEquals(e.toString(), restarts, e.getJSONObject("triangulation_constants").length() == 5);
+		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
+		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
+	}
+
+	/** Sizing builds the SSBN and triangulates it, and stops there: no junction tree is compiled, so no clique table exists and nothing is propagated. */
+	@Test
+	public void sizingRunsNoInference() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		org.json.JSONObject theory = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(new File(dir, "h9-05/theory.json").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8));
+		org.json.JSONObject fx = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(new File(dir, "h9-05/case-00.json").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8));
+		org.json.JSONObject q = fx.getJSONArray("queries").getJSONObject(1);
+		TheoryExporter exporter = new TheoryExporter();
+		unbbayes.prs.mebn.MultiEntityBayesianNetwork mebn = exporter.export(theory, "h9-05");
+		java.util.List<String> before = new java.util.ArrayList<String>();
+		Findings.load(mebn, fx, before);
+		RoundTrip.SizesReached r = RoundTrip.sizesOnly(mebn, exporter, q.getString("attr"), q.getString("entity"));
+		assertTrue(r.largestCliqueCells > 0);
+		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
+	}
+}

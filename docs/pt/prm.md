@@ -153,6 +153,10 @@ está.
 Definir ali as dependências e suas probabilidades leva mais passos do que cabe numa página de "experimente";
 esta página para no esquema.
 
+Com o PRM - RU instalado, **Arquivo > Abrir...** (*File > Open...*) vai direto para a escolha do arquivo, seja
+qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **New data source**
+([#2034](https://github.com/UnBBayes/unbbayes/issues/2034)).
+
 ## Problemas conhecidos
 
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, abre, mas não

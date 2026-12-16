@@ -38,7 +38,7 @@ public class NeuralNetworkResource extends ListResourceBundle{
     {"helpTopicsMenu","Help Topics"},
     {"advancedOptionsMenu","Advanced Options..."},
     {"settingsPanel","Settings"},
-    {"chartPanel","Trainning Chart"},
+    {"chartPanel","Training Chart"},
     {"inferencePanel","Inference"},
     {"exception","Exception"},
     {"openFileSuccess","File opened successfully"},

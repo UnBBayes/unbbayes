@@ -645,3 +645,58 @@ and R15 and R16 in
       drawing of queries (a largest clique of at most a fixed number of cells, set from development
       measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
       agreement, before the run. Until it's agreed, this reading doesn't narrow H9.
+35. **R28 (reading): H9's `ANY` aggregations exported as counts.** Ruled on 16 December 2026 at 07:08 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762340388). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The construct.** A learned `ANY` feature is a deterministic OR over related instances (over the
+      *other* ones when the slot excludes the entity itself). The count form adds, for each parent entity,
+      aggregated attribute and state, one count of the related instances in that state, capped. Each
+      entity's feature is a deterministic function of that count and, where the slot excludes it, of its
+      own value. In exact arithmetic the distribution is the same, so this is an encoding, as the copy node
+      of R26 is. The plan's text doesn't change.
+    - **In the export, not after it.** The counts are written in the exported MTheory, and UnBBayes builds
+      the situation-specific network from it. A rewrite of the network after UnBBayes has built it never
+      enters H9's registered run. It may be reported as exploratory.
+    - **Chosen from the model, and the default.** The rule that picks the families reads the learned
+      theory and is fixed in code before the run freeze. It never depends on query sizes, cliques or
+      results. One form (a count node per parent entity, or a chain of capped counters) is the export as
+      shipped for every qualifying family in every query.
+    - **Exact.** The cap is above every threshold that a feature asks (2 for "any" and "any other"). A
+      family that would need more isn't exported with the construct, and isn't approximated.
+    - **Accepted before the run freeze** when its posteriors equal the direct form within 1e-6 on every
+      development query where the direct form fits, and the learner's exact reference within 1e-6 on all
+      development queries. A test makes the same comparison on a small fixture.
+    - **Reported** per query: whether the construct was used, and in how many families. If any query uses
+      it, those queries are their own row (count and worst difference), and the release text says the
+      export aggregates by counts.
+    - **The size cap of version 1.4 stays.** L is measured at the run freeze with this construct and the
+      core that has the seeded restarts of #2151 (`7dd6f3c78`). If the construct isn't in the exporter by
+      then, the cap and R23 apply as they stand.
+36. **R29 (reading): the exporter's state-order bug (#2182) and H9.** Ruled on 16 December 2026 at 07:34 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762911962). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The bug.** UnBBayes sorts a node's states by name, and the exporter picks states by list position.
+      From 11 states up, the exported MTheory silently uses the wrong state (#2182).
+    - **H9 is outside it.** Section 2.1 gives G-main 2 to 4 states per attribute. The generator draws them
+      in that range, and H9's harness keeps the G-main range. The nodes the exporter adds (the `ANY`
+      helpers, the copy nodes of R26, the counts of R28) have 2 or 3 states.
+    - **Checked, not asserted.** Before the run, H9's harness reads the state count of every attribute of
+      every training and query world and learned theory, and of every node of every exported MTheory.
+      It writes the largest in the run report, and it refuses to start if any attribute has more than
+      10 states. A world with 11 or more states is never dropped or skipped: the run waits until #2182
+      merges. Under section 2.1 that can't happen, so the check narrows nothing.
+37. **R30 (reading): no old core in a registered H9 run.** Ruled on 16 December 2026 at 07:47 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7763178475). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The flag.** H9's harness refuses a core without the restarts of #2151. `--allow-old-core` (#2127)
+      waives that refusal for a comparison with an old core, and records it in the report: `allow_old_core`
+      in the engine block and an "OLD CORE ALLOWED" line. The harness doesn't stop a freeze run from
+      using it.
+    - **The check.** The report of the confirmatory H9 run, and that of the development measurement that
+      sets L (amendment 4), must have no `allow_old_core`, no "OLD CORE ALLOWED" line, and
+      `core_has_2151_restarts` true, with the core's triangulation constants as merged in `7dd6f3c78`.
+      The run-freeze pull request quotes those fields from the report of the run it records, and its
+      reviewer checks them.
+    - **A report that fails** belongs to a run that isn't the registered run and can't set L. The run is
+      made again on the right core. It is never kept with a note, and its numbers aren't mixed into the
+      record. A comparison run made with the flag may be reported as exploratory, under its own label.
