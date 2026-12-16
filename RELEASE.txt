@@ -10,6 +10,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	1735		log4j 1.2 (end of life since 2015, with open CVEs) is removed. The core logs through SLF4J with Log4j 2 as the backend, the zip's log4j2.xml (next to the launchers) sets the levels, and plug-ins that call org.apache.log4j keep working through log4j-1.2-api. A log4j.properties or log4j.xml file is no longer read; see README.txt.
+2	2091		Normalisation tolerance tightened from 5e-5 to 1e-6: PotentialTable.normalize() left a table whose sum was within 5e-5 of 1 as it was, so junction tree marginals could be off by up to 5e-5; it now rescales when the sum is more than 1e-6 from 1.
 
 
 API CHANGES (source and binary)
