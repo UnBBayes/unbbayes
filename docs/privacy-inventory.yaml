@@ -35,6 +35,3 @@ hosts:
   - host: unbbayes.org
     purpose: the assistant's search of this documentation, only when the assistant is in use
     conditional: true
-  - host: www.pr-owl.org
-    purpose: "PR-OWL 2 (Protégé) plug-in, and MEDG on it: opening an ontology that imports http://www.pr-owl.org/pr-owl.owl; to be removed by #2177"
-    conditional: true

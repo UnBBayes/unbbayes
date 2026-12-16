@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
@@ -218,6 +219,23 @@ public class PROWL2DecisionIO extends Protege41CompatiblePROWL2IO implements IPR
 		if (this.getPROWL2DecisionDefinitionIRIMapper() != null) {
 			manager.addIRIMapper(this.getPROWL2DecisionDefinitionIRIMapper());
 		}
+	}
+
+	/**
+	 * Adds the PR-OWL 2 Decision mapper to the PR-OWL 2 one, so that Protege, which loads a MEDG file with
+	 * its own manager, also reads pr-owl-decision.owl and the definitions it imports from the copies the
+	 * plug-in ships, not from www.pr-owl.org (#2177). That mapper resolves only to local copies, or to
+	 * nothing, so it is always safe to add.
+	 *
+	 * @return the PR-OWL 2 mapper (if local) and the PR-OWL 2 Decision mapper
+	 */
+	@Override
+	protected List<OWLOntologyIRIMapper> getLocalIRIMappers() {
+		List<OWLOntologyIRIMapper> mappers = super.getLocalIRIMappers();
+		if (this.getPROWL2DecisionDefinitionIRIMapper() != null) {
+			mappers.add(this.getPROWL2DecisionDefinitionIRIMapper());
+		}
+		return mappers;
 	}
 
 	/* (non-Javadoc)
