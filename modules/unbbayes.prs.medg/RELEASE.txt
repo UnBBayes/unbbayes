@@ -6,6 +6,10 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1805		The decision-node and utility-node buttons are SVG icons that follow the light and dark themes.
 
+BUG LIST
+Number	Request ID	Summary
+2	2177		Opening a MEDG file read the PR-OWL 2 Decision definitions from www.pr-owl.org through Protege instead of the copies the plug-in ships; the examples now open without the network.
+
 
 UNBBAYES MEDG PLUGIN - VERSION 0.0.5
 ----------------------------
