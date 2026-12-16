@@ -189,8 +189,17 @@ def classify(
         largest_clique_cells=data["largest_clique_cells"],
         total_clique_cells=data["total_clique_cells"],
     )
+    tri = data.get("triangulation") or {}
+    row.update(
+        first_order_largest_clique=tri.get("first_largest_clique_cells"),
+        restarts_run=tri.get("restarts_run"),
+        safety_net_fired=bool(tri.get("safety_net_fired")),
+    )
     footprint = row["peak_footprint_gb"]
-    if footprint is not None and footprint > limit_gb:
+    if row["safety_net_fired"]:
+        row["status"] = "failed"
+        row["reason"] = "the triangulation's wall-clock safety net fired, so its order depends on the machine"
+    elif footprint is not None and footprint > limit_gb:
         row["status"] = "over_limit"
     elif data["difference"] > BAR:
         row["status"] = "different"
@@ -217,14 +226,15 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
             f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree."
         ),
         "",
-        "| query | kind | largest clique (cells) | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         diff = "-" if r["difference"] is None else f"{r['difference']:.1e}"
         secs = "-" if r["seconds"] is None else f"{r['seconds']:.0f}"
         out.append(
-            f"| {r['key']} | {r['kind'] or '-'} | {_cells(r['largest_clique_cells'])} | {_cells(r['total_clique_cells'])} | "
+            f"| {r['key']} | {r['kind'] or '-'} | {_cells(r.get('first_order_largest_clique'))} | {_cells(r['largest_clique_cells'])} | "
+            f"{'-' if r.get('restarts_run') is None else r['restarts_run']} | {_cells(r['total_clique_cells'])} | "
             f"{_gb(r['peak_footprint_gb'])} | {_gb(r['peak_rss_gb'])} | {secs} | {diff} | {r['status']} |"
         )
     r23 = [r for r in rows if r["status"] != "ok"]
@@ -251,7 +261,7 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     return "\n".join(out)
 
 
-ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093"
+ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
 
 
 def _git_state(path: str) -> str | None:
@@ -299,6 +309,8 @@ def engine_problems(info: dict) -> list[str]:
         out.append("the core lacks #2091's normalisation tolerance (PotentialTable.NORMALIZE_TOLERANCE, #2124)")
     if not info.get("core_has_2109_min_fill"):
         out.append("the core lacks #2109's minimum-fill triangulation (JunctionTreeAlgorithm.getMinFillNode, #2116)")
+    if not info.get("core_has_2151_restarts"):
+        out.append("the core lacks #2109's seeded restarts (JunctionTreeAlgorithm.getLastTriangulationReport, #2151)")
     if not info.get("plugin_has_2093"):
         out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
     return out
@@ -317,6 +329,11 @@ def render_engine(info: dict) -> str:
             "## Engine used",
             "",
             f"- core: {src('core')}; has #2091's tolerance (#2124): {info['core_has_2124_tolerance']}; has #2109's minimum-fill triangulation (#2116): {info['core_has_2109_min_fill']}",
+            f"- triangulation restarts (#2151): {info.get('core_has_2151_restarts')}; constants of the core: "
+            + ", ".join(
+                f"{k.removeprefix('DEFAULT_TRIANGULATION_').lower()} {v:,}"
+                for k, v in (info.get("triangulation_constants") or {}).items()
+            ),
             f"- MEBN plug-in: {src('plugin')}; has #2093: {info['plugin_has_2093']}",
             f"- learning module (harness): {src('harness')}",
             f"- Java: {info['java']}",

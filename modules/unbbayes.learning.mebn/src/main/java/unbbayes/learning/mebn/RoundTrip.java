@@ -112,10 +112,37 @@ public final class RoundTrip {
 	}
 
 	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
+	/**
+	 * What the last triangulation of this JVM did (#2109, #2151): the largest clique of the plain deterministic order, of the one kept, the
+	 * restarts run and whether the wall-clock safety net fired; null when the core has no restarts. Read by reflection because this module is
+	 * compiled against a released core. One query runs at a time in a JVM, so a static is enough.
+	 */
+	static volatile org.json.JSONObject lastTriangulation = null;
+
+	static org.json.JSONObject triangulationOf(Object algorithm) {
+		try {
+			Object report = algorithm.getClass().getMethod("getLastTriangulationReport").invoke(algorithm);
+			if (report == null) {
+				return null;
+			}
+			Class<?> c = report.getClass();
+			return new org.json.JSONObject().put("first_largest_clique_cells", c.getMethod("getFirstLargestCliqueCells").invoke(report))
+					.put("chosen_largest_clique_cells", c.getMethod("getChosenLargestCliqueCells").invoke(report))
+					.put("restarts_run", c.getMethod("getRestartsRun").invoke(report))
+					.put("chosen_restart", c.getMethod("getChosenRestart").invoke(report))
+					.put("safety_net_fired", c.getMethod("isSafetyNetFired").invoke(report));
+		} catch (NoSuchMethodException e) {
+			return null;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	static long largestClique(ProbabilisticNetwork net) {
 		unbbayes.prs.bn.JunctionTreeAlgorithm jta = new unbbayes.prs.bn.JunctionTreeAlgorithm(net);
 		jta.moralize(net);
 		List<unbbayes.prs.INode> order = jta.triangulate(net);
+		lastTriangulation = triangulationOf(jta);
 		Map<unbbayes.prs.INode, Integer> position = new java.util.HashMap<unbbayes.prs.INode, Integer>();
 		for (int i = 0; i < order.size(); i++) {
 			position.put(order.get(i), i);
@@ -186,6 +213,7 @@ public final class RoundTrip {
 				}
 			}
 		}
+		lastTriangulation = triangulationOf(ssbn.getAlgorithm());
 		long largest = -1, total = -1;
 		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork && ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree() != null) {
 			largest = 0;

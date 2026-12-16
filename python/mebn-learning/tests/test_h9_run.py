@@ -80,10 +80,12 @@ def test_another_failure_keeps_its_last_line_and_a_busy_lock_is_not_a_result():
 
 def test_render_has_the_columns_of_the_ruling_with_two_decimals():
     md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), _hr(8.254), int(8.1 * GB))], "19g", 20.0)
+    # the ruled columns, with the two sizes of the restarts (the plain order and the kept one) in place of the one
     assert (
-        "| largest clique (cells) | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |" in md
+        "| largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
+        in md
     )
-    assert "| h9-01:case-00:0 | all_causes | 1,000 | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+    assert "| h9-01:case-00:0 | all_causes | not measured | 1,000 | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
 
 
 def test_parse_heavyrun_reads_the_closing_line():
@@ -159,11 +161,17 @@ def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
     assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md
 
 
-def _engine(core: bool = True, plugin: bool = True, min_fill: bool = True) -> dict:
+def _engine(core: bool = True, plugin: bool = True, min_fill: bool = True, restarts: bool = True) -> dict:
     return {
         "core_source": "/repo/target/classes/",
         "core_has_2124_tolerance": core,
         "core_has_2109_min_fill": min_fill,
+        "core_has_2151_restarts": restarts,
+        "triangulation_constants": {
+            "DEFAULT_TRIANGULATION_RESTARTS": 150,
+            "DEFAULT_TRIANGULATION_PATIENCE": 40,
+            "DEFAULT_TRIANGULATION_RESTART_SEED": 2109,
+        },
         "plugin_source": "/repo/modules/unbbayes.prs.mebn/target/classes/",
         "plugin_has_2093": plugin,
         "harness_source": "/nowhere/h9.jar",
@@ -182,8 +190,12 @@ def test_an_engine_without_either_fix_is_refused_with_the_reason():
     assert "#2124" in h9_run.engine_problems(_engine(core=False))[0]
     assert "#2093" in h9_run.engine_problems(_engine(plugin=False))[0]
     assert "#2109" in h9_run.engine_problems(_engine(min_fill=False))[0]
-    assert len(h9_run.engine_problems(_engine(False, False, False))) == 3
-    assert h9_run.ENGINE_REFUSAL == "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093"
+    assert "#2151" in h9_run.engine_problems(_engine(restarts=False))[0]
+    assert len(h9_run.engine_problems(_engine(False, False, False, False))) == 4
+    assert (
+        h9_run.ENGINE_REFUSAL
+        == "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
+    )
 
 
 def test_the_engine_section_names_the_code_sources_and_commits():
@@ -231,3 +243,21 @@ def test_the_size_cap_report_is_copied_into_the_memory_report(tmp_path: Path):
         and "| h9-01 | 3 | hidden_cause | A2(T1x0) | 1,000,000,000 |" in md
     )
     assert "### Not drawn" in md and "\n## " not in md
+
+
+def test_a_query_whose_triangulation_hit_the_safety_net_is_a_failed_query_and_both_sizes_are_in_the_row():
+    data = json.loads(_line().splitlines()[-1][4:])
+    tri = {
+        "first_largest_clique_cells": 143327232,
+        "chosen_largest_clique_cells": 1000,
+        "restarts_run": 150,
+        "safety_net_fired": False,
+    }
+    ok = h9_run.classify("k", 0, "H9Q " + json.dumps({**data, "triangulation": tri}), _hr(1.0), 1 * GB)
+    assert ok["status"] == "ok" and ok["first_order_largest_clique"] == 143327232 and ok["restarts_run"] == 150
+    md = h9_run.render([ok], "19g", 20.0)
+    assert "143,327,232" in md and "largest clique, plain order" in md
+    fired = h9_run.classify(
+        "k", 0, "H9Q " + json.dumps({**data, "triangulation": {**tri, "safety_net_fired": True}}), _hr(1.0), 1 * GB
+    )
+    assert fired["status"] == "failed" and "safety net" in fired["reason"]

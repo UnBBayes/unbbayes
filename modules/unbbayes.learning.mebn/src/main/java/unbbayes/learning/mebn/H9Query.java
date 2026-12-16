@@ -77,7 +77,8 @@ public final class H9Query {
 		}
 		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
 				.put("entity", p.query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
-				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells);
+				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells)
+				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
 	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
@@ -88,7 +89,8 @@ public final class H9Query {
 		Prepared p = prepare(theory, theoryName, fx, index);
 		long cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
 		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query))
-				.put("largest_clique_cells", cells);
+				.put("largest_clique_cells", cells)
+				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
 	/** The kind of a query as H9Test reports it: a hidden-cause query is split by whether it has any other evidence. */
@@ -126,6 +128,20 @@ public final class H9Query {
 		} catch (NoSuchMethodException e) {
 			minFill = false;
 		}
+		boolean restarts;
+		JSONObject constants = new JSONObject();
+		try {
+			unbbayes.prs.bn.JunctionTreeAlgorithm.class.getMethod("getLastTriangulationReport");
+			restarts = true;
+			for (String name : new String[] { "DEFAULT_TRIANGULATION_RESTARTS", "DEFAULT_TRIANGULATION_PATIENCE", "DEFAULT_TRIANGULATION_RESTART_SEED",
+					"DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS", "DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS" }) {
+				constants.put(name, unbbayes.prs.bn.JunctionTreeAlgorithm.class.getField(name).get(null));
+			}
+		} catch (NoSuchMethodException e) {
+			restarts = false;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
 		boolean plugin;
 		try {
 			unbbayes.prs.mebn.ssbn.SSBNNode.class.getMethod("getAllArgumentsForMFrag", unbbayes.prs.mebn.MFrag.class);
@@ -133,7 +149,7 @@ public final class H9Query {
 		} catch (NoSuchMethodException e) {
 			plugin = false;
 		}
-		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill)
+		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill).put("core_has_2151_restarts", restarts).put("triangulation_constants", constants)
 				.put("plugin_source", where(unbbayes.prs.mebn.ssbn.SSBNNode.class)).put("plugin_has_2093", plugin)
 				.put("harness_source", where(H9Query.class)).put("java", System.getProperty("java.version"));
 	}
