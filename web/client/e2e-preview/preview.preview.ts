@@ -2,7 +2,7 @@
 // two visitors on one example (#1879), run in each browser against a deployed preview (#1393). Screenshots go to
 // test-results/preview/<browser>-<step>.png and are attached to the report. A browser context is a separate
 // browser profile (no shared storage, cookies or tabs), so the two visitors never share a profile.
-import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,6 +42,72 @@ async function reserveCreations(count: number) {
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
+
+// The store count and clean-up (#2154). A run against a server whose store other people share must not leave
+// networks behind: the live copy refuses new ones at its cap, and deleting is off there. Every network this run
+// makes is noted (id and owner token, from the browser's storage), deleted at the end where the server allows it,
+// and the count in /api/info before and after is compared. A run that grew the store fails, unless
+// PREVIEW_ALLOW_GROWTH=1 says that is expected (a throwaway preview). The counts go to store-count-<browser>.json.
+interface Made { id: string; token?: string }
+const made: Made[] = [];
+let countBefore: number | null = null;
+
+/**
+ * Notes the networks this browser context made. The editor keeps each new network's owner token in localStorage
+ * (unbbayes.owner.<id>, #1283), so the context's storage says which networks it made and lets this run delete them.
+ * (The creating response's body is no use: a browser drops it once the page moves on.) Call before a context closes.
+ */
+async function harvest(context: BrowserContext) {
+  const state = await context.storageState();
+  for (const origin of state.origins) {
+    for (const item of origin.localStorage) {
+      if (item.name.startsWith('unbbayes.owner.') && !made.some((m) => m.id === item.name.slice('unbbayes.owner.'.length))) {
+        made.push({ id: item.name.slice('unbbayes.owner.'.length), token: item.value });
+      }
+    }
+  }
+}
+
+async function storeCount(baseURL: string): Promise<{ count: number | null; limit: number | null; deleteAllowed: boolean }> {
+  const info = (await (await fetch(new URL('/api/info', baseURL))).json()) as { networkCount?: number; networkLimit?: number; deleteAllowed?: boolean };
+  return { count: info.networkCount ?? null, limit: info.networkLimit ?? null, deleteAllowed: info.deleteAllowed ?? false };
+}
+
+test.beforeAll(async ({}, testInfo) => {
+  countBefore = (await storeCount(testInfo.project.use.baseURL!)).count;
+});
+
+test.afterEach(async ({ context }) => {
+  await harvest(context);
+});
+
+test.afterAll(async ({}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL!;
+  const before = await storeCount(baseURL);
+  let deleted = 0;
+  if (before.deleteAllowed) {
+    for (const network of made) {
+      const answer = await fetch(new URL(`/api/networks/${network.id}`, baseURL), {
+        method: 'DELETE',
+        headers: network.token ? { 'X-Owner-Token': network.token } : {},
+      });
+      deleted += answer.status === 204 ? 1 : 0;
+    }
+  }
+  const after = await storeCount(baseURL);
+  const grew = countBefore !== null && after.count !== null ? after.count - countBefore : null;
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(`${SHOTS}/store-count-${testInfo.project.name}.json`, JSON.stringify({
+    project: testInfo.project.name, url: baseURL, countBefore, countAfter: after.count, limit: after.limit,
+    created: made.length, deleted, deleteAllowed: before.deleteAllowed, grew,
+  }, null, 2));
+  console.log(`store: ${countBefore} before, ${after.count} after (limit ${after.limit}); this run made ${made.length}, deleted ${deleted}`);
+  if (grew !== null && grew > 0 && process.env.PREVIEW_ALLOW_GROWTH !== '1') {
+    throw new Error(`this run left ${grew} network(s) in the server's store: it made ${made.length}, deleted ${deleted} (`
+      + (before.deleteAllowed ? 'an unedited example copy cannot be deleted, and a deleted network counts until the purge' : 'deleting is off there')
+      + '). Run against a throwaway server, or set PREVIEW_ALLOW_GROWTH=1 if growth is expected.');
+  }
+});
 
 /** examples/bn/net in the repository. */
 const EXAMPLES = fileURLToPath(new URL('../../../examples/bn/net/', import.meta.url));
@@ -108,8 +174,10 @@ test('evidence and beliefs', async ({ page }, testInfo) => {
 
 test('two visitors see only their own evidence and edits', async ({ browser }, testInfo) => {
   await reserveCreations(2);
-  const a = await (await browser.newContext()).newPage();
-  const b = await (await browser.newContext()).newPage();
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  const a = await contextA.newPage();
+  const b = await contextB.newPage();
   const idA = await openAsia(a);
   const idB = await openAsia(b);
   expect(idB, 'each visitor has a network of their own').not.toBe(idA);
@@ -134,8 +202,10 @@ test('two visitors see only their own evidence and edits', async ({ browser }, t
   await expect(b.getByRole('heading', { level: 1 })).not.toHaveText("A's clinic");
   await shot(b, testInfo, '5-two-visitor-B-after');
 
-  await a.context().close();
-  await b.context().close();
+  await harvest(contextA);
+  await harvest(contextB);
+  await contextA.close();
+  await contextB.close();
 });
 
 // The first five minutes of a new visitor (#1881): an empty canvas, two nodes and an arc, evidence. A visitor
@@ -222,7 +292,8 @@ test.describe('Back to the start page', () => {
     await reserveCreations(1);
     // a browser of its own, started without the flag that switches the cache off, so the other tests are unchanged
     const browser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'], channel: testInfo.project.use.channel });
-    const page = await (await browser.newContext({ baseURL: baseURL! })).newPage();
+    const ownContext = await browser.newContext({ baseURL: baseURL! });
+    const page = await ownContext.newPage();
     await page.addInitScript(() => {
       window.addEventListener('pageshow', (event) => {
         (window as unknown as { __restored: boolean[] }).__restored ??= [];
@@ -243,6 +314,7 @@ test.describe('Back to the start page', () => {
       .toContain(true);
     await expect(page.getByText('Working…')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'New network', exact: true })).toBeEnabled();
+    await harvest(ownContext);
     await browser.close();
   });
 });

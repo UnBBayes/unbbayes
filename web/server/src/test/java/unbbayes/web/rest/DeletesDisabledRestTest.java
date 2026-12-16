@@ -48,4 +48,14 @@ class DeletesDisabledRestTest {
 		assertEquals(200, send(request("/api/networks/" + id).GET().build()).statusCode());
 		assertFalse(new JSONObject(send(request("/api/info").GET().build()).body()).getBoolean("deleteAllowed"));
 	}
+
+	@Test
+	void infoCountsTheStoredNetworksAndNamesTheLimit() throws Exception {
+		long before = new JSONObject(send(request("/api/info").GET().build()).body()).getLong("networkCount");
+		send(request("/api/networks").header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Counted\"}")).build());
+		JSONObject info = new JSONObject(send(request("/api/info").GET().build()).body());
+		assertEquals(before + 1, info.getLong("networkCount"));
+		assertEquals(200, info.getLong("networkLimit"));
+	}
 }

@@ -73,6 +73,11 @@ public class InfoController {
 		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
 		// how long a deleted network can be restored (#1283)
 		info.put("deleteRetentionDays", networks == null ? 7 : networks.retentionDays());
+		// how many networks are stored and the most it keeps (#2154): a test run compares the count before and after
+		if (networks != null) {
+			info.put("networkCount", networks.networkCount());
+			info.put("networkLimit", networks.networkLimit());
+		}
 		// where the editor counts a visit, only on a deployment that set it (#1398); absent otherwise
 		if (!analytics.isEmpty()) {
 			info.put("analytics", analytics);
