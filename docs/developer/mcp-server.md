@@ -422,7 +422,7 @@ Smithery and mcp.so were checked through search results, so say "the first" only
 
 | Registry | What it takes | What is in the repository | Who does the last step |
 |---|---|---|---|
-| **Official MCP registry** | A `server.json` (schema `2025-12-11`) with an `mcpb` package: the release URL of the `.mcpb` and its `fileSha256` (the registry doesn't check the hash, clients do). `mcp-publisher publish`, signed in by GitHub (namespace `io.github.UnBBayes/*`: the device flow can't see organization ownership, so use the GitHub Actions OIDC route or a token that reads organization members) or by a DNS record on `unbbayes.org` (namespace `org.unbbayes/*`). | `mcp/registry/server.json` (the entry, schema in `server.schema.json`), `tools/release/mcp/registry.py` | Rommel: the namespace choice and the sign-in |
+| **Official MCP registry** | A `server.json` (schema `2025-12-11`) with an `mcpb` package: the release URL of the `.mcpb` and its `fileSha256` (the registry doesn't check the hash, clients do). Namespace **`org.unbbayes/*`** (Rommel, 2026-12-16), verified by a TXT record on the apex of `unbbayes.org`; the publish signs in with the matching private key. | `mcp/registry/server.json`, `tools/release/mcp/registry.py`, `.github/workflows/mcp-registry.yml`; one-time setup below | Rommel: the TXT record, the `mcp-registry` environment and its secret, approving each run |
 | **Glama** | The repository is indexed on its own; a `glama.json` at the repository root names the maintainers who may claim it (organization repositories must use the file). Claiming signs in on glama.ai. | `glama.json` (maintainer `rommelnc`) | Rommel: claim the listing |
 | **Smithery** | A local stdio server is published as an `.mcpb` bundle: `smithery mcp publish <file.mcpb> -n <namespace>/<name>` (or the "local" option on smithery.ai/new). Reported limits (from third-party issues, to confirm on the site): 25 MB (ours is 16 MB), and a manifest whose tools lack input schemas can be refused; ours lists names and descriptions only. | the release's `.mcpb` | Rommel: the Smithery account and the namespace |
 | **mcp.so** | A GitHub issue "Submit MCP Server: ..." in `chatmcp/mcpso` with the name, repository, website, licence, install command and a config snippet. | the text below | Rommel: file the issue, or tell us to |
@@ -438,20 +438,64 @@ workflow does that on every build, checks the result against the registry's JSON
 python3 tools/release/mcp/registry.py generate --version 1.2.1 --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb \
     --out mcp/registry/server.json            # the file name must be the name uploaded to the release
 python3 tools/release/mcp/registry.py check mcp/registry/server.json --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb --require-schema
-# the registry entry is made after the release is published, and only with Rommel's OK
-mcp-publisher validate && mcp-publisher publish
+mcp-publisher validate mcp/registry/server.json     # the registry's own validator
 ```
+
+Publishing is the **MCP Registry** workflow (`mcp-registry.yml`), run by hand on the release tag after the GitHub
+release exists: `gh workflow run mcp-registry.yml --ref mcp-v1.2.1`. It builds the entry from the `.mcpb` on that
+release (checked against the release's `SHA256SUMS`), validates it, signs in with the DNS key and publishes once. It
+waits in the `mcp-registry` environment for Rommel's approval.
 
 (`--require-schema` needs `pip install jsonschema`.) **After listing**, test the listing itself, not our files:
 
 ```sh
-python3 tools/release/mcp/registry.py smoke --name io.github.UnBBayes/unbbayes-mcp --version 1.2.1 --run-server
+python3 tools/release/mcp/registry.py smoke --name org.unbbayes/unbbayes-mcp --version 1.2.1 --run-server
 ```
 
 It asks the registry for that name and version, downloads the `.mcpb` the entry points to, compares its SHA-256 with
 the listed one, unpacks it and starts the server through `smoke-test.sh`. The other registries have no stable
 programmatic listing, so each is checked once by hand, from its own page: install from the listing in Claude Desktop
 and ask a probability question, and note the result on #1313.
+
+**One-time setup of the official registry (Rommel).** The registry's
+[DNS authentication](https://modelcontextprotocol.io/registry/authentication) proves that we control `unbbayes.org`:
+a TXT record holds the *public* key, and the publish step signs in with the *private* key. Rommel makes the key on his
+Mac, so the private key never goes through a chat, a log, a commit or an agent. The record format and the commands
+below are the registry's own (its authentication page, "DNS Authentication", and its
+[GitHub Actions page](https://modelcontextprotocol.io/registry/github-actions), "DNS authentication"), checked on
+2026-12-16 against the registry's docs at `modelcontextprotocol/registry` and tried with a throwaway key
+(public key 44 base64 characters, private key 64 hex characters).
+
+1. **OpenSSL that has Ed25519.** The Mac's own `/usr/bin/openssl` (LibreSSL) does not: it says `Algorithm Ed25519 not found`.
+   Use Homebrew's: `brew install openssl`, and call `/opt/homebrew/bin/openssl` below.
+2. **Make the key pair in a private, empty folder, and print only the public record:**
+
+   ```sh
+   O=/opt/homebrew/bin/openssl
+   umask 077; cd "$(mktemp -d)"
+   $O genpkey -algorithm Ed25519 -out key.pem
+   echo "unbbayes.org. IN TXT \"v=MCPv1; k=ed25519; p=$($O pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)\""
+   ```
+
+3. **Add the record in Cloudflare** (the DNS of `unbbayes.org`): type `TXT`, name `@` (the **apex**: a record under
+   `_mcp-auth` or any other name is not seen), content `v=MCPv1; k=ed25519; p=<the 44 characters printed above>`
+   (Cloudflare adds the quotes itself). The apex already has other TXT records (Maven Central's); keep them. Check it:
+   `dig +short TXT unbbayes.org | grep MCPv1`. If the key is ever replaced, **delete the old record**: a stale one is tried first and the sign-in fails.
+4. **Make the environment.** GitHub, `UnBBayes/unbbayes` > Settings > Environments > New environment `mcp-registry`:
+   Required reviewers: Rommel; Deployment branches and tags: tag rule `mcp-v*`. Without this the secret would be open to
+   every repository writer (the registry's docs warn about the same).
+5. **Store the private key as a secret of that environment, without showing it** (still in the same folder):
+
+   ```sh
+   $O pkey -in key.pem -noout -text | sed -n '/priv:/,/pub:/p' | sed '1d;$d' | tr -d ' :\n' \
+     | gh secret set MCP_PRIVATE_KEY --env mcp-registry --repo UnBBayes/unbbayes
+   ```
+
+6. **Delete the key file:** `rm -P key.pem` (the secret is the only copy; if it is lost, make a new pair, replace the
+   TXT record and the secret). Keep a copy in a password manager if you prefer, never in the repository.
+
+The workflow reads only `MCP_PRIVATE_KEY`, passes it to `mcp-publisher login dns --domain unbbayes.org` through the
+environment (never a command line), and that is the only secret of this workflow.
 
 **For mcp.so**, a text to paste (edit the version): *UnBBayes MCP server: build, edit and query Bayesian networks
 with exact inference (junction tree) from Claude, ChatGPT or any MCP client. Open source (LGPL-3.0),

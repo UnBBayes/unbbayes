@@ -4,6 +4,7 @@ the schema tests run when the jsonschema package is installed, and CI installs i
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -137,6 +138,23 @@ class RegistryTest(unittest.TestCase):
     def test_smoke_says_when_the_registry_cannot_be_read(self):
         bad = registry.smoke("x/y", "1.0.0", "file://" + os.path.join(self.dir.name, "nothing"))
         self.assertTrue(bad and "cannot read the registry" in bad[0], bad)
+
+    def test_the_publish_workflow_is_manual_guarded_and_reads_only_the_dns_key(self):
+        with open(os.path.join(registry.ROOT, ".github", "workflows", "mcp-registry.yml")) as f:
+            yml = f.read()
+        on = yml[yml.index("\non:"):yml.index("\npermissions:")]
+        self.assertIn("workflow_dispatch:", on)
+        for forbidden in ("push:", "tags:", "release:", "pull_request"):
+            self.assertNotIn(forbidden, on)
+        self.assertIn("environment: mcp-registry", yml)
+        self.assertEqual({"MCP_PRIVATE_KEY"}, set(re.findall(r"secrets\.([A-Z_]+)", yml)))
+        self.assertNotIn("secrets: inherit", yml)
+        self.assertIn("check-tag.sh mcp", yml)
+        self.assertIn("sha256sum -c", yml)  # the CLI is pinned and checked
+        self.assertIn("login dns --domain", yml)
+        self.assertNotIn("--private-key", yml)  # the key is an environment variable, not an argument
+        self.assertEqual(1, yml.count("mcp-publisher\" publish"))  # one publish, no loop
+        self.assertLess(yml.index("registry.py check"), yml.index("login dns"))
 
     def test_the_command_line(self):
         out = os.path.join(self.dir.name, "server.json")
