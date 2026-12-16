@@ -613,3 +613,23 @@ and R15 and R16 in
       registered query that they make unbuildable is treated by R23.
     - If the engine fix lands before the run freeze, the copy node may go by a reading made before
       the run, never after.
+34. **R27 (reading): how H9's queries are run, and what memory is measured.** Ruled on 16
+    December 2026 at 03:35 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758264281). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - R17's 20 GB is the peak **physical footprint** of a process, as the org's `heavyrun.py`
+      measures it (it counts compressed and swapped pages, which RSS leaves out). The Java heap
+      setting is not the measure. The 20.57 GB of the development run was the heap growing across
+      13 queries in one JVM. One of those queries alone peaked at 6.0 GB.
+    - Every H9 query runs in its own JVM, one at a time, under `heavyrun.py` with `--max-gb 20`.
+      One `-Xmx19g` is set in the code for all queries before the run, and it isn't tuned
+      afterwards. This is a harness setting and changes no number.
+    - Per query the report gives the largest clique (cells), the junction tree's total cells, the
+      peak footprint, the peak RSS and the time. The rule is judged on the footprint.
+    - A query that doesn't fit, or that `heavyrun` stops at 20 GB, is treated by R23. In the
+      development run on `G-main/200` that was one query of 1000 (h9-12 case-00 q3, largest clique
+      1,162,261,467 cells).
+    - R23 makes H9 inconclusive if one registered query can't be built. So a size guard on the
+      drawing of queries (a largest clique of at most a fixed number of cells, set from development
+      measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
+      agreement, before the run. Until it's agreed, this reading doesn't narrow H9.
