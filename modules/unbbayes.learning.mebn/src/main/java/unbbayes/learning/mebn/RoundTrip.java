@@ -161,6 +161,24 @@ public final class RoundTrip {
 		return largest;
 	}
 
+	/**
+	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so from 11
+	 * states up its position i is not the learner's state i. A node whose states do not all follow {@code <resident>_s<k>} keeps UnBBayes' order.
+	 */
+	static double[] inLearnerOrder(String resident, ProbabilisticNode node, double[] marginals) {
+		double[] ordered = new double[marginals.length];
+		boolean[] seen = new boolean[marginals.length];
+		for (int i = 0; i < marginals.length; i++) {
+			int k = TheoryExporter.stateIndex(resident + "_s", node.getStateAt(i));
+			if (k < 0 || k >= ordered.length || seen[k]) {
+				return marginals;
+			}
+			seen[k] = true;
+			ordered[k] = marginals[i];
+		}
+		return ordered;
+	}
+
 	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
 			String... arguments) throws Exception {
 		List<String> warnings = unobservedGates(mebn, gates);
@@ -194,6 +212,7 @@ public final class RoundTrip {
 		for (int i = 0; i < marginals.length; i++) {
 			marginals[i] = node.getMarginalAt(i);
 		}
+		marginals = inLearnerOrder(resident, node, marginals);
 		List<String> failures = new ArrayList<String>();
 		if (ssbn.getWarningList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
