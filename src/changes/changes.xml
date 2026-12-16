@@ -15,6 +15,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1894">
 				Five bnlearn networks are bundled for the gallery in examples/gallery/bnlearn/ (Sachs, CHILD, Insurance, Hailfinder, Win95pts), with per-table provenance and attribution to bnlearn, the HUJI repository and the original papers, redistributed with permission from M. Scutari by email, 14 Dec 2026. (1894)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1983">
+				The repository bundles a demonstration MEBN, examples/mebn/ProcurementRedFlags (PR-OWL 2 .ubf and .owl): public procurement red flags (cartels, buyers that steer awards, related firms, cover bids, contract states) over periods, with hidden variables and a noisy-or for collusion. Every probability is illustrative; the winner rule is unchecked (Awarded per tender, not one winner per lot). A test opens it and compares two posteriors with hand calculations.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>
