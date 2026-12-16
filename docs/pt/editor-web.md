@@ -46,6 +46,12 @@ docker compose up --build
 Depois abra <http://localhost:8080/>. As redes ficam guardadas entre execuções; `docker compose down -v`
 apaga todas.
 
+!!! warning "Macs com Apple silicon (M1 e posteriores)"
+    A imagem de contêiner da 1.0.0 foi gerada só para linux/amd64, então `docker compose up` com o arquivo compose da
+    versão para com "no matching manifest for linux/arm64/v8". Acrescente `platform: linux/amd64` sob o serviço em
+    `compose.yaml` (ou passe `--platform linux/amd64` ao `docker run`); o Docker a executa então sob emulação, um pouco
+    mais devagar. O jar roda nativamente. Uma imagem arm64 nativa vem na Web 1.1.0.
+
 Sem Docker, com Java 21 ou mais novo, gere o jar uma vez e execute-o:
 
 ```sh
