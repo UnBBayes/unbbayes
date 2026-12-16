@@ -6,6 +6,10 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
+## Unreleased (Web 1.1.0)
+
+- Going Back from the editor to the start page no longer leaves it on "Working…" with every button disabled in browsers that keep pages for their Back button. A page restored that way is ready to use again (#2162).
+
 ## Unreleased (Web 1.0)
 
 - A new, empty network no longer opens with the alert "Beliefs could not be computed: the network has no nodes". A network with no nodes has no beliefs yet, which is how every network starts, so the editor says nothing until the first node exists (#1881).
