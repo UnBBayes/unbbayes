@@ -1,11 +1,12 @@
 UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.38.64 or later (the first that draws SVG icons of Tools menu plug-ins).
+Needs core 4.50.0 or later (the first with the action layer's DataLearner, #1088; 4.38.64 drew the SVG icons of Tools menu plug-ins).
 
 FEATURE LIST
 Number	Request ID	Summary
 1	1806		The Learning, TAN, BAN and Virtual Evidence Learning menu items and the count-table tab of the second-order junction tree have SVG icons that follow the light and dark themes.
+2	1088		Learning runs through the core's action layer: with this jar on the class path, the actions load_data, learn_network (GES, K2, HillClimbing, Tabu or MMHC with BIC, with required and forbidden arcs and a variable order) and fit_cpts (the tables of a given structure, with EM for missing values and the current tables as an optional prior) appear in ActionRegistry.standard(), for the MCP server, the Assistant and Java programs. Class unbbayes.learning.EngineDataLearner. Needs core 4.50.0.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.15.0

@@ -69,6 +69,10 @@ jobs:
       - name: Version reader
         run: tools/release/central/test-pom-version.sh
 
+      # the Learning dry run skips (warning) on a pinned core without DataLearner, except on a tag (#1088)
+      - name: Learning core gate skips on branches and fails on tags
+        run: tools/release/central/test-learning-core-gate.sh
+
       # a published Learning POM with a SNAPSHOT or a test-scope dependency is refused (#1482)
       - name: Published-POM check refuses SNAPSHOT and test-scope dependencies
         run: tools/release/central/test-check-published-pom.sh
