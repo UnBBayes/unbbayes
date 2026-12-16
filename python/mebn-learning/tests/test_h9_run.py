@@ -145,3 +145,15 @@ def test_the_sizes_summary_counts_the_queries_above_each_limit():
     assert s["above"][str(2**20)] == 2 and s["above"][str(10**9)] == 1
     md = h9_run.render_sizes(rows, s)
     assert "| 1,048,576 | 2 | 66.7% |" in md and "error: x" in md
+
+
+def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
+    (tmp_path / "h9-01").mkdir()
+    (tmp_path / "h9-02").mkdir()
+    refs = {
+        "training_world": {"relation_rows_checked": 120, "references_left_out": 0},
+        "all_worlds": {"relation_rows_checked": 1320, "references_left_out": 0},
+    }
+    (tmp_path / "h9-01" / "references.json").write_text(json.dumps(refs))
+    md = h9_run.render_references(h9_run.load_references(tmp_path), ["h9-01", "h9-02"])
+    assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md

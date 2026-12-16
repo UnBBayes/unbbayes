@@ -259,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
         checked, left_out = reference_rows(g.schema, g.skeleton)  # the training world, plan 2.3
+        training = {"relation_rows_checked": checked, "references_left_out": left_out}
         assert left_out == 0, f"h9-{seed:02d}: the training world has {left_out} relation rows with no target"
         if not any(f["map"]["features"] for f in theory["families"].values()):
             skipped.append(seed)  # nothing learned has a parent: no hidden cause to ask about
@@ -273,6 +274,12 @@ def main(argv: list[str] | None = None) -> int:
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
         (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
+        # what the memory run reports per training world (h9_run); the totals are the line printed below
+        refs = {
+            "training_world": training,
+            "all_worlds": {"relation_rows_checked": checked, "references_left_out": left_out},
+        }
+        (d / "references.json").write_text(json.dumps(refs, indent=1) + "\n")
         done += 1
         print(
             f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {left_out} ({checked} relation rows checked in the training world and the {CASES} case worlds)"

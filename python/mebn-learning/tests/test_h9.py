@@ -12,6 +12,9 @@ def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path, ca
     )  # plan 2.3, asserted in the harness too
     d = tmp_path / "h9-01"
     assert (d / "theory.json").exists()
+    refs = json.loads((d / "references.json").read_text())
+    assert refs["training_world"]["references_left_out"] == 0 and refs["training_world"]["relation_rows_checked"] > 0
+    assert refs["all_worlds"]["relation_rows_checked"] > refs["training_world"]["relation_rows_checked"]
     cases = sorted(d.glob("case-*.json"))
     assert len(cases) == h9.CASES == 10
     for c in cases:

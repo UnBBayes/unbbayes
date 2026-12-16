@@ -249,6 +249,36 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     return "\n".join(out)
 
 
+def load_references(h9dir: Path) -> dict[str, dict]:
+    """``{theory: references.json}`` for the theories that have it (``python -m mebn_learning.h9`` writes it, plan 2.3)."""
+    out: dict[str, dict] = {}
+    for t in sorted(p for p in h9dir.iterdir() if p.is_dir() and p.name.startswith("h9-")):
+        f = t / "references.json"
+        if f.is_file():
+            out[t.name] = json.loads(f.read_text())
+    return out
+
+
+def render_references(refs: dict[str, dict], theories: list[str]) -> str:
+    """The section of references left out per training world; a theory without the file is said to be unrecorded, never skipped."""
+    out = [
+        "## References left out, per training world (plan 2.3)",
+        "",
+        "| theory | relation rows checked in the training world | references left out | all worlds (training and cases): rows checked | left out |",
+        "|---|---|---|---|---|",
+    ]
+    for t in theories:
+        r = refs.get(t)
+        if r is None:
+            out.append(f"| {t} | not recorded | not recorded | not recorded | not recorded |")
+            continue
+        tw, aw = r["training_world"], r["all_worlds"]
+        out.append(
+            f"| {t} | {tw['relation_rows_checked']:,} | {tw['references_left_out']} | {aw['relation_rows_checked']:,} | {aw['references_left_out']} |"
+        )
+    return "\n".join(out) + "\n"
+
+
 def load_sizes(out: Path) -> dict[str, int]:
     f = out / "h9-sizes.json"
     if not f.is_file():
@@ -272,6 +302,8 @@ def run_all(
 ) -> list[dict]:
     rows: list[dict] = []
     sizes = load_sizes(out)
+    refs = load_references(h9dir)
+    theories = sorted({t for t, _c, _q in list_queries(h9dir, only)})
     for theory, case, q in list_queries(h9dir, only):
         key = f"{theory}:{case}:{q}"
         jvm = mtheory.java_command(
@@ -288,7 +320,7 @@ def run_all(
         (out / "h9-memory.json").write_text(
             json.dumps({"xmx": xmx, "limit_gb": limit_gb, "queries": rows}, indent=1) + "\n"
         )
-        (out / "h9-memory.md").write_text(render(rows, xmx, limit_gb))
+        (out / "h9-memory.md").write_text(render(rows, xmx, limit_gb) + "\n" + render_references(refs, theories))
     return rows
 
 
