@@ -54,7 +54,14 @@ public class GalleryFetcherTest {
 			ex.close();
 		});
 		server.createContext("/big.net.gz", ex -> {
-			ex.sendResponseHeaders(200, GalleryFetcher.MAX_DOWNLOAD + 1);
+			// a real body over the limit: the fetcher refuses on the Content-Length header, before reading it
+			byte[] body = new byte[(int) GalleryFetcher.MAX_DOWNLOAD + 1];
+			ex.sendResponseHeaders(200, body.length);
+			try {
+				ex.getResponseBody().write(body);
+			} catch (IOException refused) {
+				// the client may hang up once it has read the header
+			}
 			ex.close();
 		});
 		server.createContext("/bomb.net.gz", ex -> {
@@ -69,6 +76,11 @@ public class GalleryFetcherTest {
 			ex.getResponseBody().write(o.toByteArray());
 			ex.close();
 		});
+		server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
+			Thread t = new Thread(r);
+			t.setDaemon(true);
+			return t;
+		}));
 		server.start();
 	}
 
@@ -151,6 +163,7 @@ public class GalleryFetcherTest {
 				fail(path);
 			} catch (GalleryException e) {
 				assertEquals(path, Kind.TOO_LARGE, e.getKind());
+				assertEquals(0, folder.getRoot().list().length);
 			}
 		}
 	}

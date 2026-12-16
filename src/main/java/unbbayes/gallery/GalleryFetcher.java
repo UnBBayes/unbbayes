@@ -73,16 +73,13 @@ public class GalleryFetcher {
 		}
 		byte[] network = unpack(downloaded, entry.getUrl());
 		File tmp = new File(target.getParentFile(), target.getName() + ".part");
-		try (OutputStream out = new FileOutputStream(tmp)) {
-			out.write(network);
-		}
-		if (target.exists() && !target.delete()) {
-			tmp.delete();
-			throw new IOException("Cannot replace " + target);
-		}
-		if (!tmp.renameTo(target)) {
-			tmp.delete();
-			throw new IOException("Cannot write " + target);
+		try {
+			try (OutputStream out = new FileOutputStream(tmp)) {
+				out.write(network);
+			}
+			java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			tmp.delete(); // nothing is left behind when the write or the move failed (after a move it is already gone)
 		}
 		return target;
 	}
@@ -106,8 +103,13 @@ public class GalleryFetcher {
 			}
 		} catch (UnknownHostException e) {
 			throw new GalleryException(Kind.OFFLINE, "No network connection (" + e.getMessage() + ")", e);
-		} catch (java.net.SocketTimeoutException | java.net.ConnectException e) {
-			throw new GalleryException(Kind.SOURCE_DOWN, "The source did not answer: " + address, e);
+		} catch (GalleryException e) {
+			throw e;
+		} catch (javax.net.ssl.SSLException e) {
+			throw new GalleryException(Kind.SOURCE_DOWN, "The secure connection to the source failed (" + e.getMessage() + "): " + address, e);
+		} catch (IOException e) {
+			// timeouts, refused connections, a connection closed before the headers, and anything else the JDK reports
+			throw new GalleryException(Kind.SOURCE_DOWN, "The source did not answer: " + address + " (" + e + ")", e);
 		}
 		if (!https && !allowPlainHttp || (https && !"https".equalsIgnoreCase(c.getURL().getProtocol()))) {
 			throw new GalleryException(Kind.BAD_ADDRESS, "The source redirected to a non-https address: " + c.getURL());

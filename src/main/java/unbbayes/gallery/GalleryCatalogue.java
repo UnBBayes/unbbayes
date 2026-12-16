@@ -50,7 +50,7 @@ public final class GalleryCatalogue {
 			List<GalleryEntry> out = new ArrayList<GalleryEntry>();
 			for (int i = 0; i < models.length(); i++) {
 				JSONObject m = models.getJSONObject(i);
-				out.add(new GalleryEntry(m.getString("id"), m.getString("title"), m.getString("url"), m.getString("sha256"),
+				out.add(new GalleryEntry(m.getString("id"), m.getString("title"), m.getString("url"), str(m, "sha256"),
 						m.getInt("nodes"), m.getInt("arcs"), m.optString("citation", null), str(m, "doi"), str(m, "modelBy"),
 						m.optString("source", null), str(m, "sourcePage"), m.optString("licence", null), str(m, "licenceEvidence"),
 						str(m, "licencePages"), str(m, "note")));
