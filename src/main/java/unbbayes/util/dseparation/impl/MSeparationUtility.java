@@ -1158,10 +1158,10 @@ public class MSeparationUtility implements IDSeparationUtility {
 
 		// step 4 - if each path between "from" and "to" are blocked by any
 		// "separator", the graph is m-separated
-		// TODO optimize this, since this is becoming a very heavy procedure...
+		// one search from "to" instead of one route enumeration per node of "from" (#2069)
+		Set<INode> withRoute = this.getAllNodesWithRouteTo(to, mapRepresentingNonOrientedGraph, separators);
 		for (INode nodeFrom : from) {
-			if (!this.getRoutes(nodeFrom, to, mapRepresentingNonOrientedGraph,
-					separators, 1).isEmpty()) {
+			if (withRoute.contains(nodeFrom)) {
 				return false;
 			}
 		}
@@ -1169,6 +1169,43 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// all paths between "from" and "to" are blocked by "separators", so, it
 		// is m-separated
 		return true;
+	}
+
+	/**
+	 * The nodes that have a route to at least one node of <code>targets</code> in the (non-oriented) graph
+	 * <code>closedAdjacentNodeMap</code> whose nodes after the first are not in <code>separators</code>: one breadth-first search, O(V+E).
+	 * A separator can be the first node of a route (it is returned when it is adjacent to a node that is reachable) but never a later node
+	 * and never the end of a route, so separators in <code>targets</code> are not targets.
+	 * <br/>
+	 * This is what {@link #getRoutes(INode, Set, Map, Set, int)} with <code>maxRoutes == 1</code> answers one node at a time, but without enumerating
+	 * routes: when there is no route, {@link #getRoutesRec(INode, Set, Map, List, Set, int, Set)} visits every simple path of the component, which
+	 * is exponential on a graph where many nodes share neighbours (#2069).
+	 * @param targets : where the routes end.
+	 * @param closedAdjacentNodeMap : the non-oriented graph; a node absent from it has no neighbours.
+	 * @param separators : nodes that no route may go through; null is the empty set.
+	 * @return the targets that are not separators, and every node with a route to one of them.
+	 */
+	public Set<INode> getAllNodesWithRouteTo(Set<INode> targets, Map<INode, Set<INode>> closedAdjacentNodeMap, Set<INode> separators) {
+		Set<INode> blocked = (separators == null) ? Collections.<INode>emptySet() : separators;
+		Set<INode> reached = new HashSet<INode>();
+		Queue<INode> queue = new LinkedList<INode>();
+		for (INode target : targets) {
+			if (!blocked.contains(target) && reached.add(target)) {
+				queue.add(target);
+			}
+		}
+		while (!queue.isEmpty()) {
+			Set<INode> adjacents = closedAdjacentNodeMap.get(queue.poll());
+			if (adjacents == null) {
+				continue;
+			}
+			for (INode adjacent : adjacents) {
+				if (reached.add(adjacent) && !blocked.contains(adjacent)) {
+					queue.add(adjacent);	// a separator is reached, but the search does not go through it
+				}
+			}
+		}
+		return reached;
 	}
 
 	/**
