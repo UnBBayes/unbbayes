@@ -4,7 +4,9 @@
   python/mebn-learning into an MTheory through the public API of the MEBN classes, and saves it as UBF.
 
   Rules until 0.5.0 (Uber TL, #1756): internal reactor module, not shipped, not on Maven Central; it depends on
-  unbbayes.prs.mebn and the core through the reactor (MEBN is not on Central yet, #1481); public API only.
+  unbbayes.prs.mebn and the core through the reactor (MEBN is not on Central yet, #1481); public API only. Its tests run on the
+  core of the reactor (the installed 4.49.0-SNAPSHOT), so a core fix is under test as soon as it is on main (#2130); the bridge jar
+  and the "release" profile use the released core (below).
   Build and test:  mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am
 -->
 <project>
@@ -39,8 +41,12 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- Internal until 0.5.0: nothing to deploy. -->
 		<maven.deploy.skip>true</maven.deploy.skip>
-		<!-- The released core this module is pinned to (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8). The
-		     bridge jar of a release (python/mebn-learning/bridge/build_bridge.py) is built on this core and on the released MEBN plug-in. -->
+		<!-- The core the module is built and tested on (#2130, Uber TL: tests on the reactor core, the bridge on the release): the 4.49.0-SNAPSHOT
+		     that "mvn install" of the repository root puts in the local repository, so a core fix (#2124, the normalisation tolerance for
+		     #2091) is under test as soon as it is on main. Move it with the core's version. The "release" profile below sets it to the release. -->
+		<unbbayes.core.version>4.49.0-SNAPSHOT</unbbayes.core.version>
+		<!-- The released core the bridge jar of a release is built on (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8):
+		     python/mebn-learning/bridge/build_bridge.py takes it as its core-release option (the workflows pass it explicitly) and Maven is not involved. -->
 		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 	</properties>
 
@@ -54,7 +60,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>${unbbayes.core.release}</version>
+			<version>${unbbayes.core.version}</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- reads theory.json; the core uses the same version -->
@@ -116,6 +122,9 @@
 	<profiles>
 		<profile>
 			<id>release</id>
+			<properties>
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
+			</properties>
 			<build>
 				<plugins>
 					<plugin>
