@@ -28,8 +28,9 @@ import unbbayes.learning.score.LocalScore;
  * score that gives equivalent networks the same score, the column order can change which arcs it
  * orients first and the local optimum it reaches.
  * <p>
- * Rows with a missing value ({@code -1}) are left out once, before both phases, so the tests and
- * the score use the same rows (as {@link DiscreteData} does).
+ * Rows with a missing value ({@code -1}) are left out once, before both phases: both are built
+ * from one {@link DiscreteData} ({@link ContingencyTest#fromData}, #888), so the tests and the
+ * score use the same rows.
  * <pre>
  * SearchResult result = new MaxMinHillClimbing(names, arities, rows, null)
  *         .setAlpha(0.05).setScore(Scores.parse("BDEU:10")).setTabu(true).learn();
@@ -39,10 +40,8 @@ import unbbayes.learning.score.LocalScore;
 public class MaxMinHillClimbing {
 
 	private final String[] names;
-	private final int[] arities;
-	private final int[][] rows;
-	private final int[] counts;
-	private final int dropped;
+	/** The one data table of both phases (#888): the tests and the score count the same rows. */
+	private final DiscreteData data;
 
 	private double alpha = MaxMinParentsChildren.DEFAULT_ALPHA;
 	private int maxConditioningSize = -1;
@@ -70,36 +69,8 @@ public class MaxMinHillClimbing {
 		if (counts != null && counts.length != rows.length) {
 			throw new IllegalArgumentException(rows.length + " rows but " + counts.length + " counts");
 		}
-		int kept = 0;
-		boolean[] complete = new boolean[rows.length];
-		for (int r = 0; r < rows.length; r++) {
-			complete[r] = true;
-			for (int c = 0; c < names.length && c < rows[r].length; c++) {
-				if (rows[r][c] == DiscreteData.MISSING) {
-					complete[r] = false;
-				}
-			}
-			if (complete[r]) {
-				kept++;
-			}
-		}
-		int[][] keptRows = new int[kept][];
-		int[] keptCounts = counts == null ? null : new int[kept];
-		int k = 0;
-		for (int r = 0; r < rows.length; r++) {
-			if (complete[r]) {
-				if (keptCounts != null) {
-					keptCounts[k] = counts[r];
-				}
-				keptRows[k++] = rows[r];
-			}
-		}
 		this.names = names.clone();
-		this.arities = arities.clone();
-		this.rows = keptRows;
-		this.counts = keptCounts;
-		this.dropped = rows.length - kept;
-		DiscreteData.withCounts(this.names, this.arities, this.rows, this.counts); // checks the values
+		this.data = DiscreteData.withCounts(this.names, arities.clone(), rows, counts);
 	}
 
 	/**
@@ -195,12 +166,12 @@ public class MaxMinHillClimbing {
 	 * @throws IllegalArgumentException if the constraints are invalid.
 	 */
 	public SearchResult learn() {
-		ContingencyTest test = new ContingencyTest(rows, arities, counts, ContingencyTest.Statistic.G_SQUARED);
+		ContingencyTest test = ContingencyTest.fromData(data, ContingencyTest.Statistic.G_SQUARED);
 		MaxMinParentsChildren mmpc = new MaxMinParentsChildren(test, Arrays.asList(names)).setAlpha(alpha)
 				.setMaxConditioningSize(maxConditioningSize);
 		skeleton = mmpc.skeleton();
 		testCount = mmpc.getTestCount();
-		DataScore dataScore = new DataScore(DiscreteData.withCounts(names, arities, rows, counts), score);
+		DataScore dataScore = new DataScore(data, score);
 		LocalSearch<?> search;
 		if (tabu) {
 			search = new TabuSearch(dataScore).setTabuSize(tabuSize).setMaxNoImprovement(maxNoImprovement);
@@ -239,6 +210,6 @@ public class MaxMinHillClimbing {
 
 	/** @return how many rows were left out because they had a missing value. */
 	public int getDroppedRowCount() {
-		return dropped;
+		return data.getDroppedRowCount();
 	}
 }
