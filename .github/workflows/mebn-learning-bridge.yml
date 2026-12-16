@@ -8,7 +8,8 @@
 #
 # A pushed tag mebn-learning-v<version> builds the jar, runs the first-use flow against it (learn, setup-java from the
 # built file, export, query, and no WARN/ERROR line) and then adds the two files to the release of that tag (a draft is
-# created if there is none; nothing is public until Rommel publishes it). Run by hand (workflow_dispatch) it is a dry
+# created if there is none; nothing is public until Rommel publishes it). A pull request that touches the bridge, the module or this
+# file runs the same build and checks and uploads nothing. Run by hand (workflow_dispatch) it is a dry
 # run: the same build and checks, files kept as a workflow artifact, no release.
 name: mebn-learning bridge jar
 
@@ -16,6 +17,14 @@ on:
   push:
     tags:
       - 'mebn-learning-v*'
+  # a pull request that touches the bridge builds the jar and runs the first-use check, with no upload, so a bug shows up before a tag
+  pull_request:
+    paths:
+      - 'python/mebn-learning/bridge/**'
+      - 'python/mebn-learning/src/**'
+      - 'python/mebn-learning/pyproject.toml'
+      - 'modules/unbbayes.learning.mebn/**'
+      - '.github/workflows/mebn-learning-bridge.yml'
   workflow_dispatch:
 
 permissions:
@@ -102,6 +111,7 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
         with:
           name: mebn-learning-bridge-${{ steps.version.outputs.version }}
           path: ${{ runner.temp }}/release/mebn-learning-v${{ steps.version.outputs.version }}/*
