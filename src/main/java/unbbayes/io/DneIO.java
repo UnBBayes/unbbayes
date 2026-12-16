@@ -207,7 +207,7 @@ public class DneIO implements BaseIO {
 		// written next to the target and renamed over it, so an error half way keeps the old file (#1035)
 		AtomicFileWrite.writeOrNotFound(output, new AtomicFileWrite.Writer() {
 			public void write(File temp) throws IOException {
-				PrintStream stream = new PrintStream(new FileOutputStream(temp), false, StandardCharsets.UTF_8);
+				PrintStream stream = new PrintStream(new FileOutputStream(temp), false, "UTF-8"); // the name form: the Charset form is Java 10 (#1440)
 				try {
 					saveNetHeader(stream, toSave);
 					for (Node node : toWrite) {
