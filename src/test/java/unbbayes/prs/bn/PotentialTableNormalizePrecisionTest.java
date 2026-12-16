@@ -113,4 +113,61 @@ public class PotentialTableNormalizePrecisionTest {
 		assertEquals(0.25f, table.getValue(1), 0f);
 		assertEquals(0.625f, table.getValue(2), 0f);
 	}
+
+	/**
+	 * A two-cell table with the given cells.
+	 */
+	private static ProbabilisticTable twoCells(float first, float second) {
+		ProbabilisticTable table = new ProbabilisticTable();
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName("X");
+		node.appendState("s0");
+		node.appendState("s1");
+		table.addVariable(node);
+		table.setValue(0, first);
+		table.setValue(1, second);
+		return table;
+	}
+
+	/**
+	 * A sum slightly below 1 (here 0.99996, inside the old tolerance of 5e-5) is rescaled to 1 and the factor is
+	 * returned (#2091). Fails on the old code, which left the table summing to 0.99996.
+	 */
+	@Test
+	public void normalizeRescalesASumJustBelowOne() {
+		ProbabilisticTable table = twoCells(0.5f, 0.49996f);
+
+		float factor = table.normalize();
+
+		assertEquals("normalising constant", 0.99996, factor, 1e-7);
+		assertEquals("sum after normalize()", 1.0, exactSum(table), 1e-7);
+		assertEquals("the cells keep their ratio", 0.5 / 0.49996, table.getValue(0) / (double) table.getValue(1), 1e-6);
+	}
+
+	/** The same for a sum slightly above 1 (1.00004). Fails on the old code. */
+	@Test
+	public void normalizeRescalesASumJustAboveOne() {
+		ProbabilisticTable table = twoCells(0.5f, 0.50004f);
+
+		float factor = table.normalize();
+
+		assertEquals("normalising constant", 1.00004, factor, 1e-7);
+		assertEquals("sum after normalize()", 1.0, exactSum(table), 1e-7);
+	}
+
+	/** A table whose sum is within float rounding noise of 1 (1e-7 here) is left as it is, cell for cell: dividing by
+	 * it would only add rounding noise (#2091); an exactly normalised table keeps its factor of 1. */
+	@Test
+	public void normalizeLeavesAnExactlyNormalisedTableAlone() {
+		ProbabilisticTable table = twoCells(0.25f, 0.75f);
+
+		assertEquals(1f, table.normalize(), 0f);
+		assertEquals(0.25f, table.getValue(0), 0f);
+		assertEquals(0.75f, table.getValue(1), 0f);
+
+		ProbabilisticTable noisy = twoCells(0.5f, 0.5000001f);
+		noisy.normalize();
+		assertEquals(0.5f, noisy.getValue(0), 0f);
+		assertEquals(0.5000001f, noisy.getValue(1), 0f);
+	}
 }
