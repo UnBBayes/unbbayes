@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -80,6 +81,97 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	public static final IJunctionTreeBuilder DEFAULT_JUNCTION_TREE_BUILDER = new DefaultJunctionTreeBuilder();
 
 	private IJunctionTreeBuilder junctionTreeBuilder = DEFAULT_JUNCTION_TREE_BUILDER;
+
+	/** Restarts of the triangulation (#2109): seeded orders tried after the first one when its largest clique is above the threshold. */
+	public static final int DEFAULT_TRIANGULATION_RESTARTS = 150;
+	/** Cells of the largest clique of the first order above which {@link #triangulate(ProbabilisticNetwork)} runs the restarts. */
+	public static final long DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS = 1L << 20;
+	/** Seed of the first restart; restart <code>i</code> uses this plus <code>i</code>. */
+	public static final long DEFAULT_TRIANGULATION_RESTART_SEED = 2109L;
+	/** The restarts end once this many in a row bring no improvement (a count, so the result does not depend on the machine). */
+	public static final int DEFAULT_TRIANGULATION_PATIENCE = 40;
+	/**
+	 * Safety net only: the restarts stop after this many milliseconds, keeping the best order found, and
+	 * {@link TriangulationReport#isSafetyNetFired()} says so. The result must not depend on the speed of the machine, so the limit
+	 * that counts is the number of restarts; with the defaults the networks of the tests and of H9 finish far below this.
+	 */
+	public static final long DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS = 300000L;
+
+	private int triangulationRestarts = DEFAULT_TRIANGULATION_RESTARTS;
+	private long triangulationRestartThresholdCells = DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS;
+	private long triangulationRestartSeed = DEFAULT_TRIANGULATION_RESTART_SEED;
+	private int triangulationPatience = DEFAULT_TRIANGULATION_PATIENCE;
+	private long triangulationSafetyNetMillis = DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS;
+	private TriangulationReport lastTriangulationReport = null;
+	/** Random ties for {@link #getEliminationNode(List)} during a restart; null in the first, deterministic order. */
+	private Random tieBreaker = null;
+	private boolean tieBreakerUsed = false;
+
+	/** @return how many seeded orders {@link #triangulate(ProbabilisticNetwork)} may try after the first one; 0 turns the restarts off. */
+	public int getTriangulationRestarts() { return triangulationRestarts; }
+	public void setTriangulationRestarts(int restarts) { this.triangulationRestarts = restarts; }
+	public long getTriangulationRestartThresholdCells() { return triangulationRestartThresholdCells; }
+	public void setTriangulationRestartThresholdCells(long cells) { this.triangulationRestartThresholdCells = cells; }
+	public long getTriangulationRestartSeed() { return triangulationRestartSeed; }
+	public void setTriangulationRestartSeed(long seed) { this.triangulationRestartSeed = seed; }
+	public int getTriangulationPatience() { return triangulationPatience; }
+	public void setTriangulationPatience(int restarts) { this.triangulationPatience = restarts; }
+	public long getTriangulationSafetyNetMillis() { return triangulationSafetyNetMillis; }
+	public void setTriangulationSafetyNetMillis(long millis) { this.triangulationSafetyNetMillis = millis; }
+
+	/** @return what the last {@link #triangulate(ProbabilisticNetwork)} did, or null if it has not run. */
+	public TriangulationReport getLastTriangulationReport() { return lastTriangulationReport; }
+
+	/**
+	 * What one {@link JunctionTreeAlgorithm#triangulate(ProbabilisticNetwork)} did (#2109): the largest clique of the first, deterministic
+	 * min-fill order and of the order that was kept, so a caller can report both with no per-network tuning.
+	 */
+	public static final class TriangulationReport {
+		private final long firstLargestCliqueCells;
+		private final long firstTotalCells;
+		private final long chosenLargestCliqueCells;
+		private final long chosenTotalCells;
+		private final int restartsRun;
+		private final int chosenRestart;
+		private final boolean safetyNetFired;
+		private final int restartsAllowed;
+		private final int patience;
+		private final long seed;
+		private final long thresholdCells;
+
+		TriangulationReport(long[] first, long[] chosen, int restartsRun, int chosenRestart, boolean safetyNetFired,
+				JunctionTreeAlgorithm settings) {
+			this.restartsAllowed = settings.triangulationRestarts;
+			this.patience = settings.triangulationPatience;
+			this.seed = settings.triangulationRestartSeed;
+			this.thresholdCells = settings.triangulationRestartThresholdCells;
+			this.firstTotalCells = first[0];
+			this.firstLargestCliqueCells = first[1];
+			this.chosenTotalCells = chosen[0];
+			this.chosenLargestCliqueCells = chosen[1];
+			this.restartsRun = restartsRun;
+			this.chosenRestart = chosenRestart;
+			this.safetyNetFired = safetyNetFired;
+		}
+
+		/** @return cells of the largest clique of the plain deterministic order. */
+		public long getFirstLargestCliqueCells() { return firstLargestCliqueCells; }
+		public long getFirstTotalCells() { return firstTotalCells; }
+		/** @return cells of the largest clique of the order that was kept (equal to the first one when no restart was better). */
+		public long getChosenLargestCliqueCells() { return chosenLargestCliqueCells; }
+		public long getChosenTotalCells() { return chosenTotalCells; }
+		/** @return how many restarts were run (0 when the first order was under the threshold). */
+		public int getRestartsRun() { return restartsRun; }
+		/** @return the index of the restart that was kept, or -1 when the first order was kept. */
+		public int getChosenRestart() { return chosenRestart; }
+		/** @return the settings this triangulation ran with: the most restarts allowed (150 by default), the patience, the seed and the threshold. */
+		public int getRestartsAllowed() { return restartsAllowed; }
+		public int getPatience() { return patience; }
+		public long getSeed() { return seed; }
+		public long getThresholdCells() { return thresholdCells; }
+		/** @return true if the wall-clock safety net stopped the restarts before the planned number: the result then depends on the machine. */
+		public boolean isSafetyNetFired() { return safetyNetFired; }
+	}
 
 	/** Load resource file from util */
 	private static ResourceBundle utilResource = unbbayes.util.ResourceController
@@ -1783,7 +1875,19 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * Starts the triangularization process of the junction tree algorithm
+	 * Starts the triangularization process of the junction tree algorithm.
+	 * <br/>
+	 * The first order is the deterministic min-fill one ({@link #getEliminationNode(List)}). When its largest clique is
+	 * above {@link #getTriangulationRestartThresholdCells()} cells, {@link #getTriangulationRestarts()} more orders
+	 * are tried: min-fill with random ties, the <code>i</code>-th from the seed <code>getTriangulationRestartSeed() + i</code>,
+	 * so the same network always gives the same tree. The order with the fewest cells in all is kept (ties: the smaller
+	 * largest clique), and the number of restarts, the patience (the restarts end after {@link #getTriangulationPatience()} in a row without
+	 * an improvement, or when the largest clique is down to the threshold), the seed and the threshold are constants of the code, so the tree depends
+	 * on the network only. A wall-clock safety net ({@link #getTriangulationSafetyNetMillis()}) stops the restarts with the best order found
+	 * so far; {@link TriangulationReport#isSafetyNetFired()} says when it did, because that result depends on the machine. Networks whose
+	 * first order is small run no restarts. {@link #getLastTriangulationReport()} gives the largest clique of the first order and of the
+	 * kept one. The posteriors do not depend
+	 * on the order.
 	 * 
 	 * @param net
 	 * @return a list specifying the order of elimination of nodes used in this
@@ -1791,6 +1895,108 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @see #minimumWeightElimination(List, ProbabilisticNetwork, List)
 	 */
 	public List<INode> triangulate(ProbabilisticNetwork net) {
+		int markovArcsBefore = net.getMarkovArcs().size();
+		tieBreaker = null;
+		List<INode> order = triangulateOnce(net);
+		if (triangulationRestarts <= 0) {
+			return order;
+		}
+		long[] first = eliminationCliqueCells(order);
+		long[] best = first;
+		if (first[1] <= triangulationRestartThresholdCells) {
+			lastTriangulationReport = new TriangulationReport(first, first, 0, -1, false, this);
+			return order; // small network: the deterministic order is kept, no restarts are run
+		}
+		long deadline = System.nanoTime() + triangulationSafetyNetMillis * 1000000L;
+		int bestRestart = -1;
+		int run = 0;
+		int lastImprovement = -1; // index of the restart that last improved the order; -1 is the first order
+		boolean safetyNetFired = false;
+		try {
+			for (int i = 0; i < triangulationRestarts; i++) {
+				if (best[1] <= triangulationRestartThresholdCells || (triangulationPatience > 0 && i - lastImprovement > triangulationPatience)) {
+					break; // good enough, or no gain for a while: both counts, so the same on every machine
+				}
+				if (System.nanoTime() >= deadline) {
+					safetyNetFired = true;
+					break;
+				}
+				removeMarkovArcsFrom(net, markovArcsBefore);
+				tieBreaker = new Random(triangulationRestartSeed + i);
+				tieBreakerUsed = false;
+				List<INode> candidate = triangulateOnce(net);
+				if (!tieBreakerUsed) {
+					break; // getEliminationNode was overridden: random ties are not used, so every restart would be the same
+				}
+				run++;
+				long[] cells = eliminationCliqueCells(candidate);
+				if (cells[0] < best[0] || (cells[0] == best[0] && cells[1] < best[1])) {
+					best = cells;
+					bestRestart = i;
+					lastImprovement = i;
+				}
+			}
+		} finally {
+			tieBreaker = null;
+		}
+		// the last candidate tried is not always the best one: build the chosen order again
+		removeMarkovArcsFrom(net, markovArcsBefore);
+		if (bestRestart >= 0) {
+			tieBreaker = new Random(triangulationRestartSeed + bestRestart);
+		}
+		try {
+			order = triangulateOnce(net);
+		} finally {
+			tieBreaker = null;
+		}
+		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired, this);
+		return order;
+	}
+
+	/** Removes the arcs that a triangulation added to {@link ProbabilisticNetwork#getMarkovArcs()} after the first <code>size</code> ones, and rebuilds the adjacents. */
+	private void removeMarkovArcsFrom(ProbabilisticNetwork net, int size) {
+		List<Edge> arcs = net.getMarkovArcs();
+		while (arcs.size() > size) {
+			arcs.remove(arcs.size() - 1);
+		}
+		makeAdjacents(net); // the graph before the triangulation again: a triangulation leaves its fill-in arcs in the adjacents
+	}
+
+	/**
+	 * The cells of the cliques of an elimination order (each node with the adjacents that come after it, in the triangulated graph, which
+	 * {@link #makeAdjacents(ProbabilisticNetwork)} has just rebuilt).
+	 *
+	 * @return {total cells, largest clique cells}, each at most {@link Long#MAX_VALUE}
+	 */
+	private static long[] eliminationCliqueCells(List<INode> order) {
+		Map<INode, Integer> position = new HashMap<INode, Integer>();
+		for (int i = 0; i < order.size(); i++) {
+			position.put(order.get(i), i);
+		}
+		long total = 0;
+		long largest = 0;
+		for (int i = 0; i < order.size(); i++) {
+			Node node = (Node) order.get(i);
+			long cells = node.getStatesSize();
+			for (Node adjacent : node.getAdjacents()) {
+				Integer later = position.get(adjacent);
+				if (later != null && later > i) {
+					cells = (cells > Long.MAX_VALUE / adjacent.getStatesSize()) ? Long.MAX_VALUE : cells * adjacent.getStatesSize();
+				}
+			}
+			largest = Math.max(largest, cells);
+			total = (total > Long.MAX_VALUE - cells) ? Long.MAX_VALUE : total + cells;
+		}
+		return new long[] { total, largest };
+	}
+
+	/**
+	 * One triangulation by the heuristic of {@link #getEliminationNode(List)}: what {@link #triangulate(ProbabilisticNetwork)} runs once, and
+	 * again for each restart.
+	 *
+	 * @see #triangulate(ProbabilisticNetwork)
+	 */
+	protected List<INode> triangulateOnce(ProbabilisticNetwork net) {
 
 //		Node aux;
 		List<Node> auxNodes;
@@ -2583,7 +2789,44 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @see #getMinFillNode(List)
 	 */
 	protected Node getEliminationNode(List<Node> nodes) {
-		return getMinFillNode(nodes);
+		if (tieBreaker == null) {
+			return getMinFillNode(nodes);
+		}
+		tieBreakerUsed = true;
+		return getMinFillNodeRandomTies(nodes, tieBreaker);
+	}
+
+	/**
+	 * Min-fill with random ties: among the nodes whose elimination adds the fewest arcs, one picked by <code>random</code>
+	 * (the weight of {@link #getMinFillNode(List)} is not used). Used by the restarts of
+	 * {@link #triangulate(ProbabilisticNetwork)}.
+	 *
+	 * @param nodes available nodes; {@link Node#getAdjacents()} must be filled already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 */
+	protected Node getMinFillNodeRandomTies(List<Node> nodes, Random random) {
+		List<Node> ties = new ArrayList<Node>();
+		int bestFill = Integer.MAX_VALUE;
+		for (Node node : nodes) {
+			List<Node> adj = node.getAdjacents();
+			int fill = 0;
+			for (int a = adj.size() - 1; a > 0 && fill <= bestFill; a--) {
+				List<Node> adjOfA = adj.get(a).getAdjacents();
+				for (int b = a - 1; b >= 0; b--) {
+					if (!adjOfA.contains(adj.get(b))) {
+						fill++;
+					}
+				}
+			}
+			if (fill < bestFill) {
+				bestFill = fill;
+				ties.clear();
+			}
+			if (fill == bestFill) {
+				ties.add(node);
+			}
+		}
+		return ties.isEmpty() ? null : ties.get(random.nextInt(ties.size()));
 	}
 
 	/**
