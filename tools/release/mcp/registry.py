@@ -148,7 +148,9 @@ def listed(answer, name, version):
 
 def smoke(name, version, registry=REGISTRY, run_server=False):
     """Checks a published listing; returns a list of problems (empty when it installs)."""
-    url = registry + ("&" if "?" in registry else "?") + urllib.parse.urlencode({"search": name, "limit": 100})
+    url = registry
+    if registry.startswith(("http://", "https://")):  # a file:// answer (the tests') takes no query on older Pythons
+        url += ("&" if "?" in registry else "?") + urllib.parse.urlencode({"search": name, "limit": 100})
     try:
         answer = json.loads(fetch(url))
     except (OSError, ValueError) as e:
