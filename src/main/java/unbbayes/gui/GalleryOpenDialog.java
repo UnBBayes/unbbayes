@@ -1,0 +1,375 @@
+package unbbayes.gui;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Frame;
+import java.io.File;
+import java.io.IOException;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Consumer;
+
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JTextPane;
+import javax.swing.ListCellRenderer;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+import unbbayes.gallery.GalleryCatalogue;
+import unbbayes.gallery.GalleryEntry;
+import unbbayes.gallery.GalleryException;
+import unbbayes.gallery.GalleryFetcher;
+
+/**
+ * File &gt; Open from Gallery (issue #1801): lists the catalogue's models with their licence and credit, downloads the
+ * chosen one from its source on this computer, checks its pinned SHA-256 and hands the file to {@code opener}. The licence
+ * and the source are on screen before any download starts. A catalogue entry is always pinned (the catalogue refuses an
+ * entry without a pin); a URL typed by the user is not, and the dialog says so.
+ */
+public class GalleryOpenDialog extends JDialog {
+
+	private static final long serialVersionUID = 1L;
+
+	private final ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
+			.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+
+	private final GalleryCatalogue catalogue;
+	private final GalleryFetcher fetcher;
+	private final Consumer<File> opener;
+
+	private final DefaultListModel<GalleryEntry> listModel = new DefaultListModel<GalleryEntry>();
+	private final JList<GalleryEntry> list = new JList<GalleryEntry>(listModel);
+	private final JTextField search = new JTextField();
+	private final JTextPane details = new JTextPane();
+	private final JRadioButton modelRadio, urlRadio;
+	private final JTextField urlField = new JTextField();
+	private final JLabel urlWarning = new JLabel();
+	private final JLabel status = new JLabel(" ");
+	private final JProgressBar progress = new JProgressBar();
+	private final JButton openButton, cancelButton;
+	private SwingWorker<File, Long> worker;
+
+	/**
+	 * @param owner the main window
+	 * @param catalogue the models to list
+	 * @param fetcher downloads and checks
+	 * @param opener receives the checked network file (the main window opens it with its usual module)
+	 */
+	public GalleryOpenDialog(Frame owner, GalleryCatalogue catalogue, GalleryFetcher fetcher, Consumer<File> opener) {
+		super(owner, true);
+		this.catalogue = catalogue;
+		this.fetcher = fetcher;
+		this.opener = opener;
+		setTitle(resource.getString("galleryTitle"));
+		openButton = new JButton(resource.getString("galleryOpen"));
+		cancelButton = new JButton(resource.getString("galleryCancel"));
+		modelRadio = new JRadioButton(resource.getString("galleryAModel"), true);
+		urlRadio = new JRadioButton(resource.getString("galleryAUrl"));
+		build();
+		fill("");
+		updateState();
+		setSize(720, 520);
+		setMinimumSize(new Dimension(560, 420));
+		setLocationRelativeTo(owner);
+	}
+
+	private void build() {
+		search.putClientProperty("JTextField.placeholderText", resource.getString("gallerySearch"));
+		search.getAccessibleContext().setAccessibleName(resource.getString("gallerySearch"));
+		search.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) { fill(search.getText()); }
+			public void removeUpdate(DocumentEvent e) { fill(search.getText()); }
+			public void changedUpdate(DocumentEvent e) { fill(search.getText()); }
+		});
+		list.setCellRenderer(new ListCellRenderer<GalleryEntry>() {
+			private final javax.swing.DefaultListCellRenderer base = new javax.swing.DefaultListCellRenderer();
+			public Component getListCellRendererComponent(JList<? extends GalleryEntry> l, GalleryEntry e, int i, boolean sel,
+					boolean focus) {
+				JLabel label = (JLabel) base.getListCellRendererComponent(l, e, i, sel, focus);
+				// name, node count and a licence mark; the mark is never the only cue (the full licence is in the panel)
+				label.setText(e.getTitle() + "   " + e.getNodes() + "   " + licenceMark(e));
+				label.getAccessibleContext().setAccessibleName(e.getTitle() + ", " + e.getNodes() + " nodes, " + e.getLicence());
+				return label;
+			}
+		});
+		list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+		list.addListSelectionListener(e -> {
+			showDetails(list.getSelectedValue());
+			updateState();
+		});
+		details.setEditable(false);
+		details.setContentType("text/html");
+		JScrollPane listPane = new JScrollPane(list);
+		listPane.setPreferredSize(new Dimension(260, 260));
+		JPanel top = new JPanel(new BorderLayout(6, 6));
+		top.add(search, BorderLayout.NORTH);
+		top.add(listPane, BorderLayout.CENTER);
+		JPanel center = new JPanel(new BorderLayout(8, 8));
+		center.add(top, BorderLayout.WEST);
+		center.add(new JScrollPane(details), BorderLayout.CENTER);
+
+		ButtonGroup group = new ButtonGroup();
+		group.add(modelRadio);
+		group.add(urlRadio);
+		modelRadio.addActionListener(e -> updateState());
+		urlRadio.addActionListener(e -> updateState());
+		urlField.getAccessibleContext().setAccessibleName(resource.getString("galleryAUrl"));
+		urlField.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) { updateState(); }
+			public void removeUpdate(DocumentEvent e) { updateState(); }
+			public void changedUpdate(DocumentEvent e) { updateState(); }
+		});
+		urlWarning.setText(resource.getString("galleryUrlWarning"));
+		urlWarning.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+		JPanel choice = new JPanel(new BorderLayout(6, 2));
+		JPanel radios = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+		radios.add(modelRadio);
+		radios.add(urlRadio);
+		choice.add(radios, BorderLayout.NORTH);
+		choice.add(urlField, BorderLayout.CENTER);
+		choice.add(urlWarning, BorderLayout.SOUTH);
+
+		progress.setVisible(false);
+		JPanel strip = new JPanel(new BorderLayout(4, 2));
+		strip.add(status, BorderLayout.NORTH);
+		strip.add(progress, BorderLayout.SOUTH);
+
+		JLabel note = new JLabel(resource.getString("galleryDownloadNote"));
+		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		buttons.add(cancelButton);
+		buttons.add(openButton);
+		JPanel bottom = new JPanel(new BorderLayout(4, 4));
+		JPanel above = new JPanel(new BorderLayout(4, 4));
+		above.add(choice, BorderLayout.NORTH);
+		above.add(strip, BorderLayout.SOUTH);
+		bottom.add(above, BorderLayout.NORTH);
+		JPanel foot = new JPanel(new BorderLayout());
+		foot.add(note, BorderLayout.WEST);
+		foot.add(buttons, BorderLayout.EAST);
+		bottom.add(foot, BorderLayout.SOUTH);
+
+		JPanel root = new JPanel(new BorderLayout(8, 8));
+		root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		root.add(center, BorderLayout.CENTER);
+		root.add(bottom, BorderLayout.SOUTH);
+		setContentPane(root);
+
+		openButton.addActionListener(e -> start());
+		cancelButton.addActionListener(e -> cancel());
+		getRootPane().setDefaultButton(openButton);
+		getRootPane().registerKeyboardAction(e -> cancel(), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+				javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+	}
+
+	/** @return the entries whose name or id contains the query, ignoring case; all of them for an empty query. */
+	static List<GalleryEntry> filter(List<GalleryEntry> entries, String query) {
+		String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+		List<GalleryEntry> out = new ArrayList<GalleryEntry>();
+		for (GalleryEntry e : entries) {
+			if (q.isEmpty() || e.getTitle().toLowerCase(Locale.ROOT).contains(q) || e.getId().contains(q)) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	private void fill(String query) {
+		GalleryEntry selected = list.getSelectedValue();
+		listModel.clear();
+		for (GalleryEntry e : filter(catalogue.getEntries(), query)) {
+			listModel.addElement(e);
+		}
+		if (selected != null && listModel.contains(selected)) {
+			list.setSelectedValue(selected, true);
+		} else if (!listModel.isEmpty()) {
+			list.setSelectedIndex(0);
+		}
+	}
+
+	private static String licenceMark(GalleryEntry e) {
+		String l = e.getLicence() == null ? "" : e.getLicence();
+		if (l.contains("LGPL")) {
+			return "LGPL";
+		}
+		return l.contains("permitted") ? "✓" : "—";
+	}
+
+	private static String esc(String s) {
+		return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	/** Shows the licence and the credit of the entry: this is on screen before any download. */
+	private void showDetails(GalleryEntry e) {
+		if (e == null) {
+			details.setText("");
+			return;
+		}
+		StringBuilder h = new StringBuilder("<html><body style='font-family:sans-serif'>");
+		h.append("<h3>").append(esc(e.getTitle())).append("</h3>");
+		h.append("<p>").append(esc(MessageFormat.format(resource.getString("galleryNodesArcs"), e.getNodes(), e.getArcs()))).append("</p>");
+		if (e.getModelBy() != null) {
+			h.append("<p><b>").append(esc(resource.getString("galleryModelBy"))).append("</b> ").append(esc(e.getModelBy())).append("</p>");
+		}
+		h.append("<p>").append(esc(e.getCitation()));
+		if (e.getDoi() != null) {
+			h.append(" doi:").append(esc(e.getDoi()));
+		}
+		h.append("</p>");
+		h.append("<p><b>").append(esc(resource.getString("gallerySource"))).append("</b> ").append(esc(e.getSource())).append("<br>")
+				.append(esc(e.getUrl())).append("</p>");
+		h.append("<p><b>").append(esc(resource.getString("galleryLicence"))).append("</b><br>")
+				.append(esc(resource.getString("galleryLicenceFiles"))).append(": ").append(esc(e.getLicence()));
+		if (e.getLicenceEvidence() != null) {
+			h.append(" (").append(esc(e.getLicenceEvidence())).append(")");
+		}
+		if (e.getLicencePages() != null) {
+			h.append("<br>").append(esc(resource.getString("galleryLicencePages"))).append(": ").append(esc(e.getLicencePages()));
+		}
+		h.append("</p>");
+		if (e.getNote() != null) {
+			h.append("<p><b>").append(esc(resource.getString("galleryNote"))).append("</b> ").append(esc(e.getNote())).append("</p>");
+		}
+		details.setText(h.append("</body></html>").toString());
+		details.setCaretPosition(0);
+	}
+
+	private void updateState() {
+		boolean url = urlRadio.isSelected();
+		urlField.setEnabled(url);
+		urlWarning.setVisible(url);
+		list.setEnabled(!url);
+		search.setEnabled(!url);
+		boolean busy = worker != null && !worker.isDone();
+		openButton.setEnabled(!busy && (url ? !urlField.getText().trim().isEmpty() : list.getSelectedValue() != null));
+	}
+
+	/** @return the message for a failure, in the user's language. */
+	String messageFor(IOException e) {
+		if (e instanceof GalleryException) {
+			switch (((GalleryException) e).getKind()) {
+			case OFFLINE: return resource.getString("galleryErrOffline");
+			case SOURCE_DOWN: return resource.getString("galleryErrSourceDown");
+			case CHECKSUM_MISMATCH: return resource.getString("galleryErrChecksum");
+			case TOO_LARGE: return resource.getString("galleryErrTooLarge");
+			case BAD_ADDRESS: return resource.getString("galleryErrBadAddress");
+			case UNREADABLE: return resource.getString("galleryErrUnreadable");
+			case CANCELLED: return " ";
+			}
+		}
+		return MessageFormat.format(resource.getString("galleryErrOther"), e.getMessage());
+	}
+
+	private void start() {
+		final GalleryEntry entry;
+		if (urlRadio.isSelected()) {
+			String u = urlField.getText().trim();
+			String name = u.substring(u.lastIndexOf('/') + 1);
+			// a typed address has no pin: the dialog has said so, and the fetcher does not check it
+			entry = new GalleryEntry("url", name.isEmpty() ? u : name, u, null, 0, 0, null, null, null, null, null, null, null, null, null);
+		} else {
+			entry = list.getSelectedValue();
+			if (entry == null || entry.getSha256() == null) {
+				return; // a catalogue entry is always pinned; an unpinned one never reaches the fetcher
+			}
+		}
+		progress.setVisible(true);
+		progress.setIndeterminate(true);
+		status.setText(MessageFormat.format(resource.getString("galleryDownloading"), entry.getTitle()));
+		worker = new SwingWorker<File, Long>() {
+			@Override
+			protected File doInBackground() throws Exception {
+				File dir = java.nio.file.Files.createTempDirectory("unbbayes-gallery").toFile();
+				dir.deleteOnExit();
+				String file = entry.getId().equals("url") ? "model.net" : entry.getId() + ".net";
+				File target = new File(dir, file);
+				target.deleteOnExit();
+				return fetcher.fetch(entry, target, (read, total) -> !isCancelled());
+			}
+
+			@Override
+			protected void done() {
+				progress.setVisible(false);
+				try {
+					File f = get();
+					setVisible(false);
+					dispose();
+					opener.accept(f);
+				} catch (java.util.concurrent.CancellationException e) {
+					status.setText(" ");
+				} catch (java.util.concurrent.ExecutionException e) {
+					Throwable c = e.getCause();
+					status.setText("<html><body style='width:620px'>" + esc(c instanceof IOException ? messageFor((IOException) c) : String.valueOf(c)));
+					openButton.setText(resource.getString("galleryTryAgain"));
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				updateState();
+			}
+		};
+		updateState();
+		worker.execute();
+	}
+
+	private void cancel() {
+		if (worker != null && !worker.isDone()) {
+			worker.cancel(true);
+			return;
+		}
+		setVisible(false);
+		dispose();
+	}
+
+	/** Test hook: the selected entry. */
+	GalleryEntry selected() {
+		return list.getSelectedValue();
+	}
+
+	/** Test hook: presses Open. */
+	void clickOpen() {
+		openButton.doClick();
+	}
+
+	/** Test hook: the status line. */
+	String statusText() {
+		return status.getText();
+	}
+
+	/** Test hook: true while a download runs. */
+	boolean busy() {
+		return worker != null && !worker.isDone();
+	}
+
+	/** Test hook: the text of the details panel. */
+	String detailsText() {
+		return details.getText();
+	}
+
+	/** Shows the dialog on the event thread. */
+	public static void show(Frame owner, Consumer<File> opener) {
+		SwingUtilities.invokeLater(() -> {
+			try {
+				new GalleryOpenDialog(owner, GalleryCatalogue.load(), new GalleryFetcher(), opener).setVisible(true);
+			} catch (IOException e) {
+				javax.swing.JOptionPane.showMessageDialog(owner, e.getMessage(), "UnBBayes", javax.swing.JOptionPane.ERROR_MESSAGE);
+			}
+		});
+	}
+}

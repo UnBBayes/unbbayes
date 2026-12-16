@@ -50,7 +50,7 @@ public final class GalleryCatalogue {
 			List<GalleryEntry> out = new ArrayList<GalleryEntry>();
 			for (int i = 0; i < models.length(); i++) {
 				JSONObject m = models.getJSONObject(i);
-				out.add(new GalleryEntry(m.getString("id"), m.getString("title"), m.getString("url"), str(m, "sha256"),
+				out.add(new GalleryEntry(m.getString("id"), m.getString("title"), m.getString("url"), pin(m),
 						m.getInt("nodes"), m.getInt("arcs"), m.optString("citation", null), str(m, "doi"), str(m, "modelBy"),
 						m.optString("source", null), str(m, "sourcePage"), m.optString("licence", null), str(m, "licenceEvidence"),
 						str(m, "licencePages"), str(m, "note")));
@@ -59,6 +59,15 @@ public final class GalleryCatalogue {
 		} catch (org.json.JSONException e) {
 			throw new IOException("Malformed gallery catalogue: " + e.getMessage(), e);
 		}
+	}
+
+	/** A catalogue entry must carry a 64-digit SHA-256 pin: nothing unpinned can come from the catalogue (issue #1801). */
+	private static String pin(JSONObject m) throws IOException {
+		String sha = str(m, "sha256");
+		if (sha == null || !sha.matches("[0-9a-fA-F]{64}")) {
+			throw new IOException("Gallery catalogue entry " + m.optString("id") + " has no valid sha256 pin");
+		}
+		return sha;
 	}
 
 	private static String str(JSONObject m, String key) {
