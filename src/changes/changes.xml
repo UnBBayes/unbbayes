@@ -33,6 +33,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2069">
 				The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated and MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a node's neighbours form a large clique in the moral graph (a hub whose children are all parents of one node). It removes the same nodes as before wherever the old search finished.
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="633">
+				Moving nodes (move_node) or laying the network out (layout_network) in the action layer no longer drops the compiled junction tree: positions are not part of the network's fingerprint, so the next query answers without compiling again. Every other edit still does.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>
