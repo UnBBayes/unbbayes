@@ -9,8 +9,31 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
     link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
     networks shows only the gallery, plus the networks your browser opened (#1332). This copy counts visits
-    with GoatCounter, which sets no cookies: it sends only a fixed page name, never a network's link, name or content.
+    with GoatCounter, which uses no cookies: it sends only a fixed page name, never a network's link, name or content.
+    The hosting sets one technical cookie, `GAESA` (session affinity), for 30 days, and the editor keeps your
+    recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
+
+## What's new in 1.0.0
+
+1.0.0 is the first final release of the web editor. It has everything the release candidates had, which
+you can read about below, plus these changes since the first candidate (rc1):
+
+- **Your work is private to you on the public copy.** The start page no longer lists other visitors'
+  networks (#1332, #1882), and opening an example gives every visitor a copy of their own, so strangers never
+  see your evidence or edits (#1879). The start page's list says what it holds: on a public server it reads
+  "Your recent networks (this browser)" and an empty list says another browser or device will not show them (#1918).
+  Operators of public servers: read the [security note](../project/security-web-network-list.md).
+- **A new network starts quietly.** A network with no nodes shows no alert about beliefs, because it has none
+  yet (#1881).
+- **The hosted copy opens networks behind a proxy.** The live channel works behind Cloud Run's TLS, and the
+  server lists its own origin as allowed (#1866).
+- **AI assistants** (ChatGPT, Claude) can use a server over MCP at `/mcp` with a bearer token (#851).
+- **Visit counting** on the public copy uses no cookies of its own and never sees a network's link, name or content (#1398).
+- **Released versions only.** The release is built on core 4.48.85 and the MCP module 1.0.0, and
+  `GET /api/info` shows the core version.
+
+The full list, row by row, is the [web changelog](https://github.com/UnBBayes/unbbayes/blob/main/web/CHANGELOG.md).
 
 ## Start it
 
@@ -23,6 +46,12 @@ docker compose up --build
 
 Then open <http://localhost:8080/>. Networks are kept between runs; `docker compose down -v` deletes
 them.
+
+!!! warning "Apple-silicon Macs (M1 and later)"
+    The 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip
+    stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in
+    `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little
+    slower. The jar runs natively. A native arm64 image comes in Web 1.1.0 (#2180).
 
 Without Docker, with Java 21 or later, build the jar once and run it:
 
@@ -182,6 +211,9 @@ Nodes that a result is about are ringed on the canvas.
 
 ## Known limits
 
+- **Back button (known issue, #2162):** in a browser that keeps pages for its Back button (most do), pressing Back from the
+  editor to the start page can leave the start page on "Working…" with every button disabled. Go back through the
+  UnBBayes link in the page header instead, or reload the page. Fixed in Web 1.1.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
   are only in the desktop program. The plan for the first release, and what is still missing compared
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
