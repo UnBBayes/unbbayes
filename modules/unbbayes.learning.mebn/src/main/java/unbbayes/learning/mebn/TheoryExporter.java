@@ -54,15 +54,11 @@ public class TheoryExporter {
 	private boolean anyChain = false;
 
 	/**
-	 * A second feature on an attribute that an earlier feature of the family reads gets a deterministic copy node of its own (#2086). Off, the
-	 * export is the plain one, which UnBBayes compiles wrongly when both features reach the same hidden parent instance (the engine's bug, kept
-	 * reproducible for its fix).
+	 * A second feature on an attribute that an earlier feature of the family reads gets a deterministic copy node of its own (#2086). Always on
+	 * in an export; the plain export gives wrong answers (the engine's bug), so this is not an option. Package-visible only so that a test can
+	 * measure what the copy costs and reproduce the engine's bug.
 	 */
-	private boolean copyForSameParent = true;
-
-	public void setCopyForSameParent(boolean copyForSameParent) {
-		this.copyForSameParent = copyForSameParent;
-	}
+	boolean copyForSameParent = true;
 	private final Map<String, String> gateAs = new java.util.LinkedHashMap<String, String>();
 	private final List<String> addedByExporter = new ArrayList<String>();
 
