@@ -526,9 +526,12 @@ def main(argv: list[str] | None = None) -> int:
             checked += fx["selection"]["relation_rows"]
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
-        (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         if cap is not None and any(r["theory"] == d.name for r in log["not_drawn"]):
-            log["coverage_gaps"] += coverage_gaps(d.name, cov)
+            gaps = coverage_gaps(d.name, cov)
+            for g in gaps:
+                cov[g["family"]]["unchecked_reason"] = "size_cap"  # marked in coverage.json, and listed in size-cap.md
+            log["coverage_gaps"] += gaps
+        (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         # what the memory run reports per training world (h9_run); the totals are the line printed below
         refs = {
             "training_world": training,

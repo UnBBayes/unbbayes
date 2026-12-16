@@ -242,3 +242,17 @@ def test_a_family_left_without_its_class_b_check_by_a_not_drawn_query_is_listed_
     log = {"cases": 1, "queries_kept": 4, "redrawn": [], "not_drawn": [], "coverage_gaps": gaps}
     md = h9.render_size_report(h9.size_report(1000, 20, log))
     assert "## Coverage: families left without their class B check" in md and "| h9-01 | A | 2 | 0 | True |" in md
+
+
+def test_a_family_left_without_its_class_b_check_is_marked_in_coverage_json_and_listed(tmp_path, monkeypatch):
+    monkeypatch.setattr(h9, "MAX_ATTEMPTS", 2)
+    _sizer(monkeypatch, lambda q: q["kind"] == "hidden_cause")  # every hidden-cause query is above the cap
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 0
+    rep = json.loads((tmp_path / "size-cap.json").read_text())
+    assert {r["kind"] for r in rep["not_drawn"]} == {"hidden_cause"}
+    cov = json.loads((tmp_path / "h9-01" / "coverage.json").read_text())
+    marked = {a for a, c in cov.items() if c.get("unchecked_reason") == "size_cap"}
+    assert marked and marked == {g["family"] for g in rep["coverage_gaps"]}
+    md = (tmp_path / "size-cap.md").read_text()
+    assert "## Coverage: families left without their class B check" in md
+    assert all(f"| h9-01 | {a} |" in md for a in marked)
