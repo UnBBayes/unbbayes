@@ -32,10 +32,12 @@ public class GalleryDocsScreenshotsTest {
 				d.addNotify();
 				d.setSize(w, h);
 				d.validate();
-				BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+				// the image is the size of the content, so that no empty band is left under the buttons
+				java.awt.Dimension content = d.getContentPane().getSize();
+				BufferedImage img = new BufferedImage(content.width, content.height, BufferedImage.TYPE_INT_RGB);
 				Graphics2D g = img.createGraphics();
 				g.setColor(Color.WHITE);
-				g.fillRect(0, 0, w, h);
+				g.fillRect(0, 0, content.width, content.height);
 				g.dispose();
 				d.getContentPane().printAll(img.getGraphics());
 				ImageIO.write(img, "png", out);
@@ -51,6 +53,16 @@ public class GalleryDocsScreenshotsTest {
 		assumeNotNull(dir);
 		assumeFalse(GraphicsEnvironment.isHeadless());
 		String lang = System.getProperty("user.language", "en");
+		// -Dgallery.docs.theme=dark paints with FlatLaf dark, else FlatLaf light (the look the app has)
+		boolean dark = "dark".equals(System.getProperty("gallery.docs.theme"));
+		SwingUtilities.invokeAndWait(() -> {
+			if (dark) {
+				com.formdev.flatlaf.FlatDarkLaf.setup();
+			} else {
+				com.formdev.flatlaf.FlatLightLaf.setup();
+			}
+		});
+		String suffix = lang + (dark ? "-dark" : "");
 		File folder = new File(dir);
 		folder.mkdirs();
 		Supplier<GalleryCatalogue> cat = () -> {
@@ -61,10 +73,10 @@ public class GalleryDocsScreenshotsTest {
 			}
 		};
 		GalleryOpenDialog open = new GalleryOpenDialog(null, cat.get(), new GalleryFetcher(), f -> { });
-		shoot(open, 720, 520, new File(folder, "open-from-gallery-" + lang + ".png"));
+		shoot(open, 720, 520, new File(folder, "open-from-gallery-" + suffix + ".png"));
 		open.dispose();
 		GalleryGetAllDialog all = new GalleryGetAllDialog(null, cat.get(), new GalleryFetcher(), new File("~/.unbbayes/examples/gallery"));
-		shoot(all, 640, 480, new File(folder, "get-all-" + lang + ".png"));
+		shoot(all, 640, 480, new File(folder, "get-all-" + suffix + ".png"));
 		all.dispose();
 	}
 }
