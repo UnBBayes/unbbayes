@@ -8,7 +8,7 @@ swapped pages that the resident size leaves out; the peak resident size is recor
 the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
 listed with its clique size from the sizes pass when there is one, never dropped.
 
-``--sizes`` is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
+``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
 the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
 L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
 """
