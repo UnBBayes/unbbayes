@@ -18,6 +18,7 @@ Number	Request ID	Summary
 5	292		The text-mode evidence file (-i FILE) accepts state names with spaces, with or without quotes, and reports an unknown node, an unknown state or a state number out of range with its line number, instead of printing the usage text or dropping the finding.
 6	2069		The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated, MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a hub's children are all parents of one node. It removes the same nodes as before wherever the old search finished.
 
+
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
