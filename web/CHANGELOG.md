@@ -10,6 +10,16 @@ CI or docs are not listed.
 
 Nothing yet.
 
+## 1.0.0-rc7 (unreleased until it is published)
+
+rc6 plus one fix. Core 4.48.85 and MCP module 1.0.0, as in rc6.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1881 | A new, empty network no longer opens with the alert "Beliefs could not be computed: the network has no nodes". A network with no nodes has no beliefs yet, which is how every network starts, so the editor says nothing until the first node exists. |
+
 ## 1.0.0-rc6 (unreleased until it is published)
 
 rc5 plus two fixes about who sees whose work on the hosted copy. Core 4.48.85 and MCP module 1.0.0, as in rc5. The server no longer shares an example's copy between visitors (#1879); the start page's list says what it holds (#1918).
