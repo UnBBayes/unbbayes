@@ -424,7 +424,7 @@ leave room for it.
     - where data is stored: Neon and Cloud Run in the US, Google and GitHub for sign-in, and the
       international transfers that implies;
     - the rights to access, export and deletion, and how to use them;
-    - **no ads, no selling, no tracking.**
+    - **no ads and no selling of data; the only analytics is GoatCounter's visit counting.**
   - **Two assumptions, unverified and not legal advice:**
     - LGPD's small-operator relief: a contact channel instead of a formal *encarregado* (DPO);
     - the GDPR Art. 27 exemption for occasional, low-risk processing: no EU representative.
