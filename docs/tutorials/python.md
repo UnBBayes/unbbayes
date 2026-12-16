@@ -27,6 +27,16 @@ which runs in the UnBBayes web server on your computer. The package's
 
 ## 2. Install the package
 
+First check that your Python is 3.11 or later:
+
+```sh
+python3 --version
+```
+
+If it is older (macOS's built-in `python3` is 3.9), install a newer one, from
+[python.org](https://www.python.org/downloads/) or with `uv python install 3.12`, and use it from
+here on. With an older Python, pip can spend minutes searching before it gives up.
+
 The package is not on PyPI yet (that comes with version 0.2.0). Install it from the repository:
 
 ```sh

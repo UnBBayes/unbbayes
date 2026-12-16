@@ -28,6 +28,16 @@ servidor web do UnBBayes no seu computador. O
 
 ## 2. Instale o pacote
 
+Primeiro confira se o seu Python é 3.11 ou mais novo:
+
+```sh
+python3 --version
+```
+
+Se for mais antigo (o `python3` que vem com o macOS é 3.9), instale um mais novo, de
+[python.org](https://www.python.org/downloads/) ou com `uv python install 3.12`, e use-o daqui em
+diante. Com um Python mais antigo, o pip pode passar minutos procurando antes de desistir.
+
 O pacote ainda não está no PyPI (isso vem com a versão 0.2.0). Instale-o a partir do repositório:
 
 ```sh
