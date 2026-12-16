@@ -464,4 +464,26 @@ public class PCStableTest {
 		}
 		return true;
 	}
+
+	/** #884: a test with too few rows per degree of freedom is taken as independence. */
+	@Test
+	public void tooFewRowsPerDegreeOfFreedomSeparate() {
+		// four rows with x = y: G2 = 8 ln 2 = 5.55 on 1 df, p = 0.019 < 0.05, so a dependence
+		int[][] rows = { { 0, 0 }, { 0, 0 }, { 1, 1 }, { 1, 1 } };
+		ContingencyTest test = new ContingencyTest(rows, new int[] { 2, 2 }, null, Statistic.G_SQUARED);
+		List<String> names = Arrays.asList("x", "y");
+		assertTrue(new PCStable(test, names).setAlpha(0.05).learn().isAdjacent(0, 1));
+		assertTrue(new PCStable(test, names).setAlpha(0.05).setMinRowsPerDegreeOfFreedom(4).learn().isAdjacent(0, 1));
+		// 4 rows < 5 per df: not enough data to show the dependence
+		PCStable sparse = new PCStable(test, names).setAlpha(0.05).setMinRowsPerDegreeOfFreedom(5);
+		assertFalse(sparse.learn().isAdjacent(0, 1));
+		assertEquals(5, sparse.getMinRowsPerDegreeOfFreedom(), 0);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void rowsPerDegreeOfFreedomIsNotNegative() {
+		ContingencyTest test = new ContingencyTest(new int[][] { { 0, 0 } }, new int[] { 2, 2 }, null,
+				Statistic.G_SQUARED);
+		new PCStable(test, Arrays.asList("x", "y")).setMinRowsPerDegreeOfFreedom(-1);
+	}
 }

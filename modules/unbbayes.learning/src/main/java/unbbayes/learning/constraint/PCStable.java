@@ -58,6 +58,7 @@ public class PCStable {
 	private final List<String> names;
 	private double alpha = DEFAULT_ALPHA;
 	private int maxConditioningSize = -1;
+	private double minRowsPerDegreeOfFreedom;
 
 	private int[][] sepsets;
 	private List<String> conflicts = Collections.emptyList();
@@ -109,6 +110,39 @@ public class PCStable {
 	/** @return the largest conditioning set tested, negative for no limit */
 	public int getMaxConditioningSize() {
 		return maxConditioningSize;
+	}
+
+	/**
+	 * A test with fewer rows than this many per degree of freedom does not have enough data to
+	 * show a dependence, so it is taken as independence, as pcalg's discrete G-squared test does
+	 * with 10 (#884). Without the rule a sparse test keeps its edge, the edge's endpoints keep
+	 * their neighbours, and the number of tests can grow combinatorially on wide, sparse data.
+	 * Degrees of freedom count only the strata and states that occur.
+	 *
+	 * @param rows the rows needed per degree of freedom; 0 (the default) for no rule
+	 * @return this
+	 * @throws IllegalArgumentException if {@code rows} is negative or not a number
+	 */
+	public PCStable setMinRowsPerDegreeOfFreedom(double rows) {
+		if (!(rows >= 0)) {
+			throw new IllegalArgumentException("rows per degree of freedom must be at least 0: " + rows);
+		}
+		this.minRowsPerDegreeOfFreedom = rows;
+		return this;
+	}
+
+	/** @return the rows needed per degree of freedom, 0 for no rule */
+	public double getMinRowsPerDegreeOfFreedom() {
+		return minRowsPerDegreeOfFreedom;
+	}
+
+	/** Whether a test's result separates x and y: independence, or too little data to tell. */
+	private boolean separates(IndependenceTestResult result) {
+		if (result.isIndependent(alpha)) {
+			return true;
+		}
+		return minRowsPerDegreeOfFreedom > 0 && result.getDegreesOfFreedom() > 0
+				&& result.getSampleSize() < minRowsPerDegreeOfFreedom * result.getDegreesOfFreedom();
 	}
 
 	/**
@@ -187,7 +221,7 @@ public class PCStable {
 			for (int i = 0; i < size; i++) {
 				subset[i] = candidates[indices[i]];
 			}
-			if (test.test(x, y, subset).isIndependent(alpha)) {
+			if (separates(test.test(x, y, subset))) {
 				return subset;
 			}
 			// next combination in lexicographic order
