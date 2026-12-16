@@ -10,6 +10,16 @@ CI or docs are not listed.
 
 Nothing yet.
 
+## 1.0.0 (2026-12-16)
+
+1.0.0 is 1.0.0-rc7 with no code change: the same server and editor, with the version number without "-rc7". Core 4.48.85 and MCP module 1.0.0, as in rc7.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 967 | Soft evidence by Jeffrey's rule: give each state the probability it should end up with, instead of a weight. (This replaces the earlier row for this issue, "Inference options", which did not say what the feature is.) |
+
 ## 1.0.0-rc7 (unreleased until it is published)
 
 rc6 plus one fix. Core 4.48.85 and MCP module 1.0.0, as in rc6.
