@@ -60,6 +60,7 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
 			String... arguments) throws Exception {
+		currentHubReport = exporter.getHubReport();
 		return query(mebn, nativeGates(exporter), resident, arguments);
 	}
 
@@ -98,6 +99,7 @@ public final class RoundTrip {
 
 	static SizesReached sizesOnly(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident, String... arguments)
 			throws Exception {
+		currentHubReport = exporter.getHubReport();
 		try {
 			query(mebn, nativeGates(exporter), true, resident, arguments);
 		} catch (Exception e) {
@@ -117,6 +119,40 @@ public final class RoundTrip {
 	 * compiled against a released core. One query runs at a time in a JVM, so a static is enough.
 	 */
 	static volatile org.json.JSONObject lastTriangulation = null;
+	/** The nodes of the last SSBN that are hub counts (R28, #2175): 0 when the query applied no hub count. */
+	static volatile int lastHubCountNodes = 0;
+
+	/** The families whose ANY features read a hub count in the last SSBN. */
+	static volatile java.util.Set<String> lastHubFamilies = new java.util.TreeSet<String>();
+
+	/** The exporter's hub report of the query that runs (one query at a time in a JVM): the exact names of its hub counts and of the feature nodes that read them. */
+	static volatile org.json.JSONArray currentHubReport = new org.json.JSONArray();
+
+	/** The SSBN nodes that are hub counts, found from the exporter's hub report (an SSBN node is its resident's name, two underscores and the instance), never from a name pattern. */
+	static int hubCountNodes(ProbabilisticNetwork net) {
+		int n = 0;
+		java.util.Set<String> families = new java.util.TreeSet<String>();
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			boolean isCount = false;
+			for (int i = 0; i < currentHubReport.length() && !isCount; i++) {
+				isCount = node.getName().startsWith(currentHubReport.getJSONObject(i).getString("hub_count") + "__");
+			}
+			if (!isCount) {
+				continue;
+			}
+			n++;
+			for (unbbayes.prs.INode child : node.getChildNodes()) {
+				for (int i = 0; i < currentHubReport.length(); i++) {
+					org.json.JSONObject row = currentHubReport.getJSONObject(i);
+					if (child.getName().startsWith(row.getString("node") + "__")) {
+						families.add(row.getString("family"));
+					}
+				}
+			}
+		}
+		lastHubFamilies = families;
+		return n;
+	}
 
 	static org.json.JSONObject triangulationOf(Object algorithm) {
 		try {
@@ -143,6 +179,7 @@ public final class RoundTrip {
 		jta.moralize(net);
 		List<unbbayes.prs.INode> order = jta.triangulate(net);
 		lastTriangulation = triangulationOf(jta);
+		lastHubCountNodes = hubCountNodes(net);
 		Map<unbbayes.prs.INode, Integer> position = new java.util.HashMap<unbbayes.prs.INode, Integer>();
 		for (int i = 0; i < order.size(); i++) {
 			position.put(order.get(i), i);
@@ -159,6 +196,27 @@ public final class RoundTrip {
 			largest = Math.max(largest, cells);
 		}
 		return largest;
+	}
+
+	/**
+	 * The d-separation pruning this JVM runs, one for every query of a run (#2069), found from the code that will run, never from a flag alone.
+	 * <code>bayes-ball</code> when the core's {@code MSeparationUtility} has the reachability search {@code getAllNodesWithRouteTo}, which the plug-in's pruner uses;
+	 * otherwise <code>off</code>, because the plug-in's route enumeration does not finish on a network with shared hub counts (R28) and a pruned and an unpruned
+	 * network give the same posteriors. {@code -Dh9.pruner=off} or {@code =routes} forces a setting for a development comparison; {@link #query} sets
+	 * {@code DO_PRUNE} from this value, so what the engine line says is what ran. The H9 engine report prints it, and a clique size measured on one setting never caps
+	 * a run on another.
+	 */
+	public static String pruner() {
+		String forced = System.getProperty("h9.pruner");
+		if ("off".equals(forced) || "routes".equals(forced)) {
+			return forced;
+		}
+		try {
+			Class.forName("unbbayes.util.dseparation.impl.MSeparationUtility").getMethod("getAllNodesWithRouteTo", java.util.Set.class, Map.class, java.util.Set.class);
+			return "bayes-ball";
+		} catch (ReflectiveOperationException e) {
+			return "off";
+		}
 	}
 
 	/**
@@ -186,7 +244,7 @@ public final class RoundTrip {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) ? "false" : "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) || "off".equals(pruner()) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = sizesOnly ? new LaskeySSBNGenerator(parameters) {
 			@Override
@@ -233,6 +291,9 @@ public final class RoundTrip {
 			}
 		}
 		lastTriangulation = triangulationOf(ssbn.getAlgorithm());
+		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork) {
+			lastHubCountNodes = hubCountNodes((unbbayes.prs.bn.ProbabilisticNetwork) net);
+		}
 		long largest = -1, total = -1;
 		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork && ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree() != null) {
 			largest = 0;

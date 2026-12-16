@@ -11,7 +11,7 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
 | foreign key `f` | resident node `f(s)` in `f_MFrag`, entity values, no parents |
 | attribute without parents | resident node with states `A_s0..`, one table |
 | attribute with parents | `A_MFrag`: input node per feature, `equalTo` context nodes along each path step (`not equalTo` when a path returns to the entity's own type), a nested `if any ... have (P = state) [ ... ] else ...` script |
-| `VALUE`, `ANY(v)` | exact tables |
+| `VALUE`, `ANY(v)` | exact tables; an `ANY` over the children of a hub (up-down or down path) is written as shared count nodes (an indicator per child, a hub count of zero/one/many per hub type, relation, attribute and state, an own-in node when the entity is one of the children), the default (R28, #2175); `--any-as parents` is the direct form |
 | gate | `gate_as: context_node` (default): context node `Sub(t)` (or `not`) in the family's MFrag, the gate-false row is the script's default (last `else`). `gate_as: input_node`: only for an `ANY` first feature, which the first form cannot write: an input node and an `if` branch |
 | subclass `Sub` | boolean resident node without parents; its table is `subclass_shares` of `theory.json`, "added by the exporter, not learned" |
 | `MODE`, `noisy-or` | not exported yet; listed in `getNotExported()` and in the report as `not_exported` (`approximated: true`) |

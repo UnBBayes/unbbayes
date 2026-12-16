@@ -82,10 +82,12 @@ def test_render_has_the_columns_of_the_ruling_with_two_decimals():
     md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), _hr(8.254), int(8.1 * GB))], "19g", 20.0)
     # the ruled columns, with the two sizes of the restarts (the plain order and the kept one) in place of the one
     assert (
-        "| largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
+        "| largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
         in md
     )
-    assert "| h9-01:case-00:0 | all_causes | not measured | 1,000 | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+    assert (
+        "| h9-01:case-00:0 | all_causes | not measured | 1,000 | - | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+    )
 
 
 def test_parse_heavyrun_reads_the_closing_line():
@@ -161,12 +163,23 @@ def test_the_references_left_out_are_listed_per_training_world(tmp_path: Path):
     assert "| h9-01 | 120 | 0 | 1,320 | 0 |" in md and "| h9-02 | not recorded |" in md
 
 
-def _engine(core: bool = True, plugin: bool = True, min_fill: bool = True, restarts: bool = True) -> dict:
+def _engine(
+    core: bool = True,
+    plugin: bool = True,
+    min_fill: bool = True,
+    restarts: bool = True,
+    hub: bool = True,
+    pruner: str = "bayes-ball",
+    forced: str | None = None,
+) -> dict:
     return {
+        "pruner": pruner,
+        "pruner_forced": forced,
         "core_source": "/repo/target/classes/",
         "core_has_2124_tolerance": core,
         "core_has_2109_min_fill": min_fill,
         "core_has_2151_restarts": restarts,
+        "exporter_hub_counts_default": hub,
         "triangulation_constants": {
             "DEFAULT_TRIANGULATION_RESTARTS": 150,
             "DEFAULT_TRIANGULATION_PATIENCE": 40,
@@ -191,10 +204,11 @@ def test_an_engine_without_either_fix_is_refused_with_the_reason():
     assert "#2093" in h9_run.engine_problems(_engine(plugin=False))[0]
     assert "#2109" in h9_run.engine_problems(_engine(min_fill=False))[0]
     assert "#2151" in h9_run.engine_problems(_engine(restarts=False))[0]
-    assert len(h9_run.engine_problems(_engine(False, False, False, False))) == 4
+    assert "#2175" in h9_run.engine_problems(_engine(hub=False))[0]
+    assert len(h9_run.engine_problems(_engine(False, False, False, False, False))) == 5
     assert (
         h9_run.ENGINE_REFUSAL
-        == "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
+        == "H9 needs a core with #2091 and #2109 (min-fill and its restarts), a MEBN plug-in with #2093 and an exporter with the hub counts (#2175)"
     )
 
 
@@ -372,3 +386,26 @@ def test_the_memory_json_records_the_engine_and_that_an_old_core_was_allowed(tmp
     h9_run.run_all(tmp_path, tmp_path / "o", tmp_path / "heavyrun.py", engine=engine)
     data = json.loads((tmp_path / "o" / "h9-memory.json").read_text())
     assert data["engine"]["allow_old_core"] is True and len(data["queries"]) == 1
+
+
+def test_a_row_says_how_many_hub_counts_the_query_used_and_in_how_many_families():
+    data = json.loads(_line().splitlines()[-1][4:])
+    row = h9_run.classify(
+        "k", 0, "H9Q " + json.dumps({**data, "hub_count_nodes": 3, "hub_count_families": ["A3", "A12"]}), _hr(1.0), GB
+    )
+    assert row["hub_count_nodes"] == 3 and row["hub_count_families"] == ["A3", "A12"]
+    assert "3 nodes, 2 families" in h9_run.render([row], "19g", 20.0)
+
+
+def test_a_pruner_that_is_not_bayes_ball_or_that_is_forced_is_refused_and_only_the_comparison_flag_waives_it(
+    monkeypatch, capsys
+):
+    for engine in (_engine(pruner="off"), _engine(pruner="routes"), _engine(forced="off")):
+        monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None, e=engine: dict(e))
+        assert h9_run.check_engine()[1] == 4
+        assert "#2069" in capsys.readouterr().err
+        waived, code = h9_run.check_engine(allow_old_core=True)
+        assert code == 0 and waived["allow_old_core"] is True
+        capsys.readouterr()
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine())
+    assert h9_run.check_engine()[1] == 0

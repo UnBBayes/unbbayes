@@ -30,6 +30,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1801">
 				File > Open from Gallery... lists the gallery's models with their credit, source and licence on screen, downloads the one you choose from its source on your computer, checks it against its pinned SHA-256 (a mismatch opens nothing) and opens it; a typed URL opens without a check, and the dialog says so. English and Portuguese. File > Get All Gallery Models... saves every model, each from its own source and checked, in ~/.unbbayes/examples/gallery/ with a CREDITS.txt per model.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2069">
+				The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated and MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a node's neighbours form a large clique in the moral graph (a hub whose children are all parents of one node). It removes the same nodes as before wherever the old search finished.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>

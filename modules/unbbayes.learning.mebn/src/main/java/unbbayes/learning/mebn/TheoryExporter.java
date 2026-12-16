@@ -52,6 +52,15 @@ public class TheoryExporter {
 	 * instances themselves, tabulated over r^c cells.
 	 */
 	private boolean anyChain = false;
+	/**
+	 * R28 (#2175): an ANY over the children of a hub, or over the other children of the parent, is written as shared count nodes (an indicator
+	 * per child, one hub count per group, an own-in node when the entity is one of the children) instead of a helper that reads every child.
+	 * On by default; off only to compare with the direct form ({@code --any-as parents}). With {@link #setAnyChain} on, the chain wins.
+	 */
+	/** On by default; <code>-Dh9.hubcounts=false</code> is for a control run that compares the direct form with the hub form (the H9 engine report then says the default is off, and the harness refuses it). */
+	private boolean hubCounts = !"false".equals(System.getProperty("h9.hubcounts"));
+	private final Map<String, ResidentNode> sharedNodes = new java.util.LinkedHashMap<String, ResidentNode>();
+	private JSONArray hubReport = new JSONArray();
 
 	/**
 	 * A second feature on an attribute that an earlier feature of the family reads gets a deterministic copy node of its own (#2086). Always on
@@ -74,6 +83,24 @@ public class TheoryExporter {
 	 */
 	public void setAnyChain(boolean anyChain) {
 		this.anyChain = anyChain;
+	}
+
+	/** Whether an ANY over the children of a hub is written as count nodes: the default; the H9 run refuses an engine that says false. */
+	public boolean isHubCounts() {
+		return hubCounts;
+	}
+
+	public boolean isAnyChain() {
+		return anyChain;
+	}
+
+	public void setHubCounts(boolean hubCounts) {
+		this.hubCounts = hubCounts;
+	}
+
+	/** The features written as hub counts in the last export, one object each: family, feature, shape, and the keys of the nodes. */
+	public JSONArray getHubReport() {
+		return hubReport;
 	}
 
 	public void setNativeGates(boolean nativeGates) {
@@ -158,6 +185,8 @@ public class TheoryExporter {
 		report = new JSONObject();
 		gateSub.clear();
 		addedByExporter.clear();
+		sharedNodes.clear();
+		hubReport = new JSONArray();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
 		try {
 			JSONObject schema = theory.getJSONObject("schema");
@@ -292,6 +321,11 @@ public class TheoryExporter {
 		for (String name : listed) {
 			int k = stateIndex(prefix, name);
 			if (k < 0 || k >= byIndex.length || byIndex[k] != null) {
+				if (listed.size() > 10) {
+					// a categorical node this large that does not follow the pattern is read in UnBBayes' sorted order, which is not the learner's: say so (#2182, review)
+					java.util.logging.Logger.getLogger(TheoryExporter.class.getName()).warning("The states of " + node.getName() + " (" + listed.size()
+							+ ") do not follow the pattern " + prefix + "<k>: read in UnBBayes' list order, which is sorted by name");
+				}
 				return listed;
 			}
 			byIndex[k] = name;
@@ -369,6 +403,7 @@ public class TheoryExporter {
 				JSONArray related = map.optJSONArray("related");
 				double bits = Math.log(fam.getInt("states")) / Math.log(2);
 				int most = 0;
+				double hubBits = 0;
 				JSONArray features = map.getJSONArray("features");
 				for (int j = 0; j < features.length(); j++) {
 					JSONObject f = features.getJSONObject(j);
@@ -378,10 +413,23 @@ public class TheoryExporter {
 					}
 					most = Math.max(most, c);
 					boolean chained = anyChain && anyHelpers && "ANY".equals(f.getJSONArray("agg").getString(0)) && toMany(f.getJSONArray("path"));
+					HubShape hub = !chained && hubCounts && anyHelpers && "ANY".equals(f.getJSONArray("agg").getString(0)) && toMany(f.getJSONArray("path"))
+							? hubShape(schema, fam.getString("entity_type"), f.getJSONArray("path")) : null;
+					if (hub != null) {
+						// the feature is a Boolean parent of the family; the hub count has 3 x 2^c cells for c children, and the guard applies to it
+						// the feature is a three-state parent (true, false, absurd), as the chained helper's; the entity itself is one of the children of its own hub,
+						// so for the own shape the hub count reads c + 1 indicators (the learner's c leaves the entity out)
+						bits += Math.log(3) / Math.log(2);
+						hubBits = Math.max(hubBits, Math.log(3) / Math.log(2) + c + (hub.own ? 1 : 0));
+						continue;
+					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
 					bits += chained ? Math.log(3) / Math.log(2) : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
-				boolean buildable = bits <= CELL_LIMIT_BITS;
+				boolean buildable = bits <= CELL_LIMIT_BITS && hubBits <= CELL_LIMIT_BITS;
+				if (hubBits > 0) {
+					entry.put("hub_count_table_cells_log2", hubBits);
+				}
 				entry.put("fidelity", "exact").put("max_related_instances", most).put("table_cells_log2", bits)
 						.put("buildable_on_training_data", buildable);
 				if (!buildable) {
@@ -394,7 +442,7 @@ public class TheoryExporter {
 			fams.put(attr, entry);
 		}
 		out.put("families", fams).put("approximated", approximated).put("counts", counts)
-				.put("cell_limit_bits", CELL_LIMIT_BITS).put("notes", new JSONArray(getExportNotes()));
+				.put("cell_limit_bits", CELL_LIMIT_BITS).put("notes", new JSONArray(getExportNotes())).put("hub_counts", hubReport);
 		return out;
 	}
 
@@ -474,6 +522,23 @@ public class TheoryExporter {
 			JSONObject f = features.getJSONObject(j);
 			JSONArray path = f.getJSONArray("path");
 			String kind0 = f.getJSONArray("agg").getString(0);
+			HubShape hub = "ANY".equals(kind0) && toMany(path) && anyHelpers && hubCounts && !anyChain
+					? hubShape(schema, fam.getString("entity_type"), path) : null;
+			if (hub != null) {
+				ResidentNode feature = addHubFeature(mebn, schema, residents, name, j, fam.getString("entity_type"), f, hub);
+				addInput(mebn, mfrag, node, feature, own, name + "_in" + j);
+				vars.add(own);
+				parents.add(feature);
+				kinds.add("ANY");
+				int trueAt = 0;
+				for (int e = 0; e < feature.getPossibleValueList().size(); e++) {
+					if (feature.getPossibleValueList().get(e).getName().equals("true")) {
+						trueAt = e;
+					}
+				}
+				values.add(trueAt);
+				continue;
+			}
 			if ("ANY".equals(kind0) && toMany(path) && anyHelpers) {
 				// an ANY over a to-many slot is a helper resident node of its own, always (#1756, slice 7: one rule, so no path context is left in the family for the slot). With its path context in this MFrag,
 				// an entity with no related instance would fail the context of the whole MFrag and drop every other parent (the gate,
@@ -605,6 +670,222 @@ public class TheoryExporter {
 		return current;
 	}
 
+	/** The shape of a path whose ANY can be written as a hub count (R28): the hub type, the child type and the keys. */
+	static final class HubShape {
+		String hubType;
+		String childType;
+		String fkA; // null for the down shape
+		String fkB;
+		boolean own; // the entity is one of the children of its hub (up-down with child type = own type)
+		boolean up() {
+			return fkA != null;
+		}
+		String describe() {
+			return up() ? "up-down " + fkA + " then ~" + fkB + (own ? " (own term)" : "") : "down ~" + fkB;
+		}
+	}
+
+	/**
+	 * The hub shape of a path, or null. Up-down: a forward step then a backward one that comes back down to the same hub type; the entity's hub
+	 * is the target of the first. Down: one backward step to a child type other than the entity's own (a path that returns to its own type
+	 * excludes the entity itself, which only the up-down form has an own term for).
+	 */
+	private static HubShape hubShape(JSONObject schema, String ownType, JSONArray path) throws JSONException {
+		HubShape h = new HubShape();
+		if (path.length() == 1 && !path.getJSONObject(0).getBoolean("fwd")) {
+			String child = stepEnd(schema, path.getJSONObject(0).getString("fk"), false, ownType);
+			if (child.equals(ownType)) {
+				return null;
+			}
+			h.hubType = ownType;
+			h.childType = child;
+			h.fkB = path.getJSONObject(0).getString("fk");
+			return h;
+		}
+		if (path.length() == 2 && path.getJSONObject(0).getBoolean("fwd") && !path.getJSONObject(1).getBoolean("fwd")) {
+			String hub = stepEnd(schema, path.getJSONObject(0).getString("fk"), true, ownType);
+			String child = stepEnd(schema, path.getJSONObject(1).getString("fk"), false, hub);
+			h.hubType = hub;
+			h.childType = child;
+			h.fkA = path.getJSONObject(0).getString("fk");
+			h.fkB = path.getJSONObject(1).getString("fk");
+			h.own = child.equals(ownType);
+			return h;
+		}
+		return null;
+	}
+
+	/** A node shared by key: made once by {@code make}, read by every feature that needs it. */
+	private interface Maker {
+		ResidentNode make() throws JSONException;
+	}
+
+	private ResidentNode shared(String key, Maker make) throws JSONException {
+		ResidentNode n = sharedNodes.get(key);
+		if (n == null) {
+			n = make.make();
+			sharedNodes.put(key, n);
+		}
+		return n;
+	}
+
+	private static String stateName(ResidentNode parent, int k) {
+		// by name, not by position: the possible-value list of a node is sorted by name (A_s10 comes before A_s2), not in creation order
+		return parent.getName() + "_s" + k;
+	}
+
+	/**
+	 * The feature node of an ANY over the children of a hub (R28, #2175): Boolean on the entity, true when the hub has a child in the state
+	 * (the entity itself not counted when it is one of them). It reads the hub count, shared by every feature with the same (hub type,
+	 * relation, attribute, state), and the own-in node. Its default distribution, the last row, is false: an entity with no hub, or a hub
+	 * with no children, has no ANY.
+	 */
+	private ResidentNode addHubFeature(MultiEntityBayesianNetwork mebn, JSONObject schema, Map<String, ResidentNode> residents,
+			String family, int j, String ownType, JSONObject feature, HubShape shape) throws JSONException {
+		String name = family + "_any" + j;
+		ResidentNode parent = residents.get(feature.getString("attr"));
+		if (parent == null) {
+			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
+		}
+		final int k = feature.getJSONArray("agg").getInt(1);
+		final String attr = feature.getString("attr");
+		final String state = stateName(parent, k);
+		final ResidentNode attribute = parent;
+		final HubShape sh = shape;
+		final ResidentNode indicator = shared("is|" + attr + "|" + k, new Maker() {
+			public ResidentNode make() throws JSONException {
+				return addIndicator(mebn, attr + "_is" + k, attribute, state, sh.childType);
+			}
+		});
+		final String hubKey = "hub|" + shape.hubType + "|" + shape.fkB + "|" + attr + "|" + k;
+		final ResidentNode hubCount = shared(hubKey, new Maker() {
+			public ResidentNode make() throws JSONException {
+				return addHubCount(mebn, attr + "_hub" + k + "_by_" + sh.fkB, indicator, sh);
+			}
+		});
+		ResidentNode own = null;
+		String ownKey = null;
+		if (shape.own) {
+			ownKey = "own|" + ownType + "|" + shape.fkA + "|" + shape.fkB + "|" + attr + "|" + k;
+			own = shared(ownKey, new Maker() {
+				public ResidentNode make() throws JSONException {
+					return addOwnIn(mebn, attr + "_own" + k + "_" + sh.fkA + "_" + sh.fkB, attribute, state, sh);
+				}
+			});
+		}
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, ownType));
+		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		OrdinaryVariable x = node.getOrdinaryVariableList().get(0);
+		OrdinaryVariable h = x;
+		if (shape.up()) {
+			h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
+			mfrag.addOrdinaryVariable(h);
+			addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
+		}
+		addInput(mebn, mfrag, node, hubCount, h, name + "_hub");
+		if (own != null) {
+			addInput(mebn, mfrag, node, own, x, name + "_own");
+		}
+		List<String> bool = java.util.Arrays.asList("true", "false", "absurd");
+		String yes = LpdScript.table(bool, new double[] { 1, 0, 0 });
+		String no = LpdScript.table(bool, new double[] { 0, 1, 0 });
+		String hubOne = hubCount.getName() + "_one", hubMany = hubCount.getName() + "_many";
+		String script;
+		if (own != null) {
+			script = "if any " + h.getName() + " have ( " + hubCount.getName() + " = " + hubMany + " ) " + yes + "\nelse if any "
+					+ h.getName() + " have ( " + hubCount.getName() + " = " + hubOne + " ) " + then("if any " + x.getName() + " have ( "
+							+ own.getName() + " = true ) " + no + "\nelse " + yes) + "\nelse " + no;
+		} else {
+			script = "if any " + h.getName() + " have ( " + hubCount.getName() + " = " + hubMany + " ) " + yes + "\nelse if any "
+					+ h.getName() + " have ( " + hubCount.getName() + " = " + hubOne + " ) " + yes + "\nelse " + no;
+		}
+		node.setTableFunction(script);
+		String note = name + ": added by the exporter, deterministic, not learned: true when the " + sh.describe() + " group has a related "
+				+ parent.getName() + " in state " + state + (own != null ? " other than the entity itself" : "")
+				+ ", read from the shared hub count " + hubCount.getName() + " (R28, #2175); false with no hub or no child (its default distribution)";
+		addedByExporter.add(note);
+		node.setDescription(note);
+		JSONObject r = new JSONObject().put("family", family).put("feature", j).put("node", name).put("shape", sh.describe())
+				.put("indicator", indicator.getName()).put("hub_count", hubCount.getName());
+		if (own != null) {
+			r.put("own_in", own.getName());
+		}
+		hubReport.put(r);
+		return node;
+	}
+
+	/**
+	 * The hub count: on the hub type, three states (zero, one, many) of the number of children in the state, capped at two; it has one
+	 * parent per child, the indicator, through an ordinary variable of the child type tied to the hub by the relation. "Many" is 1 when
+	 * CARDINALITY is at least two, so the cap is exact for "any" and for "any other" (the entity itself is at most one). With no child the
+	 * context fails and the default distribution, the else row, is zero.
+	 */
+	private ResidentNode addHubCount(MultiEntityBayesianNetwork mebn, String name, ResidentNode indicator, HubShape shape)
+			throws JSONException {
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, shape.hubType));
+		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		List<String> states = new ArrayList<String>();
+		for (String suffix : new String[] { "zero", "one", "many" }) {
+			String state = name + "_" + suffix;
+			if (mebn.getNamesUsed().contains(state)) {
+				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
+			}
+			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
+			mebn.getNamesUsed().add(state);
+			node.addPossibleValueLink(value);
+			value.addNodeToListIsPossibleValueOf(node);
+			states.add(state);
+		}
+		OrdinaryVariable h = node.getOrdinaryVariableList().get(0);
+		OrdinaryVariable y = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.childType), entity(mebn, shape.childType).getType(), mfrag);
+		mfrag.addOrdinaryVariable(y);
+		addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkB), y);
+		addInput(mebn, mfrag, node, indicator, y, name + "_in");
+		String many = "MIN(MAX(CARDINALITY(" + y.getName() + ") - 1; 0); 1)";
+		node.setTableFunction("if any " + y.getName() + " have ( " + indicator.getName() + " = true ) [\n   " + states.get(0) + " = 0,\n   "
+				+ states.get(1) + " = (1 - " + many + "),\n   " + states.get(2) + " = " + many + "\n]\nelse " + LpdScript.table(states, new double[] { 1, 0, 0 }));
+		String note = name + ": added by the exporter, deterministic, not learned: the number of children " + shape.fkB + " of the hub in the state of "
+				+ indicator.getName() + ", zero, one or many (two or more), shared by every feature that asks (R28, #2175)";
+		addedByExporter.add(note);
+		node.setDescription(note);
+		return node;
+	}
+
+	/**
+	 * The own-in node, for a feature whose entity is one of the children of its own hub: Boolean on the entity, true when its own attribute
+	 * is in the state, and only when the entity is in the group (the relation of the hub and the relation of the children give the same
+	 * hub); otherwise the context fails and the default distribution is false.
+	 */
+	private ResidentNode addOwnIn(MultiEntityBayesianNetwork mebn, String name, ResidentNode attribute, String state, HubShape shape)
+			throws JSONException {
+		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
+		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, shape.childType));
+		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		OrdinaryVariable x = node.getOrdinaryVariableList().get(0);
+		OrdinaryVariable h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
+		mfrag.addOrdinaryVariable(h);
+		addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
+		addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkB), x);
+		addInput(mebn, mfrag, node, attribute, x, name + "_in");
+		List<String> bool = java.util.Arrays.asList("true", "false", "absurd");
+		node.setTableFunction("if any " + x.getName() + " have ( " + attribute.getName() + " = " + state + " ) "
+				+ LpdScript.table(bool, new double[] { 1, 0, 0 }) + "\nelse " + LpdScript.table(bool, new double[] { 0, 1, 0 }));
+		String note = name + ": added by the exporter, deterministic, not learned: true when the entity is in the " + shape.fkA + "/" + shape.fkB
+				+ " group of its hub and " + attribute.getName() + " is " + state + " (the learner does not count an entity as its own child), "
+				+ "false otherwise (R28, #2175)";
+		addedByExporter.add(note);
+		node.setDescription(note);
+		return node;
+	}
+
 	/**
 	 * The helper of an ANY feature over a to-many slot: a boolean resident node on the entity type, in its own MFrag with the path's context
 	 * nodes, "true" when any related instance of the parent is in state v and "false" otherwise (also when there is none).
@@ -676,11 +957,12 @@ public class TheoryExporter {
 		// learner's exports today: the learner has no null key, and a relation with no finding is read by UnBBayes as unknown, not as absent (#2118). A finding
 		// that a relation is ABSENT does not exist in the export yet. The learner reads state 0 of an empty slot (VALUE), so state 0 is the last block, and the tests go from state n-1 down to 1 (#2090).
 		StringBuilder sb = new StringBuilder();
+		List<String> parentStates = stateNames(parent);
 		for (int s = n - 1; s >= 1; s--) {
 			double[] row = new double[n];
 			row[s] = 1;
 			sb.append(s == n - 1 ? "if" : "else if").append(" any ").append(end.getName()).append(" have ( ").append(parent.getName())
-					.append(" = ").append(stateNames(parent).get(s)).append(" ) ").append(LpdScript.table(own, row)).append("\n");
+					.append(" = ").append(parentStates.get(s)).append(" ) ").append(LpdScript.table(own, row)).append("\n");
 		}
 		double[] first = new double[n];
 		first[0] = 1;

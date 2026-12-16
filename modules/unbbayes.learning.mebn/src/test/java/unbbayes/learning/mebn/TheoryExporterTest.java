@@ -186,6 +186,7 @@ public class TheoryExporterTest {
 	@Test
 	public void anAnyFeatureOverASiblingPathAndAGateExportWithTheDefaultRowInTheElseBranch() throws Exception {
 		TheoryExporter exporter = new TheoryExporter();
+		exporter.setHubCounts(false); // the direct form: one helper over the siblings (the hub form is HubCountTest's)
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY4), "T");
 		assertTrue(exporter.getNotExported().toString(), exporter.getNotExported().isEmpty());
 		// an ANY first feature cannot use the native route (the default must be the last block): input node

@@ -97,6 +97,20 @@ theory infers.
   if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
   `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family
   whose first feature is `ANY`.
+* **`ANY` over the children of a hub is written as shared count nodes** (R28, #2175; the default, `--any-as hub`). A feature whose path goes
+  up one foreign key and comes down another to the same hub type (the other children of my parent), or comes down one foreign key from
+  the entity (my children), is not written as a helper that reads every child. It reads a **hub count**: a node on the hub with three
+  states, zero, one or many children in the state, fed by a Boolean **indicator** of each child ("the attribute is in the state"), and,
+  when the entity is itself one of the children of its hub, an **own-in** node (true when the entity is in the group and in the state).
+  The feature is true when the count is many, or one and the entity is not that one. The count is capped at two, which is exact for "any"
+  and for "any other", so nothing is approximated. The nodes are shared by key (hub type, relation of the children, attribute, state), so
+  features of several families that ask the same question read one count; this is what keeps the cliques small, because the helpers that
+  overlap on the same siblings no longer meet in one clique (measured offline on the 17 heaviest development queries of H9: the largest
+  clique falls from 143 to 1,162 million cells to at most 2 million, with the posteriors within 2e-07 of the learner's). The hub count has
+  3 x 2^c cells for c children of one hub, so the 2^20 guard applies at about 18 children per hub (`table_cells_log2` and
+  `hub_count_table_cells_log2` in the report); above it the family is `buildable_on_training_data: false`, never approximated. Longer
+  paths, forward-only paths, `VALUE` and noisy-or features keep the direct form below. The report lists each hub feature under `hub_counts`
+  (family, feature, shape, the three nodes), and `--any-as parents` writes the direct form for a comparison.
 * **`ANY` over a to-many slot is a helper node** (#1756, slice 7). The exporter writes each such feature as a Boolean resident node of its
   own (`<family>_any<j>`), deterministic (true when some related instance is in the state, false otherwise), with `false` as its default
   distribution, so an entity with no related instance reads `false` as the learner does, and the family keeps its other parents (gate,

@@ -193,6 +193,8 @@ def classify(
     row.update(
         first_order_largest_clique=tri.get("first_largest_clique_cells"),
         restarts_run=tri.get("restarts_run"),
+        hub_count_nodes=data.get("hub_count_nodes"),
+        hub_count_families=data.get("hub_count_families"),
         safety_net_fired=bool(tri.get("safety_net_fired")),
     )
     footprint = row["peak_footprint_gb"]
@@ -226,15 +228,16 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
             f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree."
         ),
         "",
-        "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         diff = "-" if r["difference"] is None else f"{r['difference']:.1e}"
         secs = "-" if r["seconds"] is None else f"{r['seconds']:.0f}"
         out.append(
             f"| {r['key']} | {r['kind'] or '-'} | {_cells(r.get('first_order_largest_clique'))} | {_cells(r['largest_clique_cells'])} | "
-            f"{'-' if r.get('restarts_run') is None else r['restarts_run']} | {_cells(r['total_clique_cells'])} | "
+            f"{'-' if r.get('restarts_run') is None else r['restarts_run']} | "
+            f"{_hubs(r)} | {_cells(r['total_clique_cells'])} | "
             f"{_gb(r['peak_footprint_gb'])} | {_gb(r['peak_rss_gb'])} | {secs} | {diff} | {r['status']} |"
         )
     r23 = [r for r in rows if r["status"] != "ok"]
@@ -287,7 +290,7 @@ def largest_states(h9dir: Path) -> tuple[int, str]:
     return best, where
 
 
-ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093"
+ENGINE_REFUSAL = "H9 needs a core with #2091 and #2109 (min-fill and its restarts), a MEBN plug-in with #2093 and an exporter with the hub counts (#2175)"
 
 
 def _git_state(path: str) -> str | None:
@@ -339,7 +342,8 @@ OLD_CORE_PROBLEMS = (
     "#2109",
     "#2116",
     "#2151",
-)  # the only refusals --allow-old-core waives: the triangulation of the core
+    "#2069",
+)  # the only refusals --allow-old-core waives: the triangulation of the core and the d-separation pruner
 
 
 def check_engine(
@@ -383,7 +387,29 @@ def engine_problems(info: dict) -> list[str]:
         out.append("the core lacks #2109's seeded restarts (JunctionTreeAlgorithm.getLastTriangulationReport, #2151)")
     if not info.get("plugin_has_2093"):
         out.append("the MEBN plug-in lacks #2093 (SSBNNode.getAllArgumentsForMFrag)")
+    if info.get("pruner") != "bayes-ball":
+        out.append(
+            f"the d-separation pruner is {info.get('pruner')!r}, not 'bayes-ball' (#2069): the cliques and memory of an unpruned or route-enumerating run "
+            "are not those of the pruned network, and an L measured on one setting never caps a run on the other"
+        )
+    if info.get("pruner_forced"):
+        out.append(
+            f"the pruner is forced with -Dh9.pruner={info['pruner_forced']} (#2069), a setting for a comparison only"
+        )
+    if info.get("exporter_hub_counts_default") is not True:
+        out.append(
+            "the exporter does not write an ANY over the children of a hub as count nodes by default (R28, #2175); "
+            "the H9 run never uses --any-as parents or chain"
+        )
     return out
+
+
+def _hubs(r: dict) -> str:
+    """The hub counts of a query's SSBN: the nodes and the families that read them (R28, #2175)."""
+    if r.get("hub_count_nodes") is None:
+        return "-"
+    fams = r.get("hub_count_families")
+    return f"{r['hub_count_nodes']} nodes, {len(fams)} families" if fams is not None else str(r["hub_count_nodes"])
 
 
 def render_engine(info: dict) -> str:
@@ -410,6 +436,9 @@ def render_engine(info: dict) -> str:
                 f"- largest number of states of any attribute in the worlds: {info.get('largest_states', '-')} "
                 f"({info.get('largest_states_where', '-')}); the run refuses above {STATES_LIMIT} (R29, #2182)"
             ),
+            f"- d-separation pruner: **{info.get('pruner')}**"
+            + (f" (forced with -Dh9.pruner={info['pruner_forced']})" if info.get("pruner_forced") else "")
+            + "; an L measured on one setting never caps a run on another (#2069)",
             f"- Java: {info['java']}",
             *(
                 ["- **OLD CORE ALLOWED (`--allow-old-core`): a comparison, never a freeze run.**"]
@@ -547,13 +576,15 @@ def render_sizes(rows: list[dict], summary: dict) -> str:
         "",
         f"Largest of all: {_cells(summary['largest'])} cells.",
         "",
-        "| query | kind | largest clique (cells) |",
-        "|---|---|---|",
+        "| query | kind | largest clique (cells) | hub counts in the SSBN |",
+        "|---|---|---|---|",
     ]
     for r in rows:
         cells = r.get("largest_clique_cells")
+        hubs = r.get("hub_count_nodes")
         out.append(
-            f"| {r['key']} | {r.get('kind', '-')} | {'error: ' + r['error'][:80] if cells is None else f'{cells:,}'} |"
+            f"| {r['key']} | {r.get('kind', '-')} | {'error: ' + r['error'][:80] if cells is None else f'{cells:,}'} | "
+            f"{'-' if hubs is None else hubs} |"
         )
     return "\n".join(out) + "\n"
 
