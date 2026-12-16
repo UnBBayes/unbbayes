@@ -73,6 +73,10 @@ public class H9Test {
 				notDrawn += 5 - qs.length();
 				for (int q = 0; q < qs.length(); q++) {
 					JSONObject query = qs.getJSONObject(q);
+					if (SKIP.containsKey(t.getName() + ":" + cf.getName().replace(".json", "") + ":" + q)) {
+						skipped++;
+						continue;
+					}
 					String attr = query.getString("attr");
 					List<String> before = new ArrayList<String>();
 					for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
@@ -133,13 +137,16 @@ public class H9Test {
 			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
 		}
 		summary += "\n" + engine();
+		if (!SKIP.isEmpty()) {
+			summary += "\nrefused (R29, not run): " + skipped + " of " + SKIP.size() + " listed: " + SKIP;
+		}
 		System.out.println("H9>>\n" + table + summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {
 			Files.write(new File(out).toPath(), (table + "\n" + summary + "\n").getBytes(StandardCharsets.UTF_8));
 		}
 		assertTrue(summary, bad == 0);
-		assertTrue(summary, theories.length == 20 && cases == 200 && queries == 1000 - notDrawn);
+		assertTrue(summary, theories.length == 20 && cases == 200 && queries + skipped == 1000 - notDrawn && skipped == SKIP.size());
 	}
 
 	/**
@@ -171,6 +178,28 @@ public class H9Test {
 			}
 		}
 		return null;
+	}
+
+	/** Queries refused in a development run (R29): one <code>theory:case-NN:index CELLS</code> per line of <code>-Dh9.skip=FILE</code>, for example the queries whose largest clique is too big to infer with pruning off (#2069). Empty by default. A refusal is not a failure: the test then asserts equal + refused == 1000 (the refusals are printed with their sizes), and still fails on any difference above the bar. */
+	static final java.util.Map<String, String> SKIP = skipList();
+	static int skipped = 0;
+
+	static java.util.Map<String, String> skipList() {
+		java.util.Map<String, String> keys = new java.util.TreeMap<String, String>();
+		String f = System.getProperty("h9.skip");
+		if (f != null) {
+			try {
+				for (String l : java.nio.file.Files.readAllLines(new File(f).toPath())) {
+					String[] parts = l.trim().split("\\s+", 2);
+					if (!parts[0].isEmpty()) {
+						keys.put(parts[0], parts.length > 1 ? parts[1] : "?");
+					}
+				}
+			} catch (java.io.IOException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+		return keys;
 	}
 
 	/**

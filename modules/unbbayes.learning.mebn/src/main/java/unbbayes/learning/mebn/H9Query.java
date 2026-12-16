@@ -77,7 +77,7 @@ public final class H9Query {
 		}
 		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
 				.put("entity", p.query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
-				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells)
+				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells).put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
@@ -89,7 +89,7 @@ public final class H9Query {
 		Prepared p = prepare(theory, theoryName, fx, index);
 		long cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
 		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query))
-				.put("largest_clique_cells", cells)
+				.put("largest_clique_cells", cells).put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
@@ -149,9 +149,9 @@ public final class H9Query {
 		} catch (NoSuchMethodException e) {
 			plugin = false;
 		}
-		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill).put("core_has_2151_restarts", restarts).put("triangulation_constants", constants)
+		return new JSONObject().put("core_source", where(unbbayes.prs.bn.PotentialTable.class)).put("core_has_2124_tolerance", core).put("core_has_2109_min_fill", minFill).put("core_has_2151_restarts", restarts).put("exporter_hub_counts_default", new TheoryExporter().isHubCounts() && !new TheoryExporter().isAnyChain()).put("triangulation_constants", constants)
 				.put("plugin_source", where(unbbayes.prs.mebn.ssbn.SSBNNode.class)).put("plugin_has_2093", plugin)
-				.put("harness_source", where(H9Query.class)).put("java", System.getProperty("java.version"));
+				.put("harness_source", where(H9Query.class)).put("pruner", RoundTrip.pruner()).put("java", System.getProperty("java.version"));
 	}
 
 	/**

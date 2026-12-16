@@ -73,6 +73,7 @@ public class H9QueryTest {
 		}
 		assertEquals(e.toString(), restarts, e.getBoolean("core_has_2151_restarts"));
 		assertEquals(e.toString(), restarts, e.getJSONObject("triangulation_constants").length() == 5);
+		assertTrue(e.toString(), e.getBoolean("exporter_hub_counts_default"));
 		assertTrue(e.toString(), e.getBoolean("plugin_has_2093"));
 		assertTrue(e.toString(), e.getString("core_source").length() > 0 && e.getString("plugin_source").length() > 0);
 	}
