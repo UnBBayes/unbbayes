@@ -636,6 +636,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"evaluationValidationErrorTitle", "Erro de validação"},
 		{"evaluationErrorTitle", "Erro na avaliação"},
 		{"evaluationNotProbabilisticNetwork", "A avaliação só pode ser feita em redes probabilísticas."},
+		{"evaluationNoDecisionNodes", "A avalia\u00e7\u00e3o s\u00f3 funciona em redes bayesianas; esta rede tem n\u00f3s de decis\u00e3o ou de utilidade."},
 		
 		// non-fatal problems found when opening a file (issue #116)
 		{"loadWarningsTitle", "Aberto com avisos: {0}"},

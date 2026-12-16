@@ -1,0 +1,100 @@
+# Lists a released MCP server in the official MCP Registry (#1313, docs/developer/mcp-server.md "Registry listings").
+#
+# Run by hand, on the release tag, AFTER the GitHub release with its .mcpb is published:
+#
+#   gh workflow run mcp-registry.yml --ref mcp-v1.2.1
+#
+# No tag-push or release trigger: a mistaken tag must not publish a listing. The job refuses anything but a final
+# mcp-v<x.y.z> tag that is the tip of release/mcp-<x.y.z> (tools/release/central/check-tag.sh mcp). It makes
+# server.json from the .mcpb on that release (version, release URL, SHA-256), so the hash is the one clients
+# will check, and validates it twice (the registry's JSON Schema, and `mcp-publisher validate`) before it signs in.
+#
+# The namespace is org.unbbayes, verified by the TXT record on the apex of unbbayes.org. The job waits in the GitHub
+# environment `mcp-registry` (Rommel is the required reviewer; only mcp-v* tags may deploy to it), which holds the one
+# secret it reads, MCP_PRIVATE_KEY: the Ed25519 private key (hex) whose public half is in that TXT record. It is an
+# environment secret and not a repository one, so only a run that Rommel approved can read it. Agents never hold
+# the key. Registry docs: https://modelcontextprotocol.io/registry/authentication (DNS Authentication) and
+# https://modelcontextprotocol.io/registry/github-actions (the DNS workflow this follows).
+name: MCP Registry
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-registry-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The registry's own CLI, pinned: release v1.8.33, linux amd64, and the SHA-256 of its tarball (from the
+  # release's registry_1.8.33_checksums.txt, which we checked against a download on 2026-12-16).
+  PUBLISHER_URL: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.33/mcp-publisher_linux_amd64.tar.gz
+  PUBLISHER_SHA256: 826bc9bcb14468966d32860c3009b1f47457ada2a07315d33e7a48efebb423d2
+  DOMAIN: unbbayes.org
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: mcp-registry
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Tag is a final MCP tag on the tip of its release branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::dispatched on $REF_TYPE $REF_NAME; run it on the tag: gh workflow run mcp-registry.yml --ref mcp-v<version>"
+            exit 1
+          fi
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+          tools/release/central/check-tag.sh mcp "$REF_NAME" "$GITHUB_SHA"
+
+      # the .mcpb the release carries, and its published checksum: the entry is built from the file clients download
+      - name: The released .mcpb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#mcp-v}
+          mkdir -p "$RUNNER_TEMP/rel"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/rel" --pattern "unbbayes-mcp-$version.mcpb" --pattern SHA256SUMS
+          (cd "$RUNNER_TEMP/rel" && grep " unbbayes-mcp-$version.mcpb\$" SHA256SUMS | shasum -a 256 -c -)
+
+      - name: Entry (server.json), validated against the registry schema
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#mcp-v}
+          python3 -m venv "$RUNNER_TEMP/registry-venv"
+          "$RUNNER_TEMP/registry-venv/bin/pip" install --quiet jsonschema==4.23.0
+          py="$RUNNER_TEMP/registry-venv/bin/python"
+          mcpb="$RUNNER_TEMP/rel/unbbayes-mcp-$version.mcpb"
+          "$py" tools/release/mcp/registry.py generate --version "$version" --mcpb "$mcpb" --out "$RUNNER_TEMP/server.json"
+          "$py" tools/release/mcp/registry.py check "$RUNNER_TEMP/server.json" --mcpb "$mcpb" --require-schema
+          cat "$RUNNER_TEMP/server.json"
+
+      - name: Install mcp-publisher (pinned, checksum checked)
+        run: |
+          curl -fsSL "$PUBLISHER_URL" -o "$RUNNER_TEMP/mcp-publisher.tar.gz"
+          echo "$PUBLISHER_SHA256  $RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" validate "$RUNNER_TEMP/server.json"
+
+      # the key reaches the CLI only through this environment variable, never a command line or a file
+      - name: Sign in with the DNS key
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$MCP_PRIVATE_KEY" ]; then echo "::error::the mcp-registry environment has no MCP_PRIVATE_KEY secret"; exit 1; fi
+          "$RUNNER_TEMP/mcp-publisher" login dns --domain "$DOMAIN"
+
+      - name: Publish (one attempt)
+        run: '"$RUNNER_TEMP/mcp-publisher" publish "$RUNNER_TEMP/server.json"'
