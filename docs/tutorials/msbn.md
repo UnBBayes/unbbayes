@@ -29,6 +29,13 @@ MSBN is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbbaye
 UnBBayes again: the toolbar has a new button for a new MSBN, and **File > Open** now opens a folder of `.net`
 files as an MSBN.
 
+### Find the plug-in
+
+Open **File > New...**: **MSBN** has its own icon, next to the core's **BN**. Since MSBN 1.2.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN and MSBN and their icons](../assets/tutorials/msbn/light/00-menu.png#only-light)
+![File > New... with BN and MSBN and their icons](../assets/tutorials/msbn/dark/00-menu.png#only-dark)
+
 ## The model
 
 An MSBN is a **folder**, with one `.net` file per section. The plug-in folder has the example

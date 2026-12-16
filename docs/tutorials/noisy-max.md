@@ -44,7 +44,7 @@ tab (step 1) and an inference algorithm (step 4).
 A patient may have a cold (30 % of patients), flu (10 %) or malaria (1 %), and any of them can give a fever.
 Each node is `no` or `yes`. The table of **Fever** has eight columns, one for each combination of the three
 causes, and it is still empty: every column says *no fever*. Next to the **Table** tab, the plug-in adds three
-tabs: **Noisy Average**, **Noisy Min/Max/XOR/Add** and **Noisy OR+/OR-**.
+tabs: **Noisy Average**, **Noisy Min/Max/XOR/Add** and **Noisy OR+/OR-**. Each tab has its own icon. Since NoisyMax 0.2.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
 
 ## 2. One number per cause
 
