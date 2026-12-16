@@ -229,3 +229,16 @@ def test_a_kind_with_no_more_candidates_before_the_maximum_is_reported_with_its_
     assert rep["not_drawn_by_kind_and_reason"] == {"descendant: no_candidates": 1, "descendant: max_attempts": 1}
     md = h9.render_size_report(rep)
     assert "| no_candidates |" in md and "descendant: max_attempts = 1" in md
+
+
+def test_a_family_left_without_its_class_b_check_by_a_not_drawn_query_is_listed_and_nothing_is_moved():
+    cov = {
+        "A": {"hidden": 2, "many": 0, "to_many_family": True},
+        "B": {"hidden": 0, "many": 0, "to_many_family": False},
+        "C": {"hidden": 3, "many": 1, "to_many_family": True},
+    }
+    gaps = h9.coverage_gaps("h9-01", cov)
+    assert [g["family"] for g in gaps] == ["A", "B"]
+    log = {"cases": 1, "queries_kept": 4, "redrawn": [], "not_drawn": [], "coverage_gaps": gaps}
+    md = h9.render_size_report(h9.size_report(1000, 20, log))
+    assert "## Coverage: families left without their class B check" in md and "| h9-01 | A | 2 | 0 | True |" in md

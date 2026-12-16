@@ -261,6 +261,25 @@ def new_coverage(theory: dict) -> dict:
     }
 
 
+def coverage_gaps(theory: str, cov: dict) -> list[dict]:
+    """The families of a theory that ended without their class B check (no hidden-cause query, or, for a to-many family, none with a hidden slot instance).
+
+    Called for a theory in which a query was not drawn for size: the coverage table says so for that family, and no query is moved to fill the gap
+    (the research lead's ruling on #2138).
+    """
+    return [
+        {
+            "theory": theory,
+            "family": a,
+            "hidden_cause_queries": c["hidden"],
+            "hidden_slot_queries": c["many"],
+            "to_many_family": c["to_many_family"],
+        }
+        for a, c in cov.items()
+        if c["hidden"] == 0 or (c["to_many_family"] and c["many"] == 0)
+    ]
+
+
 def resolve_cap(arg: int | None) -> int | None:
     """``--cap`` given a value is that value (development); given without one it is :data:`SIZE_CAP_CELLS`, and fails while that is unset."""
     if arg is None:
@@ -298,6 +317,7 @@ def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = No
         "redrawn_queries": redrawn,
         "not_drawn": log["not_drawn"],
         "not_drawn_by_kind_and_reason": by_reason,
+        "coverage_gaps": log.get("coverage_gaps", []),
         "engine": engine,
     }
 
@@ -348,6 +368,20 @@ def render_size_report(r: dict) -> str:
                 "A row here means the case went on without that query: the redraws reached the maximum number of attempts, **or** the world "
                 "had no more candidates of that kind after fewer redraws (`redrawn for size` below `max attempts`); `reason` says which (`max_attempts` or `no_candidates`). No new world is drawn."
             ),
+        ]
+    if r.get("coverage_gaps"):
+        out += [
+            "",
+            "## Coverage: families left without their class B check by a not-drawn query",
+            "",
+            "No query was moved to fill the gap.",
+            "",
+            "| theory | family | hidden-cause queries | with a hidden slot instance | to-many family |",
+            "|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {g['theory']} | {g['family']} | {g['hidden_cause_queries']} | {g['hidden_slot_queries']} | {g['to_many_family']} |"
+            for g in r["coverage_gaps"]
         ]
     if r.get("engine"):
         from .h9_run import render_engine
@@ -459,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
         engine, refused = h9_run.check_engine(args.classpath, args.java, args.allow_old_core)
         if refused:
             return refused
-    log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": []}
+    log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": [], "coverage_gaps": []}
     seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
     done, skipped = 0, []
     for seed in seeds:
@@ -493,6 +527,8 @@ def main(argv: list[str] | None = None) -> int:
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
         (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
+        if cap is not None and any(r["theory"] == d.name for r in log["not_drawn"]):
+            log["coverage_gaps"] += coverage_gaps(d.name, cov)
         # what the memory run reports per training world (h9_run); the totals are the line printed below
         refs = {
             "training_world": training,
