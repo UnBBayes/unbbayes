@@ -50,3 +50,38 @@ def test_a_world_with_a_relation_row_without_a_target_is_counted():
     assert reference_rows(schema, outside) == (3, 2)
     short = Skeleton({"A": 2, "B": 3}, {"f": np.array([0, 1])})  # a source row with no entry at all
     assert reference_rows(schema, short) == (3, 1)
+
+
+def test_a_case_with_a_query_above_the_size_cap_is_drawn_again_and_the_count_is_kept(tmp_path, monkeypatch):
+    from mebn_learning import h9_run
+
+    calls = []
+
+    def fake(theory, fixture, name="h9-00", classpath=None, java=None, workdir=None):
+        calls.append(name)
+        n = len(fixture["queries"])
+        return (
+            [5_000] * (n - 1) + [10**9] if len(calls) == 1 else [100 + i for i in range(n)]
+        )  # the first draw has one query above the cap
+
+    monkeypatch.setattr(h9_run, "size_case", fake)
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "400000000"]) == 0
+    log = json.loads((tmp_path / "size-cap.json").read_text())
+    assert (
+        log["cap_cells"] == 400_000_000
+        and log["cases"] == h9.CASES
+        and log["worlds_redrawn"] == 1
+        and log["queries_above_cap"] == 1
+    )
+    assert log["queries_sized"] == h9.CASES * h9.QUERIES and len(calls) == h9.CASES + 1
+    first = json.loads((tmp_path / "h9-01" / "case-00.json").read_text())["selection"]
+    assert (
+        first["size_cap_cells"] == 400_000_000 and first["worlds_redrawn_for_size"] == 1 and first["worlds_drawn"] == 2
+    )
+    assert all(c <= 400_000_000 for c in first["largest_clique_cells"])
+
+
+def test_without_a_cap_nothing_is_sized_and_no_size_file_is_written(tmp_path):
+    assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
+    assert not (tmp_path / "size-cap.json").exists()
+    assert "size_cap_cells" not in json.loads((tmp_path / "h9-01" / "case-00.json").read_text())["selection"]

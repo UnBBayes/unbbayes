@@ -446,6 +446,39 @@ def render_sizes(rows: list[dict], summary: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def size_case(
+    theory: dict,
+    fixture: dict,
+    name: str,
+    classpath: str | None = None,
+    java: str | None = None,
+    workdir: Path | None = None,
+) -> list[int]:
+    """The largest clique, triangulated before inference, of each query of one drawn case (no tables, no inference, no answers read).
+
+    Writes the theory and the case to a scratch folder and asks the sizes pass for them; one value per query, in order. A query that cannot be
+    built is an error, not a size: the draw must not go on with it unseen.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+        d = Path(tmp) / name
+        d.mkdir()
+        (d / "theory.json").write_text(json.dumps(theory))
+        (d / "case-00.json").write_text(json.dumps(fixture))
+        cmd = mtheory.java_command(
+            ["--sizes", tmp, name], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",)
+        )
+        done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
+    if done.returncode != 0 or len(rows) != len(fixture["queries"]) or any("error" in r for r in rows):
+        raise mtheory.JavaSideError(
+            f"{name}: the size of the drawn queries could not be read (exit {done.returncode}): "
+            + (next((r["error"] for r in rows if "error" in r), "") or done.stderr.strip()[-300:])
+        )
+    return [r["largest_clique_cells"] for r in rows]
+
+
 def run_sizes(
     h9dir: Path, out: Path, classpath: str | None = None, java: str | None = None, prefix: str | None = None
 ) -> list[dict]:

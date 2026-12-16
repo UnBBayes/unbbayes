@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -196,8 +197,15 @@ def new_coverage(theory: dict) -> dict:
     }
 
 
-def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
-    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference."""
+def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap: int | None = None) -> dict:
+    """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference.
+
+    With ``sizer`` and ``cap`` (the size cap of the run freeze, Rommel's decision "b" on #2076): before a case is kept, each of its queries is
+    sized without inference (``sizer(fixture)`` gives the cells of the largest clique of each, triangulated as the engine does) and, if any is
+    above ``cap``, the case is drawn again with the next world. The decision reads sizes only, never an answer. The case records how many of
+    its queries were above the cap in the worlds redrawn for it.
+    """
+    redrawn_worlds, redrawn_queries = 0, 0
     for attempt in range(1000):
         rng = np.random.default_rng([seed, case, attempt])
         w = _world(rng, g.theory, g.mechanism, ROOTS, FAN_IN, 0.5)
@@ -224,9 +232,17 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
         if drawn is None:
             continue
         queries, stats = drawn
+        fx["queries"] = queries
+        sizes = None
+        if sizer is not None and cap is not None:
+            sizes = sizer(fx)
+            above = sum(1 for c in sizes if c > cap)
+            if above:
+                redrawn_worlds += 1
+                redrawn_queries += above
+                continue
         for a, v in trial.items():
             cov[a].update(v)
-        fx["queries"] = queries
         rows, bad = reference_rows(w.schema, w.skeleton)
         assert bad == 0, f"seed {seed} case {case}: the world has {bad} relation rows with no target"
         fx["selection"] = {
@@ -235,6 +251,13 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict) -> dict:
             "relation_rows_without_target": bad,
             **stats,
         }
+        if sizes is not None:
+            fx["selection"].update(
+                size_cap_cells=cap,
+                largest_clique_cells=sizes,
+                worlds_redrawn_for_size=redrawn_worlds,
+                queries_above_cap_in_redrawn_worlds=redrawn_queries,
+            )
         return fx
     raise RuntimeError(f"seed {seed} case {case}: no world within the limits after 1000 draws")
 
@@ -249,7 +272,23 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="development seeds (default: the first 20 from 1 whose theory has a parent)",
     )
+    p.add_argument(
+        "--cap",
+        type=int,
+        default=None,
+        help="size cap L in cells of the largest clique of a query, triangulated before inference; a case with a query above it is drawn again "
+        "(fixed in the run freeze from the harness measurement; needs the Java side)",
+    )
+    p.add_argument(
+        "--classpath",
+        help="with --cap: the Java class path (default: $MEBN_LEARNING_CLASSPATH or the cached bridge jar)",
+    )
+    p.add_argument("--java", help="with --cap: the java executable")
     args = p.parse_args(argv)
+    sizer, size_log = (
+        None,
+        {"cap_cells": args.cap, "cases": 0, "queries_sized": 0, "worlds_redrawn": 0, "queries_above_cap": 0},
+    )
     seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
     done, skipped = 0, []
     for seed in seeds:
@@ -268,8 +307,19 @@ def main(argv: list[str] | None = None) -> int:
         d.mkdir(parents=True, exist_ok=True)
         (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
         cov = new_coverage(theory)
+        if args.cap is not None:
+            from . import h9_run
+
+            name = f"h9-{seed:02d}"
+            sizer = partial(h9_run.size_case, theory, name=name, classpath=args.classpath, java=args.java)
         for case in range(CASES):
-            fx = draw_case(g, theory, seed, case, cov)
+            fx = draw_case(g, theory, seed, case, cov, sizer, args.cap)
+            sel = fx["selection"]
+            if "size_cap_cells" in sel:
+                size_log["cases"] += 1
+                size_log["queries_sized"] += len(sel["largest_clique_cells"])
+                size_log["worlds_redrawn"] += sel["worlds_redrawn_for_size"]
+                size_log["queries_above_cap"] += sel["queries_above_cap_in_redrawn_worlds"]
             checked += fx["selection"]["relation_rows"]
             left_out += fx["selection"]["relation_rows_without_target"]
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
@@ -283,6 +333,12 @@ def main(argv: list[str] | None = None) -> int:
         done += 1
         print(
             f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {left_out} ({checked} relation rows checked in the training world and the {CASES} case worlds)"
+        )
+    if args.cap is not None:
+        (args.out / "size-cap.json").write_text(json.dumps(size_log, indent=1) + "\n")
+        print(
+            f"size cap {args.cap:,} cells: {size_log['cases']} cases kept, {size_log['worlds_redrawn']} worlds redrawn for size "
+            f"({size_log['queries_above_cap']} queries above the cap in them)"
         )
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
     print("seeds skipped (the learned theory has no parent):", skipped)
