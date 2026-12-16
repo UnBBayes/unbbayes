@@ -164,6 +164,7 @@ nav:
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
           - Modelos da galeria: pt/galeria.md
+          - Abrir um modelo da galeria: pt/abrir-da-galeria.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
@@ -217,6 +218,7 @@ nav:
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
       - The MCP server (UnBBayes from an AI chat): user-guide/mcp.md
+      - Open a model from the gallery: user-guide/open-from-gallery.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
