@@ -18,6 +18,7 @@ Number	Request ID	Summary
 4	291		Right-clicking a state of a decision node in the evidence tree does nothing, instead of showing a ClassCastException error (decision nodes take no likelihood evidence).
 5	292		The text-mode evidence file (-i FILE) accepts state names with spaces, with or without quotes, and reports an unknown node, an unknown state or a state number out of range with its line number, instead of printing the usage text or dropping the finding.
 6	2069		The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated, MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a hub's children are all parents of one node. It removes the same nodes as before wherever the old search finished.
+7	2194		A clique table of more than 2^31 cells (a network too large for exact inference) fails with a clear "clique of N cells exceeds the 2^31 table limit" error instead of NegativeArraySizeException.
 
 
 API CHANGES (source and binary)
