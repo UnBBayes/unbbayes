@@ -208,6 +208,9 @@ Os nós de que um resultado trata ficam destacados no canvas.
 
 ## Limitações conhecidas
 
+- **Botão Voltar (problema conhecido, #2162):** em um navegador que guarda as páginas para o botão Voltar (a maioria),
+  voltar do editor para a página inicial pode deixá-la em "Working…" com todos os botões desativados. Volte pelo
+  link UnBBayes no cabeçalho da página, ou recarregue a página. Corrigido na Web 1.1.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
   outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
   desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).

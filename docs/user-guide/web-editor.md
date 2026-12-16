@@ -205,6 +205,9 @@ Nodes that a result is about are ringed on the canvas.
 
 ## Known limits
 
+- **Back button (known issue, #2162):** in a browser that keeps pages for its Back button (most do), pressing Back from the
+  editor to the start page can leave the start page on "Working…" with every button disabled. Go back through the
+  UnBBayes link in the page header instead, or reload the page. Fixed in Web 1.1.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
   are only in the desktop program. The plan for the first release, and what is still missing compared
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
