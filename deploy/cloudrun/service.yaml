@@ -38,6 +38,8 @@ spec:
               value: 0.0.0.0
             - name: UNBBAYES_WEB_ALLOW_REMOTE      # #1263's guard: this deploy is meant to be public
               value: "true"
+            - name: UNBBAYES_WEB_EXPOSURE_ACK      # empty: the image sets "container", but this port is public, so keep the start-up warning (#2181)
+              value: ""
             - name: UNBBAYES_WEB_ALLOWED_ORIGINS    # the page's own origin may open the WebSocket, whatever the proxy forwards (#1866)
               value: https://web.unbbayes.org
             - name: UNBBAYES_WEB_TRUST_PROXY       # per-client limits use X-Forwarded-For (#1263)

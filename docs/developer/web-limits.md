@@ -57,5 +57,7 @@ states.
 
 **Exposure.** The server listens on `127.0.0.1` and refuses to start on another address unless
 `unbbayes.web.allow-remote=true`. The Docker image sets that inside the container, and `compose.yaml`
-publishes the port on `127.0.0.1` only. Change the published address only on a private network you
-trust.
+publishes the port on `127.0.0.1` only. The image and `compose.yaml` also set
+`UNBBAYES_WEB_EXPOSURE_ACK=container`, so the start-up warning "Listening on 0.0.0.0 with no sign-in" is an
+info line there; any other start with `allow-remote` keeps the warning. Change the published address only
+on a private network you trust, and set the acknowledgement to empty then.

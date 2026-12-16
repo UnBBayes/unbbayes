@@ -8,6 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 /** The limiter, the client's address, the exposure guard and the limits' own checks (#1263). */
 class LimitsUnitTest {
@@ -87,6 +93,47 @@ class LimitsUnitTest {
 			assertDoesNotThrow(() -> ExposureGuard.check(bad, true), "allowed: " + bad);
 		}
 		assertFalse(ExposureGuard.isLoopback("no.such.host.invalid"));
+	}
+
+	/** Starts a guard and returns the WARN/INFO lines it wrote about the exposure (not the limits line). */
+	private static java.util.List<ILoggingEvent> exposureLogs(String address, boolean allowRemote, String ack) {
+		Logger logger = (Logger) LoggerFactory.getLogger(ExposureGuard.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.addAppender(appender);
+		try {
+			new ExposureGuard(address, allowRemote, ack, Limits.DEFAULTS).start();
+		} finally {
+			logger.detachAppender(appender);
+		}
+		return appender.list.stream().filter(e -> e.getFormattedMessage().startsWith("Listening on")).toList();
+	}
+
+	@Test
+	void theContainerAckTurnsTheWarningIntoAnInfoLine() {
+		java.util.List<ILoggingEvent> acked = exposureLogs("0.0.0.0", true, "container");
+		assertEquals(1, acked.size());
+		assertEquals(Level.INFO, acked.get(0).getLevel());
+		assertTrue(acked.get(0).getFormattedMessage().contains("exposure-ack=container"), acked.get(0).getFormattedMessage());
+	}
+
+	@Test
+	void withoutTheAckTheWarningStaysAndAnUnknownAckIsCalledOut() {
+		for (String ack : new String[] { "", null }) {
+			java.util.List<ILoggingEvent> logs = exposureLogs("0.0.0.0", true, ack);
+			assertEquals(1, logs.size());
+			assertEquals(Level.WARN, logs.get(0).getLevel(), String.valueOf(ack));
+			assertFalse(logs.get(0).getFormattedMessage().contains("not recognised"));
+		}
+		java.util.List<ILoggingEvent> wrong = exposureLogs("0.0.0.0", true, "Container");
+		assertEquals(Level.WARN, wrong.get(0).getLevel());
+		assertTrue(wrong.get(0).getFormattedMessage().contains("not recognised"), wrong.get(0).getFormattedMessage());
+		assertTrue(exposureLogs("127.0.0.1", false, "").isEmpty(), "loopback logs nothing about exposure");
+	}
+
+	@Test
+	void theAckDoesNotAllowARemoteAddressByItself() {
+		assertThrows(IllegalStateException.class, () -> exposureLogs("0.0.0.0", false, "container"));
 	}
 
 	@Test
