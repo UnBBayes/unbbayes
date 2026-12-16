@@ -36,11 +36,16 @@ public final class RoundTrip {
 		public final double[] marginals;
 		public final List<String> warnings;
 		public final List<String> contextFailures;
+		/** The cells of the largest clique of the junction tree and of all cliques (-1 when the network has none): what a query costs in memory. */
+		public final long largestCliqueCells;
+		public final long totalCliqueCells;
 
-		Result(double[] marginals, List<String> warnings, List<String> contextFailures) {
+		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
 			this.warnings = warnings;
 			this.contextFailures = contextFailures;
+			this.largestCliqueCells = largestCliqueCells;
+			this.totalCliqueCells = totalCliqueCells;
 		}
 	}
 
@@ -107,7 +112,17 @@ public final class RoundTrip {
 				}
 			}
 		}
-		return new Result(marginals, warnings, failures);
+		long largest = -1, total = -1;
+		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork && ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree() != null) {
+			largest = 0;
+			total = 0;
+			for (unbbayes.prs.bn.Clique c : ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree().getCliques()) {
+				long cells = c.getProbabilityFunction().tableSize();
+				largest = Math.max(largest, cells);
+				total += cells;
+			}
+		}
+		return new Result(marginals, warnings, failures, largest, total);
 	}
 
 	/**
