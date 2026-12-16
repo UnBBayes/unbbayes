@@ -82,4 +82,63 @@ public class TimeRecursionPrototypeTest {
 			System.out.println("PROTO node " + pn.getName() + " P(" + pn.getStateAt(0) + ")=" + pn.getMarginalAt(0));
 		}
 	}
+
+	/** Does an entity-valued variable with parents (WinnerOf(l), parents the price bands of the lot's tenders) build and compile? */
+	@Test
+	public void winnerOfLot() throws Exception {
+		Debug.setDebug(false);
+		MTheoryDsl d = new MTheoryDsl("WinnerProto");
+		d.type("Lot");
+		d.type("Tender");
+		MFrag lotOf = d.mfrag("LotOf_MF");
+		OrdinaryVariable k0 = d.ov(lotOf, "k", "Tender");
+		ResidentNode lotOfNode = d.entity(d.resident(lotOf, "LotOf", k0), "Lot");
+		MFrag band = d.mfrag("Tender_MF");
+		OrdinaryVariable kb = d.ov(band, "k", "Tender");
+		ResidentNode price = d.resident(band, "PriceBand", kb);
+		List<String> ps = d.states(price, "Low", "Near", "High");
+		price.setTableFunction("[ " + ps.get(0) + " = 0.3, " + ps.get(1) + " = 0.4, " + ps.get(2) + " = 0.3 ]");
+		MFrag award = d.mfrag("Award_MF");
+		OrdinaryVariable l = d.ov(award, "l", "Lot");
+		OrdinaryVariable k = d.ov(award, "k", "Tender");
+		ResidentNode winner = d.entity(d.resident(award, "WinnerOf", l), "Tender");
+		d.input(award, winner, price, "PriceBand_in", k);
+		d.ctxEquals(award, "kInLot", l, lotOfNode, k);
+		winner.setTableFunction("if any k have ( PriceBand = PriceBand_Low ) [ " + "t1 = 0.5, t2 = 0.5 ] else [ t1 = 0.5, t2 = 0.5 ]");
+		File dir = Files.createTempDirectory("proto2").toFile();
+		File ubf = new File(dir, "WinnerProto.ubf");
+		UbfIO2Simple.getInstance().save(ubf, d.mebn);
+		System.out.println("PROTO2 saved");
+		MultiEntityBayesianNetwork loaded = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(ubf);
+		System.out.println("PROTO2 loaded " + loaded.getDomainMFragList().size());
+		unbbayes.prs.mebn.entity.ObjectEntityContainer c = loaded.getObjectEntityContainer();
+		unbbayes.prs.mebn.entity.ObjectEntityInstance lot1 = c.getObjectEntityByName("Lot").addInstance("Lot1");
+		c.addEntityInstance(lot1);
+		ResidentNode lo = loaded.getDomainResidentNode("LotOf");
+		for (String t : new String[] { "t1", "t2" }) {
+			unbbayes.prs.mebn.entity.ObjectEntityInstance ti = c.getObjectEntityByName("Tender").addInstance(t);
+			c.addEntityInstance(ti);
+			lo.addRandomVariableFinding(new unbbayes.prs.mebn.RandomVariableFinding(lo,
+					new unbbayes.prs.mebn.entity.ObjectEntityInstance[] { ti }, lot1, loaded));
+		}
+		unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters parameters = new unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters();
+		for (int step : new int[] { unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters.DO_INITIALIZATION,
+				unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters.DO_BUILDER,
+				unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters.DO_PRUNE,
+				unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters.DO_CPT_GENERATION }) {
+			parameters.setParameterValue(step, "true");
+		}
+		unbbayes.prs.mebn.ssbn.MEBNQueryService service = new unbbayes.prs.mebn.ssbn.MEBNQueryService();
+		unbbayes.prs.mebn.ssbn.SSBN ssbn = service.executeQuery(loaded, unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB(),
+				new unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator(parameters),
+				Collections.singletonList(service.createQuery(loaded, "WinnerOf", "Lot1")));
+		for (Node n : ssbn.getProbabilisticNetwork().getNodes()) {
+			ProbabilisticNode pn = (ProbabilisticNode) n;
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < pn.getStatesSize(); i++) {
+				sb.append(" ").append(pn.getStateAt(i)).append("=").append(pn.getMarginalAt(i));
+			}
+			System.out.println("PROTO2 node " + pn.getName() + sb);
+		}
+	}
 }
