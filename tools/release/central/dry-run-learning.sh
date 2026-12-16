@@ -49,6 +49,19 @@ mkdir -p "$repo"
 export MAVEN_ARGS="${MAVEN_ARGS:+$MAVEN_ARGS }-Dmaven.repo.local=$repo${1:+ -Dmaven.repo.local.tail=$1}"
 echo "Maven local repository for this dry run: $repo${1:+ (reads $1, writes nothing there)}"
 
+# 0b. Can the pinned core build Learning at all? (#1088) Learning 1.16.0 implements unbbayes.actions.DataLearner,
+# which no core before 4.50.0 has. On a push or PR with such a pin the dry run is skipped with a ::warning::
+# (the release block is recorded in learning-1.16.0), so main is not red; on a tag it fails. The check reads
+# the jar, not the version number, so the skip ends by itself when unbbayes.core.release moves.
+mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$CORE_VERSION" -DoutputDirectory="$work/core"
+gate=0
+"$here/learning-core-gate.sh" "$work/core/unbbayes-$CORE_VERSION.jar" || gate=$?
+case $gate in
+  0) ;;
+  3) echo "Learning dry run skipped: core $CORE_VERSION has no DataLearner"; exit 0;;
+  *) exit "$gate";;
+esac
+
 # 1. Throwaway signing key, only in this run's temporary keyring.
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"

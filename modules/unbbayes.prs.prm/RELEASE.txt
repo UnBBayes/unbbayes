@@ -12,3 +12,4 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 3	560		The PRM window was in English in every language, and its title was the file name in lower case; its tabs, buttons, tool tips and messages now come from English and Portuguese texts, and the title keeps the file's name.
+4	2178		With PRM installed, the console warned at every start that no PRMIO plug-in was loaded and that UnBBayes would not be able to open or save networks, although PRM opens and saves .sql files with its own IO. The warning is gone, and Plugins > Reload Plugins no longer drops that IO.

@@ -154,13 +154,15 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 		
 		// step 4 - if there is no path from the considered node to "from", not-blocked by separator, 
 		// the considered node is m-separated from "from"
+		// one breadth-first search from "from" gives every node that has a route to it (it replaces a route search per node, which does not finish
+		// when there is no route and the nodes share neighbours, #2069; it includes optimization attempt #4, since a node with a route is reached through
+		// the nodes that are already reached)
+		Set<INode> withRoute = this.getAllNodesWithRouteTo(from, mapRepresentingNonOrientedGraph, separators);
 		for (INode consideredNode : consideredNodes) {
-			// optimization attempt #1 is implemented by getRoutesRec within this method.
-			if (this.getRoutes(consideredNode, from, mapRepresentingNonOrientedGraph, separators, 1).size() <= 0) {
-				ret.add(consideredNode);
-			} else {
-				// optimization attempt #4
+			if (withRoute.contains(consideredNode)) {
 				from.add(consideredNode);
+			} else {
+				ret.add(consideredNode);
 			}
 		}
 		
