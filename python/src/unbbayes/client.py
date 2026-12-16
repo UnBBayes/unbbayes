@@ -15,9 +15,12 @@ What it adds over plain HTTP calls:
 
 from __future__ import annotations
 
+import atexit
 import os
+import threading
 import time
 import uuid
+import weakref
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -76,6 +79,11 @@ class Client:
     def close(self) -> None:
         """Closes the connection pool."""
         self._http.close()
+
+    @property
+    def closed(self) -> bool:
+        """Whether :meth:`close` has run; a closed client sends nothing more."""
+        return self._http.is_closed
 
     def __enter__(self) -> Client:
         return self
@@ -207,3 +215,56 @@ def _retry_after(response: httpx.Response, attempt: int) -> float:
         return min(max(float(value), 0.0), 60.0)
     except ValueError:
         return min(2.0**attempt, 10.0)
+
+
+# --- clients the package makes for the caller (#2102) ----------------------------------------
+#
+# ``unbbayes.open(path)`` and ``unbbayes.new(name)`` with no ``client``, and ``Server.client()``,
+# make a Client the caller never sees as theirs, so nobody would close it: Python then reports one
+# ``ResourceWarning: unclosed <socket.socket ...>`` per pool at exit (hidden by default, shown with
+# ``-W default``, ``-X dev`` or under pytest). The package keeps track of those clients and closes
+# them when the interpreter exits. A Client the caller builds is theirs to close
+# (``with Client() as c:``).
+
+#: The shared default clients, one per (URL, token), for calls that name no client.
+_defaults: dict[tuple[str, str | None], Client] = {}
+_defaults_lock = threading.Lock()
+
+#: Every client the package made for the caller; weak, so a dropped one is not kept alive.
+_managed: weakref.WeakSet[Client] = weakref.WeakSet()
+
+
+def default_client() -> Client:
+    """The client for calls that name none: one per server URL and token, shared by the process.
+
+    The URL is ``UNBBAYES_URL`` (default ``http://localhost:8080``) and the token
+    ``UNBBAYES_TOKEN``, read on each call, so changing either gives a new client. The client is
+    made on first use and closed when Python exits; if the caller closes it, the next call makes
+    a fresh one.
+    """
+    url = (os.environ.get("UNBBAYES_URL") or DEFAULT_URL).rstrip("/")
+    token = os.environ.get("UNBBAYES_TOKEN")
+    key = (url, token)
+    with _defaults_lock:
+        client = _defaults.get(key)
+        if client is None or client.closed:
+            client = manage(Client(url, token=token))
+            _defaults[key] = client
+        return client
+
+
+def manage(client: Client) -> Client:
+    """Marks ``client`` as made by the package for the caller, so it is closed at exit."""
+    _managed.add(client)
+    return client
+
+
+def _close_managed() -> None:
+    """Closes every client the package made for the caller (registered with :mod:`atexit`)."""
+    for client in list(_managed):
+        client.close()
+    with _defaults_lock:
+        _defaults.clear()
+
+
+atexit.register(_close_managed)

@@ -34,7 +34,7 @@ from types import TracebackType
 
 import httpx
 
-from .client import Client
+from .client import Client, manage
 from .errors import UnBBayesError
 
 #: Where a wheel that bundles the server keeps its jar (none in 0.1.0).
@@ -64,6 +64,7 @@ class Server:
         self.url = url.rstrip("/")
         self.log = log
         self._process = process
+        self._clients: list[Client] = []
 
     @property
     def started(self) -> bool:
@@ -71,11 +72,21 @@ class Server:
         return self._process is not None
 
     def client(self, **kwargs: object) -> Client:
-        """A :class:`~unbbayes.client.Client` for this server; ``kwargs`` go to its constructor."""
-        return Client(self.url, **kwargs)  # type: ignore[arg-type]
+        """A :class:`~unbbayes.client.Client` for this server; ``kwargs`` go to its constructor.
+
+        The server owns it: :meth:`stop` (the end of a ``with`` block) closes it, and so does the
+        interpreter's exit, so no socket is left open (#2102).
+        """
+        client = manage(Client(self.url, **kwargs))  # type: ignore[arg-type]
+        self._clients.append(client)
+        return client
 
     def stop(self, timeout: float = 10.0) -> None:
-        """Ends a started server: politely first, then by force. Safe to call twice."""
+        """Closes the clients :meth:`client` made, then ends a started server: politely first, then
+        by force. Safe to call twice."""
+        clients, self._clients = self._clients, []
+        for client in clients:
+            client.close()
         process, self._process = self._process, None
         if process is None or process.poll() is not None:
             return
