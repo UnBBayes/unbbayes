@@ -1,0 +1,40 @@
+# What the UnBBayes desktop app and its plug-ins store or contact outside the folder you work in (#2144).
+# Checked against what a real first use does by agent-org core/privacycheck.py (kit item 11):
+#   privacycheck.py --inventory docs/privacy-inventory.yaml --observed <first-five observation> --docs docs
+# Paths: "~/" is the user's home, "<tmp>/" the Java temporary folder (java.io.tmpdir); a trailing "/" means
+# everything below. "conditional: true" marks what only some features write or contact.
+# The desktop app sets no cookies and uses no browser storage: those lists stay empty.
+cookies: []
+storage: []
+# GoatCounter counts visits to the docs site these docs are published on (docs/project/site-analytics.md).
+subjects: [GoatCounter]
+own_names: [UnBBayes]
+files:
+  - path: "~/.unbbayes/"
+    purpose: per-user settings (config.cfg, #45; the folder moves with -Dunbbayes.config.dir), the assistant's settings and lessons, and the MLN plug-in's database settings (mln.properties)
+    conditional: true
+  - path: "~/Library/Preferences/com.apple.java.util.prefs.plist"
+    purpose: "macOS: Java preferences for the theme, the evidence tree's order and the grid (java.util.prefs; on Linux ~/.java/.userPrefs/, on Windows the registry)"
+    conditional: true
+  - path: "~/.java/.userPrefs/"
+    purpose: Linux, the same Java preferences
+    conditional: true
+  - path: "<tmp>/"
+    purpose: the plug-in framework's library cache (<time>.jpf-lib-cache, removed on exit) and the MLN plug-in's inference output (unbbayes-mln-out.txt)
+    conditional: true
+hosts:
+  - host: api.anthropic.com
+    purpose: the assistant, only when you choose Anthropic and give your own key
+    conditional: true
+  - host: api.openai.com
+    purpose: the assistant, only when you choose OpenAI and give your own key
+    conditional: true
+  - host: generativelanguage.googleapis.com
+    purpose: the assistant, only when you choose Google Gemini and give your own key
+    conditional: true
+  - host: unbbayes.org
+    purpose: the assistant's search of this documentation, only when the assistant is in use
+    conditional: true
+  - host: www.pr-owl.org
+    purpose: "PR-OWL 2 (Protégé) plug-in, and MEDG on it: opening an ontology that imports http://www.pr-owl.org/pr-owl.owl; to be removed by #2177"
+    conditional: true
