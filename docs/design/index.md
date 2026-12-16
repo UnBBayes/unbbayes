@@ -16,6 +16,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
 | [Learning dialog flow](learning-dialog.md) | One five-step Learning dialog (data, variables, learner, options, review) with a benchmark-chosen default | In review | #1082 |
 | [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
+| [MEBN editor 2.0](mebn-editor-2.md) | UX spec: the MEBN editor revamp, with tool bars with words, a query side panel, MFrag shapes on the canvas palette, light and dark, EN and PT | In review | #2206 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works
