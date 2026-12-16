@@ -611,8 +611,9 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     },
     [flow],
   );
-  // what the beliefs say about the evidence, only when they are for the network shown
-  const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
+  // what the beliefs say about the evidence, only when they are for the network shown. A network with no nodes
+  // has no beliefs to compute, and that is how every network starts, so it is not a problem to report (#1881).
+  const beliefsError = !stale && doc && doc.nodes.length > 0 && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
