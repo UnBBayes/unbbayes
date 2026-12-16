@@ -125,14 +125,39 @@ def build(args: argparse.Namespace) -> Path:
         (classes / "pr-owl").mkdir()
         shutil.copy(owl, classes / "pr-owl" / "pr-owl1-base.owl")
         jar = out / f"mebn-learning-bridge-{args.version}.jar"
-        write_jar(jar, classes, dep_jars)
+        root_licenses = {}
+        for root, entry in ((core_root, "LICENSE.txt"), (mebn_root, "META-INF/licenses/unbbayes.prs.mebn/LICENSE.txt")):
+            src_file = next((root / n for n in ("LICENSE.txt", "LICENSE", "license.txt") if (root / n).is_file()), None)
+            if src_file is not None:
+                root_licenses[entry] = src_file
+        if "LICENSE.txt" not in root_licenses:
+            raise SystemExit(
+                "the core release has no LICENSE.txt at the top of its zip; the bridge jar must carry UnBBayes' licence"
+            )
+        write_jar(jar, classes, dep_jars, root_licenses)
+        missing = missing_licences(jar, dep_jars)
+        if missing:
+            raise SystemExit("the bridge jar lacks licence or notice files: " + ", ".join(missing))
         digest = sha256(jar)
         (out / (jar.name + ".sha256")).write_text(f"{digest}  {jar.name}\n")
         print(f"{jar} {digest} ({jar.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_PLUGIN_VERSION})")
         return jar
 
 
-def write_jar(jar: Path, classes: Path, dep_jars: list[Path]) -> None:
+def is_notice(entry: str) -> bool:
+    """A licence or notice file kept at the top of META-INF/ by a library (LICENSE, LICENSE.txt, NOTICE, NOTICE.md ...)."""
+    parts = entry.split("/")
+    return len(parts) == 2 and parts[0] == "META-INF" and parts[1].upper().startswith(("LICENSE", "NOTICE"))
+
+
+def licence_dir(dep: Path) -> str:
+    return f"META-INF/licenses/{dep.stem}/"
+
+
+def write_jar(jar: Path, classes: Path, dep_jars: list[Path], root_licenses: dict[str, Path] | None = None) -> None:
+    """Merges the classes and the dependency jars. A name that two jars share keeps the first, EXCEPT that every jar's own LICENSE and NOTICE
+    files are also kept, under META-INF/licenses/<jar>/ (a redistributed jar has to carry the notices of every library in it). ``root_licenses``
+    (jar entry name -> file) adds the licence files of the distributions themselves."""
     seen: set[str] = set()
     services: dict[str, list[bytes]] = {}
     manifest = f"Manifest-Version: 1.0\r\nMain-Class: {MAIN_CLASS}\r\nCreated-By: mebn-learning bridge\r\n\r\n".encode()
@@ -151,10 +176,15 @@ def write_jar(jar: Path, classes: Path, dep_jars: list[Path]) -> None:
                 name = p.relative_to(classes).as_posix()
                 seen.add(name)
                 add(zf, name, p.read_bytes())
+        for name, path in sorted((root_licenses or {}).items()):
+            seen.add(name)
+            add(zf, name, path.read_bytes())
         for dj in dep_jars:
             with zipfile.ZipFile(dj) as src:
                 for m in src.infolist():
                     n = m.filename
+                    if not m.is_dir() and is_notice(n):
+                        add(zf, licence_dir(dj) + n.split("/")[1], src.read(m))
                     if m.is_dir() or n in seen or n.endswith("module-info.class"):
                         continue
                     if n.startswith("META-INF/") and n.endswith(SIGNATURES):
@@ -166,6 +196,28 @@ def write_jar(jar: Path, classes: Path, dep_jars: list[Path]) -> None:
                     add(zf, n, src.read(m))
         for n, parts in sorted(services.items()):
             add(zf, n, b"\n".join(p.strip() for p in parts) + b"\n")
+        listed = sorted(n for n in zf.namelist() if n.startswith("META-INF/licenses/") or n == "LICENSE.txt")
+        add(
+            zf,
+            "META-INF/licenses/README.txt",
+            (
+                "This jar bundles UnBBayes (its licence is LICENSE.txt at the top of the jar) and the libraries it needs.\n"
+                "The licence and notice files of each library are kept apart, one folder per library jar:\n\n"
+                + "\n".join(n.removeprefix("META-INF/licenses/") for n in listed)
+                + "\n"
+            ).encode(),
+        )
+
+
+def missing_licences(jar: Path, dep_jars: list[Path]) -> list[str]:
+    """The licence and notice files of the dependency jars (and UnBBayes' own LICENSE.txt) that the merged jar does not hold."""
+    with zipfile.ZipFile(jar) as merged:
+        have = set(merged.namelist())
+    need = ["LICENSE.txt"]
+    for dj in dep_jars:
+        with zipfile.ZipFile(dj) as src:
+            need += [licence_dir(dj) + n.split("/")[1] for n in src.namelist() if not n.endswith("/") and is_notice(n)]
+    return sorted(n for n in need if n not in have)
 
 
 def main() -> int:

@@ -100,9 +100,29 @@ def prepare_home(jar: Path) -> Path:
         except (OSError, KeyError, zipfile.BadZipFile):
             raise BridgeError(f"{jar} is not a mebn-learning bridge jar (no {OWL} inside)") from None
         owl.parent.mkdir(parents=True, exist_ok=True)
-        owl.write_bytes(data)
+        # atomic: two exports on a fresh cache must never read a half-written file
+        fd, tmp = tempfile.mkstemp(dir=owl.parent, prefix=".part-")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.replace(tmp, owl)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
     (home / "plugins").mkdir(exist_ok=True)
     return home
+
+
+def check_cached(jar: Path) -> None:
+    """A jar in the cache must still match the checksum stored beside it when it was fetched (a truncated or edited file fails loudly)."""
+    sidecar = jar.with_name(jar.name + ".sha256")
+    if not sidecar.is_file():
+        return  # a jar put there by hand, without a checksum: the user's own
+    want = (sidecar.read_text().split() or [""])[0].lower()
+    if sha256_of(jar) != want:
+        raise BridgeError(
+            f"{jar} does not match its stored sha256 (a partial or changed file); run `mebn-learning setup-java --force`"
+        )
 
 
 def setup_java(version: str | None = None, url_base: str | None = None, force: bool = False) -> Path:
@@ -110,6 +130,7 @@ def setup_java(version: str | None = None, url_base: str | None = None, force: b
     v = version or package_version()
     dest = cached_jar(v)
     if dest.is_file() and not force:
+        check_cached(dest)
         prepare_home(dest)
         return dest
     url = release_url(v, url_base)
@@ -141,5 +162,6 @@ def classpath_for(jar: Path) -> tuple[str, list[str]]:
 
     The home folder goes first because the jar holds the OWL file too and the MEBN plug-in needs the one found on the class path to be a real file.
     """
+    check_cached(jar)
     home = prepare_home(jar)
     return os.pathsep.join([str(home), str(jar)]), [f"-Dunbbayes.home={home}"]

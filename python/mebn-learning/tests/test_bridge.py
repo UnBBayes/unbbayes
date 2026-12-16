@@ -63,6 +63,25 @@ def test_a_cached_jar_is_not_fetched_again_unless_forced(tmp_path, cache):
     assert bridge.setup_java(url_base="file:///nowhere") == jar  # no network needed
     assert jar.stat().st_mtime_ns == before
     bridge.setup_java(url_base=base, force=True)
+    assert jar.stat().st_mtime_ns != before  # fetched and replaced again
+
+
+def test_a_damaged_cached_jar_is_caught_before_java_runs(tmp_path, cache):
+    base = make_release(tmp_path / "releases")
+    jar = bridge.setup_java(url_base=base)
+    jar.write_bytes(jar.read_bytes()[:-5])  # a truncated copy
+    with pytest.raises(bridge.BridgeError, match="setup-java --force"):
+        bridge.setup_java(url_base=base)
+    with pytest.raises(bridge.BridgeError, match="setup-java --force"):
+        bridge.classpath_for(jar)
+    assert bridge.setup_java(url_base=base, force=True) == jar  # and --force repairs it
+    bridge.classpath_for(jar)
+
+
+def test_the_home_folder_is_written_without_part_files(tmp_path, cache):
+    jar = bridge.setup_java(url_base=make_release(tmp_path / "releases"))
+    home = jar.with_name(jar.name + ".home")
+    assert [p.name for p in (home / "pr-owl").iterdir()] == ["pr-owl1-base.owl"]
 
 
 def test_export_and_query_use_the_cached_bridge_jar(tmp_path, cache):
