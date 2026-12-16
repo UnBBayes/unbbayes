@@ -2553,7 +2553,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		if (nodes.size() > 0) {
-			Node auxNo = getMinWeightNode(nodes); // auxNo: clique with maximum
+			Node auxNo = getEliminationNode(nodes); // auxNo: node to eliminate next;
 													// weight.
 			nodeEliminationOrder.add(auxNo);
 			if (net.isCreateLog()) {
@@ -2567,6 +2567,88 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		return false;
+	}
+
+	/**
+	 * Chooses the next node to eliminate when no node can be eliminated
+	 * without adding an arc. The default is {@link #getMinFillNode(List)}
+	 * (min-fill, ties broken by the weight of the clique); subclasses that
+	 * want another rule override this method (for example, by returning
+	 * {@link #getMinWeightNode(List)}).
+	 *
+	 * @param nodes
+	 *            available nodes. {@link Node#getAdjacents()} must be filled
+	 *            already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 * @see #getMinFillNode(List)
+	 */
+	protected Node getEliminationNode(List<Node> nodes) {
+		return getMinFillNode(nodes);
+	}
+
+	/**
+	 * Min-fill heuristic: picks the node whose elimination adds the fewest
+	 * arcs (pairs of adjacent nodes that are not adjacent to each other).
+	 * Ties are broken by the smaller weight (the product of the state counts
+	 * of the node and its adjacents, as in {@link #getMinWeightNode(List)}),
+	 * then by the smaller number of adjacents, then by the position in the
+	 * list (the last one wins, like {@link #getMinWeightNode(List)}).
+	 * <br/>
+	 * Min-fill ignores the state counts when it counts arcs, but the weight
+	 * tie-break keeps the cliques small when many nodes add the same number of
+	 * arcs. On the SSBNs (ground Bayesian networks) of one MEBN study it gave
+	 * a largest clique 17 times smaller than {@link #getMinWeightNode(List)}
+	 * (143,327,232 against 8,388,608 cells; measured offline by the MEBN Learning
+	 * team, reported in UnBBayes issue 2109, not reproduced by this project's tests).
+	 * On other networks the total size can go either way. The
+	 * posteriors do not depend on the elimination order.
+	 *
+	 * @param nodes
+	 *            available nodes. {@link Node#getAdjacents()} must be filled
+	 *            already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 */
+	protected Node getMinFillNode(List<Node> nodes) {
+		Node best = null;
+		int bestFill = Integer.MAX_VALUE;
+		double bestWeight = Double.MAX_VALUE;
+		int bestDegree = Integer.MAX_VALUE;
+
+		for (int i = nodes.size() - 1; i >= 0; i--) {
+			Node node = nodes.get(i);
+			List<Node> adj = node.getAdjacents();
+			int degree = adj.size();
+
+			// count the missing arcs among the adjacents; stop early when this
+			// node can no longer beat the best one on fill
+			int fill = 0;
+			for (int a = degree - 1; a > 0 && fill <= bestFill; a--) {
+				List<Node> adjOfA = adj.get(a).getAdjacents();
+				for (int b = a - 1; b >= 0; b--) {
+					if (!adjOfA.contains(adj.get(b))) {
+						fill++;
+					}
+				}
+			}
+			if (fill > bestFill) {
+				continue;
+			}
+
+			double weight = Math.log(node.getStatesSize());
+			for (int j = degree - 1; j >= 0; j--) {
+				weight += Math.log(adj.get(j).getStatesSize());
+			}
+
+			if (fill < bestFill
+					|| weight < bestWeight
+					|| (weight == bestWeight && degree < bestDegree)) {
+				best = node;
+				bestFill = fill;
+				bestWeight = weight;
+				bestDegree = degree;
+			}
+		}
+		return best;
 	}
 
 	/**
