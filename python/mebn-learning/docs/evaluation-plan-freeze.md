@@ -645,3 +645,30 @@ and R15 and R16 in
       drawing of queries (a largest clique of at most a fixed number of cells, set from development
       measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
       agreement, before the run. Until it's agreed, this reading doesn't narrow H9.
+35. **R28 (reading): H9's `ANY` aggregations exported as counts.** Ruled on 16 December 2026 at 07:08 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762340388). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The construct.** A learned `ANY` feature is a deterministic OR over related instances (over the
+      *other* ones when the slot excludes the entity itself). The count form adds, for each parent entity,
+      aggregated attribute and state, one count of the related instances in that state, capped. Each
+      entity's feature is a deterministic function of that count and, where the slot excludes it, of its
+      own value. In exact arithmetic the distribution is the same, so this is an encoding, as the copy node
+      of R26 is. The plan's text doesn't change.
+    - **In the export, not after it.** The counts are written in the exported MTheory, and UnBBayes builds
+      the situation-specific network from it. A rewrite of the network after UnBBayes has built it never
+      enters H9's registered run. It may be reported as exploratory.
+    - **Chosen from the model, and the default.** The rule that picks the families reads the learned
+      theory and is fixed in code before the run freeze. It never depends on query sizes, cliques or
+      results. One form (a count node per parent entity, or a chain of capped counters) is the export as
+      shipped for every qualifying family in every query.
+    - **Exact.** The cap is above every threshold that a feature asks (2 for "any" and "any other"). A
+      family that would need more isn't exported with the construct, and isn't approximated.
+    - **Accepted before the run freeze** when its posteriors equal the direct form within 1e-6 on every
+      development query where the direct form fits, and the learner's exact reference within 1e-6 on all
+      development queries. A test makes the same comparison on a small fixture.
+    - **Reported** per query: whether the construct was used, and in how many families. If any query uses
+      it, those queries are their own row (count and worst difference), and the release text says the
+      export aggregates by counts.
+    - **The size cap of version 1.4 stays.** L is measured at the run freeze with this construct and the
+      core that has the seeded restarts of #2151 (`7dd6f3c78`). If the construct isn't in the exporter by
+      then, the cap and R23 apply as they stand.
