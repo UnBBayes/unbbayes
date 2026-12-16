@@ -31,7 +31,14 @@ Sem o editor, em código Java (em inglês): [Try PRM with the API](../tutorials/
 Na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 `unbbayes.prs.prm-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes. Abra o
 UnBBayes de novo: **Arquivo > Abrir...** (*File > Open...*) passa a abrir também arquivos de PRM (`.sql`), e o
-menu **Plugins** ganha **PRM**, que cria um PRM vazio.
+**Arquivo > Novo...** (*File > New...*) ganha **PRM**, que cria um PRM vazio (também um botão na barra de ferramentas).
+
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **PRM** tem seu próprio ícone, duas tabelas ligadas por uma relação; o mesmo ícone está no seu botão da barra de ferramentas. Desde o PRM 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e PRM e seus ícones](../assets/tutorials/prm-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e PRM e seus ícones](../assets/tutorials/prm-pt/dark/00-menu.png#only-dark)
 
 ## O modelo
 
@@ -124,7 +131,11 @@ referência*. Ele lê as tabelas de um banco de dados de verdade, por JDBC, e vo
 colunas num diagrama. Os exemplos dele são bancos [Derby](https://db.apache.org/derby/), que não precisam de
 servidor. Para ver um:
 
-1. Escolha **Arquivo > Novo... > PRM - RU** (*File > New... > PRM - RU*).
+1. Escolha **Arquivo > Novo... > PRM - RU** (*File > New... > PRM - RU*). O ícone mostra as mesmas duas tabelas do PRM, com uma relação tracejada, incerta. Desde o PRM - RU 0.3.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+   ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/light/00-menu.png#only-light)
+   ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/dark/00-menu.png#only-dark)
+
 2. Em **Nova fonte de dados** (*New data source*), troque a URL por
    `jdbc:derby:plugins/unbbayes.prs.prm2-<versão>/examples/bloodType/BloodType.db` (se você abriu o UnBBayes
    a partir de outra pasta, escreva o caminho completo depois de `jdbc:derby:`) e clique em **OK**.

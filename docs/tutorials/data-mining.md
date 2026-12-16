@@ -33,6 +33,13 @@ UnBMiner is a plug-in, and it needs the Learning plug-in. From the
 `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on
 Windows): the **Tools** menu now has **Data Mining Project**.
 
+### Find the plug-in
+
+Open the **Tools** menu: **Data Mining Project** has its own icon, a database with a magnifying glass, next to the Learning plug-in's items. Since the data-mining plug-in 1.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![The Tools menu with Data Mining Project and its icon](../assets/tutorials/data-mining/light/00-menu.png#only-light)
+![The Tools menu with Data Mining Project and its icon](../assets/tutorials/data-mining/dark/00-menu.png#only-dark)
+
 ## The data
 
 The plug-in folder has the example `examples/weather.nominal.arff`

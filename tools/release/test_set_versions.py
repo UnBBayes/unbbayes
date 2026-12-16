@@ -296,5 +296,127 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual([], sv.release_notes_mismatches(root, sv.read_versions(root / "tools/release/versions.txt")))
 
 
+class FrozenNotesTest(unittest.TestCase):
+    """``--check-frozen`` (#1556): RELEASE.txt sections a ``v*`` tag released stay as the tag has them."""
+
+    RELEASED = ("UNBBAYES PLUGIN - SBN VERSION 0.1.4\r\n----\r\nBUG LIST\r\n1\t10\t\tA fix.\r\n\r\n"
+                "UNBBAYES PLUGIN - SBN VERSION 0.1.3\r\n----\r\nBUG LIST\r\n1\t9\t\tAn older fix.\r\n")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.git("init", "-q")
+        self.folder = self.root / "modules" / "unbbayes.prs.sbn"
+        self.folder.mkdir(parents=True)
+        (self.folder / "pom.xml").write_text(
+            "<project><artifactId>unbbayes.prs.sbn</artifactId><version>0.1.4-SNAPSHOT</version></project>\n")
+        self.notes = self.folder / "RELEASE.txt"
+        self.notes.write_bytes(self.RELEASED.encode())
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "release")
+        self.git("tag", "v4.49.0")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        sv.subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def changes(self, notes):
+        self.notes.write_bytes(notes.encode())
+        return sv.frozen_notes_changes(self.root, "v4.49.0")
+
+    def test_unchanged_notes_pass(self):
+        self.assertEqual([], self.changes(self.RELEASED))
+
+    def test_line_endings_and_trailing_blanks_do_not_count(self):
+        self.assertEqual([], self.changes(self.RELEASED.replace("\r\n", "  \n") + "\n\n"))
+
+    def test_entry_added_under_a_released_header_fails(self):
+        # the #1556 case: the pom said 0.1.4-SNAPSHOT at the tag, and the release shipped 0.1.4
+        notes = self.RELEASED.replace("A fix.\r\n", "A fix.\r\n2\t11\t\tA later fix.\r\n")
+        self.assertEqual([("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.4", "changed")], self.changes(notes))
+
+    def test_relabelled_or_removed_section_fails(self):
+        notes = self.RELEASED.replace("VERSION 0.1.4", "VERSION 0.1.5")
+        self.assertEqual([("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.4", "removed")], self.changes(notes))
+        self.notes.unlink()
+        self.assertEqual(2, len(sv.frozen_notes_changes(self.root, "v4.49.0")))
+
+    def test_new_section_above_is_free(self):
+        notes = "UNBBAYES PLUGIN - SBN VERSION 0.2.0\r\n----\r\nFEATURE LIST\r\n1\t12\t\tNew.\r\n\r\n" + self.RELEASED
+        self.assertEqual([], self.changes(notes))
+
+    def test_section_ahead_of_the_released_number_is_free(self):
+        # notes written ahead of the release (0.2.0 at the tag, while 0.1.4 shipped) may still change
+        ahead = "UNBBAYES PLUGIN - SBN VERSION 0.2.0\r\n----\r\nFEATURE LIST\r\n"
+        self.notes.write_bytes((ahead + self.RELEASED).encode())
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "ahead")
+        self.git("tag", "-f", "v4.49.0")
+        self.assertEqual([], self.changes(ahead + "1\t12\t\tNew.\r\n\r\n" + self.RELEASED))
+
+    def test_exception_is_honoured_and_a_stale_one_fails(self):
+        notes = self.RELEASED.replace("An older fix.", "An older fix, reworded.")
+        self.notes.write_bytes(notes.encode())
+        err = io.StringIO()
+        key = ("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.3")
+        self.assertEqual(1, sv.check_frozen(self.root, "v4.49.0", {}, err))
+        self.assertIn("the 0.1.3 section, released in v4.49.0, was changed", err.getvalue())
+        self.assertEqual(0, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, io.StringIO(),
+                                            exceptions_tag="v4.49.0"))
+        self.notes.write_bytes(self.RELEASED.encode())
+        err = io.StringIO()
+        self.assertEqual(1, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, err, exceptions_tag="v4.49.0"))
+        self.assertIn("no longer differs", err.getvalue())
+
+    def test_exceptions_of_an_older_tag_are_ignored_with_a_warning(self):
+        # the review's case: once v4.50.0 is tagged, the edited sections are what it released, so
+        # nothing differs; the v4.49.0 lines must not turn main red as stale
+        self.changes(self.RELEASED.replace("An older fix.", "An older fix, reworded."))
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "next release")
+        self.git("tag", "v4.50.0")
+        key = ("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.3")
+        err = io.StringIO()
+        self.assertEqual(0, sv.check_frozen(self.root, "v4.50.0", {key: "known"}, err, exceptions_tag="v4.49.0"))
+        self.assertIn("found against v4.49.0, not v4.50.0", err.getvalue())
+        self.assertNotIn("error", err.getvalue())
+        # a real change after the new tag still fails, the old exception does not cover it
+        self.changes(self.RELEASED.replace("An older fix.", "Reworded again."))
+        self.assertEqual(1, sv.check_frozen(self.root, "v4.50.0", {key: "known"}, io.StringIO(),
+                                            exceptions_tag="v4.49.0"))
+
+    def test_exceptions_file_keeps_issue_numbers_and_needs_its_tag(self):
+        path = self.root / "exceptions.txt"
+        path.write_text("# a comment\ntag v4.49.0\nmodules/x/RELEASE.txt 1.0.4 relabelled (#2060)\n")
+        self.assertEqual(("v4.49.0", {("modules/x/RELEASE.txt", "1.0.4"): "relabelled (#2060)"}),
+                         sv.read_frozen_exceptions(path))
+        path.write_text("modules/x/RELEASE.txt 1.0.4 relabelled\n")
+        with self.assertRaises(ValueError):
+            sv.read_frozen_exceptions(path)
+
+    def test_main_picks_the_newest_final_tag(self):
+        self.git("tag", "v4.50.0-rc1")
+        self.assertEqual("v4.49.0", sv.latest_release_tag(self.root))
+        versions = self.root / "versions.txt"
+        versions.write_text("unbbayes.prs.sbn 0.1.5\n")
+        empty = self.root / "none.txt"
+        self.assertEqual(0, sv.main([str(versions), "--root", str(self.root), "--check-frozen",
+                                     "--exceptions", str(empty)]))
+        self.changes(self.RELEASED.replace("A fix.", "A fix, edited."))
+        with unittest.mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(1, sv.main([str(versions), "--root", str(self.root), "--check-frozen",
+                                         "--exceptions", str(empty)]))
+
+    def test_exceptions_file_lines_are_well_formed(self):
+        tag, exceptions = sv.read_frozen_exceptions(sv.FROZEN_EXCEPTIONS)
+        self.assertRegex(tag or "", r"^v\d+(\.\d+)*$")
+        root = Path(__file__).resolve().parents[2]
+        for path, version in exceptions:
+            self.assertTrue((root / path).is_file(), path)
+            self.assertRegex(version, r"^\d+(\.\d+)*$")
+
+
 if __name__ == "__main__":
     unittest.main()

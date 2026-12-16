@@ -91,6 +91,8 @@ Para Alarm há uma opinião por estado de Intruder. Com intruso foram só 3 noit
 A aba **Tabela** (*Table*) tem as probabilidades comuns, as contagens divididas pelo seu total (6/7 e 1/7,
 1/3 e 2/3), e a aba **Absolute frequency** tem as próprias contagens.
 
+A aba **Opinion Table** tem seu próprio ícone, duas opiniões, uma que concorda e outra que discorda. Desde o SBN 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
 ## 3. Compile com Monte-Carlo SBN
 
 1. Clique no botão **Opções Globais** (*Global Option*, a engrenagem da barra de ferramentas). Na aba

@@ -740,6 +740,20 @@ public class Compiler implements ICompiler {
 					// and "any o have (...)" would filter it out as an instance of another ordinary variable (#1759)
 					EntityAndArguments val = new EntityAndArguments(currentIteratorValue.get(j),new ArrayList<>(argumentsFrom.getArguments()));
 					residentNameToCurrentValueMap.get(removeMFragScopePrefix(key)).add(val);
+					List<List<OVInstance>> namings = parentSSBNNode.getAllArgumentsForMFrag(this.getSSBNNode().getResident().getMFrag());
+					if (argumentsFrom == parentSSBNNode && namings.size() > 1) {
+						// One SSBN parent can stand for several input nodes of this MFrag, e.g. Z(oP) and
+						// Z(oP2) when oP and oP2 are bound to the same entity (issue #2086). Its arguments
+						// name only one of those OVs, so "if any oP2 have (Z = ...)" would not find it and
+						// the compiler took a row that mixes two values of one node. Offer the same value
+						// under each other naming too; each "any" clause keeps the naming of its own OVs.
+						for (List<OVInstance> alternative : namings) {
+							if (!alternative.equals(val.arguments)) {
+								residentNameToCurrentValueMap.get(removeMFragScopePrefix(key))
+										.add(new EntityAndArguments(currentIteratorValue.get(j), new ArrayList<>(alternative)));
+							}
+						}
+					}
 				}
 				
 				MultiEntityBayesianNetwork mebn = getMEBN();

@@ -59,6 +59,12 @@ public class SSBNNode implements INode {
 	
 	private List<OVInstance> argumentsResidentMFrag = null; 	
 	private Map<MFrag, List<OVInstance>> argumentsForMFrag = null; //For the same resident node only if node is recursive	
+	/**
+	 * Every distinct argument list of each MFrag, oldest first (issue #2086): more than one when
+	 * this node is a parent through several input nodes of one MFrag (e.g. Z(oP) and Z(oP2) with
+	 * oP and oP2 bound to the same entity). {@link #argumentsForMFrag} keeps only one of them.
+	 */
+	private Map<MFrag, List<List<OVInstance>>> allArgumentsForMFrag = null;
 	private MFrag currentlySelectedMFragByTurnArguments = null;	// currently chosen MFrag, by argumentsForMFrag
 	
 	private boolean isRecursive = false; 
@@ -118,6 +124,7 @@ public class SSBNNode implements INode {
 		this.children = new ArrayList<SSBNNode>(); 
 		this.residentNode = resident;
 		this.argumentsForMFrag = new HashMap<MFrag, List<OVInstance>>(); 
+		this.allArgumentsForMFrag = new HashMap<MFrag, List<List<OVInstance>>>();
 		
 		if (pnet == null) {
 			this.probabilisticNetwork = new ProbabilisticNetwork(
@@ -361,6 +368,47 @@ public class SSBNNode implements INode {
 	}
 	
 	
+	/**
+	 * Whether one of the other namings of this node's arguments in {@code mFrag} has all the given
+	 * ordinary variables (by name, ignoring case). A node that is a parent through several input
+	 * nodes of one MFrag, such as Z(oP) and Z(oP2) with oP and oP2 bound to the same entity, has
+	 * one naming per input node, but {@link #getArguments()} holds only one of them (issue #2086).
+	 * Only a node with more than one naming in {@code mFrag} can match here.
+	 *
+	 * @param mFrag   the MFrag whose namings to look at (usually the child's)
+	 * @param ovNames the names of the ordinary variables
+	 * @return true if some naming recorded by {@link #addAlternativeArgumentsForMFrag} has them all
+	 */
+	public boolean hasAllOVsInAnotherNaming(MFrag mFrag, String... ovNames) {
+		if (ovNames == null || mFrag == null) {
+			return false;
+		}
+		List<List<OVInstance>> namings = this.getAllArgumentsForMFrag(mFrag);
+		if (namings.size() <= 1) {
+			return false;
+		}
+		for (List<OVInstance> naming : namings) {
+			boolean all = true;
+			for (String name : ovNames) {
+				boolean found = false;
+				for (OVInstance argument : naming) {
+					if (argument.getOv() != null && argument.getOv().getName().equalsIgnoreCase(name)) {
+						found = true;
+						break;
+					}
+				}
+				if (!found) {
+					all = false;
+					break;
+				}
+			}
+			if (all) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * Adds an argument. If input is null, NullPointerException should be returned.
 	 * It does nothing when entityInstanceName is not null but empty!!
@@ -624,7 +672,11 @@ public class SSBNNode implements INode {
 				}
 			}
 			
-			if (parent.hasAllOVs(true, translatedOvNames)) {
+			if (parent.hasAllOVs(true, translatedOvNames)
+					// a parent through several input nodes of this MFrag has one naming per input
+					// node; any of them can be the one an "if any" clause names (issue #2086)
+					|| (translatedOvNames == ovNames
+							&& parent.hasAllOVsInAnotherNaming(this.getResident().getMFrag(), ovNames))) {
 				if (isExactMatch) {
 					if (parent.getOVs().size() == translatedOvNames.length) {
 						parents.add(parent);
@@ -1484,7 +1536,44 @@ public class SSBNNode implements INode {
 		}
 
 		argumentsForMFrag.put(mFrag, listArgumentsOfMFrag);
+		addAlternativeArgumentsForMFrag(mFrag, listArgumentsOfMFrag);
+	}
 
+	/**
+	 * Records one more way this node's arguments are named in {@code mFrag}, without changing the
+	 * arguments that {@link #turnArgumentsForMFrag(MFrag)} selects. A node that is a parent through
+	 * two input nodes of one MFrag has one argument list per input node (issue #2086); the CPT
+	 * compiler offers the node's value under each of them, so an {@code if any} clause on either
+	 * ordinary variable finds it.
+	 *
+	 * @param mFrag     the MFrag (usually the child's) where the arguments are named so
+	 * @param arguments the arguments, in the order of the resident node's ordinary variables;
+	 *                  ignored if null or already recorded for {@code mFrag}
+	 */
+	public void addAlternativeArgumentsForMFrag(MFrag mFrag, List<OVInstance> arguments) {
+		if (mFrag == null || arguments == null) {
+			return;
+		}
+		List<List<OVInstance>> all = allArgumentsForMFrag.get(mFrag);
+		if (all == null) {
+			all = new ArrayList<List<OVInstance>>();
+			allArgumentsForMFrag.put(mFrag, all);
+		}
+		if (!all.contains(arguments)) {
+			all.add(new ArrayList<OVInstance>(arguments));
+		}
+	}
+
+	/**
+	 * Every distinct argument list recorded for {@code mFrag}, oldest first: one per input node
+	 * this node is a parent through in that MFrag (issue #2086).
+	 *
+	 * @return the lists; empty, never null, if none was recorded
+	 */
+	public List<List<OVInstance>> getAllArgumentsForMFrag(MFrag mFrag) {
+		List<List<OVInstance>> all = allArgumentsForMFrag.get(mFrag);
+		return all == null ? java.util.Collections.<List<OVInstance>>emptyList()
+				: java.util.Collections.unmodifiableList(all);
 	}
 	
 	/**
@@ -1495,6 +1584,7 @@ public class SSBNNode implements INode {
 	 */
 	public void clearArgumentsForMFrag() {
 		this.argumentsForMFrag.clear();
+		this.allArgumentsForMFrag.clear();
 	}
 	
 	/**
