@@ -269,10 +269,19 @@ def test_the_freeze_cap_refuses_the_old_core_flag(tmp_path, capsys):
 def test_an_all_causes_not_drawn_row_leaves_an_unchecked_family_unmarked(tmp_path, monkeypatch):
     monkeypatch.setattr(h9, "MAX_ATTEMPTS", 2)
     _sizer(monkeypatch, lambda q: q["kind"] == "all_causes")  # only the all-causes queries are above the cap
+    new_coverage = h9.new_coverage
+    monkeypatch.setattr(
+        h9,
+        "new_coverage",
+        lambda theory: {**new_coverage(theory), "ZZ": {"hidden": 0, "many": 0, "to_many_family": False}},
+    )
     assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 0
     rep = json.loads((tmp_path / "size-cap.json").read_text())
     assert {r["kind"] for r in rep["not_drawn"]} == {"all_causes"} and rep["coverage_gaps"] == []
     cov = json.loads((tmp_path / "h9-01" / "coverage.json").read_text())
+    # the fixture must really contain a family without its class B check (hidden == 0), left unstamped because no hidden-cause query was removed; the learned theories
+    # of the development seeds never have one, so the test adds it to the coverage table and fails if it is not there
+    assert cov["ZZ"]["hidden"] == 0
     assert not any("unchecked_reason" in c for c in cov.values())
     assert "## Coverage: families left" not in (tmp_path / "size-cap.md").read_text()
 
