@@ -234,13 +234,15 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 		
 
 		if (net.isCreateLog()) {
+			// the log needs this tree, which run() only sets on the network after this returns (#998, as #996)
+			final IJunctionTree tree = junctionTree;
 			Thread t = new Thread(new Runnable() {
 				public void run() {
 					net.getLogManager().append("\n\n*****************   Network size  *********************\n");
 					net.getLogManager().append("Nodes: " + net.getNodeCount() + "\n");
 					net.getLogManager().append("Edges: " + net.getEdges().size());
 					net.getLogManager().append("\n*******************************************************\n\n");
-					net.makeLog();
+					net.makeLog(tree);
 					System.out.println("**Log ended**");
 				}
 			});
