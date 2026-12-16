@@ -3,7 +3,9 @@
 #   docker build -f web/Dockerfile .
 # Most people use web/compose.yaml instead, which also starts PostgreSQL.
 
-FROM maven:3.9-eclipse-temurin-21 AS build
+# The jar is plain Java, so it is built once, on the machine that runs the build, whatever platforms the image
+# is for (#2180): no emulation of the Maven build. Only the runtime stage below is made per platform.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
