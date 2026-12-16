@@ -123,6 +123,11 @@ public class MinFillRestartsTest {
 		assertEquals(report.getChosenRestart() + 1 + JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_PATIENCE, report.getRestartsRun());
 		assertTrue(report.getRestartsRun() < JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTARTS);
 		assertTrue(!report.isSafetyNetFired());
+		// the settings used are in the report
+		assertEquals(JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTARTS, report.getRestartsAllowed());
+		assertEquals(JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_PATIENCE, report.getPatience());
+		assertEquals(JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTART_SEED, report.getSeed());
+		assertEquals(JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS, report.getThresholdCells());
 	}
 
 	/** The restarts end when the largest clique is down to the threshold, with no more restarts than needed to get there. */

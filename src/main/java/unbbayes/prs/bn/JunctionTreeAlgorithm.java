@@ -134,8 +134,17 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		private final int restartsRun;
 		private final int chosenRestart;
 		private final boolean safetyNetFired;
+		private final int restartsAllowed;
+		private final int patience;
+		private final long seed;
+		private final long thresholdCells;
 
-		TriangulationReport(long[] first, long[] chosen, int restartsRun, int chosenRestart, boolean safetyNetFired) {
+		TriangulationReport(long[] first, long[] chosen, int restartsRun, int chosenRestart, boolean safetyNetFired,
+				JunctionTreeAlgorithm settings) {
+			this.restartsAllowed = settings.triangulationRestarts;
+			this.patience = settings.triangulationPatience;
+			this.seed = settings.triangulationRestartSeed;
+			this.thresholdCells = settings.triangulationRestartThresholdCells;
 			this.firstTotalCells = first[0];
 			this.firstLargestCliqueCells = first[1];
 			this.chosenTotalCells = chosen[0];
@@ -155,6 +164,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		public int getRestartsRun() { return restartsRun; }
 		/** @return the index of the restart that was kept, or -1 when the first order was kept. */
 		public int getChosenRestart() { return chosenRestart; }
+		/** @return the settings this triangulation ran with: the most restarts allowed (150 by default), the patience, the seed and the threshold. */
+		public int getRestartsAllowed() { return restartsAllowed; }
+		public int getPatience() { return patience; }
+		public long getSeed() { return seed; }
+		public long getThresholdCells() { return thresholdCells; }
 		/** @return true if the wall-clock safety net stopped the restarts before the planned number: the result then depends on the machine. */
 		public boolean isSafetyNetFired() { return safetyNetFired; }
 	}
@@ -1890,7 +1904,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		long[] first = eliminationCliqueCells(order);
 		long[] best = first;
 		if (first[1] <= triangulationRestartThresholdCells) {
-			lastTriangulationReport = new TriangulationReport(first, first, 0, -1, false);
+			lastTriangulationReport = new TriangulationReport(first, first, 0, -1, false, this);
 			return order; // small network: the deterministic order is kept, no restarts are run
 		}
 		long deadline = System.nanoTime() + triangulationSafetyNetMillis * 1000000L;
@@ -1935,7 +1949,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} finally {
 			tieBreaker = null;
 		}
-		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired);
+		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired, this);
 		return order;
 	}
 
