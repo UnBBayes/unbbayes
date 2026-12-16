@@ -84,6 +84,8 @@ retângulo lilás, a utilidade o losango rosa.
 ![FisherMFrag: nós de contexto no alto, os nós de entrada ActualFishVolume(sea, tPrev) e AllowableCatchVolume(sea, tPrev), os nós residentes ActualFishVolume(sea, t) e ObservedFishVolume(sea, t), a decisão AllowableCatchVolume(sea, t) e a utilidade UtilitySea](../assets/tutorials/medg-pt/light/02-mtheory.png#only-light)
 ![FisherMFrag: nós de contexto no alto, os nós de entrada ActualFishVolume(sea, tPrev) e AllowableCatchVolume(sea, tPrev), os nós residentes ActualFishVolume(sea, t) e ObservedFishVolume(sea, t), a decisão AllowableCatchVolume(sea, t) e a utilidade UtilitySea](../assets/tutorials/medg-pt/dark/02-mtheory.png#only-dark)
 
+Para acrescentar você mesmo um nó de decisão ou de utilidade, abra o último botão da paleta de nós (**...**): o MEDG acrescenta ali **Decision** e **Utility**, cada um com seu ícone. Desde o MEDG 0.1.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
 ## 2. Carregue as observações
 
 O primeiro botão à direita de **KB: Default** é **Carregar Base de Conhecimento** (*Load Knowledge Base*):

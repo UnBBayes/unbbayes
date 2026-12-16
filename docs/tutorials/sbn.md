@@ -89,6 +89,8 @@ uncertainty is large:
 The **Table** tab has the plain probabilities, the counts divided by their total (6/7 and 1/7, 1/3 and 2/3),
 and the **Absolute frequency** tab has the counts themselves.
 
+The **Opinion Table** tab has its own icon, two opinions, one that agrees and one that doesn't. Since SBN 0.2.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
 ## 3. Compile with Monte-Carlo SBN
 
 1. Click the **Global Option** button (the gear in the toolbar). On the **Inference Algorithm** tab, choose
