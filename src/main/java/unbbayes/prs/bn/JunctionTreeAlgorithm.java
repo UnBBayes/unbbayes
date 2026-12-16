@@ -1888,6 +1888,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * first order is small run no restarts. {@link #getLastTriangulationReport()} gives the largest clique of the first order and of the
 	 * kept one. The posteriors do not depend
 	 * on the order.
+	 * <br/>
+	 * One instance keeps per-run state (the random tie breaker and {@link #getLastTriangulationReport()}), so do not
+	 * triangulate on one instance from two threads at once; use one instance for each thread.
 	 * 
 	 * @param net
 	 * @return a list specifying the order of elimination of nodes used in this
