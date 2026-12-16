@@ -493,6 +493,49 @@ public class AssistantPanelTest {
 	}
 
 	/**
+	 * A picture of a turn starts at its question (#2237): after two turns with long answers,
+	 * the conversation scrolls so the second question is at the top, past the first turn and
+	 * short of the end.
+	 */
+	@Test
+	public void scrollsToTheStartOfTheLastTurn() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		StringBuilder longReply = new StringBuilder();
+		for (int i = 0; i < 40; i++) {
+			longReply.append("Line ").append(i).append(" of a long answer.\n\n");
+		}
+		model.text(longReply.toString()).text(longReply.toString());
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("First question?"));
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Second question?"));
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.setSize(420, 600);
+			layOut(panel);
+			int y = panel.scrollToLastQuestion();
+			javax.swing.JScrollBar bar = panel.conversationScrollForTest().getVerticalScrollBar();
+			assertTrue("past the first turn: " + y, y > 0);
+			assertTrue("short of the end: " + y + " < " + (bar.getMaximum() - bar.getVisibleAmount()),
+					y < bar.getMaximum() - bar.getVisibleAmount());
+			String shown = panel.visibleConversationTextForTest();
+			assertTrue(shown, shown.startsWith("Second question?"));
+			// the whole bubble shows: its text sits the padding and gap below the top edge
+			assertEquals(AssistantPanel.QUESTION_TOP, panel.questionTextTopForTest("Second question?") - y);
+		});
+	}
+
+	/** With no question yet, the conversation scrolls to its start. */
+	@Test
+	public void scrollsToTheStartWithNoQuestion() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.setSize(420, 600);
+			layOut(panel);
+			assertEquals(0, panel.scrollToLastQuestion());
+		});
+	}
+
+	/**
 	 * One layout pass over {@code c} and its descendants, top down. {@code validate()} does nothing
 	 * without a native window, so the headless tests lay out by hand.
 	 */
