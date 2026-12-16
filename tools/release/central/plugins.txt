@@ -12,3 +12,4 @@
 modules/unbbayes.metaphor
 modules/unbbayes.prs.bn.inference.extension.NoisyMax
 modules/unbbayes.prs.bn.incrementalJT
+modules/unbbayes.prs.msbn
