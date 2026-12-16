@@ -115,9 +115,14 @@ The Incremental Learning plug-in reaches the same goal by its own five dialogs: 
 a frontier set is. Its instructions sit in the choosers' *Files of Type* box, and after the update nothing
 says what changed (UX audit, #1811). The fix: the same dialog gains a second way in.
 
-- **Entry:** *Tools > Learning*, then on the data step a choice at the top: **Learn a new network** (today's
-  flow) or **Update a network with new data**. *Tools > Incremental Learning* opens the dialog with the
-  second choice already selected.
+- **Entry:** Incremental Learning imports Learning, not the reverse, so the update path plugs in through an
+  extension point. Learning declares `LearningEntry` (a JPF extension point: a name, a description and a
+  `LearningStep` list). Learning's own entry is **Learn a new network**. Incremental Learning contributes
+  **Update a network with new data**.
+  - With two or more entries, the data step starts with a choice between them.
+  - With Incremental Learning not installed, there is one entry: the choice row isn't shown, and *Tools >
+    Learning* looks exactly as in phases 1–4.
+  - *Tools > Incremental Learning* opens the same dialog with its entry already selected.
 - **Data step (update):** two file fields, **Network** and **New data**, plus the preview. The frontier set
   isn't a field the user fills in. It is the network's **learning state**, a file kept next to the network
   (`clinic.net` → `clinic.learning-state`; the reader still accepts `.obj`), found automatically.
@@ -128,9 +133,13 @@ says what changed (UX audit, #1811). The fix: the same dialog gains a second way
   - A different `.obj` can still be chosen under **Advanced**.
 - **Variables and learner steps:** skipped. The update keeps the network's variables and uses the plug-in's
   own learner.
-- **Review step:** the same graph, with the arcs the update **added** drawn in the accent role and
-  **removed** ones dashed. A summary line above it, e.g. *2 arcs added (into Asia, into Tuberculose), none
-  removed.*
+- **Review step:** the same graph. In 1.15.0 a dashed arc already means *oriented for you, click to
+  reverse* (#1672, #1906), so the update uses other cues:
+  - an **added** arc is 2 px in the accent role, with a small **+** at its midpoint;
+  - a **removed** arc is a thin line in the muted-text role at 50% opacity, with a small **✕** at its
+    midpoint, and can't be clicked.
+  - A summary line above the graph names them in words, so the colour isn't the only cue, e.g. *2 arcs added
+    (into Asia, into Tuberculose), none removed.*
 - **Finish:** one save step for both files. **Save as** proposes `clinic-updated.net`, and the learning state
   is saved beside it under the same name. No second chooser.
 
@@ -142,7 +151,8 @@ says what changed (UX audit, #1811). The fix: the same dialog gains a second way
 | First update | First update: UnBBayes stores the counts of this data; the next update compares with them. | Primeira atualização: o UnBBayes guarda as contagens destes dados; a próxima atualização compara com elas. |
 | Summary | {n} arcs added ({list}), {m} removed. | {n} arcos adicionados ({list}), {m} removidos. |
 
-ICU plurals for the counts. A phase 5 builds this path after phase 3 (the dialog). It reuses the steps, and
+ICU plurals for the counts. A phase 5 builds this path (the `LearningEntry` extension point in Learning,
+the contribution in Incremental Learning) after phase 3 (the dialog). It reuses the steps, and
 its scenario test drives both updates of the incremental-learning tutorial.
 
 ## Look (from the UX audit, #1811)
@@ -153,7 +163,7 @@ What the current windows show, and the dialog must not repeat:
 - A step line under the title: *Step 2 of 5: Variables* / *Passo 2 de 5: Variáveis*.
 - *Back* / *Next* / *Cancel* at the bottom right, the default button last; never a lone *OK* beside a list.
 - Empty fields and zero progress bars are hidden until they mean something. Greyed controls say why in a
-  tooltip, e.g. bootstrap: *Available in Learning 1.22*.
+  tooltip, e.g. *Needs a variable order: choose K2 or B* for the order list.
 - The review graph fits the window on open, with no node cut off (#491), in both themes.
 
 ## Key decisions
