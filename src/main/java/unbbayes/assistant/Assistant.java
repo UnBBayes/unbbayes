@@ -600,6 +600,12 @@ public class Assistant {
 	private boolean stoppedByUser;
 	/** Pause after each step that changed the network or showed evidence (issue #723). */
 	private boolean stepByStep;
+	/**
+	 * The user's last message, as typed: the tool names it names are not sent back or rewritten
+	 * in the answer to it ({@link #checkedToolNames}, #1872). Kept through Next and Apply, which
+	 * go on answering it.
+	 */
+	private String asked;
 	/** The answers and notes {@link #plainWords} rewrote in the running turn (#1728). */
 	private List<JSONObject> turnRewritten = new ArrayList<JSONObject>();
 
@@ -961,6 +967,7 @@ public class Assistant {
 			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
 		}
 		begin();
+		asked = text;
 		try {
 			knownText.add(text);
 			List<Step> steps = new ArrayList<Step>();
@@ -1292,7 +1299,7 @@ public class Assistant {
 							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
 					continue;
 				}
-				List<String> named = ToolMentions.find(reply.getText(), toolNames());
+				List<String> named = ToolMentions.find(reply.getText(), checkedToolNames());
 				if (!sentBack && !named.isEmpty() && round < MAX_ROUNDS - 1) {
 					// told the user to call a tool (#1728): once per message, back to do it or name the UI
 					sentBack = true;
@@ -1597,13 +1604,25 @@ public class Assistant {
 	 * @return the text to show
 	 */
 	private String plainWords(String text) {
-		List<String> named = ToolMentions.find(text, toolNames());
+		Set<String> checked = checkedToolNames();
+		List<String> named = ToolMentions.find(text, checked);
 		if (named.isEmpty()) {
 			return text;
 		}
-		String ret = ToolMentions.rewrite(text, toolNames());
+		String ret = ToolMentions.rewrite(text, checked);
 		turnRewritten.add(new JSONObject().put("event", "answer_rewritten").put("found", new JSONArray(named))
 				.put("original", text).put("shown", ret));
+		return ret;
+	}
+
+	/**
+	 * The tool names an answer must not show (#1728): every one ({@link #toolNames}) except those
+	 * the user's message asked about ({@link ToolMentions#asked}, #1872). A question about the MCP
+	 * server's tools gets an answer that names them, not one sent back and rewritten.
+	 */
+	private Set<String> checkedToolNames() {
+		Set<String> ret = toolNames();
+		ret.removeAll(ToolMentions.asked(asked, ret));
 		return ret;
 	}
 
