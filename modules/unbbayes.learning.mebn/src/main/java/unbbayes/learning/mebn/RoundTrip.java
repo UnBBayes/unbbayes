@@ -87,7 +87,7 @@ public final class RoundTrip {
 	}
 
 	/**
-	 * The cells of the largest clique of the network of the query, triangulated as the engine triangulates it (minimum weight) and before any
+	 * The cells of the largest clique of the network of the query, triangulated as the engine triangulates it (minimum fill, with the seeded restarts above 2^20 cells) and before any
 	 * inference: the SSBN is built, the engine's compilation is replaced by the moral graph and the triangulation, and no table is allocated for
 	 * the cliques. Cheap, and it is what the size limit of a query is judged on.
 	 */
@@ -111,7 +111,6 @@ public final class RoundTrip {
 		throw new IllegalStateException("the generator did not reach the compilation step");
 	}
 
-	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
 	/**
 	 * What the last triangulation of this JVM did (#2109, #2151): the largest clique of the plain deterministic order, of the one kept, the
 	 * restarts run and whether the wall-clock safety net fired; null when the core has no restarts. Read by reflection because this module is
@@ -138,6 +137,7 @@ public final class RoundTrip {
 		}
 	}
 
+	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
 	static long largestClique(ProbabilisticNetwork net) {
 		unbbayes.prs.bn.JunctionTreeAlgorithm jta = new unbbayes.prs.bn.JunctionTreeAlgorithm(net);
 		jta.moralize(net);

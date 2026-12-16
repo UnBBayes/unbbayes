@@ -293,3 +293,41 @@ def test_a_world_with_eleven_states_is_refused_and_the_normal_case_is_not(tmp_pa
 def test_an_observed_state_beyond_the_declared_ones_is_found_too(tmp_path):
     _world(tmp_path, "h9-01", 4, observed=10)  # state index 10 = the 11th state
     assert h9_run.largest_states(tmp_path)[0] == 11
+
+
+def test_the_sizes_pass_and_the_cap_refuse_an_engine_without_the_restarts(tmp_path, monkeypatch, capsys):
+    _world(tmp_path, "h9-01", 4)
+    monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine(restarts=False))
+    assert h9_run.main([str(tmp_path), "--out", str(tmp_path / "o"), "--cliques-only"]) == 4
+    assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+    engine, code = h9_run.check_engine()
+    assert code == 4 and engine["core_has_2151_restarts"] is False
+
+
+def test_the_sizes_report_names_the_engine_and_counts_a_fired_safety_net_as_an_error(tmp_path, monkeypatch):
+    _world(tmp_path, "h9-01", 4)
+    rows = [
+        'H9S {"key":"h9-01:case-00:0","kind":"all_causes","largest_clique_cells":12,"triangulation":{"safety_net_fired":false}}',
+        'H9S {"key":"h9-01:case-00:1","kind":"all_causes","largest_clique_cells":99,"triangulation":{"safety_net_fired":true}}',
+    ]
+
+    class Done:
+        returncode = 0
+        stdout = "\n".join(rows)
+        stderr = ""
+
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    out = tmp_path / "o"
+    got = h9_run.run_sizes(tmp_path, out, engine=_engine())
+    assert got[1]["largest_clique_cells"] is None and "safety net" in got[1]["error"]
+    data = json.loads((out / "h9-sizes.json").read_text())
+    assert data["summary"]["sized"] == 1 and data["summary"]["errors"] == 1 and data["engine"]["core_has_2151_restarts"]
+    assert "## Engine used" in (out / "h9-sizes.md").read_text()
+
+
+def test_the_code_sources_in_a_report_do_not_carry_the_home_folder():
+    home = str(h9_run.Path.home())
+    assert h9_run._private(home + "/Developer/x/target/classes/") == "~/Developer/x/target/classes/"
+    assert h9_run._private("/opt/repo/target/classes/") == "/opt/repo/target/classes/"

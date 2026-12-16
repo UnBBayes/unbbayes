@@ -268,7 +268,7 @@ def resolve_cap(arg: int | None) -> int | None:
     return SIZE_CAP_CELLS
 
 
-def size_report(cap: int, max_attempts: int, log: dict) -> dict:
+def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = None) -> dict:
     """What the plan asks the report to give: L, how many queries were redrawn and their share (by kind of evidence), each one's largest clique, and
     the queries not drawn."""
     kept, redrawn = log["queries_kept"], log["redrawn"]
@@ -287,6 +287,7 @@ def size_report(cap: int, max_attempts: int, log: dict) -> dict:
         "redrawn_by_kind": kinds,
         "redrawn_queries": redrawn,
         "not_drawn": log["not_drawn"],
+        "engine": engine,
     }
 
 
@@ -321,6 +322,18 @@ def render_size_report(r: dict) -> str:
         ]
     else:
         out.append("None: every query was drawn within the cap.")
+    if r["not_drawn"]:
+        out += [
+            "",
+            (
+                "A row here means the case went on without that query: the redraws reached the maximum number of attempts, **or** the world "
+                "had no more candidates of that kind after fewer redraws (`redrawn for size` below `max attempts`). No new world is drawn."
+            ),
+        ]
+    if r.get("engine"):
+        from .h9_run import render_engine
+
+        out += ["", render_engine(r["engine"])]
     return "\n".join(out) + "\n"
 
 
@@ -414,6 +427,14 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     cap = resolve_cap(args.cap)
     sizer = None
+    engine = None
+    if cap is not None:
+        # the sizes decide which queries a frozen case keeps: size them with the frozen engine or not at all (exit 4)
+        from . import h9_run
+
+        engine, refused = h9_run.check_engine(args.classpath, args.java)
+        if refused:
+            return refused
     log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": []}
     seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
     done, skipped = 0, []
@@ -434,8 +455,6 @@ def main(argv: list[str] | None = None) -> int:
         (d / "theory.json").write_text(json.dumps(theory, indent=1) + "\n")
         cov = new_coverage(theory)
         if cap is not None:
-            from . import h9_run
-
             name = f"h9-{seed:02d}"
             sizer = partial(h9_run.size_case, theory, name=name, classpath=args.classpath, java=args.java)
         for case in range(CASES):
@@ -461,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
             f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {left_out} ({checked} relation rows checked in the training world and the {CASES} case worlds)"
         )
     if cap is not None:
-        report = size_report(cap, MAX_ATTEMPTS, log)
+        report = size_report(cap, MAX_ATTEMPTS, log, engine)
         (args.out / "size-cap.json").write_text(json.dumps(report, indent=1) + "\n")
         (args.out / "size-cap.md").write_text(render_size_report(report))
         print(

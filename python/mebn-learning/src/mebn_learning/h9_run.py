@@ -8,9 +8,9 @@ swapped pages that the resident size leaves out; the peak resident size is recor
 the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
 listed with its clique size from the sizes pass when there is one, never dropped.
 
-**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and #2109 and a MEBN plug-in with #2093".
+**The class-path order matters:** put the reactor's core classes (``target/classes`` of the repository root after building main) and the MEBN plug-in's classes *before* any jar of the same code (the core jar of the local Maven repository, the release's bridge jar), because the first one on the path wins. The run reads the engine from the JVM it will use, writes the code sources and commits into ``h9-memory.*``, and **refuses to start** (exit 4) unless the core has #2091's normalisation tolerance (``PotentialTable.NORMALIZE_TOLERANCE``, #2124) and the plug-in has #2093 (``SSBNNode.getAllArgumentsForMFrag``): it says "H9 needs a core with #2091 and #2109 (min-fill and its restarts) and a MEBN plug-in with #2093". The sizes pass (``--cliques-only``) and ``python -m mebn_learning.h9 --cap`` make the same check first (:func:`check_engine`), because the sizes decide which queries a frozen case keeps.
 
-``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
+``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum fill, with the seeded restarts above 2^20 cells) and writes
 the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
 L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
 """
@@ -325,7 +325,29 @@ def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
         src = info[f"{k}_source"]
         info[f"{k}_commit"] = _git_state(src)
         info[f"{k}_sha256"] = _sha256(src)
+        info[f"{k}_source"] = _private(src)  # after the commit is read: the report must not carry the home folder
     return info
+
+
+def _private(path: str) -> str:
+    """The path with the user's home folder written as ``~``, so that a committed report does not carry a private path."""
+    home = str(Path.home())
+    return "~" + path[len(home) :] if path.startswith(home) else path
+
+
+def check_engine(classpath: str | None = None, java: str | None = None) -> tuple[dict, int]:
+    """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries."""
+    engine = engine_info(classpath, java)
+    problems = engine_problems(engine)
+    if problems:
+        print(
+            f"{ENGINE_REFUSAL}: "
+            + "; ".join(problems)
+            + f". Class path used: core from {engine['core_source']}, plug-in from {engine['plugin_source']}.",
+            file=sys.stderr,
+        )
+        return engine, 4
+    return engine, 0
 
 
 def engine_problems(info: dict) -> list[str]:
@@ -484,8 +506,8 @@ def render_sizes(rows: list[dict], summary: dict) -> str:
         "# H9 largest clique per query, triangulated before inference",
         "",
         (
-            "Minimum-weight triangulation as the engine does it, on the SSBN of each query; no tables, no propagation. "
-            f"{summary['queries']} queries; {summary['sized']} sized, {summary['errors']} could not be built."
+            "Minimum-fill triangulation with the seeded restarts, as the engine does it, on the SSBN of each query; no tables, no propagation. "
+            f"{summary['queries']} queries; {summary['sized']} sized, {summary['errors']} could not be built or sized (an error row has the reason)."
         ),
         "",
         "| limit L (cells) | queries with a largest clique above L | share |",
@@ -534,6 +556,12 @@ def size_case(
         )
         done = subprocess.run(cmd, capture_output=True, text=True, check=False)
     rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
+    fired = [r for r in rows if (r.get("triangulation") or {}).get("safety_net_fired")]
+    if fired:
+        raise mtheory.JavaSideError(
+            f"{name}: the triangulation's wall-clock safety net fired on {fired[0]['key']}, so its size depends on the machine "
+            "and the draw cannot keep or redraw it"
+        )
     if done.returncode != 0 or len(rows) != len(fixture["queries"]) or any("error" in r for r in rows):
         raise mtheory.JavaSideError(
             f"{name}: the size of the drawn queries could not be read (exit {done.returncode}): "
@@ -549,6 +577,7 @@ def run_sizes(
     java: str | None = None,
     prefix: str | None = None,
     states: tuple[int, str] | None = None,
+    engine: dict | None = None,
 ) -> list[dict]:
     args = ["--sizes", str(h9dir)] + ([prefix] if prefix else [])
     cmd = mtheory.java_command(args, classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",))
@@ -556,10 +585,20 @@ def run_sizes(
     rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
     if done.returncode != 0 or not rows:
         raise mtheory.JavaSideError(f"the sizes pass failed (exit {done.returncode}): {done.stderr.strip()[-300:]}")
+    for r in rows:
+        if (r.get("triangulation") or {}).get("safety_net_fired"):
+            # its size depends on the machine's speed: not a size, an error (a failed query, as in the memory run)
+            r["unreliable_largest_clique_cells"] = r.pop("largest_clique_cells", None)
+            r["largest_clique_cells"] = None
+            r["error"] = "the triangulation's wall-clock safety net fired, so its size depends on the machine"
     out.mkdir(parents=True, exist_ok=True)
     summary = sizes_summary(rows)
-    (out / "h9-sizes.json").write_text(json.dumps({"summary": summary, "queries": rows}, indent=1) + "\n")
+    (out / "h9-sizes.json").write_text(
+        json.dumps({"summary": summary, "engine": engine, "queries": rows}, indent=1) + "\n"
+    )
     text = render_sizes(rows, summary)
+    if engine:
+        text += "\n" + render_engine(engine)
     if states:
         text += f"\nLargest number of states of any attribute in these worlds: {states[0]} ({states[1]}); the limit is {STATES_LIMIT} (R29).\n"
     (out / "h9-sizes.md").write_text(text)
@@ -598,23 +637,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
         return 5
     if args.sizes:
-        rows = run_sizes(args.h9dir, args.out, args.classpath, args.java, args.theory_prefix, (states, states_where))
+        engine, refused = check_engine(args.classpath, args.java)
+        if refused:
+            return refused
+        rows = run_sizes(
+            args.h9dir, args.out, args.classpath, args.java, args.theory_prefix, (states, states_where), engine
+        )
         print(f"sized {sum(1 for r in rows if r.get('largest_clique_cells') is not None)} of {len(rows)} queries")
         return 0
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
-    engine = engine_info(args.classpath, args.java)
+    engine, refused = check_engine(args.classpath, args.java)
     engine["largest_states"], engine["largest_states_where"] = states, states_where
-    problems = engine_problems(engine)
-    if problems:
-        print(
-            f"{ENGINE_REFUSAL}: "
-            + "; ".join(problems)
-            + f". Class path used: core from {engine['core_source']}, plug-in from {engine['plugin_source']}.",
-            file=sys.stderr,
-        )
-        return 4
+    if refused:
+        return refused
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1

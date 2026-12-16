@@ -66,6 +66,20 @@ def _sizer(monkeypatch, too_big):
         return [10**9 if too_big(q) else 100 for q in fixture["queries"]]
 
     monkeypatch.setattr(h9_run, "size_case", fake)
+    engine = {
+        "core_source": "/repo/target/classes/",
+        "core_commit": "abc",
+        "plugin_source": "/repo/p/",
+        "plugin_commit": "abc",
+        "harness_source": "/repo/h/",
+        "harness_commit": "abc",
+        "core_has_2124_tolerance": True,
+        "core_has_2109_min_fill": True,
+        "core_has_2151_restarts": True,
+        "plugin_has_2093": True,
+        "java": "21",
+    }
+    monkeypatch.setattr(h9_run, "check_engine", lambda classpath=None, java=None: (engine, 0))
 
 
 def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_the_world(tmp_path, monkeypatch):
@@ -147,3 +161,37 @@ def test_without_a_cap_nothing_is_sized_and_no_size_file_is_written(tmp_path):
     assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
     assert not (tmp_path / "size-cap.json").exists()
     assert "size_cap_cells" not in json.loads((tmp_path / "h9-01" / "case-00.json").read_text())["selection"]
+
+
+def test_the_cap_refuses_an_engine_that_cannot_run_h9_and_the_report_names_the_engine(tmp_path, monkeypatch, capsys):
+    from mebn_learning import h9_run
+
+    monkeypatch.setattr(
+        h9_run,
+        "engine_info",
+        lambda classpath=None, java=None: {"core_has_2124_tolerance": True, "core_source": "a", "plugin_source": "b"},
+    )
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 4
+    assert h9_run.ENGINE_REFUSAL in capsys.readouterr().err
+    assert not (tmp_path / "h9-01").exists()  # refused before anything was drawn
+    _sizer(monkeypatch, lambda q: False)
+    assert h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"]) == 0
+    report = json.loads((tmp_path / "size-cap.json").read_text())
+    assert report["engine"]["core_has_2151_restarts"] is True
+    assert "## Engine used" in (tmp_path / "size-cap.md").read_text()
+
+
+def test_a_size_pass_that_hit_the_safety_net_stops_the_draw(monkeypatch):
+    import pytest
+
+    from mebn_learning import h9_run, mtheory
+
+    class Done:
+        returncode = 0
+        stdout = 'H9S {"key":"h9-00:case-00:0","largest_clique_cells":5,"triangulation":{"safety_net_fired":true}}\n'
+        stderr = ""
+
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    with pytest.raises(mtheory.JavaSideError, match="safety net"):
+        h9_run.size_case({}, {"queries": [{}]}, "h9-00")
