@@ -35,6 +35,9 @@ rain.observe(Wet="yes").query("Rain")
 - **Retries:** a `429` or `503` with `Retry-After`, or a dropped connection, is retried with the same
   `Idempotency-Key`, so an edit is applied at most once. Creating or importing a network carries no
   key, so after a timeout it is not sent again (it may have worked); retry it yourself if you must.
+- **What it writes and contacts:** only the server you give it (or the local one `start()` runs), no
+  cookies, and one file, the started server's log in the temp folder. The full list is
+  [`docs/privacy-inventory.yaml`](docs/privacy-inventory.yaml).
 - **Live tests:** start the web server, then `UNBBAYES_LIVE_URL=http://localhost:8080 uv run pytest`.
   They check the Asia anchor and run the whole parity corpus through the client. With
   `UNBBAYES_JAR` set too, a test starts the jar through `unbbayes.server.start()`. CI runs both in
