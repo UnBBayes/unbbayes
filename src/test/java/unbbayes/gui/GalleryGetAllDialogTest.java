@@ -102,10 +102,12 @@ public class GalleryGetAllDialogTest {
 			assertTrue(row, row.contains("waiting"));
 		}
 		SwingUtilities.invokeAndWait(d[0]::clickDownload);
-		for (int i = 0; i < 100; i++) {
-			boolean[] busy = new boolean[1];
-			SwingUtilities.invokeAndWait(() -> busy[0] = d[0].busy());
-			if (!busy[0]) {
+		// done() writes the summary after the last row update, so wait for it (the worker finishing is not enough:
+		// the row updates are still queued on the event thread)
+		for (int i = 0; i < 200; i++) {
+			String[] text = new String[1];
+			SwingUtilities.invokeAndWait(() -> text[0] = d[0].summaryText());
+			if (!text[0].trim().isEmpty()) {
 				break;
 			}
 			Thread.sleep(50);
