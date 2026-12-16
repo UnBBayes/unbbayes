@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.UnBBayes/unbbayes-mcp",
+  "title": "UnBBayes",
+  "description": "Build, edit and query Bayesian networks with exact inference (junction tree), over stdio.",
+  "version": "1.2.0",
+  "websiteUrl": "https://unbbayes.org/unbbayes/developer/mcp-server/",
+  "repository": {
+    "url": "https://github.com/UnBBayes/unbbayes",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/UnBBayes/unbbayes/main/src/main/resources/icons/brand/unbbayes-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/UnBBayes/unbbayes/releases/download/mcp-v1.2.0/unbbayes-mcp-1.2.0.mcpb",
+      "fileSha256": "8dbaa01ca43616c4bde3cfe1a54a90d6f50abeab9e6ac9690448f695d3bd1a39",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

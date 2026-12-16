@@ -412,12 +412,50 @@ artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`
 `extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
 them by hand, from the Mac.
 
-**MCP registry.** Not listed yet. For a server like this one the
-[MCP registry](https://github.com/modelcontextprotocol/registry) accepts only the `.mcpb`
-extension hosted on a GitHub release (`registryType: mcpb`, with its `fileSha256`), not the zips.
-The entry (`server.json`, schema `2025-12-11`) is written at the release that publishes the
-`.mcpb`, with its real URL and `shasum -a 256`, and submitted with the registry's `mcp-publisher`
-tool signed in as the UnBBayes GitHub organization. No draft is kept in the repository, so a
-placeholder can't be submitted by mistake.
+## Registry listings
+
+**Status: prepared, not listed.** Listing is under Rommel's accounts, so each registry waits for his OK (#1313).
+Searched on 2026-12-16: the official registry's API (names containing "bayes", "bayesian": one unrelated
+energy-modelling server, no discrete Bayesian-network server), and web searches for the other three. None
+turned up a discrete-BN server, but only the official registry's list could be queried by program; Glama,
+Smithery and mcp.so were checked through search results, so say "the first" only after looking at their sites by hand.
+
+| Registry | What it takes | What is in the repository | Who does the last step |
+|---|---|---|---|
+| **Official MCP registry** | A `server.json` (schema `2025-12-11`) with an `mcpb` package: the release URL of the `.mcpb` and its `fileSha256` (the registry doesn't check the hash, clients do). `mcp-publisher publish`, signed in by GitHub (namespace `io.github.UnBBayes/*`: the device flow can't see organization ownership, so use the GitHub Actions OIDC route or a token that reads organization members) or by a DNS record on `unbbayes.org` (namespace `org.unbbayes/*`). | `mcp/registry/server.json` (the entry, schema in `server.schema.json`), `tools/release/mcp/registry.py` | Rommel: the namespace choice and the sign-in |
+| **Glama** | The repository is indexed on its own; a `glama.json` at the repository root names the maintainers who may claim it (organization repositories must use the file). Claiming signs in on glama.ai. | `glama.json` (maintainer `rommelnc`) | Rommel: claim the listing |
+| **Smithery** | A local stdio server is published as an `.mcpb` bundle: `smithery mcp publish <file.mcpb> -n <namespace>/<name>` (or the "local" option on smithery.ai/new). Reported limits (from third-party issues, to confirm on the site): 25 MB (ours is 16 MB), and a manifest whose tools lack input schemas can be refused; ours lists names and descriptions only. | the release's `.mcpb` | Rommel: the Smithery account and the namespace |
+| **mcp.so** | A GitHub issue "Submit MCP Server: ..." in `chatmcp/mcpso` with the name, repository, website, licence, install command and a config snippet. | the text below | Rommel: file the issue, or tell us to |
+
+The same icon goes everywhere: the UnBBayes mark (`src/main/resources/icons/brand/unbbayes-512.png`), as the `.mcpb` already has (#1674).
+
+**The entry and its hash.** `mcp/registry/server.json` holds the entry of the last release. Do not edit its
+version, URL or hash by hand: `registry.py generate` writes them from the built `.mcpb`, and the **MCP packages**
+workflow does that on every build, checks the result against the registry's JSON Schema and keeps it as
+`server.json` next to the packages. At a release:
+
+```sh
+python3 tools/release/mcp/registry.py generate --version 1.2.1 --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb \
+    --out mcp/registry/server.json            # the file name must be the name uploaded to the release
+python3 tools/release/mcp/registry.py check mcp/registry/server.json --mcpb target/mcp-release/unbbayes-mcp-1.2.1.mcpb --require-schema
+# the registry entry is made after the release is published, and only with Rommel's OK
+mcp-publisher validate && mcp-publisher publish
+```
+
+(`--require-schema` needs `pip install jsonschema`.) **After listing**, test the listing itself, not our files:
+
+```sh
+python3 tools/release/mcp/registry.py smoke --name io.github.UnBBayes/unbbayes-mcp --version 1.2.1 --run-server
+```
+
+It asks the registry for that name and version, downloads the `.mcpb` the entry points to, compares its SHA-256 with
+the listed one, unpacks it and starts the server through `smoke-test.sh`. The other registries have no stable
+programmatic listing, so each is checked once by hand, from its own page: install from the listing in Claude Desktop
+and ask a probability question, and note the result on #1313.
+
+**For mcp.so**, a text to paste (edit the version): *UnBBayes MCP server: build, edit and query Bayesian networks
+with exact inference (junction tree) from Claude, ChatGPT or any MCP client. Open source (LGPL-3.0),
+Java 17+, stdio or Streamable HTTP. Repository https://github.com/UnBBayes/unbbayes (folder `mcp`), docs
+https://unbbayes.org/unbbayes/developer/mcp-server/, install: download `unbbayes-mcp-<version>.mcpb` from the release.*
 
 A Portuguese version of the install steps is [Usar o UnBBayes a partir de um chat com IA](../pt/servidor-mcp.md).
