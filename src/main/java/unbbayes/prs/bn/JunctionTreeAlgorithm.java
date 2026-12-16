@@ -2596,8 +2596,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * <br/>
 	 * Min-fill ignores the state counts when it counts arcs, but the weight
 	 * tie-break keeps the cliques small when many nodes add the same number of
-	 * arcs. On the SSBNs of a MEBN with 3-state helper nodes it gave cliques
-	 * 17 times smaller than {@link #getMinWeightNode(List)} (issue 2109). The
+	 * arcs. On the SSBNs (ground Bayesian networks) of one MEBN study it gave
+	 * a largest clique 17 times smaller than {@link #getMinWeightNode(List)}
+	 * (143,327,232 against 8,388,608 cells; measured offline by the MEBN Learning
+	 * team, reported in UnBBayes issue 2109, not reproduced by this project's tests).
+	 * On other networks the total size can go either way. The
 	 * posteriors do not depend on the elimination order.
 	 *
 	 * @param nodes
