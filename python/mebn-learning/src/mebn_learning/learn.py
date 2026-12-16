@@ -327,3 +327,12 @@ def _noisy_or_json(schema: Schema, child: str, c: dict) -> dict:
         "bic_gain": c["bic_gain"],
         "chosen": c["chosen"],
     }
+
+
+def references_left_out(theory: dict) -> list[dict]:
+    """The references (foreign keys) the data had but the learner never saw: ``[{table, column, action, reason, rows?}]``, one per relation.
+
+    ``learn`` writes them as ``references_left_out`` in ``theory.json`` (the key is absent when none was left out, so the output of a clean run is
+    unchanged). Plan section 2.3: a reference left out is never silent.
+    """
+    return list(theory.get("references_left_out", []))

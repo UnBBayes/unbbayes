@@ -44,7 +44,7 @@ def _support_lines(schema, child: str, m: dict, min_support: int) -> list[str]:
     return out
 
 
-def render_report(theory: dict, title: str = "Learned theory", warnings: list[str] | None = None) -> str:
+def render_report(theory: dict, title: str = "Learned theory") -> str:
     """Render the dict returned by ``learn_theory`` as Markdown.
 
     Per template: the parents of the most probable set (with aggregators and gate), then a table of
@@ -57,8 +57,10 @@ def render_report(theory: dict, title: str = "Learned theory", warnings: list[st
         "by the counts alone; no elicited statement was used."
     )
     out = [f"# {title}", "", note, ""]
-    if warnings:
-        out += ["## WARNING: structure the learner did not see", ""] + [f"- {w}" for w in warnings] + [""]
+    left_out = theory.get("references_left_out", [])
+    if left_out:
+        out += ["## WARNING: references left out (the learner never saw them)", ""]
+        out += [f"- relation `{n['table']}.{n['column']}`: {n['reason']}" for n in left_out] + [""]
     for child in order:
         fam = theory["families"][child]
         m = fam["map"]

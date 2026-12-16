@@ -5,8 +5,11 @@ import json
 from mebn_learning import h9
 
 
-def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path):
+def test_one_theory_has_ten_cases_of_five_queries_within_the_limits(tmp_path, capsys):
     assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
+    assert (
+        "h9-01: 10 cases of 5 queries; references left out: 0" in capsys.readouterr().out
+    )  # plan 2.3, asserted in the harness too
     d = tmp_path / "h9-01"
     assert (d / "theory.json").exists()
     cases = sorted(d.glob("case-*.json"))

@@ -218,12 +218,12 @@ def _overrides(args: argparse.Namespace) -> dict:
     return out
 
 
-def import_warnings(folder: Path) -> list[str]:
+def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
     if not marker.is_file():
         return []
-    return [warning_text(n) for n in json.loads(marker.read_text())]
+    return json.loads(marker.read_text())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -275,11 +275,13 @@ def main(argv: list[str] | None = None) -> int:
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)
-            (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
             dropped = import_warnings(args.folder)
-            for w in dropped:
-                print(f"WARN {w}", file=sys.stderr)
-            (out / "report.md").write_text(render_report(theory, warnings=dropped))
+            if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
+                theory["references_left_out"] = dropped
+                for n in dropped:
+                    print(f"WARN {warning_text(n)}", file=sys.stderr)
+            (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
+            (out / "report.md").write_text(render_report(theory))
             print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
         elif args.command == "export":
             return mtheory.run_java(

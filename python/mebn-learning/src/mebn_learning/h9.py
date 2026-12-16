@@ -24,7 +24,7 @@ import numpy as np
 from . import ve
 from .configs import preset
 from .generate import _world, generate_config
-from .learn import learn_theory
+from .learn import learn_theory, references_left_out
 from .roundtrip import entity_name, related_counts, roundtrip_fixture
 
 SEEDS = range(1, 21)
@@ -251,6 +251,10 @@ def main(argv: list[str] | None = None) -> int:
         cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
+        left_out = references_left_out(theory)
+        assert not left_out, (
+            f"h9-{seed:02d}: references left out: {left_out}"
+        )  # plan 2.3: H9's worlds have no reference the learner did not see
         if not any(f["map"]["features"] for f in theory["families"].values()):
             skipped.append(seed)  # nothing learned has a parent: no hidden cause to ask about
             continue
@@ -263,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
             (d / f"case-{case:02d}.json").write_text(json.dumps(fx) + "\n")
         (d / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
         done += 1
-        print(f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries")
+        print(f"h9-{seed:02d}: {CASES} cases of {QUERIES} queries; references left out: {len(left_out)}")
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
     print("seeds skipped (the learned theory has no parent):", skipped)
     return 0

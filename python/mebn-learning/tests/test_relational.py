@@ -11,6 +11,7 @@ import pytest
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.datasets import DATASETS
+from mebn_learning.learn import references_left_out
 from mebn_learning.relational import (
     MAIN,
     SENSITIVITY,
@@ -408,8 +409,11 @@ def test_a_relation_dropped_at_import_is_a_warning_in_import_learn_and_the_repor
     assert main(["learn", str(tmp_path / "d")]) == 0
     assert "WARN relation skipped at import: advisedBy.p_id: 1 rows have no target" in capsys.readouterr().err
     report = (tmp_path / "d" / "learned" / "report.md").read_text()
-    assert "## WARNING: structure the learner did not see" in report
-    assert "advisedBy.p_id: 1 rows have no target" in report
+    assert "## WARNING: references left out" in report
+    assert "relation `advisedBy.p_id`: 1 rows have no target" in report
+    theory = json.loads((tmp_path / "d" / "learned" / "theory.json").read_text())
+    assert [(n["table"], n["column"], n["rows"]) for n in theory["references_left_out"]] == [("advisedBy", "p_id", 1)]
+    assert len(references_left_out(theory)) == 1
 
 
 def test_a_clean_import_has_no_warning_file_and_no_warning_section(tmp_path, capsys):
@@ -418,3 +422,5 @@ def test_a_clean_import_has_no_warning_file_and_no_warning_section(tmp_path, cap
     assert not (tmp_path / "d" / "import-warnings.json").exists()
     assert main(["learn", str(tmp_path / "d")]) == 0
     assert "WARNING" not in (tmp_path / "d" / "learned" / "report.md").read_text()
+    theory = json.loads((tmp_path / "d" / "learned" / "theory.json").read_text())
+    assert "references_left_out" not in theory and references_left_out(theory) == []
