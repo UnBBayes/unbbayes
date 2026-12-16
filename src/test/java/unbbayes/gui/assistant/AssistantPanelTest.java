@@ -387,6 +387,145 @@ public class AssistantPanelTest {
 		});
 	}
 
+	/**
+	 * #2164: the welcome puts the focus in the message box, the starters have no tooltip (it
+	 * would repeat their label to a screen reader) and come before the box in the Tab order, so
+	 * Shift-Tab from the box reaches them.
+	 */
+	@Test
+	public void startersLeaveTheFocusInTheMessageBox() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.startersShownForTest());
+			assertSame(panel.inputForTest(), panel.focusAskedForTest());
+			for (JButton b : panel.starterButtonsForTest()) {
+				assertNull(b.getToolTipText());
+				assertTrue(b + " comes before the message box", precedes(b, panel.inputForTest()));
+			}
+		});
+	}
+
+	/**
+	 * #2164: the starters take the input's look through FlatLaf style keys, the same in light and
+	 * dark: the panel surface, a 1 px border, the focus colour on hover and focus.
+	 */
+	@Test
+	public void startersHaveTheSameStyleInBothThemes() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		try {
+			for (javax.swing.LookAndFeel laf : new javax.swing.LookAndFeel[] { new com.formdev.flatlaf.FlatLightLaf(),
+					new com.formdev.flatlaf.FlatDarkLaf() }) {
+				SwingUtilities.invokeAndWait(() -> {
+					try {
+						javax.swing.UIManager.setLookAndFeel(laf);
+					} catch (javax.swing.UnsupportedLookAndFeelException e) {
+						throw new AssertionError(e);
+					}
+				});
+				AssistantPanel panel = fluPanel(false);
+				SwingUtilities.invokeAndWait(() -> {
+					JButton b = panel.starterButtonsForTest().get(0);
+					assertTrue(b.getUI() instanceof com.formdev.flatlaf.ui.FlatButtonUI);
+					assertEquals(AssistantPanel.STARTER_STYLE, b.getClientProperty("FlatLaf.style"));
+					assertEquals(laf.getName(), javax.swing.UIManager.getColor("Panel.background"), b.getBackground());
+					com.formdev.flatlaf.ui.FlatButtonUI ui = (com.formdev.flatlaf.ui.FlatButtonUI) b.getUI();
+					java.util.Map<String, Class<?>> keys = ui.getStyleableInfos(b);
+					for (String key : new String[] { "borderWidth", "hoverBorderColor", "focusedBorderColor",
+							"borderColor", "hoverBackground" }) {
+						assertTrue(key + " is a style key of FlatLaf's button", keys.containsKey(key));
+					}
+					assertEquals(javax.swing.UIManager.getColor("Component.focusColor"),
+							ui.getStyleableValue(b, "focusedBorderColor"));
+				});
+			}
+		} finally {
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					javax.swing.UIManager.setLookAndFeel(before);
+				} catch (javax.swing.UnsupportedLookAndFeelException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+	}
+
+	/**
+	 * #2164: when the starter strip's width changes, it is laid out again, so a starter that now
+	 * wraps to more lines gets their height. Its parent asks its preferred size before giving it
+	 * the new width, so without the second layout the starters keep the old width's heights and
+	 * their last lines are cut off (the narrow docked panel in the designer's review).
+	 */
+	@Test
+	public void startersAreLaidOutAgainWhenTheirWidthChanges() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		JPanel strip = panel.startersPanelForTest();
+		JPanel parent = new JPanel(new java.awt.BorderLayout()); // stands for the south panel
+		SwingUtilities.invokeAndWait(() -> {
+			strip.getParent().remove(strip);
+			parent.add(strip, java.awt.BorderLayout.NORTH);
+			parent.setSize(900, 400);
+			layOut(parent);
+		});
+		SwingUtilities.invokeAndWait(() -> { }); // its resize event
+		int before = panel.starterRelayoutsForTest();
+		SwingUtilities.invokeAndWait(() -> {
+			parent.setSize(900, 500); // taller only: nothing to wrap again
+			layOut(parent);
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		assertEquals(before, panel.starterRelayoutsForTest());
+		SwingUtilities.invokeAndWait(() -> {
+			parent.setSize(280, 500); // the dock narrows: one pass, at the old width's heights
+			layOut(parent);
+			JButton first = panel.starterButtonsForTest().get(0);
+			assertTrue("the first pass cuts the wrapped text off", first.getHeight() < first.getPreferredSize().height);
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		assertEquals("a new width asks for another layout", before + 1, panel.starterRelayoutsForTest());
+		SwingUtilities.invokeAndWait(() -> {
+			layOut(parent); // the layout it asked for (revalidate, which needs a window here)
+			for (JButton b : panel.starterButtonsForTest()) {
+				assertEquals(280, b.getWidth());
+				assertTrue(b.getHeight() + " < " + b.getPreferredSize().height,
+						b.getHeight() >= b.getPreferredSize().height);
+			}
+		});
+	}
+
+	/**
+	 * One layout pass over {@code c} and its descendants, top down. {@code validate()} does nothing
+	 * without a native window, so the headless tests lay out by hand.
+	 */
+	private static void layOut(java.awt.Component c) {
+		if (c instanceof java.awt.Container) {
+			java.awt.Container container = (java.awt.Container) c;
+			container.invalidate();
+			container.doLayout();
+			for (java.awt.Component child : container.getComponents()) {
+				layOut(child);
+			}
+		}
+	}
+
+	/** True if {@code a} comes before {@code b} in a depth-first walk of their common window. */
+	private static boolean precedes(java.awt.Component a, java.awt.Component b) {
+		java.awt.Container root = SwingUtilities.getAncestorOfClass(AssistantPanel.class, a) instanceof java.awt.Container
+				? (java.awt.Container) SwingUtilities.getAncestorOfClass(AssistantPanel.class, a)
+				: null;
+		List<java.awt.Component> order = new java.util.ArrayList<java.awt.Component>();
+		walk(root, order);
+		return order.indexOf(a) >= 0 && order.indexOf(a) < order.indexOf(b);
+	}
+
+	private static void walk(java.awt.Component c, List<java.awt.Component> into) {
+		into.add(c);
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+				walk(child, into);
+			}
+		}
+	}
+
 	/** A long starter wraps to a narrow panel instead of being cut off (#1855). */
 	@Test
 	public void starterButtonsWrapInANarrowPanel() throws Exception {
