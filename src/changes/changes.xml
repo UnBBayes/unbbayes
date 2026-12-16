@@ -36,6 +36,9 @@
 			<action dev="Rommel Carvalho" type="update" issue="633">
 				Moving nodes (move_node) or laying the network out (layout_network) in the action layer no longer drops the compiled junction tree: positions are not part of the network's fingerprint, so the next query answers without compiling again. Every other edit still does.
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="202">
+				Compiling a network the selected inference algorithm cannot handle (for example one with a node type it does not support) now shows a plain message naming the algorithm and the unsupported node types, instead of the raw ClassCastException text.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>
