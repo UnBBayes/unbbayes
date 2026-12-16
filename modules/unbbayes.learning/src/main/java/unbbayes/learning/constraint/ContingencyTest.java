@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.learning.score.DiscreteData;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 
@@ -45,7 +46,7 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 
 	private final int[][] data;
 	private final int[] arities;
-	private final int[] weights;
+	private final double[] weights;
 	private final Statistic statistic;
 	private long testCount;
 
@@ -58,6 +59,44 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 	 * @throws IllegalArgumentException if a value is out of range or the sizes disagree
 	 */
 	public ContingencyTest(int[][] data, int[] arities, int[] weights, Statistic statistic) {
+		this(data, arities, toDoubles(weights), statistic);
+	}
+
+	/**
+	 * Builds a test on the same rows as the scores of a {@link DiscreteData} (#888), so that a
+	 * learner that tests and scores (MMHC) uses one data table. The data has already left out the
+	 * rows with a missing value (complete-case analysis), so every test here counts the same rows
+	 * as every score: there is nothing left for test-wise deletion to skip. Variable {@code i} of
+	 * the test is column {@code i} of the data.
+	 *
+	 * @param data the data, with its row weights
+	 * @param statistic G-squared or chi-squared
+	 * @return the test
+	 * @throws IllegalArgumentException if data or statistic is null
+	 */
+	public static ContingencyTest fromData(DiscreteData data, Statistic statistic) {
+		if (data == null) {
+			throw new IllegalArgumentException("data is required");
+		}
+		int[] arities = new int[data.getVariableCount()];
+		for (int v = 0; v < arities.length; v++) {
+			arities[v] = data.getArity(v);
+		}
+		return new ContingencyTest(data.getRows(), arities, data.getWeights(), statistic);
+	}
+
+	private static double[] toDoubles(int[] counts) {
+		if (counts == null) {
+			return null;
+		}
+		double[] ret = new double[counts.length];
+		for (int i = 0; i < counts.length; i++) {
+			ret[i] = counts[i];
+		}
+		return ret;
+	}
+
+	private ContingencyTest(int[][] data, int[] arities, double[] weights, Statistic statistic) {
 		if (data == null || arities == null || statistic == null) {
 			throw new IllegalArgumentException("data, arities and statistic are required");
 		}
