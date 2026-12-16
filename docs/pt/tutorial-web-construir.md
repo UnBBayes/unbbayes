@@ -111,7 +111,7 @@ um assistente como o Claude ou o ChatGPT, veja [Peça ao Claude probabilidades e
 
 ## 8. Rode o seu próprio servidor e conheça os limites
 
-Um servidor sem login se protege de um cliente que o esgote. Por padrão ele guarda no máximo 200 redes, deixa cada cliente
+Um servidor sem login se protege de um cliente que o esgote. Por padrão ele guarda no máximo 200 redes (a cópia pública está configurada para 1000), deixa cada cliente
 criar ou apagar dez por minuto, limita o tamanho de um arquivo e se recusa a compilar uma rede cuja árvore de junção
 seria grande demais. Você muda qualquer limite ao iniciar o servidor. Para testar, inicie-o com espaço para uma rede só:
 
@@ -122,7 +122,7 @@ java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
 Crie duas redes (**Nova rede** duas vezes). A segunda é recusada, e a página inicial mostra a mensagem do servidor sob os botões (*O serviço recusou: this server already
 has 1 networks, the most it keeps Delete some networks.*, a parte depois dos dois-pontos vem do servidor, em inglês). Um script a vê como status `507` com o código `network_limit`; um cliente
 rápido demais recebe `429` com o cabeçalho `Retry-After`. O servidor também se recusa a escutar em um endereço público, a
-menos que você diga `--unbbayes.web.allow-remote=true`. ![A página inicial depois que o servidor recusou uma segunda rede](../assets/tutorials/web-build-pt/8-limit.png)
+menos que você diga `--unbbayes.web.allow-remote=true`. ![A página inicial depois que o servidor recusou uma segunda rede, iniciado com limite 1](../assets/tutorials/web-build-pt/8-limit.png)
 
 A tabela do operador com todos os limites e seus padrões está em
 [Safety limits of the web server](../developer/web-limits.md) (em inglês).

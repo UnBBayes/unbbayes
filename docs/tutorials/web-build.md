@@ -108,7 +108,7 @@ To connect an assistant such as Claude or ChatGPT, see [Ask Claude for exact pro
 
 ## 8. Run your own server, and its limits
 
-A server with no sign-in protects itself from one client using it up. By default it keeps at most 200 networks, lets one
+A server with no sign-in protects itself from one client using it up. By default it keeps at most 200 networks (the public copy is set to 1000), lets one
 client create or delete ten a minute, caps a file at a few megabytes and refuses to compile a network whose junction
 tree is too large. You change any limit when you start the server. As a test, start it with room for one network only:
 
@@ -119,7 +119,7 @@ java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
 Create two networks (**New network** twice). The second is refused, and the start page shows the server's message under the buttons:
 *The service refused it: this server already has 1 networks, the most it keeps Delete some networks.* A script sees it as status `507`
 with the code `network_limit`; a client that goes too fast sees `429` with a `Retry-After` header. The server also
-refuses to listen on a public address unless you say `--unbbayes.web.allow-remote=true`. ![The start page after the server refused a second network](../assets/tutorials/web-build/8-limit.png)
+refuses to listen on a public address unless you say `--unbbayes.web.allow-remote=true`. ![The start page after the server refused a second network, started with a limit of 1](../assets/tutorials/web-build/8-limit.png)
 
 The operator's table of every limit,
 with its default, is in [Safety limits of the web server](../developer/web-limits.md).
