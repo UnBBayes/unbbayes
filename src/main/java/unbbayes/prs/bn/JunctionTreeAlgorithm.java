@@ -88,6 +88,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	public static final long DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS = 1L << 20;
 	/** Seed of the first restart; restart <code>i</code> uses this plus <code>i</code>. */
 	public static final long DEFAULT_TRIANGULATION_RESTART_SEED = 2109L;
+	/** The restarts end once this many in a row bring no improvement (a count, so the result does not depend on the machine). */
+	public static final int DEFAULT_TRIANGULATION_PATIENCE = 40;
 	/**
 	 * Safety net only: the restarts stop after this many milliseconds, keeping the best order found, and
 	 * {@link TriangulationReport#isSafetyNetFired()} says so. The result must not depend on the speed of the machine, so the limit
@@ -98,6 +100,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private int triangulationRestarts = DEFAULT_TRIANGULATION_RESTARTS;
 	private long triangulationRestartThresholdCells = DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS;
 	private long triangulationRestartSeed = DEFAULT_TRIANGULATION_RESTART_SEED;
+	private int triangulationPatience = DEFAULT_TRIANGULATION_PATIENCE;
 	private long triangulationSafetyNetMillis = DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS;
 	private TriangulationReport lastTriangulationReport = null;
 	/** Random ties for {@link #getEliminationNode(List)} during a restart; null in the first, deterministic order. */
@@ -111,6 +114,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	public void setTriangulationRestartThresholdCells(long cells) { this.triangulationRestartThresholdCells = cells; }
 	public long getTriangulationRestartSeed() { return triangulationRestartSeed; }
 	public void setTriangulationRestartSeed(long seed) { this.triangulationRestartSeed = seed; }
+	public int getTriangulationPatience() { return triangulationPatience; }
+	public void setTriangulationPatience(int restarts) { this.triangulationPatience = restarts; }
 	public long getTriangulationSafetyNetMillis() { return triangulationSafetyNetMillis; }
 	public void setTriangulationSafetyNetMillis(long millis) { this.triangulationSafetyNetMillis = millis; }
 
@@ -1862,7 +1867,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * above {@link #getTriangulationRestartThresholdCells()} cells, {@link #getTriangulationRestarts()} more orders
 	 * are tried: min-fill with random ties, the <code>i</code>-th from the seed <code>getTriangulationRestartSeed() + i</code>,
 	 * so the same network always gives the same tree. The order with the fewest cells in all is kept (ties: the smaller
-	 * largest clique), and the number of restarts, the seed and the threshold are constants of the code, so the tree depends
+	 * largest clique), and the number of restarts, the patience (the restarts end after {@link #getTriangulationPatience()} in a row without
+	 * an improvement, or when the largest clique is down to the threshold), the seed and the threshold are constants of the code, so the tree depends
 	 * on the network only. A wall-clock safety net ({@link #getTriangulationSafetyNetMillis()}) stops the restarts with the best order found
 	 * so far; {@link TriangulationReport#isSafetyNetFired()} says when it did, because that result depends on the machine. Networks whose
 	 * first order is small run no restarts. {@link #getLastTriangulationReport()} gives the largest clique of the first order and of the
@@ -1890,9 +1896,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		long deadline = System.nanoTime() + triangulationSafetyNetMillis * 1000000L;
 		int bestRestart = -1;
 		int run = 0;
+		int lastImprovement = -1; // index of the restart that last improved the order; -1 is the first order
 		boolean safetyNetFired = false;
 		try {
 			for (int i = 0; i < triangulationRestarts; i++) {
+				if (best[1] <= triangulationRestartThresholdCells || (triangulationPatience > 0 && i - lastImprovement > triangulationPatience)) {
+					break; // good enough, or no gain for a while: both counts, so the same on every machine
+				}
 				if (System.nanoTime() >= deadline) {
 					safetyNetFired = true;
 					break;
@@ -1909,6 +1919,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				if (cells[0] < best[0] || (cells[0] == best[0] && cells[1] < best[1])) {
 					best = cells;
 					bestRestart = i;
+					lastImprovement = i;
 				}
 			}
 		} finally {

@@ -118,9 +118,22 @@ public class MinFillRestartsTest {
 		JunctionTreeAlgorithm.TriangulationReport report = on.getLastTriangulationReport();
 		assertEquals(143327232L, report.getFirstLargestCliqueCells());
 		assertEquals(cells, report.getChosenLargestCliqueCells());
-		assertEquals(JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTARTS, report.getRestartsRun());
 		assertTrue(report.getChosenRestart() >= 0);
+		// stopped by count: DEFAULT_TRIANGULATION_PATIENCE restarts in a row without an improvement after the last one that improved
+		assertEquals(report.getChosenRestart() + 1 + JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_PATIENCE, report.getRestartsRun());
+		assertTrue(report.getRestartsRun() < JunctionTreeAlgorithm.DEFAULT_TRIANGULATION_RESTARTS);
 		assertTrue(!report.isSafetyNetFired());
+	}
+
+	/** The restarts end when the largest clique is down to the threshold, with no more restarts than needed to get there. */
+	@Test
+	public void theRestartsEndOnceTheLargestCliqueIsUnderTheThreshold() throws Exception {
+		ProbabilisticNetwork net = fixture();
+		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
+		jta.setTriangulationRestartThresholdCells(10000000L); // the fixture goes below this with the first improving restart
+		long cells = largest(triangulate(jta, net));
+		assertTrue("largest clique " + cells, cells <= 10000000L);
+		assertEquals(jta.getLastTriangulationReport().getChosenRestart() + 1, jta.getLastTriangulationReport().getRestartsRun());
 	}
 
 	/** The wall-clock safety net, when it fires, is reported, and the order that comes out is still a valid triangulation. */
