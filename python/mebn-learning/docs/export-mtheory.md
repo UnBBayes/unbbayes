@@ -85,4 +85,9 @@ theory infers.
   UnBBayes' CPT compiler gives a wrong row when both reach the same unobserved parent instance (engine bug, filed on the MEBN team: the
   exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
   report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
+* **A missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
+  the loader, and the relational importer skips such a relation), so every family stays `exact`. But UnBBayes reads a relation that has no
+  finding for an entity as *unknown* and sums over every entity it could point to, so a query whose findings leave a relation out gets the open-world
+  answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
+  Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.
