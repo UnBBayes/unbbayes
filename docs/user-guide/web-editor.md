@@ -10,7 +10,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
     networks shows only the gallery, plus the networks your browser opened (#1332). This copy counts visits
     with GoatCounter, which uses no cookies: it sends only a fixed page name, never a network's link, name or content.
-    The hosting sets one technical cookie, `GAESA` (session affinity, to be removed in #2140), and the editor keeps your
+    The hosting sets one technical cookie, `GAESA` (session affinity), for 30 days, and the editor keeps your
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 

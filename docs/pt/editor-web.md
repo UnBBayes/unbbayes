@@ -10,7 +10,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
     A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
     com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
-    rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão, a ser removido em #2140), e o editor guarda
+    rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
 ## Novidades da 1.0.0

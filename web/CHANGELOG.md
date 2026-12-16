@@ -28,7 +28,7 @@ The MCP module is a `0.2.0-SNAPSHOT` build from the same tree.
 
 **Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter, which uses no cookies of its own: only a
 fixed page name, never a network's id, name or content. It is off unless a server sets
-`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. The hosting itself sets one technical cookie, `GAESA` (Cloud Run session affinity; removal is #2140), and the editor keeps recent networks and ownership in the browser's local storage. To turn counting off on a deployment, clear
+`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. The hosting itself sets one technical cookie, `GAESA` (Cloud Run session affinity), for 30 days, and the editor keeps recent networks and ownership in the browser's local storage. To turn counting off on a deployment, clear
 the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 
 ### Features
