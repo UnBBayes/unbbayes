@@ -12,6 +12,27 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     with GoatCounter, which sets no cookies: it sends only a fixed page name, never a network's link, name or content.
     Copies you run yourself send nothing.
 
+## What's new in 1.0.0
+
+1.0.0 is the first final release of the web editor. It has everything the release candidates had, which
+you can read about below, plus these changes since the first candidate (rc1):
+
+- **Your work is private to you on the public copy.** The start page no longer lists other visitors'
+  networks (#1332, #1882), and opening an example gives every visitor a copy of their own, so strangers never
+  see your evidence or edits (#1879). The start page's list says what it holds: on a public server it reads
+  "Your recent networks (this browser)" and an empty list says another browser or device will not show them (#1918).
+  Operators of public servers: read the [security note](../project/security-web-network-list.md).
+- **A new network starts quietly.** A network with no nodes shows no alert about beliefs, because it has none
+  yet (#1881).
+- **The hosted copy opens networks behind a proxy.** The live channel works behind Cloud Run's TLS, and the
+  server lists its own origin as allowed (#1866).
+- **AI assistants** (ChatGPT, Claude) can use a server over MCP at `/mcp` with a bearer token (#851).
+- **Visit counting** on the public copy is cookie-free and never sees a network's link, name or content (#1398).
+- **Released versions only.** The release is built on core 4.48.85 and the MCP module 1.0.0, and
+  `GET /api/info` shows the core version.
+
+The full list, row by row, is the [web changelog](https://github.com/UnBBayes/unbbayes/blob/main/web/CHANGELOG.md).
+
 ## Start it
 
 With Docker (Docker Desktop, or Docker Engine with Compose), from a copy of the repository:

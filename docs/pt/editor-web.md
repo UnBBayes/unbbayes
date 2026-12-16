@@ -12,6 +12,27 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
     rede. As cópias que você roda por conta própria não enviam nada.
 
+## Novidades da 1.0.0
+
+A 1.0.0 é a primeira versão final do editor web. Ela traz tudo o que os candidatos a versão já tinham, descrito
+mais abaixo, e estas mudanças desde o primeiro candidato (rc1):
+
+- **Seu trabalho é privado na cópia pública.** A página inicial não lista mais as redes de outros visitantes
+  (#1332, #1882), e abrir um exemplo dá a cada visitante uma cópia só sua, então ninguém vê as suas evidências ou
+  edições (#1879). A lista da página inicial diz o que ela contém: num servidor público aparece "Suas redes recentes
+  (este navegador)", e uma lista vazia avisa que outro navegador ou aparelho não vai mostrá-las (#1918).
+  Quem opera servidores públicos: leia a [nota de segurança](seguranca-lista-redes-web.md).
+- **Uma rede nova começa em silêncio.** Uma rede sem nós não mostra alerta sobre crenças, porque ainda não tem
+  nenhuma (#1881).
+- **A cópia hospedada abre redes atrás de um proxy.** O canal ao vivo funciona atrás do TLS do Cloud Run, e o
+  servidor lista a própria origem como permitida (#1866).
+- **Assistentes de IA** (ChatGPT, Claude) podem usar um servidor por MCP em `/mcp`, com um token de acesso (#851).
+- **Contagem de visitas** na cópia pública, sem cookies e sem nunca ver o link, o nome ou o conteúdo de uma rede (#1398).
+- **Só versões publicadas.** A versão usa o núcleo 4.48.85 e o módulo MCP 1.0.0, e `GET /api/info` mostra a
+  versão do núcleo.
+
+A lista completa, linha por linha, é o [histórico de mudanças da web](https://github.com/UnBBayes/unbbayes/blob/main/web/CHANGELOG.md).
+
 ## Iniciar
 
 Com Docker (Docker Desktop, ou Docker Engine com Compose), a partir de uma cópia do repositório:
@@ -200,7 +221,7 @@ qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir es
 cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes não mostra as redes de
 ninguém (`UNBBAYES_WEB_LIST_NETWORKS=gallery` não lista nada até existirem modelos curados, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
-isso também: veja o [aviso de segurança](../pt/seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
+isso também: veja o [aviso de segurança](seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
 `application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
 (`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.
