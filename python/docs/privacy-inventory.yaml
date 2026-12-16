@@ -1,8 +1,8 @@
 # What the unbbayes Python client (python/) writes and contacts: the single source of truth for its privacy claims.
 # Checked against a real run by agent-org core/privacycheck.py (kit item 11); format in that script's docstring. (#2143)
 #
-# The client keeps everything in memory. It writes a file only when you ask (Network.save to a path you give)
-# or when unbbayes.server.start() launches a server, and it talks only to the server you point it at.
+# The client keeps everything in memory. It writes a file only when unbbayes.server.start() launches a
+# server, and it talks only to the server you point it at.
 
 # No browser and no HTTP cookies: the client sends none, and the web server (auth.mode=off) sets none.
 cookies: []
@@ -21,6 +21,8 @@ files:
 # Outside hosts: none. The client connects only to the server you give it (UNBBAYES_URL, the url argument, or the
 # default http://localhost:8080), or to the 127.0.0.1 port of the server unbbayes.server.start() launched. Loopback
 # addresses are not outside hosts and the observation leaves them out. No telemetry, no update checks, no downloads.
+# Like any httpx client, it goes through a proxy your environment sets (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY; NO_PROXY
+# exempts hosts); that proxy is yours, not one the client chooses.
 hosts: []
 
 subjects: []
