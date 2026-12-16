@@ -36,7 +36,7 @@ public class H9Test {
 		Arrays.sort(theories);
 		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |\n"
 				+ "|---|---|---|---|---|---|---|---|---|---|---|\n");
-		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0;
+		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0;
 		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
 		double worstAll = 0;
 		java.util.Map<String, double[]> byKind = new java.util.TreeMap<String, double[]>(); // kind -> {queries, worst}
@@ -68,7 +68,9 @@ public class H9Test {
 					String kd = qs.getJSONObject(k).getString("kind");
 					split[kd.equals("all_causes") ? 0 : kd.equals("hidden_cause") ? 1 : 2]++;
 				}
-				assertTrue(cf.getName() + " must have 1 / 3 / 1 queries", split[0] == 1 && split[1] == 3 && split[2] == 1);
+				String problem = shapeProblem(split, fx.getJSONObject("selection").optJSONArray("size_not_drawn"));
+				assertTrue(t.getName() + " " + cf.getName() + ": " + problem, problem == null);
+				notDrawn += 5 - qs.length();
 				for (int q = 0; q < qs.length(); q++) {
 					JSONObject query = qs.getJSONObject(q);
 					String attr = query.getString("attr");
@@ -137,7 +139,38 @@ public class H9Test {
 			Files.write(new File(out).toPath(), (table + "\n" + summary + "\n").getBytes(StandardCharsets.UTF_8));
 		}
 		assertTrue(summary, bad == 0);
-		assertTrue(summary, theories.length == 20 && cases == 200 && queries == 1000);
+		assertTrue(summary, theories.length == 20 && cases == 200 && queries == 1000 - notDrawn);
+	}
+
+	/**
+	 * The shape of a case: 1 query with every cause observed, 3 with a hidden cause, 1 with evidence on a descendant (plan, H9). A shortfall is
+	 * accepted only when the size cap left those queries out and the case says so (amendment 4: a query that reaches the maximum number of attempts is
+	 * reported as not drawn): <code>size_not_drawn</code> must list, by kind, exactly the queries that are missing, no more and no fewer. Anything
+	 * else is a problem. Returns the problem, or null when the shape is right.
+	 *
+	 * @param split queries of the case by kind: all causes, hidden cause, descendant
+	 * @param notDrawn the case's <code>selection.size_not_drawn</code>: objects with a <code>kind</code> and a number <code>missing</code>; null if absent
+	 */
+	static String shapeProblem(int[] split, JSONArray notDrawn) {
+		String[] kinds = { "all_causes", "hidden_cause", "descendant" };
+		int[] wanted = { 1, 3, 1 };
+		int[] listed = new int[3];
+		if (notDrawn != null) {
+			for (int i = 0; i < notDrawn.length(); i++) {
+				JSONObject n = notDrawn.getJSONObject(i);
+				int k = java.util.Arrays.asList(kinds).indexOf(n.optString("kind"));
+				if (k < 0) {
+					return "size_not_drawn lists an unknown kind: " + n;
+				}
+				listed[k] += n.getInt("missing");
+			}
+		}
+		for (int k = 0; k < 3; k++) {
+			if (split[k] + listed[k] != wanted[k]) {
+				return kinds[k] + ": " + split[k] + " queries and " + listed[k] + " listed as not drawn, but " + wanted[k] + " are required";
+			}
+		}
+		return null;
 	}
 
 	/**

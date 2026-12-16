@@ -700,12 +700,29 @@ public class EvidenceTree extends JTree {
 	}
 
 	/**
+	 * Whether a row's node can have likelihood evidence (#291): only a chance node ({@link ProbabilisticNode}) can. The
+	 * right-click gesture that opens the likelihood dialog is ignored for any other node, such as a decision or a
+	 * utility node of an influence diagram.
+	 *
+	 * @param mapped the node a tree row stands for, or null when the row has none
+	 * @return true when {@code mapped} is a chance node
+	 */
+	static boolean takesLikelihood(Object mapped) {
+		return mapped instanceof ProbabilisticNode;
+	}
+
+	/**
 	 *  Open a new modal window for input the values for the likelihood
 	 *
 	 * @param  node 
 	 */
 	private void showLikelihood(final DefaultMutableTreeNode node) {
 		try {
+			// Only chance nodes take likelihood evidence (#291): a decision or utility node has none, and casting it made
+			// a right-click on its state show "DecisionNode cannot be cast to ProbabilisticNode". Do nothing for those.
+			if (!takesLikelihood(objectsMap.get(node))) {
+				return;
+			}
 			final ProbabilisticNode auxProbNode = (ProbabilisticNode) objectsMap.get(node);
 			
 			if (   (auxProbNode != null)
