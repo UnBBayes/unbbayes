@@ -187,6 +187,38 @@ public class AssistantPanel extends JPanel {
 	private final unbbayes.assistant.ConversationLog log = new unbbayes.assistant.ConversationLog();
 	private boolean busy;
 
+	/** Save in the header: off while an answer runs, like Send (#1876). */
+	private final JButton saveButton = quietButton("");
+
+	/** Save on the conversation's context menu: off while an answer runs (#1876). */
+	private final javax.swing.JMenuItem saveItem = new javax.swing.JMenuItem();
+
+	/**
+	 * Opens folders and web pages; {@link Desktop} unless a test replaces it, so the report's
+	 * order (folder first, then the browser) can be checked without a desktop (#1876).
+	 */
+	interface Opener {
+		/** Shows {@code folder} in the file manager. */
+		void open(File folder) throws Exception;
+
+		/** Shows {@code uri} in the browser. */
+		void browse(URI uri) throws Exception;
+	}
+
+	/** How folders and pages are opened. */
+	private Opener opener = new Opener() {
+		public void open(File folder) throws Exception {
+			Desktop.getDesktop().open(folder);
+		}
+
+		public void browse(URI uri) throws Exception {
+			Desktop.getDesktop().browse(uri);
+		}
+	};
+
+	/** Shows where the files are when the folder can't be opened; a dialog unless a test replaces it. */
+	private java.util.function.Consumer<File> pathNotice = this::showPath;
+
 	// setup card
 	private final JComboBox<Provider> providerBox = new JComboBox<Provider>(Provider.values());
 	/**
@@ -517,7 +549,7 @@ public class AssistantPanel extends JPanel {
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
 		// an icon, not a word: the header is already full and the model's name must stay readable
-		JButton save = quietButton("");
+		JButton save = saveButton;
 		save.setIcon(unbbayes.gui.SvgIcons.lucide("save"));
 		save.setToolTipText(text("saveChatHint"));
 		save.getAccessibleContext().setAccessibleName(text("saveChatMenu"));
@@ -556,7 +588,7 @@ public class AssistantPanel extends JPanel {
 		});
 		// the same Save as a menu item, on the conversation's context menu (#1724)
 		javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-		javax.swing.JMenuItem saveItem = new javax.swing.JMenuItem(text("saveChatMenu"));
+		saveItem.setText(text("saveChatMenu"));
 		saveItem.addActionListener(e -> saveConversation());
 		menu.add(saveItem);
 		conversation.setComponentPopupMenu(menu);
@@ -1264,6 +1296,11 @@ public class AssistantPanel extends JPanel {
 		sendButton.getAccessibleContext().setAccessibleName(name);
 		applyButton.setEnabled(!busy);
 		rejectButton.setEnabled(!busy);
+		// Save waits for the answer: a half-written turn is not a conversation to share (#1876)
+		saveButton.setEnabled(!busy);
+		saveItem.setEnabled(!busy);
+		saveButton.setToolTipText(text(busy ? "saveBusyHint" : "saveChatHint"));
+		saveItem.setToolTipText(busy ? text("saveBusyHint") : null);
 		nextButton.setEnabled(!busy);
 		status.setText(busy ? text("thinking") : " ");
 		if (!busy) {
@@ -2134,9 +2171,7 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		JPanel form = saveForm(networks, sources, prompt, where, change);
-		int answer = JOptionPane.showOptionDialog(this, form, text("saveTitle"), JOptionPane.OK_CANCEL_OPTION,
-				JOptionPane.PLAIN_MESSAGE, null, new Object[] { text("saveDo"), text("cancel") }, text("saveDo"));
-		if (answer != 0) {
+		if (choose(saveOptionPane(form), text("saveTitle")) != 0) {
 			return;
 		}
 		unbbayes.assistant.ConversationExport.Parts parts = new unbbayes.assistant.ConversationExport.Parts();
@@ -2151,19 +2186,75 @@ public class AssistantPanel extends JPanel {
 					JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		Object[] options = { text("savedOpen"), text("savedReport"), text("savedClose") };
-		int next = JOptionPane.showOptionDialog(this,
-				text("saved", saved.files().size(), homeRelative(folder[0])), text("savedTitle"),
-				JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, options, options[2]);
+		int next = choose(savedOptionPane(saved.files().size(), folder[0]), text("savedTitle"));
 		if (next == 0) {
-			try {
-				Desktop.getDesktop().open(folder[0]);
-			} catch (Exception e) {
-				// no file manager: the path is in the message above
-			}
+			openFolder(folder[0]);
 		} else if (next == 1) {
-			browse(reportUrl(saved));
+			report(folder[0], saved);
 		}
+	}
+
+	/**
+	 * Report to the team (#1876): opens the folder first, then the issue form, so the files can
+	 * be dragged from one to the other. The default folder is a dot folder, hidden in Finder and
+	 * in the browser's file picker, so opening it is the way to find the files.
+	 */
+	void report(File folder, unbbayes.assistant.ConversationExport.Saved saved) {
+		openFolder(folder);
+		browse(reportUrl(saved));
+	}
+
+	/** Opens {@code folder}; when that fails, says where it is, with a Copy path button (#1876). */
+	private void openFolder(File folder) {
+		try {
+			opener.open(folder);
+		} catch (Exception e) {
+			pathNotice.accept(folder);
+		}
+	}
+
+	/** The folder's full path in a message, with a button that copies it to the clipboard. */
+	private void showPath(File folder) {
+		Object[] options = { text("copyPath"), text("savedClose") };
+		int choice = JOptionPane.showOptionDialog(this, text("openFolderFailed", folder.getPath()),
+				text("savedTitle"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+		if (choice == 0) {
+			java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+					.setContents(new java.awt.datatransfer.StringSelection(folder.getPath()), null);
+		}
+	}
+
+	/** The save dialog: its body, then Save and Cancel (#1724). */
+	JOptionPane saveOptionPane(JPanel form) {
+		return new JOptionPane(form, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
+				new Object[] { text("saveDo"), text("cancel") }, text("saveDo"));
+	}
+
+	/** The message after saving: how many files and where, then Open folder, Report and Close. */
+	JOptionPane savedOptionPane(int files, File folder) {
+		Object[] options = { text("savedOpen"), text("savedReport"), text("savedClose") };
+		return new JOptionPane(text("saved", files, homeRelative(folder)), JOptionPane.INFORMATION_MESSAGE,
+				JOptionPane.DEFAULT_OPTION, null, options, options[2]);
+	}
+
+	/**
+	 * Shows {@code pane} as a modal dialog titled {@code title}, as
+	 * {@link JOptionPane#showOptionDialog} does.
+	 *
+	 * @return the index of the option chosen, or -1 when the dialog was closed
+	 */
+	private int choose(JOptionPane pane, String title) {
+		javax.swing.JDialog dialog = pane.createDialog(this, title);
+		dialog.setVisible(true);
+		dialog.dispose();
+		Object value = pane.getValue();
+		Object[] options = pane.getOptions();
+		for (int i = 0; options != null && i < options.length; i++) {
+			if (options[i].equals(value)) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	/** The save dialog's body: what the export holds, a box per optional part, and the folder. */
@@ -2243,15 +2334,31 @@ public class AssistantPanel extends JPanel {
 		}
 	}
 
-	private static void browse(String url) {
+	private void browse(String url) {
 		if (url == null) {
 			return;
 		}
 		try {
-			Desktop.getDesktop().browse(new URI(url));
+			opener.browse(new URI(url));
 		} catch (Exception e) {
 			// no browser: nothing to do; the address is visible in the panel
 		}
+	}
+
+	/** For tests: replaces how folders and pages are opened, and the notice shown when a folder can't be. */
+	void setOpenerForTest(Opener opener, java.util.function.Consumer<File> pathNotice) {
+		this.opener = opener;
+		this.pathNotice = pathNotice;
+	}
+
+	/** For tests: the header's Save button. */
+	JButton saveButtonForTest() {
+		return saveButton;
+	}
+
+	/** For tests: Save on the conversation's context menu. */
+	javax.swing.JMenuItem saveItemForTest() {
+		return saveItem;
 	}
 
 	/** For screenshots (#1724): the save dialog's body as it first appears. */

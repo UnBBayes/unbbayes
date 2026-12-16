@@ -44,9 +44,12 @@ public class AssistantResources extends ListResourceBundle {
 			{ "newChat", "New chat" },
 			// saving a conversation (#1724)
 			{ "saveChatHint", "Save this conversation to share it with the UnBBayes team" },
+			{ "saveBusyHint", "Save is available when the answer is finished" },
+			{ "openFolderFailed", "Couldn''t open the folder. Your files are in:\n{0}" },
+			{ "copyPath", "Copy path" },
 			{ "saveChatMenu", "Save conversation..." },
 			{ "saveTitle", "Save conversation" },
-			{ "saveIntro", "Saves this conversation as two files you can read and share: Markdown, for people, and JSON, for tools. Nothing is sent: you decide whether to share them. The files may contain your network and your questions, so read them before you share." },
+			{ "saveIntro", "Saves this conversation as a Markdown file, for people, and a JSON file, for tools. Nothing is sent: you decide whether to share them. The files may contain your network and your questions, so read them before you share." },
 			{ "saveNetworks", "The network before and after (also as .net files)" },
 			{ "saveSources", "The help pages each answer used" },
 			{ "saveSystemPrompt", "The assistant's instructions to the model" },

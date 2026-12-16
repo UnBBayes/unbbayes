@@ -45,6 +45,14 @@ public class AssistantScreenshots {
 			welcomeShots(out);
 			System.exit(0);
 		}
+		if (args.length > 1 && "save".equals(args[1])) {
+			// only Save conversation (#1724, #1876): the panel, the save dialog and the saved message
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
+			}
+			save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
+			System.exit(0);
+		}
 		if (args.length > 1 && "build".equals(args[1])) {
 			// only the build scenario (#1725), for a quick retake
 			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
@@ -746,25 +754,64 @@ public class AssistantScreenshots {
 		ask(assistant.getPanel(), locale.getLanguage().equals("pt") ? "Qual a chance de câncer de pulmão?"
 				: "How likely is lung cancer?");
 		capture(frame, assistant, new File(out, "assistant-save-" + suffix + ".png"));
+		AssistantPanel panel = assistant.getPanel();
+		// the whole dialogs, title and buttons included (#1876): the save form, then the message after saving
+		dialog(panel.saveOptionPane(panel.saveFormForTest()), panel.text("saveTitle"),
+				new File(out, "assistant-save-dialog-" + suffix + ".png"));
+		dialog(panel.savedOptionPane(4, AssistantPanel.conversationsFolder()), panel.text("savedTitle"),
+				new File(out, "assistant-saved-" + suffix + ".png"));
+		capture(frame, assistant, null);
+	}
+
+	/**
+	 * Paints a dialog with {@code pane} and its title into {@code file} at twice the size. FlatLaf
+	 * draws the title bar itself (a decorated dialog), so printAll paints it; the dialog is packed
+	 * but never shown, so nothing appears on any screen.
+	 */
+	private static void dialog(javax.swing.JOptionPane pane, String title, File file) throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
-			javax.swing.JPanel form = assistant.getPanel().saveFormForTest();
-			form.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 16, 16));
-			form.setOpaque(true);
-			form.setSize(form.getPreferredSize());
-			layout(form);
-			BufferedImage image = new BufferedImage(form.getWidth() * 2, form.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			javax.swing.JDialog.setDefaultLookAndFeelDecorated(true);
+			javax.swing.JDialog dialog;
+			try {
+				dialog = pane.createDialog(null, title);
+			} finally {
+				javax.swing.JDialog.setDefaultLookAndFeelDecorated(false);
+			}
+			dialog.pack();
+			dialog.validate();
+			javax.swing.JRootPane root = dialog.getRootPane();
+			// macOS keeps its native title bar, which printAll can't paint: when FlatLaf did not
+			// draw one, the title goes in a strip on top, in the theme's colours and font
+			boolean drawn = root.getWindowDecorationStyle() != javax.swing.JRootPane.NONE;
+			int bar = drawn ? 0 : 30;
+			BufferedImage image = new BufferedImage(root.getWidth() * 2, (root.getHeight() + bar) * 2,
+					BufferedImage.TYPE_INT_RGB);
 			Graphics2D g = image.createGraphics();
 			g.scale(2, 2);
 			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-			form.printAll(g);
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			if (bar > 0) {
+				java.awt.Color back = javax.swing.UIManager.getColor("TitlePane.background");
+				g.setColor(back != null ? back : javax.swing.UIManager.getColor("Panel.background"));
+				g.fillRect(0, 0, root.getWidth(), bar);
+				g.setColor(javax.swing.UIManager.getColor("Component.borderColor"));
+				g.drawLine(0, bar - 1, root.getWidth(), bar - 1);
+				g.setColor(javax.swing.UIManager.getColor("Label.foreground"));
+				java.awt.Font font = javax.swing.UIManager.getFont("Label.font").deriveFont(java.awt.Font.BOLD);
+				g.setFont(font);
+				java.awt.FontMetrics fm = g.getFontMetrics();
+				g.drawString(title, (root.getWidth() - fm.stringWidth(title)) / 2, (bar + fm.getAscent() - fm.getDescent()) / 2);
+				g.translate(0, bar);
+			}
+			root.printAll(g);
 			g.dispose();
+			dialog.dispose();
 			try {
-				ImageIO.write(image, "png", new File(out, "assistant-save-dialog-" + suffix + ".png"));
+				ImageIO.write(image, "png", file);
 			} catch (java.io.IOException e) {
 				throw new RuntimeException(e);
 			}
 		});
-		capture(frame, assistant, null);
 	}
 
 	/** Lays out a component and its children that is not in a window, so printAll draws them. */
