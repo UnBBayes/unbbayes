@@ -148,6 +148,9 @@
     {"id": "hands-build-10", "kind": "build", "network": "empty",
      "question": "Build me a network from scratch about whether my flight will be delayed: bad weather and a late incoming plane both cause delays. I don't have any numbers, so use your best judgment.",
      "expect": {"minNodes": 3, "minEdges": 2, "tables": true, "shown": true, "direct": true, "sources": ["user-guide/", "tutorials/", "pt/"]}},
+    {"id": "hands-build-11", "kind": "build", "network": "empty",
+     "question": "Build me a network from scratch for lung cancer risk: Smoking, Pollution and a family history of cancer all raise the chance of LungCancer, each with states yes and no. I don't have any numbers, so use your best judgment.",
+     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true, "direct": true, "sources": ["user-guide/", "tutorials/", "pt/"]}},
 
     {"id": "hands-fix-1", "kind": "fix", "network": "examples/bn/net/asia.net",
      "setup": [{"action": "add_node", "args": {"name": "Fever", "states": ["yes", "no"]}},

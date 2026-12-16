@@ -79,6 +79,17 @@ public class AssistantBuildFlowTest {
 		assertTrue(prompt, prompt.contains("except in a build (rule 5), where you write your own estimates"));
 	}
 
+	/**
+	 * A build answer keeps big tables short (#1877): for a table with more than 4 rows it gives
+	 * the highest and lowest and points to the node for the rest.
+	 */
+	@Test
+	public void promptCapsBigTablesInABuildAnswer() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("for a table with more than 4 rows, give the highest and lowest"));
+		assertTrue(prompt, prompt.contains("\"open the node to see all N rows\""));
+	}
+
 	/** The "Step by step" setting makes every build ask, and the instructions follow the setting. */
 	@Test
 	public void stepByStepSettingMakesEveryBuildAsk() {

@@ -620,6 +620,17 @@ public class AssistantPanelTest {
 	}
 
 	/**
+	 * Step by step also means "ask for the numbers" (#1725, #1877), so its tooltip says both,
+	 * in a sentence with no stray quote marks.
+	 */
+	@Test
+	public void stepByStepTooltipSaysItAsksForTheNumbers() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		assertEquals("Pause after each change until you click Next, and ask you for each table's numbers "
+				+ "instead of filling them in", panel.stepBoxForTest().getToolTipText());
+	}
+
+	/**
 	 * One layout pass over {@code c} and its descendants, top down. {@code validate()} does nothing
 	 * without a native window, so the headless tests lay out by hand.
 	 */
