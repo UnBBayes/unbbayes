@@ -116,13 +116,14 @@ public class ToolsMenuShots {
 	}
 
 	/**
-	 * Lays a popup out at its preferred size and paints it at a point of the window image.
+	 * Lays a popup out at its preferred size and paints it at a point of the window image. Also used by
+	 * {@link MedgTutorial} for the MEBN node palette's plug-in node list (#2096).
 	 *
 	 * @param g graphics of the window image, in window points
 	 * @param popup the popup
 	 * @param at where its top-left corner goes, in window points
 	 */
-	private static void paintPopup(Graphics2D g, JPopupMenu popup, Point at) {
+	static void paintPopup(Graphics2D g, JPopupMenu popup, Point at) {
 		popup.setSize(popup.getPreferredSize());
 		popup.doLayout();
 		Graphics2D pg = (Graphics2D) g.create(at.x, at.y, popup.getWidth(), popup.getHeight());
