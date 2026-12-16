@@ -87,6 +87,10 @@ public class TextModeRunner {
 			runner.run();
 		} catch (Throwable t) {
 			Debug.println(TextModeRunner.class, "Error running in test mode", t);
+			if (t instanceof IOException && t.getMessage() != null) {
+				// a problem in a file the user gave (e.g. an evidence file, #292): say what and where, then the usage
+				System.err.println("Error: " + t.getMessage());
+			}
 			if (runner != null) {
 				runner.printHelp();
 			}

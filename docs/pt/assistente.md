@@ -41,6 +41,11 @@ Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas,
 janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
 **Fixar** o traz de volta.
 
+Uma conversa nova oferece três perguntas sugeridas, como botões acima da caixa de mensagem, por
+exemplo **Mostre como as evidências mudam as probabilidades nesta rede.** Clique numa para
+enviá-la, ou chegue nela com **Tab** e envie com **Espaço**. Leitores de tela como o VoiceOver as
+leem como botões. Elas somem quando você envia uma mensagem, e **Nova conversa** as traz de volta.
+
 Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Monte uma rede
 sobre por que a grama está molhada: chuva ou irrigador." Ele cria os nós e as setas, preenche cada
 tabela com estimativas próprias e mostra o resultado na janela, compilado, com as barras. Depois

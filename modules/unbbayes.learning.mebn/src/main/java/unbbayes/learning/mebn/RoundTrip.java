@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Network;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -36,11 +37,16 @@ public final class RoundTrip {
 		public final double[] marginals;
 		public final List<String> warnings;
 		public final List<String> contextFailures;
+		/** The cells of the largest clique of the junction tree and of all cliques (-1 when the network has none): what a query costs in memory. */
+		public final long largestCliqueCells;
+		public final long totalCliqueCells;
 
-		Result(double[] marginals, List<String> warnings, List<String> contextFailures) {
+		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
 			this.warnings = warnings;
 			this.contextFailures = contextFailures;
+			this.largestCliqueCells = largestCliqueCells;
+			this.totalCliqueCells = totalCliqueCells;
 		}
 	}
 
@@ -63,6 +69,100 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
+		return query(mebn, gates, false, resident, arguments);
+	}
+
+	/** Thrown in place of the compilation by the sizes-only generator; carries the largest clique of the triangulated network. */
+	static final class SizesReached extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+		final long largestCliqueCells;
+		/** The network that was sized, still without a junction tree: the proof that no inference ran. */
+		final ProbabilisticNetwork network;
+
+		SizesReached(long cells, ProbabilisticNetwork network) {
+			super("largest clique " + cells + " cells");
+			this.largestCliqueCells = cells;
+			this.network = network;
+		}
+	}
+
+	/**
+	 * The cells of the largest clique of the network of the query, triangulated as the engine triangulates it (minimum fill, with the seeded restarts above 2^20 cells) and before any
+	 * inference: the SSBN is built, the engine's compilation is replaced by the moral graph and the triangulation, and no table is allocated for
+	 * the cliques. Cheap, and it is what the size limit of a query is judged on.
+	 */
+	public static long largestCliqueBeforeInference(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
+			String... arguments) throws Exception {
+		return sizesOnly(mebn, exporter, resident, arguments).largestCliqueCells;
+	}
+
+	static SizesReached sizesOnly(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident, String... arguments)
+			throws Exception {
+		try {
+			query(mebn, nativeGates(exporter), true, resident, arguments);
+		} catch (Exception e) {
+			for (Throwable t = e; t != null; t = t.getCause()) {
+				if (t instanceof SizesReached) {
+					return (SizesReached) t;
+				}
+			}
+			throw e;
+		}
+		throw new IllegalStateException("the generator did not reach the compilation step");
+	}
+
+	/**
+	 * What the last triangulation of this JVM did (#2109, #2151): the largest clique of the plain deterministic order, of the one kept, the
+	 * restarts run and whether the wall-clock safety net fired; null when the core has no restarts. Read by reflection because this module is
+	 * compiled against a released core. One query runs at a time in a JVM, so a static is enough.
+	 */
+	static volatile org.json.JSONObject lastTriangulation = null;
+
+	static org.json.JSONObject triangulationOf(Object algorithm) {
+		try {
+			Object report = algorithm.getClass().getMethod("getLastTriangulationReport").invoke(algorithm);
+			if (report == null) {
+				return null;
+			}
+			Class<?> c = report.getClass();
+			return new org.json.JSONObject().put("first_largest_clique_cells", c.getMethod("getFirstLargestCliqueCells").invoke(report))
+					.put("chosen_largest_clique_cells", c.getMethod("getChosenLargestCliqueCells").invoke(report))
+					.put("restarts_run", c.getMethod("getRestartsRun").invoke(report))
+					.put("chosen_restart", c.getMethod("getChosenRestart").invoke(report))
+					.put("safety_net_fired", c.getMethod("isSafetyNetFired").invoke(report));
+		} catch (NoSuchMethodException e) {
+			return null;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
+	static long largestClique(ProbabilisticNetwork net) {
+		unbbayes.prs.bn.JunctionTreeAlgorithm jta = new unbbayes.prs.bn.JunctionTreeAlgorithm(net);
+		jta.moralize(net);
+		List<unbbayes.prs.INode> order = jta.triangulate(net);
+		lastTriangulation = triangulationOf(jta);
+		Map<unbbayes.prs.INode, Integer> position = new java.util.HashMap<unbbayes.prs.INode, Integer>();
+		for (int i = 0; i < order.size(); i++) {
+			position.put(order.get(i), i);
+		}
+		long largest = 0;
+		for (unbbayes.prs.INode v : order) {
+			long cells = ((unbbayes.prs.Node) v).getStatesSize();
+			for (unbbayes.prs.Node u : ((unbbayes.prs.Node) v).getAdjacents()) {
+				Integer pu = position.get(u);
+				if (pu != null && pu > position.get(v)) {
+					cells = (cells > Long.MAX_VALUE / u.getStatesSize()) ? Long.MAX_VALUE : cells * u.getStatesSize();
+				}
+			}
+			largest = Math.max(largest, cells);
+		}
+		return largest;
+	}
+
+	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
+			String... arguments) throws Exception {
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -70,7 +170,12 @@ public final class RoundTrip {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		LaskeySSBNGenerator generator = sizesOnly ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
+				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
+			}
+		} : new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
@@ -108,7 +213,18 @@ public final class RoundTrip {
 				}
 			}
 		}
-		return new Result(marginals, warnings, failures);
+		lastTriangulation = triangulationOf(ssbn.getAlgorithm());
+		long largest = -1, total = -1;
+		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork && ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree() != null) {
+			largest = 0;
+			total = 0;
+			for (unbbayes.prs.bn.Clique c : ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree().getCliques()) {
+				long cells = c.getProbabilityFunction().tableSize();
+				largest = Math.max(largest, cells);
+				total += cells;
+			}
+		}
+		return new Result(marginals, warnings, failures, largest, total);
 	}
 
 	/**

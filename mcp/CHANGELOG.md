@@ -7,6 +7,13 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.2.1)
 
+### Features
+
+| Issue | Summary |
+|---|---|
+| 739 | The release page now carries all five zips: 1.2.0 listed Linux, Windows and Intel macOS downloads in the docs but only the Apple-silicon one was attached. The packages workflow now attaches every file it built and checked, with `SHA256SUMS`, when an `mcp-v*` tag is pushed. |
+| 1313 | The entry for the official MCP registry is ready (`mcp/registry/server.json`, an `mcpb` package, checked against the registry's schema on every build; the release step writes its version, URL and SHA-256 from the built `.mcpb`), with a `glama.json`, the steps for Smithery and mcp.so, and a test of a listing after it is published. Nothing is listed yet: each registry waits for Rommel's account and OK. |
+
 ### Bugs fixed
 
 | Issue | Summary |
