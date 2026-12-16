@@ -91,17 +91,25 @@ public class SameParentTwiceTest {
 	}
 
 	/**
-	 * Marker for the engine bug behind #2086: without the copy node UnBBayes still gives [0.32, 0.68] where the learner gives [0.48, 0.52]. When
-	 * the engine is fixed this test fails: that is the signal to remove the copy node (and this test).
+	 * Marker for the engine bug behind #2086, which is fixed in the core source (#2093) but not in the released core 4.49.0 that the 0.2.0 bridge jar
+	 * is built on (#2100). Without the copy node the engine gives either the old wrong row [0.32, 0.68] (4.49.0) or the learner's [0.48, 0.52] (a core
+	 * with #2093); anything else is a new bug. The copy stays the default export until the pin moves to a release with the fix; the day the module
+	 * builds on such a release and this test reports the fixed row, remove the copy node (and this test) (#2120).
 	 */
 	@Test
-	public void withoutTheCopyTheEngineStillGivesTheWrongRow() throws Exception {
+	public void withoutTheCopyTheEngineGivesTheOldRowOrTheLearnersRow() throws Exception {
 		TheoryExporter ex = new TheoryExporter();
 		ex.copyForSameParent = false;
 		MultiEntityBayesianNetwork mebn = ex.export(new JSONObject(theory()), "S");
 		Findings.load(mebn, findings(), new ArrayList<String>());
 		double[] got = RoundTrip.query(mebn, ex, "Y", "c1").marginals;
-		assertEquals("the engine bug of #2086 is fixed: remove the copy node", 0.4 * 0.5 + 0.6 * 0.2, got[0], 1e-6);
+		double old = 0.4 * 0.5 + 0.6 * 0.2; // the engine bug of #2086
+		double fixed = 0.4 * 0.9 + 0.6 * 0.2; // the learner's row
+		boolean isOld = Math.abs(got[0] - old) < 1e-6;
+		boolean isFixed = Math.abs(got[0] - fixed) < 1e-6;
+		assertTrue("neither the old engine's " + old + " nor the learner's " + fixed + ": " + got[0], isOld || isFixed);
+		assertEquals(1.0, got[0] + got[1], 1e-6);
+		System.out.println("SAMEPARENT engine without the copy: " + (isFixed ? "fixed (#2093 is in this core)" : "old row (#2086 still in this core)"));
 	}
 
 	/** #2090: the second feature is an ANY (state 1) over a to-one path, read through a copy. Same hidden parent, so the same answer as for VALUE. */
