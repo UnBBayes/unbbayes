@@ -20,6 +20,10 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * <p>Layout: eight entity types; 19 random variables in 11 modelling MFrags (the research lead's design), plus one
  * invented helper ({@code ControlsSecond}, a copy of {@code Controls}), plus the fact relations the context nodes
  * read ({@code Previous}, {@code MarketOf}, ...), each in an MFrag of its own.</p>
+ *
+ * <p>Workarounds, removable once the engine bugs are fixed: {@code RivalPair} and {@code InLot} replace {@code TendererOf}
+ * and {@code LotOf} because two same-type variables bound by separate context nodes are paired wrongly (issue 2192);
+ * {@code ControlsSecond} avoids two inputs of one resident node on one node (issue 2086).</p>
  */
 public final class ProcurementRedFlagsBuilder {
 
@@ -52,11 +56,14 @@ public final class ProcurementRedFlagsBuilder {
 			"Hidden on real data (never observed): CartelActive, Steers, Collusion, CoverBid, Related, Controls and SameOrganisation.",
 			"Limits: (1) The winner rule is unchecked. A winner chosen among the tenders of a lot, WinnerOf(l), cannot be written as a "
 					+ "local distribution for a lot with a varying number of tenders, so each tender has Awarded(k), true or false, and "
-					+ "exactly one winner per lot is NOT enforced. (2) Collusion is a noisy-or of three causes (an active cartel, a buyer that "
+					+ "exactly one winner per lot is NOT enforced, and the model loses the demonstration of reference uncertainty (a variable "
+					+ "whose value is an entity). ContractState reads Awarded(k) and PriceBand(k) of the tenders of its lot, not the price band "
+					+ "of a winner chosen by WinnerOf. (2) Collusion is a noisy-or of three causes (an active cartel, a buyer that "
 					+ "steers awards, two related tenderers) written as its table of eight rows, with a leak; it is not the linear MIN form. "
-					+ "(3) SameOrganisation is a variable only: two records of one organisation are not merged. (4) The engine pairs two "
-					+ "variables of one type that separate context nodes enumerate wrongly, so the tenders of a lot are given as pairs of "
-					+ "organisations (RivalPair(l, o1, o2)) and the tenders of a lot as InLot(k, l), instead of LotOf and TendererOf.",
+					+ "(3) SameOrganisation is a variable only: two records of one organisation are not merged. (4) Workarounds for engine bugs, removable once they are fixed: RivalPair(l, o1, o2) and InLot(k, l) stand in for "
+					+ "LotOf and TendererOf, because two variables of one type that separate context nodes enumerate are paired wrongly "
+					+ "(UnBBayes issue 2192); ControlsSecond, the copy of Controls, avoids two inputs of one resident node on one node "
+					+ "(issue 2086).",
 			"Illustrative numbers. FewSuppliers true 0.30. CartelActive: 0.90 if active in the previous period, else 0.15 with few "
 					+ "suppliers or 0.03 without. Steers: 0.85 if steering before, else 0.05. Controls true 0.10; RecordedOwner true 0.95 "
 					+ "given control, 0.04 without. SameOrganisation true 0.05; NameMatch Exact/Close/Different 0.60/0.30/0.10 if the "
@@ -110,7 +117,7 @@ public final class ProcurementRedFlagsBuilder {
 		buyerOf = fact("BuyerOf", "Buyer", "Procedure");
 		inLot = fact("InLot", null, "Tender", "Lot"); // LotOf(k) = l as a true-or-false fact: a context node can then list the tenders of a lot
 		// the organisations that tender for a lot, two at a time (TendererOf(k1), TendererOf(k2) with o1 <> o2 as one fact:
-		// the engine pairs two variables of one type enumerated by separate context nodes wrongly)
+		// the engine pairs two variables of one type enumerated by separate context nodes wrongly: workaround for #2192, removable when fixed)
 		rivalPair = fact("RivalPair", null, "Lot", "Organisation", "Organisation");
 		namedIn = fact("NamedIn", null, "Person", "Organisation");
 		candidatePair = fact("CandidatePair", null, "Organisation", "Organisation");
@@ -148,7 +155,7 @@ public final class ProcurementRedFlagsBuilder {
 		OrdinaryVariable h = d.ov(f, "h", "Person"), o = d.ov(f, "o", "Organisation");
 		controls = d.bool(d.resident(f, "Controls", h, o));
 		controls.setTableFunction(bool(0.10));
-		// invented helper: a copy of Controls, so that Related can read it twice (once for each organisation)
+		// invented helper: a copy of Controls, so that Related can read it twice (once for each organisation); workaround for #2086, removable when fixed
 		controlsSecond = d.bool(d.resident(f, "ControlsSecond", h, o));
 		d.input(f, controlsSecond, controls, in("Controls"), h, o);
 		controlsSecond.setTableFunction("if any h.o have ( Controls = true ) [ true = 1, false = 0 ] else [ true = 0, false = 1 ]");
