@@ -106,6 +106,22 @@ The answer carries the new network's `network` id. A second call to the `query` 
 Open `http://localhost:8080/?network=<id>` in the editor to see the same network. Without the token, `/mcp` answers 401.
 To connect an assistant such as Claude or ChatGPT, see [Ask Claude for exact probabilities with UnBBayes](mcp.md).
 
+## 8. Run your own server, and its limits
+
+A server with no sign-in protects itself from one client using it up. By default it keeps at most 200 networks, lets one
+client create or delete ten a minute, caps a file at a few megabytes and refuses to compile a network whose junction
+tree is too large. You change any limit when you start the server. As a test, start it with room for one network only:
+
+```bash
+java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
+```
+
+Create two networks (**New network** twice). The second is refused with the server's message:
+*this server already has 1 networks, the most it keeps. Delete some networks.* A script sees it as status `507`
+with the code `network_limit`; a client that goes too fast sees `429` with a `Retry-After` header. The server also
+refuses to listen on a public address unless you say `--unbbayes.web.allow-remote=true`. The operator's table of every limit,
+with its default, is in [Safety limits of the web server](../developer/web-limits.md).
+
 ## What next
 
 - The [user guide](../user-guide/web-editor.md) describes every part of the editor.

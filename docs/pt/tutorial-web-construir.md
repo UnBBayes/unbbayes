@@ -109,6 +109,22 @@ A resposta traz o `network`, o id da nova rede. Uma segunda chamada à ferrament
 Abra `http://localhost:8080/?network=<id>` no editor para ver a mesma rede. Sem o token, `/mcp` responde 401. Para conectar
 um assistente como o Claude ou o ChatGPT, veja [Peça ao Claude probabilidades exatas com o UnBBayes](tutorial-mcp.md).
 
+## 8. Rode o seu próprio servidor e conheça os limites
+
+Um servidor sem login se protege de um cliente que o esgote. Por padrão ele guarda no máximo 200 redes, deixa cada cliente
+criar ou apagar dez por minuto, limita o tamanho de um arquivo e se recusa a compilar uma rede cuja árvore de junção
+seria grande demais. Você muda qualquer limite ao iniciar o servidor. Para testar, inicie-o com espaço para uma rede só:
+
+```bash
+java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
+```
+
+Crie duas redes (**Nova rede** duas vezes). A segunda é recusada com a mensagem do servidor (*this server already has 1
+networks, the most it keeps. Delete some networks.*). Um script a vê como status `507` com o código `network_limit`; um cliente
+rápido demais recebe `429` com o cabeçalho `Retry-After`. O servidor também se recusa a escutar em um endereço público, a
+menos que você diga `--unbbayes.web.allow-remote=true`. A tabela do operador com todos os limites e seus padrões está em
+[Safety limits of the web server](../developer/web-limits.md) (em inglês).
+
 ## O que vem depois
 
 - O [guia do usuário](editor-web.md) descreve cada parte do editor.
