@@ -672,3 +672,16 @@ and R15 and R16 in
     - **The size cap of version 1.4 stays.** L is measured at the run freeze with this construct and the
       core that has the seeded restarts of #2151 (`7dd6f3c78`). If the construct isn't in the exporter by
       then, the cap and R23 apply as they stand.
+36. **R29 (reading): the exporter's state-order bug (#2182) and H9.** Ruled on 16 December 2026 at 07:34 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762911962). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The bug.** UnBBayes sorts a node's states by name, and the exporter picks states by list position.
+      From 11 states up, the exported MTheory silently uses the wrong state (#2182).
+    - **H9 is outside it.** Section 2.1 gives G-main 2 to 4 states per attribute. The generator draws them
+      in that range, and H9's harness keeps the G-main range. The nodes the exporter adds (the `ANY`
+      helpers, the copy nodes of R26, the counts of R28) have 2 or 3 states.
+    - **Checked, not asserted.** Before the run, H9's harness reads the state count of every attribute of
+      every training and query world and learned theory, and of every node of every exported MTheory.
+      It writes the largest in the run report, and it refuses to start if any attribute has more than
+      10 states. A world with 11 or more states is never dropped or skipped: the run waits until #2182
+      merges. Under section 2.1 that can't happen, so the check narrows nothing.
