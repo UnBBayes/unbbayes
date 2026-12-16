@@ -628,6 +628,108 @@ K2 finished with 7 arcs
 **Tools > Learning** has its own **Cancel run** button for bootstrap runs; see the
 [Learning tutorial](learning.md#bootstrap-averaging).
 
+## Learn through the action layer
+
+Since Learning 1.16.0 the same learning runs as three actions of the core's
+[action layer](../developer/action-layer.md#learning-from-data), the calls the MCP server, the Assistant and
+the web service share ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)). Each takes and returns
+JSON, and errors come back as a `code` and a hint, never as an exception:
+
+- `load_data` keeps a data set in the session: column names and one row of state names per case.
+- `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
+  `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
+- `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
+  language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row.
+
+You don't register anything: with the Learning jar on the class path, `ActionRegistry.standard()` finds the
+learner and adds the three actions. A search that runs past the session's learning limit (120 s by default,
+`session.setLearnTimeoutSeconds`) stops with the code `timeout`, and the session is left as it was.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=LearnWithActions args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="LearnWithActions.java"
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
+
+/** Learns a network through the action layer: load_data, learn_network, fit_cpts and query. */
+public class LearnWithActions {
+
+    public static void main(String[] args) throws Exception {
+        // the Learning jar is on the class path, so the standard registry has the learning actions
+        ActionRegistry actions = ActionRegistry.standard();
+        NetworkSession session = new NetworkSession();
+
+        // 1. load_data: the column names, then one row of state names per case
+        List<String> lines = Files.readAllLines(
+                new File(args.length > 0 ? args[0] : "Chest_Clinic.txt").toPath(), StandardCharsets.UTF_8);
+        JSONArray rows = new JSONArray();
+        for (String line : lines.subList(1, lines.size())) {
+            if (!line.trim().isEmpty()) {
+                rows.put(new JSONArray(line.trim().split("\\s+")));
+            }
+        }
+        JSONObject data = new JSONObject().put("name", "chest")
+                .put("columns", new JSONArray(lines.get(0).trim().split("\\s+"))).put("rows", rows);
+        System.out.println(run(actions, session, "load_data", data).getSummary());
+
+        // 2. learn_network: K2 with a causal order, and one arc ruled out
+        JSONObject learn = new JSONObject().put("algorithm", "K2")
+                .put("order", new JSONArray("[\"Asia\", \"Fumante\", \"Tuberculose\", \"Cance\", \"Bronquite\","
+                        + " \"TbOrca\", \"XRay\", \"Dispneia\"]"))
+                .put("forbidden_arcs", new JSONArray("[[\"Asia\", \"Bronquite\"]]"));
+        JSONObject learned = run(actions, session, "learn_network", learn).getData();
+        JSONArray arcs = learned.getJSONArray("arcs");
+        for (int i = 0; i < arcs.length(); i++) {
+            System.out.println("  " + arcs.getJSONArray(i).getString(0) + " -> " + arcs.getJSONArray(i).getString(1));
+        }
+
+        // 3. fit_cpts: learn the tables again, the current ones worth 10 cases per row
+        System.out.println(run(actions, session, "fit_cpts", new JSONObject().put("prior_weight", 10)).getSummary());
+
+        // 4. query: the chance of cancer (column Cance) for a smoker
+        JSONObject query = new JSONObject().put("targets", new JSONArray().put("Cance"))
+                .put("evidence", new JSONObject().put("Fumante", "Smoker"));
+        JSONObject cancer = run(actions, session, "query", query).getData().getJSONArray("posteriors").getJSONObject(0);
+        int present = cancer.getJSONArray("states").toList().indexOf("Present");
+        System.out.printf("P(Cance = Present | Fumante = Smoker) = %.3f%n",
+                cancer.getJSONArray("probabilities").getDouble(present));
+    }
+
+    private static ActionResult run(ActionRegistry actions, NetworkSession session, String name, JSONObject args) {
+        ActionResult result = actions.run(session, name, args);
+        if (!result.isOk()) {
+            throw new IllegalStateException(result.toString());
+        }
+        return result;
+    }
+}
+```
+
+```text title="Output"
+Loaded chest: 1000 rows of 8 variables.
+  Fumante -> Cance
+  Cance -> TbOrca
+  Tuberculose -> TbOrca
+  TbOrca -> XRay
+  Fumante -> Bronquite
+  Bronquite -> Dispneia
+  Cance -> Dispneia
+Fitted 8 tables from chest (1000 rows, the current tables worth 10 cases per row).
+P(Cance = Present | Fumante = Smoker) = 0.099
+```
+
+The order keeps every arc pointing from cause to effect. K2 finds no arc out of `Asia`: in this sample, a visit to
+Asia changes the chance of tuberculosis too little to pay for the extra table.
+
 ## Next steps
 
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): open, edit and save networks from Java.
