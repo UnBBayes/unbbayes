@@ -1,14 +1,17 @@
 package unbbayes.actions;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -201,19 +204,29 @@ public final class LearningActions {
 	// ------------------------------------------------------------------------------------
 	// load_data
 
-	/** load_data: keeps inline rows in the session as a named data set. */
+	/**
+	 * load_data: keeps a data set in the session, from inline rows or from a file in the allowed
+	 * folders (#1089).
+	 */
 	static final class LoadData extends AbstractAction {
 		LoadData() {
 			super("load_data",
-					"Keeps a data set in this session for learn_network and fit_cpts: column names and one row "
-							+ "of values per case. Each column is a variable and its values are the states, as "
-							+ "text (numbers are read as text: discretize them first). null, \"\" and \"?\" are "
-							+ "missing values. A data set with the same name is replaced. The network is not "
-							+ "changed. Returns each column's states and how many values are missing.",
+					"Keeps a data set in this session for learn_network and fit_cpts, from inline rows (columns and "
+							+ "rows) or from a file in the allowed folders (path): a .csv file with a header row, or "
+							+ "UnBBayes' learning text format (a first line of names, then one case per line, values "
+							+ "separated by tabs or spaces). Give rows or path, not both. Each column is a variable "
+							+ "and its values are the states, as text (numbers are read as text: discretize them "
+							+ "first). null, \"\" and \"?\" are missing values, and so is every value listed in "
+							+ "missing. A data set with the same name is replaced. The network is not changed. "
+							+ "Returns each column's states and how many values are missing.",
 					Schema.object()
-							.required("columns", Schema.strings("The variables' names, one per column"))
-							.required("rows", Schema.list("The cases: one array per case, one value per column",
+							.optional("columns", Schema.strings("The variables' names, one per column; with rows only "
+									+ "(a file's first line names its columns)"))
+							.optional("rows", Schema.list("The cases: one array per case, one value per column",
 									new JSONObject().put("type", "array")))
+							.optional("path", Schema.string("A data file in the allowed folders: .csv, or UnBBayes' "
+									+ "learning text format"))
+							.optional("missing", Schema.strings("More values that mean missing, such as -99 or NA"))
 							.optional("name", Schema.string("The data set's name; \"data\" if omitted")),
 					true);
 		}
@@ -225,38 +238,45 @@ public final class LearningActions {
 			if (name.isEmpty()) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, "'name' is empty");
 			}
-			List<String> columns = args.strings("columns");
-			if (columns.isEmpty()) {
-				throw new ActionException(ActionException.INVALID_ARGUMENTS, "'columns' is empty");
-			}
-			if (columns.size() > session.getMaxDataVariables()) {
-				throw new ActionException(ActionException.TOO_LARGE, "the data has " + columns.size()
-						+ " columns; the limit here is " + session.getMaxDataVariables());
-			}
 			JSONArray rows = args.optArray("rows");
-			if (rows == null) {
-				throw new ActionException(ActionException.INVALID_ARGUMENTS, "load_data needs 'rows'");
+			String path = args.optString("path");
+			if ((rows == null) == (path == null)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						rows == null ? "load_data needs 'rows' (with 'columns') or 'path'"
+								: "give 'rows' or 'path', not both");
 			}
-			if (rows.length() > session.getMaxDataRows()) {
-				throw new ActionException(ActionException.TOO_LARGE, "the data has " + rows.length()
-						+ " rows; the limit here is " + session.getMaxDataRows());
-			}
-			List<String[]> values = new ArrayList<String[]>(rows.length());
-			for (int r = 0; r < rows.length(); r++) {
-				JSONArray row = rows.optJSONArray(r);
-				if (row == null) {
-					throw new ActionException(ActionException.INVALID_ARGUMENTS, "rows[" + r + "] is not an array");
+			List<String> columns;
+			List<String[]> values;
+			String source;
+			if (rows != null) {
+				if (!args.has("columns")) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS, "'rows' needs 'columns'");
 				}
-				String[] cells = new String[row.length()];
-				for (int c = 0; c < cells.length; c++) {
-					Object value = row.opt(c);
-					if (value instanceof JSONArray || value instanceof JSONObject) {
-						throw new ActionException(ActionException.INVALID_ARGUMENTS,
-								"rows[" + r + "][" + c + "] must be text, a number, true, false or null");
+				columns = args.strings("columns");
+				checkColumns(session, columns);
+				values = inlineRows(session, rows);
+				source = null;
+			} else {
+				if (args.has("columns")) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"'columns' goes with 'rows': a file's first line names its columns");
+				}
+				File file = session.getFileAccess().resolve(path, true);
+				DataFiles.Read read = DataFiles.read(file, session.getMaxDataRows(), session.getMaxDataFileBytes());
+				columns = read.columns;
+				checkColumns(session, columns);
+				values = read.rows;
+				source = file.getPath();
+			}
+			if (args.has("missing")) {
+				Set<String> markers = new HashSet<String>(args.strings("missing"));
+				for (String[] row : values) {
+					for (int c = 0; c < row.length; c++) {
+						if (row[c] != null && markers.contains(row[c])) {
+							row[c] = null;
+						}
 					}
-					cells[c] = value == null || value == JSONObject.NULL ? null : String.valueOf(value);
 				}
-				values.add(cells);
 			}
 			DataTable data;
 			try {
@@ -306,9 +326,49 @@ public final class LearningActions {
 				summary += " Fewer than two states seen in: " + fewStates
 						+ "; learn_network needs two, fit_cpts fits the network's states.";
 			}
-			return ok(summary, new JSONObject().put("name", name).put("rows", data.size())
+			if (source != null) {
+				// the file's name, so a summary reads the same on every machine; the data holds the full path
+				summary = summary.replace("Loaded " + name + ":",
+						"Loaded " + name + " from " + new File(source).getName() + ":");
+			}
+			return ok(summary, new JSONObject().put("name", name).put("rows", data.size()).putOpt("path", source)
 					.put("missing", data.getMissingCount()).put("columns", described), false);
 		}
+	}
+
+	private static void checkColumns(NetworkSession session, List<String> columns) throws ActionException {
+		if (columns.isEmpty()) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS, "'columns' is empty");
+		}
+		if (columns.size() > session.getMaxDataVariables()) {
+			throw new ActionException(ActionException.TOO_LARGE, "the data has " + columns.size()
+					+ " columns; the limit here is " + session.getMaxDataVariables());
+		}
+	}
+
+	private static List<String[]> inlineRows(NetworkSession session, JSONArray rows) throws ActionException {
+		if (rows.length() > session.getMaxDataRows()) {
+			throw new ActionException(ActionException.TOO_LARGE, "the data has " + rows.length()
+					+ " rows; the limit here is " + session.getMaxDataRows());
+		}
+		List<String[]> values = new ArrayList<String[]>(rows.length());
+		for (int r = 0; r < rows.length(); r++) {
+			JSONArray row = rows.optJSONArray(r);
+			if (row == null) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "rows[" + r + "] is not an array");
+			}
+			String[] cells = new String[row.length()];
+			for (int c = 0; c < cells.length; c++) {
+				Object value = row.opt(c);
+				if (value instanceof JSONArray || value instanceof JSONObject) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"rows[" + r + "][" + c + "] must be text, a number, true, false or null");
+				}
+				cells[c] = value == null || value == JSONObject.NULL ? null : String.valueOf(value);
+			}
+			values.add(cells);
+		}
+		return values;
 	}
 
 	// ------------------------------------------------------------------------------------

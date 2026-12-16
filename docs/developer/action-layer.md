@@ -244,7 +244,7 @@ path, so without the Learning jar they are simply absent. A program with its own
 
 | Action | Arguments | Does | Undo |
 |---|---|---|---|
-| `load_data` | `columns`, `rows`, `name` | Keeps a data set in the session: column names and one row of values per case (text; numbers are read as text). `null`, `""` and `"?"` are missing values. Returns each column's states and missing count. A data set of the same name is replaced; the network is not touched. | read-only |
+| `load_data` | `columns` and `rows`, or `path`; `missing`, `name` | Keeps a data set in the session: column names and one row of values per case (text; numbers are read as text), inline or from a file in the allowed folders (#1089): a `.csv` file with a header row, or the learning text format (a line of names, then one case per line, separated by tabs or spaces, `%` starts a comment). `null`, `""`, `"?"` and every value in `missing` are missing values. Returns each column's states and missing count. A data set of the same name is replaced; the network is not touched. | read-only |
 | `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
 | `fit_cpts` | `data`, `prior_weight`, `reference` | Learns the tables of the network open now, keeping its structure: every chance node with a column of its name, with EM for missing values. `prior_weight` keeps the current tables as a prior worth that many cases per row. Records `source: data`. | one step |
 
@@ -252,7 +252,9 @@ path, so without the Learning jar they are simply absent. A program with its own
 none). Data sets belong to the session, not to the network: opening another network keeps them,
 and undo does not touch them. `session.setMaxDataRows` and `setMaxDataVariables` (100,000 and 200 by
 default) limit each one, and `setMaxDataCells` (20 million by default) all of them together; `load_data` refuses more with `too_large`, and an error names a row by its
-number, never by its values.
+number, never by its values. A file goes through the same `path_not_allowed` check as `open_network`,
+must be UTF-8, and may have at most `setMaxDataFileBytes` (64 MiB by default); its size and rows are
+checked while it is read, and a malformed file fails with `invalid_arguments` naming the line.
 
 **Time limit.** `learn_network` and `fit_cpts` run the learner on a daemon thread for at most
 `session.setLearnTimeoutSeconds` (120 by default). Past it the call fails with `timeout`, the

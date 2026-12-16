@@ -714,7 +714,9 @@ Since Learning 1.16.0 the same learning runs as three actions of the core's
 the web service share ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)). Each takes and returns
 JSON, and errors come back as a `code` and a hint, never as an exception:
 
-- `load_data` keeps a data set in the session: column names and one row of state names per case.
+- `load_data` keeps a data set in the session, read from a file (`path`: a `.csv` file with a header row, or the
+  learning text format of `Chest_Clinic.txt`) or given inline (`columns` and `rows`). `missing` lists values that
+  mean missing, such as `-99`. A session reads files only in the folders it allows (`session.setFileAccess`).
 - `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
   `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
@@ -747,17 +749,10 @@ public class LearnWithActions {
         ActionRegistry actions = ActionRegistry.standard();
         NetworkSession session = new NetworkSession();
 
-        // 1. load_data: the column names, then one row of state names per case
-        List<String> lines = Files.readAllLines(
-                new File(args.length > 0 ? args[0] : "Chest_Clinic.txt").toPath(), StandardCharsets.UTF_8);
-        JSONArray rows = new JSONArray();
-        for (String line : lines.subList(1, lines.size())) {
-            if (!line.trim().isEmpty()) {
-                rows.put(new JSONArray(line.trim().split("\\s+")));
-            }
-        }
-        JSONObject data = new JSONObject().put("name", "chest")
-                .put("columns", new JSONArray(lines.get(0).trim().split("\\s+"))).put("rows", rows);
+        // 1. load_data: a file whose first line names the columns, then one case per line
+        //    (inline data works too: "columns" and "rows" in place of "path")
+        String file = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt").getAbsolutePath();
+        JSONObject data = new JSONObject().put("name", "chest").put("path", file);
         System.out.println(run(actions, session, "load_data", data).getSummary());
 
         // 2. learn_network: K2 with a causal order, and one arc ruled out
@@ -794,7 +789,7 @@ public class LearnWithActions {
 ```
 
 ```text title="Output"
-Loaded chest: 1000 rows of 8 variables.
+Loaded chest from Chest_Clinic.txt: 1000 rows of 8 variables.
   Fumante -> Cance
   Cance -> TbOrca
   Tuberculose -> TbOrca
