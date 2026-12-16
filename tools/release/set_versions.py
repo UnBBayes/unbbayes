@@ -359,19 +359,29 @@ def latest_release_tag(root):
 
 
 def read_frozen_exceptions(path):
-    """Return ``{(path, version): reason}`` from an exceptions file; ``#`` starts a comment."""
-    found = {}
+    """Return ``(tag, {(path, version): reason})`` from an exceptions file.
+
+    A ``tag <name>`` line says which release tag the cases were found against (the file's other
+    lines are ``path version reason``). A ``#`` starts a comment only at the start of a line, so
+    a reason keeps its issue numbers ("(#2060)").
+    """
+    tag, found = None, {}
     if not Path(path).is_file():
-        return found
+        return tag, found
     for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
-        if not line:
+        line = line.strip()
+        if not line or line.startswith("#"):
             continue
         parts = line.split(None, 2)
+        if parts[0] == "tag" and len(parts) == 2:
+            tag = parts[1]
+            continue
         if len(parts) < 3:
             raise ValueError(f"{path}:{number}: expected 'path version reason', got {line!r}")
         found[(parts[0], parts[1])] = parts[2]
-    return found
+    if found and not tag:
+        raise ValueError(f"{path}: has cases but no 'tag <name>' line saying which tag they were found against")
+    return tag, found
 
 
 def frozen_notes_changes(root, tag):
@@ -414,9 +424,19 @@ def frozen_notes_changes(root, tag):
     return found
 
 
-def check_frozen(root, tag, exceptions, err=sys.stderr):
+def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None):
     """Report released sections changed since ``tag`` that ``exceptions`` does not cover, and
-    exceptions that no longer match a change (their line should go); return the exit code."""
+    exceptions that no longer match a change (their line should go); return the exit code.
+
+    ``exceptions`` hold only for the tag they were found against (``exceptions_tag``). Against a
+    newer tag they are ignored with a warning, not failed as stale: the sections they excuse are
+    what that tag released, so nothing differs any more, and main must not turn red on the day
+    the next release is tagged. Their lines can then be deleted.
+    """
+    if exceptions and exceptions_tag != tag:
+        print(f"warning: {FROZEN_EXCEPTIONS.name} lists cases found against {exceptions_tag}, not {tag}; "
+              f"they are ignored, and their lines can be deleted", file=err)
+        exceptions = {}
     status = 0
     changes = frozen_notes_changes(root, tag)
     seen = set()
@@ -432,7 +452,6 @@ def check_frozen(root, tag, exceptions, err=sys.stderr):
         print(f"error: {FROZEN_EXCEPTIONS.name}: {path} {version} no longer differs from {tag}; "
               f"remove its line", file=err)
     return status
-
 
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
@@ -529,7 +548,8 @@ def main(argv=None):
         if not tag:
             print("error: no final v* tag to compare with; fetch one or pass --tag", file=sys.stderr)
             return 1
-        return check_frozen(root, tag, read_frozen_exceptions(args.exceptions))
+        exceptions_tag, exceptions = read_frozen_exceptions(args.exceptions)
+        return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag)
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))

@@ -363,11 +363,38 @@ class FrozenNotesTest(unittest.TestCase):
         key = ("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.3")
         self.assertEqual(1, sv.check_frozen(self.root, "v4.49.0", {}, err))
         self.assertIn("the 0.1.3 section, released in v4.49.0, was changed", err.getvalue())
-        self.assertEqual(0, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, io.StringIO()))
+        self.assertEqual(0, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, io.StringIO(),
+                                            exceptions_tag="v4.49.0"))
         self.notes.write_bytes(self.RELEASED.encode())
         err = io.StringIO()
-        self.assertEqual(1, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, err))
+        self.assertEqual(1, sv.check_frozen(self.root, "v4.49.0", {key: "known"}, err, exceptions_tag="v4.49.0"))
         self.assertIn("no longer differs", err.getvalue())
+
+    def test_exceptions_of_an_older_tag_are_ignored_with_a_warning(self):
+        # the review's case: once v4.50.0 is tagged, the edited sections are what it released, so
+        # nothing differs; the v4.49.0 lines must not turn main red as stale
+        self.changes(self.RELEASED.replace("An older fix.", "An older fix, reworded."))
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "next release")
+        self.git("tag", "v4.50.0")
+        key = ("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.3")
+        err = io.StringIO()
+        self.assertEqual(0, sv.check_frozen(self.root, "v4.50.0", {key: "known"}, err, exceptions_tag="v4.49.0"))
+        self.assertIn("found against v4.49.0, not v4.50.0", err.getvalue())
+        self.assertNotIn("error", err.getvalue())
+        # a real change after the new tag still fails, the old exception does not cover it
+        self.changes(self.RELEASED.replace("An older fix.", "Reworded again."))
+        self.assertEqual(1, sv.check_frozen(self.root, "v4.50.0", {key: "known"}, io.StringIO(),
+                                            exceptions_tag="v4.49.0"))
+
+    def test_exceptions_file_keeps_issue_numbers_and_needs_its_tag(self):
+        path = self.root / "exceptions.txt"
+        path.write_text("# a comment\ntag v4.49.0\nmodules/x/RELEASE.txt 1.0.4 relabelled (#2060)\n")
+        self.assertEqual(("v4.49.0", {("modules/x/RELEASE.txt", "1.0.4"): "relabelled (#2060)"}),
+                         sv.read_frozen_exceptions(path))
+        path.write_text("modules/x/RELEASE.txt 1.0.4 relabelled\n")
+        with self.assertRaises(ValueError):
+            sv.read_frozen_exceptions(path)
 
     def test_main_picks_the_newest_final_tag(self):
         self.git("tag", "v4.50.0-rc1")
@@ -383,7 +410,8 @@ class FrozenNotesTest(unittest.TestCase):
                                          "--exceptions", str(empty)]))
 
     def test_exceptions_file_lines_are_well_formed(self):
-        exceptions = sv.read_frozen_exceptions(sv.FROZEN_EXCEPTIONS)
+        tag, exceptions = sv.read_frozen_exceptions(sv.FROZEN_EXCEPTIONS)
+        self.assertRegex(tag or "", r"^v\d+(\.\d+)*$")
         root = Path(__file__).resolve().parents[2]
         for path, version in exceptions:
             self.assertTrue((root / path).is_file(), path)
