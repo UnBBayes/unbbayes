@@ -24,6 +24,7 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --suffix -SNAPSHOT
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
+    tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -34,6 +35,7 @@ Files keep their line endings and encoding (many module files are CRLF and Latin
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -313,6 +315,125 @@ def release_notes_mismatches(root, versions):
     return found
 
 
+# ---------------------------------------------------------------- released sections stay frozen (#1556)
+
+#: today's known edits under released headers, one ``path version reason`` per line; each line goes
+#: when its entries move to the next section (#1556)
+FROZEN_EXCEPTIONS = Path(__file__).resolve().parent / "frozen-notes-exceptions.txt"
+
+
+def _version_key(version):
+    """``"1.2"`` -> ``(1, 2, 0)``, for comparing versions of two or three parts."""
+    parts = [int(p) for p in version.split(".")]
+    return tuple(parts + [0] * (3 - len(parts)))
+
+
+def _normalized(text):
+    """``text`` with ``\n`` line endings, no trailing blanks on a line and no trailing blank lines."""
+    lines = [line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def notes_sections(text):
+    """Return ``[(version, section text)]`` of a RELEASE.txt, newest first: each section runs from its
+    header (``_NOTES_HEADER``) to the next one, normalized by ``_normalized``. Text above the
+    first header is not a section."""
+    headers = list(_NOTES_HEADER.finditer(text))
+    return [(h.group(1), _normalized(text[h.start():headers[i + 1].start() if i + 1 < len(headers) else len(text)]))
+            for i, h in enumerate(headers)]
+
+
+def _git(root, *args):
+    """Run ``git`` in ``root``; return its output as text (latin-1, byte-exact), or None if it failed."""
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+    return done.stdout.decode("latin-1") if done.returncode == 0 else None
+
+
+def latest_release_tag(root):
+    """The newest final ``v*`` tag (no ``-rc``/``-alpha`` part) in ``root``'s repository, or None."""
+    tags = (_git(root, "tag", "-l", "v*") or "").split()
+    finals = [t for t in tags if re.fullmatch(r"v\d+(\.\d+)*", t)]
+    return max(finals, key=lambda t: _version_key(t[1:]), default=None)
+
+
+def read_frozen_exceptions(path):
+    """Return ``{(path, version): reason}`` from an exceptions file; ``#`` starts a comment."""
+    found = {}
+    if not Path(path).is_file():
+        return found
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            raise ValueError(f"{path}:{number}: expected 'path version reason', got {line!r}")
+        found[(parts[0], parts[1])] = parts[2]
+    return found
+
+
+def frozen_notes_changes(root, tag):
+    """Return ``(path, version, problem)`` for each released RELEASE.txt section that changed since
+    ``tag`` (#1556). ``problem`` is ``"changed"`` or ``"removed"``.
+
+    ``--check-notes`` reads only the newest header, so an entry added under an already released
+    header (core bugs 86-90 under 4.48.85, NoisyMax bug 5 under 0.1.4) passed unnoticed. Here every
+    section that the tag's RELEASE.txt has, for a version the tag released, must be in the file
+    now with the same text (up to line endings and trailing blanks). The released version is the
+    number in the ``pom.xml`` next to the notes at the tag, without its suffix: a release builds
+    the plug-ins with ``--suffix ''``, so v4.49.0 shipped incrementalJT 1.0.5 from a
+    ``1.0.5-SNAPSHOT`` pom. Sections up to that number are frozen. Notes with no ``pom.xml``
+    beside them have every section frozen. Sections newer than the tag are free.
+    """
+    found = []
+    listing = _git(root, "ls-tree", "-r", "--name-only", tag)
+    if listing is None:
+        raise ValueError(f"no tag {tag} in {root}; fetch it first (git fetch origin tag {tag})")
+    for path in listing.splitlines():
+        parts = path.split("/")
+        if parts[-1] != "RELEASE.txt" or SKIP_DIRS.intersection(parts):
+            continue
+        folder = "/".join(parts[:-1])
+        pom = _git(root, "show", f"{tag}:{folder + '/' if folder else ''}pom.xml")
+        released = _project(pom)[1] if pom else None
+        sections = notes_sections(_git(root, "show", f"{tag}:{path}") or "")
+        if released:
+            number = re.match(r"\d+(?:\.\d+)*", released)
+            if not number:
+                continue
+            sections = [(v, t) for v, t in sections if _version_key(v) <= _version_key(number.group(0))]
+        now_file = root / path
+        now = dict(notes_sections(_read(now_file))) if now_file.is_file() else {}
+        for version, text in sections:
+            if version not in now:
+                found.append((path, version, "removed"))
+            elif now[version] != text:
+                found.append((path, version, "changed"))
+    return found
+
+
+def check_frozen(root, tag, exceptions, err=sys.stderr):
+    """Report released sections changed since ``tag`` that ``exceptions`` does not cover, and
+    exceptions that no longer match a change (their line should go); return the exit code."""
+    status = 0
+    changes = frozen_notes_changes(root, tag)
+    seen = set()
+    for path, version, problem in changes:
+        if (path, version) in exceptions:
+            seen.add((path, version))
+            continue
+        status = 1
+        print(f"error: {path}: the {version} section, released in {tag}, was {problem}; put new entries "
+              f"under the next version's section instead (#1556)", file=err)
+    for path, version in sorted(set(exceptions) - seen):
+        status = 1
+        print(f"error: {FROZEN_EXCEPTIONS.name}: {path} {version} no longer differs from {tag}; "
+              f"remove its line", file=err)
+    return status
+
+
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
     changed = []
@@ -394,9 +515,21 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="list the files, change nothing")
     parser.add_argument("--check-notes", action="store_true",
                         help="only check that each plug-in's RELEASE.txt agrees with the versions file (#1403)")
+    parser.add_argument("--check-frozen", action="store_true",
+                        help="only check that RELEASE.txt sections released at --tag are unchanged (#1556)")
+    parser.add_argument("--tag", default=None,
+                        help="with --check-frozen: the release tag to compare with (default: the newest final v* tag)")
+    parser.add_argument("--exceptions", default=FROZEN_EXCEPTIONS, type=Path,
+                        help="with --check-frozen: known cases, one 'path version reason' per line")
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
+    if args.check_frozen:
+        tag = args.tag or latest_release_tag(root)
+        if not tag:
+            print("error: no final v* tag to compare with; fetch one or pass --tag", file=sys.stderr)
+            return 1
+        return check_frozen(root, tag, read_frozen_exceptions(args.exceptions))
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))
