@@ -387,3 +387,34 @@ def test_a_cycle_places_the_first_remaining_table_by_name_and_the_known_limit():
     assert _order(["b", "a"], [("a", "b"), ("b", "a")]) == ["a", "b"]  # a two-table cycle
     # known limit: A references M, M references N, N references M: the cycle M, N is entered by name, A is placed first
     assert _order(["N", "M", "A"], [("A", "M"), ("M", "N"), ("N", "M")]) == ["A", "M", "N"]
+
+
+def test_a_relation_dropped_at_import_is_a_warning_in_import_learn_and_the_report(tmp_path, capsys):
+    """#2118: "relation skipped: N rows have no target" is lost structure; it names the relation and the row count, in both commands and the report."""
+    import shutil
+
+    src = tmp_path / "uw"
+    shutil.copytree(FIXTURES / "uw-cse-like", src)
+    rows = (src / "advisedBy.csv").read_text().splitlines()
+    _, cells = rows[1].split(",")
+    rows[1] = f",{cells}"  # the first row has no p_id
+    (src / "advisedBy.csv").write_text("\n".join(rows) + "\n")
+    assert main(["import", str(src), str(tmp_path / "d")]) == 0
+    err = capsys.readouterr().err
+    assert "WARN relation skipped at import: advisedBy.p_id: 1 rows have no target" in err
+    marker = json.loads((tmp_path / "d" / "import-warnings.json").read_text())
+    assert [(n["table"], n["column"]) for n in marker] == [("advisedBy", "p_id")]
+    assert "## WARNING: relations dropped" in (tmp_path / "d" / "import-report.md").read_text()
+    assert main(["learn", str(tmp_path / "d")]) == 0
+    assert "WARN relation skipped at import: advisedBy.p_id: 1 rows have no target" in capsys.readouterr().err
+    report = (tmp_path / "d" / "learned" / "report.md").read_text()
+    assert "## WARNING: structure the learner did not see" in report
+    assert "advisedBy.p_id: 1 rows have no target" in report
+
+
+def test_a_clean_import_has_no_warning_file_and_no_warning_section(tmp_path, capsys):
+    assert main(["import", str(FIXTURES / "uw-cse-like"), str(tmp_path / "d")]) == 0
+    assert "WARN" not in capsys.readouterr().err
+    assert not (tmp_path / "d" / "import-warnings.json").exists()
+    assert main(["learn", str(tmp_path / "d")]) == 0
+    assert "WARNING" not in (tmp_path / "d" / "learned" / "report.md").read_text()
