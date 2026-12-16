@@ -25,7 +25,7 @@ What the commit history shows:
 - **From 2010.** The plug-ins appear in SVN `trunk` next to the core, each one its own project: the
   histories of `unbbayes.prs.mebn`, `unbbayes.prs.oobn`, `unbbayes.prs.msbn` and `unbbayes.learning`
   start in February 2010. Most commits of the 2010s are in the plug-ins. The last release of the core
-  on SourceForge is 4.22.18 (March 2020, see [Install and run](../get-started/install.md)).
+  on SourceForge is 4.22.18 (March 2020).
 - **2022–2025.** Fewer commits each year. The last SVN commit, r4715, is from 25 November 2025.
 
 The commit history lists the developers by their SVN user names or full names; `git shortlog -sn` shows

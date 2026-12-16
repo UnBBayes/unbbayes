@@ -57,12 +57,12 @@ on `main`, December 2026.)
 
 ## Swing in the core
 
-The model is not yet free of Swing: `INode` extends `javax.swing.tree.TreeNode`, `SingleEntityNetwork`
-builds a `JTree`, and the algorithm interface exposes GUI types. It still runs without a display, but a
-headless program loads Swing classes. Removing these dependencies goes in stages
-([#54](https://github.com/UnBBayes/unbbayes/issues/54)): the guard-rail tests
-([#67](https://github.com/UnBBayes/unbbayes/pull/67)) and the first stage, which moved the node hierarchy out
-of the model ([#70](https://github.com/UnBBayes/unbbayes/pull/70)), are merged; the rest is open.
+The model is not fully free of Swing yet. Since the first stage ([#70](https://github.com/UnBBayes/unbbayes/pull/70))
+`INode` no longer extends `javax.swing.tree.TreeNode`, but `SingleEntityNetwork` can still build a `JTree`, 7 files of
+`unbbayes.prs` still import `javax.swing`, and `Node` keeps its colour and position as `java.awt` types. The model
+runs without a display, but a headless program still loads some Swing classes. The guard-rail tests
+([#67](https://github.com/UnBBayes/unbbayes/pull/67)) keep it from getting worse; the remaining stages are tracked in
+[#54](https://github.com/UnBBayes/unbbayes/issues/54).
 
 ## Tests
 

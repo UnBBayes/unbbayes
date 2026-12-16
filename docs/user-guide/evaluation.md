@@ -19,7 +19,7 @@ edit mode click **Evaluate probabilistic network**. The left part of the window 
 pane; the network stays on the right. **Return to edit mode** (the only button of the pane's toolbar)
 goes back.
 
-The evaluation works on Bayesian networks. On an influence diagram it stops with an error
+The evaluation works on Bayesian networks. On an influence diagram it says the network has decision or utility nodes
 ([#306](https://github.com/UnBBayes/unbbayes/issues/306)).
 
 ## Set up an evaluation

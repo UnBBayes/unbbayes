@@ -167,7 +167,7 @@ nav:
           - Avaliar uma rede: pt/avaliacao.md
           - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
           - Arquitetura: pt/arquitetura.md
-          - "Plug-ins: visão geral": pt/plugins.md
+          - Plug-ins: pt/plugins.md
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
