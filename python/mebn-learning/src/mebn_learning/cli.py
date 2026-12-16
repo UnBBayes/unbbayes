@@ -13,7 +13,7 @@ from .configs import MECHANISMS, PRESET_NAMES, preset
 from .dataio import read_dataset
 from .datasets import describe
 from .generate import generate_to_folder
-from .importer import import_database
+from .importer import WARNINGS_FILE, import_database, skipped_relations, warning_text
 from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
@@ -228,6 +228,14 @@ def _overrides(args: argparse.Namespace) -> dict:
     return out
 
 
+def import_warnings(folder: Path) -> list[dict]:
+    """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
+    marker = folder / WARNINGS_FILE
+    if not marker.is_file():
+        return []
+    return json.loads(marker.read_text())
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code."""
     args = _build_parser().parse_args(argv)
@@ -254,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
 
         elif args.command == "import":
             ld = import_database(args.source, args.out, RULE_SETS[args.rules])
+            for n in skipped_relations(ld):
+                print(f"WARN {warning_text(n)}", file=sys.stderr)
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
@@ -275,6 +285,11 @@ def main(argv: list[str] | None = None) -> int:
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)
+            dropped = import_warnings(args.folder)
+            if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
+                theory["references_left_out"] = dropped
+                for n in dropped:
+                    print(f"WARN {warning_text(n)}", file=sys.stderr)
             (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
             (out / "report.md").write_text(render_report(theory))
             print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
