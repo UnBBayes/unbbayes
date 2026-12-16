@@ -238,7 +238,9 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           # the whole manifest list (amd64 and arm64) as it was tested, not a rebuild (#2180)
-          sudo apt-get update -qq && sudo apt-get install -y -qq skopeo
+          # the runner image ships skopeo; install it only if a runner image does not
+          command -v skopeo >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+          skopeo --version
           gunzip -f image.oci.tar.gz
           skopeo copy --all --dest-creds "$ACTOR:$GH_TOKEN" "oci-archive:image.oci.tar" "docker://ghcr.io/unbbayes/unbbayes-web:$VERSION"
           skopeo inspect --raw "docker://ghcr.io/unbbayes/unbbayes-web:$VERSION" --creds "$ACTOR:$GH_TOKEN" | python3 -c "
