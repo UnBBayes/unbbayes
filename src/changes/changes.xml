@@ -21,6 +21,15 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="306">
+				The Evaluate probabilistic network dialog no longer fails with a ClassCastException on an influence diagram: it says that evaluation works on Bayesian networks only. (306)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="291">
+				Right-clicking a state of a decision node in the evidence tree does nothing, instead of showing a ClassCastException error; decision nodes take no likelihood evidence. (291)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="292">
+				The text-mode evidence file (-i FILE) accepts state names with spaces, quoted or not, and reports an unknown node, an unknown state or a state number out of range with its line number. (292)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1735">
 				log4j 1.2 (end of life, with open CVEs) is removed: logging goes through SLF4J with Log4j 2 as the backend; the zip's log4j2.xml sets the levels, and code that calls org.apache.log4j keeps working through log4j-1.2-api. (1735)
 			</action>
