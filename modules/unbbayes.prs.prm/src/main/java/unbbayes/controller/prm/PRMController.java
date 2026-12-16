@@ -8,7 +8,7 @@ import java.util.EventObject;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
-import unbbayes.io.prm.DefaultSQLPRMIO;
+import unbbayes.io.prm.PRMIODelegator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.prm.IAttributeValue;
@@ -84,30 +84,16 @@ public class PRMController implements IPRMController,
 	/**
 	 * This method uses {@link #getPRMIOExtensionPointID()} and
 	 * {@link #getPRMModulePluginID()} in order to set up a new instance of
-	 * {@link PluginAwareFileExtensionIODelegator} as PRM's default IO
+	 * {@link PRMIODelegator} (a {@link PluginAwareFileExtensionIODelegator}) as PRM's default IO
 	 * component.
 	 * 
 	 * @return : the generated new IO component.
 	 */
 	protected BaseIO reloadPluginIO() {
 
-		// instantiate the new IO
-		PluginAwareFileExtensionIODelegator ioDelegator = PluginAwareFileExtensionIODelegator
-				.newInstance(false);
-
-		// customize the attributes
-		ioDelegator.setCorePluginID(prmModulePluginID);
-		ioDelegator.setExtensionPointID(prmIOExtensionPointID);
-
-		// reload plugins
-		ioDelegator.reloadPlugins();
-
-		// If no plugin was loaded, add a default IO
-		if (ioDelegator.getDelegators().isEmpty()) {
-			ioDelegator.getDelegators().add(DefaultSQLPRMIO.getInstance());
-		}
-
-		return ioDelegator;
+		// the PRMIO plug-ins, or DefaultSQLPRMIO when there are none: without the core's warning that
+		// PRM could not open or save (#2178), and still after Plugins > Reload Plugins
+		return PRMIODelegator.newInstance(prmModulePluginID, prmIOExtensionPointID);
 	}
 
 	/**
