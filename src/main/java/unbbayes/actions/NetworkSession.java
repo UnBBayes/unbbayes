@@ -67,6 +67,11 @@ public class NetworkSession {
 	 * {@link #setMaxDataCells} says otherwise: one data set of the largest size (#1088).
 	 */
 	public static final long DEFAULT_MAX_DATA_CELLS = (long) DEFAULT_MAX_DATA_ROWS * DEFAULT_MAX_DATA_VARIABLES;
+	/**
+	 * The largest data file load_data reads unless {@link #setMaxDataFileBytes} says otherwise: 64 MiB,
+	 * room for the largest data set of short values, and a bound on what one long line can take (#1089).
+	 */
+	public static final long DEFAULT_MAX_DATA_FILE_BYTES = 64L * 1024 * 1024;
 	/** How long learn_network and fit_cpts may run unless {@link #setLearnTimeoutSeconds} says otherwise. */
 	public static final int DEFAULT_LEARN_TIMEOUT_SECONDS = 120;
 
@@ -88,6 +93,7 @@ public class NetworkSession {
 	private int maxDataRows = DEFAULT_MAX_DATA_ROWS;
 	private int maxDataVariables = DEFAULT_MAX_DATA_VARIABLES;
 	private long maxDataCells = DEFAULT_MAX_DATA_CELLS;
+	private long maxDataFileBytes = DEFAULT_MAX_DATA_FILE_BYTES;
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
@@ -254,6 +260,16 @@ public class NetworkSession {
 	/** Sets the most cells all data sets may hold together; at least 1. */
 	public void setMaxDataCells(long maxDataCells) {
 		this.maxDataCells = Math.max(1, maxDataCells);
+	}
+
+	/** The largest file, in bytes, load_data reads from a path (#1089). */
+	public long getMaxDataFileBytes() {
+		return maxDataFileBytes;
+	}
+
+	/** Sets the largest data file load_data reads, in bytes; at least 1. */
+	public void setMaxDataFileBytes(long maxDataFileBytes) {
+		this.maxDataFileBytes = Math.max(1, maxDataFileBytes);
 	}
 
 	/**

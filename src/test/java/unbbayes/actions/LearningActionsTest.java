@@ -7,7 +7,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +21,9 @@ import java.util.function.BooleanSupplier;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -122,6 +128,9 @@ public class LearningActionsTest {
 	private final StubLearner learner = new StubLearner();
 	private final ActionRegistry actions = registry(learner);
 	private final NetworkSession session = new NetworkSession();
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 
 	private static ActionRegistry registry(DataLearner learner) {
 		ActionRegistry ret = new ActionRegistry();
@@ -386,5 +395,114 @@ public class LearningActionsTest {
 		// changing the copy leaves the original alone
 		((ProbabilisticNode) copy.getNode("B")).getProbabilityFunction().setValue(0, 0.99f);
 		assertEquals(0.2f, cell(net, "B", 0), 1e-6);
+	}
+
+	// ---------------------------------------------------------------- load_data from a file (#1089)
+
+	private File allowed;
+
+	/** An allowed folder for this session, with the given files (name, then UTF-8 text). */
+	private File allow(String... namesAndTexts) throws Exception {
+		allowed = folder.newFolder("allowed");
+		session.setFileAccess(FileAccess.within(Collections.singletonList(allowed)));
+		for (int i = 0; i < namesAndTexts.length; i += 2) {
+			write(namesAndTexts[i], namesAndTexts[i + 1].getBytes(StandardCharsets.UTF_8));
+		}
+		return allowed;
+	}
+
+	private File write(String name, byte[] bytes) throws Exception {
+		File file = new File(allowed, name);
+		Files.write(file.toPath(), bytes);
+		return file;
+	}
+
+	/** A .csv file is RFC 4180 with a header row; other files are UnBBayes' whitespace text format. */
+	@Test
+	public void loadDataReadsCsvAndTextFiles() throws Exception {
+		allow("visits.csv", "\uFEFFA, Place\r\nyes,\"Rio, RJ\"\r\n\r\nno,\r\n?,Bras\u00edlia\r\n",
+				"chest.txt", "% the learning plug-in's format\nAsia   Smoker\tXRay\nvisit  yes\tabnormal % a case\n"
+						+ "no_visit\t no normal\n\n");
+		JSONObject csv = ok("load_data", "{'path': 'visits.csv'}");
+		DataTable visits = session.getDatasets().get("data");
+		assertEquals(Arrays.asList("A", "Place"), visits.getColumns());
+		assertEquals(3, visits.size());
+		assertEquals(Arrays.asList("Rio, RJ", "Bras\u00edlia"), visits.getStates(1));
+		assertEquals(2, csv.getInt("missing"));
+		assertEquals(new File(allowed, "visits.csv").getCanonicalPath(), new File(csv.getString("path")).getCanonicalPath());
+
+		ActionResult text = okResult("load_data", "{'path': 'chest.txt', 'name': 'chest'}");
+		DataTable chest = session.getDatasets().get("chest");
+		assertEquals(Arrays.asList("Asia", "Smoker", "XRay"), chest.getColumns());
+		assertEquals(2, chest.size());
+		assertEquals(Arrays.asList("abnormal", "normal"), chest.getStates(2));
+		assertTrue(text.getSummary(), text.getSummary().startsWith("Loaded chest from chest.txt: 2 rows of 3 variables"));
+	}
+
+	/** Extra missing-value markers, for inline rows and files alike. */
+	@Test
+	public void loadDataMissingMarkers() throws Exception {
+		allow("m.csv", "A,B\n-99,x\nNA,y\nz,-99\n");
+		ok("load_data", "{'path': 'm.csv', 'missing': ['-99', 'NA']}");
+		DataTable data = session.getDatasets().get("data");
+		assertEquals(Collections.singletonList("z"), data.getStates(0));
+		assertEquals(3, data.getMissingCount());
+		ok("load_data", "{'columns': ['A'], 'rows': [['NA'], ['b'], [-99]], 'missing': ['-99', 'NA']}");
+		assertEquals(2, session.getDatasets().get("data").getMissingCount());
+	}
+
+	/** Exactly one of rows and path; columns only with rows; files only in the allowed folders. */
+	@Test
+	public void loadDataFromAFileChecksItsArguments() throws Exception {
+		File outside = folder.newFolder("outside");
+		Files.write(new File(outside, "d.csv").toPath(), "A\nx\n".getBytes(StandardCharsets.UTF_8));
+		allow("d.csv", "A\nx\n");
+		fails(ActionException.PATH_NOT_ALLOWED, "load_data", "{'path': '" + new File(outside, "d.csv").getPath() + "'}");
+		fails(ActionException.PATH_NOT_ALLOWED, "load_data", "{'path': '../outside/d.csv'}");
+		fails(ActionException.IO_ERROR, "load_data", "{'path': 'missing.csv'}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'd.csv', 'columns': ['A'], 'rows': [['x']]}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'd.csv', 'columns': ['A']}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'rows': [['x']]}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'name': 'x'}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'file': 'd.csv'}");
+		assertTrue(session.getDatasets().isEmpty());
+		ok("load_data", "{'path': 'd.csv'}");
+	}
+
+	/** A file that is not what its format says fails with a typed error naming the line, not a value. */
+	@Test
+	public void loadDataRefusesBadFiles() throws Exception {
+		allow("short.csv", "A,B\nx,y\nsecret\n", "open.csv", "A,B\nx,\"y\n", "short.txt", "A B\nx y\n\nsecret\n",
+				"empty.csv", "\n\n", "dup.csv", "A,A\nx,y\n");
+		write("latin1.csv", new byte[] { 'A', '\n', (byte) 0xe9, '\n' });
+		ActionException e = fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'short.csv'}");
+		assertTrue(e.getMessage(), e.getMessage().contains("line 3") && !e.getMessage().contains("secret"));
+		e = fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'short.txt'}");
+		assertTrue(e.getMessage(), e.getMessage().contains("line 4") && !e.getMessage().contains("secret"));
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'open.csv'}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'empty.csv'}");
+		fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'dup.csv'}");
+		e = fails(ActionException.INVALID_ARGUMENTS, "load_data", "{'path': 'latin1.csv'}");
+		assertNotNull(e.getHint());
+		assertTrue(session.getDatasets().isEmpty());
+	}
+
+	/** The file size, rows and columns limits hold for files, checked while reading. */
+	@Test
+	public void loadDataFileLimits() throws Exception {
+		allow("d.csv", "A,B,C\nx,y,z\nx,y,z\nx,y,z\n");
+		session.setMaxDataFileBytes(10);
+		fails(ActionException.TOO_LARGE, "load_data", "{'path': 'd.csv'}");
+		session.setMaxDataFileBytes(NetworkSession.DEFAULT_MAX_DATA_FILE_BYTES);
+		session.setMaxDataRows(2);
+		fails(ActionException.TOO_LARGE, "load_data", "{'path': 'd.csv'}");
+		session.setMaxDataRows(3);
+		session.setMaxDataVariables(2);
+		fails(ActionException.TOO_LARGE, "load_data", "{'path': 'd.csv'}");
+		session.setMaxDataVariables(3);
+		session.setMaxDataCells(8);
+		fails(ActionException.TOO_LARGE, "load_data", "{'path': 'd.csv'}");
+		session.setMaxDataCells(9);
+		assertEquals(3, ok("load_data", "{'path': 'd.csv'}").getInt("rows"));
 	}
 }

@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="1089">
+				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1088">
 				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
 			</action>
