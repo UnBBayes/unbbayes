@@ -244,7 +244,8 @@ jobs:
   publish:
     needs: [package, check]
     # the macOS checks are allowed to fail (runner shortage), so "needs" must not require them
-    if: ${{ !cancelled() && needs.package.result == 'success' && startsWith(github.ref, 'refs/tags/mcp-v') }}
+    # final tags only: check-tag.sh refuses -rc and the like, which would only turn the run red
+    if: ${{ !cancelled() && needs.package.result == 'success' && startsWith(github.ref, 'refs/tags/mcp-v') && !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -253,6 +254,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
+      # the tag must be the tip of release/mcp-<version> with a final pom, as for Maven Central and the registry
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release/central
+            mcp/pom.xml
+            pom.xml
+
+      - name: The tag is a good release tag
+        run: |
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+          tools/release/central/check-tag.sh mcp "$TAG" "$GITHUB_SHA"
+
       - uses: actions/download-artifact@v8
         with:
           name: mcp-packages
@@ -267,7 +282,14 @@ jobs:
           mv unbbayes-mcp-extension.mcpb "unbbayes-mcp-$version.mcpb"
           shasum -a 256 *.zip *.mcpb > SHA256SUMS
           cat SHA256SUMS
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+          # an existing release must still be a draft: a published release's files and hashes never change
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = true ] ||
+              { echo "release $TAG is published: not touching its files" >&2; exit 1; }
+          else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "UnBBayes MCP server $version" \
               --notes "Files for $version. Release notes to follow."
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.zip *.mcpb SHA256SUMS
+          fi
+          # no --clobber: a name already on the release fails the upload, so a re-run or a re-pushed tag
+          # cannot replace a file (and its SHA-256) that people or the registry entry already rely on
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" *.zip *.mcpb SHA256SUMS
