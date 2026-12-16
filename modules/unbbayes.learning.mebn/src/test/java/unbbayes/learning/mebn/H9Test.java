@@ -132,6 +132,7 @@ public class H9Test {
 		for (java.util.Map.Entry<String, double[]> e : byKind.entrySet()) {
 			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
 		}
+		summary += "\n" + engine();
 		System.out.println("H9>>\n" + table + summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {
@@ -170,6 +171,17 @@ public class H9Test {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Which engine this run met (#2130): the one line the H9 harness prints, {@link H9Query#engine()} (where the core and the plug-in are loaded from
+	 * and whether they have #2124, #2116, #2151 and #2093, with the restart constants), with the home folder written as <code>~</code> so the line can be
+	 * pasted. The module is pinned to a released core, so a green run on an old core says so here instead of looking the same as a run on the fixed one.
+	 */
+	static String engine() {
+		String home = System.getProperty("user.home");
+		String line = "engine: " + H9Query.engine();
+		return home == null || home.isEmpty() ? line : line.replace(home, "~");
 	}
 
 	/** The kind of a query; a hidden-cause query is split by whether it has any other evidence (the doc reports both parts). */
