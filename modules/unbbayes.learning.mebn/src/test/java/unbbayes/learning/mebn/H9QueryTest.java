@@ -20,4 +20,16 @@ public class H9QueryTest {
 		assertTrue(r.toString(), r.getLong("total_clique_cells") >= r.getLong("largest_clique_cells"));
 		assertTrue(r.getString("kind").length() > 0 && r.getDouble("seconds") >= 0);
 	}
+
+	/** The size before inference is the engine's own triangulation, so it is the largest clique that the full run then builds. */
+	@Test
+	public void theLargestCliqueBeforeInferenceIsWhatTheRunBuilds() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		for (int q = 0; q < 5; q++) {
+			JSONObject before = H9Query.sizes(dir, "h9-05", "case-00", q);
+			JSONObject run = H9Query.run(dir, "h9-05", "case-00", q);
+			assertTrue(before + " vs " + run, before.getLong("largest_clique_cells") > 0);
+			assertEquals(before.toString(), run.getLong("largest_clique_cells"), before.getLong("largest_clique_cells"));
+		}
+	}
 }

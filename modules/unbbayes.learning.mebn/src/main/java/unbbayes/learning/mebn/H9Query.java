@@ -27,39 +27,68 @@ public final class H9Query {
 		return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
 	}
 
+	/** A query loaded with its theory and findings, ready for the engine. */
+	private static final class Prepared {
+		TheoryExporter exporter;
+		MultiEntityBayesianNetwork mebn;
+		JSONObject query;
+		String attr;
+	}
+
+	private static Prepared prepare(JSONObject theory, String theoryName, JSONObject fx, int index) throws Exception {
+		Prepared p = new Prepared();
+		p.query = fx.getJSONArray("queries").getJSONObject(index);
+		p.attr = p.query.getString("attr");
+		JSONArray order = fx.getJSONObject("states").getJSONArray("order");
+		List<String> before = new ArrayList<String>();
+		for (int k = 0; k < order.length() && !order.getString(k).equals(p.attr); k++) {
+			before.add(order.getString(k));
+		}
+		p.exporter = new TheoryExporter();
+		p.mebn = p.exporter.export(theory, theoryName);
+		if (p.query.has("evidence")) {
+			Findings.load(p.mebn, fx, new ArrayList<String>());
+			JSONArray ev = p.query.getJSONArray("evidence");
+			for (int e = 0; e < ev.length(); e++) {
+				JSONObject o = ev.getJSONObject(e);
+				Findings.observe(p.mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
+			}
+		} else {
+			Findings.load(p.mebn, fx, before);
+		}
+		return p;
+	}
+
+	private static String key(String theoryName, String caseName, int index) {
+		return theoryName + ":" + caseName.replace(".json", "") + ":" + index;
+	}
+
 	public static JSONObject run(File h9dir, String theoryName, String caseName, int index) throws Exception {
 		long start = System.currentTimeMillis();
 		File dir = new File(h9dir, theoryName);
 		JSONObject theory = read(new File(dir, "theory.json"));
 		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
-		JSONObject query = fx.getJSONArray("queries").getJSONObject(index);
-		String attr = query.getString("attr");
-		JSONArray order = fx.getJSONObject("states").getJSONArray("order");
-		List<String> before = new ArrayList<String>();
-		for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
-			before.add(order.getString(k));
-		}
-		TheoryExporter exporter = new TheoryExporter();
-		MultiEntityBayesianNetwork mebn = exporter.export(theory, theoryName);
-		if (query.has("evidence")) {
-			Findings.load(mebn, fx, new ArrayList<String>());
-			JSONArray ev = query.getJSONArray("evidence");
-			for (int e = 0; e < ev.length(); e++) {
-				JSONObject o = ev.getJSONObject(e);
-				Findings.observe(mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
-			}
-		} else {
-			Findings.load(mebn, fx, before);
-		}
-		RoundTrip.Result r = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
-		JSONArray expected = query.getJSONArray("expected");
+		Prepared p = prepare(theory, theoryName, fx, index);
+		RoundTrip.Result r = RoundTrip.query(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+		JSONArray expected = p.query.getJSONArray("expected");
 		double worst = 0;
 		for (int i = 0; i < expected.length(); i++) {
 			worst = Math.max(worst, Math.abs(expected.getDouble(i) - r.marginals[i]));
 		}
-		return new JSONObject().put("key", theoryName + ":" + caseName.replace(".json", "") + ":" + index).put("kind", kind(query)).put("attr", attr)
-				.put("entity", query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
+		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
+				.put("entity", p.query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
 				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells);
+	}
+
+	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
+	public static JSONObject sizes(File h9dir, String theoryName, String caseName, int index) throws Exception {
+		File dir = new File(h9dir, theoryName);
+		JSONObject theory = read(new File(dir, "theory.json"));
+		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
+		Prepared p = prepare(theory, theoryName, fx, index);
+		long cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query))
+				.put("largest_clique_cells", cells);
 	}
 
 	/** The kind of a query as H9Test reports it: a hidden-cause query is split by whether it has any other evidence. */
@@ -71,9 +100,36 @@ public final class H9Query {
 		return kind;
 	}
 
+	/**
+	 * {@code H9Query H9DIR THEORY CASE INDEX} answers one query; {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
+	 * inference, of every query of every case in one JVM, one {@code H9S {json}} line each (a query that cannot be built prints its error).
+	 */
 	public static void main(String[] args) throws Exception {
+		if (args.length >= 2 && args[0].equals("--sizes")) {
+			String only = args.length > 2 ? args[2] : "h9-";
+			File[] theories = new File(args[1]).listFiles(f -> f.isDirectory() && f.getName().startsWith(only));
+			java.util.Arrays.sort(theories);
+			for (File t : theories) {
+				File[] cases = t.listFiles(f -> f.getName().startsWith("case-") && f.getName().endsWith(".json"));
+				java.util.Arrays.sort(cases);
+				for (File c : cases) {
+					int n = read(c).getJSONArray("queries").length();
+					for (int q = 0; q < n; q++) {
+						JSONObject out;
+						try {
+							out = sizes(new File(args[1]), t.getName(), c.getName(), q);
+						} catch (Throwable e) {
+							out = new JSONObject().put("key", key(t.getName(), c.getName(), q)).put("error", String.valueOf(e));
+						}
+						System.out.println("H9S " + out);
+						System.out.flush();
+					}
+				}
+			}
+			System.exit(0);
+		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query H9DIR THEORY CASE INDEX");
+			System.err.println("usage: H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX]");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));

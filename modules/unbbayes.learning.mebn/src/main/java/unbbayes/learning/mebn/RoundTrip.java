@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.Network;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -68,13 +69,77 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
+		return query(mebn, gates, false, resident, arguments);
+	}
+
+	/** Thrown in place of the compilation by the sizes-only generator; carries the largest clique of the triangulated network. */
+	static final class SizesReached extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+		final long largestCliqueCells;
+
+		SizesReached(long cells) {
+			super("largest clique " + cells + " cells");
+			this.largestCliqueCells = cells;
+		}
+	}
+
+	/**
+	 * The cells of the largest clique of the network of the query, triangulated as the engine triangulates it (minimum weight) and before any
+	 * inference: the SSBN is built, the engine's compilation is replaced by the moral graph and the triangulation, and no table is allocated for
+	 * the cliques. Cheap, and it is what the size limit of a query is judged on.
+	 */
+	public static long largestCliqueBeforeInference(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
+			String... arguments) throws Exception {
+		try {
+			query(mebn, nativeGates(exporter), true, resident, arguments);
+		} catch (Exception e) {
+			for (Throwable t = e; t != null; t = t.getCause()) {
+				if (t instanceof SizesReached) {
+					return ((SizesReached) t).largestCliqueCells;
+				}
+			}
+			throw e;
+		}
+		throw new IllegalStateException("the generator did not reach the compilation step");
+	}
+
+	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
+	static long largestClique(ProbabilisticNetwork net) {
+		unbbayes.prs.bn.JunctionTreeAlgorithm jta = new unbbayes.prs.bn.JunctionTreeAlgorithm(net);
+		jta.moralize(net);
+		List<unbbayes.prs.INode> order = jta.triangulate(net);
+		Map<unbbayes.prs.INode, Integer> position = new java.util.HashMap<unbbayes.prs.INode, Integer>();
+		for (int i = 0; i < order.size(); i++) {
+			position.put(order.get(i), i);
+		}
+		long largest = 0;
+		for (unbbayes.prs.INode v : order) {
+			long cells = ((unbbayes.prs.Node) v).getStatesSize();
+			for (unbbayes.prs.Node u : ((unbbayes.prs.Node) v).getAdjacents()) {
+				Integer pu = position.get(u);
+				if (pu != null && pu > position.get(v)) {
+					cells = (cells > Long.MAX_VALUE / u.getStatesSize()) ? Long.MAX_VALUE : cells * u.getStatesSize();
+				}
+			}
+			largest = Math.max(largest, cells);
+		}
+		return largest;
+	}
+
+	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
+			String... arguments) throws Exception {
 		List<String> warnings = unobservedGates(mebn, gates);
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		LaskeySSBNGenerator generator = sizesOnly ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
+				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()));
+			}
+		} : new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);

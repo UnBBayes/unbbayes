@@ -1,29 +1,44 @@
-"""H9's queries, each in its own JVM, with the peak memory of each (R27, #2076).
+"""H9's queries, each in its own JVM under ``heavyrun``, with the peak memory of each (R27, #2076, freeze record #2126).
 
-``python -m mebn_learning.h9_run H9DIR --out OUTDIR [--classpath CP]`` answers every query of the H9 cases in ``H9DIR`` (the folders written by
-``python -m mebn_learning.h9``) one after the other, each in a fresh JVM with the same ``-Xmx`` (a constant of this file, :data:`XMX`), and
-measures the peak resident memory of that JVM from outside, so the 17 heaviest queries of H9 are not measured as one group. It writes
-``h9-memory.json`` and ``h9-memory.md``: for each query its difference to the learner's exact posterior, its time, its peak memory in GB (two
-decimals) and the cells of the largest clique and of all cliques. A query that peaks above :data:`PEAK_LIMIT_GB`, that runs out of memory or that
-fails is an **R23 row**: it is listed with what is known about its size, never dropped. Run the whole command under the org's ``heavyrun`` (one heavy
-job at a time, a cap on the group's memory); the queries are sequential.
+``python -m mebn_learning.h9_run H9DIR --out OUTDIR --heavyrun PATH [--classpath CP] [--heavy]`` answers the queries of the H9 cases in ``H9DIR`` (the
+folders written by ``python -m mebn_learning.h9``) one after the other, each in a fresh JVM with the same ``-Xmx`` (a constant of this file,
+:data:`XMX`) and under ``heavyrun --max-gb 20``. R17's 20 GB is judged on heavyrun's peak **physical footprint**, which counts the compressed and
+swapped pages that the resident size leaves out; the peak resident size is recorded next to it. The run writes ``h9-memory.json`` and
+``h9-memory.md``: for each query the cells of the largest clique and of all cliques, the peak footprint, the peak RSS, the time and the difference to
+the learner's exact posterior. A query whose footprint passes 20.00 GB (heavyrun stops it), that runs out of memory or that fails is an **R23 row**:
+listed with its clique size from the sizes pass when there is one, never dropped.
+
+``--sizes`` is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum weight) and writes
+the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
+L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
 from . import mtheory
 
 XMX = "19g"  # R27: one value for every query, fixed here before the run
-PEAK_LIMIT_GB = 20.0  # R17: the whole process, at most 20 GB (GB = 2**30 bytes, as the process's resident size is read)
+PEAK_LIMIT_GB = (
+    20.0  # R17: the whole process's physical footprint, at most 20 GB (GB = 2**30 bytes, as heavyrun counts)
+)
 BAR = 1e-6  # H9's bar for the difference to the learner's posterior
 H9_QUERY_CLASS = "unbbayes.learning.mebn.H9Query"
+SIZES_XMX = "4g"  # building the SSBN and triangulating it needs no tables
+LIMITS = (2**20, 10**7, 10**8, 10**9)  # the size limits L of the redraw estimate
 GB = 2**30
+HEAVYRUN_EXIT_CAP = 77  # heavyrun stopped the run: its footprint passed the cap (or swap or pressure rose)
+HEAVYRUN_EXIT_LOCK = 75  # heavyrun could not take the lock: another heavy run held it
+
+_HEAVYRUN_LINE = re.compile(r"peak total ([0-9.]+) GB, peak of one process ([0-9.]+) GB")
 
 
 def heavy_queries() -> list[str]:
@@ -45,12 +60,37 @@ def list_queries(h9dir: Path, only: list[str] | None = None) -> list[tuple[str, 
     return out
 
 
-def run_measured(cmd: list[str], interval: float = 0.1) -> tuple[int, str, str, int]:
-    """Runs ``cmd`` and returns ``(exit code, stdout, stderr, peak resident bytes)``; the peak is read from ``ps`` while the process lives."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    peak = 0
-    import threading
+def _process_table() -> dict[int, tuple[int, int]]:
+    """``{pid: (parent pid, resident bytes)}`` for every process."""
+    done = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True, text=True, check=False)
+    table: dict[int, tuple[int, int]] = {}
+    for line in done.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and all(x.isdigit() for x in parts):
+            table[int(parts[0])] = (int(parts[1]), int(parts[2]) * 1024)
+    return table
 
+
+def _largest_descendant_rss(root: int, table: dict[int, tuple[int, int]]) -> int:
+    """The largest resident size among the descendants of ``root`` (the JVM, under the wrapper), not the wrapper itself."""
+    children: dict[int, list[int]] = {}
+    for pid, (ppid, _rss) in table.items():
+        children.setdefault(ppid, []).append(pid)
+    best, stack = 0, list(children.get(root, []))
+    while stack:
+        pid = stack.pop()
+        best = max(best, table[pid][1])
+        stack.extend(children.get(pid, []))
+    return best
+
+
+def run_measured(cmd: list[str], interval: float = 0.1) -> tuple[int, str, str, int]:
+    """Runs ``cmd`` and returns ``(exit code, stdout, stderr, peak RSS in bytes)``.
+
+    The peak resident size is the largest of any descendant of ``cmd`` (the JVM under heavyrun), sampled from ``ps`` while it runs; with no
+    descendant (a command that is the JVM itself) it is the process's own.
+    """
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     chunks: dict[str, str] = {}
 
     def drain(name: str, stream) -> None:
@@ -59,31 +99,85 @@ def run_measured(cmd: list[str], interval: float = 0.1) -> tuple[int, str, str, 
     threads = [threading.Thread(target=drain, args=(n, s)) for n, s in (("out", proc.stdout), ("err", proc.stderr))]
     for t in threads:
         t.start()
+    peak = 0
     while proc.poll() is None:
-        peak = max(peak, _rss_bytes(proc.pid))
+        table = _process_table()
+        sample = _largest_descendant_rss(proc.pid, table) or table.get(proc.pid, (0, 0))[1]
+        peak = max(peak, sample)
         time.sleep(interval)
     for t in threads:
         t.join()
     return proc.returncode, chunks.get("out", ""), chunks.get("err", ""), peak
 
 
-def _rss_bytes(pid: int) -> int:
-    done = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, check=False)
-    try:
-        return int(done.stdout.strip()) * 1024
-    except ValueError:
-        return 0
+def heavyrun_command(
+    heavyrun: Path, key: str, cmd: list[str], limit_gb: float = PEAK_LIMIT_GB, wait_min: float = 600
+) -> list[str]:
+    """``python3 heavyrun.py --label KEY --max-gb LIMIT --wait-min N -- CMD``: one heavy job at a time, stopped past ``limit_gb`` of footprint."""
+    return [
+        sys.executable,
+        str(heavyrun),
+        "--label",
+        key,
+        "--max-gb",
+        f"{limit_gb:g}",
+        "--wait-min",
+        f"{wait_min:g}",
+        "--",
+        *cmd,
+    ]
 
 
-def classify(key: str, code: int, out: str, err: str, peak: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
-    """One row of the report. ``status`` is ``ok`` or one of the R23 reasons: ``over_limit``, ``out_of_memory``, ``failed``, or ``different``."""
-    row: dict = {"key": key, "peak_rss_gb": round(peak / GB, 2)}
+def parse_heavyrun(err: str) -> tuple[float | None, float | None]:
+    """``(peak total footprint GB, peak footprint of one process GB)`` from heavyrun's closing line, ``None`` when it is not there."""
+    found = _HEAVYRUN_LINE.findall(err)
+    if not found:
+        return None, None
+    total, one = found[-1]
+    return float(total), float(one)
+
+
+def classify(
+    key: str,
+    code: int,
+    out: str,
+    err: str,
+    rss: int,
+    limit_gb: float = PEAK_LIMIT_GB,
+    sizes: dict[str, int] | None = None,
+) -> dict:
+    """One row of the report.
+
+    ``status`` is ``ok`` or one of the R23 reasons: ``over_limit`` (footprint past the limit, heavyrun stopped it), ``out_of_memory``, ``failed``
+    or ``different`` (a posterior beyond the bar). ``peak_footprint_gb`` is heavyrun's peak total, ``peak_rss_gb`` the resident peak.
+    """
+    total, one = parse_heavyrun(err)
+    row: dict = {
+        "key": key,
+        "peak_footprint_gb": None if total is None else round(total, 2),
+        "peak_footprint_one_process_gb": None if one is None else round(one, 2),
+        "peak_rss_gb": round(rss / GB, 2),
+        "largest_clique_before_inference": (sizes or {}).get(key),
+    }
     line = next((ln for ln in out.splitlines() if ln.startswith("H9Q ")), None)
     if code != 0 or line is None:
         oom = "OutOfMemoryError" in err or code == 137
-        row.update(status="out_of_memory" if oom else "failed", difference=None, seconds=None)
-        row.update(largest_clique_cells=None, total_clique_cells=None, kind=None)
-        row["reason"] = "OutOfMemoryError" if oom else (err.strip().splitlines() or [f"exit code {code}"])[-1][:200]
+        stopped = code == HEAVYRUN_EXIT_CAP
+        row.update(difference=None, seconds=None, largest_clique_cells=None, total_clique_cells=None, kind=None)
+        if stopped:
+            row["status"] = "over_limit"
+            row["reason"] = f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
+        elif code == HEAVYRUN_EXIT_LOCK:
+            row["status"] = "failed"
+            row["reason"] = "heavyrun could not take its lock (another heavy run); not run"
+        elif oom:
+            row["status"] = "out_of_memory"
+            row["reason"] = "OutOfMemoryError"
+        else:
+            row["status"] = "failed"
+            row["reason"] = (
+                [ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"]
+            )[-1][:200]
         return row
     data = json.loads(line[4:])
     row.update(
@@ -93,7 +187,8 @@ def classify(key: str, code: int, out: str, err: str, peak: int, limit_gb: float
         largest_clique_cells=data["largest_clique_cells"],
         total_clique_cells=data["total_clique_cells"],
     )
-    if row["peak_rss_gb"] > limit_gb:
+    footprint = row["peak_footprint_gb"]
+    if footprint is not None and footprint > limit_gb:
         row["status"] = "over_limit"
     elif data["difference"] > BAR:
         row["status"] = "different"
@@ -102,27 +197,33 @@ def classify(key: str, code: int, out: str, err: str, peak: int, limit_gb: float
     return row
 
 
-def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
-    def cells(v) -> str:
-        return "not measured" if v is None else f"{v:,}"
+def _cells(v) -> str:
+    return "not measured" if v is None else f"{v:,}"
 
+
+def _gb(v) -> str:
+    return "not measured" if v is None else f"{v:.2f}"
+
+
+def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
     out = [
         "# H9 memory per query (R27)",
         "",
         (
-            f"One JVM per query, `-Xmx{xmx}`, sequential. Peak = the process's resident memory, in GB (2^30 bytes), read from outside. "
-            f"Limit {limit_gb:.2f} GB (R17). Bar for the difference: {BAR:.0e}."
+            f"One JVM per query under `heavyrun --max-gb {limit_gb:g}`, `-Xmx{xmx}`, sequential. **Footprint** = heavyrun's peak physical footprint "
+            f"(compressed and swapped pages included), the figure R17's {limit_gb:.2f} GB is judged on; **RSS** = the JVM's peak resident size. "
+            f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree."
         ),
         "",
-        "| query | kind | difference | seconds | peak GB | largest clique (cells) | all cliques (cells) | status |",
-        "|---|---|---|---|---|---|---|---|",
+        "| query | kind | largest clique (cells) | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         diff = "-" if r["difference"] is None else f"{r['difference']:.1e}"
         secs = "-" if r["seconds"] is None else f"{r['seconds']:.0f}"
         out.append(
-            f"| {r['key']} | {r['kind'] or '-'} | {diff} | {secs} | {r['peak_rss_gb']:.2f} | {cells(r['largest_clique_cells'])} | "
-            f"{cells(r['total_clique_cells'])} | {r['status']} |"
+            f"| {r['key']} | {r['kind'] or '-'} | {_cells(r['largest_clique_cells'])} | {_cells(r['total_clique_cells'])} | "
+            f"{_gb(r['peak_footprint_gb'])} | {_gb(r['peak_rss_gb'])} | {secs} | {diff} | {r['status']} |"
         )
     r23 = [r for r in rows if r["status"] != "ok"]
     out += ["", f"**{len(rows)} queries; {len(rows) - len(r23)} ok; {len(r23)} R23 rows.**", ""]
@@ -131,18 +232,38 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
         for r in r23:
             why = (
                 r.get("reason")
-                or {"over_limit": f"peak above {limit_gb:.2f} GB", "different": "difference above the bar"}[r["status"]]
+                or {"over_limit": f"footprint above {limit_gb:.2f} GB", "different": "difference above the bar"}[
+                    r["status"]
+                ]
+            )
+            size = (
+                r["largest_clique_cells"]
+                if r["largest_clique_cells"] is not None
+                else r.get("largest_clique_before_inference")
             )
             out.append(
-                f"- `{r['key']}`: {r['status']} ({why}); peak {r['peak_rss_gb']:.2f} GB; largest clique {cells(r['largest_clique_cells'])} cells."
+                f"- `{r['key']}`: {r['status']} ({why}); footprint {_gb(r['peak_footprint_gb'])} GB; RSS {_gb(r['peak_rss_gb'])} GB; "
+                f"largest clique {_cells(size)} cells."
             )
         out.append("")
     return "\n".join(out)
 
 
+def load_sizes(out: Path) -> dict[str, int]:
+    f = out / "h9-sizes.json"
+    if not f.is_file():
+        return {}
+    return {
+        r["key"]: r["largest_clique_cells"]
+        for r in json.loads(f.read_text())["queries"]
+        if r.get("largest_clique_cells") is not None
+    }
+
+
 def run_all(
     h9dir: Path,
     out: Path,
+    heavyrun: Path,
     classpath: str | None = None,
     java: str | None = None,
     only: list[str] | None = None,
@@ -150,15 +271,19 @@ def run_all(
     limit_gb: float = PEAK_LIMIT_GB,
 ) -> list[dict]:
     rows: list[dict] = []
+    sizes = load_sizes(out)
     for theory, case, q in list_queries(h9dir, only):
         key = f"{theory}:{case}:{q}"
-        cmd = mtheory.java_command(
+        jvm = mtheory.java_command(
             [str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{xmx}",)
         )
-        code, so, se, peak = run_measured(cmd)
-        row = classify(key, code, so, se, peak, limit_gb)
+        code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
+        row = classify(key, code, so, se, rss, limit_gb, sizes)
         rows.append(row)
-        print(f"{key}: {row['status']} peak {row['peak_rss_gb']:.2f} GB", flush=True)
+        print(
+            f"{key}: {row['status']} footprint {_gb(row['peak_footprint_gb'])} GB, RSS {_gb(row['peak_rss_gb'])} GB",
+            flush=True,
+        )
         out.mkdir(parents=True, exist_ok=True)
         (out / "h9-memory.json").write_text(
             json.dumps({"xmx": xmx, "limit_gb": limit_gb, "queries": rows}, indent=1) + "\n"
@@ -167,12 +292,71 @@ def run_all(
     return rows
 
 
+def sizes_summary(rows: list[dict], limits: tuple[int, ...] = LIMITS) -> dict:
+    """How many queries have a largest clique above each limit L, of those that could be sized."""
+    sized = [r["largest_clique_cells"] for r in rows if r.get("largest_clique_cells") is not None]
+    return {
+        "queries": len(rows),
+        "sized": len(sized),
+        "errors": len(rows) - len(sized),
+        "largest": max(sized) if sized else None,
+        "above": {str(limit): sum(1 for c in sized if c > limit) for limit in limits},
+    }
+
+
+def render_sizes(rows: list[dict], summary: dict) -> str:
+    out = [
+        "# H9 largest clique per query, triangulated before inference",
+        "",
+        (
+            "Minimum-weight triangulation as the engine does it, on the SSBN of each query; no tables, no propagation. "
+            f"{summary['queries']} queries; {summary['sized']} sized, {summary['errors']} could not be built."
+        ),
+        "",
+        "| limit L (cells) | queries with a largest clique above L | share |",
+        "|---|---|---|",
+    ]
+    for limit, n in summary["above"].items():
+        share = n / summary["sized"] if summary["sized"] else 0
+        out.append(f"| {int(limit):,} | {n} | {share:.1%} |")
+    out += [
+        "",
+        f"Largest of all: {_cells(summary['largest'])} cells.",
+        "",
+        "| query | kind | largest clique (cells) |",
+        "|---|---|---|",
+    ]
+    for r in rows:
+        cells = r.get("largest_clique_cells")
+        out.append(
+            f"| {r['key']} | {r.get('kind', '-')} | {'error: ' + r['error'][:80] if cells is None else f'{cells:,}'} |"
+        )
+    return "\n".join(out) + "\n"
+
+
+def run_sizes(
+    h9dir: Path, out: Path, classpath: str | None = None, java: str | None = None, prefix: str | None = None
+) -> list[dict]:
+    args = ["--sizes", str(h9dir)] + ([prefix] if prefix else [])
+    cmd = mtheory.java_command(args, classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{SIZES_XMX}",))
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
+    if done.returncode != 0 or not rows:
+        raise mtheory.JavaSideError(f"the sizes pass failed (exit {done.returncode}): {done.stderr.strip()[-300:]}")
+    out.mkdir(parents=True, exist_ok=True)
+    summary = sizes_summary(rows)
+    (out / "h9-sizes.json").write_text(json.dumps({"summary": summary, "queries": rows}, indent=1) + "\n")
+    (out / "h9-sizes.md").write_text(render_sizes(rows, summary))
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument(
         "h9dir", type=Path, help="the folder with the h9-NN theory folders (python -m mebn_learning.h9 writes them)"
     )
-    p.add_argument("--out", type=Path, required=True, help="folder for h9-memory.json and h9-memory.md")
+    p.add_argument("--out", type=Path, required=True, help="folder for h9-memory.* (or h9-sizes.* with --sizes)")
+    p.add_argument("--heavyrun", type=Path, help="the org's core/heavyrun.py (required for the memory run)")
     p.add_argument(
         "--classpath",
         help="the Java class path, or a bridge jar (default: $MEBN_LEARNING_CLASSPATH, else the cached bridge jar)",
@@ -184,11 +368,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="only the 17 heaviest queries (h9_heavy_queries.txt), the ones R27 measures",
     )
+    p.add_argument(
+        "--sizes",
+        action="store_true",
+        help="no inference: the largest clique of every query, triangulated before inference",
+    )
+    p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
-    only = args.only
-    if args.heavy:
-        only = heavy_queries()
-    rows = run_all(args.h9dir, args.out, args.classpath, args.java, only)
+    if args.sizes:
+        rows = run_sizes(args.h9dir, args.out, args.classpath, args.java, args.theory_prefix)
+        print(f"sized {sum(1 for r in rows if r.get('largest_clique_cells') is not None)} of {len(rows)} queries")
+        return 0
+    if not args.heavyrun or not args.heavyrun.is_file():
+        p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
+    only = heavy_queries() if args.heavy else args.only
+    rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only)
     if any(r["status"] == "different" for r in rows):
         return 1
     return 3 if any(r["status"] != "ok" for r in rows) else 0

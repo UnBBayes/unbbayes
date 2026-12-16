@@ -1,4 +1,4 @@
-"""The R27 harness: one JVM per H9 query, peak memory and R23 rows (#2076)."""
+"""The R27 harness: one JVM per H9 query under heavyrun, footprint and RSS, R23 rows, the sizes pass (#2076)."""
 
 from __future__ import annotations
 
@@ -22,37 +22,73 @@ def _line(difference: float = 1e-8) -> str:
     return "noise\nH9Q " + json.dumps(data) + "\n"
 
 
+def _hr(total: float, one: float | None = None) -> str:
+    one = total if one is None else one
+    return f"heavyrun: k: exit 0; peak total {total} GB, peak of one process {one} GB (3 processes at most), 12 s, cap 20.0 GB, jobs limit 4\n"
+
+
 def test_an_answered_query_within_the_bar_and_the_limit_is_ok():
-    row = h9_run.classify("k", 0, _line(), "", int(6.004 * GB))
-    assert row["status"] == "ok" and row["peak_rss_gb"] == 6.0 and row["largest_clique_cells"] == 1000
+    row = h9_run.classify("k", 0, _line(), _hr(6.02), int(5.9 * GB))
+    assert (
+        row["status"] == "ok"
+        and row["peak_footprint_gb"] == 6.02
+        and row["peak_rss_gb"] == 5.9
+        and row["largest_clique_cells"] == 1000
+    )
 
 
-def test_a_peak_above_the_limit_is_an_r23_row_with_its_clique_size():
-    row = h9_run.classify("k", 0, _line(), "", int(20.2 * GB))
-    assert row["status"] == "over_limit" and row["largest_clique_cells"] == 1000
+def test_the_limit_is_judged_on_the_footprint_not_the_rss():
+    row = h9_run.classify("k", 0, _line(), _hr(20.4), int(18.0 * GB))
+    assert row["status"] == "over_limit" and row["peak_rss_gb"] == 18.0
+    assert h9_run.classify("k", 0, _line(), _hr(19.99), int(21.0 * GB))["status"] == "ok"
+
+
+def test_a_query_heavyrun_stopped_is_an_r23_row_with_its_size_before_inference():
+    row = h9_run.classify(
+        "k",
+        77,
+        "",
+        "heavyrun: k: exit 77; peak total 20.1 GB, peak of one process 20.1 GB; STOPPED: cap\n",
+        GB,
+        sizes={"k": 387420489},
+    )
+    assert (
+        row["status"] == "over_limit"
+        and row["peak_footprint_gb"] == 20.1
+        and row["largest_clique_before_inference"] == 387420489
+    )
+    assert "387,420,489" in h9_run.render([row], "19g", 20.0)
 
 
 def test_a_difference_above_the_bar_is_reported_as_different():
-    assert h9_run.classify("k", 0, _line(2e-6), "", GB)["status"] == "different"
+    assert h9_run.classify("k", 0, _line(2e-6), _hr(1.0), GB)["status"] == "different"
 
 
 def test_an_out_of_memory_query_is_an_r23_row_not_dropped():
-    row = h9_run.classify(
-        "k", 1, "", "Exception in thread main java.lang.OutOfMemoryError: Java heap space\n", int(18.82 * GB)
-    )
-    assert row["status"] == "out_of_memory" and row["peak_rss_gb"] == 18.82 and row["difference"] is None
+    err = "Exception in thread main java.lang.OutOfMemoryError: Java heap space\n" + _hr(18.82)
+    row = h9_run.classify("k", 1, "", err, int(18.5 * GB), sizes={"k": 1162261467})
+    assert row["status"] == "out_of_memory" and row["peak_footprint_gb"] == 18.82 and row["difference"] is None
     md = h9_run.render([row], "19g", 20.0)
-    assert "R23 rows" in md and "not measured" in md and "0 ok; 1 R23" in md
+    assert "R23 rows" in md and "not measured" in md and "0 ok; 1 R23" in md and "1,162,261,467" in md
 
 
-def test_another_failure_keeps_its_last_line():
-    row = h9_run.classify("k", 1, "", "boom\nIllegalStateException: no theory\n", GB)
+def test_another_failure_keeps_its_last_line_and_a_busy_lock_is_not_a_result():
+    row = h9_run.classify("k", 1, "", "boom\nIllegalStateException: no theory\n" + _hr(1.0), GB)
     assert row["status"] == "failed" and "no theory" in row["reason"]
+    assert "lock" in h9_run.classify("k", 75, "", "heavyrun: another heavy run holds the lock\n", 0)["reason"]
 
 
-def test_render_has_a_row_with_two_decimals(tmp_path: Path):
-    md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), "", int(8.254 * GB))], "19g", 20.0)
-    assert "| h9-01:case-00:0 | all_causes | 1.0e-08 | 2 | 8.25 | 1,000 | 5,000 | ok |" in md
+def test_render_has_the_columns_of_the_ruling_with_two_decimals():
+    md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), _hr(8.254), int(8.1 * GB))], "19g", 20.0)
+    assert (
+        "| largest clique (cells) | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |" in md
+    )
+    assert "| h9-01:case-00:0 | all_causes | 1,000 | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+
+
+def test_parse_heavyrun_reads_the_closing_line():
+    assert h9_run.parse_heavyrun("x\n" + _hr(19.33, 19.2)) == (19.33, 19.2)
+    assert h9_run.parse_heavyrun("nothing") == (None, None)
 
 
 def test_list_queries_orders_by_theory_case_and_index(tmp_path: Path):
@@ -65,25 +101,47 @@ def test_list_queries_orders_by_theory_case_and_index(tmp_path: Path):
     assert h9_run.list_queries(tmp_path, ["h9-02:case-00:1"]) == [("h9-02", "case-00", 1)]
 
 
-def test_the_java_command_runs_the_query_class_with_the_fixed_heap():
-    cmd = mtheory.java_command(
+def test_the_java_command_runs_the_query_class_with_the_fixed_heap_under_heavyrun():
+    jvm = mtheory.java_command(
         ["d", "t", "c", "0"], classpath="x.jar", java="java", main_class=h9_run.H9_QUERY_CLASS, jvm_options=("-Xmx19g",)
     )
     assert (
-        cmd[:3] == ["java", "-Djava.awt.headless=true", "-Xmx19g"]
-        and cmd[-5] == h9_run.H9_QUERY_CLASS
+        jvm[:3] == ["java", "-Djava.awt.headless=true", "-Xmx19g"]
+        and jvm[-5] == h9_run.H9_QUERY_CLASS
         and h9_run.XMX == "19g"
     )
+    cmd = h9_run.heavyrun_command(Path("/o/heavyrun.py"), "k", jvm)
+    assert cmd[1:3] == ["/o/heavyrun.py", "--label"] and "--max-gb" in cmd and cmd[cmd.index("--max-gb") + 1] == "20"
+    assert cmd[cmd.index("--") + 1 :] == jvm
 
 
-def test_the_peak_of_a_child_process_is_measured():
-    code, out, _err, peak = h9_run.run_measured(
-        ["python3", "-c", "x=bytearray(60*2**20); import time; time.sleep(0.5); print('hi')"], 0.05
+def test_the_peak_rss_of_a_child_of_the_command_is_measured():
+    code, _out, _err, peak = h9_run.run_measured(
+        [
+            "python3",
+            "-c",
+            "import subprocess; subprocess.run(['python3','-c','x=bytearray(60*2**20); import time; time.sleep(0.6); print(1)'])",
+        ],
+        0.05,
     )
-    assert code == 0 and out.strip() == "hi" and peak > 40 * 2**20
+    assert code == 0 and peak > 40 * 2**20
 
 
 def test_the_heavy_list_has_17_keys_in_the_driver_format():
     keys = h9_run.heavy_queries()
     assert len(keys) == 17 and len(set(keys)) == 17 and "h9-12:case-00:3" in keys
     assert all(k.count(":") == 2 for k in keys)
+
+
+def test_the_sizes_summary_counts_the_queries_above_each_limit():
+    rows = [
+        {"key": "a", "largest_clique_cells": 10},
+        {"key": "b", "largest_clique_cells": 2**21},
+        {"key": "c", "largest_clique_cells": 3 * 10**9},
+        {"key": "d", "error": "x"},
+    ]
+    s = h9_run.sizes_summary(rows)
+    assert s["queries"] == 4 and s["sized"] == 3 and s["errors"] == 1 and s["largest"] == 3 * 10**9
+    assert s["above"][str(2**20)] == 2 and s["above"][str(10**9)] == 1
+    md = h9_run.render_sizes(rows, s)
+    assert "| 1,048,576 | 2 | 66.7% |" in md and "error: x" in md
