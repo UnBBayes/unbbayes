@@ -1,0 +1,267 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.StringReader;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPOutputStream;
+
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.sun.net.httpserver.HttpServer;
+
+import unbbayes.gallery.GalleryCatalogue;
+import unbbayes.gallery.GalleryEntry;
+import unbbayes.gallery.GalleryFetcher;
+
+/** Issue #1801: the dialog shows licence and source before any download, refuses nothing unpinned, and reports failures in its strip. */
+public class GalleryOpenDialogTest {
+
+	private HttpServer server;
+	private byte[] gz;
+
+	@Before
+	public void start() throws IOException {
+		ByteArrayOutputStream b = new ByteArrayOutputStream();
+		try (GZIPOutputStream g = new GZIPOutputStream(b)) {
+			g.write("net { }\n".getBytes(StandardCharsets.UTF_8));
+		}
+		gz = b.toByteArray();
+		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/m.net.gz", ex -> {
+			ex.sendResponseHeaders(200, gz.length);
+			ex.getResponseBody().write(gz);
+			ex.close();
+		});
+		server.createContext("/slow.net.gz", ex -> {
+			try {
+				Thread.sleep(700);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			ex.sendResponseHeaders(200, gz.length);
+			ex.getResponseBody().write(gz);
+			ex.close();
+		});
+		server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {
+			Thread th = new Thread(r);
+			th.setDaemon(true);
+			return th;
+		}));
+		server.start();
+	}
+
+	@After
+	public void stop() {
+		server.stop(0);
+	}
+
+	private GalleryCatalogue catalogue(String sha) throws IOException {
+		String json = "{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"Model M\",\"url\":\"http://127.0.0.1:" + server.getAddress().getPort()
+				+ "/m.net.gz\",\"sha256\":\"" + sha + "\",\"nodes\":3,\"arcs\":2,\"citation\":\"A. Author. A paper. 2000.\","
+				+ "\"source\":\"test repository\",\"licence\":\"redistribution permitted\",\"licenceEvidence\":\"an email\"},"
+				+ "{\"id\":\"n\",\"title\":\"Other\",\"url\":\"http://x/n.net.gz\",\"sha256\":\"" + sha + "\",\"nodes\":9,\"arcs\":9}]}";
+		return GalleryCatalogue.parse(new StringReader(json));
+	}
+
+	private void edt(Runnable r) throws Exception {
+		SwingUtilities.invokeAndWait(r);
+	}
+
+	private void waitIdle(GalleryOpenDialog d) throws Exception {
+		for (int i = 0; i < 100; i++) {
+			final boolean[] busy = new boolean[1];
+			edt(() -> busy[0] = d.busy());
+			if (!busy[0]) {
+				edt(() -> { });
+				return;
+			}
+			Thread.sleep(50);
+		}
+		fail("the download did not finish");
+	}
+
+	@Test
+	public void catalogueRefusesAnEntryWithoutAPin() {
+		for (String bad : new String[] { "", "abc", "z".repeat(64) }) {
+			try {
+				GalleryCatalogue.parse(new StringReader("{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"M\",\"url\":\"https://x/m\","
+						+ "\"sha256\":\"" + bad + "\",\"nodes\":1,\"arcs\":0}]}"));
+				fail("a pin of '" + bad + "' must be refused");
+			} catch (IOException expected) {
+				assertTrue(expected.getMessage().contains("sha256"));
+			}
+		}
+		try {
+			GalleryCatalogue.parse(new StringReader("{\"version\":1,\"models\":[{\"id\":\"m\",\"title\":\"M\",\"url\":\"https://x/m\",\"nodes\":1,\"arcs\":0}]}"));
+			fail("a missing pin must be refused");
+		} catch (IOException expected) {
+			// fine
+		}
+	}
+
+	@Test
+	public void filterMatchesNameOrIdIgnoringCase() throws Exception {
+		List<GalleryEntry> all = catalogue("a".repeat(64)).getEntries();
+		assertEquals(2, GalleryOpenDialog.filter(all, "").size());
+		assertEquals(1, GalleryOpenDialog.filter(all, "MODEL").size());
+		assertEquals(1, GalleryOpenDialog.filter(all, " other ").size());
+		assertEquals(0, GalleryOpenDialog.filter(all, "zzz").size());
+	}
+
+	@Test
+	public void everyMessageExistsInEnglishAndPortuguese() {
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			ResourceBundle b = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l);
+			for (String key : new String[] { "galleryOpenItem", "galleryTitle", "gallerySearch", "galleryAModel", "galleryAUrl",
+					"galleryUrlWarning", "galleryDownloadNote", "galleryOpen", "galleryCancel", "galleryTryAgain", "galleryErrOffline",
+					"galleryErrSourceDown", "galleryErrChecksum", "galleryErrTooLarge", "galleryErrBadAddress", "galleryErrUnreadable",
+					"galleryErrOther", "galleryDownloading", "galleryOpened" }) {
+				assertNotNull(l + " " + key, b.getString(key));
+			}
+		}
+		assertEquals("Abrir da galeria...", ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", new Locale("pt")).getString("galleryOpenItem"));
+	}
+
+	@Test
+	public void licenceAndSourceAreShownBeforeAnyDownload() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue("a".repeat(64))), new GalleryFetcher(true, 3000), f -> fail("no download yet")));
+		String html = d[0].detailsText();
+		assertEquals("Model M", d[0].selected().getTitle());
+		assertTrue(html, html.contains("redistribution permitted"));
+		assertTrue(html, html.contains("an email"));
+		assertTrue(html, html.contains("test repository"));
+		assertTrue(html, html.contains("/m.net.gz"));
+		assertTrue(html, html.contains("A. Author"));
+		edt(d[0]::dispose);
+	}
+
+	@Test
+	public void rightPinHandsTheFileToTheOpener() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		AtomicReference<File> opened = new AtomicReference<File>();
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue(GalleryFetcher.sha256(gz))), new GalleryFetcher(true, 3000),
+				opened::set));
+		edt(d[0]::clickOpen);
+		waitIdle(d[0]);
+		Thread.sleep(200);
+		edt(() -> { });
+		assertNotNull(opened.get());
+		assertTrue(opened.get().isFile());
+		assertEquals("m.net", opened.get().getName());
+	}
+
+	@Test
+	public void wrongPinShowsTheMessageInTheStripAndOpensNothing() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		AtomicReference<File> opened = new AtomicReference<File>();
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> catalogue("0".repeat(64))), new GalleryFetcher(true, 3000), opened::set));
+		edt(d[0]::clickOpen);
+		waitIdle(d[0]);
+		String[] status = new String[1];
+		edt(() -> status[0] = d[0].statusText());
+		assertEquals(null, opened.get());
+		assertTrue(status[0], status[0].contains("nothing was opened") || status[0].contains("nada foi aberto"));
+		// a picture of the dialog, painted into an image (never a screen capture), for the docs
+		String out = System.getProperty("gallery.screenshot");
+		if (out != null) {
+			edt(() -> {
+				BufferedImage img = new BufferedImage(720, 520, BufferedImage.TYPE_INT_RGB);
+				d[0].addNotify(); // gives the components peers, so that they lay out and paint without showing a window
+				d[0].setSize(720, 520);
+				d[0].validate();
+				java.awt.Graphics2D g = img.createGraphics();
+				g.setColor(java.awt.Color.WHITE);
+				g.fillRect(0, 0, 720, 520);
+				g.dispose();
+				d[0].getContentPane().printAll(img.getGraphics());
+				try {
+					javax.imageio.ImageIO.write(img, "png", new File(out));
+				} catch (IOException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+		}
+		edt(d[0]::dispose);
+	}
+
+	private interface Thrower<T> {
+		T get() throws Exception;
+	}
+
+	private static <T> T uncheck(Thrower<T> t) {
+		try {
+			return t.get();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Headless: credit, source and licence are all in the details HTML (the Uber TL's second condition). */
+	@Test
+	public void detailsHtmlHasCreditSourceAndLicenceHeadless() throws Exception {
+		GalleryEntry e = catalogue("a".repeat(64)).find("m");
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			String html = GalleryOpenDialog.detailsHtml(e, ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", l));
+			assertTrue(html, html.contains("Model M"));
+			assertTrue(html, html.contains("A. Author. A paper. 2000."));
+			assertTrue(html, html.contains("test repository"));
+			assertTrue(html, html.contains("/m.net.gz"));
+			assertTrue(html, html.contains("redistribution permitted"));
+			assertTrue(html, html.contains("an email"));
+		}
+		assertEquals("", GalleryOpenDialog.detailsHtml(null, ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources")));
+	}
+
+	@Test
+	public void typedUrlKeepsItsFileNameMinusGz() {
+		assertEquals("asia.net", GalleryOpenDialog.targetName("https://x.org/m/asia.net.gz"));
+		assertEquals("asia.net", GalleryOpenDialog.targetName("https://x.org/m/asia.net"));
+		assertEquals("a.net", GalleryOpenDialog.targetName("https://x.org/a.net?token=1#top"));
+		assertEquals("a.net.gz", GalleryOpenDialog.targetName("https://x.org/a.net.gz?dl=1")); // not unpacked, so not renamed
+		assertEquals("a_b_.net", GalleryOpenDialog.targetName("https://x.org/a b%.net"));
+		assertEquals("model.net", GalleryOpenDialog.targetName("https://x.org/"));
+		assertEquals("model.net", GalleryOpenDialog.targetName("https://x.org/.."));
+	}
+
+	/** Closing the window during a download stops it, and the model is not opened when the download ends anyway. */
+	@Test
+	public void closingDuringADownloadOpensNothing() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		AtomicReference<File> opened = new AtomicReference<File>();
+		String slowJson = "{\"version\":1,\"models\":[{\"id\":\"s\",\"title\":\"Slow\",\"url\":\"http://127.0.0.1:" + server.getAddress().getPort()
+				+ "/slow.net.gz\",\"sha256\":\"" + GalleryFetcher.sha256(gz) + "\",\"nodes\":1,\"arcs\":0}]}";
+		GalleryOpenDialog[] d = new GalleryOpenDialog[1];
+		edt(() -> d[0] = new GalleryOpenDialog(null, uncheck(() -> GalleryCatalogue.parse(new StringReader(slowJson))), new GalleryFetcher(true, 5000),
+				opened::set));
+		edt(d[0]::clickOpen);
+		Thread.sleep(100);
+		edt(d[0]::closeBox);
+		Thread.sleep(1200);
+		edt(() -> { });
+		assertEquals(null, opened.get());
+	}
+}

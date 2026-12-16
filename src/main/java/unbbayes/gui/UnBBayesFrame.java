@@ -1053,6 +1053,11 @@ public class UnBBayesFrame extends JFrame {
 
 		JMenuItem openItem = new JMenuItem(resource.getString("openItem"),
 				iconController.getOpenIcon());
+		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
+		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
+		// the checked download is opened the way a chosen file is (module choice, load warnings)
+		galleryItem.addActionListener(ev -> GalleryOpenDialog.show(UnBBayesFrame.this, file -> new OpenFileUsingModulesActionListener(file)
+				.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "gallery"))));
 		JMenuItem saveItem = new JMenuItem(resource.getString("saveItem"),
 				iconController.getSaveIcon());
 		JMenuItem saveAsItem = new JMenuItem(resource.getString("saveAsItem"),
@@ -1221,6 +1226,7 @@ public class UnBBayesFrame extends JFrame {
 		// newMenu.add(newOOBN);
 		fileMenu.add(newMenu);
 		fileMenu.add(openItem);
+		fileMenu.add(galleryItem);
 		fileMenu.add(saveItem);
 		fileMenu.add(saveAsItem);
 		fileMenu.addSeparator();

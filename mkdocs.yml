@@ -140,6 +140,7 @@ nav:
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
           - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
+          - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
@@ -195,6 +196,7 @@ nav:
       - Ask more of your network in the browser: tutorials/web-evidence.md
       - Build, organise and share in the browser: tutorials/web-build.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
+      - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
       - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
