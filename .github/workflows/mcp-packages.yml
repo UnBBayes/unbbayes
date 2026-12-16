@@ -145,6 +145,22 @@ jobs:
           unzip -l target/mcp-release/unbbayes-probability-skill.zip | grep -q " unbbayes-probability/SKILL.md$" ||
             { echo "no SKILL.md in the skill zip" >&2; exit 1; }
 
+      # The entry for the official MCP Registry (#1313): the checked-in template must be valid against the registry's
+      # JSON Schema, and the one made from the .mcpb built here (the version of this pom, its release URL, its SHA-256)
+      # must be too, so a release cannot go out with a stale hash. It is kept next to the packages for the release step.
+      - name: Registry entry (server.json)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/registry-venv"
+          "$RUNNER_TEMP/registry-venv/bin/pip" install --quiet jsonschema==4.23.0
+          py="$RUNNER_TEMP/registry-venv/bin/python"
+          "$py" tools/release/mcp/test_registry.py
+          "$py" tools/release/mcp/registry.py check mcp/registry/server.json --require-schema
+          version=$(tools/release/central/pom-version.sh mcp/pom.xml | sed 's/-SNAPSHOT$//')
+          "$py" tools/release/mcp/registry.py generate --version "$version" --mcpb target/mcp-release/unbbayes-mcp-extension.mcpb \
+            --asset "unbbayes-mcp-$version.mcpb" --out target/mcp-release/server.json
+          "$py" tools/release/mcp/registry.py check target/mcp-release/server.json --mcpb target/mcp-release/unbbayes-mcp-extension.mcpb --require-schema
+          cat target/mcp-release/server.json
+
       - name: Checksums
         run: (cd target/mcp-release && shasum -a 256 *.zip *.mcpb > SHA256SUMS && cat SHA256SUMS)
 
@@ -156,6 +172,7 @@ jobs:
           path: |
             target/mcp-release/*.zip
             target/mcp-release/*.mcpb
+            target/mcp-release/server.json
             target/mcp-release/SHA256SUMS
           if-no-files-found: error
           retention-days: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 14 || 1 }}
