@@ -149,6 +149,21 @@ public class SimpleSSBNNodeUtils {
 					}	
 				}
 				
+				// a node reached through two input nodes of one MFrag (e.g. Z(oP) and Z(oP2), with oP
+				// and oP2 bound to the same entity) has one OV binding per input node; record each
+				// one, so an "if any" clause on either OV finds it (issue #2086). The one above stays
+				// the arguments selected for the MFrag, as before.
+				for (OrdinaryVariable[] ovs : simple.getAllOvArraysForMFrag(inputNode.getMFrag())) {
+					if (ovs.length != ovArray.length) {
+						continue;	// not a binding of this input node's arguments
+					}
+					List<OVInstance> alternative = new ArrayList<OVInstance>();
+					for (int i = 0; i < ovs.length; i++) {
+						alternative.add(OVInstance.getInstance(ovs[i], simple.getEntityArray()[i]));
+					}
+					ssbnNode.addAlternativeArgumentsForMFrag(inputNode.getMFrag(), alternative);
+				}
+				
 				ssbnNode.addArgumentsForMFrag(
 						inputNode.getMFrag(), 
 						argumentsForMFrag); 
