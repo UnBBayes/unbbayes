@@ -13,3 +13,8 @@ BUG LIST
 Number	Request ID	Summary
 3	560		The PRM window was in English in every language, and its title was the file name in lower case; its tabs, buttons, tool tips and messages now come from English and Portuguese texts, and the title keeps the file's name.
 4	2178		With PRM installed, the console warned at every start that no PRMIO plug-in was loaded and that UnBBayes would not be able to open or save networks, although PRM opens and saves .sql files with its own IO. The warning is gone, and Plugins > Reload Plugins no longer drops that IO.
+
+
+UNBBAYES PLUGIN - PRM VERSION 0.1.2
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: its classes are those of 0.1.1 (released with 4.38.64 and 4.48.85); the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2331).
