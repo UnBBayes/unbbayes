@@ -1086,3 +1086,30 @@ and R15 and R16 in
         agreement;
       - the frozen theories are scanned for #2192's pattern (R34);
       - the sha256 of the drawn case files is recorded.
+50. **H9 run freeze, part 3b: H9's data set and its seeds.** Recorded by the Org research lead on 17 December 2026. No
+    confirmatory H9 data exist, and no confirmation seed has been derived from any commit.
+    - **The gap in part 3.** Plan §1, rule 1, says the run freeze lists every *S* it uses, and rule 2 derives the
+      seeds from the SHA of the run-freeze commit and *S*. Part 3 (entry 49, pull request #2349, merged as
+      `a801469b55768be4f8d8f1e8f3204df7994f6073`) named the run commit but no *S* for H9, and no entry before it
+      did. It also did not say how base + *i* becomes H9's 20 theories. Naming *S* after that merge would choose it
+      when the SHA that seeds it is already known, which rule 2 is there to prevent. So no seed is derived from
+      `a801469b5`, and nothing is drawn or run on it. Per rule 2, the report gives it as a run freeze that was
+      superseded before use, for this reason.
+    - **H9's data set.** *S* = `H9/theories`. It is the only *S* of H9: the cases and queries of each theory come
+      from that theory's seed through the generator's own streams at `1a8f0e533` (case worlds from
+      `numpy.random.default_rng([seed, case, attempt])`, queries from `seed * 100 + case`).
+    - **From base + *i* to 20 theories.** The candidates are base + *i* for *i* = 0, 1, 2, ... in that order. A
+      candidate whose learned theory has no parent is skipped, by the generator's rule for development seeds. A
+      candidate from 1 to 1000 is also skipped, so that no development seed is used. The first 20 candidates that
+      are not skipped are H9's 20 theories. Part 4 lists every candidate it skipped and why.
+    - **How the draw is made.** Generation is deterministic per seed. Part 4 runs, from a clean checkout of
+      `1a8f0e533`, `python -m mebn_learning.h9 OUT --cap --seeds <base> <base + 1> ... <base + 19>` (`--cap` without
+      a value reads `SIZE_CAP_CELLS` and checks the engine as citable). If `seeds.json` lists *s*
+      skipped candidates, it runs again into a new folder with the next *s* candidates added, until 20 theories
+      are written. Every folder is kept and reported, and the last one is the draw.
+    - **The run freeze.** This pull request is now the run-freeze pull request of plan §1, rule 1. It is merged by
+      the Uber TL, who is not the author of the frozen code, with a merge commit (`--match-head-commit`), not a
+      squash or rebase. That merge commit is the run freeze of H9, and its SHA is `<c>` in
+      `seed_base(<c>, "H9/theories")`. Everything else in entry 49 stands: the run commit `1a8f0e533`, the cap, the
+      R31 evidence, and the list for part 4. Nobody derives seeds from any other SHA, including `a801469b5` and
+      this pull request's head.
