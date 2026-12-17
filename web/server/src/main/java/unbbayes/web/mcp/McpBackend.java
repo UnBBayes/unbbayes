@@ -12,6 +12,7 @@ import org.json.JSONObject;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.WebActions;
 import unbbayes.actions.ActionResult;
 import unbbayes.mcp.McpHints;
 import unbbayes.mcp.McpTools;
@@ -53,7 +54,7 @@ public class McpBackend implements ToolBackend {
 	private static final int LIST_LIMIT = 200;
 
 	private final NetworkService networks;
-	private final ActionRegistry registry = ActionRegistry.standardWithout(NetworkService.REFUSED);
+	private final ActionRegistry registry = WebActions.registry();
 	private final long timeoutSeconds;
 
 	/** The result field with a new network's owner token, as REST's create returns it (#1283). */
