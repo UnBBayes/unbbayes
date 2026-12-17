@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="151">
+				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1089">
 				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
 			</action>

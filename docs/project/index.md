@@ -26,10 +26,4 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
   tickets continue as GitHub issues labelled `from-sourceforge`.
 - Source code and issues: [github.com/UnBBayes/unbbayes](https://github.com/UnBBayes/unbbayes).
 - Paper describing UnBBayes: [`paper.md`](../../paper.md).
-
-## Planned
-
-Tracked in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151):
-
-- History and papers.
-- Migration from SourceForge: what moved where (code, wiki, files, tickets).
+- [History](history.md): how UnBBayes started, its papers, and what moved where from SourceForge.
