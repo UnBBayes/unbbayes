@@ -46,6 +46,18 @@ export function Home({ messages, fetcher, open }: HomeProps) {
   const [work, setWork] = useState<Work>({ kind: 'idle' });
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
+  // counts and stores (#2137). A local or self-hosted copy sends nothing, so it shows no such line.
+  const [counting, setCounting] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetchInfo(fetcher)
+      .then((info) => current && setCounting(Boolean(info.analytics)))
+      .catch(() => current && setCounting(false));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
 
   // Back from the editor: the browser may restore this page from its back/forward cache (bfcache) exactly as it was left,
   // "Working…" with every button disabled, since the page never reloads (#2162). A restored page is idle again.
@@ -241,6 +253,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
         </section>
 
         <Networks messages={messages} fetcher={fetcher} />
+
+        {counting && (
+          <p className="home-note home-privacy">
+            {messages.privacyNote}{' '}
+            <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
+              {messages.privacyLinkText}
+            </a>
+          </p>
+        )}
       </main>
     </div>
   );

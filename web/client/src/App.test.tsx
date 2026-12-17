@@ -58,6 +58,43 @@ describe('Home', () => {
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
   }
 
+  it('the hosted copy, and only it, says what it counts and stores (#2137)', async () => {
+    // a copy that counts visits (the server gives an analytics endpoint) shows the line, linked to the docs
+    const hosted = service(() => Response.json({}), () => Response.json([]), { ...info, analytics: 'https://unbbayes-web.goatcounter.com/count' });
+    const view = render(<App messages={messagesFor('en')} fetcher={hosted.fetcher} />);
+    const link = await screen.findByRole('link', { name: 'What it counts and stores' });
+    expect(link.getAttribute('href')).toBe('https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy');
+    expect(screen.getByText(/GoatCounter, which uses no cookies/)).toBeTruthy();
+    expect(screen.getByText(/one technical cookie/)).toBeTruthy();
+    expect(screen.getByText(/keys to edit the ones you created/)).toBeTruthy();
+    view.unmount();
+
+    // the same line in Portuguese
+    const pt = service(() => Response.json({}), () => Response.json([]), { ...info, analytics: 'https://unbbayes-web.goatcounter.com/count' });
+    const ptView = render(<App messages={messagesFor('pt')} fetcher={pt.fetcher} />);
+    expect((await screen.findByRole('link', { name: 'O que ele conta e guarda' })).getAttribute('href')).toBe(
+      'https://unbbayes.org/unbbayes/pt/editor-web/#privacidade',
+    );
+    ptView.unmount();
+
+    // a local or self-hosted copy counts nothing, so it says nothing
+    let infoCalls = 0;
+    const plain = service(() => Response.json({})).fetcher;
+    const local = ((url: string, init?: RequestInit) => {
+      if (url === '/api/info') {
+        infoCalls += 1;
+      }
+      return plain(url, init);
+    }) as typeof fetch;
+    render(<App messages={messagesFor('en')} fetcher={local} />);
+    await screen.findByRole('button', { name: /New network/ });
+    // the page has asked the server (so the line was decided on its answer) before the absence is asserted
+    await waitFor(() => expect(infoCalls).toBeGreaterThanOrEqual(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('link', { name: 'What it counts and stores' })).toBeNull();
+    expect(screen.queryByText(/GoatCounter/)).toBeNull();
+  });
+
   it('a page restored from the back/forward cache is not stuck on "Working…" (#2162)', async () => {
     // Opening a network navigates away; Back then restores this page as it was left, without a reload
     const assign = vi.fn();

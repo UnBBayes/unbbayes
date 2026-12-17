@@ -14,7 +14,7 @@ export interface ObservedStorage {
   session_storage: string[];
   /** Every outside host (not the preview's own origin) the page requested. */
   hosts: string[];
-  /** Files written outside the working folder: a browser flow writes none. */
+  /** Not observed: a page writes files only through user downloads, which this flow does not trigger. */
   files: string[];
 }
 
