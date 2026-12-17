@@ -26,7 +26,10 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
-        # a product tag: only the plug-ins its GitHub release published are frozen (#2289)
+        # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
+        # (#2289), the core's included when the tag publishes the core's -dist.zip (#2356)
+    tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes [--shipped-all FILE]
+        # every current and every shipped version has a RELEASE.txt section (#2319)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -397,10 +400,12 @@ def is_core_tag(tag):
 
 
 def shipped_from_assets(names):
-    """``{artifactId: version}`` of the plug-in ZIPs among a release's asset names (#2289).
+    """``{artifactId: version}`` of the module ZIPs (``-dist.zip``) among a release's asset names (#2289).
 
-    ``unbbayes.prs.mebn-1.20.20-dist.zip`` -> ``{"unbbayes.prs.mebn": "1.20.20"}``; other assets
-    (``SHA256SUMS.txt``, the core's ``unbbayes-4.49.0.zip``) are not plug-ins and are left out."""
+    ``unbbayes.prs.mebn-1.20.20-dist.zip`` -> ``{"unbbayes.prs.mebn": "1.20.20"}``. The core's
+    ``unbbayes-4.49.0-dist.zip``, which a product tag such as ``learning-v1.15.0`` publishes beside its plug-in,
+    counts too: ``{"unbbayes": "4.49.0"}`` (#2356). Other assets (``SHA256SUMS.txt``, a core release's
+    ``unbbayes-4.49.0.zip``, ``unbbayes-mcp-1.2.1.zip``) are left out."""
     found = {}
     for name in names:
         match = _DIST_ASSET.fullmatch(name.strip())
@@ -417,6 +422,109 @@ def release_assets(root, tag, repo="UnBBayes/unbbayes"):
     return done.stdout.split() if done.returncode == 0 else None
 
 
+# ---------------------------------------------------------------- every shipped version has a section (#2319)
+
+#: a module ZIP on a release: the core's ``unbbayes-4.49.0.zip`` (or ``-dist.zip``) and a plug-in's
+#: ``unbbayes.prs.mebn-1.20.20-dist.zip``. ``unbbayes-mcp-1.2.1.zip`` and ``unbbayes-web-1.0.0-compose.zip`` don't match:
+#: the MCP server and the web version keep their own changelogs.
+_MODULE_ZIP = re.compile(r"(unbbayes(?:\.[A-Za-z0-9_.]+?)?)-(\d+(?:\.\d+)*)(?:-dist)?\.zip")
+
+
+#: the baseline of --check-shipped-notes (the Uber TL's ruling on #2319): every version shipped in this release or
+#: a later one needs a RELEASE.txt section; older releases aren't checked (their gaps are #2321). --since all widens it.
+SHIPPED_SINCE = "v4.49.0"
+
+
+def _in_scope(tag, since):
+    """True when a release ``tag`` counts for --check-shipped-notes by its name: a core ``v*`` tag at or after
+    ``since``, or any product tag. ``since`` None: all. Product tags published before the baseline are left out by
+    ``published_assets``, which knows the publish dates."""
+    if since is None or not re.fullmatch(r"v\d+(\.\d+)*", tag):
+        return True
+    return _version_key(tag[1:]) >= _version_key(since[1:])
+
+
+def shipped_module_versions(records, since=SHIPPED_SINCE):
+    """``{artifactId: {version: [tags]}}`` from ``(tag, asset name)`` records of published releases whose tag is in
+    scope (``_in_scope``, #2319)."""
+    found = {}
+    for tag, name in records:
+        if not _in_scope(tag, since):
+            continue
+        match = _MODULE_ZIP.fullmatch(name.strip())
+        if match:
+            found.setdefault(match.group(1), {}).setdefault(match.group(2), []).append(tag)
+    return found
+
+
+def published_assets(root, repo="UnBBayes/unbbayes", since=SHIPPED_SINCE):
+    """``[(tag, asset name)]`` of every published final release of ``repo`` (drafts and pre-releases left out) that
+    was published no earlier than the ``since`` release (None: all), or None if GitHub can't be read. Release
+    candidates are left out: what they ship is checked when the final ships."""
+    done = subprocess.run(["gh", "api", "--paginate", f"repos/{repo}/releases", "--jq",
+                           '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name as $t '
+                           '| .published_at as $p | .assets[] | "\\($t) \\($p) \\(.name)"'],
+                          cwd=str(root), capture_output=True, text=True)
+    if done.returncode != 0:
+        return None
+    rows = [line.split(None, 2) for line in done.stdout.splitlines() if len(line.split(None, 2)) == 3]
+    return assets_since(rows, since)
+
+
+def assets_since(rows, since):
+    """``[(tag, asset name)]`` of ``(tag, published_at, asset name)`` rows published at or after the ``since`` tag's
+    release (ISO times compare as text). None, or a baseline that isn't among the rows, keeps every row."""
+    baseline = min((p for t, p, _ in rows if t == since), default=None) if since else None
+    return [(t, name) for t, p, name in rows if baseline is None or p >= baseline]
+
+
+def _notes_for(root, folder):
+    """The RELEASE.txt of the module in ``folder``: its own, or the nearest one above it inside the module
+    (``modules/unbbayes.prs.sbn/RELEASE.txt`` for ``modules/unbbayes.prs.sbn/plugin``), never the core's; or None."""
+    folder = Path(folder)
+    while True:
+        if (folder / "RELEASE.txt").is_file():
+            return folder / "RELEASE.txt"
+        if folder == root or folder.parent == root or folder.parent.name == "modules":
+            return None
+        folder = folder.parent
+
+
+def missing_notes_sections(root, versions, shipped):
+    """``(folder, artifactId, version, why)`` for each module version with no RELEASE.txt section (#2319).
+
+    Every version that shipped in a ZIP gets a section, even one that only says it was released with a core
+    release (the Uber TL's ruling, 2026-12-17, #2318): ``why`` is ``"current"`` for the version ``versions``
+    (versions.txt) names, or ``"shipped in <tags>"`` for one from ``shipped`` (``shipped_module_versions``).
+    A module's notes are its folder's RELEASE.txt or the nearest one above it in the module (``_notes_for``); a
+    module with a version to check and no notes reports ``"no RELEASE.txt"``. The aggregator
+    ``unbbayes.modules`` has no notes and ships no ZIP; it is left out. Shipped artifacts with no pom in the tree
+    any more (a removed module) are left out too."""
+    found = []
+    for pom in _files(root, "pom.xml"):
+        artifact, _ = _project(_read(pom))
+        if artifact is None or artifact == "unbbayes.modules":
+            continue
+        wanted = {}
+        if artifact in versions:
+            wanted[versions[artifact]] = ["current"]
+        for version, tags in shipped.get(artifact, {}).items():
+            wanted.setdefault(version, []).append("shipped in " + ", ".join(sorted(set(tags))))
+        wanted = {v: "; ".join(w) for v, w in wanted.items()}
+        if not wanted:
+            continue
+        notes = _notes_for(root, pom.parent)
+        folder = (notes.parent if notes else pom.parent).relative_to(root).as_posix() or "."
+        if notes is None:
+            found.append((folder, artifact, ", ".join(sorted(wanted, key=_version_key)), "no RELEASE.txt"))
+            continue
+        headers = {m.group(1) for m in _NOTES_HEADER.finditer(_read(notes))}
+        for version, why in sorted(wanted.items(), key=lambda kv: _version_key(kv[0])):
+            if version not in headers:
+                found.append((folder, artifact, version, why))
+    return found
+
+
 def frozen_notes_changes(root, tag, shipped=None):
     """Return ``(path, version, problem)`` for each released RELEASE.txt section that changed since
     ``tag`` (#1556). ``problem`` is ``"changed"`` or ``"removed"``.
@@ -431,9 +539,11 @@ def frozen_notes_changes(root, tag, shipped=None):
     beside them have every section frozen. Sections newer than the tag are free.
 
     ``shipped`` (``{artifactId: version}``, from ``shipped_from_assets``) is for a tag that released
-    only some plug-ins, such as ``plugins-v4.49.0-p1`` (#2289): then only the notes of a plug-in
-    whose ZIP the tag published are checked, up to the version it published, and every other
-    RELEASE.txt (the core's, the plug-ins it didn't ship, notes with no pom) is left alone. None
+    only some modules, such as ``plugins-v4.49.0-p1`` (#2289): then only the notes of a module
+    whose ``-dist.zip`` the tag published are checked, up to the version it published, and every other
+    RELEASE.txt (the modules it didn't ship, notes with no pom) is left alone. That includes the core's
+    notes when the tag publishes the core's ``-dist.zip``: ``learning-v1.15.0`` publishes
+    ``unbbayes-4.49.0-dist.zip``, so the core's sections up to 4.49.0 are frozen at it (#2356). None
     (a core ``v*`` tag) means every plug-in at the tag was released.
     """
     found = []
@@ -585,6 +695,14 @@ def main(argv=None):
     parser.add_argument("--shipped", default=None, type=Path,
                         help="with --check-frozen and a non-core tag (plugins-v*): a file of the tag's release "
                              "asset names, one per line, instead of reading them with gh (#2289)")
+    parser.add_argument("--check-shipped-notes", action="store_true",
+                        help="only check that every versions.txt version and every version a published release "
+                             "shipped in a ZIP has a RELEASE.txt section (#2319); reads the releases with gh")
+    parser.add_argument("--shipped-all", default=None, type=Path,
+                        help="with --check-shipped-notes: a file of 'tag asset-name' lines instead of reading GitHub")
+    parser.add_argument("--since", default=SHIPPED_SINCE,
+                        help="with --check-shipped-notes: the oldest core v* tag to count (default %(default)s); "
+                             "'all' counts every release")
     parser.add_argument("--repo", default="UnBBayes/unbbayes",
                         help="with --check-frozen and a non-core tag: the GitHub repository whose release to read")
     parser.add_argument("--exceptions", default=FROZEN_EXCEPTIONS, type=Path,
@@ -592,6 +710,21 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
+    if args.check_shipped_notes:
+        if args.shipped_all:
+            records = [tuple(line.split(None, 1)) for line in args.shipped_all.read_text(encoding="utf-8").splitlines()
+                       if len(line.split(None, 1)) == 2]
+        else:
+            records = published_assets(root, args.repo, None if args.since == "all" else args.since)
+            if records is None:
+                print("error: can't read the published releases (gh api); pass --shipped-all", file=sys.stderr)
+                return 1
+        since = None if args.since == "all" else args.since
+        missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since))
+        for folder, artifact, version, why in missing:
+            print(f"error: {folder}/RELEASE.txt: no section for {artifact} {version} ({why}); every version that "
+                  f"ships gets one, even 'released with UnBBayes <core>, no changes' (#2319, #2318)", file=sys.stderr)
+        return 1 if missing else 0
     if args.check_frozen:
         tag = args.tag or latest_release_tag(root)
         if not tag:
@@ -607,6 +740,9 @@ def main(argv=None):
                       f"pass --shipped with its asset names", file=sys.stderr)
                 return 1
             shipped = shipped_from_assets(names)
+            if not shipped:
+                # mcp-v*, web-v*: no module ZIP, so nothing is frozen at this tag; say so rather than pass silently
+                print(f"{tag} published no module ZIPs (-dist.zip); nothing is frozen at it (#2356)")
         exceptions_tag, exceptions = read_frozen_exceptions(args.exceptions)
         if shipped is not None and exceptions_tag != tag:
             # the file's cases belong to a core tag, which a product tag doesn't make stale: skip them quietly

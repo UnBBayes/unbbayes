@@ -146,6 +146,15 @@ jobs:
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
 
+      # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
+      # docs/design/versioning.md section 4). Only on release branches and tags: on main and in pull requests,
+      # versions.txt may name the next patch, which has no section until its release. Reads the releases with gh.
+      - name: Every shipped version has a RELEASE.txt section
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes --repo "$GITHUB_REPOSITORY"
+
       - name: Build
         run: mvn -B -DskipTests package
 
