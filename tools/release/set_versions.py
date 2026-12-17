@@ -25,6 +25,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
+    tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
+        # a product tag: only the plug-ins its GitHub release published are frozen (#2289)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -384,7 +386,38 @@ def read_frozen_exceptions(path):
     return tag, found
 
 
-def frozen_notes_changes(root, tag):
+#: a plug-in's release asset, ``<artifactId>-<version>-dist.zip`` (#2289)
+_DIST_ASSET = re.compile(r"(.+)-(\d+(?:\.\d+)*)-dist\.zip")
+
+
+def is_core_tag(tag):
+    """True for a final core release tag (``v4.49.0``), which ships every plug-in; False for a
+    product tag such as ``plugins-v4.49.0-p1``, which ships only the plug-ins among its assets (#2289)."""
+    return re.fullmatch(r"v\d+(\.\d+)*", tag) is not None
+
+
+def shipped_from_assets(names):
+    """``{artifactId: version}`` of the plug-in ZIPs among a release's asset names (#2289).
+
+    ``unbbayes.prs.mebn-1.20.20-dist.zip`` -> ``{"unbbayes.prs.mebn": "1.20.20"}``; other assets
+    (``SHA256SUMS.txt``, the core's ``unbbayes-4.49.0.zip``) are not plug-ins and are left out."""
+    found = {}
+    for name in names:
+        match = _DIST_ASSET.fullmatch(name.strip())
+        if match:
+            found[match.group(1)] = match.group(2)
+    return found
+
+
+def release_assets(root, tag, repo="UnBBayes/unbbayes"):
+    """The asset names of ``tag``'s GitHub release in ``repo`` (``gh release view``), or None if they
+    can't be read. ``repo`` is explicit: a checkout need not have a GitHub remote."""
+    done = subprocess.run(["gh", "release", "view", tag, "-R", repo, "--json", "assets", "--jq", ".assets[].name"],
+                          cwd=str(root), capture_output=True, text=True)
+    return done.stdout.split() if done.returncode == 0 else None
+
+
+def frozen_notes_changes(root, tag, shipped=None):
     """Return ``(path, version, problem)`` for each released RELEASE.txt section that changed since
     ``tag`` (#1556). ``problem`` is ``"changed"`` or ``"removed"``.
 
@@ -396,6 +429,12 @@ def frozen_notes_changes(root, tag):
     the plug-ins with ``--suffix ''``, so v4.49.0 shipped incrementalJT 1.0.5 from a
     ``1.0.5-SNAPSHOT`` pom. Sections up to that number are frozen. Notes with no ``pom.xml``
     beside them have every section frozen. Sections newer than the tag are free.
+
+    ``shipped`` (``{artifactId: version}``, from ``shipped_from_assets``) is for a tag that released
+    only some plug-ins, such as ``plugins-v4.49.0-p1`` (#2289): then only the notes of a plug-in
+    whose ZIP the tag published are checked, up to the version it published, and every other
+    RELEASE.txt (the core's, the plug-ins it didn't ship, notes with no pom) is left alone. None
+    (a core ``v*`` tag) means every plug-in at the tag was released.
     """
     found = []
     listing = _git(root, "ls-tree", "-r", "--name-only", tag)
@@ -407,7 +446,11 @@ def frozen_notes_changes(root, tag):
             continue
         folder = "/".join(parts[:-1])
         pom = _git(root, "show", f"{tag}:{folder + '/' if folder else ''}pom.xml")
-        released = _project(pom)[1] if pom else None
+        artifact, released = _project(pom) if pom else (None, None)
+        if shipped is not None:
+            if artifact not in shipped:
+                continue  # the tag didn't publish this plug-in: nothing of it was released here
+            released = shipped[artifact]
         sections = notes_sections(_git(root, "show", f"{tag}:{path}") or "")
         if released:
             number = re.match(r"\d+(?:\.\d+)*", released)
@@ -424,21 +467,22 @@ def frozen_notes_changes(root, tag):
     return found
 
 
-def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None):
+def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None, shipped=None):
     """Report released sections changed since ``tag`` that ``exceptions`` does not cover, and
     exceptions that no longer match a change (their line should go); return the exit code.
 
     ``exceptions`` hold only for the tag they were found against (``exceptions_tag``). Against a
     newer tag they are ignored with a warning, not failed as stale: the sections they excuse are
     what that tag released, so nothing differs any more, and main must not turn red on the day
-    the next release is tagged. Their lines can then be deleted.
+    the next release is tagged. Their lines can then be deleted. ``shipped`` is passed on to
+    ``frozen_notes_changes`` (#2289).
     """
     if exceptions and exceptions_tag != tag:
         print(f"warning: {FROZEN_EXCEPTIONS.name} lists cases found against {exceptions_tag}, not {tag}; "
               f"they are ignored, and their lines can be deleted", file=err)
         exceptions = {}
     status = 0
-    changes = frozen_notes_changes(root, tag)
+    changes = frozen_notes_changes(root, tag, shipped)
     seen = set()
     for path, version, problem in changes:
         if (path, version) in exceptions:
@@ -538,6 +582,11 @@ def main(argv=None):
                         help="only check that RELEASE.txt sections released at --tag are unchanged (#1556)")
     parser.add_argument("--tag", default=None,
                         help="with --check-frozen: the release tag to compare with (default: the newest final v* tag)")
+    parser.add_argument("--shipped", default=None, type=Path,
+                        help="with --check-frozen and a non-core tag (plugins-v*): a file of the tag's release "
+                             "asset names, one per line, instead of reading them with gh (#2289)")
+    parser.add_argument("--repo", default="UnBBayes/unbbayes",
+                        help="with --check-frozen and a non-core tag: the GitHub repository whose release to read")
     parser.add_argument("--exceptions", default=FROZEN_EXCEPTIONS, type=Path,
                         help="with --check-frozen: known cases, one 'path version reason' per line")
     args = parser.parse_args(argv)
@@ -548,8 +597,21 @@ def main(argv=None):
         if not tag:
             print("error: no final v* tag to compare with; fetch one or pass --tag", file=sys.stderr)
             return 1
+        shipped = None
+        if not is_core_tag(tag):
+            # a product tag published only some plug-ins: only their sections are frozen (#2289)
+            names = (args.shipped.read_text(encoding="utf-8").split() if args.shipped
+                     else release_assets(root, tag, args.repo))
+            if names is None:
+                print(f"error: can't read the assets of {tag}'s GitHub release (gh release view); "
+                      f"pass --shipped with its asset names", file=sys.stderr)
+                return 1
+            shipped = shipped_from_assets(names)
         exceptions_tag, exceptions = read_frozen_exceptions(args.exceptions)
-        return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag)
+        if shipped is not None and exceptions_tag != tag:
+            # the file's cases belong to a core tag, which a product tag doesn't make stale: skip them quietly
+            exceptions, exceptions_tag = {}, tag
+        return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag, shipped=shipped)
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))
