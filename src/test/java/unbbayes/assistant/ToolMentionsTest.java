@@ -225,4 +225,55 @@ public class ToolMentionsTest {
 		assertTrue(pt, pt.contains("**Tabela**"));
 		assertFalse(pt, pt.contains("**Table**"));
 	}
+
+	/**
+	 * Under the Portuguese locale the whole UI sentence is Portuguese, not English around a
+	 * Portuguese label (#1878), and every tool has its sentence in both languages.
+	 */
+	@Test
+	public void uiPathsArePortugueseUnderThePortugueseLocale() {
+		Locale pt = new Locale("pt", "BR");
+		String paths = ToolMentions.uiPaths(pt);
+		assertTrue(paths, paths.contains("- show_in_window: clique em **Compilar árvore de junção** na barra de ferramentas"));
+		assertTrue(paths, paths.contains("selecione o nó para ver a tabela na aba **Tabela** e edite-a lá"));
+		for (String english : new String[] { "click", "in the toolbar", "select the node", "then drag", "double-click" }) {
+			assertFalse(english + " in " + paths, paths.contains(english));
+		}
+		java.util.ResourceBundle en = java.util.ResourceBundle.getBundle(ToolMentions.TEXT_BUNDLE, Locale.ENGLISH);
+		java.util.ResourceBundle ptBundle = java.util.ResourceBundle.getBundle(ToolMentions.TEXT_BUNDLE, pt);
+		for (String[] row : ToolMentions.UI) {
+			assertNotEquals(row[0], en.getString("toolUi." + row[0]), ptBundle.getString("toolUi." + row[0]));
+		}
+		for (String tool : ToolMentions.PHRASED) {
+			assertNotEquals(tool, en.getString("toolPhrase." + tool), ptBundle.getString("toolPhrase." + tool));
+		}
+	}
+
+	/** The last-resort rewrite uses Portuguese phrases for a Portuguese user (#1878). */
+	@Test
+	public void theRewriteIsPortugueseUnderThePortugueseLocale() {
+		Locale pt = new Locale("pt", "BR");
+		String out = ToolMentions.rewrite("A rede está pronta: veja `show_in_window` e `query`.", tools, pt);
+		assertEquals("A rede está pronta: veja a rede na janela e as probabilidades.", out);
+		assertFalse(out, out.contains("showing"));
+		// noun phrases in Portuguese: a gerund would not fit where the tool name stood
+		assertFalse(out, out.contains("mostrando"));
+		assertEquals("Vou usar a tabela.", ToolMentions.rewrite("Vou usar `get_cpt`.", tools, pt));
+	}
+
+	/**
+	 * A tool name where a verb should be ("you should call show_in_window") is not spliced into
+	 * "you should showing it in the window": that sentence is cut, the rest stays (#1878).
+	 */
+	@Test
+	public void aToolNameWhereAVerbShouldBeCutsTheSentence() {
+		String answer = "The network is built. You should call show_in_window to see the bars. Then try evidence.";
+		assertEquals("The network is built. Then try evidence.", ToolMentions.rewrite(answer, tools));
+		assertEquals("A rede está pronta. Depois teste uma evidência.", ToolMentions.rewrite(
+				"A rede está pronta. Você deve chamar `show_in_window` para ver as barras. Depois teste uma evidência.",
+				tools, new Locale("pt", "BR")));
+		// a mention that is not in a verb's place is still rewritten, not cut
+		assertEquals("I compiled it by showing it in the window.",
+				ToolMentions.rewrite("I compiled it by `show_in_window`.", tools));
+	}
 }
