@@ -11,6 +11,7 @@
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="491">
 				The Edit the Learned Network dialog opens sized to the whole learned network (at least 550 x 470, at most the screen), over the UnBBayes window instead of on its own frame, and its "All arcs must be directed." message comes from the English and Portuguese bundles.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2287">
 				MCP server: the gallery's networks (child, hailfinder, insurance, sachs, win95pts) are bundled with the Claude Desktop extension and open by name; a file that cannot be opened gets an error naming the networks folder and the bundled networks.
 			</action>
