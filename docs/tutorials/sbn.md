@@ -29,9 +29,9 @@ Before you start, [install and run UnBBayes](../get-started/install.md) and read
 
 ## Install the SBN plug-in
 
-SBN is a plug-in, and it needs the Learning plug-in. From the
-[GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
-`unbbayes.prs.sbn.plugin-<version>-dist.zip` and `unbbayes.learning-<version>-dist.zip`, and unzip both into
+SBN is a plug-in, and it needs the Learning plug-in, version 1.15.0. Download
+`unbbayes.prs.sbn.plugin-<version>-dist.zip` from the [GitHub release](https://github.com/UnBBayes/unbbayes/releases)
+and `unbbayes.learning-1.15.0-dist.zip` from Learning's own release, [learning-v1.15.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0), and unzip both into
 the `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on
 Windows).
 
