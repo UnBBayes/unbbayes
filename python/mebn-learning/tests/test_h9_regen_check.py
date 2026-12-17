@@ -153,7 +153,7 @@ def test_only_the_known_selection_counters_and_references_files_are_accepted(tmp
 
 
 def test_main_reads_the_commit_from_the_generators_repo_and_refuses_another_repo_and_a_full_out(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, capsys
 ):
     asked = []
     monkeypatch.setattr(
