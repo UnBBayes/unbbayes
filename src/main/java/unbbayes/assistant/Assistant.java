@@ -1611,7 +1611,7 @@ public class Assistant {
 		if (named.isEmpty()) {
 			return text;
 		}
-		String ret = ToolMentions.rewrite(text, checked);
+		String ret = ToolMentions.rewrite(text, checked, locale); // the phrases in the user's language (#1878)
 		turnRewritten.add(new JSONObject().put("event", "answer_rewritten").put("found", new JSONArray(named))
 				.put("original", text).put("shown", ret));
 		return ret;
