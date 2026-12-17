@@ -71,7 +71,7 @@ public class Resources_pt extends ListResourceBundle {
 		// média sobre reamostras bootstrap na janela do algoritmo (#1863)
 		{"bootstrapCheck","Média sobre reamostras bootstrap"},
 		{"bootstrapTooltip","<html>Só Tabu e HillClimbing: aprende a estrutura em cada reamostra dos dados e mantém<br>os arcos encontrados em mais que a fração do limiar delas. Leva cerca de reamostras \u00d7 uma execução.</html>"},
-		{"pcBoundLabel","PC-stable: um teste precisa de {0} linhas por grau de liberdade"},
+		{"pcBoundLabel","PC-stable: {0} linhas por grau de liberdade"},
 		{"pcNoBoundLabel","PC-stable: sem limite para testes esparsos"},
 		{"pcNoLimitCheck","Sem limite (pode ser lento)"},
 		{"pcNoLimitTooltip","<html>Só PC-stable e PC-stable-DAG: testa cada par por menos linhas que o teste tenha.<br>Em dados largos ou esparsos isso pode levar horas; com o limite leva segundos, mas pode perder arcos com poucos dados.</html>"},

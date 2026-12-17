@@ -99,8 +99,8 @@ de cada variável são os valores encontrados na sua coluna.
 
 A janela seguinte define como a estrutura é aprendida.
 
-![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; as opções de bootstrap embaixo, desabilitadas](../assets/tutorials/learning-pt/light/03-algorithm.png#only-light)
-![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; as opções de bootstrap embaixo, desabilitadas](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; embaixo, desabilitados, o limite do PC-stable com a opção "Sem limite (pode ser lento)" e as opções de bootstrap](../assets/tutorials/learning-pt/light/03-algorithm.png#only-light)
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, GES e BIC à direita; botões Subir, Descer, Relações e Continuar; embaixo, desabilitados, o limite do PC-stable com a opção "Sem limite (pode ser lento)" e as opções de bootstrap](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
 
 - **Paradigma** (Paradigm): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
   independência condicional (algoritmos PC-stable e PC-stable-DAG; veja [PC-stable](#pc-stable) abaixo). Os

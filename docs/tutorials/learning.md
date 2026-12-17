@@ -93,8 +93,8 @@ The variables are those of the *Asia* network, so you can compare what UnBBayes 
 
 The next dialog sets how the structure is learned.
 
-![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/light/03-algorithm.png#only-light)
-![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; below them, greyed out, the PC-stable limit with its "No limit (may be slow)" option and the bootstrap options](../assets/tutorials/learning/light/03-algorithm.png#only-light)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; below them, greyed out, the PC-stable limit with its "No limit (may be slow)" option and the bootstrap options](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
   independence instead (algorithms PC-stable and PC-stable-DAG; see [PC-stable](#pc-stable) below). The
