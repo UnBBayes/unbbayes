@@ -51,6 +51,11 @@ import unbbayes.util.ResourceController;
  */
 public class OWLPropertyViewerPanel extends JPanel {
 
+	// before any Protege 3 class runs SystemUtilities' initializer: no warning for its Plastic look and feel (#2179)
+	static {
+		unbbayes.prs.mebn.prowl2.Protege3Logging.install();
+	}
+
 	private static final long serialVersionUID = 8241778125317380963L;
 
 	/**
