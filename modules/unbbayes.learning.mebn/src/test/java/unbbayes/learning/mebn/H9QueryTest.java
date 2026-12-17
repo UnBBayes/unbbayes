@@ -110,4 +110,41 @@ public class H9QueryTest {
 		assertTrue(halves.get(0).toString(), halves.get(0).has("hub_vs_learner") && !halves.get(0).has("direct_vs_learner"));
 		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
 	}
+
+	/** The retry of a direct half that ran out of memory runs the direct form first; the record is the same but for the order. */
+	@Test
+	public void theDirectFirstOrderGivesTheSameDifferences() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		JSONObject a = H9Query.compare(dir, "h9-05", "case-00", 1, null);
+		JSONObject b = H9Query.compare(dir, "h9-05", "case-00", 1, true, null);
+		assertEquals("hub_first", a.getString("order"));
+		assertEquals("direct_first", b.getString("order"));
+		assertEquals(a.getDouble("hub_vs_direct"), b.getDouble("hub_vs_direct"), 1e-12);
+		assertEquals(a.getLong("hub_largest_clique_cells"), b.getLong("hub_largest_clique_cells"));
+		assertEquals(a.getLong("direct_largest_clique_cells"), b.getLong("direct_largest_clique_cells"));
+	}
+
+	/** A query that cannot be built is not "did not fit" (R34): the form's record says {@code not_built}, not {@code out_of_memory}. */
+	@Test
+	public void aFormThatCannotBeBuiltIsNotBuiltAndNotOutOfMemory() throws Exception {
+		File tmp = java.nio.file.Files.createTempDirectory("h9cmp").toFile();
+		File dir = new File(tmp, "h9-05");
+		dir.mkdirs();
+		File src = new File("src/test/resources/h9/h9-05");
+		for (String name : new String[] { "theory.json", "case-00.json" }) {
+			String text = new String(java.nio.file.Files.readAllBytes(new File(src, name).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+			if (name.startsWith("case")) {
+				JSONObject fx = new JSONObject(text);
+				fx.getJSONArray("queries").getJSONObject(0).put("attr", "NoSuchAttribute");
+				text = fx.toString();
+			}
+			java.nio.file.Files.write(new File(dir, name).toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		}
+		JSONObject r = H9Query.compare(tmp, "h9-05", "case-00", 0, null);
+		for (String form : new String[] { "hub", "direct" }) {
+			assertEquals(r.toString(), "not_built", r.getString(form + "_error_kind"));
+			assertTrue(r.toString(), !r.getString(form + "_error").contains("OutOfMemory"));
+		}
+		assertTrue(r.toString(), !r.has("hub_vs_direct"));
+	}
 }

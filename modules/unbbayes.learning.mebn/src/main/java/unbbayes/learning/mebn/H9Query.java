@@ -86,6 +86,8 @@ public final class H9Query {
 		double[] marginals;
 		long cells = -1;
 		String error;
+		/** {@code out_of_memory}: the form did not fit; {@code not_built}: the build or the inference threw, which is not a size question (R34). */
+		String errorKind;
 		double seconds;
 	}
 
@@ -107,6 +109,7 @@ public final class H9Query {
 			f.cells = r.largestCliqueCells;
 		} catch (OutOfMemoryError e) {
 			f.error = "OutOfMemoryError";
+			f.errorKind = "out_of_memory";
 			f.marginals = null;
 			if (p != null) { // the triangulation alone is far smaller than the tables: the size of what did not fit
 				try {
@@ -115,6 +118,10 @@ public final class H9Query {
 					f.cells = -1;
 				}
 			}
+		} catch (Exception | StackOverflowError e) {
+			f.error = e.toString();
+			f.errorKind = "not_built";
+			f.marginals = null;
 		} finally {
 			if (before == null) {
 				System.clearProperty("h9.hubcounts");
@@ -129,7 +136,7 @@ public final class H9Query {
 	private static void putForm(JSONObject out, String name, Form f, JSONArray expected) {
 		out.put(name + "_largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells).put(name + "_seconds", f.seconds);
 		if (f.error != null) {
-			out.put(name + "_error", f.error);
+			out.put(name + "_error", f.error).put(name + "_error_kind", f.errorKind);
 		} else {
 			double worst = 0;
 			for (int i = 0; i < expected.length(); i++) {
@@ -147,20 +154,42 @@ public final class H9Query {
 	 * (the driver keeps it if the direct half is killed by the memory cap).
 	 */
 	public static JSONObject compare(File h9dir, String theoryName, String caseName, int index, java.util.function.Consumer<JSONObject> onHub) throws Exception {
+		return compare(h9dir, theoryName, caseName, index, false, onHub);
+	}
+
+	/**
+	 * As {@link #compare(File, String, String, int, java.util.function.Consumer)}; with {@code directFirst} the direct form runs first, on a heap that
+	 * the hub form has not touched (the driver's retry of a direct half that ran out of memory behind the hub half), and then the hub form.
+	 * {@code onHub} is then not called.
+	 */
+	public static JSONObject compare(File h9dir, String theoryName, String caseName, int index, boolean directFirst, java.util.function.Consumer<JSONObject> onHub) throws Exception {
 		File dir = new File(h9dir, theoryName);
 		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
 		JSONObject query = fx.getJSONArray("queries").getJSONObject(index);
 		JSONArray expected = query.getJSONArray("expected");
 		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(query)).put("pruner", RoundTrip.pruner());
-		Form hub = answer(h9dir, theoryName, caseName, index, true);
-		putForm(out, "hub", hub, expected);
-		if (onHub != null) {
-			onHub.accept(new JSONObject(out.toString()));
+		out.put("order", directFirst ? "direct_first" : "hub_first");
+		Form hub;
+		Form direct;
+		double[] hubMarginals;
+		if (directFirst) {
+			direct = answer(h9dir, theoryName, caseName, index, false);
+			hub = answer(h9dir, theoryName, caseName, index, true);
+			hubMarginals = hub.marginals;
+		} else {
+			hub = answer(h9dir, theoryName, caseName, index, true);
+			putForm(out, "hub", hub, expected);
+			if (onHub != null) {
+				onHub.accept(new JSONObject(out.toString()));
+			}
+			hubMarginals = hub.marginals;
+			hub = null;
+			System.gc(); // the hub form's tables are not needed for the direct half
+			direct = answer(h9dir, theoryName, caseName, index, false);
 		}
-		double[] hubMarginals = hub.marginals;
-		hub = null;
-		System.gc(); // the hub form's tables are not needed for the direct half
-		Form direct = answer(h9dir, theoryName, caseName, index, false);
+		if (directFirst) {
+			putForm(out, "hub", hub, expected);
+		}
 		putForm(out, "direct", direct, expected);
 		if (hubMarginals != null && direct.marginals != null) {
 			double worst = 0;
@@ -277,9 +306,10 @@ public final class H9Query {
 			}
 			System.exit(0);
 		}
-		if (args.length == 5 && args[0].equals("--compare")) {
+		if ((args.length == 5 || args.length == 6) && args[0].equals("--compare")) {
+			boolean directFirst = args.length == 6 && args[5].equals("direct-first");
 			// the last "H9D" line is the whole record; the first is the hub half alone, which stays if the direct half is killed from outside
-			JSONObject both = compare(new File(args[1]), args[2], args[3], Integer.parseInt(args[4]), hubHalf -> {
+			JSONObject both = compare(new File(args[1]), args[2], args[3], Integer.parseInt(args[4]), directFirst, hubHalf -> {
 				System.out.println("H9D " + hubHalf);
 				System.out.flush();
 			});
@@ -287,7 +317,7 @@ public final class H9Query {
 			System.exit(0);
 		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --compare H9DIR THEORY CASE INDEX");
+			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --compare H9DIR THEORY CASE INDEX [direct-first]");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));
