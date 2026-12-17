@@ -127,7 +127,7 @@ public final class McpOutputSchemas {
 		// start a network
 		put("new_network", obj("name", "name", str()));
 		put("create_network", obj("name,nodes,arcs", "name", str(), "nodes", num(), "arcs", num(), "refusedArcs", list(any()),
-				"defaultTables", list(str()), "defaultRows", list(any()),
+				"defaultTables", list(str()), "defaultTableReasons", map(), "defaultRows", list(any()),
 				"check", obj("compiles,count,problems", "compiles", bool(), "count", num(), "problems", list(any()))));
 		put("open_network", network("warnings", list(any()), "provenanceFile", orNull("string")));
 		put("save_network", obj("path,nodeCount", "path", str(), "nodeCount", num(), "defaultTables", list(str()),

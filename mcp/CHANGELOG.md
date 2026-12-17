@@ -5,6 +5,16 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.2.2)
+
+A patch for two defects of 1.2.1 found in Claude Desktop.
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 2286 | `create_network` no longer fails the output schema in clients that validate it (Claude Desktop): `defaultTables` lists plain node names, as in every other tool, and the new `defaultTableReasons` says why each table was left at its default. Before, its entries were `{node, reason}` objects, the client rejected the result, and the model went on without UnBBayes. A test now runs a result of every tool, and the partly filled shape of `create_network`, against the declared schema. A `create_network` that fails leaves the network that was open as it was. |
+
 ## 1.2.1 (2026-12-16)
 
 The server's tools are the same as 1.2.0 (36). This release fixes `--version`, puts every download on the release
