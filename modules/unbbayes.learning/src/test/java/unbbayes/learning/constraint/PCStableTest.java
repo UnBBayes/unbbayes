@@ -498,4 +498,27 @@ public class PCStableTest {
 		assertEquals(Collections.singleton("x|y"), skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows,
 				new int[] { 3, 3 }, 2, "0.05", true, false)));
 	}
+
+	/** #2266: the toolkit parameter is alpha, then optionally rows=K; rows=0 lifts the limit. */
+	@Test
+	public void theToolkitParameterTakesRowsPerDegreeOfFreedom() {
+		assertEquals(PCStable.TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM, PCStable.parseRowsPerDegreeOfFreedom("0.01"), 0);
+		assertEquals(PCStable.TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM, PCStable.parseRowsPerDegreeOfFreedom(null), 0);
+		assertEquals(0, PCStable.parseRowsPerDegreeOfFreedom("0.01, rows=0"), 0);
+		assertEquals(10, PCStable.parseRowsPerDegreeOfFreedom(", ROWS = 10"), 0);
+		assertEquals(0.01, PCStable.parseAlpha("0.01, rows=0"), 0);
+		assertEquals(PCStable.DEFAULT_ALPHA, PCStable.parseAlpha(", rows=0"), 0);
+		for (String bad : new String[] { "0.01, depth=3", "0.01, rows=-1", "0.01, rows=many", "0.01, rows" }) {
+			try {
+				PCStable.parseRowsPerDegreeOfFreedom(bad);
+				throw new AssertionError("accepted " + bad);
+			} catch (IllegalArgumentException expected) {
+				// the message names the option
+			}
+		}
+		// rows=0 keeps the arc the default rule drops at 4 rows (learnIntoNeedsFiveRowsPerDegreeOfFreedom)
+		int[][] rows = { { 0, 0 }, { 1, 1 } };
+		assertEquals(Collections.singleton("x|y"), skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows,
+				new int[] { 2, 2 }, 2, "0.05, rows=0", true, false)));
+	}
 }

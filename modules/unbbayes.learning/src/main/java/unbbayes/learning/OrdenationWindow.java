@@ -74,6 +74,9 @@ public class OrdenationWindow extends JDialog {
     private JTextField thresholdField;
     private JTextField seedField;
     private JButton cancelRunButton;
+    /** PC-stable's bound on sparse tests (#2266): what it is, and the "no limit" option. */
+    private JLabel pcBoundLabel;
+    private JCheckBox pcNoLimitCheck;
 	private ArrayList<Node> variables;
 	private OrdenationInterationController ordenationController;
 	
@@ -117,6 +120,7 @@ public class OrdenationWindow extends JDialog {
         container.add(getCenterPanel(), BorderLayout.CENTER);                
         container.add(getSouthPanel(),BorderLayout.SOUTH);
         updateBootstrapOption();
+        updatePcBoundOption();
         // closing the window stops a bootstrap run, which would otherwise go on with nobody waiting
         addWindowListener(new WindowAdapter() {
         	public void windowClosing(WindowEvent e) {
@@ -250,8 +254,72 @@ public class OrdenationWindow extends JDialog {
         decisionPanel  = new JPanel(new BorderLayout());
         decisionPanel.add(getNorthPanel(), BorderLayout.NORTH);        
         decisionPanel.add(getButtonPanel(),BorderLayout.CENTER);
-        decisionPanel.add(getBootstrapPanel(), BorderLayout.SOUTH);
+        JPanel options = new JPanel(new BorderLayout(3,3));
+        options.add(getPcBoundPanel(), BorderLayout.NORTH);
+        options.add(getBootstrapPanel(), BorderLayout.CENTER);
+        decisionPanel.add(options, BorderLayout.SOUTH);
         return decisionPanel;		
+	}
+
+	/** PC-stable's rows-per-degree-of-freedom bound and its "no limit (may be slow)" option (#2266). */
+	private JPanel getPcBoundPanel(){
+		JPanel panel = new JPanel(new GridLayout(2,1,3,3));
+		pcBoundLabel = new JLabel();
+		pcNoLimitCheck = new JCheckBox(LearningWindows.text("pcNoLimitCheck"));
+		pcNoLimitCheck.setToolTipText(LearningWindows.text("pcNoLimitTooltip"));
+		pcNoLimitCheck.addItemListener(new ItemListener(){
+			public void itemStateChanged(ItemEvent ie){
+				updatePcBoundOption();
+			}
+		});
+		panel.add(pcBoundLabel);
+		panel.add(pcNoLimitCheck);
+		return panel;
+	}
+
+	/** @return whether PC-stable or PC-stable-DAG is the chosen learner */
+	private boolean isPcStableChosen(){
+		Object algorithm = algorithmsList == null ? null : algorithmsList.getSelectedItem();
+		return AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE.equals(algorithm)
+				|| AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE_DAG.equals(algorithm);
+	}
+
+	/** Shows the bound in use; the label and the option are enabled only for PC-stable. */
+	void updatePcBoundOption(){
+		if (pcNoLimitCheck == null) {
+			return; // the lists fire while the window is being built
+		}
+		boolean offered = isPcStableChosen();
+		pcNoLimitCheck.setEnabled(offered);
+		pcBoundLabel.setEnabled(offered);
+		pcBoundLabel.setText(offered && pcNoLimitCheck.isSelected() ? LearningWindows.text("pcNoBoundLabel")
+				: java.text.MessageFormat.format(LearningWindows.text("pcBoundLabel"),
+						new java.text.DecimalFormat("0.##").format(
+								unbbayes.learning.constraint.PCStable.TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM)));
+	}
+
+	/**
+	 * @return the parameter for the learner: the text field, with {@code ", rows=0"} added when
+	 *         PC-stable runs with no limit (#2266)
+	 */
+	String learnerParameter(){
+		String param = txtParam.getText();
+		return isPcStableChosen() && pcNoLimitCheck.isSelected() ? param + ", rows=0" : param;
+	}
+
+	/** @return the "no limit (may be slow)" option of PC-stable (#2266) */
+	public JCheckBox getPcNoLimitCheck(){
+		return pcNoLimitCheck;
+	}
+
+	/** @return the parameter field (alpha for PC-stable, options for Tabu and HillClimbing) */
+	JTextField getParameterField(){
+		return txtParam;
+	}
+
+	/** @return the label that shows PC-stable's bound (#2266) */
+	public JLabel getPcBoundLabel(){
+		return pcBoundLabel;
 	}
 
 	/** The bootstrap averaging option and its fields, with the benchmark's defaults (#1863). */
@@ -371,6 +439,7 @@ public class OrdenationWindow extends JDialog {
 		algorithmsList.addItemListener(new ItemListener(){
 			public void itemStateChanged(ItemEvent ie){
 				updateBootstrapOption();
+				updatePcBoundOption();
 			}
 		});
 		return northPanel;		
@@ -428,7 +497,7 @@ public class OrdenationWindow extends JDialog {
 			ordenationController.continueEvent((String)paradigmList.getSelectedItem(),
 			                                   (String)algorithmsList.getSelectedItem(),
 			                                   (String)metricList.getSelectedItem(),
-			                                   txtParam.getText(), bootstrap);					
+			                                   learnerParameter(), bootstrap);					
 		}		
 	};
 	

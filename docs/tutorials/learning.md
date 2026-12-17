@@ -232,7 +232,9 @@ depend on the order of the variables. PC-stable needs more data than the scores 
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
 tuberculosis changes "either", only a little. A test needs at least 5 rows for each of its
 degrees of freedom before it can keep an arc, so on wide data with few rows PC-stable drops arcs it has too
-little data for, and finishes in seconds where it could run for more than half an hour.
+little data for, and finishes in seconds where it could run for more than half an hour. The window shows this limit under the
+algorithm list; tick **No limit (may be slow)** to test every pair anyway, or type `0.01, rows=10` in the
+**Parameter** box for another limit.
 
 ## GES
 
