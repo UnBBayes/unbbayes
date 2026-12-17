@@ -12,6 +12,7 @@ CI or docs are not listed.
 - A first start from the Docker image or `compose.yaml` no longer logs a "no sign-in" warning that you cannot act on: both set `UNBBAYES_WEB_EXPOSURE_ACK=container`, which turns the warning into an info line. Without that setting the warning stays (#2181).
 - Going Back from the editor to the start page no longer leaves it on "Working…" with every button disabled in browsers that keep pages for their Back button. A page restored that way is ready to use again (#2162).
 - The container image runs natively on Apple-silicon Macs and Arm servers: it is published for linux/amd64 and linux/arm64 (#2180). The `platform: linux/amd64` workaround of 1.0.0 is not needed.
+- Starting the jar on its own no longer logs warnings you did not cause: a missing plug-in folder is an information line for the web server, and the API documentation settings are explicit (#2103).
 - The server offers the learning actions (`load_data`, `learn_network`, `fit_cpts`) only when the hosting sets `UNBBAYES_WEB_LEARNING=on`; off by default, so a build that bundles the Learning plug-in does not expose them by accident (#2188).
 - The public copy's start page says what it counts and stores, with a link to the new Privacy section of the user guide (EN and PT); copies you run yourself show no such line (#2137).
 - `docs/privacy-inventory-web.yaml` lists every cookie, browser-storage key, file and outside host of the web editor (#2141); the org's docs-versus-live privacy check reads it. No change for users.
