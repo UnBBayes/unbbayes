@@ -93,8 +93,8 @@ The variables are those of the *Asia* network, so you can compare what UnBBayes 
 
 The next dialog sets how the structure is learned.
 
-![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/light/03-algorithm.png#only-light)
-![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; the bootstrap options below, greyed out](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; below them, greyed out, the PC-stable limit with its "No limit (may be slow)" option and the bootstrap options](../assets/tutorials/learning/light/03-algorithm.png#only-light)
+![The algorithm dialog: the variable order on the left; Scoring, GES and BIC on the right; Up, Down, Relations and Continue buttons; below them, greyed out, the PC-stable limit with its "No limit (may be slow)" option and the bootstrap options](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
 
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
   independence instead (algorithms PC-stable and PC-stable-DAG; see [PC-stable](#pc-stable) below). The
@@ -232,7 +232,9 @@ depend on the order of the variables. PC-stable needs more data than the scores 
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
 tuberculosis changes "either", only a little. A test needs at least 5 rows for each of its
 degrees of freedom before it can keep an arc, so on wide data with few rows PC-stable drops arcs it has too
-little data for, and finishes in seconds where it could run for more than half an hour.
+little data for, and finishes in seconds where it could run for more than half an hour. The window shows this limit under the
+algorithm list; tick **No limit (may be slow)** to test every pair anyway, or type `0.01, rows=10` in the
+**Parameter** box for another limit.
 
 ## GES
 

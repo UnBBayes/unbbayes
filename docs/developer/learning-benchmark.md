@@ -304,3 +304,12 @@ true number of edges (126 against 66); the rule of 5 keeps precision and costs r
 rows, where no PC variant does well. So the toolkit path (`PCStable.learnInto`, the learning
 dialog's PC-stable entries) uses the rule of 5; `PCStable` itself keeps no bound by default.
 win95pts was not measured.
+
+Reproduce it with `PCStableBound` (from the repository root, after building the plug-in; run each
+large configuration under `timeout`, since an unbounded run on hailfinder at 10,000 rows does not
+finish in half an hour):
+
+```sh
+java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
+    unbbayes.learning.bench.PCStableBound --networks sachs,child,insurance --sizes 100,1000,10000
+```

@@ -71,6 +71,10 @@ public class Resources extends ListResourceBundle {
 		// bootstrap averaging in the algorithm window (#1863)
 		{"bootstrapCheck","Average over bootstrap resamples"},
 		{"bootstrapTooltip","<html>Tabu and HillClimbing only: learn the structure on each resample of the data and keep<br>the arcs found in more than the threshold's share of them. Takes about resamples \u00d7 one run.</html>"},
+		{"pcBoundLabel","PC-stable: {0} rows per degree of freedom"},
+		{"pcNoBoundLabel","PC-stable: no limit on sparse tests"},
+		{"pcNoLimitCheck","No limit (may be slow)"},
+		{"pcNoLimitTooltip","<html>PC-stable and PC-stable-DAG only: test every pair however few rows the test has.<br>On wide or sparse data this can take hours; with the limit it takes seconds but may miss arcs on small data.</html>"},
 		{"bootstrapResamplesLabel","Resamples:"},
 		{"bootstrapThresholdLabel","Arc-strength threshold:"},
 		{"bootstrapSeedLabel","Seed:"},

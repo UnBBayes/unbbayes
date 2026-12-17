@@ -10,6 +10,7 @@ Number	Request ID	Summary
 3	883		Hill climbing, Tabu and GES break near-ties in a fixed order: a move must beat the best one by more than 1e-9 to replace it, so floating-point noise in a score no longer picks between equivalent networks (BDeu, for one, gives them the same value only in exact arithmetic). Results can differ from 1.15.0's on such data; on 5,000 Asia cases hill climbing's structural Hamming distance went from 2 to 1 with BDeu and from 9 to 1 with MDL. The chi-squared p-values of PC-stable and MMHC come from commons-math3.
 4	888		A conditional-independence test can be built on the same data as the scores: ContingencyTest.fromData(DiscreteData, Statistic) counts DiscreteData's complete, weighted rows (DiscreteData.getRows and getWeights), and MMHC builds its tests and its score from one DiscreteData.
 5	884		PC-stable from the learning dialog (PCStable.learnInto) needs 5 rows per degree of freedom before a conditional test can show a dependence, as pcalg does with 10: on wide, sparse data the number of tests no longer explodes (hailfinder, 56 variables, 10,000 rows: from more than 38 minutes to 5 seconds), at the cost of some recall on small samples. PCStable.setMinRowsPerDegreeOfFreedom sets the rule elsewhere; PCStable keeps no rule by default.
+6	2266		The learning window shows PC-stable's limit on sparse tests and offers "No limit (may be slow)"; the Parameter box also takes "alpha, rows=K" for another limit (rows=0: none).
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.15.0
