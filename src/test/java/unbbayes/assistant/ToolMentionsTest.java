@@ -234,7 +234,7 @@ public class ToolMentionsTest {
 	public void uiPathsArePortugueseUnderThePortugueseLocale() {
 		Locale pt = new Locale("pt", "BR");
 		String paths = ToolMentions.uiPaths(pt);
-		assertTrue(paths, paths.contains("- show_in_window: clique em **Compilar árvore de junção** na barra de ferramentas"));
+		assertTrue(paths, paths.contains("- show_in_window: clique em **Compilar rede bayesiana** na barra de ferramentas"));
 		assertTrue(paths, paths.contains("selecione o nó para ver a tabela na aba **Tabela** e edite-a lá"));
 		for (String english : new String[] { "click", "in the toolbar", "select the node", "then drag", "double-click" }) {
 			assertFalse(english + " in " + paths, paths.contains(english));
