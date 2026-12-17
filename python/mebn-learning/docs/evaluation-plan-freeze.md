@@ -700,3 +700,122 @@ and R15 and R16 in
     - **A report that fails** belongs to a run that isn't the registered run and can't set L. The run is
       made again on the right core. It is never kept with a note, and its numbers aren't mixed into the
       record. A comparison run made with the flag may be reported as exploratory, under its own label.
+38. **R31 (reading): the Bayes-ball pruner in a registered H9 run.** Ruled on 16 December 2026 at 13:32 UTC on
+    issue #2069 (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772433843), with a follow-up at
+    14:28 UTC (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7774163550). Only development runs
+    had been seen. No confirmatory H9 data existed.
+    - **Why it needs an entry.** R30 pins the restarts of #2151 and the triangulation constants of `7dd6f3c78`.
+      A core that keeps both and only changes how d-separated nodes are found passes R30's check. But the pruner
+      decides which nodes reach triangulation, and so the cliques, L and which queries are drawn. The change of
+      #2069 (Bayes-ball in place of the route enumeration) is a reading, not an amendment, when this evidence holds:
+    - **The core.** The commit H9 runs on contains `7dd6f3c78`. Its diff against `7dd6f3c78` touches nothing
+      outside `unbbayes/util/dseparation` and its tests, so the triangulation code and constants are unchanged.
+    - **The same pruned network, not only the same answers.** After `DSeparationPruner.prune`, the node set and
+      the evidence kept are equal, as sets, under the old and the new pruner, on every case where the old one
+      finishes: the existing `MSeparationUtility*Test` cases, the small networks and the hub network of the new
+      test, and the H9 development queries where the old pruner finishes within a fixed time bound, in both
+      export forms. The counts are reported, with the queries skipped because the old pruner didn't finish. Equal
+      posteriors alone aren't enough: two pruned sets can give the same answer and different cliques.
+    - **Where the old pruner never finishes**, the new pruner's posteriors equal those with pruning off within
+      1e-6, query by query. Where the network without pruning also doesn't fit in memory, agreement with the
+      learner's exact reference within 1e-6 takes its place. That reference is computed apart from UnBBayes, and
+      it is as strong as pruning off, because both compare answers. These queries are their own row: their IDs,
+      which check each had (pruning off, the learner, or both), the heap size at which the network without
+      pruning failed, and the old pruner's time bound. A check of every removed node against the moralized
+      ancestral graph (Lauritzen's criterion) is welcome and is recorded when made; a node that fails it comes
+      back to the research lead.
+    - **The report.** The engine block of H9's report has a `pruner` field (`bayes-ball`, `routes` or `off`). The
+      run-freeze pull request quotes it next to R30's fields.
+    - **If a development query has a different pruned set**, this reading no longer covers the change, and it
+      comes back to the research lead before the run freeze.
+39. **R32 (reading): pruning off in H9.** Ruled on 16 December 2026 at 13:32 UTC on issue #2069
+    (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772433843) and narrowed at 13:36 UTC
+    (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772540581), after development sizes with
+    pruning off. Only development runs had been seen. No confirmatory H9 data existed.
+    - **Exactness isn't at stake.** Pruning drops only nodes that are d-separated from the query given the
+      findings, or barren, so exact posteriors are the same either way. Size is: without pruning, more nodes
+      reach triangulation. In the development sizes, an L measured with pruning off would be far larger, and
+      impractical as a cap.
+    - **Development runs** may use pruning off, with `pruner: off` in the report and the engine line.
+    - **The measurement that sets L (amendment 4) and the confirmatory H9 run** use the Bayes-ball pruner of
+      #2069, with R31's evidence. They wait for it, as R29's run waits for #2182, and they don't fall back to
+      pruning off.
+    - **One setting.** The measurement that sets L and the confirmatory run use the same `pruner` setting. The
+      run-freeze pull request quotes both reports' field, and its reviewer checks that they match. An L measured
+      with one setting never caps a run made with another. A mismatch is handled like a failed R30 check: the
+      run is made again, never kept with a note. One setting holds for every query of a run: never pruning on
+      where it finishes and off where it hangs.
+    - **Another route** comes back to the research lead before the run freeze, as an amendment if the floors of
+      R24 or the cap move.
+40. **R33 (reading): what "all development queries" means in R28's acceptance.** Ruled by the Org research lead
+    on 17 December 2026 at 02:19 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792688023). Only development runs had been
+    seen. No confirmatory H9 data existed.
+    - **The queries covered.** R28's acceptance asks the count form to equal the learner's exact reference
+      within 1e-6 on all development queries. That means every development query that fits the 20.00 GB budget,
+      on the frozen harness, in at least one of the two forms (count or direct).
+    - **Fits in neither form.** Such a query has no posterior to compare. It is listed by name and size as
+      unchecked, and it doesn't count as a pass. Under amendment 4 it is above L, so it is outside the claim.
+    - **Fits in only one form.** If it fits the direct form but not the count form, the acceptance fails: the
+      count form may not lose a query the direct form can answer. If it fits the count form but not the direct
+      form, it is compared with the learner only, and listed as unchecked against the direct form, with both
+      sizes.
+    - **Choice of form.** This reading changes no rule on choosing the form (R28, R35).
+    - **Measurement.** Sizes, posteriors and footprints for the acceptance come from one commit, at the pruner
+      setting of the confirmatory run.
+41. **R34 (reading): an H9 query whose build throws.** Ruled by the Org research lead on 17 December 2026 at
+    02:19 UTC on issue #2192 (https://github.com/UnBBayes/unbbayes/issues/2192#issuecomment-7792688367), the
+    "Ordinary Variable fault" of two same-type ordinary variables bound by separate context nodes. Only
+    development runs had been seen. No confirmatory H9 data existed.
+    - **Not built.** A registered H9 query whose situation-specific network can't be built, because UnBBayes
+      throws (that fault or any other), is a query that can't be built, and R23 treats it: it has no posterior,
+      so it neither agrees nor refutes; H9 is then inconclusive, unless another query refutes it; it is listed in
+      H9's secondary output with its size, when known, and its error, naming #2192 when that fault is the cause.
+    - **No redraw.** Under amendment 4 only a query above L is redrawn, so a query that throws stays registered.
+    - **Not dropped.** It is never skipped quietly. A rejected world stays under R25.
+    - **Development theories.** A structural scan, not a run: by the exporter's path rules (helper and copy MFrags
+      included), no MFrag of the 20 development theories committed under
+      `modules/unbbayes.learning.mebn/src/test/resources/h9` has the pattern. The exporter can still write it (two
+      features of one family whose paths reach the same type through different steps, or one path that passes a
+      type twice), so the run-freeze entry reports the same scan on the frozen theories.
+    - **#2192 doesn't hold H9.**
+42. **R35 (reading): one export form for every H9 query.** Ruled on 16 December 2026 at 20:49 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7785342002), after development sizes on
+    the Bayes-ball core in which the count form of R28 left far fewer queries over the size guard than the direct
+    form, but had a much larger largest clique than the direct form on a few queries of one development case.
+    Only development runs had been seen. No confirmatory H9 data existed.
+    - **No choice by size.** A choice of the smaller form per query or per family reads clique sizes, which R28
+      excludes ("never depends on query sizes, cliques or results"; one form "for every qualifying family in
+      every query"). It would also make the shipped exporter depend on the triangulation heuristic. It is outside
+      R28, and no amendment for it is proposed.
+    - **A rule from the model may refine the families** before the run freeze, when it reads only the learned
+      theory (paths, feature kinds, thresholds, state counts, how many keys share a parent entity) and never a
+      query, findings, a ground network or a clique; stays exact under R28's acceptance; and is fixed in code,
+      with a test and a reading, before the run freeze. Development sizes may guide it.
+    - **Otherwise one form holds for the whole run.** A query whose largest clique is above L is not drawn, under
+      amendment 4 and the reading of #2138: redrawn in the same case, counted and reported, outside H9's claim.
+      R28 doesn't require every query to run.
+    - **Reported either way.** The run record gives each query's largest clique in both forms. The queries the
+      count form leaves out and the direct form would keep are their own row, with their count. L is measured,
+      never chosen to avoid such a query.
+43. **R36 (reading): the exporter's helper nodes as two-state nodes, and its size guard.** Ruled on 16 December
+    2026 at 20:51 UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7785406730),
+    after a development diagnosis: the largest clique on those queries was mostly the per-child indicators of
+    one parent entity, written as Boolean resident nodes, to which UnBBayes gives a third state, `absurd`. Only
+    development runs had been seen. No confirmatory H9 data existed. The change is #2258 (pull request #2267).
+    - **The encoding.** The exporter writes its helper nodes (the indicators, own-in nodes and features of the
+      count form, and the `ANY` helpers of the direct form) as two-state categorical nodes, not Boolean. Like
+      R26's copy node and R28's counts, this is an encoding: it reads only the learned theory, the same in every
+      query. It applies to both forms, so the comparison between them stays like for like.
+    - **Only where `absurd` can carry no probability.** A helper with a context that can fail in a ground network
+      (for example the nullable keys of #2105) stays Boolean, unless a test shows that `absurd` has zero
+      probability there.
+    - **Exact** under R28's acceptance test and a fixture test, and fixed in code before the run freeze.
+    - **The counts keep three states.** A two-state count, {zero, at least one}, has a cap of 1. R28 fixes the
+      cap "above every threshold that a feature asks (2 for "any" and "any other")", so it is outside R28, and no
+      amendment for it is proposed.
+    - **The size guard counts real states.** The exporter's cell guard computes each table from the actual state
+      counts of the node and its parents, whatever the encoding (#2275). It had assumed two-state parents.
+    - **After the change**, the sizes of all development queries in both forms, and the queries the count form
+      leaves out by L, are measured again on the Bayes-ball core (R31), and R28's acceptance is made again on that
+      build. Sizes, posteriors and footprints come from one build, whose commits and sha256 are in the report.
