@@ -324,22 +324,34 @@ public class McpTools implements ToolBackend {
 	}
 
 	/**
-	 * A bare file name ("insurance.net") that is not in the networks folder but is in a bundled example
-	 * folder becomes that file's full path; anything else comes back as given.
+	 * A bare file name ("insurance.net", or "insurance" with no extension) that is not in the networks folder but
+	 * is in a bundled example folder becomes that file's full path; anything else comes back as given.
 	 */
 	private String bundledByName(String path) {
 		if (path.contains("/") || path.contains("\\") || config.getReadOnlyRoots().isEmpty()) {
 			return path;
 		}
-		for (java.nio.file.Path root : config.getRoots()) {
-			if (root.resolve(path).toFile().exists()) {
-				return path;
+		// the name as given, then with each network extension: "insurance" is as good as "insurance.net"
+		java.util.List<String> names = new java.util.ArrayList<String>();
+		names.add(path);
+		if (!path.contains(".")) {
+			for (String extension : NETWORK_EXTENSIONS) {
+				names.add(path + extension);
 			}
 		}
-		for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
-			java.nio.file.Path candidate = folder.resolve(path);
-			if (candidate.toFile().isFile()) {
-				return candidate.toString();
+		for (String candidate : names) {
+			for (java.nio.file.Path root : config.getRoots()) {
+				if (root.resolve(candidate).toFile().exists()) {
+					return candidate;
+				}
+			}
+		}
+		for (String candidate : names) {
+			for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
+				java.nio.file.Path found = folder.resolve(candidate);
+				if (found.toFile().isFile()) {
+					return found.toString();
+				}
 			}
 		}
 		return path;
