@@ -9,9 +9,13 @@ instead:
 1. the ``site`` tag's whole tree (``git archive``): mkdocs.yml with the nav, the core docs, every page no product claims;
 2. for each product, every file under ``docs/`` that matches its ``pages`` globs, as of the product's ``tag``, plus the
    files under ``docs/`` those pages link to (pictures, downloads), from the same tag;
-3. ``tools/mkdocs/repo_links.py`` from this checkout (main), which stamps every page with the tag it came from and points
+3. each product's nav entries, from the product's own ``mkdocs.yml`` at its tag, merged into the ``site`` tag's nav
+   (``merge_nav``, #2302), so a product release that adds pages needs no docs release to put them in the nav. The compose
+   fails, naming the path, when two products claim one page, a product's nav section isn't in the site nav, or a nav
+   entry names a page that isn't in the composed tree;
+4. ``tools/mkdocs/repo_links.py`` from this checkout (main), which stamps every page with the tag it came from and points
    an overlaid page's links to source files at that page's tag;
-4. ``compose-sources.json`` at the root of the tree: the stamp map the hook reads, and what ``check_live.py`` checks.
+5. ``compose-sources.json`` at the root of the tree: the stamp map the hook reads, and what ``check_live.py`` checks.
 
 Then ``mkdocs build --strict`` in the output folder builds the site. Usage (in a full clone, so the tags are there)::
 
@@ -20,7 +24,7 @@ Then ``mkdocs build --strict`` in the output folder builds the site. Usage (in a
 
 ``--expect-tag <tag>`` fails (exit 3) when a published final release of a product is newer than the tag the manifest
 names for it: the release forgot its manifest line. Without ``--out`` it only does that check. Pure logic (``product_of``,
-``linked_docs_files``, ``stale_product``) is tested in test_compose_site.py.
+``linked_docs_files``, ``stale_product``, ``merge_nav``, ``nav_pages``) is tested in test_compose_site.py.
 """
 import argparse
 import fnmatch
@@ -110,6 +114,124 @@ def stale_product(tag, manifest, commit_time):
             (tag, named, name, name))
 
 
+class ComposeError(SystemExit):
+    """A compose that can't give a correct site: the message names the path at fault."""
+
+
+# ---------------------------------------------------------------- the nav (#2302)
+
+def nav_block(mkdocs_yml):
+    """``(start, end)`` character offsets of the top-level ``nav:`` block of an mkdocs.yml text.
+
+    The file can't be read with ``yaml.safe_load`` as a whole (it has ``!!python/name`` tags), so the nav block is cut
+    out, read and written back on its own. It runs from the ``nav:`` line to the next top-level key, or the end."""
+    start = re.search(r"(?m)^nav:[ \t]*$", mkdocs_yml)
+    if not start:
+        raise ComposeError("mkdocs.yml has no top-level nav: block")
+    after = re.search(r"(?m)^[^\s#-]", mkdocs_yml[start.end():])
+    return start.start(), start.end() + after.start() if after else len(mkdocs_yml)
+
+
+def read_nav(mkdocs_yml):
+    """The ``nav`` list of an mkdocs.yml text."""
+    import yaml  # PyYAML comes with MkDocs (docs/requirements.txt)
+    start, end = nav_block(mkdocs_yml)
+    return yaml.safe_load(mkdocs_yml[start:end])["nav"]
+
+
+def write_nav(mkdocs_yml, nav):
+    """``mkdocs_yml`` with its nav block replaced by ``nav``; every other line unchanged."""
+    import yaml
+    start, end = nav_block(mkdocs_yml)
+    block = yaml.safe_dump({"nav": nav}, allow_unicode=True, sort_keys=False, default_flow_style=False, width=1000)
+    return mkdocs_yml[:start] + block + mkdocs_yml[end:]
+
+
+def _entry(item):
+    """``(title, value)`` of a nav item: ``{"Title": "page.md"}``, ``{"Title": [...]}`` or a bare ``"page.md"``."""
+    if isinstance(item, dict):
+        (title, value), = item.items()
+        return title, value
+    return None, item
+
+
+def _key(item):
+    """What identifies a nav item across tags: a page's path, or a section's title."""
+    title, value = _entry(item)
+    return ("section", title) if isinstance(value, list) else ("page", value)
+
+
+def nav_pages(nav, trail=()):
+    """``[(section titles, item)]`` for every page item of ``nav``, in order; ``trail`` is the titles above it."""
+    found = []
+    for item in nav:
+        title, value = _entry(item)
+        if isinstance(value, list):
+            found += nav_pages(value, trail + (title,))
+        else:
+            found.append((trail, item))
+    return found
+
+
+def _section(nav, trail):
+    """The item list of the section that ``trail`` (a tuple of titles) names in ``nav``, or None."""
+    for title in trail:
+        for item in nav:
+            t, value = _entry(item)
+            if t == title and isinstance(value, list):
+                nav = value
+                break
+        else:
+            return None
+    return nav
+
+
+def _remove_page(nav, path):
+    """Remove every page item for ``path`` from ``nav`` (in place, at any depth)."""
+    nav[:] = [item for item in nav if _key(item) != ("page", path)]
+    for item in nav:
+        _, value = _entry(item)
+        if isinstance(value, list):
+            _remove_page(value, path)
+
+
+def merge_nav(site_nav, product_nav, owns, where="product"):
+    """Merge a product's own nav entries into the site's nav (in place) and return the paths merged.
+
+    A product's entries are the page items of ``product_nav`` (its mkdocs.yml at its tag) for which ``owns(path)`` is
+    true (its manifest globs). Each goes to the same section of ``site_nav``, named by its trail of section titles,
+    after the nearest item before it in the product's section that the site's section also has (or first, if none),
+    with the product's title. A page already in that section keeps its place and takes the product's title; a page
+    elsewhere in the site nav is moved, so a product can rename or move its pages. Site entries the product's nav doesn't name are kept. A section the site nav doesn't have fails,
+    naming it: a product can't add sections, which belong to the docs release."""
+    merged = []
+    for trail, item in nav_pages(product_nav):
+        path = _entry(item)[1]
+        if not isinstance(path, str) or _SCHEME.match(path) or not owns("docs/" + path):
+            continue
+        target = _section(site_nav, trail)
+        if target is None:
+            raise ComposeError("%s: its nav puts %s under %s, a section the site nav doesn't have"
+                               % (where, path, " > ".join(trail) or "the top level"))
+        here = [_key(i) for i in target]
+        if ("page", path) in here:  # already in this section: keep its place, take the product's title
+            target[here.index(("page", path))] = item
+            merged.append(path)
+            continue
+        _remove_page(site_nav, path)
+        target = _section(site_nav, trail)
+        siblings = _section(product_nav, trail)
+        position = 0
+        keys = [_key(i) for i in target]
+        for before in reversed(siblings[:siblings.index(item)]):
+            if _key(before) in keys:
+                position = keys.index(_key(before)) + 1
+                break
+        target.insert(position, item)
+        merged.append(path)
+    return merged
+
+
 def extract_tree(tag, out):
     """Write ``tag``'s whole tree into ``out`` (``git archive``)."""
     data = git("archive", "--format=tar", tag, binary=True)
@@ -132,14 +254,20 @@ def compose(manifest, out, git_dir):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     extract_tree(site, out)
+    mkdocs_yml = (out / "mkdocs.yml").read_text(encoding="utf-8")
+    nav = read_nav(mkdocs_yml)
     pages, files = {}, {}
     for product in manifest["products"]:
         tag = product["tag"]
         at_tag = set(tag_files(tag))
         chosen = sorted(p for p in at_tag if p.endswith(".md") and matches(p, product["pages"]))
         if not chosen:
-            raise SystemExit("%s: no page at %s matches its globs; check site-manifest.json" % (product["name"], tag))
+            raise ComposeError("%s: no page at %s matches its globs; check site-manifest.json" % (product["name"], tag))
         for page in chosen:
+            if page in pages:
+                raise ComposeError("%s is claimed by two products, %s (%s) and %s (%s); narrow their globs in "
+                                   "site-manifest.json" % (page, pages[page]["product"], pages[page]["tag"],
+                                                           product["name"], tag))
             text = git("show", "%s:%s" % (tag, page), binary=True)
             (out / page).parent.mkdir(parents=True, exist_ok=True)
             (out / page).write_bytes(text)
@@ -149,6 +277,14 @@ def compose(manifest, out, git_dir):
                     (out / linked).parent.mkdir(parents=True, exist_ok=True)
                     (out / linked).write_bytes(git("show", "%s:%s" % (tag, linked), binary=True))
                     files[linked] = tag
+        # The product's own nav entries, from its tag (#2302).
+        merge_nav(nav, read_nav(git("show", "%s:mkdocs.yml" % tag)), lambda p, g=product["pages"]: matches(p, g),
+                  where="%s (%s)" % (product["name"], tag))
+    missing = sorted({path for _, item in nav_pages(nav) for path in [_entry(item)[1]]
+                      if isinstance(path, str) and not _SCHEME.match(path) and not (out / "docs" / path).is_file()})
+    if missing:
+        raise ComposeError("the composed nav names page(s) that aren't in the composed tree: %s" % ", ".join(missing))
+    (out / "mkdocs.yml").write_text(write_nav(mkdocs_yml, nav), encoding="utf-8")
     # The hook from main: per-page stamps and per-page source links.
     shutil.copy2(HERE / "repo_links.py", out / "tools" / "mkdocs" / "repo_links.py")
     sources = {"site": site, "git_dir": str(git_dir), "pages": pages, "files": files,
