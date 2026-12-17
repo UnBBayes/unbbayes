@@ -194,9 +194,6 @@ def test_a_generator_outside_a_git_checkout_is_refused(tmp_path: Path, monkeypat
     (tmp_path / "committed").mkdir()
     assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2
     assert "not in a git checkout" in capsys.readouterr().err
-    assert (
-        h9_regen_check._git(tmp_path, "rev-parse", "HEAD") is None or True
-    )  # a real folder outside any repository gives None, never ""
 
 
 def test_git_returns_none_outside_a_repository(tmp_path: Path):
