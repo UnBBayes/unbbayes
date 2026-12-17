@@ -41,6 +41,14 @@ import unbbayes.util.Debug;
  *
  */
 public class UnBBayesPluginContextHolder {
+
+	/**
+	 * System property that says this program runs without a plug-in folder on purpose, such as the web server, which has
+	 * no desktop plug-ins (#2103). When it is {@code true}, a missing plug-in folder is reported as an information line
+	 * instead of a warning. Unset (the desktop program), the warning stays: without plug-ins UnBBayes has no file formats.
+	 */
+	public static final String PLUGINS_OPTIONAL_PROPERTY = "unbbayes.plugins.optional";
+
 	
 	private String pluginsDirectoryName = null;
 	private String pluginCoreID = null;
@@ -133,11 +141,17 @@ public class UnBBayesPluginContextHolder {
 			plugins = new File[1];
 			plugins[0] = pluginsDir;
 		} else {
-			// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
-			System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
-					+ pluginsDir.getAbsolutePath() 
-					+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
-					+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
+			if (Boolean.getBoolean(PLUGINS_OPTIONAL_PROPERTY)) {
+				// a program that runs without plug-ins on purpose (the web server, #2103) says so as information, not as a warning
+				System.out.println("[INFO] " + getClass().getName() + ": no plug-in folder at " + pluginsDir.getAbsolutePath()
+						+ "; running without plug-ins, as this program is meant to.");
+			} else {
+				// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
+				System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
+						+ pluginsDir.getAbsolutePath() 
+						+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
+						+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
+			}
 		}
 
 		// publish (load) plugins
