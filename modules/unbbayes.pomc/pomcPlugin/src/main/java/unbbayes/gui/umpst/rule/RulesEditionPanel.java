@@ -1,7 +1,6 @@
 package unbbayes.gui.umpst.rule;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -545,8 +544,8 @@ public class RulesEditionPanel extends IUMPSTPanel
 		
 		DefaultTableModel model = new DefaultTableModel(data, columns);
 		JTable table = new JTable(model);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 		
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 

@@ -202,6 +202,9 @@ public class Resources extends GuiResources {
 		{"ttColType" , "Type"},
 		{"ttColDescription" , "Description"},
 		
+		{"ttGoalDetails" , "Goal Details"},
+		{"ttHypothesisDetails" , "Hypothesis Details"},
+		{"ttEntityDetails" , "Entity Details"},
 		{"ttRuleDetails" , "Rule Details"},
 		{"ttGroupDetails" , "Group Details"},
 		
