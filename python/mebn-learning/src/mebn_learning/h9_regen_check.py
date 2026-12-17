@@ -22,6 +22,10 @@ from pathlib import Path
 from . import h9
 
 COMMITTED = Path("modules/unbbayes.learning.mebn/src/test/resources/h9")
+# What R38 accepts as a known difference: the two counters that 81935ba45 added to a case's ``selection`` and the ``references.json`` files
+# (one per theory) that the same commit added. Any other ``selection`` key (``worlds_drawn`` and the statistics) or other file must be equal.
+ALLOWED_SELECTION_KEYS = frozenset({"relation_rows", "relation_rows_without_target"})
+ALLOWED_ONLY_REGENERATED = "references.json"
 
 
 def _sha(data: bytes) -> str:
@@ -77,12 +81,16 @@ def compare(regenerated: Path, committed: Path) -> dict:
     queries = sorted(k for k in set(qa) | set(qb) if qa.get(k) != qb.get(k))
     differing = sorted(f for f in both if a[f] != b[f])
     only_regenerated, only_committed = sorted(set(a) - set(b)), sorted(set(b) - set(a))
+    unexpected_keys = sorted(set(selection_keys) - ALLOWED_SELECTION_KEYS)
+    unexpected_files = [f for f in only_regenerated if Path(f).name != ALLOWED_ONLY_REGENERATED]
     equal_except_selection = (
         theories_equal == len(theories)
         and cases_equal == len(cases)
         and not queries
         and len(cases) > 0
         and not only_committed
+        and not unexpected_keys
+        and not unexpected_files
     )
     return {
         "theories": len(theories),
@@ -90,6 +98,8 @@ def compare(regenerated: Path, committed: Path) -> dict:
         "cases": len(cases),
         "cases_equal_without_selection": cases_equal,
         "selection_keys_differing": dict(selection_keys),
+        "selection_keys_unexpected": unexpected_keys,
+        "files_only_regenerated_unexpected": unexpected_files,
         "queries_regenerated": len(qa),
         "queries_committed": len(qb),
         "queries_differing": len(queries),
@@ -105,8 +115,14 @@ def compare(regenerated: Path, committed: Path) -> dict:
     }
 
 
-def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
+def _git(cwd: Path, *args: str) -> str:
+    """The output of ``git -C cwd ARGS``."""
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False).stdout.strip()
+
+
+def _toplevel(path: Path) -> str:
+    """The root of the git repository that holds ``path``."""
+    return str(Path(_git(path if path.is_dir() else path.parent, "rev-parse", "--show-toplevel")).resolve())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -130,8 +146,13 @@ def main(argv: list[str] | None = None) -> int:
         help="run on a dirty tree (a check for development only: the commit is reported with +dirty)",
     )
     args = p.parse_args(argv)
-    head = _git("rev-parse", "HEAD")
-    dirty = bool(_git("status", "--porcelain"))
+    module = Path(h9.__file__).resolve()  # the generator that will run: its repository is the one whose commit counts
+    repo = module.parent
+    head = _git(repo, "rev-parse", "HEAD")
+    dirty = bool(_git(repo, "status", "--porcelain"))
+    if args.out is not None and args.out.exists() and any(args.out.iterdir()):
+        print(f"refused: --out {args.out} is not empty", file=sys.stderr)
+        return 2
     if dirty and not args.allow_dirty:
         print(
             "refused: the working tree is not clean (R38 needs a clean checkout; --allow-dirty is for development)",
@@ -144,6 +165,12 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if _toplevel(module) != _toplevel(args.committed.resolve()):
+        print(
+            f"refused: the generator ({module}) and the committed cases ({args.committed}) are in different repositories",
+            file=sys.stderr,
+        )
+        return 2
     with tempfile.TemporaryDirectory() as tmp:
         out = args.out or Path(tmp) / "regenerated"
         if h9.main([str(out)]) != 0:  # the documented command: default development seeds, no --cap
@@ -151,10 +178,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         result = compare(out, args.committed)
     result["commit"] = head + ("+dirty" if dirty else "")
+    result["generator"] = str(module)
     result["command"] = "python -m mebn_learning.h9 OUT  (default development seeds, no --cap)"
     if args.json:
         args.json.write_text(json.dumps(result, indent=1) + "\n")
-    print(f"commit {result['commit']}")
+    print(f"commit {result['commit']} (generator {module})")
     print(f"theories byte-equal: {result['theories_byte_equal']} of {result['theories']}")
     print(f"cases equal without selection: {result['cases_equal_without_selection']} of {result['cases']}")
     print(f"selection keys that differ (case files affected): {result['selection_keys_differing'] or 'none'}")

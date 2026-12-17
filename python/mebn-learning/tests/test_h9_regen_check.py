@@ -88,27 +88,74 @@ def test_a_changed_theory_is_different(tmp_path: Path):
 
 
 def test_main_refuses_a_dirty_tree_and_a_missing_committed_folder(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(h9_regen_check, "_git", lambda *a: " M x" if a[0] == "status" else "abc")
+    monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: " M x" if a[0] == "status" else "abc")
     assert h9_regen_check.main(["--committed", str(tmp_path)]) == 2
-    monkeypatch.setattr(h9_regen_check, "_git", lambda *a: "" if a[0] == "status" else "abc")
+    monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: "" if a[0] == "status" else "abc")
+    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: "/repo")
     assert h9_regen_check.main(["--committed", str(tmp_path / "none")]) == 2
 
 
-def _run_main(tmp_path: Path, monkeypatch, committed_selection: dict, extra: list[str]) -> int:
+def _run_main(tmp_path: Path, monkeypatch, regenerated: dict, committed: dict, extra: list[str]) -> int:
     from mebn_learning import h9
 
     def fake_generate(argv):
-        _write(Path(argv[0]), "h9-01", "case-00", FX)
+        _write(Path(argv[0]), "h9-01", "case-00", {**FX, "selection": regenerated})
         return 0
 
     monkeypatch.setattr(h9, "main", fake_generate)
-    monkeypatch.setattr(h9_regen_check, "_git", lambda *a: "" if a[0] == "status" else "abc")
-    _write(tmp_path / "committed", "h9-01", "case-00", {**FX, "selection": committed_selection})
+    monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: "" if a[0] == "status" else "abc")
+    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: "/repo")
+    _write(tmp_path / "committed", "h9-01", "case-00", {**FX, "selection": committed})
     return h9_regen_check.main(["--committed", str(tmp_path / "committed"), *extra])
 
 
-def test_main_exits_1_on_any_difference_unless_selection_differences_are_allowed(tmp_path: Path, monkeypatch, capsys):
-    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1}, []) == 0  # identical
-    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1, "x": 2}, []) == 1
+def test_main_exits_1_on_any_difference_unless_the_known_selection_counters_are_allowed(
+    tmp_path: Path, monkeypatch, capsys
+):
+    same = {"worlds_drawn": 1}
+    known = {"worlds_drawn": 1, "relation_rows": 3, "relation_rows_without_target": 0}
+    assert _run_main(tmp_path, monkeypatch, same, same, []) == 0  # identical
+    assert _run_main(tmp_path, monkeypatch, known, same, []) == 1
     assert "bytes differ: h9-01/case-00.json" in capsys.readouterr().out
-    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1, "x": 2}, ["--allow-selection-differences"]) == 0
+    assert _run_main(tmp_path, monkeypatch, known, same, ["--allow-selection-differences"]) == 0
+    assert (
+        _run_main(tmp_path, monkeypatch, {"worlds_drawn": 2}, same, ["--allow-selection-differences"]) == 1
+    )  # a statistic is never allowed
+
+
+def test_only_the_known_selection_counters_and_references_files_are_accepted(tmp_path: Path):
+    for r in ("a", "b"):
+        _write(tmp_path / r, "h9-01", "case-00", FX)
+    _write(
+        tmp_path / "a",
+        "h9-01",
+        "case-00",
+        {**FX, "selection": {"worlds_drawn": 1, "relation_rows": 4, "relation_rows_without_target": 0}},
+    )
+    (tmp_path / "a" / "h9-01" / "references.json").write_text("{}")
+    ok = h9_regen_check.compare(tmp_path / "a", tmp_path / "b")
+    assert ok["equal_except_selection"] and ok["selection_keys_unexpected"] == []
+    _write(tmp_path / "a", "h9-01", "case-00", {**FX, "selection": {"worlds_drawn": 2}})  # a statistic changed
+    bad = h9_regen_check.compare(tmp_path / "a", tmp_path / "b")
+    assert not bad["equal_except_selection"] and bad["selection_keys_unexpected"] == ["worlds_drawn"]
+    _write(tmp_path / "a", "h9-01", "case-00", FX)
+    (tmp_path / "a" / "h9-01" / "other.json").write_text("{}")
+    assert h9_regen_check.compare(tmp_path / "a", tmp_path / "b")["files_only_regenerated_unexpected"] == [
+        "h9-01/other.json"
+    ]
+
+
+def test_main_reads_the_commit_from_the_generators_repo_and_refuses_another_repo_and_a_full_out(
+    tmp_path: Path, monkeypatch
+):
+    asked = []
+    monkeypatch.setattr(
+        h9_regen_check, "_git", lambda cwd, *a: asked.append(Path(cwd)) or ("" if a[0] == "status" else "abc")
+    )
+    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: "/gen" if "committed" not in str(path) else "/other")
+    (tmp_path / "committed").mkdir()
+    assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2  # different repositories
+    assert asked and all(Path(h9_regen_check.h9.__file__).resolve().parent == c for c in asked)
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "x").write_text("")
+    assert h9_regen_check.main(["--committed", str(tmp_path / "committed"), "--out", str(tmp_path / "out")]) == 2
