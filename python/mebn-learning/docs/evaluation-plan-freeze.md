@@ -1142,7 +1142,8 @@ and R15 and R16 in
       `G-main/200`, and gives as its reason that at 4 root entities, "a size G-main doesn't have", too few
       families have a parent. R25 fixes query worlds at **2 root entities**. `ROOTS = 4` has not changed since
       the harness merged (#2053), and the freeze (entries 44 to 50) didn't check it. The drawn training world of
-      `h9-3822548701` has 120 relation rows, a world of 4 root entities. Implementer 1, who wrote `ROOTS = 4` in
+      `h9-3822548701` has 120 relation rows, a world of 4 root entities. The 20 training worlds have 64 to 120
+      relation rows each (`OUT2/references/` in the evidence). Implementer 1, who wrote `ROOTS = 4` in
       #2053, says it was chosen to keep case worlds under the exporter's 2^20-cell guard, before R24, and was
       never checked against R24 or R25. Merged code never trained at 200 root entities, so "G-main/200" in
       comments on #2076 doesn't describe merged code. Plan 1.4's figures came from an uncommitted generation whose
@@ -1156,9 +1157,12 @@ and R15 and R16 in
       entities. They stay as records of what was run, but they don't set L or decide R28 and R31 for R24's and
       R25's worlds.
     - **The way on, in order, each step a pull request reviewed as before:**
-      1. the harness builds R24's training worlds (`G-main/200`) and R25's query worlds (2 root entities, rejection
-         to at most 8 related instances, attempts seeded `[seed, case, attempt]`), with a test that reads the root
-         entities back from a drawn world;
+      1. the harness builds R24's training worlds and R25's query worlds, with a test that reads the root
+         entities and fan-in back from a drawn world. `G-main/200` is `preset("G-main", root_entities=200)` with
+         nothing else overridden. G-main's fan-in is 3 (plan §2.1: three times as many entities at each further
+         level, the preset's default), so the frozen `FAN_IN = 2` departs from G-main too. Query worlds have 2 root
+         entities at G-main's fan-in, drawn by rejection to at most 8 related instances, with attempts seeded
+         `[seed, case, attempt]`. Any other fan-in for them needs a ruling first;
       2. the L run, the floor sizing, R28's comparison and R31's identity check are made again on development
          seeds at that commit, with the rules of entries 44 to 48;
       3. a new run commit (that commit plus `SIZE_CAP_CELLS`) and a new run-freeze entry, which also states the
