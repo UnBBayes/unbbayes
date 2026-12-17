@@ -316,7 +316,7 @@ public class McpTools implements ToolBackend {
 			}
 		});
 		try {
-			return future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON();
+			return conform(name, future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON());
 		} catch (TimeoutException e) {
 			future.cancel(true);
 			// the abandoned thread may still be using the network: close it, and use a new thread.
@@ -343,6 +343,40 @@ public class McpTools implements ToolBackend {
 		} catch (ExecutionException e) {
 			return failure(name, id, new ActionException(ActionException.INTERNAL, String.valueOf(e.getCause())));
 		}
+	}
+
+	/**
+	 * Makes a result match its declared outputSchema where the action layer's own shape does not (#2286).
+	 * create_network lists the nodes whose table it left at the default as {@code {node, reason}} objects,
+	 * while the schema, the docs and every other tool use plain names: Claude Desktop validates results
+	 * against the schema and refused the call. The names stay in {@code defaultTables}, and the reasons
+	 * move to {@code defaultTableReasons} ({@code {node: reason}}). A result already in that shape is
+	 * left alone, so this works with the core that has the object form and one that does not.
+	 */
+	static JSONObject conform(String name, JSONObject result) {
+		if (!"create_network".equals(name)) {
+			return result;
+		}
+		JSONObject data = result.optJSONObject("data");
+		JSONArray tables = data == null ? null : data.optJSONArray("defaultTables");
+		if (tables == null) {
+			return result;
+		}
+		JSONArray names = new JSONArray();
+		JSONObject reasons = data.optJSONObject("defaultTableReasons");
+		reasons = reasons == null ? new JSONObject() : reasons;
+		for (int i = 0; i < tables.length(); i++) {
+			Object entry = tables.get(i);
+			if (entry instanceof JSONObject) {
+				JSONObject object = (JSONObject) entry;
+				names.put(object.optString("node"));
+				reasons.put(object.optString("node"), object.optString("reason"));
+			} else {
+				names.put(String.valueOf(entry));
+			}
+		}
+		data.put("defaultTables", names).put("defaultTableReasons", reasons);
+		return result;
 	}
 
 	/**

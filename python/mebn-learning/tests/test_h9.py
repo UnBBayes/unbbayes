@@ -58,6 +58,9 @@ def _first_all_causes(out) -> set:
     return {(q["attr"], q["entity"]) for fx in cases for q in fx["queries"] if q["kind"] == "all_causes"}
 
 
+asked: list = []  # the require_citable the cap passed to check_engine
+
+
 def _sizer(monkeypatch, too_big):
     """A stand-in for the Java sizes pass: the size of a one-query fixture is 10**9 when ``too_big(query)``, else 100."""
     from mebn_learning import h9_run
@@ -79,7 +82,13 @@ def _sizer(monkeypatch, too_big):
         "plugin_has_2093": True,
         "java": "21",
     }
-    monkeypatch.setattr(h9_run, "check_engine", lambda classpath=None, java=None, allow_old_core=False: (engine, 0))
+    asked.clear()
+
+    def check(classpath=None, java=None, allow_old_core=False, require_citable=False):
+        asked.append(require_citable)
+        return engine, 0
+
+    monkeypatch.setattr(h9_run, "check_engine", check)
 
 
 def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_the_world(tmp_path, monkeypatch):
@@ -295,3 +304,13 @@ def test_only_a_family_whose_hidden_cause_query_the_cap_removed_is_stamped():
         "A"
     ]  # B was never covered for another reason: not stamped
     assert h9.coverage_gaps("h9-01", cov, set()) == []
+
+
+def test_the_confirmatory_cap_requires_a_citable_engine_and_a_value_cap_does_not(tmp_path, monkeypatch):
+    _sizer(monkeypatch, lambda q: False)
+    monkeypatch.setattr(h9, "SIZE_CAP_CELLS", 1700000)
+    assert h9.main([str(tmp_path / "a"), "--seeds", "1", "--cap"]) == 0
+    assert asked == [True]
+    asked.clear()
+    assert h9.main([str(tmp_path / "b"), "--seeds", "1", "--cap", "1000"]) == 0
+    assert asked == [False]
