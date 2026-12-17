@@ -26,7 +26,7 @@ public class HubCountTest {
 	private static final double TOL = 1e-6;
 
 	/** P hubs; C children with two foreign keys to P (fa, fb) and Cause (3 states). W, V on C; Q on P. */
-	private static final String THEORY = "{\"format\":\"mebn-learning-theory/1\","
+	static final String THEORY = "{\"format\":\"mebn-learning-theory/1\","
 			+ "\"schema\":{\"types\":[\"P\",\"C\"],\"fks\":[{\"name\":\"fa\",\"src\":\"C\",\"dst\":\"P\"},{\"name\":\"fb\",\"src\":\"C\",\"dst\":\"P\"}],"
 			+ "\"attrs\":[{\"name\":\"Cause\",\"etype\":\"C\",\"r\":3},{\"name\":\"W\",\"etype\":\"C\",\"r\":2},{\"name\":\"V\",\"etype\":\"C\",\"r\":2},"
 			+ "{\"name\":\"Q\",\"etype\":\"P\",\"r\":2}],\"subs\":{},\"order\":[\"Cause\",\"W\",\"V\",\"Q\"]},"
@@ -49,7 +49,7 @@ public class HubCountTest {
 	private static final double[][] Q = { { 0.6, 0.4 }, { 0.5, 0.5 }, { 0.2, 0.8 }, { 0.1, 0.9 } };
 
 	/** A world: n children, each with its fa, fb (index of a hub) and Cause. */
-	private static final class World {
+	static final class World {
 		int hubs;
 		int[] fa, fb, cause;
 
@@ -77,7 +77,7 @@ public class HubCountTest {
 		}
 	}
 
-	private static JSONObject findings(World w) throws Exception {
+	static JSONObject findings(World w) throws Exception {
 		JSONObject fx = new JSONObject();
 		JSONArray cs = new JSONArray(), ps = new JSONArray(), a = new JSONArray(), b = new JSONArray(), causes = new JSONArray();
 		for (int h = 0; h < w.hubs; h++) {
@@ -117,7 +117,7 @@ public class HubCountTest {
 		}
 	}
 
-	private static World world(int hubs, int[] fa, int[] fb, int[] cause) {
+	static World world(int hubs, int[] fa, int[] fb, int[] cause) {
 		World w = new World();
 		w.hubs = hubs;
 		w.fa = fa;
@@ -223,7 +223,7 @@ public class HubCountTest {
 		assertEquals(true, buildable(17));
 		assertEquals(false, buildable(18));
 	}
-	private static java.util.List<unbbayes.prs.mebn.ResidentNode> residents(MultiEntityBayesianNetwork mebn) {
+	static java.util.List<unbbayes.prs.mebn.ResidentNode> residents(MultiEntityBayesianNetwork mebn) {
 		java.util.List<unbbayes.prs.mebn.ResidentNode> all = new java.util.ArrayList<unbbayes.prs.mebn.ResidentNode>();
 		for (unbbayes.prs.mebn.MFrag m : mebn.getDomainMFragList()) {
 			all.addAll(m.getResidentNodeList());
@@ -272,16 +272,40 @@ public class HubCountTest {
 	}
 
 	@Test
-	public void theGuardReadsTheStateCountOfTheIndicatorsItBuilds() throws Exception {
-		// #2259: the hub count has 3 x s^(c+1) cells for s states per indicator; the report must agree with the s of the built nodes
-		JSONObject theory = new JSONObject(THEORY);
-		JSONObject w = theory.getJSONObject("families").getJSONObject("W").getJSONObject("map");
-		int c = 5;
-		w.put("related", new JSONArray().put(new JSONObject().put("max", c)).put(new JSONObject().put("max", 1)));
-		TheoryExporter exporter = new TheoryExporter();
-		MultiEntityBayesianNetwork mebn = exporter.export(theory, "G");
-		int s = residentNamed(mebn, "Cause_is1").getPossibleValueList().size();
-		double bits = exporter.getReport().getJSONObject("families").getJSONObject("W").getDouble("hub_count_table_cells_log2");
-		assertEquals(Math.log(3) / Math.log(2) + (c + 1) * Math.log(s) / Math.log(2), bits, 1e-9);
+	public void theGuardReadsTheStateCountOfTheNodesItBuilds() throws Exception {
+		// #2259: the hub count has (its own states) x (indicator states)^(c+1) cells; the report must agree with the counts of the built nodes,
+		// two-state indicators by default and the old Boolean ones (three states) with the switch off
+		for (boolean twoState : new boolean[] { true, false }) {
+			JSONObject theory = new JSONObject(THEORY);
+			JSONObject w = theory.getJSONObject("families").getJSONObject("W").getJSONObject("map");
+			int c = 5;
+			w.put("related", new JSONArray().put(new JSONObject().put("max", c)).put(new JSONObject().put("max", 1)));
+			TheoryExporter exporter = new TheoryExporter();
+			exporter.setTwoStateHelpers(twoState);
+			MultiEntityBayesianNetwork mebn = exporter.export(theory, "G");
+			int s = residentNamed(mebn, "Cause_is1").getPossibleValueList().size();
+			assertEquals(twoState ? 2 : 3, s);
+			String countName = exporter.getHubReport().getJSONObject(0).getString("hub_count");
+			int countStates = residentNamed(mebn, countName).getPossibleValueList().size();
+			int[] table = new int[1 + c + 1];
+			java.util.Arrays.fill(table, s);
+			table[0] = countStates;
+			double bits = exporter.getReport().getJSONObject("families").getJSONObject("W").getDouble("hub_count_table_cells_log2");
+			assertEquals(TheoryExporter.cellsLog2(table), bits, 1e-9);
+		}
+	}
+
+	@Test
+	public void theCellCountOfMixedParentsIsExactAndTheLimitIsExact() {
+		// 2-, 3- and k-state parents: the product of the state counts
+		assertEquals(Math.log(6.0 * 1000) / Math.log(2), TheoryExporter.cellsLog2(2, 3, 1000), 1e-9);
+		// exactly 2^20 cells is accepted, one cell more (a table of 2^20 + 1 cells) is refused
+		assertTrue(TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2(2, 4, 131072)));
+		assertTrue(TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2(1 << 20)));
+		assertEquals(false, TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2((1 << 20) + 1)));
+		assertEquals(false, TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2(2, 4, 131073)));
+		// a three-state parent where a two-state one was priced would let a table over the limit through: 3 x 349525 = 1048575 fits, 3 x 349526 does not
+		assertTrue(TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2(3, 349525)));
+		assertEquals(false, TheoryExporter.withinCellLimit(TheoryExporter.cellsLog2(3, 349526)));
 	}
 }

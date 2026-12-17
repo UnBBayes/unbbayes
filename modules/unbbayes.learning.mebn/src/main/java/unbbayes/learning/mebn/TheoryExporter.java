@@ -60,12 +60,43 @@ public class TheoryExporter {
 	/** On by default; <code>-Dh9.hubcounts=false</code> is for a control run that compares the direct form with the hub form (the H9 engine report then says the default is off, and the harness refuses it). */
 	/**
 	 * The states of a helper node (indicator, own-in, hub feature, ANY helper): true and false, two. "Absurd" carries no mass in any of their tables,
-	 * so a third state only multiplies the cells of every family that reads them (#2258). The cell guard reads this same constant.
+	 * so a third state only multiplies the cells of every family that reads them (#2258). The names come from {@link #helperStateNames}, which
+	 * both the builder and the cell guard call, so the guard counts the states of the nodes that are built.
 	 */
-	static final int HELPER_STATES = 2;
+	private boolean twoStateHelpers = true;
+
+	/** The states of a hub count (R28 freezes them): the builder and the guard both read this list. */
+	static final String[] HUB_COUNT_SUFFIXES = { "zero", "one", "many" };
 
 	private static double log2(double x) {
 		return Math.log(x) / Math.log(2);
+	}
+
+	/** log2 of the cells of a table: the product of the state counts of the node and of every parent. */
+	static double cellsLog2(int... stateCounts) {
+		double bits = 0;
+		for (int n : stateCounts) {
+			bits += log2(n);
+		}
+		return bits;
+	}
+
+	/** True when a table of that many bits is within the cell limit (2^20), exactly at the limit included. */
+	static boolean withinCellLimit(double bits) {
+		return bits <= CELL_LIMIT_BITS + 1e-9;
+	}
+
+	/**
+	 * The state names of a helper node: true and false, named after the node, or (legacy Boolean) true, false and absurd. Both
+	 * {@link #addTwoStates} and the cell guard take the count from here.
+	 */
+	static List<String> helperStateNames(String node, boolean legacyBoolean) {
+		return legacyBoolean ? java.util.Arrays.asList("true", "false", "absurd") : java.util.Arrays.asList(node + "_true", node + "_false");
+	}
+
+	/** Development and test switch: with false, the hub-form and direct-form helpers are the old Boolean nodes with the absurd state. */
+	void setTwoStateHelpers(boolean twoState) {
+		this.twoStateHelpers = twoState;
 	}
 	private boolean hubCounts = !"false".equals(System.getProperty("h9.hubcounts"));
 	private final Map<String, ResidentNode> sharedNodes = new java.util.LinkedHashMap<String, ResidentNode>();
@@ -425,17 +456,21 @@ public class TheoryExporter {
 					HubShape hub = !chained && hubCounts && anyHelpers && "ANY".equals(f.getJSONArray("agg").getString(0)) && toMany(f.getJSONArray("path"))
 							? hubShape(schema, fam.getString("entity_type"), f.getJSONArray("path")) : null;
 					if (hub != null) {
-						// the feature is a Boolean parent of the family; the hub count has 3 x 2^c cells (HELPER_STATES^c) for c children, and the guard applies to it
-						// the feature is a two-state parent (true, false), as the chained helper is; the entity itself is one of the children of its own hub,
-						// so for the own shape the hub count reads c + 1 indicators (the learner's c leaves the entity out)
-						bits += log2(HELPER_STATES);
-						hubBits = Math.max(hubBits, log2(3) + (c + (hub.own ? 1 : 0)) * log2(HELPER_STATES));
+						// the feature is a parent of the family with the helper's states; the hub count has (its own states) x (helper states)^(c + own)
+						// cells for c children, and the guard applies to it. The entity itself is one of the children of its own hub, so for the own
+						// shape the hub count reads c + 1 indicators (the learner's c leaves the entity out). The state counts are those of the nodes built.
+						int helperStates = helperStateNames("", !twoStateHelpers).size();
+						int[] countTable = new int[1 + c + (hub.own ? 1 : 0)];
+						java.util.Arrays.fill(countTable, helperStates);
+						countTable[0] = HUB_COUNT_SUFFIXES.length;
+						bits += cellsLog2(helperStates);
+						hubBits = Math.max(hubBits, cellsLog2(countTable));
 						continue;
 					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
-					bits += chained ? log2(3) /* the legacy Boolean chain helper keeps its absurd state */ : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
+					bits += chained ? cellsLog2(helperStateNames("", true).size()) /* the chain helper stays Boolean, with its absurd state */ : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
-				boolean buildable = bits <= CELL_LIMIT_BITS && hubBits <= CELL_LIMIT_BITS;
+				boolean buildable = withinCellLimit(bits) && withinCellLimit(hubBits);
 				if (hubBits > 0) {
 					entry.put("hub_count_table_cells_log2", hubBits);
 				}
@@ -765,16 +800,16 @@ public class TheoryExporter {
 	 * absurd state.
 	 */
 	private List<String> addTwoStates(MultiEntityBayesianNetwork mebn, ResidentNode node, boolean legacyBoolean) {
-		if (legacyBoolean) {
+		if (legacyBoolean || !twoStateHelpers) {
 			node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
 			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
 			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
 			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
-			return java.util.Arrays.asList("true", "false", "absurd");
+			return helperStateNames(node.getName(), true);
 		}
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 		List<String> states = new ArrayList<String>();
-		for (String state : new String[] { helperTrue(node), helperFalse(node) }) {
+		for (String state : helperStateNames(node.getName(), false)) {
 			if (mebn.getNamesUsed().contains(state)) {
 				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
 			}
@@ -879,7 +914,7 @@ public class TheoryExporter {
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, shape.hubType));
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 		List<String> states = new ArrayList<String>();
-		for (String suffix : new String[] { "zero", "one", "many" }) {
+		for (String suffix : HUB_COUNT_SUFFIXES) {
 			String state = name + "_" + suffix;
 			if (mebn.getNamesUsed().contains(state)) {
 				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
