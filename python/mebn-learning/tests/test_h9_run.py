@@ -409,3 +409,53 @@ def test_a_pruner_that_is_not_bayes_ball_or_that_is_forced_is_refused_and_only_t
         capsys.readouterr()
     monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine())
     assert h9_run.check_engine()[1] == 0
+
+
+def _write_classes(root: Path, files: dict[str, bytes]) -> None:
+    for rel, data in files.items():
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+
+
+def test_the_classes_digest_is_stable_and_changes_with_one_class(tmp_path: Path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    classes = {"x/A.class": b"one", "x/y/B.class": b"two", "C.class": b"three"}
+    _write_classes(a, classes)
+    _write_classes(b, dict(reversed(list(classes.items()))))  # another folder, another creation order
+    first = h9_run.folder_digest(str(a))
+    assert first is not None and len(first) == 64
+    assert h9_run.folder_digest(str(a)) == first == h9_run.folder_digest(str(b))
+    (b / "x" / "y" / "B.class").write_bytes(b"twp")  # one byte of one class
+    assert h9_run.folder_digest(str(b)) != first
+    (b / "x" / "y" / "B.class").write_bytes(b"two")
+    assert h9_run.folder_digest(str(b)) == first
+    (b / "x" / "A.class").rename(b / "x" / "Z.class")  # the same bytes under another name
+    assert h9_run.folder_digest(str(b)) != first
+
+
+def test_the_digest_ignores_what_is_not_a_class_and_a_file_is_not_a_folder(tmp_path: Path):
+    a = tmp_path / "a"
+    _write_classes(a, {"A.class": b"one"})
+    first = h9_run.folder_digest(str(a))
+    _write_classes(a, {"notes.txt": b"x", "META-INF/MANIFEST.MF": b"y"})
+    assert h9_run.folder_digest(str(a)) == first
+    assert h9_run.folder_digest(str(a / "A.class")) is None
+    assert h9_run.folder_digest(str(tmp_path / "missing")) is None
+
+
+def test_an_engine_is_citable_only_with_a_clean_commit_and_a_content_hash():
+    ok = {f"{k}_{f}": v for k in ("core", "plugin", "harness") for f, v in (("commit", "abc"), ("digest", "d" * 64), ("sha256", None))}
+    assert h9_run.not_citable(ok) == []
+    dirty = {**ok, "core_commit": "abc+dirty"}
+    assert any("core" in w and "dirty" in w for w in h9_run.not_citable(dirty))
+    nohash = {**ok, "plugin_digest": None}
+    assert any("plugin" in w and "content hash" in w for w in h9_run.not_citable(nohash))
+    jar = {**ok, "harness_commit": None, "harness_digest": None, "harness_sha256": "f" * 64}  # a jar has a hash and no commit
+    assert any("harness" in w and "no git commit" in w for w in h9_run.not_citable(jar))
+    assert not any("harness" in w and "hash" in w for w in h9_run.not_citable(jar))
+
+
+def test_the_engine_section_shows_the_digest():
+    md = h9_run.render_engine({**_engine(), "core_digest": "e" * 64})
+    assert "classes digest " + "e" * 64 in md

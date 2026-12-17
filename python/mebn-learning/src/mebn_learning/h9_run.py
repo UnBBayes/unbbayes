@@ -314,6 +314,39 @@ def _sha256(path: str) -> str | None:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
+def folder_digest(path: str) -> str | None:
+    """The content digest of a folder of classes, ``None`` for anything else: the sha256 over the lines ``<relative path>\\0<sha256 of the file>\\n``
+    of every ``.class`` file below ``path``, in the order of the sorted relative paths (``/`` as the separator). It depends on the bytes of the
+    classes and on where they sit in the folder, not on the folder's location, the time stamps or the other files in it; one changed class changes it."""
+    import hashlib
+
+    root = Path(path)
+    if not root.is_dir():
+        return None
+    lines = sorted(
+        (f.relative_to(root).as_posix(), hashlib.sha256(f.read_bytes()).hexdigest()) for f in root.rglob("*.class") if f.is_file()
+    )
+    digest = hashlib.sha256()
+    for rel, h in lines:
+        digest.update(f"{rel}\0{h}\n".encode())
+    return digest.hexdigest()
+
+
+def not_citable(info: dict) -> list[str]:
+    """What stops an engine record from being cited as the run that set L: a source built from a dirty checkout, or without a commit or a content
+    hash (a class folder outside a git checkout has no commit; a jar has no commit and only its own sha256)."""
+    out = []
+    for k in ("core", "plugin", "harness"):
+        commit = info.get(f"{k}_commit")
+        if commit is None:
+            out.append(f"{k}: no git commit (not a class folder in a clean checkout)")
+        elif commit.endswith("+dirty"):
+            out.append(f"{k}: the checkout is dirty ({commit})")
+        if not (info.get(f"{k}_digest") or info.get(f"{k}_sha256")):
+            out.append(f"{k}: no content hash")
+    return out
+
+
 def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
     """The engine the JVM runs on, from ``H9Query --engine``, with the commit of each code source (a ``target/classes`` folder's git HEAD, or a jar's sha256)."""
     cmd = mtheory.java_command(["--engine"], classpath, java, main_class=H9_QUERY_CLASS)
@@ -328,6 +361,7 @@ def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
         src = info[f"{k}_source"]
         info[f"{k}_commit"] = _git_state(src)
         info[f"{k}_sha256"] = _sha256(src)
+        info[f"{k}_digest"] = folder_digest(src)
         info[f"{k}_source"] = _private(src)  # after the commit is read: the report must not carry the home folder
     return info
 
@@ -347,7 +381,7 @@ OLD_CORE_PROBLEMS = (
 
 
 def check_engine(
-    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False
+    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False, require_citable: bool = False
 ) -> tuple[dict, int]:
     """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries.
 
@@ -365,6 +399,9 @@ def check_engine(
                 file=sys.stderr,
             )
             problems = [pr for pr in problems if pr not in waived]
+    if require_citable:
+        # the run that sets L: every source a commit of a clean checkout and a content hash (#2127 freeze); never a dirty or unhashed build
+        problems = problems + [f"not citable: {w}" for w in not_citable(engine)]
     if problems:
         print(
             f"{ENGINE_REFUSAL}: "
@@ -418,7 +455,8 @@ def render_engine(info: dict) -> str:
         rev = info.get(f"{k}_commit") or (
             f"sha256 {info[f'{k}_sha256']}" if info.get(f"{k}_sha256") else "no commit known"
         )
-        return f"`{where}` ({rev})"
+        digest = f", classes digest {info[f'{k}_digest']}" if info.get(f"{k}_digest") else ""
+        return f"`{where}` ({rev}{digest})"
 
     return "\n".join(
         [
@@ -689,6 +727,11 @@ def main(argv: list[str] | None = None) -> int:
         help="no inference: the largest clique of every query, triangulated before inference",
     )
     p.add_argument(
+        "--require-citable",
+        action="store_true",
+        help="refuse (exit 4) unless the core, the plug-in and the harness each have the commit of a clean checkout and a content hash: the run that sets L",
+    )
+    p.add_argument(
         "--allow-old-core",
         action="store_true",
         help="compare with a core that lacks #2109/#2151 (logged and recorded in the report); a freeze run never sets it",
@@ -702,7 +745,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
         return 5
     if args.sizes:
-        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core, args.require_citable)
         if refused:
             return refused
         rows = run_sizes(
@@ -713,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
-    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core, args.require_citable)
     engine["largest_states"], engine["largest_states_where"] = states, states_where
     if refused:
         return refused
