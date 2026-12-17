@@ -114,13 +114,13 @@ class MergeNavTest(unittest.TestCase):
                          site[1]["Tutorials"])
         self.assertEqual(self.SITE[2], site[2])
 
-    def test_a_moved_page_leaves_its_old_section(self):
+    def test_a_page_moved_to_another_section_fails_with_its_name(self):
+        # #2358: sections belong to the docs release, so a product's nav can't move a site page between them
         product = [{"Developer": [{"MCP": "tutorials/mcp.md"}]}]
-        site = self.site()
-        compose_site.merge_nav(site, product, self.owns_mcp)
-        self.assertEqual(["tutorials/index.md", {"Web": "tutorials/web.md"}], site[1]["Tutorials"])
-        self.assertEqual([{"MCP": "tutorials/mcp.md"}, {"MCP server": "developer/mcp-server.md"}],
-                         site[2]["Developer"])
+        with self.assertRaises(compose_site.ComposeError) as e:
+            compose_site.merge_nav(self.site(), product, self.owns_mcp, where="mcp (mcp-v1.2.1)")
+        self.assertIn("mcp (mcp-v1.2.1): its nav moves tutorials/mcp.md from Tutorials to Developer; "
+                      "move it in a docs release", str(e.exception))
 
     def test_a_section_the_site_lacks_fails_with_its_name(self):
         product = [{"Tutorials": [{"Gallery": [{"MCP gallery": "tutorials/mcp-gallery.md"}]}]}]
@@ -128,6 +128,15 @@ class MergeNavTest(unittest.TestCase):
             compose_site.merge_nav(self.site(), product, self.owns_mcp, where="mcp (mcp-v1.2.1)")
         self.assertIn("mcp (mcp-v1.2.1): its nav puts tutorials/mcp-gallery.md under Tutorials > Gallery",
                       str(e.exception))
+
+    def test_comments_inside_the_nav_are_dropped_and_outside_kept(self):
+        # #2358: write_nav dumps the nav with safe_dump, so a comment inside the nav block goes; the rest stays
+        yml = SITE_YML.replace("  - Tutorials:\n", "  # the tutorials, newest first\n  - Tutorials:\n")
+        yml += "# after the nav\nextra_css:\n  - x.css\n"
+        out = compose_site.write_nav(yml, compose_site.read_nav(yml))
+        self.assertNotIn("newest first", out)
+        self.assertTrue(out.endswith("# after the nav\nextra_css:\n  - x.css\n"))
+        self.assertTrue(out.startswith(SITE_YML[:SITE_YML.index("nav:")]))
 
     def test_nav_block_round_trip_keeps_the_rest_of_the_file(self):
         nav = compose_site.read_nav(SITE_YML)
