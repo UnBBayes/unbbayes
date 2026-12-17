@@ -1,0 +1,25 @@
+# Nightly: are the CI images we pull from the ECR Public mirror still what Docker Hub serves (#2257)?
+# Required checks pull postgres, mysql and the temurin images from public.ecr.aws, pinned by digest, so a Docker
+# Hub outage cannot block merges. This job is the one path that still reads Docker Hub, off the required checks:
+# it fails when the mirror lags Docker Hub for a pinned tag, and lists pins that a newer image has replaced.
+name: Image mirror
+
+on:
+  schedule:
+    # Daily at 04:41 UTC (off the hour).
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Mirror and pins against Docker Hub
+        run: python3 tools/ci/image_mirror.py
