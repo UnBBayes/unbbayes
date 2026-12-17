@@ -92,3 +92,23 @@ def test_main_refuses_a_dirty_tree_and_a_missing_committed_folder(tmp_path: Path
     assert h9_regen_check.main(["--committed", str(tmp_path)]) == 2
     monkeypatch.setattr(h9_regen_check, "_git", lambda *a: "" if a[0] == "status" else "abc")
     assert h9_regen_check.main(["--committed", str(tmp_path / "none")]) == 2
+
+
+def _run_main(tmp_path: Path, monkeypatch, committed_selection: dict, extra: list[str]) -> int:
+    from mebn_learning import h9
+
+    def fake_generate(argv):
+        _write(Path(argv[0]), "h9-01", "case-00", FX)
+        return 0
+
+    monkeypatch.setattr(h9, "main", fake_generate)
+    monkeypatch.setattr(h9_regen_check, "_git", lambda *a: "" if a[0] == "status" else "abc")
+    _write(tmp_path / "committed", "h9-01", "case-00", {**FX, "selection": committed_selection})
+    return h9_regen_check.main(["--committed", str(tmp_path / "committed"), *extra])
+
+
+def test_main_exits_1_on_any_difference_unless_selection_differences_are_allowed(tmp_path: Path, monkeypatch, capsys):
+    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1}, []) == 0  # identical
+    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1, "x": 2}, []) == 1
+    assert "bytes differ: h9-01/case-00.json" in capsys.readouterr().out
+    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 1, "x": 2}, ["--allow-selection-differences"]) == 0

@@ -5,7 +5,7 @@ without a cap. This regenerates them (``python -m mebn_learning.h9 OUT``, defaul
 them with the committed ``modules/unbbayes.learning.mebn/src/test/resources/h9`` at hash level: file by file (sha256 of the bytes), and query by
 query (sha256 of the query's canonical JSON, with its position in the case). It prints the commit it ran at (and refuses a dirty tree unless
 ``--allow-dirty``), the count of files and queries that differ, which keys of the case files differ, and ``IDENTICAL``, ``EQUAL EXCEPT selection`` or ``DIFFERENT``
-(exit 0, 0 or 1).
+(exit 0 only for IDENTICAL, or with ``--allow-selection-differences`` also for EQUAL EXCEPT selection; 1 otherwise, each difference listed).
 """
 
 from __future__ import annotations
@@ -99,6 +99,7 @@ def compare(regenerated: Path, committed: Path) -> dict:
         "files_only_regenerated": only_regenerated,
         "files_only_committed": only_committed,
         "differing_queries": queries,
+        "differing_files": differing,
         "equal_except_selection": equal_except_selection,
         "identical": not differing and not only_regenerated and not only_committed,
     }
@@ -118,6 +119,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--out", type=Path, help="keep the regenerated cases here (default: a temporary folder)")
     p.add_argument("--json", type=Path, help="write the comparison as JSON")
+    p.add_argument(
+        "--allow-selection-differences",
+        action="store_true",
+        help="exit 0 also when the only difference is the case files' selection key and files only in the regenerated set (the verdict still says so)",
+    )
     p.add_argument(
         "--allow-dirty",
         action="store_true",
@@ -158,6 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"files differing by bytes: {result['files_differing']}; only in the regenerated set: {len(result['files_only_regenerated'])}; only in the committed set: {len(result['files_only_committed'])}"
     )
+    for f in result["files_only_regenerated"]:
+        print(f"only in the regenerated set: {f}")
+    for f in result["files_only_committed"]:
+        print(f"only in the committed set: {f}")
+    for f in result["differing_files"]:
+        print(f"bytes differ: {f}")
+    for q in result["differing_queries"]:
+        print(f"query differs: {q}")
     verdict = (
         "IDENTICAL"
         if result["identical"]
@@ -166,7 +180,9 @@ def main(argv: list[str] | None = None) -> int:
         else "DIFFERENT"
     )
     print(verdict)
-    return 0 if result["equal_except_selection"] or result["identical"] else 1
+    if result["identical"] or (args.allow_selection_differences and result["equal_except_selection"]):
+        return 0
+    return 1  # anything that differs, as the issue asks
 
 
 if __name__ == "__main__":
