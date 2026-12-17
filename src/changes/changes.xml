@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2286">
+				MCP server: create_network's result matches its output schema: defaultTables lists node names and defaultTableReasons gives the reason per node (the entries were {node, reason} objects, which Claude Desktop rejected). A schema test covers a result of every tool.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="151">
 				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
 			</action>
