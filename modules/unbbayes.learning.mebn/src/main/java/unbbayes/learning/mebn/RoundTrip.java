@@ -73,6 +73,18 @@ public final class RoundTrip {
 		return query(mebn, gates, false, resident, arguments);
 	}
 
+	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
+	static java.util.function.Consumer<SSBN> pruneProbe;
+
+	/** Thrown after {@link #pruneProbe} ran. */
+	static final class ProbeDone extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		ProbeDone() {
+			super("pruner probe done");
+		}
+	}
+
 	/** Thrown in place of the compilation by the sizes-only generator; carries the largest clique of the triangulated network. */
 	static final class SizesReached extends RuntimeException {
 		private static final long serialVersionUID = 1L;
@@ -246,7 +258,14 @@ public final class RoundTrip {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) || "off".equals(pruner()) ? "false" : "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = sizesOnly ? new LaskeySSBNGenerator(parameters) {
+		LaskeySSBNGenerator generator = pruneProbe != null ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void pruneStruture(SSBN ssbn) {
+				unbbayes.prs.mebn.ssbn.pruner.impl.BarrenNodePruner.newInstance().prune(ssbn);
+				pruneProbe.accept(ssbn);
+				throw new ProbeDone();
+			}
+		} : sizesOnly ? new LaskeySSBNGenerator(parameters) {
 			@Override
 			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
