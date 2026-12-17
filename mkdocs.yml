@@ -67,6 +67,8 @@ hooks:
   - tools/mkdocs/repo_links.py
   # Repeated headings get GitHub's anchors (#name-1, not #name_1).
   - tools/mkdocs/github_anchors.py
+  # The roadmap tables come from docs/roadmap/roadmap.json, not from hand-written pages.
+  - tools/mkdocs/roadmap.py
 
 validation:
   nav:
@@ -329,6 +331,7 @@ nav:
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
+      - Roadmap: project/roadmap/index.md
       - Mentored projects: project/mentored-projects.md
       - SourceForge archive:
           - project/sourceforge/index.md

@@ -1,0 +1,325 @@
+{
+  "updated": "2026-12-13",
+  "generated_from": "portfolio.yaml",
+  "projects": [
+    {
+      "id": "web",
+      "name": "Web editor"
+    },
+    {
+      "id": "mcp",
+      "name": "MCP server"
+    },
+    {
+      "id": "python",
+      "name": "Python package"
+    },
+    {
+      "id": "core",
+      "name": "Core library and desktop"
+    },
+    {
+      "id": "assistant",
+      "name": "Assistant"
+    },
+    {
+      "id": "learning",
+      "name": "Learning"
+    },
+    {
+      "id": "plugins",
+      "name": "Plug-ins"
+    },
+    {
+      "id": "mebn",
+      "name": "MEBN and PR-OWL"
+    },
+    {
+      "id": "mebn-learning",
+      "name": "MEBN Learning"
+    },
+    {
+      "id": "docs-infra",
+      "name": "Docs, community and infrastructure"
+    }
+  ],
+  "releases": [
+    {
+      "id": "web-1.0.0",
+      "project": "web",
+      "name": "Web 1.0.0 · Installable web editor",
+      "column": "Now",
+      "tracking": 974,
+      "latest_by": "December 2026"
+    },
+    {
+      "id": "mcp-1.1.0",
+      "project": "mcp",
+      "name": "MCP 1.1.0 · AI picks UnBBayes",
+      "column": "Now",
+      "tracking": 1016
+    },
+    {
+      "id": "core-desktop-next",
+      "project": "core",
+      "name": "Core 4.49.0 · New brand and Maven Central",
+      "column": "Now",
+      "tracking": 1032
+    },
+    {
+      "id": "sourceforge-exit",
+      "project": "docs-infra",
+      "name": "SourceForge exit · History moved to GitHub",
+      "column": "Now",
+      "latest_by": "February 2027"
+    },
+    {
+      "id": "web-1.1.0",
+      "project": "web",
+      "name": "Web 1.1.0 · Noisy-OR and REST v1",
+      "column": "Now",
+      "tracking": 1211
+    },
+    {
+      "id": "learning-1.15.0",
+      "project": "learning",
+      "name": "Learning 1.15.0 · Learner dialog",
+      "column": "Now",
+      "latest_by": "March 2027"
+    },
+    {
+      "id": "core-robust-edges",
+      "project": "core",
+      "name": "Core 4.50.0 · Robust files and decisions",
+      "column": "Now",
+      "tracking": 1038
+    },
+    {
+      "id": "plugins-p2",
+      "project": "plugins",
+      "name": "Plug-ins in a later Core · Translations and dark theme",
+      "column": "Now",
+      "latest_by": "February 2027"
+    },
+    {
+      "id": "docs-gallery-1",
+      "project": "docs-infra",
+      "name": "Docs gallery · Gallery models",
+      "column": "Now",
+      "latest_by": "March 2027"
+    },
+    {
+      "id": "mebn-learning-0.1.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.1.0 · Reference learner and generator",
+      "column": "Now",
+      "tracking": 1721,
+      "latest_by": "January 2027"
+    },
+    {
+      "id": "assistant-beta1",
+      "project": "assistant",
+      "name": "Assistant 4.4x-beta1 · Measured every week, beyond one local model",
+      "column": "Now",
+      "milestone": "assistant-beta1",
+      "latest_by": "January 2027"
+    },
+    {
+      "id": "mebn-1.21.0",
+      "project": "mebn",
+      "name": "MEBN 1.21.0 · Safety net and headless queries",
+      "column": "Now",
+      "tracking": 1773,
+      "latest_by": "March 2027"
+    },
+    {
+      "id": "core-new-queries",
+      "project": "core",
+      "name": "Core 4.51.0 · Query actions",
+      "column": "Next",
+      "latest_by": "May 2027"
+    },
+    {
+      "id": "web-1.2.0",
+      "project": "web",
+      "name": "Web 1.2.0 · Sign-in",
+      "column": "Next",
+      "tracking": 1246,
+      "latest_by": "February 2027"
+    },
+    {
+      "id": "web-1.3.0",
+      "project": "web",
+      "name": "Web 1.3.0 · Model gallery",
+      "column": "Later",
+      "latest_by": "March 2027"
+    },
+    {
+      "id": "python-0.1.0",
+      "project": "python",
+      "name": "Python 0.1.0 · REST client",
+      "column": "Later",
+      "latest_by": "February 2027"
+    },
+    {
+      "id": "python-0.2.0",
+      "project": "python",
+      "name": "Python 0.2.0 · Wheels and notebooks",
+      "column": "Later",
+      "latest_by": "April 2027"
+    },
+    {
+      "id": "learning-1.16.0",
+      "project": "learning",
+      "name": "Learning 1.16.0 · Learning as actions",
+      "column": "Next",
+      "latest_by": "May 2027"
+    },
+    {
+      "id": "learning-2.0.0",
+      "project": "learning",
+      "name": "Learning 2.0.0 · Guided learning wizard",
+      "column": "Later",
+      "tracking": 1160
+    },
+    {
+      "id": "mcp-1.2.0",
+      "project": "mcp",
+      "name": "MCP 1.2.0 · Learning tools",
+      "column": "Later",
+      "latest_by": "June 2027"
+    },
+    {
+      "id": "infra-2026.12a",
+      "project": "docs-infra",
+      "name": "Infra 2026.12a · Correct release numbers, MCP CI",
+      "column": "Next"
+    },
+    {
+      "id": "desktop-zero-install",
+      "project": "docs-infra",
+      "name": "Zero-install desktop app · Unzip and run, no Java to install",
+      "column": "Later",
+      "tracking": 1789
+    },
+    {
+      "id": "docs-gallery-2",
+      "project": "docs-infra",
+      "name": "Docs gallery 2 · Download or open any model in one click",
+      "column": "Later",
+      "tracking": 1803
+    },
+    {
+      "id": "docs-2026.12",
+      "project": "docs-infra",
+      "name": "Docs 2026.12 · Release text and per-product downloads",
+      "column": "Later"
+    },
+    {
+      "id": "launch-2027",
+      "project": "docs-infra",
+      "name": "Launch 2027 · Public launch",
+      "column": "Later",
+      "latest_by": "April 2027"
+    },
+    {
+      "id": "mebn-learning-0.2.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.2.0 · A learned theory runs in UnBBayes",
+      "column": "Later",
+      "tracking": 1761
+    },
+    {
+      "id": "mebn-learning-0.3.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.3.0 · Elicited prior with learned trust",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.4.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.4.0 · Ontology in, PR-OWL 2 out",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.5.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.5.0 · Learn from data in the MEBN editor",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.6.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.6.0 · Statements, review and questions",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.7.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.7.0 · Agents and the web",
+      "column": "Later"
+    },
+    {
+      "id": "learning-1.14.11",
+      "project": "learning",
+      "name": "Learning 1.14.11 · Learner fixes: data files and PC-stable",
+      "column": "Shipped",
+      "tracking": 1503,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "plugins-p1",
+      "project": "plugins",
+      "name": "Plug-ins in Core 4.49.0 · Clean-up and PRM security",
+      "column": "Shipped",
+      "tracking": 1504,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "assistant-alpha2",
+      "project": "assistant",
+      "name": "Assistant 4.49.0-alpha2 · Steadier cards, more tools",
+      "column": "Shipped",
+      "tracking": 1505,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mcp-1.0.0",
+      "project": "mcp",
+      "name": "MCP 1.0.0 · Packaged server",
+      "column": "Shipped",
+      "tracking": 1022,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-4.4x-stable-cut",
+      "project": "core",
+      "name": "Core 4.48.85 · Stable release",
+      "column": "Shipped",
+      "tracking": 1027,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "community-2027.01",
+      "project": "docs-infra",
+      "name": "Community 2027.01 · Analytics and community set-up",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "python-groundwork",
+      "project": "python",
+      "name": "Python groundwork · Parity corpus and packaging",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "assistant-alpha1-launch",
+      "project": "assistant",
+      "name": "Assistant 4.46.66-alpha1 · First assistant preview",
+      "column": "Shipped",
+      "tracking": 1025,
+      "shipped": "December 2026"
+    }
+  ]
+}

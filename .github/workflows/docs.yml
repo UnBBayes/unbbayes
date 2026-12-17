@@ -195,7 +195,8 @@ jobs:
       - name: Release pages match released-versions.txt
         run: |
           python3 -m unittest discover tools/release/announce
-          # The deploy rule ("docs only on release", #1487) stays as decided.
+          # The deploy rule ("docs only on release", #1487) stays as decided, and
+          # docs/roadmap/roadmap.json is well formed and drives every roadmap item.
           python3 -m unittest discover tools/mkdocs
           python3 tools/release/announce/render.py --check
 
