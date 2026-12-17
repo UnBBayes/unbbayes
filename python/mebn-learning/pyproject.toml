@@ -30,7 +30,8 @@ exclude = ["/pilot"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["pilot"]
+# docs/evidence holds run records kept as recorded and cited by sha256, so they are not linted.
+extend-exclude = ["pilot", "docs/evidence"]
 
 [tool.ruff.lint.per-file-ignores]
 # core.py is the pilot code, kept as handed over (its checks and numbers are the reference): math-style
