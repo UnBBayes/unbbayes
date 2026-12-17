@@ -45,6 +45,11 @@ import unbbayes.util.Debug;
  */
 public class UbfIO2Simple extends UbfIO {
 
+	// opening a file is the first use of Protege 3: install the filter before SystemUtilities' initializer (#2179)
+	static {
+		unbbayes.prs.mebn.prowl2.Protege3Logging.install();
+	}
+
 	private double ubfVersion = 2.0d;
 	
 	private MebnIO prowlIO = OWLAPICompatiblePROWL2IO.newInstance();

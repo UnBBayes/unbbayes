@@ -7,6 +7,7 @@ BUG LIST
 Number	Request ID	Summary
 1	709		The examples folder shipped a backup (MDA/old), a stale copy of the SPL model that took minutes to open, and a catalog for a path on its author's drive. They are gone, and each example folder has a README that says which .ubf to open.
 2	2177		Opening a PR-OWL 2 file through Protege read the PR-OWL 2 definitions from www.pr-owl.org instead of the copy the plug-in ships, so the examples needed the network and did not open offline. They now open without contacting any host.
+3	2179		On macOS, starting Protege logged "Could not initialize OS X specific settings" at ERROR: its macOS menu handlers need com.apple.eawt, which current Java no longer has. Protege no longer installs them; UnBBayes owns the macOS menu.
 
 
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.12

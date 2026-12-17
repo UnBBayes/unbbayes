@@ -8,6 +8,10 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1805		The property icons and the Property2Node and Imports tab icons are SVG icons that follow the light and dark themes; the Imports tab had no icon of its own before.
 
+BUG LIST
+Number	Request ID	Summary
+2	2179		Opening a file logged two warnings that were not errors: Protege 3's "Look and feel not found: ...PlasticLookAndFeel" (the plug-in keeps UnBBayes's look and feel on purpose) and, at ERROR, "There is no undo for resetNonPROWLClassExtractor()" and "resetCache()" (both reset caches that refill on demand). Neither is logged now.
+
 
 UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.0.3
 ----------------------------
