@@ -770,9 +770,11 @@ public class MTheoryTree extends JTree {
 						
 						if (filterText != null 
 								&& !filterText.trim().isEmpty()) {
-							MTheoryTree.this.setBackground(new Color(255, 255, 200));
+							// a pale yellow while filtering, dimmed in the dark theme (#573)
+							MTheoryTree.this.setBackground(unbbayes.gui.mebn.auxiliary.MebnToolkit.isDarkTheme()
+									? new Color(74, 70, 38) : new Color(255, 255, 200));
 						} else {
-							MTheoryTree.this.setBackground(Color.WHITE);
+							MTheoryTree.this.setBackground(javax.swing.UIManager.getColor("Tree.background"));
 						}
 					}
 					

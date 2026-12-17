@@ -217,8 +217,11 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
         	}
         	
         	public String toString(){
-        		return "<html>" + resident.toString() + "<font color=blue>" + 
-        		" (" + resident.getRandomVariableFindingList().size() + ")" + "</font></style>"; 
+        		// the count in the theme's accent colour, not fixed blue, which is unreadable in the dark theme (#573)
+        		String accent = unbbayes.gui.mebn.auxiliary.MebnToolkit.toHtml(
+        				unbbayes.gui.mebn.auxiliary.MebnToolkit.themeColor("Component.accentColor", "Label.foreground"));
+        		return "<html>" + resident.toString() + "<font color=" + accent + ">" + 
+        		" (" + resident.getRandomVariableFindingList().size() + ")" + "</font></html>"; 
         	}
         	
         	public IResidentNode getResidentNode(){
@@ -343,11 +346,9 @@ public class RandomVariableFindingEdtitionPane extends JPanel {
 			
 			TitledBorder titledBorder; 
 			
-			titledBorder = BorderFactory.createTitledBorder(
-					BorderFactory.createLineBorder(Color.BLUE), 
+			// the theme's border and title colours, as the other MEBN panels (#573)
+			titledBorder = unbbayes.gui.mebn.auxiliary.MebnToolkit.getBorderForTabPanel(
 					resource.getString("AddFinding") + ": " +residentNode.getName()); 
-			titledBorder.setTitleColor(Color.BLUE); 
-			titledBorder.setTitleJustification(TitledBorder.CENTER); 
 			
 			this.setBorder(titledBorder); 
 			
