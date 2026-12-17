@@ -301,6 +301,8 @@ public class ToolMentionsTest {
 	public void aCutKeepsNumbersWhole() {
 		assertEquals("The prior is 0.5 here. Then try evidence.", ToolMentions.rewrite(
 				"The prior is 0.5 here. With 0.5 you should call show_in_window to see it. Then try evidence.", tools));
+		// contractions are for Portuguese only: English keeps "a" and "de" as they are
+		assertEquals("Try a a suggested table.", ToolMentions.rewrite("Try a `suggest_cpt`.", tools));
 		// "to" alone no longer cuts: the mention is rewritten in place
 		assertEquals("Go to the probabilities.", ToolMentions.rewrite("Go to `query`.", tools));
 	}

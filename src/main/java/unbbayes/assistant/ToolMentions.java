@@ -190,7 +190,11 @@ public final class ToolMentions {
 		// "call showing it in the window" and similar leftovers of "call/invoke/run the tool"
 		ret = ret.replaceAll("(?i)\\b(call|invoke|run|chame|use|execute)\\s+(the\\s+|a\\s+|o\\s+)?(tool\\s+|ferramenta\\s+)?(?="
 				+ verbsAfter(tools, locale) + ")", "");
-		ret = contract(ret).replace(OPEN, "").replace(CLOSE, "");
+		// contractions are Portuguese only: English "a suggested table" must not become "à ..."
+		if ("pt".equals(locale.getLanguage())) {
+			ret = contract(ret);
+		}
+		ret = ret.replace(OPEN, "").replace(CLOSE, "");
 		return ret.replaceAll("[ \\t]{2,}", " ").replaceAll(" +([.,;:])", "$1").trim();
 	}
 
