@@ -65,8 +65,8 @@ public final class ToolMentions {
 	 * Words that expect a verb after them ("you should call ..."): a tool name there cannot become
 	 * a phrase like "showing it in the window" and still read well, so the sentence is cut (#1878).
 	 */
-	private static final String EXPECTS_VERB = "(?:should|can|could|will|would|must|need\\s+to|have\\s+to|to|please|"
-			+ "deve|pode|precisa|vai|para|por\\s+favor)";
+	private static final String EXPECTS_VERB = "(?:should|can|could|will|would|must|need\\s+to|have\\s+to|please|"
+			+ "deve|pode|precisa|vai|por\\s+favor)";
 
 	/**
 	 * A question about the tools themselves (#1872): the MCP server, or the action layer whose
@@ -178,10 +178,10 @@ public final class ToolMentions {
 		String ret = cutVerbSlots(text, tools);
 		for (String tool : tools) {
 			String name = Pattern.quote(tool);
-			String phrase = Matcher.quoteReplacement(phrase(tool, locale));
+			String phrase = Matcher.quoteReplacement(marked(phrase(tool, locale)));
 			// `name(...)` and `name`, then name(...) with its balanced arguments, then the bare word
 			ret = ret.replaceAll("`" + name + "(?:\\([^`]*\\))?`", phrase);
-			ret = replaceCalls(ret, tool, phrase(tool, locale));
+			ret = replaceCalls(ret, tool, marked(phrase(tool, locale)));
 			if (tool.indexOf('_') >= 0) {
 				ret = ret.replaceAll("(?<![\\w])" + name + "(?![\\w])", phrase);
 			}
@@ -190,7 +190,60 @@ public final class ToolMentions {
 		// "call showing it in the window" and similar leftovers of "call/invoke/run the tool"
 		ret = ret.replaceAll("(?i)\\b(call|invoke|run|chame|use|execute)\\s+(the\\s+|a\\s+|o\\s+)?(tool\\s+|ferramenta\\s+)?(?="
 				+ verbsAfter(tools, locale) + ")", "");
+		ret = contract(ret).replace(OPEN, "").replace(CLOSE, "");
 		return ret.replaceAll("[ \\t]{2,}", " ").replaceAll(" +([.,;:])", "$1").trim();
+	}
+
+	/** Marks around a phrase the rewrite inserts, so only its own insertions are contracted. */
+	private static final String OPEN = "\u0001", CLOSE = "\u0002";
+
+	/** A phrase between the marks {@link #OPEN} and {@link #CLOSE}. */
+	private static String marked(String phrase) {
+		return OPEN + phrase + CLOSE;
+	}
+
+	/**
+	 * A Portuguese preposition right before an inserted phrase that starts with an article: "de",
+	 * "em", "por" or "a", then the article (o, a, os, as). "em uma" is left as it is.
+	 */
+	private static final Pattern PREPOSITION = Pattern.compile(
+			"(?<![\\p{L}])(de|em|por|a)\\s+" + OPEN + "(os|as|o|a)(?![\\p{L}])",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+	/**
+	 * Contracts a Portuguese preposition with the article that starts an inserted phrase (#1878):
+	 * "de a compilação" becomes "da compilação", "em a" "na", "por a" "pela", "a o" "ao". Only a
+	 * preposition right before a marked phrase changes, so the model's own text is never touched;
+	 * a capital preposition keeps its capital ("De a" becomes "Da").
+	 */
+	static String contract(String text) {
+		Matcher m = PREPOSITION.matcher(text);
+		StringBuffer ret = new StringBuffer(); // Matcher.appendReplacement takes a StringBuffer at this source level
+		while (m.find()) {
+			String prep = m.group(1);
+			String art = m.group(2).toLowerCase(Locale.ROOT);
+			String joined;
+			switch (prep.toLowerCase(Locale.ROOT)) {
+			case "de":
+				joined = "d" + art;
+				break;
+			case "em":
+				joined = "n" + art;
+				break;
+			case "por":
+				joined = "pel" + art;
+				break;
+			default: // "a": a+o = ao, a+os = aos, a+a = à, a+as = às
+				joined = art.startsWith("o") ? "a" + art : "à" + art.substring(1);
+			}
+			if (Character.isUpperCase(prep.charAt(0))) {
+				joined = Character.toUpperCase(joined.charAt(0)) + joined.substring(1);
+			}
+			// the match ends after the article, so the rest of the phrase and its close mark follow
+			m.appendReplacement(ret, Matcher.quoteReplacement(joined));
+		}
+		m.appendTail(ret);
+		return ret.toString();
 	}
 
 	/**
@@ -208,7 +261,7 @@ public final class ToolMentions {
 		Pattern slot = Pattern.compile("(?i)\\b" + EXPECTS_VERB + "\\s+(?:(?:call|invoke|run|use|chamar|usar|executar)\\s+)?"
 				+ "(?:the\\s+|a\\s+|o\\s+)?(?:tool\\s+|ferramenta\\s+)?`?(?:" + names + ")(?![\\w])");
 		// a sentence runs to . ! ? or a line end, keeping its end mark and the space after it
-		Matcher sentence = Pattern.compile("[^.!?\\n]*(?:[.!?]+[ \\t]*|\\n|$)").matcher(text);
+		Matcher sentence = Pattern.compile("(?:[^.!?\\n]|(?<=\\d)\\.(?=\\d))*(?:[.!?]+[ \\t]*|\\n|$)").matcher(text);
 		StringBuilder ret = new StringBuilder();
 		while (sentence.find() && sentence.end() > sentence.start()) {
 			String s = sentence.group();
@@ -228,7 +281,7 @@ public final class ToolMentions {
 			if (ret.length() > 0) {
 				ret.append('|');
 			}
-			ret.append(Pattern.quote(phrase(tool, locale)));
+			ret.append(Pattern.quote(marked(phrase(tool, locale))));
 		}
 		return ret.length() == 0 ? "(?!)" : ret.toString();
 	}

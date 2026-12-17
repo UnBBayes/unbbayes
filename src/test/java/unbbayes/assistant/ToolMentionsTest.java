@@ -276,4 +276,32 @@ public class ToolMentionsTest {
 		assertEquals("I compiled it by showing it in the window.",
 				ToolMentions.rewrite("I compiled it by `show_in_window`.", tools));
 	}
+
+	/**
+	 * A Portuguese preposition before an inserted phrase contracts with its article (#1878):
+	 * de, em, por and a, a capital one keeps its capital, "em uma" stays, and the model's own
+	 * "de a" elsewhere is not touched.
+	 */
+	@Test
+	public void portuguesePrepositionsContractBeforeAnInsertedPhrase() {
+		Locale pt = new Locale("pt", "BR");
+		assertEquals("Depois da compilação da rede, veja.", ToolMentions.rewrite("Depois de `compile`, veja.", tools, pt));
+		assertEquals("Pense na rede na janela.", ToolMentions.rewrite("Pense em `show_in_window`.", tools, pt));
+		assertEquals("Comece pelo preenchimento da tabela.", ToolMentions.rewrite("Comece por `set_cpt`.", tools, pt));
+		assertEquals("Volte à tabela.", ToolMentions.rewrite("Volte a `get_cpt`.", tools, pt));
+		assertEquals("Volte ao impacto das evidências.", ToolMentions.rewrite("Volte a `evidence_impact`.", tools, pt));
+		assertEquals("Da compilação da rede vem tudo.", ToolMentions.rewrite("De `compile` vem tudo.", tools, pt));
+		// the model's own text is left alone, and "em uma" is not a contraction
+		assertEquals("Gosto de a ver assim, em uma tabela sugerida.",
+				ToolMentions.rewrite("Gosto de a ver assim, em `suggest_cpt`.", tools, pt));
+	}
+
+	/** A "." inside a number does not end a sentence, so a cut leaves no fragment ("5 is high.") (#1878). */
+	@Test
+	public void aCutKeepsNumbersWhole() {
+		assertEquals("The prior is 0.5 here. Then try evidence.", ToolMentions.rewrite(
+				"The prior is 0.5 here. With 0.5 you should call show_in_window to see it. Then try evidence.", tools));
+		// "to" alone no longer cuts: the mention is rewritten in place
+		assertEquals("Go to the probabilities.", ToolMentions.rewrite("Go to `query`.", tools));
+	}
 }
