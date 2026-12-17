@@ -230,7 +230,9 @@ reverse it ([section 3](#3-check-the-learned-structure)). *PC-stable-DAG* also p
 and draws all its arcs solid. The result does not
 depend on the order of the variables. PC-stable needs more data than the scores do: on this Asia example it
 finds the true structure only from about 100,000 rows, because visiting Asia changes tuberculosis, and
-tuberculosis changes "either", only a little.
+tuberculosis changes "either", only a little. A test needs at least 5 rows for each of its
+degrees of freedom before it can keep an arc, so on wide data with few rows PC-stable drops arcs it has too
+little data for, and finishes in seconds where it could run for more than half an hour.
 
 ## GES
 
