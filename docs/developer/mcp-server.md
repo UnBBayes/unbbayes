@@ -22,7 +22,8 @@ A patch: the server's tools are the same as 1.2.1 (36).
   checks: `defaultTables` lists plain node names again, as the schema says, and the new `defaultTableReasons` says
   why each table was left at its default. A failed `create_network` leaves the open network as it was.
 - **The gallery's networks open by name in the extension.** `child`, `hailfinder`, `insurance`, `sachs` and
-  `win95pts` are bundled with it, read-only, with their attribution. When a file cannot be opened, the error names
+  `win95pts` are bundled with it, read-only, with their attribution, and open by name, with or without `.net`
+  (`insurance` is enough). When a file cannot be opened, the error names
   the networks folder and the bundled networks and says to copy the file into the networks folder.
 - **The publish job runs at a release tag.** Its condition no longer skips `mcp-v1.2.1`-style tags.
 

@@ -25,7 +25,7 @@ Uma correção: as ferramentas do servidor são as mesmas da 1.2.1 (36).
   `defaultTableReasons` diz por que cada tabela ficou no padrão. Um `create_network` que falha deixa a rede aberta
   como estava.
 - **As redes da galeria abrem pelo nome na extensão.** `child`, `hailfinder`, `insurance`, `sachs` e `win95pts`
-  vêm junto, só para leitura, com a atribuição. Quando um arquivo não abre, o erro cita a pasta de redes e as redes
+  vêm junto, só para leitura, com a atribuição, e abrem pelo nome, com ou sem `.net` (`insurance` basta). Quando um arquivo não abre, o erro cita a pasta de redes e as redes
   incluídas e diz para copiar o arquivo para a pasta de redes.
 - **O job de publicação roda numa tag de versão.** A condição dele não pula mais tags no estilo `mcp-v1.2.1`.
 
