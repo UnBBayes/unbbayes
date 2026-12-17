@@ -55,7 +55,7 @@ public class PCStable {
 	 * The rows per degree of freedom that {@link #learnInto} needs before a test can show a
 	 * dependence (see {@link #setMinRowsPerDegreeOfFreedom}). Without it, PC-stable on 10,000 rows
 	 * of the 56-variable hailfinder network ran for more than 38 minutes; with it, 5 seconds (#884,
-	 * docs/developer/learning-benchmark-results.md).
+	 * docs/developer/learning-benchmark.md).
 	 */
 	public static final double TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM = 5;
 
