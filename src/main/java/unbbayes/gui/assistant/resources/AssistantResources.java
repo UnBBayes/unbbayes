@@ -155,7 +155,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "stopping", "Stopping after the current step..." },
 			{ "stopped", "Stopped. The changes made so far stay, each with its Undo link." },
 			{ "stepByStep", "Step by step" },
-			{ "stepByStepHint", "Pause after each change or result shown in your window, until you click Next" },
+			{ "stepByStepHint", "Pause after each change until you click Next, and ask you for each table's numbers instead of filling them in" },
 			{ "paused", "Paused after this step. Click Next to go on, or type a message." },
 			{ "next", "Next" },
 			{ "nextHint", "Go on with the next step" },

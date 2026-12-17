@@ -2,6 +2,7 @@ package unbbayes.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -425,6 +426,30 @@ public class EvalHarnessTest {
 		assertEquals(Arrays.asList("Rain", "Wet"), EvalGrader.uniformTables(s.getNetwork())); // all uniform
 		r.run(s, "set_cpt", new JSONObject("{'node': 'Wet', 'probabilities': [[0.9, 0.1], [0.2, 0.8]]}"));
 		assertEquals(Arrays.asList(), EvalGrader.uniformTables(s.getNetwork())); // Rain 50/50 is fine
+	}
+
+	/**
+	 * A build answer sums up a table of more than 4 rows (#1877): listing all 8 rows of a node
+	 * with three parents fails, pointing to the node passes, and a network with no big table
+	 * passes whatever the answer says.
+	 */
+	@Test
+	public void bigTablesAreCappedInABuildAnswer() throws Exception {
+		unbbayes.actions.NetworkSession s = new unbbayes.actions.NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("t"), new javax.swing.undo.UndoManager(), null);
+		unbbayes.actions.ActionRegistry r = unbbayes.actions.ActionRegistry.standard();
+		for (String name : new String[] { "Smoking", "Pollution", "Family", "Cancer" }) {
+			r.run(s, "add_node", new JSONObject("{'name': '" + name + "', 'states': ['yes', 'no']}"));
+		}
+		r.run(s, "add_edge", new JSONObject("{'from': 'Smoking', 'to': 'Cancer'}"));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Pollution', 'to': 'Cancer'}"));
+		assertNull("4 rows is not big", EvalGrader.bigTables(s.getNetwork(), "Cancer: 30% if both, ..."));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Family', 'to': 'Cancer'}"));
+		String listed = EvalGrader.bigTables(s.getNetwork(), "Cancer: 40% if all three, 25% if Smoking and Pollution, ...");
+		assertNotNull(listed);
+		assertTrue(listed, listed.contains("Cancer (8 rows)"));
+		assertNull(EvalGrader.bigTables(s.getNetwork(),
+				"Cancer: highest 40% with all three, lowest 1% with none; open the node to see all 8 rows."));
+		assertNull(EvalGrader.bigTables(s.getNetwork(), "Cancer ranges from 1% to 40% (all 8 rows are in its table)."));
 	}
 
 	/** Each fix task's setup (#720) runs and causes the problems the task expects to be fixed. */

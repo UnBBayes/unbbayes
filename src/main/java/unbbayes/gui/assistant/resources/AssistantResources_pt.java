@@ -155,7 +155,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "stopping", "Parando depois do passo atual..." },
 			{ "stopped", "Parado. As mudanças feitas até aqui ficam, cada uma com seu link Desfazer." },
 			{ "stepByStep", "Passo a passo" },
-			{ "stepByStepHint", "Pausar depois de cada mudança ou resultado mostrado na sua janela, até você clicar em Próximo" },
+			{ "stepByStepHint", "Pausar após cada mudança até você clicar em Próximo, e pedir os números de cada tabela em vez de preenchê-los" },
 			{ "paused", "Pausado depois deste passo. Clique em Próximo para continuar ou digite uma mensagem." },
 			{ "next", "Próximo" },
 			{ "nextHint", "Continuar com o próximo passo" },
