@@ -503,13 +503,21 @@ def test_the_engine_record_always_says_whether_an_old_core_was_allowed(monkeypat
     engine, _ = h9_run.check_engine()
     assert engine["allow_old_core"] is False and engine["citable"] is True and engine["not_citable"] == []
     assert h9_run.not_citable({**info, "allow_old_core": True}) != []
+
+
 def _d(**kw) -> str:
     base = {"key": "x", "kind": "all_causes", "pruner": "bayes-ball"}
     return "H9D " + json.dumps({**base, **kw}) + "\n"
 
 
 def test_compare_reports_the_measured_difference_when_both_forms_answer():
-    out = _d(hub_largest_clique_cells=10, hub_vs_learner=1e-8, direct_largest_clique_cells=12, direct_vs_learner=2e-8, hub_vs_direct=3e-8)
+    out = _d(
+        hub_largest_clique_cells=10,
+        hub_vs_learner=1e-8,
+        direct_largest_clique_cells=12,
+        direct_vs_learner=2e-8,
+        hub_vs_direct=3e-8,
+    )
     row = h9_run.classify_compare("t:c:0", 0, out, "", 0)
     assert row["status"] == "compared" and row["hub_vs_direct"] == 3e-8
     assert h9_run.compare_summary([row])["worst_hub_vs_direct"] == 3e-8
@@ -518,10 +526,21 @@ def test_compare_reports_the_measured_difference_when_both_forms_answer():
 
 
 def test_compare_lists_a_query_that_fits_one_form_only_as_unchecked_with_both_sizes():
-    out = _d(hub_largest_clique_cells=1769472, hub_vs_learner=7e-9, direct_largest_clique_cells=1162261467, direct_error="OutOfMemoryError")
+    out = _d(
+        hub_largest_clique_cells=1769472,
+        hub_vs_learner=7e-9,
+        direct_largest_clique_cells=1162261467,
+        direct_error="OutOfMemoryError",
+    )
     row = h9_run.classify_compare("h9-12:case-00:3", 0, out, "", 0)
-    assert row["status"] == "unchecked" and "hub_vs_direct" not in row and "direct form did not fit" in row["unchecked_reason"]
-    s = h9_run.compare_summary([row, h9_run.classify_compare("a:b:0", 0, _d(hub_vs_learner=0, direct_vs_learner=0, hub_vs_direct=0), "", 0)])
+    assert (
+        row["status"] == "unchecked"
+        and "hub_vs_direct" not in row
+        and "direct form did not fit" in row["unchecked_reason"]
+    )
+    s = h9_run.compare_summary(
+        [row, h9_run.classify_compare("a:b:0", 0, _d(hub_vs_learner=0, direct_vs_learner=0, hub_vs_direct=0), "", 0)]
+    )
     assert s["compared"] == 1 and s["worst_hub_vs_direct"] == 0
     assert s["unchecked"] == [
         {

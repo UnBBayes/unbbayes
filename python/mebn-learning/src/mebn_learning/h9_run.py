@@ -603,7 +603,7 @@ def classify_compare(key: str, code: int, out: str, err: str, rss: int, limit_gb
     ``unchecked`` (only one form answered, ``unchecked_reason`` says which did not and why; both sizes are in the row), ``neither`` (neither
     answered) or ``failed`` (the JVM gave no record). An unchecked query is never counted as agreeing.
     """
-    total, one = parse_heavyrun(err)
+    total, _one = parse_heavyrun(err)
     row: dict = {
         "key": key,
         "peak_footprint_gb": None if total is None else round(total, 2),
@@ -612,16 +612,24 @@ def classify_compare(key: str, code: int, out: str, err: str, rss: int, limit_gb
     lines = [ln for ln in out.splitlines() if ln.startswith("H9D ")]
     if not lines:
         row["status"] = "failed"
-        row["reason"] = "heavyrun stopped it before the hub form answered" if code == HEAVYRUN_EXIT_CAP else (
-            [ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"]
-        )[-1][:200]
+        row["reason"] = (
+            "heavyrun stopped it before the hub form answered"
+            if code == HEAVYRUN_EXIT_CAP
+            else ([ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"])[
+                -1
+            ][:200]
+        )
         return row
     data = json.loads(lines[-1][4:])
     row.update({k: v for k, v in data.items() if k != "key"})
     hub_ok, direct_ok = "hub_vs_learner" in data, "direct_vs_learner" in data
-    if not direct_ok and "direct_error" not in data:  # killed from outside after the hub half: the cap, not a Java error
+    if (
+        not direct_ok and "direct_error" not in data
+    ):  # killed from outside after the hub half: the cap, not a Java error
         row["direct_error"] = (
-            f"heavyrun stopped it: footprint past {limit_gb:.2f} GB" if code == HEAVYRUN_EXIT_CAP else f"no result (exit code {code})"
+            f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
+            if code == HEAVYRUN_EXIT_CAP
+            else f"no result (exit code {code})"
         )
     if hub_ok and direct_ok:
         row["status"] = "compared" if data["hub_vs_direct"] <= BAR else "different"
@@ -679,7 +687,11 @@ def render_compare(rows: list[dict], summary: dict) -> str:
         f"- `{u['key']}`: {u['reason']}; hub largest clique {_cells(u['hub_largest_clique_cells'])} cells, direct {_cells(u['direct_largest_clique_cells'])} cells"
         for u in summary["unchecked"]
     ] or ["none"]
-    out += ["", f"Neither form answered: {', '.join(summary['neither_form']) or 'none'}. No record: {', '.join(summary['failed']) or 'none'}.", ""]
+    out += [
+        "",
+        f"Neither form answered: {', '.join(summary['neither_form']) or 'none'}. No record: {', '.join(summary['failed']) or 'none'}.",
+        "",
+    ]
     return "\n".join(out)
 
 
@@ -699,7 +711,11 @@ def compare_all(
     for theory, case, q in list_queries(h9dir, only):
         key = f"{theory}:{case}:{q}"
         jvm = mtheory.java_command(
-            ["--compare", str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{xmx}",)
+            ["--compare", str(h9dir), theory, case, str(q)],
+            classpath,
+            java,
+            main_class=H9_QUERY_CLASS,
+            jvm_options=(f"-Xmx{xmx}",),
         )
         code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
         row = classify_compare(key, code, so, se, rss, limit_gb)
@@ -708,9 +724,14 @@ def compare_all(
         out.mkdir(parents=True, exist_ok=True)
         summary = compare_summary(rows)
         (out / "h9-compare.json").write_text(
-            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "summary": summary, "queries": rows}, indent=1) + "\n"
+            json.dumps(
+                {"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "summary": summary, "queries": rows}, indent=1
+            )
+            + "\n"
         )
-        (out / "h9-compare.md").write_text(render_compare(rows, summary) + "\n" + (render_engine(engine) + "\n" if engine else ""))
+        (out / "h9-compare.md").write_text(
+            render_compare(rows, summary) + "\n" + (render_engine(engine) + "\n" if engine else "")
+        )
     return rows
 
 
@@ -907,7 +928,9 @@ def main(argv: list[str] | None = None) -> int:
         crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
         if any(r["status"] == "different" for r in crows):
             return 1
-        return 3 if any(r["status"] in ("neither", "failed") for r in crows) else 0  # an unchecked query is listed, not a failure
+        return (
+            3 if any(r["status"] in ("neither", "failed") for r in crows) else 0
+        )  # an unchecked query is listed, not a failure
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1
