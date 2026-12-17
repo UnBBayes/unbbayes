@@ -280,15 +280,14 @@ public class UShape extends JComponent implements ActionListener,
 	public void createBasicPopupMenu() {
 		popup.removeAll();
 
-		// TODO use resource file for localization
-		JMenuItem item = new JMenuItem("Resize to fit text");
+		JMenuItem item = new JMenuItem(resource.getString("popupResizeToFitText"));
 		item.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onResizeToFitText();
 			}
 		});
 
-		JMenuItem item1 = new JMenuItem("Color Change");
+		JMenuItem item1 = new JMenuItem(resource.getString("popupColorChange"));
 		item1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				createColorChooser();
@@ -298,8 +297,7 @@ public class UShape extends JComponent implements ActionListener,
 		popup.add(item);
 		popup.add(item1);
 
-		// TODO use resource file for localization
-		item = new JMenuItem("Auto distribute horizontally");
+		item = new JMenuItem(resource.getString("popupDistributeHorizontally"));
 		item.addActionListener(
 				// ignore this ActionEvent parameter
 				ae ->
@@ -309,8 +307,7 @@ public class UShape extends JComponent implements ActionListener,
 				getCanvas().redistributeUShapeProbabilisticNode());
 		popup.add(item);
 
-		// TODO use resource file for localization
-		item = new JMenuItem("Auto distribute vertically");
+		item = new JMenuItem(resource.getString("popupDistributeVertically"));
 		item.addActionListener(
 				// ignore this ActionEvent parameter
 				ae ->
@@ -327,22 +324,21 @@ public class UShape extends JComponent implements ActionListener,
 	public void createPopupMenu() {
 		this.createBasicPopupMenu();
 
-		// TODO use resource file for localization
-		JMenuItem item2 = new JMenuItem("Node Align: Left");
+		JMenuItem item2 = new JMenuItem(resource.getString("popupAlignLeft"));
 		item2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT);
 			}
 		});
 
-		JMenuItem item3 = new JMenuItem("Node Align: Right");
+		JMenuItem item3 = new JMenuItem(resource.getString("popupAlignRight"));
 		item3.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_RIGHT);
 			}
 		});
 
-		JMenuItem item4 = new JMenuItem("Node Align: Top");
+		JMenuItem item4 = new JMenuItem(resource.getString("popupAlignTop"));
 		item4.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 
@@ -350,7 +346,7 @@ public class UShape extends JComponent implements ActionListener,
 			}
 		});
 
-		JMenuItem item5 = new JMenuItem("Node Align: Bottom");
+		JMenuItem item5 = new JMenuItem(resource.getString("popupAlignBottom"));
 		item5.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_BOTTOM);
@@ -359,14 +355,14 @@ public class UShape extends JComponent implements ActionListener,
 		
 		//////////////////////////////////////////////////////////////////////////////
 		// for vertical/ horizontal align in a same gap
-		JMenuItem item6 = new JMenuItem("Node Distribution: Vertical ");
+		JMenuItem item6 = new JMenuItem(resource.getString("popupNodeDistributionVertical"));
 		item6.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_VERTICAL);
 			}
 		});
 		
-		JMenuItem item7 = new JMenuItem("Node Distribution: Horizontal");
+		JMenuItem item7 = new JMenuItem(resource.getString("popupNodeDistributionHorizontal"));
 		item7.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
 				getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_HORIZONTAL);
