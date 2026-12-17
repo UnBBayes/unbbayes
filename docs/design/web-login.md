@@ -424,7 +424,7 @@ leave room for it.
     - where data is stored: Neon and Cloud Run in the US, Google and GitHub for sign-in, and the
       international transfers that implies;
     - the rights to access, export and deletion, and how to use them;
-    - **no ads and no selling of data; visitors are not followed across sites or by identity (GoatCounter's visit counts stay aggregate, without cookies of their own).**
+    - **no ads and no selling of data; visitors are not followed across sites or by identity (GoatCounter's visit counts stay aggregate, and GoatCounter sets no cookies of its own).**
   - **Two assumptions, unverified and not legal advice:**
     - LGPD's small-operator relief: a contact channel instead of a formal *encarregado* (DPO);
     - the GDPR Art. 27 exemption for occasional, low-risk processing: no EU representative.
@@ -436,7 +436,7 @@ leave room for it.
     - sensitive data;
     - identity-linked analytics;
     - institutional (UnB) branding.
-- **No analytics on identities.** Site analytics stay cookieless and aggregate.
+- **No analytics on identities.** GoatCounter's visit counting stays cookieless and aggregate.
 
 ### 8. Self-hosted, jar and Docker
 
