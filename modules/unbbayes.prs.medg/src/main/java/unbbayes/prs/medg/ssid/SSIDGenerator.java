@@ -369,11 +369,7 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 			
 			// extract controller from BN module
 			NetworkController controller = idModule.getController();
-			try {
-				algorithm.setMediator(controller);
-			} catch (Exception e) {
-				getLog().warn("BN algorithm should work OK without mediator, so let's ignore and try going on", e);
-			}
+			linkMediator(algorithm, controller);
 			controller.setInferenceAlgorithm(algorithm);
 			
 		
@@ -898,6 +894,37 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	 * @throws SSBNNodeGeneralException 
 	 * @see {@link #postprocess(List, KnowledgeBase, SSBN)}
 	 */
+	/**
+	 * Links the inference algorithm to the window's controller (mediator), the way the GUI does (#2113, #2278).
+	 * <p>
+	 * A {@link JunctionTreeAlgorithm} takes its mediator from its option panel, and its
+	 * {@link JunctionTreeAlgorithm#setMediator(INetworkMediator)} throws "Change the mediator from the option
+	 * panel instead of from algorithm" for any other mediator. This method used to call it, catch that
+	 * exception and log it as a WARN on every MEDG query. Now it gives the mediator to the option panel,
+	 * which also registers the listener that updates the window. Another algorithm gets the mediator
+	 * directly, as before.
+	 *
+	 * @param algorithm the algorithm that compiled the SSID
+	 * @param mediator the controller of the window that shows the SSID
+	 */
+	protected void linkMediator(IInferenceAlgorithm algorithm, INetworkMediator mediator) {
+		if (algorithm instanceof JunctionTreeAlgorithm) {
+			JunctionTreeAlgorithm junctionTree = (JunctionTreeAlgorithm) algorithm;
+			if (junctionTree.getOptionPanel() != null) {
+				junctionTree.getOptionPanel().setMediator(mediator);
+			} else {
+				// no option panel, so no mediator to link: the algorithm works without one
+				getLog().debug("The junction tree algorithm has no option panel; it runs without a mediator.");
+			}
+			return;
+		}
+		try {
+			algorithm.setMediator(mediator);
+		} catch (Exception e) {
+			getLog().warn("BN algorithm should work OK without mediator, so let's ignore and try going on", e);
+		}
+	}
+
 	protected void setUpFindings(SSBN ssbn, IInferenceAlgorithm algorithm) throws SSBNNodeGeneralException {
 		// initial assertion
 		if (ssbn == null || algorithm == null) {
