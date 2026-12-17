@@ -2,7 +2,10 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -25,8 +28,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 
 
 /**
- * Title:
- * Description:
+ * The dialog where the learned structure is reviewed (arcs added, reversed or removed) before the probabilities are
+ * learned. It opens modal, over the UnBBayes window, sized to the whole learned network up to the screen (#491).
  * @version 1.0
  */
 public class LearningPNEditionDialog extends JDialog {
@@ -52,12 +55,23 @@ public class LearningPNEditionDialog extends JDialog {
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.resources.GuiResources.class.getName());
 
+    /** The smallest the dialog opens, in pixels (what it always was before #491). */
+    static final Dimension MINIMUM_SIZE = new Dimension(550, 470);
+
+    /** Space kept around the dialog on the screen's usable area, in pixels. */
+    static final int SCREEN_MARGIN = 20;
+
+    /**
+     * Space the window's own parts take around the drawing: the title bar and the borders, in pixels. The toolbar and
+     * the scroll bars are measured, not guessed.
+     */
+    private static final int WINDOW_FRAME = 60;
+
     public LearningPNEditionDialog(ProbabilisticNetwork _net) {
-		super(new Frame(), resource.getString("aprendizagemTitle"), true);
+		super(owner(), resource.getString("aprendizagemTitle"), true);
         Container contentPane = getContentPane();
         net = _net;
 
-        setSize(550, 470);
         setResizable(true);
 
         insereArco = new JButton(iconController.getEdgeIcon());
@@ -92,7 +106,7 @@ public class LearningPNEditionDialog extends JDialog {
             	for(int i = 0; i < edgeList.size() && close; i++){
                      edge = (Edge)edgeList.get(i);
                     if(!edge.hasDirection()){
-                    	JOptionPane.showMessageDialog(null,"All arcs must be directed.","ERROR",JOptionPane.ERROR_MESSAGE);
+                    	JOptionPane.showMessageDialog(LearningPNEditionDialog.this,resource.getString("learningArcsMustBeDirected"),resource.getString("error"),JOptionPane.ERROR_MESSAGE);
                     	return;
                     }
                	}
@@ -122,9 +136,45 @@ public class LearningPNEditionDialog extends JDialog {
         contentPane.add(jtb, BorderLayout.NORTH);
         contentPane.add(jspView, BorderLayout.CENTER);
 
-        this.setVisible(true);
+        // the whole network, up to the screen, and over the UnBBayes window (#491)
+        Dimension drawing = rede.getGraphDimension() == null ? new Dimension() : rede.getGraphDimension();
+        Dimension chrome = new Dimension(
+        		jspView.getVerticalScrollBar().getPreferredSize().width + WINDOW_FRAME / 3,
+        		jtb.getPreferredSize().height + jspView.getHorizontalScrollBar().getPreferredSize().height + WINDOW_FRAME);
+        setSize(fittedSize(drawing, chrome, usableScreen()));
+        setLocationRelativeTo(getOwner());
         this.addWindowListener(closeFunction);
+        this.setVisible(true);
 
+    }
+
+    /** The UnBBayes window if there is one, so the dialog opens over it; else a new hidden frame. */
+    private static Frame owner() {
+        Frame main = UnBBayesFrame.getIUnBBayes();
+        return main != null ? main : new Frame();
+    }
+
+    /** The screen's usable area (menu bar and Dock left out) of the default screen. */
+    private static Rectangle usableScreen() {
+        Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        return bounds;
+    }
+
+    /**
+     * The dialog's size: big enough to show the whole drawing, never smaller than {@link #MINIMUM_SIZE} and never
+     * bigger than the screen's usable area less {@link #SCREEN_MARGIN} on each side. Past that, the scroll bars show
+     * the rest.
+     *
+     * @param drawing the size of the learned network's drawing
+     * @param chrome  what the window adds around it (toolbar, scroll bars, title bar, borders)
+     * @param screen  the screen's usable area
+     */
+    static Dimension fittedSize(Dimension drawing, Dimension chrome, Rectangle screen) {
+        int maxWidth = Math.max(MINIMUM_SIZE.width, screen.width - 2 * SCREEN_MARGIN);
+        int maxHeight = Math.max(MINIMUM_SIZE.height, screen.height - 2 * SCREEN_MARGIN);
+        int width = Math.min(maxWidth, Math.max(MINIMUM_SIZE.width, drawing.width + chrome.width));
+        int height = Math.min(maxHeight, Math.max(MINIMUM_SIZE.height, drawing.height + chrome.height));
+        return new Dimension(width, height);
     }
 
     /**
