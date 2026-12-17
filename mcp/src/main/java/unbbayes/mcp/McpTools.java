@@ -269,13 +269,15 @@ public class McpTools implements ToolBackend {
 	private JSONObject start(String name, JSONObject args) {
 		if ("open_network".equals(name) && args.opt("path") instanceof String) {
 			try {
+				// a bare name that is not in the networks folder but is one of the bundled examples opens from there (#2287)
+				args.put("path", bundledByName(args.getString("path")));
 				File file = files.resolve(args.getString("path"), true);
 				if (file.length() > config.getMaxFileBytes()) {
 					return failure(name, null, new ActionException(ActionException.TOO_LARGE, file.getName() + " is "
 							+ file.length() + " bytes; the limit is " + config.getMaxFileBytes() + " (--max-file-mb)"));
 				}
 			} catch (ActionException e) {
-				return failure(name, null, e);
+				return failure(name, null, explainPlaces(e));
 			}
 		}
 		NetworkSession session = new NetworkSession();
@@ -297,6 +299,73 @@ public class McpTools implements ToolBackend {
 			System.err.println("unbbayes-mcp: closed " + closed + " (more than " + config.getMaxNetworks() + " networks open)");
 		}
 		return withId(result, id);
+	}
+
+	/** The network file extensions open_network reads, for listing the bundled examples. */
+	private static final String[] NETWORK_EXTENSIONS = {".net", ".dne", ".xml", ".xmlbif", ".bif"};
+
+	/**
+	 * The names of the networks in the read-only example folders (the extension bundles a few and the
+	 * gallery's bnlearn networks), sorted.
+	 */
+	List<String> bundledNames() {
+		java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+		for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
+			String[] list = folder.toFile().list();
+			for (int i = 0; list != null && i < list.length; i++) {
+				for (String extension : NETWORK_EXTENSIONS) {
+					if (list[i].toLowerCase().endsWith(extension)) {
+						names.add(list[i]);
+					}
+				}
+			}
+		}
+		return new ArrayList<String>(names);
+	}
+
+	/**
+	 * A bare file name ("insurance.net") that is not in the networks folder but is in a bundled example
+	 * folder becomes that file's full path; anything else comes back as given.
+	 */
+	private String bundledByName(String path) {
+		if (path.contains("/") || path.contains("\\") || config.getReadOnlyRoots().isEmpty()) {
+			return path;
+		}
+		for (java.nio.file.Path root : config.getRoots()) {
+			if (root.resolve(path).toFile().exists()) {
+				return path;
+			}
+		}
+		for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
+			java.nio.file.Path candidate = folder.resolve(path);
+			if (candidate.toFile().isFile()) {
+				return candidate.toString();
+			}
+		}
+		return path;
+	}
+
+	/**
+	 * A "no such file" or "outside the folders" error, with where the file may be: the networks folder, the
+	 * bundled examples and their names, and what to do (#2287). Without it the model could not tell the user
+	 * where to put a file, and asked for access instead. Other errors pass unchanged.
+	 */
+	private ActionException explainPlaces(ActionException e) {
+		boolean missing = ActionException.IO_ERROR.equals(e.getCode()) && String.valueOf(e.getMessage()).startsWith("no such file");
+		if (!missing && !ActionException.PATH_NOT_ALLOWED.equals(e.getCode())) {
+			return e;
+		}
+		StringBuilder where = new StringBuilder("UnBBayes can only open files from its networks folder");
+		if (!config.getRoots().isEmpty()) {
+			where.append(" (").append(config.getRoots().get(0)).append(")");
+		}
+		List<String> bundled = bundledNames();
+		if (!bundled.isEmpty()) {
+			where.append(" and from its bundled examples, which open by name: ").append(bundled.toString().replaceAll("^\\[|\\]$", ""));
+		}
+		where.append(". To use another file, copy it into the networks folder, or ask the user to; the folder is chosen in the"
+				+ " extension's settings (Networks folder). A request for access to other folders does not help: this server cannot widen them.");
+		return new ActionException(e.getCode(), e.getMessage(), where.toString());
 	}
 
 	/** Runs one action on the worker thread within the time limit. */
