@@ -719,7 +719,8 @@ and R15 and R16 in
     - **Where the old pruner never finishes**, the new pruner's posteriors equal those with pruning off within
       1e-6, query by query. Where the network without pruning also doesn't fit in memory, agreement with the
       learner's exact reference within 1e-6 takes its place. That reference is computed apart from UnBBayes, and
-      it is as strong as pruning off, because both compare answers. These queries are their own row: their IDs,
+      it is as strong as pruning off, because both compare answers. Neither proves the removed set right: a
+      dropped node with a very small effect could pass either check. These queries are their own row: their IDs,
       which check each had (pruning off, the learner, or both), the heap size at which the network without
       pruning failed, and the old pruner's time bound. A check of every removed node against the moralized
       ancestral graph (Lauritzen's criterion) is welcome and is recorded when made; a node that fails it comes
@@ -747,7 +748,7 @@ and R15 and R16 in
       where it finishes and off where it hangs.
     - **Another route** comes back to the research lead before the run freeze, as an amendment if the floors of
       R24 or the cap move.
-40. **R33 (reading): what "all development queries" means in R28's acceptance.** Ruled by the Org research lead
+40. **R33 (reading): what "on all 1000" means in R28's acceptance (its condition 5).** Ruled by the Org research lead
     on 17 December 2026 at 02:19 UTC on issue #2076
     (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792688023). Only development runs had been
     seen. No confirmatory H9 data existed.
@@ -760,7 +761,8 @@ and R15 and R16 in
       count form may not lose a query the direct form can answer. If it fits the count form but not the direct
       form, it is compared with the learner only, and listed as unchecked against the direct form, with both
       sizes.
-    - **Choice of form.** This reading changes no rule on choosing the form (R28, R35).
+    - **Choice of form.** This reading changes no rule on choosing the form: one form for every query, chosen
+      from the model and never from sizes (R28 conditions 2 and 3; R35, entry 42).
     - **Measurement.** Sizes, posteriors and footprints for the acceptance come from one commit, at the pruner
       setting of the confirmatory run.
 41. **R34 (reading): an H9 query whose build throws.** Ruled by the Org research lead on 17 December 2026 at
@@ -794,7 +796,8 @@ and R15 and R16 in
       with a test and a reading, before the run freeze. Development sizes may guide it.
     - **Otherwise one form holds for the whole run.** A query whose largest clique is above L is not drawn, under
       amendment 4 and the reading of #2138: redrawn in the same case, counted and reported, outside H9's claim.
-      R28 doesn't require every query to run.
+      R28 doesn't require every refused query, that is every query above L, to run. A query whose build
+      throws is not such a query: R34 (entry 41) treats it.
     - **Reported either way.** The run record gives each query's largest clique in both forms. The queries the
       count form leaves out and the direct form would keep are their own row, with their count. L is measured,
       never chosen to avoid such a query.
@@ -815,7 +818,11 @@ and R15 and R16 in
       cap "above every threshold that a feature asks (2 for "any" and "any other")", so it is outside R28, and no
       amendment for it is proposed.
     - **The size guard counts real states.** The exporter's cell guard computes each table from the actual state
-      counts of the node and its parents, whatever the encoding (#2275). It had assumed two-state parents.
+      counts of each node's parents, whatever the encoding. It had assumed two-state parents. Issue #2259 states it
+      as the state counts of the node and its parents; pull request #2275 makes the change.
     - **After the change**, the sizes of all development queries in both forms, and the queries the count form
       leaves out by L, are measured again on the Bayes-ball core (R31), and R28's acceptance is made again on that
       build. Sizes, posteriors and footprints come from one build, whose commits and sha256 are in the report.
+    - **Larger in the count form.** Any query whose largest clique is still larger in the count form than in the
+      direct form is reported in its own row, with both sizes, whether or not it is under L. L is measured, never
+      chosen to avoid such a query.
