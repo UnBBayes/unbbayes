@@ -619,3 +619,39 @@ def test_the_default_run_is_unchanged_without_the_flag(tmp_path: Path):
         h9_run.main([str(tmp_path), "--out", str(tmp_path), "--compare-direct", "--sizes"])
     assert e.value.code == 2
     assert "unchecked" not in h9_run.render([], "19g", 20.0)
+
+
+def _off(form: str, cells: int, marginals: list[float], vs: float) -> dict:
+    return _f(form, largest_clique_cells=cells, vs_learner=vs, marginals=marginals)
+
+
+def test_a_form_that_differs_from_the_learner_is_a_mismatch_whatever_the_other_form_did():
+    row = h9_run.classify_compare("t:c:9", _off("hub", 3, [0.5, 0.5], 4e-6), _oom("direct", 7))
+    assert (
+        row["status"] == "learner_mismatch" and "hub form differs from the learner" in row["reason"]
+    )  # a hub-only row is not unchecked
+    both = h9_run.classify_compare("t:c:10", _ok("hub", 3, [0.5, 0.5]), _off("direct", 3, [0.5, 0.5], 2e-6))
+    assert (
+        both["status"] == "learner_mismatch" and both["hub_vs_direct"] == 0
+    )  # they agree with each other, not with the learner
+    s = h9_run.compare_summary([row, both])
+    assert [u["key"] for u in s["learner_mismatch"]] == ["t:c:9", "t:c:10"] and s["unchecked"] == []
+    assert (
+        h9_run.classify_compare("t:c:11", _oom("hub", 1), _off("direct", 1, [1.0], 3e-6))["status"]
+        == "learner_mismatch"
+    )
+
+
+def test_unchecked_rows_whose_hub_form_passes_against_the_learner_are_counted():
+    rows = [
+        h9_run.classify_compare("a:b:0", _ok("hub", 1, [1.0]), _oom("direct", 9)),
+        h9_run.classify_compare("a:b:1", _oom("hub", 1), _oom("direct", 9)),
+    ]
+    s = h9_run.compare_summary(rows)
+    assert len(s["unchecked"]) == 2 and s["unchecked_hub_within_bar"] == 1
+    assert "1 of them have the hub form within the bar" in h9_run.render_compare(rows, s)
+
+
+def test_posteriors_of_different_lengths_are_never_compared_by_truncation():
+    row = h9_run.classify_compare("t:c:12", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5, 0.25, 0.25]))
+    assert row["status"] == "different" and "2 and 3 states" in row["reason"] and "hub_vs_direct" not in row

@@ -626,7 +626,7 @@ def classify_compare(key: str, hub: dict, direct: dict) -> dict:
     """One row of the hub-vs-direct comparison (R28, #2297) from the two forms' records, each measured in its own JVM.
 
     ``status``: ``compared`` (both answered; ``hub_vs_direct`` is the measured worst difference over the states), ``different`` (past the bar),
-    ``unchecked`` (the hub form answered and the direct form did not fit, or neither fit; ``unchecked_reason`` says why; both sizes
+    ``learner_mismatch`` (a form that answered differs from the learner's posterior by more than the bar), ``unchecked`` (the hub form answered and the direct form did not fit, or neither fit; ``unchecked_reason`` says why; both sizes
     are in the row), ``direct_only`` (the direct form answered and the hub form did not fit: **an R33 acceptance failure**), ``not_built`` (a form's
     build or inference threw; its error is in ``reason``: not a size question, R34). An unchecked query is never counted as agreeing.
     """
@@ -641,9 +641,22 @@ def classify_compare(key: str, hub: dict, direct: dict) -> dict:
     row["pruner"] = hub.get("pruner") or direct.get("pruner")
     hub_ok, direct_ok = "marginals" in hub, "marginals" in direct
     thrown = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("error_kind") == "not_built"]
-    if hub_ok and direct_ok:
-        row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
-        row["status"] = "compared" if row["hub_vs_direct"] <= BAR else "different"
+    off = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("vs_learner", 0) > BAR]
+    if off:  # an answer that is not the learner's posterior is wrong whatever the other form did
+        row["status"] = "learner_mismatch"
+        row["reason"] = "; ".join(
+            f"{n} form differs from the learner by {(hub if n == 'hub' else direct)['vs_learner']:.3g} (bar {BAR:g})"
+            for n in off
+        )
+        if hub_ok and direct_ok and len(hub["marginals"]) == len(direct["marginals"]):
+            row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
+    elif hub_ok and direct_ok:
+        if len(hub["marginals"]) != len(direct["marginals"]):
+            row["status"] = "different"
+            row["reason"] = f"the posteriors have {len(hub['marginals'])} and {len(direct['marginals'])} states"
+        else:
+            row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
+            row["status"] = "compared" if row["hub_vs_direct"] <= BAR else "different"
     elif thrown:
         row["status"] = "not_built"
         row["reason"] = "; ".join(f"{n} form: {(hub if n == 'hub' else direct).get('error')}" for n in thrown)
@@ -689,6 +702,10 @@ def compare_summary(rows: list[dict]) -> dict:
         "worst_hub_vs_learner": worst("hub_vs_learner"),
         "worst_direct_vs_learner": worst("direct_vs_learner"),
         "unchecked": listed("unchecked", "unchecked_reason"),
+        "unchecked_hub_within_bar": sum(
+            1 for r in rows if r["status"] == "unchecked" and r.get("hub_vs_learner", 1) <= BAR
+        ),
+        "learner_mismatch": listed("learner_mismatch", "reason"),
         "direct_only": listed("direct_only", "reason"),
         "not_built": listed("not_built", "reason"),
     }
@@ -710,11 +727,18 @@ def render_compare(rows: list[dict], summary: dict) -> str:
             f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}."
         ),
         "",
+        f"## Differs from the learner's posterior ({len(summary['learner_mismatch'])})",
+        "",
+        *lines(summary["learner_mismatch"]),
+        "",
         f"## R33 acceptance failures: the direct form answered and the hub form did not fit ({len(summary['direct_only'])})",
         "",
         *lines(summary["direct_only"]),
         "",
-        f"## Unchecked against the direct form: the direct form did not fit, or neither did ({len(summary['unchecked'])})",
+        (
+            f"## Unchecked against the direct form: the direct form did not fit, or neither did ({len(summary['unchecked'])}; "
+            f"{summary['unchecked_hub_within_bar']} of them have the hub form within the bar of the learner)"
+        ),
         "",
         *lines(summary["unchecked"]),
         "",
@@ -960,7 +984,7 @@ def main(argv: list[str] | None = None) -> int:
         return refused
     if args.compare_direct:
         crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
-        if any(r["status"] in ("different", "direct_only") for r in crows):
+        if any(r["status"] in ("different", "direct_only", "learner_mismatch") for r in crows):
             return 1  # past the bar, or the direct form fit where the hub form did not (R33)
         # an unchecked query is listed, not a failure
         return 3 if any(r["status"] == "not_built" for r in crows) else 0
