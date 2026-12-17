@@ -658,6 +658,9 @@ def classify_compare(key: str, hub: dict, direct: dict) -> dict:
             row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
             row["status"] = "compared" if row["hub_vs_direct"] <= BAR else "different"
     elif thrown:
+        row["r33_direct_only"] = (
+            direct_ok and "hub" in thrown
+        )  # the hub form threw where the direct form answered: also an R33 failure
         row["status"] = "not_built"
         row["reason"] = "; ".join(f"{n} form: {(hub if n == 'hub' else direct).get('error')}" for n in thrown)
     elif direct_ok:
@@ -706,7 +709,18 @@ def compare_summary(rows: list[dict]) -> dict:
             1 for r in rows if r["status"] == "unchecked" and r.get("hub_vs_learner", 1) <= BAR
         ),
         "learner_mismatch": listed("learner_mismatch", "reason"),
-        "direct_only": listed("direct_only", "reason"),
+        "direct_only": listed("direct_only", "reason")
+        + [
+            {
+                "key": r["key"],
+                "reason": "the direct form answered and the hub form threw (R34 not_built, R33 acceptance failure): "
+                + r["reason"],
+                "hub_largest_clique_cells": r.get("hub_largest_clique_cells"),
+                "direct_largest_clique_cells": r.get("direct_largest_clique_cells"),
+            }
+            for r in rows
+            if r.get("r33_direct_only")
+        ],
         "not_built": listed("not_built", "reason"),
     }
 

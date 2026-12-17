@@ -655,3 +655,44 @@ def test_unchecked_rows_whose_hub_form_passes_against_the_learner_are_counted():
 def test_posteriors_of_different_lengths_are_never_compared_by_truncation():
     row = h9_run.classify_compare("t:c:12", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5, 0.25, 0.25]))
     assert row["status"] == "different" and "2 and 3 states" in row["reason"] and "hub_vs_direct" not in row
+
+
+def test_a_hub_form_that_threw_where_the_direct_form_answered_is_also_listed_as_an_acceptance_failure():
+    thrown = _f("hub", error="java.lang.IllegalStateException: boom", error_kind="not_built")
+    row = h9_run.classify_compare("t:c:13", thrown, _ok("direct", 3, [1.0]))
+    assert row["status"] == "not_built" and row["r33_direct_only"] is True  # the R34 record and its exit code stay
+    s = h9_run.compare_summary([row])
+    assert [u["key"] for u in s["direct_only"]] == ["t:c:13"] and len(s["not_built"]) == 1
+    both = h9_run.classify_compare("t:c:14", thrown, _f("direct", error="x", error_kind="not_built"))
+    assert not both["r33_direct_only"] and h9_run.compare_summary([both])["direct_only"] == []  # both threw: R34 only
+
+
+def _run_main(tmp_path: Path, monkeypatch, hub: dict, direct: dict) -> int:
+    monkeypatch.setattr(h9_run, "check_engine", lambda *a, **k: (dict(_engine()), 0))
+    monkeypatch.setattr(h9_run, "largest_states", lambda d: (2, "x"))
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("t", "c", 0)])
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda args, *a, **k: ["java", *args])
+    results = {"hub": hub, "direct": direct}
+
+    def fake_run(cmd, interval=0.1):
+        rec = results[cmd[cmd.index("--form") + 1]]
+        return 0, "H9F " + json.dumps(rec) + "\n", "", 0
+
+    monkeypatch.setattr(h9_run, "run_measured", fake_run)
+    heavy = tmp_path / "heavyrun.py"
+    heavy.write_text("")
+    return h9_run.main([str(tmp_path), "--out", str(tmp_path / "out"), "--heavyrun", str(heavy), "--compare-direct"])
+
+
+def test_a_hub_only_query_far_from_the_learner_exits_1(tmp_path: Path, monkeypatch):
+    oom = {"largest_clique_cells": 9, "error": "OutOfMemoryError", "error_kind": "out_of_memory"}
+    far = {"largest_clique_cells": 3, "vs_learner": 4e-3, "marginals": [0.6, 0.4]}
+    assert (
+        _run_main(tmp_path, monkeypatch, far, oom) == 1
+    )  # unchecked against the direct form only, never against the learner
+    close = {**far, "vs_learner": 1e-8}
+    assert _run_main(tmp_path, monkeypatch, close, oom) == 0
+    rows = json.loads((tmp_path / "out" / "h9-compare.json").read_text())["queries"]
+    assert rows[0]["status"] == "unchecked"
+    thrown = {"error": "boom", "error_kind": "not_built"}
+    assert _run_main(tmp_path, monkeypatch, thrown, close) == 3
