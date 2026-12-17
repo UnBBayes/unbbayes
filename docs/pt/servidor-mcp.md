@@ -189,7 +189,8 @@ chamadas a `add_node`, `add_edge` e `set_cpt`:
   linha é dividida pela própria soma em vez de ser recusada.
 - Algumas coisas são relatadas em vez de recusadas, para o modelo saber o que falta:
   - `refusedArcs`: arcos que formariam um ciclo. A tabela do filho fica com o valor padrão.
-  - `defaultTables`: nós sem `cpt`. As tabelas deles ficam uniformes.
+  - `defaultTables`: os nomes dos nós sem `cpt` (ou cuja tabela não pôde ser ligada aos pais); as tabelas deles ficam
+    uniformes. `defaultTableReasons` diz o porquê, nó a nó.
   - `defaultRows`: tabelas em que algumas linhas foram omitidas. Essas linhas ficam uniformes e
     aparecem na lista.
 - O resultado termina com o relatório de `check_network` sobre a rede nova (`check`).

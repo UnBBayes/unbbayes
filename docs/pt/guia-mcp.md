@@ -139,7 +139,12 @@ Exemplo: depois de `add_node` e `add_edge`, `undo` responde "Undid Add Arc." e, 
 **Somente leitura** oferece apenas as ferramentas que não mudam rede nenhuma e não gravam arquivo: abrir,
 descrever, consultar e semelhantes. Use quando o assistente nunca deve editar nem salvar.
 
-O servidor lê e grava só dentro da pasta de redes e não segue link simbólico que saia dela. Ele não faz chamadas
+O servidor lê e grava só dentro da pasta de redes e não segue link simbólico que saia dela. A extensão também traz
+algumas redes de exemplo, só para leitura, que abrem **pelo nome**: `asia.net`, `alarm.net`, `car_buyer.net`,
+`oil-wildcatter.net`, `ChestClinic.net` e as cinco da galeria (`child.net`, `hailfinder.net`, `insurance.net`,
+`sachs.net`, `win95pts.net`). Qualquer outro arquivo precisa estar na pasta de redes: copie-o para lá. Pedir ao
+assistente acesso a outra pasta não adianta, porque o servidor não pode ampliar as suas; se ele não conseguir abrir
+um arquivo, o erro lista a pasta de redes e os nomes incluídos. Ele não faz chamadas
 de rede e não chama nenhum modelo de linguagem.
 
 ## ChatGPT e claude.ai por um túnel
