@@ -277,6 +277,12 @@ hailfinder at 10,000 rows (seed 1 only). Precision and recall are of the skeleto
 | child | 100 | rows 5 | 0.000 | 338 | 1.00 | 0.21 |
 | child | 1,000 | none | 0.015 | 1,575 | 1.00 | 0.83 |
 | child | 1,000 | rows 5 | 0.014 | 1,557 | 1.00 | 0.80 |
+| insurance | 100 | none | 0.001 | 757 | 0.92 | 0.22 |
+| insurance | 100 | max 3 | 0.001 | 757 | 0.92 | 0.22 |
+| insurance | 100 | rows 5 | 0.001 | 687 | 0.80 | 0.12 |
+| insurance | 1,000 | none | 0.025 | 2,733 | 0.99 | 0.56 |
+| insurance | 1,000 | max 3 | 0.025 | 2,699 | 0.99 | 0.57 |
+| insurance | 1,000 | rows 5 | 0.027 | 2,733 | 0.99 | 0.56 |
 | insurance | 10,000 | none | 1.9 | 7,993 | 0.98 | 0.76 |
 | insurance | 10,000 | max 3 | 0.9 | 7,414 | 0.98 | 0.78 |
 | insurance | 10,000 | rows 5 | 1.1 | 7,993 | 0.98 | 0.76 |
