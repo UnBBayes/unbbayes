@@ -1055,8 +1055,14 @@ and R15 and R16 in
     - **R31 re-checked on the counting cases.** The MEBN Learning research lead posted it on 17 December 2026 on
       issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7799948710):
       - **Result.** The pruned networks are identical (removed nodes, kept nodes and findings, by count and sha256)
-        on all 1000 development queries in both forms, with no timeouts. Nodes were removed in about 125 queries per
-        form, so the comparison isn't vacuous. Bayes-ball stays, and L stands.
+        on every development query in both forms, with no timeouts. The pruner removes nodes in a minority of
+        queries in each form, so the comparison isn't vacuous. Bayes-ball stays, and L stands.
+      - **The records.** `python/mebn-learning/docs/evidence/r31-identity-08f75d254/` (sha256 of every file in its
+        `SHA256SUMS`; its README gives a recount command). `prune-identity.jsonl` has 2000 records, 1000 per form,
+        all `identical`. Nodes are removed in 125 hub-form and 126 direct-form queries. The old pruner's longest
+        time is 0.03 s against its 120 s bound. The input list `h9dir-sha256.txt` is the same 261 files as entry
+        48's. `summary.json` holds the digests of the four class folders (core `7470ce69…`, plug-in `e9ba3580…`,
+        learning `5ba9fe8a…`, old pruner `b5f6c4cb…`).
       - **What ran it.** A diagnostic probe, commit `67a946c8c` (branch `mebn-learning/r31-pruner-identity-run`;
         pull request #2347, merged as `d937efc8f`, whose main sources are byte-equal to `67a946c8c`). It ran with
         the core and plug-in classes of a clean `08f75d254`, recorded by digest.
