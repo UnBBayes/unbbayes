@@ -81,7 +81,7 @@
     "networks_folder": {
       "type": "directory",
       "title": "Networks folder",
-      "description": "The folder UnBBayes may open networks from and save them to. Leave it empty to use Documents/UnBBayes in your home folder (made on first start if it does not exist). Files outside it are refused. A few example networks are always available to open, read-only.",
+      "description": "The folder UnBBayes may open networks from and save them to. Leave it empty to use Documents/UnBBayes in your home folder (made on first start if it does not exist). Files outside it are refused. A few example networks and the gallery's five (child, hailfinder, insurance, sachs, win95pts) are always available to open by name, read-only.",
       "required": false,
       "default": "${HOME}/Documents/UnBBayes"
     },
