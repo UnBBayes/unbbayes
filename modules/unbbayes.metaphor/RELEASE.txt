@@ -13,6 +13,11 @@ Number	Request ID	Summary
 3	540		The report's description and text areas were light yellow with the theme's light text in the dark theme: unreadable.
 
 
+UNBBAYES PLUGIN - MEDICAL METAPHOR VERSION 1.2.3
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - MEDICAL METAPHOR VERSION 1.2.2
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
