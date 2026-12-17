@@ -1,8 +1,8 @@
 """The cases of H9, the export bar (#1758): ``python -m mebn_learning.h9 OUTDIR``.
 
-20 theories, each learned (``VALUE`` and ``ANY`` only, so that every family exports exactly) from a small G-main world on a
+20 theories, each learned (``VALUE`` and ``ANY`` only, so that every family exports exactly) from a G-main/200 world (R24) on a
 development seed (the first seeds from 1 whose theory has a parent), and for each theory 10 cases and 5 queries per case. A *case* is
-a fresh world drawn from the same planted theory with at most 8 related instances per entity; a *query* asks for the posterior of
+a fresh world of 2 root entities (R25) drawn from the same planted theory, by rejection to at most 8 related instances per entity; a *query* asks for the posterior of
 one node of one entity given some evidence: at most 1 with every possible cause observed, at least 3 with a hidden cause (a to-many
 slot with an instance hidden when there is one), at least 1 with evidence on a descendant. The reference is exact variable
 elimination on the learner's ground network (``ve``), which uses nothing of the exporter. Queries whose tables exceed the exporter's
@@ -39,8 +39,25 @@ MAX_CELLS = 1 << 20
 SIZE_CAP_CELLS: int | None = None
 # How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
 MAX_ATTEMPTS = 20
-ROOTS = 4
-FAN_IN = 2
+# The worlds of the registered H9 (R40, #2371): the theories are learned on ``G-main/200`` (R24, plan 2.1), 200 root entities; a query world has 2 root
+# entities and is drawn by rejection until every entity has at most MAX_RELATED related instances, attempts seeded ``[seed, case, attempt]`` (R25).
+TRAIN_ROOTS = 200
+QUERY_ROOTS = 2
+# The most worlds drawn for one case before it is reported as not drawn (R25: "a maximum number of attempts is fixed in the code before the run").
+WORLD_ATTEMPTS = 1000
+# Fan-in sizes a query world like its root entities (R41): the training world is G-main's own (fan-in 3, the preset default, nothing overridden); a query
+# world has 2 root entities at fan-in 2, the only one at which 2 roots can meet the cap of MAX_RELATED (2 roots at fan-in 3 have 18 entities two steps down,
+# so one has at least 9 related instances through a two-step slot, whatever the seed). The subclass probability is G-main's in both.
+TRAIN_FAN_IN = preset("G-main").fan_in
+QUERY_FAN_IN = 2
+P_SUBCLASS = preset("G-main").subclass_probability
+# How many draws of the evidence a candidate hidden-cause node gets before it is passed over (frozen as written, ruling on #2374).
+EVIDENCE_DRAWS = 2
+
+
+def training_config():
+    """The generator configuration of H9's training world: ``G-main/200`` (R24), the preset with only the root entities set (fan-in 3, R41)."""
+    return preset("G-main", root_entities=TRAIN_ROOTS)
 
 
 def cells(query: dict) -> int:
@@ -180,7 +197,7 @@ def draw_queries(
     while len(hidden) < 3 and len(tried) < len(pool) and rejected["hidden_cause"] < max_attempts:
         node = min((n for n in pool if n not in tried), key=priority)
         tried.add(node)
-        for _ in range(2):  # two draws of the evidence per node if the first does not give a query
+        for _ in range(EVIDENCE_DRAWS):  # a second draw of the evidence per node if the first does not give a query
             anc = sorted(
                 ve._ancestors(net, [node]) - {node}
             )  # sorted: a set of tuples of strings has no fixed order between runs
@@ -392,16 +409,67 @@ def render_size_report(r: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap: int | None = None) -> dict:
+def worlds_report(rows: list[dict]) -> dict:
+    """R25: per theory and in total, the share of worlds accepted and the attempts per case (mean and maximum); a case at the bound counts as not drawn."""
+
+    def one(name: str, drawn: int, not_drawn: int, attempts: list[int]) -> dict:
+        n = sum(attempts)
+        return {
+            "theory": name,
+            "cases_drawn": drawn,
+            "cases_not_drawn": not_drawn,
+            "worlds_drawn": n,
+            "accepted_share": (drawn / n) if n else 0.0,
+            "attempts_mean": (n / len(attempts)) if attempts else 0.0,
+            "attempts_max": max(attempts) if attempts else 0,
+            "world_attempts_bound": WORLD_ATTEMPTS,
+        }
+
+    per = [one(r["theory"], r["cases_drawn"], r["cases_not_drawn"], r["attempts"]) for r in rows]
+    every = [a for r in rows for a in r["attempts"]]
+    total = one("total", sum(r["cases_drawn"] for r in rows), sum(r["cases_not_drawn"] for r in rows), every)
+    return {"per_theory": per, "total": total}
+
+
+def render_worlds_report(r: dict) -> str:
+    out = [
+        "# H9 query worlds (R25)",
+        "",
+        (
+            f"Query worlds of {QUERY_ROOTS} root entities at fan-in {QUERY_FAN_IN}, drawn by rejection until every entity has at most {MAX_RELATED} related "
+            f"instances; attempts seeded `[seed, case, attempt]`; at most {WORLD_ATTEMPTS} attempts per case, after which the case is **not drawn** "
+            "(R25, an R23 outcome)."
+        ),
+        "",
+        "| theory | cases drawn | cases not drawn | worlds drawn | share accepted | attempts per case, mean | maximum |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for t in [*r["per_theory"], r["total"]]:
+        out.append(
+            f"| {t['theory']} | {t['cases_drawn']} | {t['cases_not_drawn']} | {t['worlds_drawn']} | {t['accepted_share']:.2%} | {t['attempts_mean']:.2f} | {t['attempts_max']} |"
+        )
+    return "\n".join(out) + "\n"
+
+
+def draw_case(
+    g,
+    theory: dict,
+    seed: int,
+    case: int,
+    cov: dict,
+    sizer=None,
+    cap: int | None = None,
+    world_attempts: int | None = None,
+) -> dict | None:
     """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference.
 
     With ``sizer`` and ``cap`` (the size cap of the case rule, amendment 4 of the plan and Rommel's decision "b" on #2076) a query above ``cap``
     cells is redrawn inside the world, see :func:`draw_queries`; ``sizer(fixture)`` gives the cells of the largest clique of each query of a
     fixture, triangulated as the engine does and without inference.
     """
-    for attempt in range(1000):
+    for attempt in range(WORLD_ATTEMPTS if world_attempts is None else world_attempts):
         rng = np.random.default_rng([seed, case, attempt])
-        w = _world(rng, g.theory, g.mechanism, ROOTS, FAN_IN, 0.5)
+        w = _world(rng, g.theory, g.mechanism, QUERY_ROOTS, QUERY_FAN_IN, P_SUBCLASS)
         order = list(g.theory.order)
         if any(
             c > MAX_RELATED
@@ -451,7 +519,7 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap:
             **stats,
         }
         return fx
-    raise RuntimeError(f"seed {seed} case {case}: no world within the limits after 1000 draws")
+    return None  # R25: a case that reaches the maximum is reported as not drawn (an R23 outcome), never skipped quietly
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -501,13 +569,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         if refused:
             return refused
-    log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": [], "coverage_gaps": []}
+    log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": [], "coverage_gaps": [], "worlds": []}
     seeds = args.seeds if args.seeds is not None else iter(range(1, 1000))
     done, skipped = 0, []
     for seed in seeds:
         if args.seeds is None and done == 20:
             break
-        cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
+        cfg = training_config()
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
         checked, left_out = reference_rows(g.schema, g.skeleton)  # the training world, plan 2.3
@@ -523,8 +591,27 @@ def main(argv: list[str] | None = None) -> int:
         if cap is not None:
             name = f"h9-{seed:02d}"
             sizer = partial(h9_run.size_case, theory, name=name, classpath=args.classpath, java=args.java)
+        worlds = {"theory": d.name, "cases_drawn": 0, "cases_not_drawn": 0, "attempts": []}
+        log["worlds"].append(worlds)
         for case in range(CASES):
             fx = draw_case(g, theory, seed, case, cov, sizer, cap)
+            if fx is None:
+                worlds["cases_not_drawn"] += 1
+                worlds["attempts"].append(WORLD_ATTEMPTS)
+                log["not_drawn"].append(
+                    {
+                        "theory": d.name,
+                        "case": case,
+                        "kind": "case",
+                        "missing": QUERIES,
+                        "redrawn_for_size": 0,
+                        "max_attempts": WORLD_ATTEMPTS,
+                        "not_drawn_reason": "max_world_attempts",
+                    }
+                )
+                continue
+            worlds["cases_drawn"] += 1
+            worlds["attempts"].append(fx["selection"]["worlds_drawn"])
             sel = fx["selection"]
             if "size_cap_cells" in sel:
                 log["cases"] += 1
@@ -560,6 +647,14 @@ def main(argv: list[str] | None = None) -> int:
             f"size cap {cap:,} cells: {report['queries_kept']} queries kept, {report['redrawn']} redrawn for size "
             f"({report['redrawn_share']:.2%} of the {report['queries_sized']} sized), {len(report['not_drawn'])} not drawn"
         )
+    report_worlds = worlds_report(log["worlds"])
+    (args.out / "worlds.json").write_text(json.dumps(report_worlds, indent=1) + "\n")
+    (args.out / "worlds.md").write_text(render_worlds_report(report_worlds))
+    print(
+        f"worlds: {report_worlds['total']['cases_drawn']} cases drawn, {report_worlds['total']['cases_not_drawn']} not drawn; "
+        f"{report_worlds['total']['accepted_share']:.2%} of {report_worlds['total']['worlds_drawn']} worlds accepted, attempts per case mean "
+        f"{report_worlds['total']['attempts_mean']:.2f}, maximum {report_worlds['total']['attempts_max']}"
+    )
     (args.out / "seeds.json").write_text(json.dumps({"skipped_without_a_parent": skipped}) + "\n")
     print("seeds skipped (the learned theory has no parent):", skipped)
     return 0
