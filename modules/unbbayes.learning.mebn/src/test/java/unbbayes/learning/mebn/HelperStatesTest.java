@@ -135,4 +135,29 @@ public class HelperStatesTest {
 		}
 		assertTrue("with the switch off an indicator is a three-state Boolean node", three);
 	}
+	/** #2273: the hub form refuses a query whose hub-count key is missing, naming the relation, instead of a NullPointerException. */
+	@Test
+	public void aMissingKeyFindingIsRefusedNamingTheRelationInTheHubForm() throws Exception {
+		HubCountTest.World w = HubCountTest.world(3, new int[] { 0, 0, 1 }, new int[] { 0, 0, 1 }, new int[] { 1, 0, 2 });
+		JSONObject fx = without(HubCountTest.findings(w), "fb", "c0");
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(HubCountTest.THEORY), "R");
+		Findings.load(mebn, fx, java.util.Arrays.asList("Cause"));
+		try {
+			RoundTrip.query(mebn, exporter, "W", "c0");
+			throw new AssertionError("the query was answered");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("fb(c0)") && e.getMessage().contains("#2273"));
+			assertTrue("the NullPointerException is the cause", e.getCause() instanceof NullPointerException || e.getCause().getCause() instanceof NullPointerException);
+		}
+		// the direct form answers the same query (open world), and a complete case is not refused
+		TheoryExporter direct = new TheoryExporter();
+		direct.setHubCounts(false);
+		MultiEntityBayesianNetwork dm = direct.export(new JSONObject(HubCountTest.THEORY), "D");
+		Findings.load(dm, fx, java.util.Arrays.asList("Cause"));
+		assertTrue(RoundTrip.query(dm, direct, "W", "c0").marginals.length == 2);
+		MultiEntityBayesianNetwork full = exporter.export(new JSONObject(HubCountTest.THEORY), "F");
+		Findings.load(full, HubCountTest.findings(w), java.util.Arrays.asList("Cause"));
+		assertTrue(RoundTrip.query(full, exporter, "W", "c0").marginals.length == 2);
+	}
 }

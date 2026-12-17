@@ -255,8 +255,29 @@ public final class RoundTrip {
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
-		SSBN ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator,
-				Collections.singletonList(query));
+		SSBN ssbn;
+		try {
+			ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
+		} catch (RuntimeException e) {
+			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
+			// the evaluator unboxes the null and throws a NullPointerException (#2273): say what is missing instead
+			List<String> missing = new ArrayList<String>();
+			for (String w : warnings) {
+				if (w.startsWith("the relation ")) {
+					missing.add(w.substring(0, w.indexOf(" has no finding")).substring("the relation ".length()));
+				}
+			}
+			boolean npe = false;
+			for (Throwable t = e; t != null && !npe; t = t.getCause()) {
+				npe = t instanceof NullPointerException;
+			}
+			if (npe && !missing.isEmpty()) {
+				throw new IllegalStateException("The query " + resident + java.util.Arrays.toString(arguments) + " cannot be answered: the relation finding"
+						+ (missing.size() > 1 ? "s" : "") + " of " + missing + " " + (missing.size() > 1 ? "are" : "is") + " missing, which UnBBayes reads as unknown, "
+						+ "and its context evaluation fails on an unknown context (#2273, #2118); add the missing relation findings", e);
+			}
+			throw e;
+		}
 		Network net = ssbn.getNetwork();
 		StringBuilder name = new StringBuilder(resident).append("_");
 		for (int i = 0; i < arguments.length; i++) {
