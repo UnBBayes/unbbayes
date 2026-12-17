@@ -37,5 +37,33 @@ class FindPinsTest(unittest.TestCase):
         self.assertEqual({"postgres", "mysql", "maven", "eclipse-temurin"}, {i for i, _, _ in pins})
 
 
+class RuntimeBaseTest(unittest.TestCase):
+    """#2284: a stale pin on the published web image's runtime base fails the nightly run; others are listed."""
+    OLD, NEW = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+
+    def test_runtime_base_is_the_last_from(self):
+        dockerfile = ("FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@" + D
+                      + " AS build\nRUN mvn package\nFROM public.ecr.aws/docker/library/eclipse-temurin:21-jre@" + D
+                      + "\nCOPY --from=build /x /x\n")
+        self.assertEqual({("eclipse-temurin", "21-jre")}, image_mirror.runtime_bases(dockerfile))
+
+    def test_repository_runtime_base_is_the_jre(self):
+        text = (ROOT / image_mirror.RUNTIME_DOCKERFILE).read_text()
+        self.assertEqual({("eclipse-temurin", "21-jre")}, image_mirror.runtime_bases(text))
+
+    def test_stale_runtime_base_fails(self):
+        self.assertEqual(("stale-runtime", True), image_mirror.verdict(self.OLD, self.NEW, self.NEW, runtime=True))
+
+    def test_stale_build_image_is_only_listed(self):
+        self.assertEqual(("stale", False), image_mirror.verdict(self.OLD, self.NEW, self.NEW, runtime=False))
+
+    def test_mirror_behind_fails_either_way(self):
+        for runtime in (True, False):
+            self.assertEqual(("behind", True), image_mirror.verdict(self.NEW, self.OLD, self.NEW, runtime))
+
+    def test_current_pin_is_ok(self):
+        self.assertEqual(("ok", False), image_mirror.verdict(self.NEW, self.NEW, self.NEW, runtime=True))
+
+
 if __name__ == "__main__":
     unittest.main()

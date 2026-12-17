@@ -46,7 +46,7 @@ da rede dentro do arquivo, `Threat_Assessment_v3`, e depois o nome do arquivo.
 
 ## 2. Compile a rede
 
-Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas.
+Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas.
 
 ![Threat_Assessment compilada: as probabilidades de cada nó, Threat High 33,55 %](../assets/tutorials/file-formats-pt/light/02-compiled.png#only-light)
 ![Threat_Assessment compilada: as probabilidades de cada nó, Threat High 33,55 %](../assets/tutorials/file-formats-pt/dark/02-compiled.png#only-dark)

@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2286">
+				MCP server: create_network's result matches its output schema: defaultTables lists node names and defaultTableReasons gives the reason per node (the entries were {node, reason} objects, which Claude Desktop rejected). A schema test covers a result of every tool.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="151">
 				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
 			</action>
@@ -41,6 +44,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="202">
 				Compiling a network the selected inference algorithm cannot handle (for example one with a node type it does not support) now shows a plain message naming the algorithm and the unsupported node types, instead of the raw ClassCastException text.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="236">
+				The Portuguese tooltip of the compile button no longer says "junction tree" (the button compiles with whichever algorithm is selected); it reads "Compilar rede bayesiana", like the English one.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.

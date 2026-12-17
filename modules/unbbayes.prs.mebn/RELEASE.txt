@@ -11,6 +11,7 @@ BUG LIST
 Number	Request ID	Summary
 1	1759		The chain option of a Boolean node (setToLimitQuantityOfParentsInstances) now works when a node of another resident node reads the chained node, and a chain node counts as an instance of the other parent: before, such a child failed to compile or counted only the last parent instance.
 2	2086		When two input nodes of one MFrag read the same node (for example Z(oP) and Z(oP2) with oP and oP2 bound to the same entity), the table now takes the row where both inputs have that node's state: before, it mixed rows silently and gave wrong probabilities (0.32 instead of 0.48 in the minimal case).
+3	667		In the dark theme, the SSBN warning dialog's button bar was white and its Close (Fechar) button unreadable; the bar now takes the theme's colours.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.20.20

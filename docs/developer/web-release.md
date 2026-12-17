@@ -84,6 +84,9 @@ Before the release candidate:
 - [ ] Every issue in the milestone is closed, or moved to the next milestone with Rommel's agreement.
 - [ ] `main` is green: `web`, `build` and `modules`, with known flakes noted.
 - [ ] A dry run of `web-release.yml` on `main` passes.
+- [ ] The runtime base pin is the current `21-jre` digest: `python3 tools/ci/image_mirror.py` shows no
+      `stale-runtime` line, and the last nightly **Image mirror** run passed. Otherwise a PR bumps the digest of
+      the last `FROM` in `web/Dockerfile` first, so the image ships the latest JRE patches (#2284).
 - [ ] `web/CHANGELOG.md` has a row for every closed issue, in words a user understands.
 - [ ] The user guide page (#972) is up to date in EN and PT, with current screenshots.
 - [ ] Every user-visible string is in both EN and PT (`i18n.ts` and the server bundles).

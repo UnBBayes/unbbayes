@@ -33,4 +33,15 @@ public class GuiResourcesPortugueseTooltipsTest {
 	public void removeEvidenceUsesTheInfinitive() {
 		assertEquals("Remover a evidência do nó selecionado", portuguese().getString("removeEvidenceToolTip"));
 	}
+
+	/**
+	 * Issue #236 (SourceForge bug 136): the compile button works for every inference algorithm, so its tooltip
+	 * must not name the junction tree. The English one already read "Compile Bayesian Network".
+	 */
+	@Test
+	public void compileTooltipDoesNotNameTheJunctionTree() {
+		assertEquals("Compilar rede bayesiana", portuguese().getString("compileToolTip"));
+		assertEquals("Compile Bayesian Network",
+				ResourceBundle.getBundle(GuiResources.class.getName(), Locale.ENGLISH).getString("compileToolTip"));
+	}
 }

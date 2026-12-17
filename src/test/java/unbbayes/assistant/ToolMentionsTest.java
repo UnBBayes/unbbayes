@@ -114,7 +114,7 @@ public class ToolMentionsTest {
 		}
 		assertTrue(ToolMentions.uiPaths(Locale.ENGLISH),
 				ToolMentions.uiPaths(Locale.ENGLISH).contains("**Compile Bayesian Network**"));
-		assertTrue(ToolMentions.uiPaths(pt), ToolMentions.uiPaths(pt).contains("**Compilar árvore de junção**"));
+		assertTrue(ToolMentions.uiPaths(pt), ToolMentions.uiPaths(pt).contains("**Compilar rede bayesiana**"));
 		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
 		assertTrue(prompt, prompt.contains("8. The user cannot call tools"));
 		assertTrue(prompt, prompt.contains(ToolMentions.uiPaths(Locale.ENGLISH)));
@@ -234,7 +234,7 @@ public class ToolMentionsTest {
 	public void uiPathsArePortugueseUnderThePortugueseLocale() {
 		Locale pt = new Locale("pt", "BR");
 		String paths = ToolMentions.uiPaths(pt);
-		assertTrue(paths, paths.contains("- show_in_window: clique em **Compilar árvore de junção** na barra de ferramentas"));
+		assertTrue(paths, paths.contains("- show_in_window: clique em **Compilar rede bayesiana** na barra de ferramentas"));
 		assertTrue(paths, paths.contains("selecione o nó para ver a tabela na aba **Tabela** e edite-a lá"));
 		for (String english : new String[] { "click", "in the toolbar", "select the node", "then drag", "double-click" }) {
 			assertFalse(english + " in " + paths, paths.contains(english));
