@@ -114,7 +114,7 @@ public class ToolMentionsTest {
 		}
 		assertTrue(ToolMentions.uiPaths(Locale.ENGLISH),
 				ToolMentions.uiPaths(Locale.ENGLISH).contains("**Compile Bayesian Network**"));
-		assertTrue(ToolMentions.uiPaths(pt), ToolMentions.uiPaths(pt).contains("**Compilar árvore de junção**"));
+		assertTrue(ToolMentions.uiPaths(pt), ToolMentions.uiPaths(pt).contains("**Compilar rede bayesiana**"));
 		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
 		assertTrue(prompt, prompt.contains("8. The user cannot call tools"));
 		assertTrue(prompt, prompt.contains(ToolMentions.uiPaths(Locale.ENGLISH)));

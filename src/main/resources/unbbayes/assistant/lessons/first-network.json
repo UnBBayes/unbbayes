@@ -30,7 +30,7 @@
   {
    "do": {
     "en": "**Compile** the network: click **Compile Bayesian Network** in the window's toolbar. Every node now shows its probabilities, and the evidence tree appears on the left.",
-    "pt": "**Compile** a rede: clique em **Compilar árvore de junção** na barra da janela. Cada nó passa a mostrar suas probabilidades, e a árvore de evidências aparece à esquerda."
+    "pt": "**Compile** a rede: clique em **Compilar rede bayesiana** na barra da janela. Cada nó passa a mostrar suas probabilidades, e a árvore de evidências aparece à esquerda."
    },
    "hint": {
     "en": "Hover over the toolbar buttons to see their names. Compiling builds the junction tree UnBBayes computes with.",

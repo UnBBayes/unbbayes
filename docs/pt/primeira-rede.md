@@ -107,7 +107,7 @@ estados do nó selecionado.
 
 ## 3. Compile
 
-Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) da barra de ferramentas da janela
+Clique no botão **Compilar rede bayesiana** (*Compile Bayesian Network*) da barra de ferramentas da janela
 (passe o mouse sobre os botões para ver seus nomes). O UnBBayes monta uma *árvore de junção*, a estrutura que
 usa para calcular as probabilidades, e passa ao *modo compilado*:
 

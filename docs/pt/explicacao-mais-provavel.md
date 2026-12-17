@@ -71,7 +71,7 @@ Os outros algoritmos do plug-in são **Árvore de Junção - LPE** (passo 4), **
 
 ## 3. Compile, insira a evidência, leia a explicação
 
-1. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. As
+1. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. As
    probabilidades são as de sempre: a MPE aparece quando você propaga.
 2. O raio X do paciente é positivo: na árvore de evidências, sob **X**, dê um duplo clique em **yes**.
 3. Clique em **Propagar as evidências** (*Propagate evidence*).
