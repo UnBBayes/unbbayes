@@ -33,7 +33,8 @@ cd "$ROOT"
 
 if [ -n "$UNBBAYES_HOME" ]; then
 	HOME_DIR="$(cd "$UNBBAYES_HOME" && pwd)"
-	CP="$(ls "$HOME_DIR"/unbbayes-*.jar | head -1):$HOME_DIR/lib/*"
+	# The core jar: unbbayes.jar in a release download (unbbayes-<version>.zip), unbbayes-<version>.jar in a build (#2332).
+	CP="$(ls "$HOME_DIR"/unbbayes.jar "$HOME_DIR"/unbbayes-*.jar 2>/dev/null | head -1):$HOME_DIR/lib/*"
 else
 	HOME_DIR="$ROOT"
 	mvn -B -q -DskipTests package

@@ -90,7 +90,8 @@ run_program() {
 	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
 	# plug-in's does, #691), then its other jars and its resource folders
 	# shellcheck disable=SC2086 # homes are paths without spaces
-	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
+	# The core jar: unbbayes.jar in a release download (unbbayes-<version>.zip), unbbayes-<version>.jar in a build (#2332).
+	cp="$(ls "$home"/unbbayes.jar "$home"/unbbayes-*.jar 2>/dev/null | head -1):$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
 		pd="${pd%/}"; find "$pd" -maxdepth 1 -name '*.jar' | sort; find "$pd/lib" -name '*.jar' 2>/dev/null | sort
 		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort
 		# the folders plugin.xml declares as resource libraries (resources/, or the plug-in folder itself for

@@ -140,7 +140,8 @@ for zipdir in "$ZIPS"/*/; do
 		cp -R "$ZIPS/$dependency"/* "$home/plugins/"
 		extra="$extra $dependency"
 	done
-	jar="$(ls "$home"/unbbayes-*.jar | head -1)"
+	# The core jar: unbbayes.jar in a release download (unbbayes-<version>.zip), unbbayes-<version>.jar in a build (#2332).
+	jar="$(ls "$home"/unbbayes.jar "$home"/unbbayes-*.jar 2>/dev/null | head -1)"
 	set +e
 	out="$(java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
 		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" 2>"$home/check.err")"
