@@ -115,9 +115,13 @@ def compare(regenerated: Path, committed: Path) -> dict:
     }
 
 
-def _git(cwd: Path, *args: str) -> str:
-    """The output of ``git -C cwd ARGS``."""
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False).stdout.strip()
+def _git(cwd: Path, *args: str) -> str | None:
+    """The output of ``git -C cwd ARGS``, ``None`` when git fails (no repository, no HEAD, no git)."""
+    try:
+        done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def _blob_sha256(repo: Path, relative: str) -> str | None:
@@ -126,9 +130,10 @@ def _blob_sha256(repo: Path, relative: str) -> str | None:
     return _sha(done.stdout) if done.returncode == 0 else None
 
 
-def _toplevel(path: Path) -> str:
-    """The root of the git repository that holds ``path``."""
-    return str(Path(_git(path if path.is_dir() else path.parent, "rev-parse", "--show-toplevel")).resolve())
+def _toplevel(path: Path) -> str | None:
+    """The root of the git repository that holds ``path``, ``None`` when there is none."""
+    top = _git(path if path.is_dir() else path.parent, "rev-parse", "--show-toplevel")
+    return str(Path(top).resolve()) if top else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -150,7 +155,14 @@ def main(argv: list[str] | None = None) -> int:
     module = Path(h9.__file__).resolve()  # the generator that will run: its repository is the one whose commit counts
     repo = module.parent
     head = _git(repo, "rev-parse", "HEAD")
-    dirty = bool(_git(repo, "status", "--porcelain"))
+    status = _git(repo, "status", "--porcelain")
+    if not head or status is None or _toplevel(module) is None:
+        print(
+            f"refused: the generator ({module}) is not in a git checkout with a HEAD, so no commit can be recorded",
+            file=sys.stderr,
+        )
+        return 2
+    dirty = bool(status)
     if args.out is not None and args.out.exists() and any(args.out.iterdir()):
         print(f"refused: --out {args.out} is not empty", file=sys.stderr)
         return 2
@@ -166,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    top = Path(_toplevel(module))
+    top = Path(_toplevel(module) or "")
     module_sha = _sha(module.read_bytes())
     in_head = _blob_sha256(top, module.relative_to(top).as_posix()) if module.is_relative_to(top) else None
     if in_head != module_sha and not args.allow_dirty:

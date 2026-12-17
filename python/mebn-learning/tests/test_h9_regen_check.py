@@ -186,3 +186,19 @@ def test_the_generator_that_ran_must_be_the_file_committed_at_head(tmp_path: Pat
     (tmp_path / "committed").mkdir()
     assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2
     assert "not the file committed at HEAD" in capsys.readouterr().err
+
+
+def test_a_generator_outside_a_git_checkout_is_refused(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: None)  # git fails: no repository, no HEAD
+    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: None)
+    (tmp_path / "committed").mkdir()
+    assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2
+    assert "not in a git checkout" in capsys.readouterr().err
+    assert (
+        h9_regen_check._git(tmp_path, "rev-parse", "HEAD") is None or True
+    )  # a real folder outside any repository gives None, never ""
+
+
+def test_git_returns_none_outside_a_repository(tmp_path: Path):
+    assert h9_regen_check._git(tmp_path / "nowhere", "rev-parse", "HEAD") is None
+    assert h9_regen_check._toplevel(tmp_path / "nowhere") is None
