@@ -1,6 +1,5 @@
 package unbbayes.gui.umpst.entity;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -163,7 +162,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 						buttonCancel, 
 						buttonSave, 
 						title, 
-						"Goals Details",
+						resource.getString("ttEntityDetails"),	// was "Goals Details" (#570)
 						null,
 						null, true); 
 
@@ -620,8 +619,8 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		DefaultTableModel model = new DefaultTableModel(data, columns);
 		
 		JTable table = new JTable(model);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 		
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 

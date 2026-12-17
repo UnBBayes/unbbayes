@@ -7,6 +7,10 @@ FEATURE LIST
 Number	Request ID	Summary
 1	1809		The UMP-ST icons are SVGs that follow the light and dark themes: the Tools menu item and tool-bar button, the phase tabs, the add, edit, delete, search, save, return and move buttons, and the goal, hypothesis, entity, attribute, relationship, rule and group markers. Each keeps the size of the bitmap it replaces. The clear-search buttons use the plug-in's own cancel-search icon.
 
+BUG LIST
+Number	Request ID	Summary
+1	570		In the dark theme, the traceability tables of the goal, hypothesis, entity and rule forms were white with light-grey text, almost unreadable; they now take the theme's colours and keep normal text, still read-only. The entity form's border said "Goals Details"; it now says "Entity Details".
+
 UNBBAYES PLUGIN - UMP-ST VERSION 1.1.6
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

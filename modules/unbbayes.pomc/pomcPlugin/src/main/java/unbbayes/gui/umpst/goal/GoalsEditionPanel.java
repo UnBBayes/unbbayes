@@ -1,7 +1,6 @@
 package unbbayes.gui.umpst.goal;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -153,7 +152,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 				new MainPropertiesEditionPane(buttonCancel, 
 						buttonSave, 
 						title, 
-						"Goals Details",
+						resource.getString("ttGoalDetails"),
 						null,
 						null, false); 
 
@@ -724,13 +723,12 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 		DefaultTableModel tableModel = new DefaultTableModel(data, columnNames);
 		JTable table = new JTable(tableModel);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 		table.getColumnModel().getColumn(1).setMinWidth(1000); 
 
-		table.setBackground(Color.WHITE); 
 		JScrollPane scrollPane = new JScrollPane(table);
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF); 
 		scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);
