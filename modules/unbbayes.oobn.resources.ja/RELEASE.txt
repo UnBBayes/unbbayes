@@ -1,3 +1,8 @@
+UNBBAYES PLUGIN - JAPANESE OOBN RESOURCES VERSION 1.1.1
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). The build also stopped copying the MSBN and OOBN plug-in descriptors into this module (#355). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - JAPANESE OOBN RESOURCES VERSION 1.1.0
 ----------------------------
 FEATURE LIST		
