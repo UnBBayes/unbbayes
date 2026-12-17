@@ -215,7 +215,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
-- **Your browser's own storage.** The editor keeps your recent networks, which networks you own, which examples you opened and a few settings (theme, panels) in this browser's local storage, and your author name for the edit log in the tab's session storage. None of it is sent anywhere else.
+- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
 
 ## Known limits
 

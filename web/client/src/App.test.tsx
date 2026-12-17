@@ -66,6 +66,7 @@ describe('Home', () => {
     expect(link.getAttribute('href')).toBe('https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy');
     expect(screen.getByText(/GoatCounter, which uses no cookies/)).toBeTruthy();
     expect(screen.getByText(/one technical cookie/)).toBeTruthy();
+    expect(screen.getByText(/keys to edit the ones you created/)).toBeTruthy();
     view.unmount();
 
     // the same line in Portuguese
@@ -77,10 +78,19 @@ describe('Home', () => {
     ptView.unmount();
 
     // a local or self-hosted copy counts nothing, so it says nothing
-    const local = service(() => Response.json({}));
-    render(<App messages={messagesFor('en')} fetcher={local.fetcher} />);
+    let infoCalls = 0;
+    const plain = service(() => Response.json({})).fetcher;
+    const local = ((url: string, init?: RequestInit) => {
+      if (url === '/api/info') {
+        infoCalls += 1;
+      }
+      return plain(url, init);
+    }) as typeof fetch;
+    render(<App messages={messagesFor('en')} fetcher={local} />);
     await screen.findByRole('button', { name: /New network/ });
-    await waitFor(() => expect(local.calls.length).toBeGreaterThanOrEqual(0));
+    // the page has asked the server (so the line was decided on its answer) before the absence is asserted
+    await waitFor(() => expect(infoCalls).toBeGreaterThanOrEqual(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('link', { name: 'What it counts and stores' })).toBeNull();
     expect(screen.queryByText(/GoatCounter/)).toBeNull();
   });

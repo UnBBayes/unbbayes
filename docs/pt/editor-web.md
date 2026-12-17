@@ -218,7 +218,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
-- **O armazenamento do seu navegador.** O editor guarda as suas redes recentes, quais redes são suas, quais exemplos você abriu e algumas preferências (tema, painéis) no armazenamento local deste navegador, e o seu nome de autor do histórico de edições no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
 
 ## Limitações conhecidas
 

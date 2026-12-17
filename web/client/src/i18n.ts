@@ -852,7 +852,7 @@ const messages: Record<Locale, Messages> = {
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/',
     privacyNote:
-      'This site counts page views with GoatCounter, which uses no cookies. The hosting sets one technical cookie. Your recent networks are kept in this browser only.',
+      'This site counts page views with GoatCounter, which uses no cookies. The hosting sets one technical cookie. Your recent networks, the keys to edit the ones you created, and your display settings are kept in this browser only.',
     privacyLinkText: 'What it counts and stores',
     privacyUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
@@ -1269,7 +1269,7 @@ const messages: Record<Locale, Messages> = {
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/',
     privacyNote:
-      'Este site conta visualizações de página com o GoatCounter, que não usa cookies. A hospedagem define um cookie técnico. Suas redes recentes ficam guardadas só neste navegador.',
+      'Este site conta visualizações de página com o GoatCounter, que não usa cookies. A hospedagem define um cookie técnico. Suas redes recentes, as chaves para editar as que você criou e as suas preferências de exibição ficam guardadas só neste navegador.',
     privacyLinkText: 'O que ele conta e guarda',
     privacyUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/#privacidade',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
