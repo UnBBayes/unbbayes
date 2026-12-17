@@ -54,6 +54,20 @@ public class BundledExamplesTest {
 		assertEquals(27, open.getJSONObject("data").getJSONArray("nodes").length());
 	}
 
+	/** "insurance" with no extension opens the bundled insurance.net; the same for a file in the networks folder. */
+	@Test
+	public void aNameWithoutAnExtensionOpens() throws Exception {
+		Path root = Files.createTempDirectory("unbbayes-nets").toRealPath();
+		Files.copy(new File("../examples/bn/net/asia.net").toPath(), root.resolve("mine.net"));
+		McpTools tools = tools(root, examplesWithTheGallery());
+		JSONObject bundled = tools.call("open_network", new JSONObject().put("path", "insurance"));
+		assertTrue(bundled.toString(), bundled.getBoolean("ok"));
+		assertEquals(27, bundled.getJSONObject("data").getJSONArray("nodes").length());
+		JSONObject own = tools.call("open_network", new JSONObject().put("path", "mine"));
+		assertTrue(own.toString(), own.getBoolean("ok"));
+		assertEquals(8, own.getJSONObject("data").getJSONArray("nodes").length());
+	}
+
 	/** A file of the same name in the networks folder wins over the bundled one. */
 	@Test
 	public void theNetworksFolderComesFirst() throws Exception {
