@@ -63,7 +63,7 @@ jobs:
         run: pip install -r docs/requirements.txt
 
       - name: Test the composer
-        run: python3 -m unittest tools/mkdocs/test_compose_site.py
+        run: python3 -m unittest discover -s tools/mkdocs -p test_compose_site.py
 
       - name: Compose the site from the manifest
         run: python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed"

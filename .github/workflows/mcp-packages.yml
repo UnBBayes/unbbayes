@@ -244,8 +244,9 @@ jobs:
   publish:
     needs: [package, check]
     # the macOS checks are allowed to fail (runner shortage), so "needs" must not require them
-    # final tags only: check-tag.sh refuses -rc and the like, which would only turn the run red
-    if: ${{ !cancelled() && needs.package.result == 'success' && startsWith(github.ref, 'refs/tags/mcp-v') && !contains(github.ref_name, '-') }}
+    # final tags only: check-tag.sh refuses -rc and the like, which would only turn the run red. Not
+    # !contains(ref_name, '-'): "mcp-v1.2.1" has a dash of its own, which skipped this job at 1.2.1.
+    if: ${{ !cancelled() && needs.package.result == 'success' && startsWith(github.ref, 'refs/tags/mcp-v') && !contains(github.ref_name, '-rc') && !contains(github.ref_name, '-alpha') && !contains(github.ref_name, '-beta') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
