@@ -139,4 +139,63 @@ public class H9QueryTest {
 			assertTrue(r.toString(), !r.getString("error").contains("OutOfMemory") && !r.has("marginals"));
 		}
 	}
+
+	/** R31: the pruning input of a query goes to the core's pruner and to a second one; the same pruner twice gives the same removed set, in both forms. */
+	@Test
+	public void thePrunerIdentityProbeComparesTwoPrunersOnTheSameInput() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		String before = System.getProperty("h9.oldpruner");
+		System.setProperty("h9.oldpruner", "unbbayes.util.dseparation.impl.MSeparationUtilityIncludingSeparators");
+		try {
+			for (boolean hub : new boolean[] { true, false }) {
+				JSONObject r = H9Query.prune(dir, "h9-02", "case-00", 0, hub, 60000L);
+				assertEquals(r.toString(), "identical", r.getString("status"));
+				assertEquals(r.toString(), hub ? "hub" : "direct", r.getString("form"));
+				assertTrue(r.toString(), r.getInt("nodes") > 0 && r.getJSONObject("new").getInt("removed") > 0);
+				assertEquals(r.toString(), r.getJSONObject("new").getString("removed_sha256"), r.getJSONObject("old").getString("removed_sha256"));
+				assertEquals(r.toString(), r.getInt("nodes"), r.getJSONObject("new").getInt("removed") + r.getJSONObject("new").getInt("kept"));
+			}
+			assertEquals("the probe is removed afterwards", null, RoundTrip.pruneProbe);
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.oldpruner");
+			} else {
+				System.setProperty("h9.oldpruner", before);
+			}
+		}
+	}
+
+	/** Without a second pruner the record has the core's pruner only; a pruner that removes another set is reported as different. */
+	@Test
+	public void theProbeSaysWhenThereIsNoSecondPrunerAndWhenTheSetsDiffer() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		String before = System.getProperty("h9.oldpruner");
+		try {
+			System.clearProperty("h9.oldpruner");
+			assertEquals("no_old_pruner", H9Query.prune(dir, "h9-02", "case-00", 0, true, 1000L).getString("status"));
+			System.setProperty("h9.oldpruner", NeverRemoves.class.getName());
+			JSONObject r = H9Query.prune(dir, "h9-02", "case-00", 0, true, 60000L);
+			assertEquals(r.toString(), "different", r.getString("status"));
+			assertEquals(r.toString(), 0, r.getJSONObject("old").getInt("removed"));
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.oldpruner");
+			} else {
+				System.setProperty("h9.oldpruner", before);
+			}
+		}
+	}
+
+	/** A d-separation utility that removes nothing: the set of a pruner that differs from the core's. */
+	public static class NeverRemoves extends unbbayes.util.dseparation.impl.MSeparationUtilityIncludingSeparators {
+		public static NeverRemoves newInstance() {
+			return new NeverRemoves();
+		}
+
+		@Override
+		public java.util.Set<unbbayes.prs.INode> getAllDSeparatedNodes(java.util.Set<unbbayes.prs.INode> considered, java.util.Set<unbbayes.prs.INode> from,
+				java.util.Set<unbbayes.prs.INode> separators) {
+			return new java.util.HashSet<unbbayes.prs.INode>();
+		}
+	}
 }
