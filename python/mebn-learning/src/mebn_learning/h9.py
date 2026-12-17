@@ -496,7 +496,9 @@ def main(argv: list[str] | None = None) -> int:
         # the sizes decide which queries a frozen case keeps: size them with the frozen engine or not at all (exit 4)
         from . import h9_run
 
-        engine, refused = h9_run.check_engine(args.classpath, args.java, args.allow_old_core)
+        engine, refused = h9_run.check_engine(
+            args.classpath, args.java, args.allow_old_core, require_citable=args.cap == -1
+        )
         if refused:
             return refused
     log: dict = {"cases": 0, "queries_kept": 0, "redrawn": [], "not_drawn": [], "coverage_gaps": []}
