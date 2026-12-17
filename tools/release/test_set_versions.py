@@ -478,5 +478,83 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertRegex(version, r"^\d+(\.\d+)*$")
 
 
+class ShippedNotesTest(unittest.TestCase):
+    """``--check-shipped-notes`` (#2319): every current and every shipped module version has a RELEASE.txt section."""
+
+    NOTES = ("UNBBAYES PLUGIN - SBN VERSION 0.2.0\r\n----\r\nFEATURE LIST\r\n1\t1\t\tNew.\r\n\r\n"
+             "UNBBAYES PLUGIN - SBN VERSION 0.1.3\r\n----\r\nBUG LIST\r\n1\t9\t\tA fix.\r\n")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        # the SBN layout: the notes beside the module's parent pom, the plug-in's pom a folder below
+        self.module = self.root / "modules" / "unbbayes.prs.sbn"
+        (self.module / "plugin").mkdir(parents=True)
+        (self.module / "pom.xml").write_text("<project><artifactId>unbbayes.prs.sbn</artifactId>"
+                                             "<version>0.2.0</version></project>\n")
+        (self.module / "plugin" / "pom.xml").write_text("<project><artifactId>unbbayes.prs.sbn.plugin</artifactId>"
+                                                        "<version>0.2.0</version></project>\n")
+        (self.module / "RELEASE.txt").write_bytes(self.NOTES.encode())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def missing(self, versions, records):
+        return sv.missing_notes_sections(self.root, versions, sv.shipped_module_versions(records))
+
+    def test_every_version_has_a_section(self):
+        self.assertEqual([], self.missing({"unbbayes.prs.sbn.plugin": "0.2.0"},
+                                          [("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.3-dist.zip")]))
+
+    def test_current_version_without_a_section_fails(self):
+        self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.2.1", "current")],
+                         self.missing({"unbbayes.prs.sbn.plugin": "0.2.1"}, []))
+
+    def test_shipped_version_without_a_section_fails(self):
+        # the #2318 case: v4.49.0 shipped 0.1.4, and the notes go from 0.1.3 to 0.2.0
+        self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.1.4", "shipped in v4.49.0")],
+                         self.missing({"unbbayes.prs.sbn.plugin": "0.2.0"},
+                                      [("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.4-dist.zip"),
+                                       ("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.3-dist.zip")]))
+
+    def test_current_and_shipped_are_one_line(self):
+        self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.1.4",
+                           "current; shipped in plugins-v4.49.0-p1, v4.49.0")],
+                         self.missing({"unbbayes.prs.sbn.plugin": "0.1.4"},
+                                      [("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.4-dist.zip"),
+                                       ("plugins-v4.49.0-p1", "unbbayes.prs.sbn.plugin-0.1.4-dist.zip")]))
+
+    def test_core_tags_before_v4_49_0_are_left_out_by_default(self):
+        old = [("v4.48.85", "unbbayes.prs.sbn.plugin-0.1.2-dist.zip")]
+        self.assertEqual([], self.missing({}, old))
+        self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.1.2", "shipped in v4.48.85")],
+                         sv.missing_notes_sections(self.root, {}, sv.shipped_module_versions(old, since=None)))
+
+    def test_a_module_with_no_notes_fails(self):
+        other = self.root / "modules" / "unbbayes.prs.other"
+        other.mkdir()
+        (other / "pom.xml").write_text("<project><artifactId>unbbayes.prs.other</artifactId></project>\n")
+        self.assertEqual([("modules/unbbayes.prs.other", "unbbayes.prs.other", "1.0.0", "no RELEASE.txt")],
+                         self.missing({"unbbayes.prs.other": "1.0.0"}, []))
+
+    def test_module_zips_only(self):
+        records = [("v4.49.0", "unbbayes-4.49.0.zip"), ("learning-v1.15.0", "unbbayes-4.49.0-dist.zip"),
+                   ("v4.49.0", "unbbayes.prs.mebn-1.20.20-dist.zip"), ("mcp-v1.2.1", "unbbayes-mcp-1.2.1.zip"),
+                   ("web-v1.0.0", "unbbayes-web-1.0.0-compose.zip"), ("v4.49.0", "SHA256SUMS.txt")]
+        self.assertEqual({"unbbayes": {"4.49.0": ["v4.49.0", "learning-v1.15.0"]},
+                          "unbbayes.prs.mebn": {"1.20.20": ["v4.49.0"]}}, sv.shipped_module_versions(records))
+
+    def test_main_reads_a_records_file(self):
+        versions, records = self.root / "versions.txt", self.root / "assets.txt"
+        versions.write_text("unbbayes.prs.sbn.plugin 0.2.0\n")
+        records.write_text("v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n")
+        args = [str(versions), "--root", str(self.root), "--check-shipped-notes", "--shipped-all", str(records)]
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main(args))
+        self.assertIn("no section for unbbayes.prs.sbn.plugin 0.1.4 (shipped in v4.49.0)", err.getvalue())
+        records.write_text("v4.49.0 unbbayes.prs.sbn.plugin-0.1.3-dist.zip\n")
+        self.assertEqual(0, sv.main(args))
+
+
 if __name__ == "__main__":
     unittest.main()

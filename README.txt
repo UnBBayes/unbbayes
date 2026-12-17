@@ -51,6 +51,10 @@ release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for 
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
+section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
+section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
+python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

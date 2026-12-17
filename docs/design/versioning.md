@@ -113,6 +113,18 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
+  - **Every version that ships gets a section** (the Uber TL's ruling, 2026-12-17, #2318). Any version of a
+    module that a release publishes in a ZIP has a `RELEASE.txt` section, even one that only says "released with
+    UnBBayes 4.49.0, no bug fixes or features". v4.49.0 shipped 17 module versions without one.
+    - The pre-tag check is `python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes`
+      (#2319). It fails when a module's `versions.txt` version, or a version that a published final release
+      shipped (its `<artifactId>-<version>-dist.zip`, or the core's ZIP), has no section.
+    - It reads the releases with `gh`. It counts core tags from v4.49.0 on, plus every product tag. v4.38.64 and
+      v4.48.85 are SourceForge-era ZIPs whose notes predate the rule; `--since all` counts them too.
+    - It runs in the Build workflow on `release/**` branches and release tags, so a release branch is red while
+      it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or pull requests, where
+      `versions.txt` may name the next patch, which has no section until its release.
+    - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
