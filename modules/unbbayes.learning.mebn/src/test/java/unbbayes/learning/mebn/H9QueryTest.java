@@ -108,6 +108,10 @@ public class H9QueryTest {
 		assertTrue(hub.toString(), hub.getLong("largest_clique_cells") > 0 && direct.getLong("largest_clique_cells") > 0);
 		assertTrue(!hub.has("error") && !direct.has("error"));
 		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
+		assertTrue("the triangulation report is in the record (the safety net is visible)", hub.has("triangulation") && direct.has("triangulation"));
+		if (!hub.isNull("triangulation")) {
+			assertTrue(hub.toString(), !hub.getJSONObject("triangulation").getBoolean("safety_net_fired"));
+		}
 		for (int i = 0; i < hub.getJSONArray("marginals").length(); i++) {
 			assertEquals(hub.getJSONArray("marginals").getDouble(i), direct.getJSONArray("marginals").getDouble(i), 1e-6);
 		}

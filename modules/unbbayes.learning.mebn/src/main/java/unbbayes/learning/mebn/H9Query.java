@@ -148,7 +148,8 @@ public final class H9Query {
 		Form f = answer(h9dir, theoryName, caseName, index, hubCounts);
 		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("form", hubCounts ? "hub" : "direct")
 				.put("kind", kind(query)).put("pruner", RoundTrip.pruner()).put("seconds", f.seconds)
-				.put("largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells);
+				.put("largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells)
+				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 		if (f.error != null) {
 			return out.put("error", f.error).put("error_kind", f.errorKind);
 		}

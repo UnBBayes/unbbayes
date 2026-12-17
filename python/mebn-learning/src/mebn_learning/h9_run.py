@@ -600,13 +600,19 @@ def classify_form(code: int, out: str, err: str, rss: int, limit_gb: float = PEA
     """One form of one query from its own JVM (``H9Query --form hub|direct``): the record of the JVM and its footprint.
 
     A JVM stopped by heavyrun's cap or killed without a record is ``out_of_memory`` (the form did not fit); a JVM that ended without a record for
-    another reason, or whose record says ``not_built``, is ``not_built`` with its error (R34).
+    another reason, or whose record says ``not_built``, is ``not_built`` with its error (R34). A record whose triangulation fired the wall-clock safety net
+    is ``safety_net``: no answer, treated like a form that did not fit (a hub one beside a direct answer is an R33 failure).
     """
     total, _one = parse_heavyrun(err)
     row: dict = {"peak_footprint_gb": None if total is None else round(total, 2), "peak_rss_gb": round(rss / GB, 2)}
     line = next((ln for ln in out.splitlines() if ln.startswith("H9F ")), None)
     if line is not None:
         row.update(json.loads(line[4:]))
+        if (row.get("triangulation") or {}).get("safety_net_fired") and "marginals" in row:
+            # the triangulation's wall-clock safety net fired: its order depends on the machine, so this answer is not a measurement of the form
+            del row["marginals"]
+            row.pop("vs_learner", None)
+            row.update(error="the triangulation's wall-clock safety net fired", error_kind="safety_net")
     elif code == HEAVYRUN_EXIT_CAP or "OutOfMemoryError" in err or code == 137:
         row.update(
             error=f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"

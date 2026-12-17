@@ -696,3 +696,22 @@ def test_a_hub_only_query_far_from_the_learner_exits_1(tmp_path: Path, monkeypat
     assert rows[0]["status"] == "unchecked"
     thrown = {"error": "boom", "error_kind": "not_built"}
     assert _run_main(tmp_path, monkeypatch, thrown, close) == 3
+
+
+def test_a_fired_safety_net_is_an_error_and_counts_as_not_fitting():
+    net = {"safety_net_fired": True}
+    hub = _f("hub", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation=net)
+    assert hub["error_kind"] == "safety_net" and "marginals" not in hub and "vs_learner" not in hub
+    row = h9_run.classify_compare("t:c:15", hub, _ok("direct", 3, [1.0]))
+    assert (
+        row["status"] == "direct_only" and "R33" in row["reason"] and "safety net" in row["reason"]
+    )  # hub safety net, direct answered
+    direct = _f("direct", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation=net)
+    row = h9_run.classify_compare("t:c:16", _ok("hub", 3, [1.0]), direct)
+    assert (
+        row["status"] == "unchecked" and "safety net" in row["unchecked_reason"]
+    )  # like a direct form that did not fit
+    quiet = _f(
+        "hub", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation={"safety_net_fired": False}
+    )
+    assert "error_kind" not in quiet and "marginals" in quiet
