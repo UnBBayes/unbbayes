@@ -1035,3 +1035,48 @@ and R15 and R16 in
       - part 3 records that diff;
       - part 3 records the confirmatory draw with the cap, with redraws and queries not drawn counted by kind (R25);
       - part 3 records R24's floor on the queries drawn and the #2192 scan of the confirmatory theories (R34).
+49. **H9 run freeze, part 3: the run commit.** Recorded by the Org research lead on 17 December 2026. No confirmatory
+    H9 data exist, and no confirmation seed exists. Entry 48's "part 3" is split in two: this entry freezes the run,
+    and part 4, a later entry, records the confirmatory draw before any posterior is run.
+    - **The run commit.** `1a8f0e533ea72580aaa91bc60870eb91b6fd5793`, on branch `h9/run-08f75d254-cap` of the
+      repository. It is one commit cut from `08f75d254`. The branch is never rebased, force-pushed or deleted.
+      `git diff --stat 08f75d254 1a8f0e533` gives `python/mebn-learning/src/mebn_learning/h9.py | 2 +-`, one file
+      with one insertion and one deletion. The diff in full:
+      ```
+      -SIZE_CAP_CELLS: int | None = None
+      +SIZE_CAP_CELLS: int | None = 130000
+      ```
+      This is the only code change entry 45 allows, and it sets L = 130,000 from entry 48. Main may get the same
+      line in its own pull request, but the H9 run uses the branch commit, not main.
+    - **The run** checks out exactly `1a8f0e533`, builds the core, the MEBN plug-in and the learning classes from
+      that clean tree, and runs with `--require-citable`. Its engine block must show `1a8f0e533` for all three
+      commits, not `+dirty`, with the fields entry 45 lists. The cap is applied by `--cap` without a value, which
+      reads `SIZE_CAP_CELLS` and refuses `--allow-old-core`.
+    - **R31 re-checked on the counting cases.** The MEBN Learning research lead posted it on 17 December 2026 on
+      issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7799948710):
+      - **Result.** The pruned networks are identical (removed nodes, kept nodes and findings, by count and sha256)
+        on all 1000 development queries in both forms, with no timeouts. Nodes were removed in about 125 queries per
+        form, so the comparison isn't vacuous. Bayes-ball stays, and L stands.
+      - **What ran it.** A diagnostic probe, commit `67a946c8c` (branch `mebn-learning/r31-pruner-identity-run`;
+        pull request #2347, merged as `d937efc8f`, whose main sources are byte-equal to `67a946c8c`). It ran with
+        the core and plug-in classes of a clean `08f75d254`, recorded by digest.
+        `git diff --stat 08f75d254 67a946c8c` gives `H9Query.java | 62 +`, `PrunerIdentity.java | 103 +` (new) and
+        `RoundTrip.java | 21 +-`: 3 files, 185 insertions, 1 deletion, all in the learning module, none in the core
+        or the plug-in.
+      - **The one changed line.** One existing line of `RoundTrip.query` changes: the generator is chosen by
+        `pruneProbe` first. With `pruneProbe` null, the default, the same generator is built as before. The probe is
+        in no build that sets L or runs H9.
+    - **How this entry merges.** This pull request is the run-freeze pull request of plan §1, rule 1. It is merged by
+      the Uber TL, who is not the author of the frozen code, with a merge commit (`--match-head-commit`), not a
+      squash or rebase. That merge commit is the run freeze.
+    - **Seeds.** By plan §1, rule 2, the confirmation seeds of H9 are derived from the SHA of that merge commit.
+      Nobody derives seeds or draws cases from any other SHA, including this pull request's head. Part 4 opens with
+      "seeds from <merge SHA>" and the command that derives them. The development seeds 1 to 50 are never used
+      (entry 48).
+    - **Part 4, before any posterior:**
+      - the confirmatory cases are drawn at `1a8f0e533` with the cap;
+      - redraws and queries not drawn (`max_attempts`, `no_candidates`) are counted by kind (R25);
+      - R24's floor is checked on the queries drawn. A shortfall needs an amendment, which needs Rommel's
+        agreement;
+      - the frozen theories are scanned for #2192's pattern (R34);
+      - the sha256 of the drawn case files is recorded.
