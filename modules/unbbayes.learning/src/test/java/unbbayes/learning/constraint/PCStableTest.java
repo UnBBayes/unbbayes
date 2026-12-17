@@ -481,6 +481,13 @@ public class PCStableTest {
 	}
 
 	@Test(expected = IllegalArgumentException.class)
+	public void rowsPerDegreeOfFreedomIsFinite() {
+		ContingencyTest test = new ContingencyTest(new int[][] { { 0, 0 } }, new int[] { 2, 2 }, null,
+				Statistic.G_SQUARED);
+		new PCStable(test, Arrays.asList("x", "y")).setMinRowsPerDegreeOfFreedom(Double.POSITIVE_INFINITY);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
 	public void rowsPerDegreeOfFreedomIsNotNegative() {
 		ContingencyTest test = new ContingencyTest(new int[][] { { 0, 0 } }, new int[] { 2, 2 }, null,
 				Statistic.G_SQUARED);
@@ -508,7 +515,8 @@ public class PCStableTest {
 		assertEquals(10, PCStable.parseRowsPerDegreeOfFreedom(", ROWS = 10"), 0);
 		assertEquals(0.01, PCStable.parseAlpha("0.01, rows=0"), 0);
 		assertEquals(PCStable.DEFAULT_ALPHA, PCStable.parseAlpha(", rows=0"), 0);
-		for (String bad : new String[] { "0.01, depth=3", "0.01, rows=-1", "0.01, rows=many", "0.01, rows" }) {
+		for (String bad : new String[] { "0.01, depth=3", "0.01, rows=-1", "0.01, rows=many", "0.01, rows",
+				"0.01, rows=Infinity", "0.01, rows=NaN" }) {
 			try {
 				PCStable.parseRowsPerDegreeOfFreedom(bad);
 				throw new AssertionError("accepted " + bad);

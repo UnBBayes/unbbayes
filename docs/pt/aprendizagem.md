@@ -241,7 +241,11 @@ vazia para 0,05, ou digite um valor menor, como 0.01 (com ponto decimal), para m
 uma rede da classe, e você pode invertê-lo ([seção 3](#3-confira-a-estrutura-aprendida)). O *PC-stable-DAG*
 também escolhe uma rede da classe, e desenha todos os seus arcos contínuos. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
 neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
-à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
+à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either". Um teste precisa de pelo menos 5 linhas para cada
+grau de liberdade antes de poder manter um arco; assim, em dados largos e com poucas linhas, o PC-stable
+descarta os arcos para os quais tem dados de menos, e termina em segundos onde poderia levar mais de meia hora.
+A janela mostra esse limite abaixo da lista de algoritmos; marque **Sem limite (pode ser lento)** para testar
+todos os pares mesmo assim, ou digite `0.01, rows=10` na caixa **Parâmetro** para outro limite.
 
 ## GES
 

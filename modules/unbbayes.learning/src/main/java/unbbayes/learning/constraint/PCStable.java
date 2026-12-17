@@ -129,11 +129,11 @@ public class PCStable {
 	 *
 	 * @param rows the rows needed per degree of freedom; 0 (the default) for no rule
 	 * @return this
-	 * @throws IllegalArgumentException if {@code rows} is negative or not a number
+	 * @throws IllegalArgumentException if {@code rows} is negative, infinite or not a number
 	 */
 	public PCStable setMinRowsPerDegreeOfFreedom(double rows) {
-		if (!(rows >= 0)) {
-			throw new IllegalArgumentException("rows per degree of freedom must be at least 0: " + rows);
+		if (!(rows >= 0) || Double.isInfinite(rows)) {
+			throw new IllegalArgumentException("rows per degree of freedom must be finite and at least 0: " + rows);
 		}
 		this.minRowsPerDegreeOfFreedom = rows;
 		return this;
@@ -536,7 +536,8 @@ public class PCStable {
 	 * @param param the toolkit parameter, {@code alpha[, rows=K]}
 	 * @return K, the rows per degree of freedom a test needs (0 for no limit), or
 	 *         {@link #TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM} without {@code rows=} (#2266)
-	 * @throws IllegalArgumentException for another option, or a K that is negative or not a number
+	 * @throws IllegalArgumentException for another option, or a K that is negative, infinite or not a
+	 *         number
 	 */
 	public static double parseRowsPerDegreeOfFreedom(String param) {
 		double rows = TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM;
@@ -554,8 +555,8 @@ public class PCStable {
 			} catch (NumberFormatException e) {
 				throw new IllegalArgumentException("rows must be a number: " + parts[i].trim(), e);
 			}
-			if (!(rows >= 0)) {
-				throw new IllegalArgumentException("rows must be at least 0: " + parts[i].trim());
+			if (!(rows >= 0) || Double.isInfinite(rows)) {
+				throw new IllegalArgumentException("rows must be a finite number, at least 0: " + parts[i].trim());
 			}
 		}
 		return rows;
