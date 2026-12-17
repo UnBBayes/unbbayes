@@ -14,7 +14,7 @@ import org.junit.Test;
 
 /**
  * The PR-OWL 2 text-mode plug-in keeps Protege 3's "Look and feel not found: ...Plastic..." warning off
- * the console, and nothing else (#2179).
+ * the console, and its scan's missing JCalendar classes (#2112), and nothing else (#2179).
  */
 public class Protege3LoggingTest {
 
@@ -29,7 +29,8 @@ public class Protege3LoggingTest {
 		assertFalse(filter.isLoggable(record(Level.WARNING,
 				"Look and feel not found: com.jgoodies.looks.plastic.PlasticLookAndFeel")));
 		assertTrue(filter.isLoggable(record(Level.WARNING, "Look and feel not found: com.example.OtherLookAndFeel")));
-		assertTrue(filter.isLoggable(record(Level.WARNING, "java.lang.NoClassDefFoundError: com/toedter/calendar/JDateChooser")));
+		assertFalse(filter.isLoggable(record(Level.WARNING, "java.lang.NoClassDefFoundError: com/toedter/calendar/JDateChooser")));
+		assertTrue(filter.isLoggable(record(Level.WARNING, "java.lang.NoClassDefFoundError: org/example/Other")));
 		assertTrue(filter.isLoggable(record(Level.SEVERE, "Exception Caught")));
 		assertTrue(filter.isLoggable(record(Level.INFO, null)));
 	}
@@ -73,6 +74,7 @@ public class Protege3LoggingTest {
 		}
 		for (String message : seen) {
 			assertFalse(message, message.startsWith("Look and feel not found") && message.contains("Plastic"));
+			assertFalse(message, message.startsWith("java.lang.NoClassDefFoundError: com/toedter/calendar/"));
 		}
 		assertTrue(logger.getFilter() instanceof Protege3Logging.MissingPlasticFilter);
 	}

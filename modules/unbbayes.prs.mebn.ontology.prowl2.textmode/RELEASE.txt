@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 2	2179		Opening a file logged two warnings that were not errors: Protege 3's "Look and feel not found: ...PlasticLookAndFeel" (the plug-in keeps UnBBayes's look and feel on purpose) and, at ERROR, "There is no undo for resetNonPROWLClassExtractor()" and "resetCache()" (both reset caches that refill on demand). Neither is logged now.
+3	2112		Opening a file logged "java.lang.NoClassDefFoundError: com/toedter/calendar/JDateChooser" twice: Protege 3's plug-in scan checks the date widgets that protege-owl-3.2.jar declares, which need JCalendar, which is not shipped. UnBBayes never shows those Protege 3 widgets, so the two lines are no longer logged; other classes that fail to load still are.
 
 
 UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.0.3
