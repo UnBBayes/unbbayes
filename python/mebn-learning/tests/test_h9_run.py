@@ -459,3 +459,23 @@ def test_an_engine_is_citable_only_with_a_clean_commit_and_a_content_hash():
 def test_the_engine_section_shows_the_digest():
     md = h9_run.render_engine({**_engine(), "core_digest": "e" * 64})
     assert "classes digest " + "e" * 64 in md
+
+
+def test_every_engine_says_whether_it_is_citable_and_heavy_requires_it(tmp_path: Path, monkeypatch, capsys):
+    info = {**_engine(), "core_commit": "abc+dirty", "plugin_commit": "abc", "harness_commit": "abc"}
+    for k in ("core", "plugin", "harness"):
+        info[f"{k}_digest"] = "d" * 64
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: dict(info))
+    engine, code = h9_run.check_engine()
+    assert code == 0 and engine["citable"] is False and engine["not_citable"]
+    assert "not citable" in h9_run.render_engine(engine)
+    engine, code = h9_run.check_engine(require_citable=True)
+    assert code == 4 and "dirty" in capsys.readouterr().err
+
+
+def test_require_citable_and_allow_old_core_are_refused_together(tmp_path: Path, capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9_run.main([str(tmp_path), "--out", str(tmp_path), "--require-citable", "--allow-old-core"])
+    assert e.value.code == 2

@@ -333,7 +333,8 @@ def folder_digest(path: str) -> str | None:
 
 
 def not_citable(info: dict) -> list[str]:
-    """What stops an engine record from being cited as the run that set L: a source built from a dirty checkout, or without a commit or a content
+    """What stops an engine record from being cited as the run that set L (the commit is the checkout's ``HEAD`` where the classes sit, not proof of
+    what built them: the content digest is the proof of the classes, the commit says where they came from): a source built from a dirty checkout, or without a commit or a content
     hash (a class folder outside a git checkout has no commit; a jar has no commit and only its own sha256)."""
     out = []
     for k in ("core", "plugin", "harness"):
@@ -399,9 +400,12 @@ def check_engine(
                 file=sys.stderr,
             )
             problems = [pr for pr in problems if pr not in waived]
+    reasons = not_citable(engine)
+    engine["citable"] = not reasons  # every report says whether its engine can be cited (R37), a run without the flag too
+    engine["not_citable"] = reasons
     if require_citable:
         # the run that sets L: every source a commit of a clean checkout and a content hash (#2127 freeze); never a dirty or unhashed build
-        problems = problems + [f"not citable: {w}" for w in not_citable(engine)]
+        problems = problems + [f"not citable: {w}" for w in reasons]
     if problems:
         print(
             f"{ENGINE_REFUSAL}: "
@@ -455,8 +459,9 @@ def render_engine(info: dict) -> str:
         rev = info.get(f"{k}_commit") or (
             f"sha256 {info[f'{k}_sha256']}" if info.get(f"{k}_sha256") else "no commit known"
         )
+        cite = "" if info.get("citable", True) else "; **not citable: " + "; ".join(info.get("not_citable", [])) + "**"
         digest = f", classes digest {info[f'{k}_digest']}" if info.get(f"{k}_digest") else ""
-        return f"`{where}` ({rev}{digest})"
+        return f"`{where}` ({rev}{digest}){cite if k == 'core' else ''}"
 
     return "\n".join(
         [
@@ -738,6 +743,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
+    if args.require_citable and args.allow_old_core:
+        p.error("--require-citable is for the run that sets L; --allow-old-core is for a comparison: never both")
+    if args.heavy:
+        args.require_citable = True  # the --heavy run is the freeze run (R37): its engine must be citable
     if args.allow_old_core and args.heavy:
         p.error("--allow-old-core is for a comparison; the --heavy run of the freeze never uses it")
     states, states_where = largest_states(args.h9dir)
