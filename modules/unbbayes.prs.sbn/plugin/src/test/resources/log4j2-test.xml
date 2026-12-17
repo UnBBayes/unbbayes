@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- The SBN plug-in's tests log at debug level to the console. This file was src/main/resources/log4j2.xml, inside the
+     plug-in jar: on the released core 4.49.0, which has no Log4j 2 configuration, the plug-in's Log4j 2 (#2334) picked it up
+     and printed SBN's debug and warning lines in UnBBayes. Out of the jar, Log4j 2 prints only errors there, and a core with
+     its own log4j2.xml (#1735) keeps using that one. -->
 <Configuration status="WARN" monitorInterval="30">
 	<Properties>
 <!-- 		<Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss} %-5p %c{1} - %m%n</Property> -->

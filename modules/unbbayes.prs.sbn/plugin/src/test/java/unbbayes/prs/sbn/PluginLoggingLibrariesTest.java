@@ -86,6 +86,19 @@ public class PluginLoggingLibrariesTest {
 				"dist.xml must drop the log4j-1.2-api bridge");
 	}
 
+	/**
+	 * The plug-in jar carries no Log4j 2 configuration. With Log4j 2 in its own lib/, a log4j2.xml inside the jar is the
+	 * configuration Log4j 2 finds on the released core 4.49.0, which has none: the old one, at debug level, printed SBN's
+	 * debug and warning lines in UnBBayes. The tests' configuration is src/test/resources/log4j2-test.xml.
+	 */
+	@Test
+	public void jarCarriesNoLog4j2Configuration() {
+		File resources = new File(MODULE, "src/main/resources");
+		String[] configs = resources.list((dir, name) -> name.startsWith("log4j2") || name.startsWith("log4j-test"));
+		assertEquals(0, configs == null ? 0 : configs.length,
+				"Log4j 2 configuration in src/main/resources: " + java.util.Arrays.toString(configs));
+	}
+
 	/** The whole file as UTF-8 text. */
 	private static String read(File file) throws IOException {
 		return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
