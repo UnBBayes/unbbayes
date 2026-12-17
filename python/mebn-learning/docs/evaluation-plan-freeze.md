@@ -1142,9 +1142,11 @@ and R15 and R16 in
       `G-main/200`, and gives as its reason that at 4 root entities, "a size G-main doesn't have", too few
       families have a parent. R25 fixes query worlds at **2 root entities**. `ROOTS = 4` has not changed since
       the harness merged (#2053), and the freeze (entries 44 to 50) didn't check it. The drawn training world of
-      `h9-3822548701` has 120 relation rows, a world of 4 root entities. The "G-main/200" figures in comments on
-      #2076 and in plan 1.4's note did not come from merged code (the 1.4 figures are already marked unverified,
-      entry 48).
+      `h9-3822548701` has 120 relation rows, a world of 4 root entities. Implementer 1, who wrote `ROOTS = 4` in
+      #2053, says it was chosen to keep case worlds under the exporter's 2^20-cell guard, before R24, and was
+      never checked against R24 or R25. Merged code never trained at 200 root entities, so "G-main/200" in
+      comments on #2076 doesn't describe merged code. Plan 1.4's figures came from an uncommitted generation whose
+      settings weren't recorded, and stay unverified (entry 48).
     - **Ruling.** H9's registered worlds are R24's and R25's. A draw from other worlds is not H9's confirmatory
       draw. This draw is kept and reported with its freeze (plan §1, rules 2 and 8), and no posterior is run on
       it, now or later. R24's floor and the #2192 scan are not checked on it, since its theories are not H9's.
