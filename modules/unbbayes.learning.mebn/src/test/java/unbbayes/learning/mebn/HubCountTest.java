@@ -223,4 +223,65 @@ public class HubCountTest {
 		assertEquals(true, buildable(17));
 		assertEquals(false, buildable(18));
 	}
+	private static java.util.List<unbbayes.prs.mebn.ResidentNode> residents(MultiEntityBayesianNetwork mebn) {
+		java.util.List<unbbayes.prs.mebn.ResidentNode> all = new java.util.ArrayList<unbbayes.prs.mebn.ResidentNode>();
+		for (unbbayes.prs.mebn.MFrag m : mebn.getDomainMFragList()) {
+			all.addAll(m.getResidentNodeList());
+		}
+		return all;
+	}
+
+	/** #2258: a helper node has the two states true and false, in both forms, because "absurd" carries no mass in any of their tables. */
+	private static void assertHelpersAreTwoState(boolean hubCounts) throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.setHubCounts(hubCounts);
+		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "S");
+		int helpers = 0;
+		for (unbbayes.prs.mebn.ResidentNode node : residents(mebn)) {
+			String n = node.getName();
+			if (n.matches(".*_(is\\d+|own\\d+_.*|any\\d+)")) {
+				helpers++;
+				assertEquals(n, unbbayes.prs.mebn.IResidentNode.CATEGORY_RV_STATES, node.getTypeOfStates());
+				assertEquals(n, 2, node.getPossibleValueList().size());
+				for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
+					assertTrue(n + " has the state " + e.getName(), e.getName().equals(n + "_true") || e.getName().equals(n + "_false"));
+				}
+				assertTrue(n, !node.getTableFunction().contains("absurd"));
+			}
+		}
+		assertTrue("the theory has helper nodes in this form", helpers > 0);
+	}
+
+	private static unbbayes.prs.mebn.ResidentNode residentNamed(MultiEntityBayesianNetwork mebn, String name) {
+		for (unbbayes.prs.mebn.ResidentNode r : residents(mebn)) {
+			if (r.getName().equals(name)) {
+				return r;
+			}
+		}
+		throw new IllegalArgumentException(name);
+	}
+
+	@Test
+	public void helperNodesHaveTwoStatesInTheHubForm() throws Exception {
+		assertHelpersAreTwoState(true);
+	}
+
+	@Test
+	public void helperNodesHaveTwoStatesInTheDirectForm() throws Exception {
+		assertHelpersAreTwoState(false);
+	}
+
+	@Test
+	public void theGuardReadsTheStateCountOfTheIndicatorsItBuilds() throws Exception {
+		// #2259: the hub count has 3 x s^(c+1) cells for s states per indicator; the report must agree with the s of the built nodes
+		JSONObject theory = new JSONObject(THEORY);
+		JSONObject w = theory.getJSONObject("families").getJSONObject("W").getJSONObject("map");
+		int c = 5;
+		w.put("related", new JSONArray().put(new JSONObject().put("max", c)).put(new JSONObject().put("max", 1)));
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(theory, "G");
+		int s = residentNamed(mebn, "Cause_is1").getPossibleValueList().size();
+		double bits = exporter.getReport().getJSONObject("families").getJSONObject("W").getDouble("hub_count_table_cells_log2");
+		assertEquals(Math.log(3) / Math.log(2) + (c + 1) * Math.log(s) / Math.log(2), bits, 1e-9);
+	}
 }

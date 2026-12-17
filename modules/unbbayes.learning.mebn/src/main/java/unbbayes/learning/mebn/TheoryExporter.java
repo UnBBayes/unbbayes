@@ -58,6 +58,15 @@ public class TheoryExporter {
 	 * On by default; off only to compare with the direct form ({@code --any-as parents}). With {@link #setAnyChain} on, the chain wins.
 	 */
 	/** On by default; <code>-Dh9.hubcounts=false</code> is for a control run that compares the direct form with the hub form (the H9 engine report then says the default is off, and the harness refuses it). */
+	/**
+	 * The states of a helper node (indicator, own-in, hub feature, ANY helper): true and false, two. "Absurd" carries no mass in any of their tables,
+	 * so a third state only multiplies the cells of every family that reads them (#2258). The cell guard reads this same constant.
+	 */
+	static final int HELPER_STATES = 2;
+
+	private static double log2(double x) {
+		return Math.log(x) / Math.log(2);
+	}
 	private boolean hubCounts = !"false".equals(System.getProperty("h9.hubcounts"));
 	private final Map<String, ResidentNode> sharedNodes = new java.util.LinkedHashMap<String, ResidentNode>();
 	private JSONArray hubReport = new JSONArray();
@@ -416,15 +425,15 @@ public class TheoryExporter {
 					HubShape hub = !chained && hubCounts && anyHelpers && "ANY".equals(f.getJSONArray("agg").getString(0)) && toMany(f.getJSONArray("path"))
 							? hubShape(schema, fam.getString("entity_type"), f.getJSONArray("path")) : null;
 					if (hub != null) {
-						// the feature is a Boolean parent of the family; the hub count has 3 x 2^c cells for c children, and the guard applies to it
-						// the feature is a three-state parent (true, false, absurd), as the chained helper's; the entity itself is one of the children of its own hub,
+						// the feature is a Boolean parent of the family; the hub count has 3 x 2^c cells (HELPER_STATES^c) for c children, and the guard applies to it
+						// the feature is a two-state parent (true, false), as the chained helper is; the entity itself is one of the children of its own hub,
 						// so for the own shape the hub count reads c + 1 indicators (the learner's c leaves the entity out)
-						bits += Math.log(3) / Math.log(2);
-						hubBits = Math.max(hubBits, Math.log(3) / Math.log(2) + c + (hub.own ? 1 : 0));
+						bits += log2(HELPER_STATES);
+						hubBits = Math.max(hubBits, log2(3) + (c + (hub.own ? 1 : 0)) * log2(HELPER_STATES));
 						continue;
 					}
 					// a chained helper is one three-state parent whatever c is; otherwise one parent per related instance
-					bits += chained ? Math.log(3) / Math.log(2) : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
+					bits += chained ? log2(3) /* the legacy Boolean chain helper keeps its absurd state */ : c * Math.log(parentStates(schema, f.getString("attr"))) / Math.log(2);
 				}
 				boolean buildable = bits <= CELL_LIMIT_BITS && hubBits <= CELL_LIMIT_BITS;
 				if (hubBits > 0) {
@@ -532,7 +541,7 @@ public class TheoryExporter {
 				kinds.add("ANY");
 				int trueAt = 0;
 				for (int e = 0; e < feature.getPossibleValueList().size(); e++) {
-					if (feature.getPossibleValueList().get(e).getName().equals("true")) {
+					if (feature.getPossibleValueList().get(e).getName().equals(helperTrue(feature))) {
 						trueAt = e;
 					}
 				}
@@ -550,8 +559,8 @@ public class TheoryExporter {
 				kinds.add("ANY");
 				int trueAt = 0;
 				for (int e = 0; e < helper.getPossibleValueList().size(); e++) {
-					if (helper.getPossibleValueList().get(e).getName().equals("true")) {
-						trueAt = e; // the list is false, true, absurd, not in the order they were added
+					if (helper.getPossibleValueList().get(e).getName().equals(helperTrue(helper))) {
+						trueAt = e; // the list is sorted by name, not in the order the states were added
 					}
 				}
 				values.add(trueAt);
@@ -734,6 +743,50 @@ public class TheoryExporter {
 		return parent.getName() + "_s" + k;
 	}
 
+	/** The name of the "true" state of a two-state helper node (a categorical state, not a Boolean: it has no absurd state). */
+	static String helperTrue(ResidentNode node) {
+		return node.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES ? "true" : node.getName() + "_true";
+	}
+
+	static String helperFalse(ResidentNode node) {
+		return node.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES ? "false" : node.getName() + "_false";
+	}
+
+	/** A table over the states of a helper: the given masses first, zero for any state after them (the legacy Boolean helper has "absurd"). */
+	private static String helperTable(List<String> states, double... masses) {
+		double[] p = new double[states.size()];
+		System.arraycopy(masses, 0, p, 0, masses.length);
+		return LpdScript.table(states, p);
+	}
+
+	/**
+	 * Makes the node a categorical node with the two states true and false, named after the node (state names are global in a MEBN). With
+	 * {@code legacyBoolean} (the chain form, --any-as chain, which UnBBayes can limit only on Boolean nodes) it stays the Boolean node with its
+	 * absurd state.
+	 */
+	private List<String> addTwoStates(MultiEntityBayesianNetwork mebn, ResidentNode node, boolean legacyBoolean) {
+		if (legacyBoolean) {
+			node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+			node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+			return java.util.Arrays.asList("true", "false", "absurd");
+		}
+		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		List<String> states = new ArrayList<String>();
+		for (String state : new String[] { helperTrue(node), helperFalse(node) }) {
+			if (mebn.getNamesUsed().contains(state)) {
+				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
+			}
+			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
+			mebn.getNamesUsed().add(state);
+			node.addPossibleValueLink(value);
+			value.addNodeToListIsPossibleValueOf(node);
+			states.add(state);
+		}
+		return states;
+	}
+
 	/**
 	 * The feature node of an ANY over the children of a hub (R28, #2175): Boolean on the entity, true when the hub has a child in the state
 	 * (the entity itself not counted when it is one of them). It reads the hub count, shared by every feature with the same (hub type,
@@ -754,7 +807,7 @@ public class TheoryExporter {
 		final HubShape sh = shape;
 		final ResidentNode indicator = shared("is|" + attr + "|" + k, new Maker() {
 			public ResidentNode make() throws JSONException {
-				return addIndicator(mebn, attr + "_is" + k, attribute, state, sh.childType);
+				return addIndicator(mebn, attr + "_is" + k, attribute, state, sh.childType, false);
 			}
 		});
 		final String hubKey = "hub|" + shape.hubType + "|" + shape.fkB + "|" + attr + "|" + k;
@@ -775,10 +828,7 @@ public class TheoryExporter {
 		}
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, ownType));
-		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		final List<String> bool = addTwoStates(mebn, node, false);
 		OrdinaryVariable x = node.getOrdinaryVariableList().get(0);
 		OrdinaryVariable h = x;
 		if (shape.up()) {
@@ -790,15 +840,14 @@ public class TheoryExporter {
 		if (own != null) {
 			addInput(mebn, mfrag, node, own, x, name + "_own");
 		}
-		List<String> bool = java.util.Arrays.asList("true", "false", "absurd");
-		String yes = LpdScript.table(bool, new double[] { 1, 0, 0 });
-		String no = LpdScript.table(bool, new double[] { 0, 1, 0 });
+		String yes = helperTable(bool, 1, 0);
+		String no = helperTable(bool, 0, 1);
 		String hubOne = hubCount.getName() + "_one", hubMany = hubCount.getName() + "_many";
 		String script;
 		if (own != null) {
 			script = "if any " + h.getName() + " have ( " + hubCount.getName() + " = " + hubMany + " ) " + yes + "\nelse if any "
 					+ h.getName() + " have ( " + hubCount.getName() + " = " + hubOne + " ) " + then("if any " + x.getName() + " have ( "
-							+ own.getName() + " = true ) " + no + "\nelse " + yes) + "\nelse " + no;
+							+ own.getName() + " = " + helperTrue(own) + " ) " + no + "\nelse " + yes) + "\nelse " + no;
 		} else {
 			script = "if any " + h.getName() + " have ( " + hubCount.getName() + " = " + hubMany + " ) " + yes + "\nelse if any "
 					+ h.getName() + " have ( " + hubCount.getName() + " = " + hubOne + " ) " + yes + "\nelse " + no;
@@ -847,7 +896,7 @@ public class TheoryExporter {
 		addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkB), y);
 		addInput(mebn, mfrag, node, indicator, y, name + "_in");
 		String many = "MIN(MAX(CARDINALITY(" + y.getName() + ") - 1; 0); 1)";
-		node.setTableFunction("if any " + y.getName() + " have ( " + indicator.getName() + " = true ) [\n   " + states.get(0) + " = 0,\n   "
+		node.setTableFunction("if any " + y.getName() + " have ( " + indicator.getName() + " = " + helperTrue(indicator) + " ) [\n   " + states.get(0) + " = 0,\n   "
 				+ states.get(1) + " = (1 - " + many + "),\n   " + states.get(2) + " = " + many + "\n]\nelse " + LpdScript.table(states, new double[] { 1, 0, 0 }));
 		String note = name + ": added by the exporter, deterministic, not learned: the number of children " + shape.fkB + " of the hub in the state of "
 				+ indicator.getName() + ", zero, one or many (two or more), shared by every feature that asks (R28, #2175)";
@@ -865,19 +914,15 @@ public class TheoryExporter {
 			throws JSONException {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, shape.childType));
-		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-		node.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		final List<String> bool = addTwoStates(mebn, node, false);
 		OrdinaryVariable x = node.getOrdinaryVariableList().get(0);
 		OrdinaryVariable h = new OrdinaryVariable(uniqueOvName(mfrag, "o" + shape.hubType), entity(mebn, shape.hubType).getType(), mfrag);
 		mfrag.addOrdinaryVariable(h);
 		addEqualToContext(mebn, mfrag, name, 0, h, residentOf(mebn, shape.fkA), x);
 		addEqualToContext(mebn, mfrag, name, 1, h, residentOf(mebn, shape.fkB), x);
 		addInput(mebn, mfrag, node, attribute, x, name + "_in");
-		List<String> bool = java.util.Arrays.asList("true", "false", "absurd");
 		node.setTableFunction("if any " + x.getName() + " have ( " + attribute.getName() + " = " + state + " ) "
-				+ LpdScript.table(bool, new double[] { 1, 0, 0 }) + "\nelse " + LpdScript.table(bool, new double[] { 0, 1, 0 }));
+				+ helperTable(bool, 1, 0) + "\nelse " + helperTable(bool, 0, 1));
 		String note = name + ": added by the exporter, deterministic, not learned: true when the entity is in the " + shape.fkA + "/" + shape.fkB
 				+ " group of its hub and " + attribute.getName() + " is " + state + " (the learner does not count an entity as its own child), "
 				+ "false otherwise (R28, #2175)";
@@ -895,10 +940,7 @@ public class TheoryExporter {
 		String name = family + "_any" + j;
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode helper = addResident(mebn, mfrag, name, entity(mebn, ownType));
-		helper.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
-		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-		helper.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		final List<String> boolStates = addTwoStates(mebn, helper, anyChain);
 		OrdinaryVariable own = helper.getOrdinaryVariableList().get(0);
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
 		byPath.put("", own);
@@ -908,16 +950,15 @@ public class TheoryExporter {
 			throw new IllegalArgumentException(family + " has the parent " + feature.getString("attr") + ", which is not exported");
 		}
 		String state = stateNames(parent).get(feature.getJSONArray("agg").getInt(1));
-		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
 		if (anyChain) {
 			// the parent of the helper is a Boolean indicator of each related instance ("the parent is in the state"), so that the helper is
 			// a Boolean OR of Boolean parents, which UnBBayes can build as a chain of two-parent nodes (cost linear in c, not r^c)
-			ResidentNode indicator = addIndicator(mebn, name + "_ind", parent, state, ownerType(feature, schema, ownType));
+			ResidentNode indicator = addIndicator(mebn, name + "_ind", parent, state, ownerType(feature, schema, ownType), true);
 			addInput(mebn, mfrag, helper, indicator, end, name + "_in");
 			helper.setToLimitQuantityOfParentsInstances(true);
-			helper.setTableFunction("if any " + end.getName() + " have ( " + indicator.getName() + " = true ) "
-					+ LpdScript.table(boolStates, new double[] { 1, 0, 0 }) + "\nelse "
-					+ LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+			helper.setTableFunction("if any " + end.getName() + " have ( " + indicator.getName() + " = " + helperTrue(indicator) + " ) "
+					+ helperTable(boolStates, 1, 0) + "\nelse "
+					+ helperTable(boolStates, 0, 1));
 			String note = name + ": added by the exporter, deterministic, not learned: true when any related " + parent.getName() + " is " + state
 					+ ", false otherwise; a chain of two-parent nodes, so c related instances cost c nodes, not " + parent.getPossibleValueList().size() + "^c cells (#1759)";
 			addedByExporter.add(note);
@@ -926,8 +967,8 @@ public class TheoryExporter {
 		}
 		addInput(mebn, mfrag, helper, parent, end, name + "_in");
 		helper.setTableFunction("if any " + end.getName() + " have ( " + parent.getName() + " = " + state + " ) "
-				+ LpdScript.table(boolStates, new double[] { 1, 0, 0 }) + "\nelse "
-				+ LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+				+ helperTable(boolStates, 1, 0) + "\nelse "
+				+ helperTable(boolStates, 0, 1));
 		String note = name + ": added by the exporter, deterministic, not learned: true when any related " + parent.getName() + " is " + state
 				+ ", false otherwise (also with no related instance; its default distribution is false), so that an entity with none keeps the other parents of "
 				+ family + " (#1756)";
@@ -984,18 +1025,14 @@ public class TheoryExporter {
 	}
 
 	/** A Boolean resident node on the type of the parent: true when the parent is in the state, false otherwise. Deterministic. */
-	private ResidentNode addIndicator(MultiEntityBayesianNetwork mebn, String name, ResidentNode parent, String state, String type) {
+	private ResidentNode addIndicator(MultiEntityBayesianNetwork mebn, String name, ResidentNode parent, String state, String type, boolean legacy) {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode ind = addResident(mebn, mfrag, name, entity(mebn, type));
-		ind.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
-		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-		ind.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		final List<String> boolStates = addTwoStates(mebn, ind, legacy);
 		OrdinaryVariable ov = ind.getOrdinaryVariableList().get(0);
 		addInput(mebn, mfrag, ind, parent, ov, name + "_in");
-		List<String> boolStates = java.util.Arrays.asList("true", "false", "absurd");
-		ind.setTableFunction("if any " + ov.getName() + " have ( " + parent.getName() + " = " + state + " ) " + LpdScript.table(boolStates, new double[] { 1, 0, 0 })
-				+ "\nelse " + LpdScript.table(boolStates, new double[] { 0, 1, 0 }));
+		ind.setTableFunction("if any " + ov.getName() + " have ( " + parent.getName() + " = " + state + " ) " + helperTable(boolStates, 1, 0)
+				+ "\nelse " + helperTable(boolStates, 0, 1));
 		ind.setDescription(name + ": added by the exporter, deterministic, not learned: true when " + parent.getName() + " is " + state);
 		return ind;
 	}
