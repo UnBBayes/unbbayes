@@ -198,6 +198,9 @@ public class Resources extends GuiResources {
 		
 		{"ttType" , "Type: "},
 		{"ttDescription" , "Description: "},
+		{"ttAuthorName" , "Author Name: "},
+		{"ttDate" , "Date: "},
+		{"ttComments" , "Comments: "},
 		
 		{"ttColType" , "Type"},
 		{"ttColDescription" , "Description"},

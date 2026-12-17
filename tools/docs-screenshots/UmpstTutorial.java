@@ -62,32 +62,35 @@ public final class UmpstTutorial {
 				throw new RuntimeException(e);
 			}
 		});
+		// the UMP-ST texts in the interface's language (#2308): the plug-in's bundle, through its class loader
+		texts = java.util.ResourceBundle.getBundle("unbbayes.gui.umpst.resources.Resources", java.util.Locale.getDefault(),
+				module.getClass().getClassLoader());
 		JMenuBar bar = Dialogs.component(module.getContentPane(), JMenuBar.class);
-		Dialogs.clickLater(item(bar, "New Project"));
+		Dialogs.clickLater(item(bar, t("mnNewFile")));
 		Shots.settle();
 		Shots.shoot(frame, out, "01-new-project.png");
 
 		// 2. A goal: what the model must answer
 		// the forms replace the window's content pane (changePanel), so it is looked up again at each step
-		Dialogs.clickLater(button(module.getContentPane(), "Add new goal"));
+		Dialogs.clickLater(button(module.getContentPane(), t("hpAddGoal")));
 		Shots.settle();
 		setText(module.getContentPane(), GOAL);
-		Dialogs.click(module.getContentPane(), "Save");
+		Dialogs.click(module.getContentPane(), t("btnSave"));
 		Shots.settle();
 		Shots.shoot(frame, out, "02-goal.png");
 
 		// 3. Two hypotheses of that goal; each Save opens the hypothesis' form, Return goes back to the goal
 		for (String hypothesis : HYPOTHESES) {
-			Dialogs.clickLater(button(module.getContentPane(), "Add new hyphotesis"));
+			Dialogs.clickLater(button(module.getContentPane(), t("HpAddHyphotesis")));
 			Shots.settle();
 			setText(module.getContentPane(), hypothesis);
-			Dialogs.click(module.getContentPane(), "Save");
+			Dialogs.click(module.getContentPane(), t("btnSave"));
 			Shots.settle();
-			Dialogs.click(module.getContentPane(), "Return");
+			Dialogs.click(module.getContentPane(), t("btnReturn"));
 			Shots.settle();
 		}
 		Shots.shoot(frame, out, "03-hypotheses.png");
-		Dialogs.click(module.getContentPane(), "Return");
+		Dialogs.click(module.getContentPane(), t("btnReturn"));
 		Shots.settle();
 
 		// 4. Two entities: the things the model talks about
@@ -95,21 +98,21 @@ public final class UmpstTutorial {
 		Shots.onEdt(() -> tabs.setSelectedIndex(1));
 		Shots.settle();
 		for (String entity : ENTITIES) {
-			Dialogs.clickLater(button(module.getContentPane(), "Add new entity"));
+			Dialogs.clickLater(button(module.getContentPane(), t("hpAddEntity")));
 			Shots.settle();
 			setText(module.getContentPane(), entity);
-			Dialogs.click(module.getContentPane(), "Save");
+			Dialogs.click(module.getContentPane(), t("btnSave"));
 			Shots.settle();
 			if (entity.equals(ENTITIES[0])) {
 				Shots.shoot(frame, out, "04-entity.png");
 			}
-			Dialogs.click(module.getContentPane(), "Return");
+			Dialogs.click(module.getContentPane(), t("btnReturn"));
 			Shots.settle();
 		}
 		Shots.shoot(frame, out, "05-entities.png");
 
 		// 5. The window's File > Save as writes the project
-		Dialogs.clickLater(item(bar, "Save as"));
+		Dialogs.clickLater(item(bar, t("mnSaveAs")));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), project);
 		JDialog saved = Dialogs.waitForDialog("OK");
 		Dialogs.shootWithDialog(frame, saved, out, "06-saved.png");
@@ -132,6 +135,14 @@ public final class UmpstTutorial {
 		Shots.shoot(frame, out, "07-reopened.png");
 
 		Shots.quit();
+	}
+
+	/** The UMP-ST plug-in's texts in the interface's language, loaded once its window is open. */
+	private static java.util.ResourceBundle texts;
+
+	/** The UMP-ST text of {@code key} in the interface's language, so the scenario runs in English and Portuguese. */
+	private static String t(String key) {
+		return texts.getString(key);
 	}
 
 	/** Waits until the selected window of the main window is a UMP-ST window. */
