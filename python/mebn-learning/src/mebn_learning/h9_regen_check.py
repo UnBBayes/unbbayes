@@ -5,7 +5,7 @@ without a cap. This regenerates them (``python -m mebn_learning.h9 OUT``, defaul
 them with the committed ``modules/unbbayes.learning.mebn/src/test/resources/h9`` at hash level: file by file (sha256 of the bytes), and query by
 query (sha256 of the query's canonical JSON, with its position in the case). It prints the commit it ran at (and refuses a dirty tree unless
 ``--allow-dirty``), the count of files and queries that differ, which keys of the case files differ, and ``IDENTICAL``, ``EQUAL EXCEPT selection`` or ``DIFFERENT``
-(exit 0 only for IDENTICAL, or with ``--allow-selection-differences`` also for EQUAL EXCEPT selection; 1 otherwise, each difference listed).
+(exit 0 only for IDENTICAL; 1 otherwise, each difference listed: the field-level lines are a report, never an acceptance). It also prints the sha256 of the ``h9.py`` that ran, and refuses when that file is not the one committed at HEAD of its checkout.
 """
 
 from __future__ import annotations
@@ -120,6 +120,12 @@ def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False).stdout.strip()
 
 
+def _blob_sha256(repo: Path, relative: str) -> str | None:
+    """The sha256 of ``relative`` as committed at ``HEAD`` of ``repo`` (``None`` when git has no such file)."""
+    done = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{relative}"], capture_output=True, check=False)
+    return _sha(done.stdout) if done.returncode == 0 else None
+
+
 def _toplevel(path: Path) -> str:
     """The root of the git repository that holds ``path``."""
     return str(Path(_git(path if path.is_dir() else path.parent, "rev-parse", "--show-toplevel")).resolve())
@@ -135,11 +141,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--out", type=Path, help="keep the regenerated cases here (default: a temporary folder)")
     p.add_argument("--json", type=Path, help="write the comparison as JSON")
-    p.add_argument(
-        "--allow-selection-differences",
-        action="store_true",
-        help="exit 0 also when the only difference is the case files' selection key and files only in the regenerated set (the verdict still says so)",
-    )
     p.add_argument(
         "--allow-dirty",
         action="store_true",
@@ -165,6 +166,15 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    top = Path(_toplevel(module))
+    module_sha = _sha(module.read_bytes())
+    in_head = _blob_sha256(top, module.relative_to(top).as_posix()) if module.is_relative_to(top) else None
+    if in_head != module_sha and not args.allow_dirty:
+        print(
+            f"refused: the generator that was loaded ({module}, sha256 {module_sha[:12]}) is not the file committed at HEAD of its checkout",
+            file=sys.stderr,
+        )
+        return 2
     if _toplevel(module) != _toplevel(args.committed.resolve()):
         print(
             f"refused: the generator ({module}) and the committed cases ({args.committed}) are in different repositories",
@@ -179,10 +189,12 @@ def main(argv: list[str] | None = None) -> int:
         result = compare(out, args.committed)
     result["commit"] = head + ("+dirty" if dirty else "")
     result["generator"] = str(module)
+    result["generator_sha256"] = module_sha
+    result["generator_matches_head"] = in_head == module_sha
     result["command"] = "python -m mebn_learning.h9 OUT  (default development seeds, no --cap)"
     if args.json:
         args.json.write_text(json.dumps(result, indent=1) + "\n")
-    print(f"commit {result['commit']} (generator {module})")
+    print(f"commit {result['commit']} (generator {module}, sha256 {module_sha})")
     print(f"theories byte-equal: {result['theories_byte_equal']} of {result['theories']}")
     print(f"cases equal without selection: {result['cases_equal_without_selection']} of {result['cases']}")
     print(f"selection keys that differ (case files affected): {result['selection_keys_differing'] or 'none'}")
@@ -208,9 +220,8 @@ def main(argv: list[str] | None = None) -> int:
         else "DIFFERENT"
     )
     print(verdict)
-    if result["identical"] or (args.allow_selection_differences and result["equal_except_selection"]):
-        return 0
-    return 1  # anything that differs, as the issue asks
+    # exit 0 only when every file and every query is identical: the field-level lines above are a report, never an acceptance
+    return 0 if result["identical"] else 1
 
 
 if __name__ == "__main__":

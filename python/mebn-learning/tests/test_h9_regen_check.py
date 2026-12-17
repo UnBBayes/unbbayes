@@ -104,23 +104,30 @@ def _run_main(tmp_path: Path, monkeypatch, regenerated: dict, committed: dict, e
 
     monkeypatch.setattr(h9, "main", fake_generate)
     monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: "" if a[0] == "status" else "abc")
-    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: "/repo")
+    monkeypatch.setattr(
+        h9_regen_check, "_toplevel", lambda path: str(Path(h9_regen_check.h9.__file__).resolve().parents[3])
+    )
+    monkeypatch.setattr(
+        h9_regen_check,
+        "_blob_sha256",
+        lambda repo, rel: h9_regen_check._sha(Path(h9_regen_check.h9.__file__).read_bytes()),
+    )
     _write(tmp_path / "committed", "h9-01", "case-00", {**FX, "selection": committed})
     return h9_regen_check.main(["--committed", str(tmp_path / "committed"), *extra])
 
 
-def test_main_exits_1_on_any_difference_unless_the_known_selection_counters_are_allowed(
-    tmp_path: Path, monkeypatch, capsys
-):
+def test_main_exits_0_only_when_everything_is_identical(tmp_path: Path, monkeypatch, capsys):
     same = {"worlds_drawn": 1}
     known = {"worlds_drawn": 1, "relation_rows": 3, "relation_rows_without_target": 0}
     assert _run_main(tmp_path, monkeypatch, same, same, []) == 0  # identical
-    assert _run_main(tmp_path, monkeypatch, known, same, []) == 1
-    assert "bytes differ: h9-01/case-00.json" in capsys.readouterr().out
-    assert _run_main(tmp_path, monkeypatch, known, same, ["--allow-selection-differences"]) == 0
-    assert (
-        _run_main(tmp_path, monkeypatch, {"worlds_drawn": 2}, same, ["--allow-selection-differences"]) == 1
-    )  # a statistic is never allowed
+    assert _run_main(tmp_path, monkeypatch, known, same, []) == 1  # EQUAL EXCEPT selection is still a difference
+    out = capsys.readouterr().out
+    assert "bytes differ: h9-01/case-00.json" in out and "EQUAL EXCEPT selection" in out
+    assert _run_main(tmp_path, monkeypatch, {"worlds_drawn": 2}, same, []) == 1
+    import pytest
+
+    with pytest.raises(SystemExit):
+        h9_regen_check.main(["--allow-selection-differences"])  # the flag does not exist
 
 
 def test_only_the_known_selection_counters_and_references_files_are_accepted(tmp_path: Path):
@@ -152,10 +159,30 @@ def test_main_reads_the_commit_from_the_generators_repo_and_refuses_another_repo
     monkeypatch.setattr(
         h9_regen_check, "_git", lambda cwd, *a: asked.append(Path(cwd)) or ("" if a[0] == "status" else "abc")
     )
-    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: "/gen" if "committed" not in str(path) else "/other")
+    gen = str(Path(h9_regen_check.h9.__file__).resolve().parents[3])
+    monkeypatch.setattr(h9_regen_check, "_toplevel", lambda path: gen if "committed" not in str(path) else "/other")
+    monkeypatch.setattr(
+        h9_regen_check,
+        "_blob_sha256",
+        lambda repo, rel: h9_regen_check._sha(Path(h9_regen_check.h9.__file__).read_bytes()),
+    )
     (tmp_path / "committed").mkdir()
     assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2  # different repositories
+    assert "different repositories" in capsys.readouterr().err
     assert asked and all(Path(h9_regen_check.h9.__file__).resolve().parent == c for c in asked)
     (tmp_path / "out").mkdir()
     (tmp_path / "out" / "x").write_text("")
     assert h9_regen_check.main(["--committed", str(tmp_path / "committed"), "--out", str(tmp_path / "out")]) == 2
+
+
+def test_the_generator_that_ran_must_be_the_file_committed_at_head(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(h9_regen_check, "_git", lambda cwd, *a: "" if a[0] == "status" else "abc")
+    monkeypatch.setattr(
+        h9_regen_check, "_toplevel", lambda path: str(Path(h9_regen_check.h9.__file__).resolve().parents[3])
+    )
+    monkeypatch.setattr(
+        h9_regen_check, "_blob_sha256", lambda repo, rel: "0" * 64
+    )  # HEAD has another h9.py than the one loaded
+    (tmp_path / "committed").mkdir()
+    assert h9_regen_check.main(["--committed", str(tmp_path / "committed")]) == 2
+    assert "not the file committed at HEAD" in capsys.readouterr().err
