@@ -924,7 +924,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Atribute",""};
+		String[] columnNames = {"ID",resource.getString("ttAtribute"),""}; // column title in the interface's language (#2308); the "Atribute" row values stay, the code compares them
 
 		dataFrame = new Object[getUmpstProject().getMapAtribute().size()][3];
 
