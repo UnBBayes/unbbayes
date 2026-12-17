@@ -123,8 +123,9 @@ contract (§1):
       published after it must have a section; older releases aren't checked (their gaps are #2321). The check
       reads the published final releases with `gh`, from v4.49.0's publish time on; `--since all` counts every
       release.
-    - It runs in the Build workflow on `release/**` branches and release tags, so a release branch is red while
-      it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or pull requests, where
+    - It runs in the Build workflow on `release/**` branches, release tags and pull requests into a `release/**`
+      branch (#2360), so a pull request that drops a section fails before it merges, a release branch is red
+      while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
