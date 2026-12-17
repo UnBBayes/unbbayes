@@ -1114,3 +1114,59 @@ and R15 and R16 in
       `seed_base(<c>, "H9/theories")`. Everything else in entry 49 stands: the run commit `1a8f0e533`, the cap, the
       R31 evidence, and the list for part 4. Nobody derives seeds from any other SHA, including `a801469b5` and
       this pull request's head.
+51. **R40 (reading): the draw at run freeze `9f8e15b6e` is not H9's confirmatory draw, because the frozen harness
+    does not build R24's and R25's worlds.** Ruled by the Org research lead on 17 December 2026, after the draw and
+    before any posterior. No posterior has been run on any confirmation seed.
+    - **Seeds from `9f8e15b6edff677264c057b1878773aafb67aca9`** (pull request #2363, a merge commit whose second
+      parent is the approved head `13b0a6612`). *S* = `H9/theories` gives base 3822548701 by the record's
+      `seed_base`, which reproduces the record's three examples. No candidate falls in 1 to 1000.
+    - **The draw, made by MEBN Learning implementer 1 and checked by me.** Evidence:
+      `python/mebn-learning/docs/evidence/h9-draw-9f8e15b6e/`, with sha256 in its `SHA256SUMS`.
+      - **Code:** a clean detached checkout of `1a8f0e533` (`git status` empty), with the core, plug-in and learning
+        classes built from it. The engine block shows `1a8f0e533` for all three, no `+dirty`, `citable` true,
+        `allow_old_core` false, pruner `bayes-ball`. The class digests are core `7470ce69…`, plug-in `e9ba3580…`
+        and learning `2c0cca56…`, the same as at `08f75d254`, as the diff is `h9.py` only.
+      - **`OUT1`:** `--cap --seeds` 3822548701 to 3822548720. 19 theories, with 3822548716 skipped (its learned
+        theory has no parent).
+      - **`OUT2`:** by entry 50's rule, the same command with 3822548721 added. 20 theories: 3822548701 to
+        3822548715 and 3822548717 to 3822548721. 3822548716 was skipped for the same reason, and no candidate
+        for any other reason. 1000 queries were sized in 200 cases at L = 130,000, with 0 redrawn and 0 not drawn,
+        and every theory reports 0 references left out.
+      - **No choice was made:** the files of `OUT1` are byte-equal to those of `OUT2` for the 19 shared theories, so
+        the second folder differs from the first only by the candidate the rule added. No other run was made.
+        `OUT2/files-sha256.txt` (263 files, sha256 `8f78f4cc…`) records every case file. No `H9Test`, `h9_run`
+        memory or compare run, or reference posterior was run.
+    - **The finding.** The frozen generator learns each theory on a G-main world of **4 root entities**
+      (`ROOTS = 4`, `preset("G-main", root_entities=ROOTS, ...)` in `h9.py`), and draws each query world with
+      **4 root entities** (`_world(rng, ..., ROOTS, FAN_IN, 0.5)` in `draw_case`). R24 fixes training at
+      `G-main/200`, and gives as its reason that at 4 root entities, "a size G-main doesn't have", too few
+      families have a parent. R25 fixes query worlds at **2 root entities**. `ROOTS = 4` has not changed since
+      the harness merged (#2053), and the freeze (entries 44 to 50) didn't check it. The drawn training world of
+      `h9-3822548701` has 120 relation rows, a world of 4 root entities. The 20 training worlds have 64 to 120
+      relation rows each (`OUT2/references/` in the evidence). Implementer 1, who wrote `ROOTS = 4` in
+      #2053, says it was chosen to keep case worlds under the exporter's 2^20-cell guard, before R24, and was
+      never checked against R24 or R25. Merged code never trained at 200 root entities, so "G-main/200" in
+      comments on #2076 doesn't describe merged code. Plan 1.4's figures came from an uncommitted generation whose
+      settings weren't recorded, and stay unverified (entry 48).
+    - **Ruling.** H9's registered worlds are R24's and R25's. A draw from other worlds is not H9's confirmatory
+      draw. This draw is kept and reported with its freeze (plan §1, rules 2 and 8), and no posterior is run on
+      it, now or later. R24's floor and the #2192 scan are not checked on it, since its theories are not H9's.
+      R24 and R25 stand, and the plan doesn't change.
+    - **What else rests on the 4-root worlds.** Entry 48's L of 130,000 and its floor sizing, R28's acceptance
+      run, and R31's identity re-check were all made by the same harness on development worlds of 4 root
+      entities. They stay as records of what was run, but they don't set L or decide R28 and R31 for R24's and
+      R25's worlds.
+    - **The way on, in order, each step a pull request reviewed as before:**
+      1. the harness builds R24's training worlds and R25's query worlds, with a test that reads the root
+         entities and fan-in back from a drawn world. `G-main/200` is `preset("G-main", root_entities=200)` with
+         nothing else overridden. G-main's fan-in is 3 (plan §2.1: three times as many entities at each further
+         level, the preset's default), so the frozen `FAN_IN = 2` departs from G-main too. Query worlds have 2 root
+         entities at G-main's fan-in, drawn by rejection to at most 8 related instances, with attempts seeded
+         `[seed, case, attempt]`. Any other fan-in for them needs a ruling first;
+      2. the L run, the floor sizing, R28's comparison and R31's identity check are made again on development
+         seeds at that commit, with the rules of entries 44 to 48;
+      3. a new run commit (that commit plus `SIZE_CAP_CELLS`) and a new run-freeze entry, which also states the
+         root entities and checks them in the draw;
+      4. seeds from that merge alone, with *S* = `H9/theories` and entry 50's rule.
+      Run freezes `a801469b5` (superseded unused) and `9f8e15b6e` (this draw, not used) are reported with the
+      final one.
