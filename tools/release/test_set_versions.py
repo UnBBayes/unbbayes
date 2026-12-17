@@ -410,6 +410,66 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertEqual(1, sv.main([str(versions), "--root", str(self.root), "--check-frozen",
                                          "--exceptions", str(empty)]))
 
+    # --- a product tag that shipped only some plug-ins (#2289) ---
+
+    def add_plugin(self, folder_name, artifact, version, notes):
+        """Add a second plug-in to the repository and move the tag ``plugins-v4.49.0-p1`` onto it."""
+        folder = self.root / "modules" / folder_name
+        folder.mkdir(parents=True)
+        (folder / "pom.xml").write_text(
+            f"<project><artifactId>{artifact}</artifactId><version>{version}-SNAPSHOT</version></project>\n")
+        (folder / "RELEASE.txt").write_bytes(notes.encode())
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "second plug-in")
+        self.git("tag", "-f", "plugins-v4.49.0-p1")
+        return folder / "RELEASE.txt"
+
+    MLN = "UNBBAYES PLUGIN - MLN VERSION 1.0.6\r\n----\r\nBUG LIST\r\n1\t3\t\tA fix.\r\n"
+    ASSETS = ["SHA256SUMS.txt", "unbbayes.prs.mln-1.0.6-dist.zip"]
+
+    def test_assets_name_the_shipped_plugins(self):
+        self.assertEqual({"unbbayes.prs.mebn": "1.20.20", "unbbayes.gui.mebn.ontology.protege": "1.2.13"},
+                         sv.shipped_from_assets(["SHA256SUMS.txt", "unbbayes-4.49.0.zip",
+                                                 "unbbayes.prs.mebn-1.20.20-dist.zip",
+                                                 "unbbayes.gui.mebn.ontology.protege-1.2.13-dist.zip"]))
+
+    def test_core_tags_and_product_tags(self):
+        self.assertTrue(sv.is_core_tag("v4.49.0"))
+        for tag in ("plugins-v4.49.0-p1", "mcp-v1.2.1", "v4.50.0-rc1"):
+            self.assertFalse(sv.is_core_tag(tag), tag)
+
+    def test_plugin_the_tag_did_not_ship_is_not_frozen(self):
+        # plugins-v4.49.0-p1 shipped mln only: sbn's released-looking section may change (the false positive)
+        self.add_plugin("unbbayes.prs.mln", "unbbayes.prs.mln", "1.0.6", self.MLN)
+        self.notes.write_bytes(self.RELEASED.replace("VERSION 0.1.4", "VERSION 0.1.5").encode())
+        shipped = sv.shipped_from_assets(self.ASSETS)
+        self.assertEqual([], sv.frozen_notes_changes(self.root, "plugins-v4.49.0-p1", shipped))
+        # without the shipped list (a core tag's rule) the same change is reported
+        self.assertEqual([("modules/unbbayes.prs.sbn/RELEASE.txt", "0.1.4", "removed")],
+                         sv.frozen_notes_changes(self.root, "plugins-v4.49.0-p1"))
+
+    def test_plugin_the_tag_shipped_stays_frozen(self):
+        mln = self.add_plugin("unbbayes.prs.mln", "unbbayes.prs.mln", "1.0.6", self.MLN)
+        mln.write_bytes(self.MLN.replace("A fix.", "A fix, reworded.").encode())
+        self.assertEqual([("modules/unbbayes.prs.mln/RELEASE.txt", "1.0.6", "changed")],
+                         sv.frozen_notes_changes(self.root, "plugins-v4.49.0-p1",
+                                                 sv.shipped_from_assets(self.ASSETS)))
+
+    def test_main_reads_the_shipped_list_for_a_product_tag(self):
+        self.add_plugin("unbbayes.prs.mln", "unbbayes.prs.mln", "1.0.6", self.MLN)
+        self.notes.write_bytes(self.RELEASED.replace("VERSION 0.1.4", "VERSION 0.1.5").encode())
+        versions, shipped = self.root / "versions.txt", self.root / "assets.txt"
+        versions.write_text("")
+        shipped.write_text("\n".join(self.ASSETS) + "\n")
+        args = [str(versions), "--root", str(self.root), "--check-frozen", "--tag", "plugins-v4.49.0-p1",
+                "--exceptions", str(self.root / "none.txt")]
+        self.assertEqual(0, sv.main(args + ["--shipped", str(shipped)]))
+        # no shipped list and no readable release: it fails and says how to give the list
+        with unittest.mock.patch.object(sv, "release_assets", return_value=None), \
+                unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main(args))
+        self.assertIn("--shipped", err.getvalue())
+
     def test_exceptions_file_lines_are_well_formed(self):
         tag, exceptions = sv.read_frozen_exceptions(sv.FROZEN_EXCEPTIONS)
         self.assertRegex(tag or "", r"^v\d+(\.\d+)*$")
