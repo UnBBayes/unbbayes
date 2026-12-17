@@ -35,6 +35,18 @@
 # without any ZIP.
 # Prints OK, FAIL (with a diff) or SKIP per program; exits 1 if any program fails.
 set -eo pipefail
+# The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
+# unbbayes-<version>.jar in a build (#2332). With neither, it says so and fails (#2339); callers write
+# jar="$(core_jar "$dir")" || exit 1 on a line of its own. A [ -f ] loop, not ls: under set -eo pipefail an ls of
+# a name that is missing (one of the two always is) stops the script.
+core_jar() {
+	local j
+	for j in "$1"/unbbayes.jar "$1"/unbbayes-*.jar; do
+		if [ -f "$j" ]; then echo "$j"; return 0; fi
+	done
+	echo "no core jar in $1 (unbbayes.jar or unbbayes-<version>.jar)" >&2
+	return 1
+}
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CHECK="$ROOT/target/plugin-check/check"
@@ -87,11 +99,11 @@ run_program() {
 		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block after it"
 		failed=$((failed + 1)); return
 	fi
+	core="$(core_jar "$home")" || exit 1
 	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
 	# plug-in's does, #691), then its other jars and its resource folders
 	# shellcheck disable=SC2086 # homes are paths without spaces
-	# The core jar: unbbayes.jar in a release download (unbbayes-<version>.zip), unbbayes-<version>.jar in a build (#2332).
-	cp="$(ls "$home"/unbbayes.jar "$home"/unbbayes-*.jar 2>/dev/null | head -1):$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
+	cp="$core:$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
 		pd="${pd%/}"; find "$pd" -maxdepth 1 -name '*.jar' | sort; find "$pd/lib" -name '*.jar' 2>/dev/null | sort
 		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort
 		# the folders plugin.xml declares as resource libraries (resources/, or the plug-in folder itself for

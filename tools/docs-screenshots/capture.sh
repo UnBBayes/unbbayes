@@ -21,6 +21,18 @@
 #                 "before" shots (capture-before.sh sets it). The scenarios still come from this folder.
 #   THEMES        the themes to shoot, default "light dark". Builds older than the themes (#7) take "light".
 set -eo pipefail
+# The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
+# unbbayes-<version>.jar in a build (#2332). With neither, it says so and fails (#2339); callers write
+# jar="$(core_jar "$dir")" || exit 1 on a line of its own. A [ -f ] loop, not ls: under set -eo pipefail an ls of
+# a name that is missing (one of the two always is) stops the script.
+core_jar() {
+	local j
+	for j in "$1"/unbbayes.jar "$1"/unbbayes-*.jar; do
+		if [ -f "$j" ]; then echo "$j"; return 0; fi
+	done
+	echo "no core jar in $1 (unbbayes.jar or unbbayes-<version>.jar)" >&2
+	return 1
+}
 SCENARIO="${1:?scenario class, e.g. FirstNetworkTutorial}"; NET="${2:?network file}"; OUT="${3:?image folder}"
 case "${4:-en}" in en) LOCALE="-Duser.language=en -Duser.country=US" ;; pt) LOCALE="-Duser.language=pt -Duser.country=BR" ;;
 	*) echo "language must be en or pt"; exit 2 ;; esac
@@ -33,8 +45,8 @@ cd "$ROOT"
 
 if [ -n "$UNBBAYES_HOME" ]; then
 	HOME_DIR="$(cd "$UNBBAYES_HOME" && pwd)"
-	# The core jar: unbbayes.jar in a release download (unbbayes-<version>.zip), unbbayes-<version>.jar in a build (#2332).
-	CP="$(ls "$HOME_DIR"/unbbayes.jar "$HOME_DIR"/unbbayes-*.jar 2>/dev/null | head -1):$HOME_DIR/lib/*"
+	CORE_JAR="$(core_jar "$HOME_DIR")" || exit 1
+	CP="$CORE_JAR:$HOME_DIR/lib/*"
 else
 	HOME_DIR="$ROOT"
 	mvn -B -q -DskipTests package
