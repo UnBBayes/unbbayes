@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COOKIE_PATHS, emptyObserved, outsideHost, problems } from './observedStorage';
 
 const SHOTS = 'test-results/preview';
 
@@ -230,6 +231,26 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   const frames: string[] = [];
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => frames.push(typeof payload === 'string' ? payload : payload.toString())));
 
+  // what this browser really ends up with: Set-Cookie of the page and the info call, outside hosts, storage (#2142)
+  const observed = emptyObserved();
+  const origin = new URL(testInfo.project.use.baseURL ?? process.env.PREVIEW_URL ?? '').origin;
+  page.on('request', (r) => {
+    const host = outsideHost(r.url(), origin);
+    if (host && !observed.hosts.includes(host)) {
+      observed.hosts.push(host);
+    }
+  });
+  page.on('response', async (r) => {
+    const u = new URL(r.url());
+    if (u.origin === origin && (COOKIE_PATHS as readonly string[]).includes(u.pathname)) {
+      for (const h of await r.headersArray()) {
+        if (h.name.toLowerCase() === 'set-cookie') {
+          observed.set_cookie[u.pathname].push(h.value);
+        }
+      }
+    }
+  });
+
   await page.goto('/');
   await page.getByRole('button', { name: 'New network', exact: true }).click();
   await page.waitForURL(/\?network=/);
@@ -274,6 +295,24 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   await expect(page.getByText(/P\(evidence\) = /).first()).toBeVisible();
   await page.waitForTimeout(1500);
   await shot(page, testInfo, '6-first-five-minutes-3-evidence');
+
+  // the storage the flow left, for the privacy check (#2142); the /api/info call is made in the page's own cookie jar
+  await page.request.get('/api/info').then(async (r) => {
+    for (const h of r.headersArray()) {
+      if (h.name.toLowerCase() === 'set-cookie') {
+        observed.set_cookie['/api/info'].push(h.value);
+      }
+    }
+  });
+  const inPage = await page.evaluate(() => ({
+    document_cookie: document.cookie,
+    local_storage: Object.keys(localStorage),
+    session_storage: Object.keys(sessionStorage),
+  }));
+  Object.assign(observed, inPage, { cookies: (await page.context().cookies()).map((c) => c.name) });
+  expect(problems(observed), 'the observed_storage block must have every key').toEqual([]);
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(`${SHOTS}/${testInfo.project.name}-6-first-five-minutes-observed-storage.json`, JSON.stringify(observed, null, 1));
 
   // the alerts go to a file per browser, for the gate's manifest (flow first-five-minutes, unexpected_alerts)
   const seen = await alerts();

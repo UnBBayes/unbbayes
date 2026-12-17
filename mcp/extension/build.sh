@@ -5,7 +5,7 @@
 #
 # Needs the built server (target/unbbayes-mcp.jar and target/lib) and Node.js for the MCPB tool,
 # @anthropic-ai/mcpb, which validates the manifest and writes the zip. The extension holds:
-#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar, server/examples/*.net
+#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar, server/examples/*.net (the example networks and the gallery's five), GALLERY-README.md
 set -eu
 
 MCPB_VERSION=2.1.2
@@ -30,6 +30,9 @@ cp -R "$TARGET/lib" "$STAGE/server/lib"
 # a few small example networks, read-only, always available to open (--examples in the manifest)
 mkdir -p "$STAGE/server/examples"
 for n in asia alarm car_buyer oil-wildcatter ChestClinic; do cp "$MCP/../examples/bn/net/$n.net" "$STAGE/server/examples/"; done
+# the gallery's bnlearn networks, so a question about one of them by name opens it (#2287); their attribution goes along
+for n in child hailfinder insurance sachs win95pts; do cp "$MCP/../examples/gallery/bnlearn/$n.net" "$STAGE/server/examples/"; done
+cp "$MCP/../examples/gallery/bnlearn/README.md" "$STAGE/server/examples/GALLERY-README.md"
 # the core warns on every start when lib/plugins is missing (see tools/release/mcp/package.sh). The folder
 # holds a note because the .mcpb zip drops an empty folder (#1541)
 mkdir -p "$STAGE/server/lib/plugins"

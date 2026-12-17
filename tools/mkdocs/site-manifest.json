@@ -52,10 +52,10 @@
       "tag": "mcp-v1.2.0",
       "tag_prefix": "mcp-v",
       "pages": [
-        "docs/tutorials/mcp.md",
+        "docs/tutorials/mcp*.md",
         "docs/user-guide/mcp.md",
         "docs/developer/mcp-server.md",
-        "docs/pt/tutorial-mcp.md",
+        "docs/pt/tutorial-mcp*.md",
         "docs/pt/servidor-mcp.md",
         "docs/pt/guia-mcp.md"
       ]

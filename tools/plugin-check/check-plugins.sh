@@ -12,6 +12,18 @@
 # the check; a listed plug-in that loads fails it ("FIXED"), so the list stays current.
 # The check itself is unbbayes.tools.PluginLoadCheck (src/test/java).
 set -eo pipefail
+# The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
+# unbbayes-<version>.jar in a build (#2332). With neither, it says so and fails (#2339); callers write
+# jar="$(core_jar "$dir")" || exit 1 on a line of its own. A [ -f ] loop, not ls: under set -eo pipefail an ls of
+# a name that is missing (one of the two always is) stops the script.
+core_jar() {
+	local j
+	for j in "$1"/unbbayes.jar "$1"/unbbayes-*.jar; do
+		if [ -f "$j" ]; then echo "$j"; return 0; fi
+	done
+	echo "no core jar in $1 (unbbayes.jar or unbbayes-<version>.jar)" >&2
+	return 1
+}
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$ROOT/target/plugin-check"
@@ -140,7 +152,7 @@ for zipdir in "$ZIPS"/*/; do
 		cp -R "$ZIPS/$dependency"/* "$home/plugins/"
 		extra="$extra $dependency"
 	done
-	jar="$(ls "$home"/unbbayes-*.jar | head -1)"
+	jar="$(core_jar "$home")" || exit 1
 	set +e
 	out="$(java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
 		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" 2>"$home/check.err")"

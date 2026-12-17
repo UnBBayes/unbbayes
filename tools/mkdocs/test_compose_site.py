@@ -69,6 +69,77 @@ class ManifestRulesTest(unittest.TestCase):
         self.assertEqual(len(prefixes), len(set(prefixes)))
 
 
+SITE_YML = ("site_name: t\n"
+            "markdown_extensions:\n"
+            "  - pymdownx.superfences:\n"
+            "      custom_fences:\n"
+            "        - name: mermaid\n"
+            "          format: !!python/name:pymdownx.superfences.fence_code_format\n"
+            "nav:\n"
+            "  - Home: index.md\n"
+            "  - Tutorials:\n"
+            "      - Learning: tutorials/learning.md\n"
+            "      - Other: tutorials/other.md\n")
+
+
+class MergeNavTest(unittest.TestCase):
+    """merge_nav (#2302): a product's own nav entries, from its tag, merged into the site's nav."""
+
+    SITE = [{"Home": "index.md"},
+            {"Tutorials": ["tutorials/index.md", {"MCP": "tutorials/mcp.md"}, {"Web": "tutorials/web.md"}]},
+            {"Developer": [{"MCP server": "developer/mcp-server.md"}]}]
+
+    def site(self):
+        return json.loads(json.dumps(self.SITE))
+
+    @staticmethod
+    def owns_mcp(path):
+        return compose_site.matches(path, ["docs/tutorials/mcp*.md", "docs/developer/mcp-server.md"])
+
+    def test_a_new_page_goes_after_its_neighbour_in_the_products_nav(self):
+        product = [{"Tutorials": [{"MCP": "tutorials/mcp.md"}, {"MCP gallery": "tutorials/mcp-gallery.md"}]}]
+        site = self.site()
+        self.assertEqual(["tutorials/mcp.md", "tutorials/mcp-gallery.md"],
+                         compose_site.merge_nav(site, product, self.owns_mcp))
+        self.assertEqual(["tutorials/index.md", {"MCP": "tutorials/mcp.md"},
+                          {"MCP gallery": "tutorials/mcp-gallery.md"}, {"Web": "tutorials/web.md"}],
+                         site[1]["Tutorials"])
+
+    def test_the_products_title_wins_and_other_pages_stay(self):
+        product = [{"Tutorials": [{"Ask Claude": "tutorials/mcp.md"}, {"Web, an old title": "tutorials/web.md"}]}]
+        site = self.site()
+        compose_site.merge_nav(site, product, self.owns_mcp)
+        # mcp.md takes the product's title, in place; web.md isn't the product's, so the site's line stays
+        self.assertEqual(["tutorials/index.md", {"Ask Claude": "tutorials/mcp.md"}, {"Web": "tutorials/web.md"}],
+                         site[1]["Tutorials"])
+        self.assertEqual(self.SITE[2], site[2])
+
+    def test_a_moved_page_leaves_its_old_section(self):
+        product = [{"Developer": [{"MCP": "tutorials/mcp.md"}]}]
+        site = self.site()
+        compose_site.merge_nav(site, product, self.owns_mcp)
+        self.assertEqual(["tutorials/index.md", {"Web": "tutorials/web.md"}], site[1]["Tutorials"])
+        self.assertEqual([{"MCP": "tutorials/mcp.md"}, {"MCP server": "developer/mcp-server.md"}],
+                         site[2]["Developer"])
+
+    def test_a_section_the_site_lacks_fails_with_its_name(self):
+        product = [{"Tutorials": [{"Gallery": [{"MCP gallery": "tutorials/mcp-gallery.md"}]}]}]
+        with self.assertRaises(compose_site.ComposeError) as e:
+            compose_site.merge_nav(self.site(), product, self.owns_mcp, where="mcp (mcp-v1.2.1)")
+        self.assertIn("mcp (mcp-v1.2.1): its nav puts tutorials/mcp-gallery.md under Tutorials > Gallery",
+                      str(e.exception))
+
+    def test_nav_block_round_trip_keeps_the_rest_of_the_file(self):
+        nav = compose_site.read_nav(SITE_YML)
+        out = compose_site.write_nav(SITE_YML, nav)
+        self.assertEqual(nav, compose_site.read_nav(out))
+        self.assertTrue(out.startswith(SITE_YML[:SITE_YML.index("nav:")]))  # the !!python tag line unchanged
+        later = SITE_YML + "extra_css:\n  - x.css\n"  # a key after the nav stays after it
+        written = compose_site.write_nav(later, nav)
+        self.assertTrue(written.endswith("extra_css:\n  - x.css\n"))
+        self.assertEqual(nav, compose_site.read_nav(written))
+
+
 class ComposeTest(unittest.TestCase):
     """Composes a tiny repository: the site tag has old pages; the product tag's newer page and picture win."""
 
@@ -87,7 +158,7 @@ class ComposeTest(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.email", "t@example.org")
         self.git("config", "user.name", "t")
-        self.write("mkdocs.yml", "site_name: t\n")
+        self.write("mkdocs.yml", SITE_YML)
         self.write("tools/mkdocs/repo_links.py", "# old hook\n")
         self.write("docs/index.md", "# Home\n")
         self.write("docs/tutorials/learning.md", "# Learning, old\n")
@@ -98,6 +169,11 @@ class ComposeTest(unittest.TestCase):
         self.write("docs/tutorials/learning.md", "# Learning 1.15.0\n![p](../assets/l/1.png)\n")
         self.write("docs/assets/l/1.png", "png")
         self.write("docs/tutorials/other.md", "# Other, changed on the learning line\n")
+        # The learning release adds a page and its nav line (#2302); the site tag's nav doesn't have it.
+        self.write("docs/tutorials/learning-more.md", "# More learning\n")
+        self.write("mkdocs.yml", SITE_YML.replace("      - Other: tutorials/other.md\n",
+                                                  "      - More learning: tutorials/learning-more.md\n"
+                                                  "      - Other: tutorials/other.md\n"))
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "learning")
         self.git("tag", "learning-v1.15.0")
@@ -110,18 +186,52 @@ class ComposeTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_compose_keeps_each_product_on_its_own_tag(self):
-        manifest = {"site": {"tag": "docs-v1", "tag_prefixes": ["docs-v"]},
-                    "products": [{"name": "learning", "tag": "learning-v1.15.0", "tag_prefix": "learning-v",
-                                  "pages": ["docs/tutorials/learning*.md"]}]}
+    LEARNING = {"name": "learning", "tag": "learning-v1.15.0", "tag_prefix": "learning-v",
+                "pages": ["docs/tutorials/learning*.md"]}
+
+    def compose(self, products):
+        manifest = {"site": {"tag": "docs-v1", "tag_prefixes": ["docs-v"]}, "products": products}
         out = Path(self.tmp.name, "out")
         cwd = Path.cwd()
         import os
         os.chdir(self.repo)
         try:
-            sources = compose_site.compose(manifest, out, Path(self.repo, ".git"))
+            return compose_site.compose(manifest, out, Path(self.repo, ".git")), out
         finally:
             os.chdir(cwd)
+
+    def test_compose_takes_a_products_new_page_into_the_nav(self):
+        # #2302: the page the learning tag added is in the composed nav, where that tag's nav puts it
+        _, out = self.compose([self.LEARNING])
+        yml = (out / "mkdocs.yml").read_text()
+        self.assertEqual([{"Home": "index.md"},
+                          {"Tutorials": [{"Learning": "tutorials/learning.md"},
+                                         {"More learning": "tutorials/learning-more.md"},
+                                         {"Other": "tutorials/other.md"}]}], compose_site.read_nav(yml))
+        # everything above the nav is the site tag's text, its !!python tag included
+        self.assertTrue(yml.startswith(SITE_YML[:SITE_YML.index("nav:")]))
+
+    def test_two_products_claiming_one_page_fail(self):
+        other = dict(self.LEARNING, name="other", tag_prefix="other-v", pages=["docs/tutorials/learning.md"])
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([self.LEARNING, other])
+        self.assertIn("docs/tutorials/learning.md is claimed by two products, learning", str(e.exception))
+
+    def test_a_nav_page_missing_from_the_composed_tree_fails(self):
+        # a later learning tag whose nav names a page its globs cover, but that the tag doesn't have
+        self.git("checkout", "-q", "learning-v1.15.0")
+        yml = Path(self.repo, "mkdocs.yml").read_text()
+        self.write("mkdocs.yml", yml.replace("      - Other: tutorials/other.md\n",
+                                             "      - Ghost: tutorials/learning-ghost.md\n"
+                                             "      - Other: tutorials/other.md\n"))
+        self.git("commit", "-q", "-am", "nav names a missing page")
+        self.git("tag", "learning-v1.15.1")
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LEARNING, tag="learning-v1.15.1")])
+        self.assertIn("aren't in the composed tree: tutorials/learning-ghost.md", str(e.exception))
+
+    def test_compose_keeps_each_product_on_its_own_tag(self):
+        sources, out = self.compose([self.LEARNING])
         self.assertEqual("# Learning 1.15.0\n![p](../assets/l/1.png)\n", (out / "docs/tutorials/learning.md").read_text())
         self.assertEqual("png", (out / "docs/assets/l/1.png").read_text())
         # Pages no product claims come from the site tag, even when the product's tag changed them.

@@ -7,12 +7,14 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.2.2)
 
-A patch for two defects of 1.2.1 found in Claude Desktop.
+A patch for two defects of 1.2.1 found in Claude Desktop. In `create_network`'s result, `defaultTables` went back to
+plain node names, as the output schema and the other tools have it; the reasons are in the new `defaultTableReasons`.
 
 ### Bugs fixed
 
 | Issue | Summary |
 |---|---|
+| 2287 | The gallery's networks open by name in the Claude Desktop extension: `child`, `hailfinder`, `insurance`, `sachs` and `win95pts` are bundled with it (read-only, with their attribution), next to the other examples, and a bare file name that is not in the networks folder, with or without its `.net`, opens from them. When a file cannot be opened, the error names the networks folder, lists the bundled networks and says to copy the file into the networks folder; before, the model could not tell the user what to do and asked for access to a folder the server cannot widen. |
 | 2286 | `create_network` no longer fails the output schema in clients that validate it (Claude Desktop): `defaultTables` lists plain node names, as in every other tool, and the new `defaultTableReasons` says why each table was left at its default. Before, its entries were `{node, reason}` objects, the client rejected the result, and the model went on without UnBBayes. A test now runs a result of every tool, and the partly filled shape of `create_network`, against the declared schema. A `create_network` that fails leaves the network that was open as it was. |
 
 ## Unreleased (1.2.1)

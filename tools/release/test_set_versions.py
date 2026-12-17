@@ -1,6 +1,7 @@
 """Tests of set_versions.py (#475). Run: python3 -m unittest discover tools/release"""
 
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -595,3 +596,29 @@ class ShippedNotesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SbnLearningPinTest(unittest.TestCase):
+    """SBN 0.2.0 builds on the released Learning 1.15.0 after the release commit too (#2329).
+
+    The release commit runs set_versions.py with versions.txt, which names the Learning team's next release (1.16.0,
+    for core 4.50.0). A literal ``<version>`` on SBN's Learning dependency would become 1.16.0 there; SBN ships with
+    plugins-p2 on the released core 4.49.0, so it reads the version from ``unbbayes.learning.release`` instead, which
+    set_versions leaves alone.
+    """
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_release_commit_keeps_sbn_on_learning_1_15_0(self):
+        pom = (self.ROOT / "modules/unbbayes.prs.sbn/pom.xml").read_text(encoding="utf-8")
+        versions = sv.read_versions(self.ROOT / "tools/release/versions.txt")
+        released, _ = sv.update_pom(pom, versions)
+        block = next(b.group(0) for b in sv._BLOCK.finditer(released)
+                     if sv._ARTIFACT.search(b.group(0)).group(1) == "unbbayes.learning")
+        version = sv._VERSION.search(block).group(2)
+        if version.startswith("${"):
+            name = version[2:-1]
+            m = re.search(r"<%s>\s*([^<\s]+)\s*</%s>" % (re.escape(name), re.escape(name)), released)
+            self.assertIsNotNone(m, "property %s in SBN's pom" % name)
+            version = m.group(1)
+        self.assertEqual("1.15.0", version, "SBN's Learning dependency after set_versions with versions.txt")

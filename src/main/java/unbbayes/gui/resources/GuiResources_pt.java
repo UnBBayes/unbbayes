@@ -266,6 +266,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"whithotMFragActive","Não há MFrag ativa"},			
 		{"previewTitle","Pré visualização"},
 		{"filesText"," arquivos"},
+		{"learningArcsMustBeDirected","Todos os arcos devem ter direção."},
 		{"aprendizagemTitle","Edição da Rede de Aprendizagem"},
 		{"calculateProbabilitiesFromLearningToEditMode","Remontar a estrutura da rede e voltar para o modo de edição"},
         {"fileMenu","Arquivo"},

@@ -140,7 +140,12 @@ A `batch` `{"name": "Add Cough", "actions": [...]}` does both in one step, so a 
 **Read-only** offers only the tools that change no network and write no file: open, describe, query and
 the like. Use it when the assistant should never edit or save.
 
-The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it.
+The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it. The extension
+also bundles a few example networks, read-only, that open **by name**: `asia.net`, `alarm.net`, `car_buyer.net`,
+`oil-wildcatter.net`, `ChestClinic.net` and the gallery's five (`child.net`, `hailfinder.net`, `insurance.net`,
+`sachs.net`, `win95pts.net`). Any other file has to be in the networks folder: copy it there. Asking the assistant for
+access to another folder does not help, because the server cannot widen its folders; if it cannot open a file, its
+error lists the networks folder and the bundled names.
 It makes no network calls and calls no language model.
 
 ## ChatGPT and claude.ai through a tunnel
