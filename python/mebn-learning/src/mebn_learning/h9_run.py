@@ -676,9 +676,11 @@ def render_compare(rows: list[dict], summary: dict) -> str:
     out = [
         "# Hub form vs direct form (R28)",
         "",
-        f"{summary['queries']} queries; **{summary['compared']} compared** (both forms answered): worst hub vs direct "
-        f"{summary['worst_hub_vs_direct']}, worst hub vs learner {summary['worst_hub_vs_learner']}, worst direct vs learner {summary['worst_direct_vs_learner']}. "
-        f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}.",
+        (
+            f"{summary['queries']} queries; **{summary['compared']} compared** (both forms answered): worst hub vs direct "
+            f"{summary['worst_hub_vs_direct']}, worst hub vs learner {summary['worst_hub_vs_learner']}, worst direct vs learner {summary['worst_direct_vs_learner']}. "
+            f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}."
+        ),
         "",
         f"## Unchecked: answered by one form only ({len(summary['unchecked'])})",
         "",
