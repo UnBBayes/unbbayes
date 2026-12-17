@@ -1104,7 +1104,8 @@ and R15 and R16 in
       are not skipped are H9's 20 theories. Part 4 lists every candidate it skipped and why.
     - **How the draw is made.** Generation is deterministic per seed. Part 4 runs, from a clean checkout of
       `1a8f0e533`, `python -m mebn_learning.h9 OUT --cap --seeds <base> <base + 1> ... <base + 19>` (`--cap` without
-      a value reads `SIZE_CAP_CELLS` and checks the engine as citable). If `seeds.json` lists *s*
+      a value reads `SIZE_CAP_CELLS` and checks the engine as citable). Candidates from 1 to 1000 are left out of
+      `--seeds`: the generator doesn't skip them, so part 4 lists them itself. If `seeds.json` lists *s*
       skipped candidates, it runs again into a new folder with the next *s* candidates added, until 20 theories
       are written. Every folder is kept and reported, and the last one is the draw.
     - **The run freeze.** This pull request is now the run-freeze pull request of plan §1, rule 1. It is merged by
