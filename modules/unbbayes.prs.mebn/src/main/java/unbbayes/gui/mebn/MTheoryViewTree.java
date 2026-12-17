@@ -240,8 +240,9 @@ public class MTheoryViewTree extends JTree {
 			setLayout(null);
 			add(check = new JCheckBox());
 			add(label = new TreeLabel());
-			this.setBackground(Color.WHITE);
-			check.setBackground(Color.WHITE);
+			// the tree's own background, not white (#573)
+			this.setBackground(UIManager.getColor("Tree.textBackground"));
+			check.setBackground(UIManager.getColor("Tree.textBackground"));
 			label.setForeground(UIManager.getColor("Tree.textForeground"));
 		}
 		

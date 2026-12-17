@@ -116,8 +116,6 @@ version control and compare versions.
   and has typos (*hyphotesis*, *successfull*, *a entity*).
 - [#559](https://github.com/UnBBayes/unbbayes/issues/559): no example project opens, and the ZIP has no
   examples; this tutorial starts from an empty project for that reason.
-- [#570](https://github.com/UnBBayes/unbbayes/issues/570): in the dark theme the traceability tables are white
-  with grey text, and the entity form is titled *Goals Details*.
 - **Help > Help** opens the plug-in's old help window (JavaHelp, in English), not this site.
 
 ## Next steps

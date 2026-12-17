@@ -1,0 +1,9 @@
+# Known extensions that JPF leaves out (issue #1249), one per line, as printed by
+# unbbayes.tools.ExtensionConnectionCheck: "extension <path of plugin.xml> <extension id> <plugin id>:<point id>".
+# JPF silently drops an extension that uses a parameter its extension point does not declare, or that breaks a
+# parameter's multiplicity: the panel, menu entry or algorithm is then just not offered (#645 lost three Noisy-MAX
+# tabs that way). The check fails on an extension that is not listed here, and on a listed one that now connects, so
+# the list only shrinks. Fix one by declaring the parameter in plugins/unbbayes.core/plugin.xml (or correcting the
+# plug-in's descriptor), then delete its line. Other kinds: "point" (the extension point is not among the
+# registered plug-ins), "register" (the descriptor does not load).
+# Empty today: every extension of every descriptor in the repository is connected.

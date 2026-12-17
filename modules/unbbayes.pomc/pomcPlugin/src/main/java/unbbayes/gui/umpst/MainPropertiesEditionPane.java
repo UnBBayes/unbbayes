@@ -109,23 +109,23 @@ public class MainPropertiesEditionPane {
 		c.gridx    = 0; 
 		c.gridy    = 3; 
 		c.gridwidth= 1;
-		panel.add( new JLabel("Description: "), c);
+		panel.add( new JLabel(resource.getString("ttDescription")), c); // "Description: " (#2308: in the interface's language)
 
 		c.gridx = 0; 
 		c.gridy = 4;
 		c.gridwidth=1;
 		
-		panel.add(new JLabel("Author Name: "), c);
+		panel.add(new JLabel(resource.getString("ttAuthorName")), c);
 
 		c.gridx = 0; 
 		c.gridy = 5;
 		c.gridwidth=1;
-		panel.add( new JLabel("Date: "), c);
+		panel.add( new JLabel(resource.getString("ttDate")), c);
 
 		c.gridx = 0; 
 		c.gridy = 6;
 		c.gridwidth=1;
-		panel.add( new JLabel("Comments: "), c);
+		panel.add( new JLabel(resource.getString("ttComments")), c);
 
 		if (nameLimited){
 			nameText = new JTextArea(1,SIZE_COLUMNS_TEXT);

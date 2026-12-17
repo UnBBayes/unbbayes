@@ -48,6 +48,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="236">
 				The Portuguese tooltip of the compile button no longer says "junction tree" (the button compiles with whichever algorithm is selected); it reads "Compilar rede bayesiana", like the English one.
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="203">
+				The graph's right-click menus (resize to fit text, change color, align, distribute, line size and shape, invert edge, belief bar) take their labels from the GUI resource bundles, so they follow the language (English and Portuguese) and can be translated.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
 			</action>

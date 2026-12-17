@@ -826,3 +826,71 @@ and R15 and R16 in
     - **Larger in the count form.** Any query whose largest clique is still larger in the count form than in the
       direct form is reported in its own row, with both sizes, whether or not it is under L. L is measured, never
       chosen to avoid such a query.
+44. **R37 (reading): which build ran, in the reports that set L and that register H9.** Ruled by the Org research
+    lead on 17 December 2026 at 02:22 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792741485). It adds to R30 (entry 37). Only
+    development runs had been seen. No confirmatory H9 data existed. The harness change is #2296 (pull request #2298).
+    - **Two fields per source.** For each of the three code sources (the core, the MEBN plug-in and the learning
+      harness), the engine block of the report that sets L and of the confirmatory H9 run carries, both written by
+      the harness:
+      - the commit of a clean checkout. A source reported as `+dirty`, or with no commit, makes the run not
+        citable;
+      - a content hash of the exact classes that ran: sha256 over the sorted list of each `.class` file's
+        relative path and sha256 (a jar is hashed as a file).
+    - **A citable run refuses to start** (`--require-citable`) if either field is missing for any source, or if any
+      source is `+dirty`. A development run may record `+dirty` and go on. It can't set L or count for H9.
+    - **Nothing by hand.** A commit or hash written into a freeze entry by hand doesn't count. Packing classes into
+      jars to get a hash is not enough, because the commit is lost.
+    - **The other fields stay.** R30's field (no `--allow-old-core`) and the pruner field (R31, R32) stay in the same
+      engine block.
+    - **Development evidence.** A development run from a clean checkout, with all three commits but no hash, can be
+      cited as development evidence. It can't set L.
+45. **H9 run freeze, part 1: the frozen harness.** Recorded by the Org research lead on 17 December 2026, before the
+    run that sets L and before any confirmatory H9 data. Plan version 1.4, pinned to `763ddcb18` (row 1.4 above).
+    Part 2, a later entry, records L and its run. Part 3 records the confirmatory cases.
+    - **The frozen commit.** Main at `08f75d254c21929e69d1b206a6a07b31fd06728f`. The core, the MEBN plug-in, the
+      exporter and the learning harness (Java and Python) are all built from a clean checkout of this commit. It
+      contains:
+      - #2151's seeded restarts (core `7dd6f3c78`), R30;
+      - #2093;
+      - R28's count form as the default (#2175, pull request #2195; R35, entry 42), with R36's two-state helpers and
+        guard (pull requests #2267 and #2275);
+      - R29's state check, R30's refusals and the `allow_old_core` field in the engine block (#2127, `ab2eda16a`);
+      - the size cap and its redraw (#2138, `f58d7a6e1`);
+      - R37's commit, hash and `--require-citable` (#2296, `186bccb55`);
+      - the comparison of the two forms (#2297, `08f75d254`).
+    - **One change allowed after this.** Between this commit and the confirmatory run, the code may change only in
+      `SIZE_CAP_CELLS` in `python/mebn-learning/src/mebn_learning/h9.py`, set to L by part 2. The freeze record and
+      the docs may change too. Part 3 shows this with the diff of the code between the two commits. Any other code
+      change means a new part 1, and L is measured again.
+    - **The run that sets L.** On the 20 development theories and cases committed under
+      `modules/unbbayes.learning.mebn/src/test/resources/h9` (R24's development seeds), with the frozen commit:
+      - **memory:** `python -m mebn_learning.h9_run ... --require-citable` with `heavyrun` at 20 GB. It runs all 1000
+        queries, each in its own JVM, in the count form, and gives each query's largest clique and peak physical
+        footprint (R27);
+      - **both forms:** `--compare-direct --require-citable` gives the count form against the direct form and
+        against the learner, for every query that fits in at least one form (R28 condition 5, R33);
+      - **the pruner** is the default, Bayes-ball. `pruner_forced` is null and no `-Dh9.pruner` is set (R31,
+        R32). The confirmatory run uses the same setting;
+      - **never** `--allow-old-core` or `--heavy`.
+    - **What part 2 quotes from the reports** of both runs:
+      - the three commits, equal to the frozen commit and not `+dirty`, and the three hashes;
+      - `allow_old_core` false and no "OLD CORE ALLOWED" line;
+      - `core_has_2151_restarts` true, and the triangulation constants;
+      - `pruner` `bayes-ball` with `pruner_forced` null;
+      - the largest state count, at most 10 (R29).
+      A report that fails any of these sets nothing (R30). The run is made again.
+    - **L and R28's acceptance** come from these two runs only:
+      - L by amendment 4's rule: the largest number of cells such that every development query at or under it
+        stayed under 20.00 GB of peak physical footprint, rounded down to two significant figures. It isn't set
+        past the largest measured query;
+      - R28's acceptance by its condition 5 and R33: a query the count form loses, by size or by an exception, out
+        of memory or the safety net, while the direct form answers, fails it (ruling of 17 December on pull request
+        #2307, https://github.com/UnBBayes/unbbayes/pull/2307#issuecomment-7794083197).
+      Earlier development runs are evidence only, and their figures aren't carried into the record.
+    - **Before the confirmatory run (part 3):**
+      - the confirmatory cases are drawn with the cap at L (#2138). Redraws, and queries not drawn (`max_attempts` or
+        `no_candidates`), are counted by kind (R25);
+      - R24's floor is checked on the queries actually drawn. A shortfall needs an amendment, which needs Rommel's
+        agreement, before any run;
+      - the frozen theories are scanned for #2192's pattern (R34), and the result is stated.
