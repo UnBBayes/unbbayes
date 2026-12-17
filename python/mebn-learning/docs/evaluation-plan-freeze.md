@@ -870,23 +870,23 @@ and R15 and R16 in
         footprint (R27);
       - **both forms:** `--compare-direct --require-citable` gives the count form against the direct form and
         against the learner, for every query that fits in at least one form (R28 condition 5, R33);
-      - **the pruner** is the default, Bayes-ball. `pruner_forced` is empty and no `-Dh9.pruner` is set (R31,
+      - **the pruner** is the default, Bayes-ball. `pruner_forced` is null and no `-Dh9.pruner` is set (R31,
         R32). The confirmatory run uses the same setting;
       - **never** `--allow-old-core` or `--heavy`.
     - **What part 2 quotes from the reports** of both runs:
       - the three commits, equal to the frozen commit and not `+dirty`, and the three hashes;
       - `allow_old_core` false and no "OLD CORE ALLOWED" line;
       - `core_has_2151_restarts` true, and the triangulation constants;
-      - `pruner` `bayes-ball` with `pruner_forced` empty;
+      - `pruner` `bayes-ball` with `pruner_forced` null;
       - the largest state count, at most 10 (R29).
       A report that fails any of these sets nothing (R30). The run is made again.
     - **L and R28's acceptance** come from these two runs only:
       - L by amendment 4's rule: the largest number of cells such that every development query at or under it
         stayed under 20.00 GB of peak physical footprint, rounded down to two significant figures. It isn't set
         past the largest measured query;
-      - R28's acceptance by its condition 5 and R33: a query the count form loses, by size or by exception, while
-        the direct form answers, fails it (ruling of 17 December on pull request #2307,
-        https://github.com/UnBBayes/unbbayes/pull/2307#issuecomment-7794083197).
+      - R28's acceptance by its condition 5 and R33: a query the count form loses, by size or by an exception, out
+        of memory or the safety net, while the direct form answers, fails it (ruling of 17 December on pull request
+        #2307, https://github.com/UnBBayes/unbbayes/pull/2307#issuecomment-7794083197).
       Earlier development runs are evidence only, and their figures aren't carried into the record.
     - **Before the confirmatory run (part 3):**
       - the confirmatory cases are drawn with the cap at L (#2138). Redraws, and queries not drawn (`max_attempts` or
