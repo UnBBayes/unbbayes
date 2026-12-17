@@ -26,7 +26,7 @@ public class MainPropertiesEditionPaneTest {
 	@Test
 	public void fieldsKeepAUsableWidthInANarrowForm() {
 		JPanel panel = new MainPropertiesEditionPane(new JButton("Return"), new JButton("Save"), "Goal",
-				"Goals Details", null, null, false).getPanel();
+				"Goals Details", null, null, false).getForm(); // the form inside the titled wrapper (#2364)
 		panel.setSize(NARROW, 400);
 		panel.doLayout();
 		List<Component> fields = new ArrayList<Component>();

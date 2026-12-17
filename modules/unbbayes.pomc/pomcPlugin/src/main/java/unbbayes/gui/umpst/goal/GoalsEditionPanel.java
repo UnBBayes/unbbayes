@@ -129,7 +129,9 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 		this.add(mainPane);
 
-		leftPane.setDividerLocation(280); 
+		// at least the form's own height, so its title and its Return and Save buttons both show (#2364); the
+		// form scrolls if the window is still too short
+		leftPane.setDividerLocation(Math.max(280, leftPane.getTopComponent().getPreferredSize().height)); 
 		rightPane.setDividerLocation(280); 
 
 		createListeners();
