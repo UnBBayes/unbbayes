@@ -12,6 +12,11 @@ Number	Request ID	Summary
 1	570		In the dark theme, the traceability tables of the goal, hypothesis, entity and rule forms were white with light-grey text, almost unreadable; they now take the theme's colours and keep normal text, still read-only. The entity form's border said "Goals Details"; it now says "Entity Details".
 2	2308		With the interface in Portuguese, the goal, hypothesis, entity, rule and group forms (their field labels, such as "Author Name:", and the attribute column included), their buttons, messages and the File and Help menus were in English; they are in Portuguese now (the forms' titles, such as "Detalhes da entidade", included).
 
+UNBBAYES PLUGIN - UMP-ST VERSION 1.1.7
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - UMP-ST VERSION 1.1.6
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
