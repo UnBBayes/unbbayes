@@ -61,7 +61,7 @@ A program that needs several plug-ins names them all, separated by commas and no
 (`plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference`): it runs
 on the first one's installed download, with the plug-in jars of the others added to the class path (#416).
 The script takes the program from the page's ```` ```java title="LearnFromData.java" ```` block, compiles it
-against that plug-in's installed download (`unbbayes-*.jar`, `lib/*` and every jar in `plugins/`), runs it
+against that plug-in's installed download (`unbbayes.jar` in a release download or `unbbayes-<version>.jar` in a build, `lib/*` and every jar in `plugins/`), runs it
 from the repository root, and compares what it prints with the page's ```` ```text title="Output" ```` block.
 It prints `OK` or `FAIL` with a diff per page and exits 1 if any page fails. Its files go into
 `target/api-tutorials/<page>/`. CI runs it in the `plugins` job, after the module tests that check the GUI
