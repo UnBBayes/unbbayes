@@ -445,13 +445,22 @@ def test_the_digest_ignores_what_is_not_a_class_and_a_file_is_not_a_folder(tmp_p
 
 
 def test_an_engine_is_citable_only_with_a_clean_commit_and_a_content_hash():
-    ok = {f"{k}_{f}": v for k in ("core", "plugin", "harness") for f, v in (("commit", "abc"), ("digest", "d" * 64), ("sha256", None))}
+    ok = {
+        f"{k}_{f}": v
+        for k in ("core", "plugin", "harness")
+        for f, v in (("commit", "abc"), ("digest", "d" * 64), ("sha256", None))
+    }
     assert h9_run.not_citable(ok) == []
     dirty = {**ok, "core_commit": "abc+dirty"}
     assert any("core" in w and "dirty" in w for w in h9_run.not_citable(dirty))
     nohash = {**ok, "plugin_digest": None}
     assert any("plugin" in w and "content hash" in w for w in h9_run.not_citable(nohash))
-    jar = {**ok, "harness_commit": None, "harness_digest": None, "harness_sha256": "f" * 64}  # a jar has a hash and no commit
+    jar = {
+        **ok,
+        "harness_commit": None,
+        "harness_digest": None,
+        "harness_sha256": "f" * 64,
+    }  # a jar has a hash and no commit
     assert any("harness" in w and "no git commit" in w for w in h9_run.not_citable(jar))
     assert not any("harness" in w and "hash" in w for w in h9_run.not_citable(jar))
 
@@ -485,7 +494,11 @@ def test_the_engine_record_always_says_whether_an_old_core_was_allowed(monkeypat
     info = {f"{k}_{f}": v for k in ("core", "plugin", "harness") for f, v in (("commit", "abc"), ("digest", "d" * 64))}
     monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(min_fill=False), **info})
     engine, _ = h9_run.check_engine(allow_old_core=True)
-    assert engine["allow_old_core"] is True and engine["citable"] is False and any("R30" in w for w in engine["not_citable"])
+    assert (
+        engine["allow_old_core"] is True
+        and engine["citable"] is False
+        and any("R30" in w for w in engine["not_citable"])
+    )
     monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(), **info})
     engine, _ = h9_run.check_engine()
     assert engine["allow_old_core"] is False and engine["citable"] is True and engine["not_citable"] == []

@@ -324,7 +324,9 @@ def folder_digest(path: str) -> str | None:
     if not root.is_dir():
         return None
     lines = sorted(
-        (f.relative_to(root).as_posix(), hashlib.sha256(f.read_bytes()).hexdigest()) for f in root.rglob("*.class") if f.is_file()
+        (f.relative_to(root).as_posix(), hashlib.sha256(f.read_bytes()).hexdigest())
+        for f in root.rglob("*.class")
+        if f.is_file()
     )
     digest = hashlib.sha256()
     for rel, h in lines:
@@ -392,7 +394,9 @@ def check_engine(
     without #2109's min-fill or #2151's restarts; it is printed and recorded in the engine (and so in every report), never silent.
     """
     engine = engine_info(classpath, java)
-    engine["allow_old_core"] = bool(allow_old_core)  # always written, False included: R30 needs it shown, an absent key is not "not used"
+    engine["allow_old_core"] = bool(
+        allow_old_core
+    )  # always written, False included: R30 needs it shown, an absent key is not "not used"
     problems = engine_problems(engine)
     if allow_old_core:
         waived = [pr for pr in problems if any(tag in pr for tag in OLD_CORE_PROBLEMS)]
@@ -403,7 +407,9 @@ def check_engine(
             )
             problems = [pr for pr in problems if pr not in waived]
     reasons = not_citable(engine)
-    engine["citable"] = not reasons  # every report says whether its engine can be cited (R37), a run without the flag too
+    engine[
+        "citable"
+    ] = not reasons  # every report says whether its engine can be cited (R37), a run without the flag too
     engine["not_citable"] = reasons
     if require_citable:
         # the run that sets L: every source a commit of a clean checkout and a content hash (#2127 freeze); never a dirty or unhashed build
