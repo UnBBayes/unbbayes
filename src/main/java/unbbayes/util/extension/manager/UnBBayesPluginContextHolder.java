@@ -158,6 +158,10 @@ public class UnBBayesPluginContextHolder {
 				
 				// enable plugin
 				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
+				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so
+				for (String problem : findPluginProblems()) {
+					System.err.println("[WARNING] " + problem);
+				}
 			} catch (Throwable e) {
 				throw new UBIOException(e);
 			}
@@ -167,6 +171,39 @@ public class UnBBayesPluginContextHolder {
 	    initialized = true;
 	}
 	
+	/**
+	 * The plug-ins that are in the plug-ins folder but cannot work, in words a user can act on (#2367).
+	 * The plug-in framework registers such a plug-in and then never activates it, with no message (its own log
+	 * is off), so the plug-in just does not show up. The cause reported is a prerequisite plug-in that is not
+	 * installed (for example MEBN Gibbs needs the Gibbs sampling plug-in, which needs the Monte Carlo sampling
+	 * plug-in): install the ZIP of the missing plug-in too.
+	 * Other integrity errors (folders a descriptor declares but the ZIP does not ship, a plug-in registered
+	 * twice when the plug-ins are reloaded) are left out: they appear in working installs too.
+	 *
+	 * @return one sentence per problem, empty if every plug-in is fine; never <code>null</code>
+	 * @see #publishPlugins()
+	 */
+	public synchronized List<String> findPluginProblems() {
+		List<String> problems = new ArrayList<String>();
+		try {
+			org.java.plugin.registry.IntegrityCheckReport report =
+				getPluginManager().getRegistry().checkIntegrity(getPluginManager().getPathResolver(), true);
+			for (org.java.plugin.registry.IntegrityCheckReport.ReportItem item : report.getItems()) {
+				org.java.plugin.registry.IntegrityCheckReport.Error code = item.getCode();
+				if (item.getSeverity() == org.java.plugin.registry.IntegrityCheckReport.Severity.ERROR
+						&& code == org.java.plugin.registry.IntegrityCheckReport.Error.UNSATISFIED_PREREQUISITE) {
+					String where = (item.getSource() == null) ? "" : item.getSource().getId();
+					problems.add("the plug-in " + where + " cannot be used and will not appear in UnBBayes: "
+							+ item.getMessage() + ". Install the ZIP of any plug-in it needs into the plugins folder.");
+				}
+			}
+		} catch (RuntimeException e) {
+			// the check is only a help for the user: never let it stop UnBBayes from starting
+			Debug.println(getClass(), "Plug-in integrity check failed", e);
+		}
+		return problems;
+	}
+
 //	/**
 //	 * Activates all plugins connected to a given extension point.
 //	 * Basically, it does {@link #getPluginManager()}.activatePlugin() for
