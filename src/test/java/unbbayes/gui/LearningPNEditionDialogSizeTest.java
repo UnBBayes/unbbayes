@@ -61,21 +61,34 @@ public class LearningPNEditionDialogSizeTest {
 				ResourceBundle.getBundle(name, new Locale("pt")).getString("learningArcsMustBeDirected"));
 	}
 
+	/** Where the real-dialog tests write their {@code printAll} pictures, if this system property names a folder. */
+	private static final String CAPTURE_DIR = "unbbayes.test.captureDir";
+
 	/**
-	 * The real dialog, modal, on the eight-node Chest Clinic: a timer reads its size and closes it. It is wider than
-	 * the old 550 pixels (eight nodes 120 apart), and no wider than the screen.
+	 * Opens the real dialog (modal, so a timer reads it) on {@code net}: returns its size, and paints it with
+	 * {@code printAll}, never a screen capture, into {@code capture/<name>.png} when {@value #CAPTURE_DIR} is set.
 	 */
-	@Test
-	public void theRealDialogOpensWiderThanTheOldFixedSize() throws Exception {
-		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
-		final ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(
-				new File(getClass().getResource("/ChestClinic2.net").toURI()));
+	private Dimension openAndMeasure(final ProbabilisticNetwork net, final String name) throws Exception {
 		final Dimension[] seen = new Dimension[1];
-		final Timer timer = new Timer(300, new java.awt.event.ActionListener() {
+		final Timer timer = new Timer(500, new java.awt.event.ActionListener() {
 			public void actionPerformed(java.awt.event.ActionEvent e) {
 				for (Window w : Window.getWindows()) {
 					if (w instanceof LearningPNEditionDialog && w.isShowing()) {
 						seen[0] = w.getSize();
+						String dir = System.getProperty(CAPTURE_DIR);
+						if (dir != null) {
+							java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w.getWidth(),
+									w.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+							java.awt.Graphics2D g = image.createGraphics();
+							w.printAll(g);
+							g.dispose();
+							try {
+								new File(dir).mkdirs();
+								javax.imageio.ImageIO.write(image, "png", new File(dir, name + ".png"));
+							} catch (java.io.IOException ex) {
+								throw new RuntimeException(ex);
+							}
+						}
 						w.dispose();
 					}
 				}
@@ -90,8 +103,40 @@ public class LearningPNEditionDialogSizeTest {
 		});
 		timer.stop();
 		org.junit.Assert.assertNotNull("the dialog never showed", seen[0]);
-		org.junit.Assert.assertTrue(seen[0].toString(), seen[0].width > 550);
-		org.junit.Assert.assertTrue(seen[0].toString(),
-				seen[0].width <= GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width);
+		return seen[0];
+	}
+
+	/**
+	 * The real dialog on the eight-node Chest Clinic: wider than the old 550 pixels (eight nodes 120 apart), and no
+	 * wider than the screen.
+	 */
+	@Test
+	public void theRealDialogOpensWiderThanTheOldFixedSize() throws Exception {
+		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(
+				new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		Dimension size = openAndMeasure(net, "chest-clinic");
+		org.junit.Assert.assertTrue(size.toString(), size.width > 550);
+		org.junit.Assert.assertTrue(size.toString(),
+				size.width <= GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width);
+	}
+
+	/** A two-node network keeps the size the dialog always had. */
+	@Test
+	public void theRealDialogKeepsTheOldSizeForASmallNetwork() throws Exception {
+		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+		ProbabilisticNetwork net = new ProbabilisticNetwork("small");
+		unbbayes.prs.bn.ProbabilisticNode a = new unbbayes.prs.bn.ProbabilisticNode();
+		a.setName("A");
+		a.appendState("yes");
+		a.appendState("no");
+		unbbayes.prs.bn.ProbabilisticNode b = new unbbayes.prs.bn.ProbabilisticNode();
+		b.setName("B");
+		b.appendState("yes");
+		b.appendState("no");
+		net.addNode(a);
+		net.addNode(b);
+		net.addEdge(new unbbayes.prs.Edge(a, b));
+		org.junit.Assert.assertEquals(new Dimension(550, 470), openAndMeasure(net, "small-network"));
 	}
 }

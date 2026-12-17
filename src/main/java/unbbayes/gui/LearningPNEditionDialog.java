@@ -67,6 +67,9 @@ public class LearningPNEditionDialog extends JDialog {
      */
     private static final int WINDOW_FRAME = 60;
 
+    /** Room left right and below the farthest nodes, in pixels. */
+    private static final int DRAWING_MARGIN = 30;
+
     public LearningPNEditionDialog(ProbabilisticNetwork _net) {
 		super(owner(), resource.getString("aprendizagemTitle"), true);
         Container contentPane = getContentPane();
@@ -137,7 +140,7 @@ public class LearningPNEditionDialog extends JDialog {
         contentPane.add(jspView, BorderLayout.CENTER);
 
         // the whole network, up to the screen, and over the UnBBayes window (#491)
-        Dimension drawing = rede.getGraphDimension() == null ? new Dimension() : rede.getGraphDimension();
+        Dimension drawing = drawingSize(net);
         Dimension chrome = new Dimension(
         		jspView.getVerticalScrollBar().getPreferredSize().width + WINDOW_FRAME / 3,
         		jtb.getPreferredSize().height + jspView.getHorizontalScrollBar().getPreferredSize().height + WINDOW_FRAME);
@@ -146,6 +149,21 @@ public class LearningPNEditionDialog extends JDialog {
         this.addWindowListener(closeFunction);
         this.setVisible(true);
 
+    }
+
+    /**
+     * The extent of the drawn nodes: the right and bottom edges of the farthest ones, plus {@link #DRAWING_MARGIN}.
+     * Not {@code GraphPane.getGraphDimension()}, which is the canvas's default size (a large square), not the
+     * network's.
+     */
+    static Dimension drawingSize(ProbabilisticNetwork network) {
+        double right = 0;
+        double bottom = 0;
+        for (Node node : network.getNodes()) {
+            right = Math.max(right, node.getPosition().x + node.getWidth());
+            bottom = Math.max(bottom, node.getPosition().y + node.getHeight());
+        }
+        return new Dimension((int) Math.ceil(right) + DRAWING_MARGIN, (int) Math.ceil(bottom) + DRAWING_MARGIN);
     }
 
     /** The UnBBayes window if there is one, so the dialog opens over it; else a new hidden frame. */
@@ -163,7 +181,9 @@ public class LearningPNEditionDialog extends JDialog {
     /**
      * The dialog's size: big enough to show the whole drawing, never smaller than {@link #MINIMUM_SIZE} and never
      * bigger than the screen's usable area less {@link #SCREEN_MARGIN} on each side. Past that, the scroll bars show
-     * the rest.
+     * the rest. The floor wins over the cap: on a screen smaller than 550 x 470 the dialog is still 550 x 470 and
+     * runs off the screen, as it always did. That is intended: no supported screen is that small, and a dialog too
+     * small to hold its toolbar and a node is worse than one a little too big.
      *
      * @param drawing the size of the learned network's drawing
      * @param chrome  what the window adds around it (toolbar, scroll bars, title bar, borders)
