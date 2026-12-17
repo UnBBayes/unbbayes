@@ -59,14 +59,21 @@ public class CompilationErrorMessageTest {
 				SENController.compilationErrorMessage(new RuntimeException(), null, null));
 	}
 
+	/** A real bug on a plain network must not blame the user: the original message survives. */
 	@Test
-	public void aNetworkOfOrdinaryNodesListsNoTypes() {
+	public void aPlainNetworkKeepsTheOriginalMessage() {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("plain");
 		ProbabilisticNode a = new ProbabilisticNode();
 		a.setName("A");
 		a.appendState("yes");
 		net.addNode(a);
-		String msg = SENController.compilationErrorMessage(new ClassCastException("x"), net, null);
-		assertFalse(msg, msg.contains("Node types it does not support"));
+		assertEquals("class X cannot be cast to class Y",
+				SENController.compilationErrorMessage(new ClassCastException("class X cannot be cast to class Y"), net,
+						new JunctionTreeAlgorithm()));
+		assertEquals("boom", SENController.compilationErrorMessage(new NullPointerException("boom"), net, null));
+		assertEquals("java.lang.NullPointerException",
+				SENController.compilationErrorMessage(new NullPointerException(), net, null));
+		// no network known: nothing to blame either
+		assertEquals("x", SENController.compilationErrorMessage(new ClassCastException("x"), null, null));
 	}
 }

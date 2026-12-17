@@ -356,10 +356,13 @@ public class SENController {
 	/**
 	 * The text shown when compiling failed (issue #202). An algorithm that meets a node type it
 	 * does not support usually fails with a {@link ClassCastException} (or a null pointer), whose
-	 * own message ("class A cannot be cast to class B ...") means nothing to a user. For such a
-	 * failure this says what happened in plain words: the selected algorithm cannot compile this
-	 * network, and which node types it holds that are not ordinary, decision or utility nodes.
-	 * Any other exception keeps its own message, as before.
+	 * own message ("class A cannot be cast to class B ...") means nothing to a user. When the
+	 * failure is one of those <em>and</em> the network holds node types that are not ordinary,
+	 * decision or utility nodes, this says in plain words that the selected algorithm cannot compile
+	 * this network and lists those types. In every other case (another exception, or a
+	 * ClassCastException or NullPointerException on a network of ordinary nodes, which is a real bug
+	 * and not the user's doing) the exception's own message is kept, or its {@code toString()} when
+	 * it has none.
 	 *
 	 * @param e         what the algorithm threw
 	 * @param network   the network that was being compiled; may be null
@@ -367,10 +370,10 @@ public class SENController {
 	 * @return the message, never null
 	 */
 	public static String compilationErrorMessage(Throwable e, Network network, IInferenceAlgorithm algorithm) {
-		boolean unsupported = e instanceof ClassCastException || e instanceof NullPointerException;
 		String own = e == null ? null : e.getMessage();
-		if (!unsupported) {
-			return own != null && !own.trim().isEmpty() ? own : String.valueOf(e);
+		String original = own != null && !own.trim().isEmpty() ? own : String.valueOf(e);
+		if (!(e instanceof ClassCastException || e instanceof NullPointerException)) {
+			return original;
 		}
 		java.util.TreeSet<String> odd = new java.util.TreeSet<String>();
 		if (network != null && network.getNodes() != null) {
@@ -382,15 +385,15 @@ public class SENController {
 				}
 			}
 		}
+		if (odd.isEmpty()) {
+			return original; // no unsupported node type found: do not blame the network
+		}
 		String name = algorithm == null ? "" : algorithm.getName();
 		StringBuilder ret = new StringBuilder(resource.getString("compileUnsupportedNodes"));
 		if (name != null && !name.isEmpty()) {
 			ret.append("\n").append(resource.getString("compileAlgorithm")).append(" ").append(name);
 		}
-		if (!odd.isEmpty()) {
-			ret.append("\n").append(resource.getString("compileNodeTypes")).append(" ")
-					.append(String.join(", ", odd));
-		}
+		ret.append("\n").append(resource.getString("compileNodeTypes")).append(" ").append(String.join(", ", odd));
 		return ret.toString();
 	}
 
