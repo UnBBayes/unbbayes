@@ -314,3 +314,57 @@ def test_the_confirmatory_cap_requires_a_citable_engine_and_a_value_cap_does_not
     asked.clear()
     assert h9.main([str(tmp_path / "b"), "--seeds", "1", "--cap", "1000"]) == 0
     assert asked == [False]
+
+
+def test_h9_builds_the_registered_worlds(tmp_path):
+    """R40 (#2371): training on G-main/200 (R24); query worlds of 2 root entities, rejection to at most 8 related instances per entity (R25)."""
+    import inspect
+
+    from mebn_learning.configs import preset
+    from mebn_learning.generate import generate_config
+
+    cfg = h9.training_config()
+    assert cfg.root_entities == h9.TRAIN_ROOTS == 200
+    ref = preset("G-main", root_entities=200, fan_in=h9.FAN_IN, test_root_entities=2, test_fan_ins=())
+    assert cfg == ref  # nothing but the root entities and the fan-in differs from the preset
+    train = generate_config(1, cfg).train
+    root = train.schema.types[0]
+    assert train.skeleton.n[root] == 200  # read back from the drawn training world
+    assert h9.QUERY_ROOTS == 2 and h9.MAX_RELATED == 8 and h9.WORLD_ATTEMPTS == 1000
+    # the query worlds: read the root entities of a drawn case back from its findings file
+    assert h9.main([str(tmp_path), "--seeds", "1"]) == 0
+    for c in sorted((tmp_path / "h9-01").glob("case-*.json")):
+        fx = json.loads(c.read_text())
+        assert len(fx["entities"][root]) == 2, c.name
+        assert all(r["count"] <= 8 for q in fx["queries"] for r in q["related"])
+    # rejection, not truncation: the world is the generator's own draw from [seed, case, attempt]
+    assert "worlds_drawn" in fx["selection"] and fx["selection"]["worlds_drawn"] >= 1
+    assert "np.random.default_rng([seed, case, attempt])" in inspect.getsource(h9.draw_case)
+
+
+def test_h9_parameters_are_the_registered_ones():
+    """Every constant of h9.py against the freeze record (entries 31 to 50): see the audit in the pull request of #2372."""
+    import hashlib
+    import inspect
+
+    assert (h9.CASES, h9.QUERIES, h9.MAX_RELATED, h9.MAX_CELLS) == (
+        10,
+        5,
+        8,
+        1 << 20,
+    )  # R24 (10 x 5), 8 related instances, the exporter's guard
+    assert (
+        h9.FAN_IN == 2 and h9.MAX_ATTEMPTS == 20
+    )  # amendment 4 (#2138): attempts per kind, fixed in the code before the run
+    assert list(h9.SEEDS) == list(range(1, 21))  # development seeds (R24); a confirmatory run passes --seeds
+    assert inspect.signature(h9.draw_queries).parameters["max_attempts"].default == h9.MAX_ATTEMPTS
+    assert h9.SIZE_CAP_CELLS is None or isinstance(
+        h9.SIZE_CAP_CELLS, int
+    )  # set to L by the run freeze (entry 45), in its own line
+
+    def seed_base(run_freeze_commit: str, data_set: str) -> int:  # plan 1, rule 2: the formula of entry 50, as recorded
+        return int(hashlib.sha256(f"{run_freeze_commit}:{data_set}".encode()).hexdigest()[:8], 16)
+
+    base = seed_base("9f8e15b6edff677264c057b1878773aafb67aca9", "H9/theories")
+    assert base == 3822548701  # entry 50: S = H9/theories; none of base .. base + 19 is a development seed (1 to 1000)
+    assert not any(1 <= base + i <= 1000 for i in range(40))

@@ -1,8 +1,8 @@
 """The cases of H9, the export bar (#1758): ``python -m mebn_learning.h9 OUTDIR``.
 
-20 theories, each learned (``VALUE`` and ``ANY`` only, so that every family exports exactly) from a small G-main world on a
+20 theories, each learned (``VALUE`` and ``ANY`` only, so that every family exports exactly) from a G-main/200 world (R24) on a
 development seed (the first seeds from 1 whose theory has a parent), and for each theory 10 cases and 5 queries per case. A *case* is
-a fresh world drawn from the same planted theory with at most 8 related instances per entity; a *query* asks for the posterior of
+a fresh world of 2 root entities (R25) drawn from the same planted theory, by rejection to at most 8 related instances per entity; a *query* asks for the posterior of
 one node of one entity given some evidence: at most 1 with every possible cause observed, at least 3 with a hidden cause (a to-many
 slot with an instance hidden when there is one), at least 1 with evidence on a descendant. The reference is exact variable
 elimination on the learner's ground network (``ve``), which uses nothing of the exporter. Queries whose tables exceed the exporter's
@@ -39,8 +39,18 @@ MAX_CELLS = 1 << 20
 SIZE_CAP_CELLS: int | None = None
 # How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
 MAX_ATTEMPTS = 20
-ROOTS = 4
+# The worlds of the registered H9 (R40, #2371): the theories are learned on ``G-main/200`` (R24, plan 2.1), 200 root entities; a query world has 2 root
+# entities and is drawn by rejection until every entity has at most MAX_RELATED related instances, attempts seeded ``[seed, case, attempt]`` (R25).
+TRAIN_ROOTS = 200
+QUERY_ROOTS = 2
+# The most worlds drawn for one case before it is given up (R25: "a maximum number of attempts is fixed in the code before the run").
+WORLD_ATTEMPTS = 1000
 FAN_IN = 2
+
+
+def training_config():
+    """The generator configuration of H9's training world: ``G-main/200`` (R24)."""
+    return preset("G-main", root_entities=TRAIN_ROOTS, fan_in=FAN_IN, test_root_entities=QUERY_ROOTS, test_fan_ins=())
 
 
 def cells(query: dict) -> int:
@@ -399,9 +409,9 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap:
     cells is redrawn inside the world, see :func:`draw_queries`; ``sizer(fixture)`` gives the cells of the largest clique of each query of a
     fixture, triangulated as the engine does and without inference.
     """
-    for attempt in range(1000):
+    for attempt in range(WORLD_ATTEMPTS):
         rng = np.random.default_rng([seed, case, attempt])
-        w = _world(rng, g.theory, g.mechanism, ROOTS, FAN_IN, 0.5)
+        w = _world(rng, g.theory, g.mechanism, QUERY_ROOTS, FAN_IN, 0.5)
         order = list(g.theory.order)
         if any(
             c > MAX_RELATED
@@ -451,7 +461,7 @@ def draw_case(g, theory: dict, seed: int, case: int, cov: dict, sizer=None, cap:
             **stats,
         }
         return fx
-    raise RuntimeError(f"seed {seed} case {case}: no world within the limits after 1000 draws")
+    raise RuntimeError(f"seed {seed} case {case}: no world within the limits after {WORLD_ATTEMPTS} draws")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -507,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     for seed in seeds:
         if args.seeds is None and done == 20:
             break
-        cfg = preset("G-main", root_entities=ROOTS, fan_in=FAN_IN, test_root_entities=2, test_fan_ins=())
+        cfg = training_config()
         g = generate_config(seed, cfg).train
         theory = learn_theory(g.schema, list(g.theory.order), g.skeleton, g.values, aggregators=("VALUE", "ANY"))
         checked, left_out = reference_rows(g.schema, g.skeleton)  # the training world, plan 2.3
