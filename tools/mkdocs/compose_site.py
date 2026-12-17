@@ -129,7 +129,12 @@ def nav_block(mkdocs_yml):
     if not start:
         raise ComposeError("mkdocs.yml has no top-level nav: block")
     after = re.search(r"(?m)^[^\s#-]", mkdocs_yml[start.end():])
-    return start.start(), start.end() + after.start() if after else len(mkdocs_yml)
+    if not after:
+        return start.start(), len(mkdocs_yml)
+    end = start.end() + after.start()
+    # comment lines at column 0 (and blank lines) just before the next key belong to that key, not to the nav
+    lead = re.search(r"(?:^(?:#[^\n]*)?\n)*\Z", mkdocs_yml[start.end():end], re.M)
+    return start.start(), start.end() + lead.start()
 
 
 def read_nav(mkdocs_yml):
@@ -140,7 +145,11 @@ def read_nav(mkdocs_yml):
 
 
 def write_nav(mkdocs_yml, nav):
-    """``mkdocs_yml`` with its nav block replaced by ``nav``; every other line unchanged."""
+    """``mkdocs_yml`` with its nav block replaced by ``nav``; every line outside the nav block unchanged.
+
+    The nav is written back with ``yaml.safe_dump``, so ``#`` comments *inside* the site's nav block are dropped from
+    the composed ``mkdocs.yml`` (#2358). The built site doesn't change, since comments aren't rendered; comments above
+    or below the nav block are kept."""
     import yaml
     start, end = nav_block(mkdocs_yml)
     block = yaml.safe_dump({"nav": nav}, allow_unicode=True, sort_keys=False, default_flow_style=False, width=1000)
@@ -186,13 +195,17 @@ def _section(nav, trail):
     return nav
 
 
-def _remove_page(nav, path):
-    """Remove every page item for ``path`` from ``nav`` (in place, at any depth)."""
-    nav[:] = [item for item in nav if _key(item) != ("page", path)]
+def _page_trail(nav, path, trail=()):
+    """The trail of section titles under which ``nav`` has a page item for ``path``, or None."""
     for item in nav:
-        _, value = _entry(item)
+        title, value = _entry(item)
         if isinstance(value, list):
-            _remove_page(value, path)
+            found = _page_trail(value, path, trail + (title,))
+            if found is not None:
+                return found
+        elif value == path:
+            return trail
+    return None
 
 
 def merge_nav(site_nav, product_nav, owns, where="product"):
@@ -201,9 +214,10 @@ def merge_nav(site_nav, product_nav, owns, where="product"):
     A product's entries are the page items of ``product_nav`` (its mkdocs.yml at its tag) for which ``owns(path)`` is
     true (its manifest globs). Each goes to the same section of ``site_nav``, named by its trail of section titles,
     after the nearest item before it in the product's section that the site's section also has (or first, if none),
-    with the product's title. A page already in that section keeps its place and takes the product's title; a page
-    elsewhere in the site nav is moved, so a product can rename or move its pages. Site entries the product's nav doesn't name are kept. A section the site nav doesn't have fails,
-    naming it: a product can't add sections, which belong to the docs release."""
+    with the product's title. A page already in that section keeps its place and takes the product's title, so a
+    product can rename its pages. Site entries the product's nav doesn't name are kept. Sections belong to the docs
+    release, so two things fail, naming the page: a section the site nav doesn't have, and a page the site nav has
+    in another section (a product can't move a page between sections; a docs release does that, #2358)."""
     merged = []
     for trail, item in nav_pages(product_nav):
         path = _entry(item)[1]
@@ -218,8 +232,11 @@ def merge_nav(site_nav, product_nav, owns, where="product"):
             target[here.index(("page", path))] = item
             merged.append(path)
             continue
-        _remove_page(site_nav, path)
-        target = _section(site_nav, trail)
+        elsewhere = _page_trail(site_nav, path)
+        if elsewhere is not None:
+            raise ComposeError("%s: its nav moves %s from %s to %s; move it in a docs release"
+                               % (where, path, " > ".join(elsewhere) or "the top level",
+                                  " > ".join(trail) or "the top level"))
         siblings = _section(product_nav, trail)
         position = 0
         keys = [_key(i) for i in target]
