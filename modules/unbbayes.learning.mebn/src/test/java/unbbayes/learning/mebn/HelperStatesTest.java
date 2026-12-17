@@ -28,7 +28,7 @@ public class HelperStatesTest {
 	 * Queries the engine cannot answer with either helper kind (a missing relation finding on the hub count's key in the hub form ends in a null
 	 * context in UnBBayes' evaluator, with the old Boolean helpers too: not caused by the helper states, tracked apart from this test).
 	 */
-	private static int failedBothWays = 0;
+	private static final List<String> failedBothWays = new ArrayList<String>();
 
 	private static double[] ask(JSONObject theory, JSONObject fx, List<String> hidden, boolean twoState, boolean hubCounts, String attr, String entity)
 			throws Exception {
@@ -60,7 +60,7 @@ public class HelperStatesTest {
 				double[] bool = ask(new JSONObject(HubCountTest.THEORY), fx, hidden, false, hubCounts, attr, "c" + x);
 				assertEquals(label + " " + attr + "(c" + x + "): the engine answers with both helper kinds or with neither", bool == null, two == null);
 				if (two == null) {
-					failedBothWays++;
+					failedBothWays.add(label + ": " + attr + "(c" + x + ")");
 					continue;
 				}
 				assertEquals(two.length, bool.length);
@@ -74,7 +74,7 @@ public class HelperStatesTest {
 			double[] bool = ask(new JSONObject(HubCountTest.THEORY), fx, hidden, false, hubCounts, "Q", "p" + h);
 			assertEquals(label + " Q(p" + h + "): the engine answers with both helper kinds or with neither", bool == null, two == null);
 			if (two == null) {
-				failedBothWays++;
+				failedBothWays.add(label + ": Q(p" + h + ")");
 				continue;
 			}
 			for (int i = 0; i < two.length; i++) {
@@ -97,25 +97,29 @@ public class HelperStatesTest {
 		return copy;
 	}
 
-	private void check(boolean hubCounts) throws Exception {
+	private List<String> check(boolean hubCounts) throws Exception {
+		failedBothWays.clear();
 		// hub p2 has no child (an empty hub); c0, c1 share p0, c2 is alone on p1
 		HubCountTest.World w = HubCountTest.world(3, new int[] { 0, 0, 1 }, new int[] { 0, 0, 1 }, new int[] { 1, 0, 2 });
 		JSONObject fx = HubCountTest.findings(w);
 		sameBothWays("empty hub", fx, hubCounts, 3, 3);
 		// a child without a hub: its fa finding is missing (no hub for the entity), and one whose fb is missing (the ANY path is open)
-		sameBothWays("no hub", without(fx, "fa", "c2"), hubCounts, 3, 3);
+		sameBothWays("unknown hub (fa finding missing, #2118)", without(fx, "fa", "c2"), hubCounts, 3, 3);
 		sameBothWays("missing relation on the ANY path", without(fx, "fb", "c0"), hubCounts, 3, 3);
 		sameBothWays("both keys missing", without(without(fx, "fa", "c1"), "fb", "c1"), hubCounts, 3, 3);
+		return new ArrayList<String>(failedBothWays);
 	}
 
 	@Test
 	public void twoStateAndBooleanHelpersAgreeInTheHubForm() throws Exception {
-		check(true);
+		// exactly the one query #2273 describes fails, with both helper kinds (a missing fb finding of c0, asked for W(c0)); every other
+		// query is answered with both and compared. When #2273 is fixed this list becomes empty and the test compares that query too.
+		assertEquals(java.util.Arrays.asList("missing relation on the ANY path: W(c0)"), check(true));
 	}
 
 	@Test
 	public void twoStateAndBooleanHelpersAgreeInTheDirectForm() throws Exception {
-		check(false);
+		assertEquals("the direct form answers every query with both helper kinds", new ArrayList<String>(), check(false));
 	}
 
 	@Test
