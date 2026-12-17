@@ -8,6 +8,10 @@ Number	Request ID	Summary
 1	561		Monte Carlo SBN results can be reproduced: setSeed on the SBN algorithms seeds the sampling of the second-order CPTs. (The code already shipped with 4.48.85, inside SBN 0.1.3, without being counted.)
 2	1810		The Opinion Table button has an SVG icon (two opinions, one agreeing and one disagreeing) that follows the light and dark themes. Needs core 4.38.64 or later.
 
+BUG LIST
+Number	Request ID	Summary
+1	2334		On the released core 4.49.0 the plug-in could not load its classes (NoClassDefFoundError: org/slf4j/LoggerFactory): that core's lib folder has no SLF4J. The ZIP's lib folder now has slf4j-api-2.0.17.jar, log4j-api-2.26.1.jar, log4j-core-2.26.1.jar and log4j-slf4j2-impl-2.26.1.jar; on a core that has them (4.50.0) the core's copies are used.
+
 
 UNBBAYES PLUGIN - SBN VERSION 0.1.3
 ----------------------------
