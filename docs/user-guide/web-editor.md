@@ -209,6 +209,14 @@ Nodes that a result is about are ringed on the canvas.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
+## Privacy
+
+What the public copy at <https://web.unbbayes.org> counts and stores (the start page links here). Copies you run yourself send nothing.
+
+- **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
+- **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
+- **Your browser's own storage.** The editor keeps your recent networks, which networks you own, which examples you opened and a few settings (theme, panels) in this browser's local storage, and your author name for the edit log in the tab's session storage. None of it is sent anywhere else.
+
 ## Known limits
 
 - **Back button (known issue, #2162):** in a browser that keeps pages for its Back button (most do), pressing Back from the

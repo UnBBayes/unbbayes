@@ -407,6 +407,10 @@ export interface Messages {
   dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
+  /** The one line the hosted public copy shows on the start page about what it counts and stores (#2137). */
+  privacyNote: string;
+  privacyLinkText: string;
+  privacyUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
   dismiss: string;
   /** Node view and minimap (#899). */
@@ -847,6 +851,10 @@ const messages: Record<Locale, Messages> = {
     dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
     userGuideUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/',
+    privacyNote:
+      'This site counts page views with GoatCounter, which uses no cookies. The hosting sets one technical cookie. Your recent networks are kept in this browser only.',
+    privacyLinkText: 'What it counts and stores',
+    privacyUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
     viewLabel: 'Node view',
@@ -1260,6 +1268,10 @@ const messages: Record<Locale, Messages> = {
     dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
     userGuideUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/',
+    privacyNote:
+      'Este site conta visualizações de página com o GoatCounter, que não usa cookies. A hospedagem define um cookie técnico. Suas redes recentes ficam guardadas só neste navegador.',
+    privacyLinkText: 'O que ele conta e guarda',
+    privacyUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/#privacidade',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
     viewLabel: 'Exibição dos nós',

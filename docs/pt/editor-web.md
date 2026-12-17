@@ -212,6 +212,14 @@ Os nós de que um resultado trata ficam destacados no canvas.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 
+## Privacidade
+
+O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página inicial aponta para cá). As cópias que você roda por conta própria não enviam nada.
+
+- **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
+- **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
+- **O armazenamento do seu navegador.** O editor guarda as suas redes recentes, quais redes são suas, quais exemplos você abriu e algumas preferências (tema, painéis) no armazenamento local deste navegador, e o seu nome de autor do histórico de edições no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+
 ## Limitações conhecidas
 
 - **Botão Voltar (problema conhecido, #2162):** em um navegador que guarda as páginas para o botão Voltar (a maioria),
