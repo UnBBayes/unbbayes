@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -33,10 +32,17 @@ public class WarningPanel extends JPanel{
 			unbbayes.gui.mebn.resources.Resources.class.getName());; 
 
 	private JTextArea textArea;
-	private JToolBar toolBar; 
+	/** The bar with the Close button; package visible for tests. */
+	JToolBar toolBar; 
 	
 	private final MEBNController mebnController; 
 
+	/**
+	 * Builds the SSBN warning panel: the warning text and a bar with the Close button. Neither sets its own
+	 * colours, so both follow the light and dark themes (#667).
+	 *
+	 * @param mebnController the controller whose warning dialog Close closes
+	 */
 	public WarningPanel(final MEBNController mebnController){
 
 		super(new BorderLayout());
@@ -57,7 +63,7 @@ public class WarningPanel extends JPanel{
 		FlowLayout layoutManager = new FlowLayout();
 		layoutManager.setAlignment(FlowLayout.RIGHT); 
 		toolBar.setLayout(layoutManager); 
-		toolBar.setBackground(Color.white); 
+		// no fixed background: the bar takes the theme's colours, so Close stays readable in the dark theme (#667)
 
 		JButton btnEnd = new JButton("" + resource.getString("closeButton")); 
 		btnEnd.addActionListener(new ActionListener(){
