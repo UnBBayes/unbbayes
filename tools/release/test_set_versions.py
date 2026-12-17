@@ -530,6 +530,16 @@ class ShippedNotesTest(unittest.TestCase):
         self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.1.2", "shipped in v4.48.85")],
                          sv.missing_notes_sections(self.root, {}, sv.shipped_module_versions(old, since=None)))
 
+    def test_releases_published_before_the_baseline_are_left_out(self):
+        # the Uber TL's baseline (#2319): v4.49.0 or later; a product release published before it isn't checked
+        rows = [["learning-v1.14.11", "2026-12-14T00:57:42Z", "unbbayes.learning-1.14.11-dist.zip"],
+                ["v4.49.0", "2026-12-14T07:12:20Z", "unbbayes.learning-1.14.12-dist.zip"],
+                ["mcp-v1.2.1", "2026-12-16T20:53:49Z", "unbbayes-mcp-1.2.1.zip"]]
+        self.assertEqual([("v4.49.0", "unbbayes.learning-1.14.12-dist.zip"), ("mcp-v1.2.1", "unbbayes-mcp-1.2.1.zip")],
+                         sv.assets_since(rows, "v4.49.0"))
+        self.assertEqual(3, len(sv.assets_since(rows, None)))
+        self.assertEqual(3, len(sv.assets_since(rows, "v9.0.0")))  # an unknown baseline keeps everything
+
     def test_a_module_with_no_notes_fails(self):
         other = self.root / "modules" / "unbbayes.prs.other"
         other.mkdir()

@@ -119,8 +119,10 @@ contract (§1):
     - The pre-tag check is `python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes`
       (#2319). It fails when a module's `versions.txt` version, or a version that a published final release
       shipped (its `<artifactId>-<version>-dist.zip`, or the core's ZIP), has no section.
-    - It reads the releases with `gh`. It counts core tags from v4.49.0 on, plus every product tag. v4.38.64 and
-      v4.48.85 are SourceForge-era ZIPs whose notes predate the rule; `--since all` counts them too.
+    - **Baseline: v4.49.0** (the Uber TL's ruling on #2319). Every version shipped in v4.49.0 or in a release
+      published after it must have a section; older releases aren't checked (their gaps are #2321). The check
+      reads the published final releases with `gh`, from v4.49.0's publish time on; `--since all` counts every
+      release.
     - It runs in the Build workflow on `release/**` branches and release tags, so a release branch is red while
       it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.

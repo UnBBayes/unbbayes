@@ -427,14 +427,15 @@ def release_assets(root, tag, repo="UnBBayes/unbbayes"):
 _MODULE_ZIP = re.compile(r"(unbbayes(?:\.[A-Za-z0-9_.]+?)?)-(\d+(?:\.\d+)*)(?:-dist)?\.zip")
 
 
-#: core tags before this one are left out of --check-shipped-notes by default: v4.38.64 and v4.48.85 are the
-#: ZIPs of the SourceForge years, published again on GitHub, whose notes predate the rule (#2319). --since widens it.
+#: the baseline of --check-shipped-notes (the Uber TL's ruling on #2319): every version shipped in this release or
+#: a later one needs a RELEASE.txt section; older releases aren't checked (their gaps are #2321). --since all widens it.
 SHIPPED_SINCE = "v4.49.0"
 
 
 def _in_scope(tag, since):
-    """True when a release ``tag`` counts for --check-shipped-notes: a core ``v*`` tag at or after ``since``, or
-    any product tag (``plugins-v*``, ``learning-v*``: all published since the GitHub move). ``since`` None: all."""
+    """True when a release ``tag`` counts for --check-shipped-notes by its name: a core ``v*`` tag at or after
+    ``since``, or any product tag. ``since`` None: all. Product tags published before the baseline are left out by
+    ``published_assets``, which knows the publish dates."""
     if since is None or not re.fullmatch(r"v\d+(\.\d+)*", tag):
         return True
     return _version_key(tag[1:]) >= _version_key(since[1:])
@@ -453,15 +454,25 @@ def shipped_module_versions(records, since=SHIPPED_SINCE):
     return found
 
 
-def published_assets(root, repo="UnBBayes/unbbayes"):
-    """``[(tag, asset name)]`` of every published final release of ``repo`` (drafts and pre-releases left out), or
-    None if GitHub can't be read. Release candidates are left out: what they ship is checked when the final ships."""
+def published_assets(root, repo="UnBBayes/unbbayes", since=SHIPPED_SINCE):
+    """``[(tag, asset name)]`` of every published final release of ``repo`` (drafts and pre-releases left out) that
+    was published no earlier than the ``since`` release (None: all), or None if GitHub can't be read. Release
+    candidates are left out: what they ship is checked when the final ships."""
     done = subprocess.run(["gh", "api", "--paginate", f"repos/{repo}/releases", "--jq",
-                           '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name as $t | .assets[] '
-                           '| "\\($t) \\(.name)"'], cwd=str(root), capture_output=True, text=True)
+                           '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name as $t '
+                           '| .published_at as $p | .assets[] | "\\($t) \\($p) \\(.name)"'],
+                          cwd=str(root), capture_output=True, text=True)
     if done.returncode != 0:
         return None
-    return [tuple(line.split(None, 1)) for line in done.stdout.splitlines() if len(line.split(None, 1)) == 2]
+    rows = [line.split(None, 2) for line in done.stdout.splitlines() if len(line.split(None, 2)) == 3]
+    return assets_since(rows, since)
+
+
+def assets_since(rows, since):
+    """``[(tag, asset name)]`` of ``(tag, published_at, asset name)`` rows published at or after the ``since`` tag's
+    release (ISO times compare as text). None, or a baseline that isn't among the rows, keeps every row."""
+    baseline = min((p for t, p, _ in rows if t == since), default=None) if since else None
+    return [(t, name) for t, p, name in rows if baseline is None or p >= baseline]
 
 
 def _notes_for(root, folder):
@@ -699,7 +710,7 @@ def main(argv=None):
             records = [tuple(line.split(None, 1)) for line in args.shipped_all.read_text(encoding="utf-8").splitlines()
                        if len(line.split(None, 1)) == 2]
         else:
-            records = published_assets(root, args.repo)
+            records = published_assets(root, args.repo, None if args.since == "all" else args.since)
             if records is None:
                 print("error: can't read the published releases (gh api); pass --shipped-all", file=sys.stderr)
                 return 1
