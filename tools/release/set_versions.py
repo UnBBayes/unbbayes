@@ -26,7 +26,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
-        # a product tag: only the plug-ins its GitHub release published are frozen (#2289)
+        # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
+        # (#2289), the core's included when the tag publishes the core's -dist.zip (#2356)
     tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes [--shipped-all FILE]
         # every current and every shipped version has a RELEASE.txt section (#2319)
 
@@ -399,10 +400,12 @@ def is_core_tag(tag):
 
 
 def shipped_from_assets(names):
-    """``{artifactId: version}`` of the plug-in ZIPs among a release's asset names (#2289).
+    """``{artifactId: version}`` of the module ZIPs (``-dist.zip``) among a release's asset names (#2289).
 
-    ``unbbayes.prs.mebn-1.20.20-dist.zip`` -> ``{"unbbayes.prs.mebn": "1.20.20"}``; other assets
-    (``SHA256SUMS.txt``, the core's ``unbbayes-4.49.0.zip``) are not plug-ins and are left out."""
+    ``unbbayes.prs.mebn-1.20.20-dist.zip`` -> ``{"unbbayes.prs.mebn": "1.20.20"}``. The core's
+    ``unbbayes-4.49.0-dist.zip``, which a product tag such as ``learning-v1.15.0`` publishes beside its plug-in,
+    counts too: ``{"unbbayes": "4.49.0"}`` (#2356). Other assets (``SHA256SUMS.txt``, a core release's
+    ``unbbayes-4.49.0.zip``, ``unbbayes-mcp-1.2.1.zip``) are left out."""
     found = {}
     for name in names:
         match = _DIST_ASSET.fullmatch(name.strip())
@@ -536,9 +539,11 @@ def frozen_notes_changes(root, tag, shipped=None):
     beside them have every section frozen. Sections newer than the tag are free.
 
     ``shipped`` (``{artifactId: version}``, from ``shipped_from_assets``) is for a tag that released
-    only some plug-ins, such as ``plugins-v4.49.0-p1`` (#2289): then only the notes of a plug-in
-    whose ZIP the tag published are checked, up to the version it published, and every other
-    RELEASE.txt (the core's, the plug-ins it didn't ship, notes with no pom) is left alone. None
+    only some modules, such as ``plugins-v4.49.0-p1`` (#2289): then only the notes of a module
+    whose ``-dist.zip`` the tag published are checked, up to the version it published, and every other
+    RELEASE.txt (the modules it didn't ship, notes with no pom) is left alone. That includes the core's
+    notes when the tag publishes the core's ``-dist.zip``: ``learning-v1.15.0`` publishes
+    ``unbbayes-4.49.0-dist.zip``, so the core's sections up to 4.49.0 are frozen at it (#2356). None
     (a core ``v*`` tag) means every plug-in at the tag was released.
     """
     found = []
@@ -735,6 +740,9 @@ def main(argv=None):
                       f"pass --shipped with its asset names", file=sys.stderr)
                 return 1
             shipped = shipped_from_assets(names)
+            if not shipped:
+                # mcp-v*, web-v*: no module ZIP, so nothing is frozen at this tag; say so rather than pass silently
+                print(f"{tag} published no module ZIPs (-dist.zip); nothing is frozen at it (#2356)")
         exceptions_tag, exceptions = read_frozen_exceptions(args.exceptions)
         if shipped is not None and exceptions_tag != tag:
             # the file's cases belong to a core tag, which a product tag doesn't make stale: skip them quietly

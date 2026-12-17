@@ -469,6 +469,33 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertEqual(1, sv.main(args))
         self.assertIn("--shipped", err.getvalue())
 
+    def test_a_tag_with_no_module_zips_says_nothing_is_frozen(self):
+        # #2356: an mcp-v* or web-v* tag publishes no -dist.zip; the check says so instead of passing silently
+        self.git("tag", "mcp-v1.2.1")
+        versions, assets = self.root / "versions.txt", self.root / "assets.txt"
+        versions.write_text("")
+        assets.write_text("SHA256SUMS\nunbbayes-mcp-1.2.1.zip\nunbbayes-mcp-1.2.1.mcpb\n")
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, sv.main([str(versions), "--root", str(self.root), "--check-frozen", "--tag",
+                                         "mcp-v1.2.1", "--shipped", str(assets),
+                                         "--exceptions", str(self.root / "none.txt")]))
+        self.assertIn("mcp-v1.2.1 published no module ZIPs (-dist.zip); nothing is frozen at it", out.getvalue())
+
+    def test_the_cores_dist_zip_freezes_the_cores_notes(self):
+        # #2356: learning-v1.15.0 publishes unbbayes-4.49.0-dist.zip, so the core's notes up to 4.49.0 are frozen
+        core = ("UNBBAYES VERSION 4.49.0\r\n----\r\nBUG LIST\r\n1\t1\t\tA fix.\r\n")
+        (self.root / "pom.xml").write_text("<project><artifactId>unbbayes</artifactId><version>4.49.0</version>"
+                                           "</project>\n")
+        (self.root / "RELEASE.txt").write_bytes(core.encode())
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "core")
+        self.git("tag", "learning-v1.15.0")
+        (self.root / "RELEASE.txt").write_bytes(core.replace("A fix.", "A fix, reworded.").encode())
+        shipped = sv.shipped_from_assets(["unbbayes-4.49.0-dist.zip", "unbbayes.learning-1.15.0-dist.zip"])
+        self.assertEqual({"unbbayes": "4.49.0", "unbbayes.learning": "1.15.0"}, shipped)
+        self.assertEqual([("RELEASE.txt", "4.49.0", "changed")],
+                         sv.frozen_notes_changes(self.root, "learning-v1.15.0", shipped))
+
     def test_exceptions_file_lines_are_well_formed(self):
         tag, exceptions = sv.read_frozen_exceptions(sv.FROZEN_EXCEPTIONS)
         self.assertRegex(tag or "", r"^v\d+(\.\d+)*$")
