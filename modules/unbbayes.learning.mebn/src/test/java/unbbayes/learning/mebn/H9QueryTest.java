@@ -96,35 +96,24 @@ public class H9QueryTest {
 		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
 	}
 
-	/** R28's comparison of the two forms (#2297): both answer, each is within 1e-6 of the learner, and the measured difference between them is reported. */
+	/** R28's comparison (#2297): each form is answered on its own, within 1e-6 of the learner, and the two posteriors agree. */
 	@Test
-	public void theComparisonReportsTheMeasuredDifferenceBetweenTheHubAndTheDirectForm() throws Exception {
-		java.util.List<JSONObject> halves = new java.util.ArrayList<JSONObject>();
-		JSONObject r = H9Query.compare(new File("src/test/resources/h9"), "h9-05", "case-00", 0, halves::add);
-		assertEquals(r.toString(), "h9-05:case-00:0", r.getString("key"));
-		assertTrue(r.toString(), r.has("hub_vs_direct") && r.getDouble("hub_vs_direct") <= 1e-6);
-		assertTrue(r.toString(), r.getDouble("hub_vs_learner") <= 1e-6 && r.getDouble("direct_vs_learner") <= 1e-6);
-		assertTrue(r.toString(), r.getLong("hub_largest_clique_cells") > 0 && r.getLong("direct_largest_clique_cells") > 0);
-		assertTrue(r.toString(), !r.has("hub_error") && !r.has("direct_error"));
-		assertEquals("the hub half is reported before the direct half runs", 1, halves.size());
-		assertTrue(halves.get(0).toString(), halves.get(0).has("hub_vs_learner") && !halves.get(0).has("direct_vs_learner"));
-		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
-	}
-
-	/** The retry of a direct half that ran out of memory runs the direct form first; the record is the same but for the order. */
-	@Test
-	public void theDirectFirstOrderGivesTheSameDifferences() throws Exception {
+	public void eachFormIsAnsweredOnItsOwnAndTheTwoPosteriorsAgree() throws Exception {
 		File dir = new File("src/test/resources/h9");
-		JSONObject a = H9Query.compare(dir, "h9-05", "case-00", 1, null);
-		JSONObject b = H9Query.compare(dir, "h9-05", "case-00", 1, true, null);
-		assertEquals("hub_first", a.getString("order"));
-		assertEquals("direct_first", b.getString("order"));
-		assertEquals(a.getDouble("hub_vs_direct"), b.getDouble("hub_vs_direct"), 1e-12);
-		assertEquals(a.getLong("hub_largest_clique_cells"), b.getLong("hub_largest_clique_cells"));
-		assertEquals(a.getLong("direct_largest_clique_cells"), b.getLong("direct_largest_clique_cells"));
+		JSONObject hub = H9Query.form(dir, "h9-05", "case-00", 0, true);
+		JSONObject direct = H9Query.form(dir, "h9-05", "case-00", 0, false);
+		assertEquals("hub", hub.getString("form"));
+		assertEquals("direct", direct.getString("form"));
+		assertTrue(hub.toString(), hub.getDouble("vs_learner") <= 1e-6 && direct.getDouble("vs_learner") <= 1e-6);
+		assertTrue(hub.toString(), hub.getLong("largest_clique_cells") > 0 && direct.getLong("largest_clique_cells") > 0);
+		assertTrue(!hub.has("error") && !direct.has("error"));
+		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
+		for (int i = 0; i < hub.getJSONArray("marginals").length(); i++) {
+			assertEquals(hub.getJSONArray("marginals").getDouble(i), direct.getJSONArray("marginals").getDouble(i), 1e-6);
+		}
 	}
 
-	/** A query that cannot be built is not "did not fit" (R34): the form's record says {@code not_built}, not {@code out_of_memory}. */
+	/** A query that cannot be built is not "did not fit" (R34): the form's record says {@code not_built} with its error, not {@code out_of_memory}. */
 	@Test
 	public void aFormThatCannotBeBuiltIsNotBuiltAndNotOutOfMemory() throws Exception {
 		File tmp = java.nio.file.Files.createTempDirectory("h9cmp").toFile();
@@ -140,11 +129,10 @@ public class H9QueryTest {
 			}
 			java.nio.file.Files.write(new File(dir, name).toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		}
-		JSONObject r = H9Query.compare(tmp, "h9-05", "case-00", 0, null);
-		for (String form : new String[] { "hub", "direct" }) {
-			assertEquals(r.toString(), "not_built", r.getString(form + "_error_kind"));
-			assertTrue(r.toString(), !r.getString(form + "_error").contains("OutOfMemory"));
+		for (boolean hub : new boolean[] { true, false }) {
+			JSONObject r = H9Query.form(tmp, "h9-05", "case-00", 0, hub);
+			assertEquals(r.toString(), "not_built", r.getString("error_kind"));
+			assertTrue(r.toString(), !r.getString("error").contains("OutOfMemory") && !r.has("marginals"));
 		}
-		assertTrue(r.toString(), !r.has("hub_vs_direct"));
 	}
 }

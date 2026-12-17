@@ -81,7 +81,7 @@ public final class H9Query {
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
-	/** One form of one query, as {@link #compare} runs it: the posterior, or why none (an out-of-memory error), and the size of the largest clique. */
+	/** One form of one query, as {@link #form} runs it: the posterior, or why none (an out-of-memory error), and the size of the largest clique. */
 	private static final class Form {
 		double[] marginals;
 		long cells = -1;
@@ -133,72 +133,30 @@ public final class H9Query {
 		return f;
 	}
 
-	private static void putForm(JSONObject out, String name, Form f, JSONArray expected) {
-		out.put(name + "_largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells).put(name + "_seconds", f.seconds);
-		if (f.error != null) {
-			out.put(name + "_error", f.error).put(name + "_error_kind", f.errorKind);
-		} else {
-			double worst = 0;
-			for (int i = 0; i < expected.length(); i++) {
-				worst = Math.max(worst, Math.abs(expected.getDouble(i) - f.marginals[i]));
-			}
-			out.put(name + "_vs_learner", worst);
-		}
-	}
-
 	/**
-	 * One query answered by the hub-count form (the default) and then by the direct form ({@code h9.hubcounts=false}) in this JVM, for the hub-vs-direct
-	 * comparison of R28 (#2297): the largest clique of each form, the difference of each posterior to the learner's, and, when both answered, the
-	 * measured difference between the two ({@code hub_vs_direct}, the worst over the states). A form that runs out of memory has an
-	 * {@code *_error} and no difference; the query is then unchecked, never counted as agreeing. {@code onHub} gets the record after the hub half
-	 * (the driver keeps it if the direct half is killed by the memory cap).
+	 * One form of one query in this JVM (R28 comparison, #2297; R33, R34): {@code hub} is the default exporter, otherwise the direct form
+	 * ({@code h9.hubcounts=false}). The record has the largest clique, the posterior, its difference to the learner's and the time; a form that runs
+	 * out of memory has {@code error_kind: out_of_memory} (and the size of its triangulation, when that fits), any other exception {@code error_kind:
+	 * not_built} with the error, which is not a size question. The driver starts one JVM per form, so one form's memory never counts against the
+	 * other's, and compares the two posteriors itself.
 	 */
-	public static JSONObject compare(File h9dir, String theoryName, String caseName, int index, java.util.function.Consumer<JSONObject> onHub) throws Exception {
-		return compare(h9dir, theoryName, caseName, index, false, onHub);
-	}
-
-	/**
-	 * As {@link #compare(File, String, String, int, java.util.function.Consumer)}; with {@code directFirst} the direct form runs first, on a heap that
-	 * the hub form has not touched (the driver's retry of a direct half that ran out of memory behind the hub half), and then the hub form.
-	 * {@code onHub} is then not called.
-	 */
-	public static JSONObject compare(File h9dir, String theoryName, String caseName, int index, boolean directFirst, java.util.function.Consumer<JSONObject> onHub) throws Exception {
+	public static JSONObject form(File h9dir, String theoryName, String caseName, int index, boolean hubCounts) throws Exception {
 		File dir = new File(h9dir, theoryName);
 		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
 		JSONObject query = fx.getJSONArray("queries").getJSONObject(index);
 		JSONArray expected = query.getJSONArray("expected");
-		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(query)).put("pruner", RoundTrip.pruner());
-		out.put("order", directFirst ? "direct_first" : "hub_first");
-		Form hub;
-		Form direct;
-		double[] hubMarginals;
-		if (directFirst) {
-			direct = answer(h9dir, theoryName, caseName, index, false);
-			hub = answer(h9dir, theoryName, caseName, index, true);
-			hubMarginals = hub.marginals;
-		} else {
-			hub = answer(h9dir, theoryName, caseName, index, true);
-			putForm(out, "hub", hub, expected);
-			if (onHub != null) {
-				onHub.accept(new JSONObject(out.toString()));
-			}
-			hubMarginals = hub.marginals;
-			hub = null;
-			System.gc(); // the hub form's tables are not needed for the direct half
-			direct = answer(h9dir, theoryName, caseName, index, false);
+		Form f = answer(h9dir, theoryName, caseName, index, hubCounts);
+		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("form", hubCounts ? "hub" : "direct")
+				.put("kind", kind(query)).put("pruner", RoundTrip.pruner()).put("seconds", f.seconds)
+				.put("largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells);
+		if (f.error != null) {
+			return out.put("error", f.error).put("error_kind", f.errorKind);
 		}
-		if (directFirst) {
-			putForm(out, "hub", hub, expected);
+		double worst = 0;
+		for (int i = 0; i < expected.length(); i++) {
+			worst = Math.max(worst, Math.abs(expected.getDouble(i) - f.marginals[i]));
 		}
-		putForm(out, "direct", direct, expected);
-		if (hubMarginals != null && direct.marginals != null) {
-			double worst = 0;
-			for (int i = 0; i < hubMarginals.length; i++) {
-				worst = Math.max(worst, Math.abs(hubMarginals[i] - direct.marginals[i]));
-			}
-			out.put("hub_vs_direct", worst);
-		}
-		return out;
+		return out.put("vs_learner", worst).put("marginals", new JSONArray(f.marginals));
 	}
 
 	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
@@ -306,18 +264,13 @@ public final class H9Query {
 			}
 			System.exit(0);
 		}
-		if ((args.length == 5 || args.length == 6) && args[0].equals("--compare")) {
-			boolean directFirst = args.length == 6 && args[5].equals("direct-first");
-			// the last "H9D" line is the whole record; the first is the hub half alone, which stays if the direct half is killed from outside
-			JSONObject both = compare(new File(args[1]), args[2], args[3], Integer.parseInt(args[4]), directFirst, hubHalf -> {
-				System.out.println("H9D " + hubHalf);
-				System.out.flush();
-			});
-			System.out.println("H9D " + both);
+		if (args.length == 6 && args[0].equals("--form") && (args[1].equals("hub") || args[1].equals("direct"))) {
+			JSONObject out = form(new File(args[2]), args[3], args[4], Integer.parseInt(args[5]), args[1].equals("hub"));
+			System.out.println("H9F " + out);
 			System.exit(0);
 		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --compare H9DIR THEORY CASE INDEX [direct-first]");
+			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --form hub|direct H9DIR THEORY CASE INDEX");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));

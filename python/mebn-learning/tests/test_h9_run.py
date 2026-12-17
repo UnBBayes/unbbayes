@@ -505,42 +505,36 @@ def test_the_engine_record_always_says_whether_an_old_core_was_allowed(monkeypat
     assert h9_run.not_citable({**info, "allow_old_core": True}) != []
 
 
-def _d(**kw) -> str:
-    base = {"key": "x", "kind": "all_causes", "pruner": "bayes-ball"}
-    return "H9D " + json.dumps({**base, **kw}) + "\n"
+def _f(form: str, **kw) -> dict:
+    base = {"key": "x", "form": form, "kind": "all_causes", "pruner": "bayes-ball", "seconds": 1.0}
+    return h9_run.classify_form(0, "H9F " + json.dumps({**base, **kw}) + "\n", "", 0)
+
+
+def _ok(form: str, cells: int, marginals: list[float]) -> dict:
+    return _f(form, largest_clique_cells=cells, vs_learner=1e-8, marginals=marginals)
+
+
+def _oom(form: str, cells) -> dict:
+    return _f(form, largest_clique_cells=cells, error="OutOfMemoryError", error_kind="out_of_memory")
 
 
 def test_compare_reports_the_measured_difference_when_both_forms_answer():
-    out = _d(
-        hub_largest_clique_cells=10,
-        hub_vs_learner=1e-8,
-        direct_largest_clique_cells=12,
-        direct_vs_learner=2e-8,
-        hub_vs_direct=3e-8,
-    )
-    row = h9_run.classify_compare("t:c:0", 0, out, "", 0)
-    assert row["status"] == "compared" and row["hub_vs_direct"] == 3e-8
-    assert h9_run.compare_summary([row])["worst_hub_vs_direct"] == 3e-8
-    far = _d(hub_vs_learner=0, direct_vs_learner=0, hub_vs_direct=2e-6)
-    assert h9_run.classify_compare("t:c:1", 0, far, "", 0)["status"] == "different"
+    row = h9_run.classify_compare("t:c:0", _ok("hub", 10, [0.2, 0.8]), _ok("direct", 12, [0.2 + 3e-8, 0.8 - 3e-8]))
+    assert row["status"] == "compared" and abs(row["hub_vs_direct"] - 3e-8) < 1e-12
+    assert "marginals" not in row and row["hub_largest_clique_cells"] == 10 and row["direct_largest_clique_cells"] == 12
+    far = h9_run.classify_compare("t:c:1", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5 + 2e-6, 0.5 - 2e-6]))
+    assert far["status"] == "different"
 
 
-def test_compare_lists_a_query_that_fits_one_form_only_as_unchecked_with_both_sizes():
-    out = _d(
-        hub_largest_clique_cells=1769472,
-        hub_vs_learner=7e-9,
-        direct_largest_clique_cells=1162261467,
-        direct_error="OutOfMemoryError",
-    )
-    row = h9_run.classify_compare("h9-12:case-00:3", 0, out, "", 0)
+def test_compare_lists_a_hub_only_query_as_unchecked_with_both_sizes():
+    row = h9_run.classify_compare("h9-12:case-00:3", _ok("hub", 1769472, [1.0]), _oom("direct", 1162261467))
     assert (
         row["status"] == "unchecked"
         and "hub_vs_direct" not in row
         and "direct form did not fit" in row["unchecked_reason"]
     )
-    s = h9_run.compare_summary(
-        [row, h9_run.classify_compare("a:b:0", 0, _d(hub_vs_learner=0, direct_vs_learner=0, hub_vs_direct=0), "", 0)]
-    )
+    ok = h9_run.classify_compare("a:b:0", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5, 0.5]))
+    s = h9_run.compare_summary([row, ok])
     assert s["compared"] == 1 and s["worst_hub_vs_direct"] == 0
     assert s["unchecked"] == [
         {
@@ -554,13 +548,68 @@ def test_compare_lists_a_query_that_fits_one_form_only_as_unchecked_with_both_si
     assert "h9-12:case-00:3" in md and "1,769,472" in md and "1,162,261,467" in md
 
 
-def test_compare_keeps_the_hub_half_when_the_cap_kills_the_direct_half():
-    out = _d(hub_largest_clique_cells=5, hub_vs_learner=1e-8)  # only the first H9D line was printed
-    row = h9_run.classify_compare("t:c:2", h9_run.HEAVYRUN_EXIT_CAP, out, "", 0)
-    assert row["status"] == "unchecked" and "past 20.00 GB" in row["unchecked_reason"]
-    assert h9_run.classify_compare("t:c:3", h9_run.HEAVYRUN_EXIT_CAP, "", "", 0)["status"] == "failed"
-    both = _d(hub_error="OutOfMemoryError", direct_error="OutOfMemoryError")
-    assert h9_run.classify_compare("t:c:4", 0, both, "", 0)["status"] == "neither"
+def test_compare_lists_a_query_neither_form_fits_as_unchecked_with_name_and_both_sizes():
+    row = h9_run.classify_compare("t:c:7", _oom("hub", 5_000_000_000), _oom("direct", 9_000_000_000))
+    assert row["status"] == "unchecked" and "neither form fit" in row["unchecked_reason"]
+    entry = h9_run.compare_summary([row])["unchecked"][0]
+    assert (
+        entry["key"] == "t:c:7"
+        and entry["hub_largest_clique_cells"] == 5_000_000_000
+        and entry["direct_largest_clique_cells"] == 9_000_000_000
+    )
+
+
+def test_a_direct_only_query_fails_the_acceptance():
+    row = h9_run.classify_compare("t:c:5", _oom("hub", 9), _ok("direct", 3, [1.0]))
+    assert row["status"] == "direct_only" and "R33" in row["reason"]
+    s = h9_run.compare_summary([row])
+    assert [u["key"] for u in s["direct_only"]] == ["t:c:5"] and s["unchecked"] == []
+    assert (
+        s["direct_only"][0]["hub_largest_clique_cells"] == 9 and s["direct_only"][0]["direct_largest_clique_cells"] == 3
+    )
+    assert "R33" in h9_run.render_compare([row], s)
+
+
+def test_a_form_that_throws_is_not_built_with_its_error_and_never_unchecked():
+    thrown = _f("direct", error="java.lang.IllegalStateException: boom #2273", error_kind="not_built")
+    row = h9_run.classify_compare("t:c:6", _ok("hub", 4, [1.0]), thrown)
+    assert row["status"] == "not_built" and "boom #2273" in row["reason"] and "direct form" in row["reason"]
+    s = h9_run.compare_summary([row])
+    assert s["unchecked"] == [] and len(s["not_built"]) == 1
+    both = h9_run.classify_compare("t:c:8", _oom("hub", 1), thrown)
+    assert both["status"] == "not_built"  # a throw is never hidden behind "did not fit"
+
+
+def test_a_jvm_without_a_record_is_out_of_memory_when_heavyrun_stopped_it_and_not_built_otherwise():
+    capped = h9_run.classify_form(h9_run.HEAVYRUN_EXIT_CAP, "", "", 0)
+    assert capped["error_kind"] == "out_of_memory" and "past 20.00 GB" in capped["error"]
+    assert h9_run.classify_form(1, "", "Exception in thread main: boom\n", 0)["error_kind"] == "not_built"
+    assert (
+        h9_run.classify_form(1, "", "java.lang.OutOfMemoryError: Java heap space\n", 0)["error_kind"] == "out_of_memory"
+    )
+
+
+def test_each_form_runs_in_its_own_jvm_hub_first(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_run(cmd, interval=0.1):
+        calls.append(cmd)
+        form = cmd[cmd.index("--form") + 1]
+        return (
+            0,
+            "H9F "
+            + json.dumps({"key": "x", "form": form, "largest_clique_cells": 4, "vs_learner": 0, "marginals": [1.0]})
+            + "\n",
+            "",
+            0,
+        )
+
+    monkeypatch.setattr(h9_run, "run_measured", fake_run)
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("t", "c", 0)])
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda args, *a, **k: ["java", *args])
+    rows = h9_run.compare_all(tmp_path, tmp_path / "out", Path("heavyrun.py"))
+    assert [c[c.index("--form") + 1] for c in calls] == ["hub", "direct"] and len(calls) == 2
+    assert rows[0]["status"] == "compared" and rows[0]["hub_vs_direct"] == 0
 
 
 def test_the_default_run_is_unchanged_without_the_flag(tmp_path: Path):
@@ -569,78 +618,4 @@ def test_the_default_run_is_unchanged_without_the_flag(tmp_path: Path):
     with pytest.raises(SystemExit) as e:
         h9_run.main([str(tmp_path), "--out", str(tmp_path), "--compare-direct", "--sizes"])
     assert e.value.code == 2
-    assert h9_run.main.__defaults__ == (None,)
     assert "unchecked" not in h9_run.render([], "19g", 20.0)
-
-
-def test_a_hub_form_that_does_not_fit_where_the_direct_form_does_is_an_acceptance_failure():
-    out = _d(
-        hub_error="OutOfMemoryError",
-        hub_error_kind="out_of_memory",
-        hub_largest_clique_cells=9,
-        direct_largest_clique_cells=3,
-        direct_vs_learner=1e-8,
-    )
-    row = h9_run.classify_compare("t:c:5", 0, out, "", 0)
-    assert row["status"] == "hub_not_fit" and "R33" in row["reason"]
-    s = h9_run.compare_summary([row])
-    assert [u["key"] for u in s["hub_not_fit"]] == ["t:c:5"] and s["unchecked"] == []
-    assert (
-        s["hub_not_fit"][0]["hub_largest_clique_cells"] == 9 and s["hub_not_fit"][0]["direct_largest_clique_cells"] == 3
-    )
-
-
-def test_a_form_that_throws_is_not_built_and_never_unchecked():
-    out = _d(
-        hub_vs_learner=0,
-        hub_largest_clique_cells=4,
-        direct_error="java.lang.IllegalStateException: boom",
-        direct_error_kind="not_built",
-    )
-    row = h9_run.classify_compare("t:c:6", 0, out, "", 0)
-    assert row["status"] == "not_built" and "boom" in row["reason"]
-    assert h9_run.compare_summary([row])["unchecked"] == [] and len(h9_run.compare_summary([row])["not_built"]) == 1
-
-
-def test_a_query_neither_form_fits_is_listed_with_both_sizes():
-    out = _d(
-        hub_error="OutOfMemoryError",
-        hub_error_kind="out_of_memory",
-        hub_largest_clique_cells=5_000_000_000,
-        direct_error="OutOfMemoryError",
-        direct_error_kind="out_of_memory",
-        direct_largest_clique_cells=9_000_000_000,
-    )
-    row = h9_run.classify_compare("t:c:7", 0, out, "", 0)
-    assert row["status"] == "neither"
-    entry = h9_run.compare_summary([row])["neither_form"][0]
-    assert entry["hub_largest_clique_cells"] == 5_000_000_000 and entry["direct_largest_clique_cells"] == 9_000_000_000
-    assert "5,000,000,000" in h9_run.render_compare([row], h9_run.compare_summary([row]))
-
-
-def test_an_unchecked_direct_half_is_retried_with_the_direct_form_first_in_a_fresh_jvm(tmp_path: Path, monkeypatch):
-    calls = []
-
-    def fake_run(cmd, interval=0.1):
-        calls.append(cmd)
-        first = "direct-first" not in " ".join(cmd)
-        if first:  # the direct half ran out of memory behind the hub half
-            return (
-                0,
-                _d(
-                    hub_vs_learner=0,
-                    hub_largest_clique_cells=4,
-                    direct_error="OutOfMemoryError",
-                    direct_error_kind="out_of_memory",
-                ),
-                "",
-                0,
-            )
-        return 0, _d(order="direct_first", hub_vs_learner=0, direct_vs_learner=0, hub_vs_direct=1e-9), "", 0
-
-    monkeypatch.setattr(h9_run, "run_measured", fake_run)
-    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("t", "c", 0)])
-    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda args, *a, **k: ["java", *args])
-    rows = h9_run.compare_all(tmp_path, tmp_path / "out", Path("heavyrun.py"))
-    assert len(calls) == 2 and rows[0]["status"] == "compared" and rows[0]["retried_in_fresh_jvm"] is True
-    assert rows[0]["first_attempt_direct_error"] == "OutOfMemoryError"

@@ -596,63 +596,68 @@ def run_all(
     return rows
 
 
-def classify_compare(key: str, code: int, out: str, err: str, rss: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
-    """One row of the hub-vs-direct comparison (R28, #2297) from the JVM of ``H9Query --compare``.
+def classify_form(code: int, out: str, err: str, rss: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
+    """One form of one query from its own JVM (``H9Query --form hub|direct``): the record of the JVM and its footprint.
 
-    ``status``: ``compared`` (both forms answered; ``hub_vs_direct`` is the measured difference), ``different`` (that difference is past the bar),
-    ``unchecked`` (the hub form answered and the direct form did not fit; ``unchecked_reason`` says why; both sizes are in the row),
-    ``hub_not_fit`` (the direct form answered and the hub form did not fit: **an R33 acceptance failure**), ``not_built`` (a form's build or
-    inference threw, which is not a size question, R34), ``neither`` (neither form fit) or ``failed`` (the JVM gave no record). An unchecked
-    query is never counted as agreeing.
+    A JVM stopped by heavyrun's cap or killed without a record is ``out_of_memory`` (the form did not fit); a JVM that ended without a record for
+    another reason, or whose record says ``not_built``, is ``not_built`` with its error (R34).
     """
     total, _one = parse_heavyrun(err)
-    row: dict = {
-        "key": key,
-        "peak_footprint_gb": None if total is None else round(total, 2),
-        "peak_rss_gb": round(rss / GB, 2),
-    }
-    lines = [ln for ln in out.splitlines() if ln.startswith("H9D ")]
-    if not lines:
-        row["status"] = "failed"
-        row["reason"] = (
-            "heavyrun stopped it before the first form answered"
+    row: dict = {"peak_footprint_gb": None if total is None else round(total, 2), "peak_rss_gb": round(rss / GB, 2)}
+    line = next((ln for ln in out.splitlines() if ln.startswith("H9F ")), None)
+    if line is not None:
+        row.update(json.loads(line[4:]))
+    elif code == HEAVYRUN_EXIT_CAP or "OutOfMemoryError" in err or code == 137:
+        row.update(
+            error=f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
             if code == HEAVYRUN_EXIT_CAP
-            else ([ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"])[
-                -1
-            ][:200]
+            else "OutOfMemoryError",
+            error_kind="out_of_memory",
         )
-        return row
-    data = json.loads(lines[-1][4:])
-    row.update({k: v for k, v in data.items() if k != "key"})
-    complete = data.get("order") == "direct_first" or "direct_vs_learner" in data or "direct_error" in data
-    if not complete:  # killed from outside after the first half: the memory cap, not a Java error
-        missing = "hub" if data.get("order") == "direct_first" else "direct"
-        row[f"{missing}_error"] = (
-            f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
-            if code == HEAVYRUN_EXIT_CAP
-            else f"no result (exit code {code})"
-        )
-        row[f"{missing}_error_kind"] = "out_of_memory" if code == HEAVYRUN_EXIT_CAP else "not_built"
-    hub_ok, direct_ok = "hub_vs_learner" in row, "direct_vs_learner" in row
-    kinds = {row.get("hub_error_kind"), row.get("direct_error_kind")}
+    else:
+        last = ([ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"])[-1][
+            :200
+        ]
+        row.update(error=last, error_kind="not_built")
+    return row
+
+
+def classify_compare(key: str, hub: dict, direct: dict) -> dict:
+    """One row of the hub-vs-direct comparison (R28, #2297) from the two forms' records, each measured in its own JVM.
+
+    ``status``: ``compared`` (both answered; ``hub_vs_direct`` is the measured worst difference over the states), ``different`` (past the bar),
+    ``unchecked`` (the hub form answered and the direct form did not fit, or neither fit; ``unchecked_reason`` says why; both sizes
+    are in the row), ``direct_only`` (the direct form answered and the hub form did not fit: **an R33 acceptance failure**), ``not_built`` (a form's
+    build or inference threw; its error is in ``reason``: not a size question, R34). An unchecked query is never counted as agreeing.
+    """
+    row: dict = {"key": key, "kind": hub.get("kind") or direct.get("kind")}
+    for name, f in (("hub", hub), ("direct", direct)):
+        row[f"{name}_largest_clique_cells"] = f.get("largest_clique_cells")
+        row[f"{name}_peak_footprint_gb"] = f.get("peak_footprint_gb")
+        row[f"{name}_seconds"] = f.get("seconds")
+        for k in ("vs_learner", "error", "error_kind"):
+            if k in f:
+                row[f"{name}_{k}"] = f[k]
+    row["pruner"] = hub.get("pruner") or direct.get("pruner")
+    hub_ok, direct_ok = "marginals" in hub, "marginals" in direct
+    thrown = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("error_kind") == "not_built"]
     if hub_ok and direct_ok:
+        row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
         row["status"] = "compared" if row["hub_vs_direct"] <= BAR else "different"
-    elif "not_built" in kinds:
+    elif thrown:
         row["status"] = "not_built"
-        row["reason"] = "; ".join(
-            f"{f} form: {row[f + '_error']}" for f in ("hub", "direct") if row.get(f + "_error_kind") == "not_built"
+        row["reason"] = "; ".join(f"{n} form: {(hub if n == 'hub' else direct).get('error')}" for n in thrown)
+    elif direct_ok:
+        row["status"] = "direct_only"
+        row["reason"] = (
+            f"the direct form answered and the hub form did not fit: {hub.get('error')} (R33: the hub form must fit wherever the direct form does)"
         )
     elif hub_ok:
         row["status"] = "unchecked"
-        row["unchecked_reason"] = f"the direct form did not fit: {row.get('direct_error')}"
-    elif direct_ok:
-        row["status"] = "hub_not_fit"
-        row["reason"] = (
-            f"the direct form answered and the hub form did not fit: {row.get('hub_error')} (R33: the hub form must fit wherever the direct form does)"
-        )
+        row["unchecked_reason"] = f"the direct form did not fit: {direct.get('error')}"
     else:
-        row["status"] = "neither"
-        row["reason"] = f"neither form fit: hub {row.get('hub_error')}; direct {row.get('direct_error')}"
+        row["status"] = "unchecked"
+        row["unchecked_reason"] = f"neither form fit: hub {hub.get('error')}; direct {direct.get('error')}"
     return row
 
 
@@ -684,10 +689,8 @@ def compare_summary(rows: list[dict]) -> dict:
         "worst_hub_vs_learner": worst("hub_vs_learner"),
         "worst_direct_vs_learner": worst("direct_vs_learner"),
         "unchecked": listed("unchecked", "unchecked_reason"),
-        "hub_not_fit": listed("hub_not_fit", "reason"),
+        "direct_only": listed("direct_only", "reason"),
         "not_built": listed("not_built", "reason"),
-        "neither_form": listed("neither", "reason"),
-        "failed": [r["key"] for r in rows if r["status"] == "failed"],
     }
 
 
@@ -707,23 +710,17 @@ def render_compare(rows: list[dict], summary: dict) -> str:
             f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}."
         ),
         "",
-        f"## R33 acceptance failures: the direct form answered and the hub form did not fit ({len(summary['hub_not_fit'])})",
+        f"## R33 acceptance failures: the direct form answered and the hub form did not fit ({len(summary['direct_only'])})",
         "",
-        *lines(summary["hub_not_fit"]),
+        *lines(summary["direct_only"]),
         "",
-        f"## Unchecked: the hub form answered, the direct form did not fit ({len(summary['unchecked'])})",
+        f"## Unchecked against the direct form: the direct form did not fit, or neither did ({len(summary['unchecked'])})",
         "",
         *lines(summary["unchecked"]),
         "",
         f"## Not built (R34): a form threw, which is not a size question ({len(summary['not_built'])})",
         "",
         *lines(summary["not_built"]),
-        "",
-        f"## Neither form fit ({len(summary['neither_form'])})",
-        "",
-        *lines(summary["neither_form"]),
-        "",
-        f"No record: {', '.join(summary['failed']) or 'none'}.",
         "",
     ]
     return "\n".join(out)
@@ -740,33 +737,22 @@ def compare_all(
     limit_gb: float = PEAK_LIMIT_GB,
     engine: dict | None = None,
 ) -> list[dict]:
-    """Every query that is listed, hub form then direct form in one JVM, one JVM at a time under heavyrun (the same memory rules as :func:`run_all`)."""
+    """Every query that is listed, the hub form and then the direct form, each in its own JVM, one JVM at a time under heavyrun (the memory rules of :func:`run_all`)."""
     rows: list[dict] = []
     for theory, case, q in list_queries(h9dir, only):
         key = f"{theory}:{case}:{q}"
-        jvm = mtheory.java_command(
-            ["--compare", str(h9dir), theory, case, str(q)],
-            classpath,
-            java,
-            main_class=H9_QUERY_CLASS,
-            jvm_options=(f"-Xmx{xmx}",),
-        )
-        code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
-        row = classify_compare(key, code, so, se, rss, limit_gb)
-        if row["status"] == "unchecked":
-            # the direct half ran behind the hub half in the same JVM, whose leftover memory may have killed it: once more, direct form first, in a fresh JVM
-            again = mtheory.java_command(
-                ["--compare", str(h9dir), theory, case, str(q), "direct-first"],
+        forms = {}
+        for form in ("hub", "direct"):  # each form in its own JVM: one form's memory never counts against the other's
+            jvm = mtheory.java_command(
+                ["--form", form, str(h9dir), theory, case, str(q)],
                 classpath,
                 java,
                 main_class=H9_QUERY_CLASS,
                 jvm_options=(f"-Xmx{xmx}",),
             )
-            code2, so2, se2, rss2 = run_measured(heavyrun_command(heavyrun, key, again, limit_gb))
-            second = classify_compare(key, code2, so2, se2, rss2, limit_gb)
-            second["retried_in_fresh_jvm"] = True
-            second["first_attempt_direct_error"] = row.get("direct_error")
-            row = second
+            code, so, se, rss = run_measured(heavyrun_command(heavyrun, f"{key} {form}", jvm, limit_gb))
+            forms[form] = classify_form(code, so, se, rss, limit_gb)
+        row = classify_compare(key, forms["hub"], forms["direct"])
         rows.append(row)
         print(f"{key}: {row['status']} hub vs direct {row.get('hub_vs_direct', '-')}", flush=True)
         out.mkdir(parents=True, exist_ok=True)
@@ -974,10 +960,10 @@ def main(argv: list[str] | None = None) -> int:
         return refused
     if args.compare_direct:
         crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
-        if any(r["status"] in ("different", "hub_not_fit") for r in crows):
+        if any(r["status"] in ("different", "direct_only") for r in crows):
             return 1  # past the bar, or the direct form fit where the hub form did not (R33)
         # an unchecked query is listed, not a failure
-        return 3 if any(r["status"] in ("not_built", "neither", "failed") for r in crows) else 0
+        return 3 if any(r["status"] == "not_built" for r in crows) else 0
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1
