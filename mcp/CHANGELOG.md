@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.2.2)
+## 1.2.2 (2026-12-17)
 
 A patch for two defects of 1.2.1 found in Claude Desktop. In `create_network`'s result, `defaultTables` went back to
 plain node names, as the output schema and the other tools have it; the reasons are in the new `defaultTableReasons`.

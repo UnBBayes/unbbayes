@@ -16,6 +16,19 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 [guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
 referência.
 
+## Novidades da 1.2.2
+
+Uma correção: as ferramentas do servidor são as mesmas da 1.2.1 (36).
+
+- **`create_network` funciona no Claude Desktop.** O resultado dele não falha mais no esquema de saída que o Claude
+  Desktop confere: `defaultTables` volta a listar os nomes dos nós, como o esquema diz, e o novo
+  `defaultTableReasons` diz por que cada tabela ficou no padrão. Um `create_network` que falha deixa a rede aberta
+  como estava.
+- **As redes da galeria abrem pelo nome na extensão.** `child`, `hailfinder`, `insurance`, `sachs` e `win95pts`
+  vêm junto, só para leitura, com a atribuição. Quando um arquivo não abre, o erro cita a pasta de redes e as redes
+  incluídas e diz para copiar o arquivo para a pasta de redes.
+- **O job de publicação roda numa tag de versão.** A condição dele não pula mais tags no estilo `mcp-v1.2.1`.
+
 ## Novidades da 1.2.1
 
 Uma versão pequena: as ferramentas do servidor são as mesmas da 1.2.0 (36).

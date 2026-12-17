@@ -14,6 +14,18 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
+## What's new in 1.2.2
+
+A patch: the server's tools are the same as 1.2.1 (36).
+
+- **`create_network` works in Claude Desktop.** Its result no longer fails the output schema that Claude Desktop
+  checks: `defaultTables` lists plain node names again, as the schema says, and the new `defaultTableReasons` says
+  why each table was left at its default. A failed `create_network` leaves the open network as it was.
+- **The gallery's networks open by name in the extension.** `child`, `hailfinder`, `insurance`, `sachs` and
+  `win95pts` are bundled with it, read-only, with their attribution. When a file cannot be opened, the error names
+  the networks folder and the bundled networks and says to copy the file into the networks folder.
+- **The publish job runs at a release tag.** Its condition no longer skips `mcp-v1.2.1`-style tags.
+
 ## What's new in 1.2.1
 
 A small release: the server's tools are the same as 1.2.0 (36).
