@@ -153,7 +153,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"descriptionLabel","Descrição:"},
 		{"ordereableLabel", "É Ordenável"}, 
 		{"evaluateToolTip","Avaliar rede probabilística"},
-		{"compileToolTip","Compilar árvore de junção"},
+		{"compileToolTip","Compilar rede bayesiana"},
 		{"moreToolTip","Adicionar estado"},
 		{"lessToolTip","Remover estado"},
 		{"arcToolTip","Inserir Arco"},
