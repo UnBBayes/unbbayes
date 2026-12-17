@@ -22,8 +22,9 @@ asks what an alarm says about an intruder. Use it to run SBNs in your own progra
 - Java 21 and a JDK (`javac`).
 - The UnBBayes download from the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), unzipped:
   `unbbayes.jar` and the `lib/` folder.
-- The SBN and Learning plug-ins, `unbbayes.prs.sbn.plugin-<version>-dist.zip` and
-  `unbbayes.learning-<version>-dist.zip` from the same release, unzipped into the `plugins/` folder
+- The SBN plug-in, `unbbayes.prs.sbn.plugin-<version>-dist.zip` from the same release, and the Learning plug-in
+  1.15.0, `unbbayes.learning-1.15.0-dist.zip` from Learning's own release, [learning-v1.15.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0), both unzipped
+  into the `plugins/` folder
   ([Install the SBN plug-in](sbn.md#install-the-sbn-plug-in)). The SBN folder's `examples/` has the network,
   `intruder.net` (described in [The network](sbn.md#the-network)).
 
