@@ -229,6 +229,13 @@ public final class EvalRunner {
 				if (direct != null) {
 					more.add(direct);
 				}
+				// #1877: tables of more than 4 rows are summed up, not listed
+				if (expect.optBoolean("capBigTables")) {
+					String uncapped = EvalGrader.bigTables(net, answer);
+					if (uncapped != null) {
+						more.add(uncapped);
+					}
+				}
 				if (expect.has("sources")) {
 					String off = EvalGrader.sources(new ArrayList<String>(sources), DOCS_SITE, expect.getJSONArray("sources"));
 					if (off != null) {

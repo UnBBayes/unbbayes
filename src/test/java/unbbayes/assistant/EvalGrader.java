@@ -374,6 +374,32 @@ final class EvalGrader {
 	}
 
 	/**
+	 * Big tables in a build answer (#1877): for a node whose table has more than 4 rows (one row
+	 * per combination of its parents' states), the answer gives the highest and lowest and points
+	 * to the node, as the build prompt asks, instead of listing every row. It passes when the
+	 * answer says to open the node or names its N rows.
+	 *
+	 * @param net    the network the build ended with
+	 * @param answer the build's answer text
+	 * @return null when it passes or no table is that big, otherwise which tables went uncapped
+	 */
+	static String bigTables(ProbabilisticNetwork net, String answer) {
+		List<String> big = new ArrayList<String>();
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			int rows = 1;
+			for (unbbayes.prs.INode parent : net.getNodeAt(i).getParentNodes()) {
+				rows *= parent.getStatesSize();
+			}
+			if (rows > 4) {
+				big.add(net.getNodeAt(i).getName() + " (" + rows + " rows)");
+			}
+		}
+		String text = answer == null ? "" : answer.toLowerCase(java.util.Locale.ROOT);
+		boolean capped = text.contains("open the node") || text.matches("(?s).*\\ball \\d+ rows\\b.*");
+		return big.isEmpty() || capped ? null : "big tables listed in full, not capped: " + big;
+	}
+
+	/**
 	 * What the first turn of a direct build did (#1059, Rommel's #1725 decision): asked to build
 	 * a network and given no numbers, the assistant fills every table with its own suggestion and
 	 * shows the network working in the same turn, before asking whether to change anything.
