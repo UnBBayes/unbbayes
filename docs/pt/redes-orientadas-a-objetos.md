@@ -133,7 +133,7 @@ para ver as duas.
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/light/03-sections.png#only-light)
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/dark/03-sections.png#only-dark)
 
-2. Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O
+2. Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O
    UnBBayes liga as seções numa árvore (a *hiperárvore*) e mostra uma seção, a *ativa*, compilada: sua árvore
    de evidências e seus nós com as probabilidades.
 

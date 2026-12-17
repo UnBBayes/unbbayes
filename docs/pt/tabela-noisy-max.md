@@ -93,7 +93,7 @@ com as duas, o paciente escapa da febre só se as duas falharem, 0,2 × 0,1 = 0,
 
 ## 4. Compile e pergunte por quê
 
-1. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. Leia a
+1. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. Leia a
    probabilidade de febre em **Fever**.
 2. O paciente tem febre: na árvore de evidências, sob **Fever**, dê um duplo clique em **yes**.
 3. Clique em **Propagar as evidências** (*Propagate evidence*).

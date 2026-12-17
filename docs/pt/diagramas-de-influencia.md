@@ -99,7 +99,7 @@ do nó de chance; veja
 
 ## 3. Compile: ela deve testar?
 
-Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. A árvore de
+Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. A árvore de
 evidências à esquerda mostra probabilidades para os nós de chance e, para cada nó de decisão, a **utilidade
 esperada** de cada opção, um número, não uma porcentagem:
 

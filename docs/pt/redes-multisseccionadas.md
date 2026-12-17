@@ -89,7 +89,7 @@ arquivos ([#549](https://github.com/UnBBayes/unbbayes/issues/549)), então a sua
 
 ## 2. Compile
 
-Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O UnBBayes
+Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O UnBBayes
 liga as seções numa árvore, a *hiperárvore*, pelos nós compartilhados, e compila cada uma. A lista vira essa
 árvore, e uma seção, a *ativa*, mostra a árvore de evidências e os nós com suas probabilidades.
 
