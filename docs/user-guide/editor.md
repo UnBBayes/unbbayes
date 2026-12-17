@@ -127,11 +127,41 @@ The list at the left of the table applies a function to the whole table when you
 ### Copy and paste
 
 On the canvas, Ctrl+A selects all nodes, Ctrl+C copies the selected nodes, Ctrl+X cuts them and Ctrl+V
-pastes: copying `A` and pasting gives a node `A_1`. On `main`, the arcs are not pasted: cutting the whole
-Asia network and pasting it gives the eight nodes without arcs ([#9](https://github.com/UnBBayes/unbbayes/issues/9)).
-`main` has no Edit menu and no undo; they are in open pull requests
-([#17](https://github.com/UnBBayes/unbbayes/pull/17), [#23](https://github.com/UnBBayes/unbbayes/pull/23),
-[#26](https://github.com/UnBBayes/unbbayes/pull/26)).
+pastes: copying `A` and pasting gives a node `A_1`. The same commands are in the **Edit** menu, with
+**Delete**, **Undo** and **Redo**. The pasted nodes keep the arcs between them and their tables. What
+editing does to the tables of the nodes around them is in the next section.
+
+### What editing does to your tables
+
+Deleting, cutting and pasting change more than the nodes you select. A table has one column per state of the
+node and one row per combination of its parents' states, so when a parent goes away its rows have to go
+too. These are the four things to know; each is pinned by a test in
+[`EditNetworkIntegrityTest`](https://github.com/UnBBayes/unbbayes/blob/main/src/test/java/unbbayes/gui/EditNetworkIntegrityTest.java)
+(named below), on the Chest Clinic network.
+
+- **Delete or cut a node: its arcs go, and the children it leaves behind get an averaged table.** Each child
+  loses that parent. Its table is rewritten, not kept: each row of the new table is the plain average of the
+  old rows over the removed parent's states, so it still adds up to 1. Deleting *Smoker* leaves *Bronchitis*
+  with one row, `0.3, 0.467, 0.233`, the average of its three old rows; the other nodes keep their parents
+  and tables (`deletingAParentLeavesItsChildrenWithAveragedTables`,
+  `cuttingNodesRemovesThemAndRewritesTheTableOfTheNodeLeftBehind`). Deleting a node in the middle shrinks its
+  child's table the same way (`deletingAMiddleNodeKeepsTheOtherLinksAndShrinksTheChildsTable`); deleting a
+  leaf changes nothing else (`deletingALeafChangesNothingElse`).
+- **Paste a cut group: its own arcs and tables come back, but not its arcs to nodes that stayed behind.**
+  Cutting *Asia* and *Tuberculosis* and pasting them gives both back, joined to each other, with their
+  tables. It does not join *Tuberculosis* to *TuberculosisOrCancer* again, and that node keeps the averaged
+  table the cut gave it (`cutThenPasteRestoresTheCutGroupButNotItsLinksToTheNodesLeftBehind`). To put those
+  arcs back, draw them, or use Undo (below).
+- **Paste after the source's parent was deleted: the link is dropped, the table is averaged, and you get a
+  warning.** Copy *LungCancer*, delete *Smoker*, then paste: the new node has no parent, its table is the
+  average of the old rows, and a message names the node and the missing parent
+  (`pastingAfterTheParentWasDeletedDropsTheLinkAveragesTheTableAndWarns`). If the parent is still in the
+  network, a pasted copy of a single node keeps its arc to it
+  (`copyingANodeKeepsItsLinkToAParentThatIsStillThere`).
+- **Undo gives back the old tables.** After a cut or a delete, **Edit > Undo** (Ctrl+Z) restores the whole
+  network: the nodes, their states, their arcs and every table
+  (`undoAfterACutRestoresTheWholeNetwork`, `undoAfterADeleteRestoresTheWholeNetwork`). If you delete
+  something and then see that a table changed, use Undo to get the old tables back.
 
 ### Global options
 
