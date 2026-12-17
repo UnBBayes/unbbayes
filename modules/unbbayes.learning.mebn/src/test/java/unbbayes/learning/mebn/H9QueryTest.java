@@ -95,4 +95,19 @@ public class H9QueryTest {
 		assertTrue(r.largestCliqueCells > 0);
 		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
 	}
+
+	/** R28's comparison of the two forms (#2297): both answer, each is within 1e-6 of the learner, and the measured difference between them is reported. */
+	@Test
+	public void theComparisonReportsTheMeasuredDifferenceBetweenTheHubAndTheDirectForm() throws Exception {
+		java.util.List<JSONObject> halves = new java.util.ArrayList<JSONObject>();
+		JSONObject r = H9Query.compare(new File("src/test/resources/h9"), "h9-05", "case-00", 0, halves::add);
+		assertEquals(r.toString(), "h9-05:case-00:0", r.getString("key"));
+		assertTrue(r.toString(), r.has("hub_vs_direct") && r.getDouble("hub_vs_direct") <= 1e-6);
+		assertTrue(r.toString(), r.getDouble("hub_vs_learner") <= 1e-6 && r.getDouble("direct_vs_learner") <= 1e-6);
+		assertTrue(r.toString(), r.getLong("hub_largest_clique_cells") > 0 && r.getLong("direct_largest_clique_cells") > 0);
+		assertTrue(r.toString(), !r.has("hub_error") && !r.has("direct_error"));
+		assertEquals("the hub half is reported before the direct half runs", 1, halves.size());
+		assertTrue(halves.get(0).toString(), halves.get(0).has("hub_vs_learner") && !halves.get(0).has("direct_vs_learner"));
+		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
+	}
 }

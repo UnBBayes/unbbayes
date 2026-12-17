@@ -596,6 +596,124 @@ def run_all(
     return rows
 
 
+def classify_compare(key: str, code: int, out: str, err: str, rss: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
+    """One row of the hub-vs-direct comparison (R28, #2297) from the JVM of ``H9Query --compare``.
+
+    ``status``: ``compared`` (both forms answered; ``hub_vs_direct`` is the measured difference), ``different`` (that difference is past the bar),
+    ``unchecked`` (only one form answered, ``unchecked_reason`` says which did not and why; both sizes are in the row), ``neither`` (neither
+    answered) or ``failed`` (the JVM gave no record). An unchecked query is never counted as agreeing.
+    """
+    total, one = parse_heavyrun(err)
+    row: dict = {
+        "key": key,
+        "peak_footprint_gb": None if total is None else round(total, 2),
+        "peak_rss_gb": round(rss / GB, 2),
+    }
+    lines = [ln for ln in out.splitlines() if ln.startswith("H9D ")]
+    if not lines:
+        row["status"] = "failed"
+        row["reason"] = "heavyrun stopped it before the hub form answered" if code == HEAVYRUN_EXIT_CAP else (
+            [ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"]
+        )[-1][:200]
+        return row
+    data = json.loads(lines[-1][4:])
+    row.update({k: v for k, v in data.items() if k != "key"})
+    hub_ok, direct_ok = "hub_vs_learner" in data, "direct_vs_learner" in data
+    if not direct_ok and "direct_error" not in data:  # killed from outside after the hub half: the cap, not a Java error
+        row["direct_error"] = (
+            f"heavyrun stopped it: footprint past {limit_gb:.2f} GB" if code == HEAVYRUN_EXIT_CAP else f"no result (exit code {code})"
+        )
+    if hub_ok and direct_ok:
+        row["status"] = "compared" if data["hub_vs_direct"] <= BAR else "different"
+    elif hub_ok or direct_ok:
+        row["status"] = "unchecked"
+        missing = "direct" if hub_ok else "hub"
+        row["unchecked_reason"] = f"the {missing} form did not fit: {row.get(missing + '_error')}"
+    else:
+        row["status"] = "neither"
+    return row
+
+
+def compare_summary(rows: list[dict]) -> dict:
+    """Counts, the worst measured differences and the unchecked list (name and both sizes) of a comparison."""
+    done = [r for r in rows if "hub_vs_direct" in r]
+
+    def worst(field: str) -> float | None:
+        values = [r[field] for r in rows if field in r]
+        return max(values) if values else None
+
+    return {
+        "queries": len(rows),
+        "compared": len(done),
+        "above_bar": [r["key"] for r in done if r["hub_vs_direct"] > BAR],
+        "worst_hub_vs_direct": worst("hub_vs_direct"),
+        "worst_hub_vs_learner": worst("hub_vs_learner"),
+        "worst_direct_vs_learner": worst("direct_vs_learner"),
+        "unchecked": [
+            {
+                "key": r["key"],
+                "reason": r["unchecked_reason"],
+                "hub_largest_clique_cells": r.get("hub_largest_clique_cells"),
+                "direct_largest_clique_cells": r.get("direct_largest_clique_cells"),
+            }
+            for r in rows
+            if r["status"] == "unchecked"
+        ],
+        "neither_form": [r["key"] for r in rows if r["status"] == "neither"],
+        "failed": [r["key"] for r in rows if r["status"] == "failed"],
+    }
+
+
+def render_compare(rows: list[dict], summary: dict) -> str:
+    out = [
+        "# Hub form vs direct form (R28)",
+        "",
+        f"{summary['queries']} queries; **{summary['compared']} compared** (both forms answered): worst hub vs direct "
+        f"{summary['worst_hub_vs_direct']}, worst hub vs learner {summary['worst_hub_vs_learner']}, worst direct vs learner {summary['worst_direct_vs_learner']}. "
+        f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}.",
+        "",
+        f"## Unchecked: answered by one form only ({len(summary['unchecked'])})",
+        "",
+    ]
+    out += [
+        f"- `{u['key']}`: {u['reason']}; hub largest clique {_cells(u['hub_largest_clique_cells'])} cells, direct {_cells(u['direct_largest_clique_cells'])} cells"
+        for u in summary["unchecked"]
+    ] or ["none"]
+    out += ["", f"Neither form answered: {', '.join(summary['neither_form']) or 'none'}. No record: {', '.join(summary['failed']) or 'none'}.", ""]
+    return "\n".join(out)
+
+
+def compare_all(
+    h9dir: Path,
+    out: Path,
+    heavyrun: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    only: list[str] | None = None,
+    xmx: str = XMX,
+    limit_gb: float = PEAK_LIMIT_GB,
+    engine: dict | None = None,
+) -> list[dict]:
+    """Every query that is listed, hub form then direct form in one JVM, one JVM at a time under heavyrun (the same memory rules as :func:`run_all`)."""
+    rows: list[dict] = []
+    for theory, case, q in list_queries(h9dir, only):
+        key = f"{theory}:{case}:{q}"
+        jvm = mtheory.java_command(
+            ["--compare", str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{xmx}",)
+        )
+        code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
+        row = classify_compare(key, code, so, se, rss, limit_gb)
+        rows.append(row)
+        print(f"{key}: {row['status']} hub vs direct {row.get('hub_vs_direct', '-')}", flush=True)
+        out.mkdir(parents=True, exist_ok=True)
+        summary = compare_summary(rows)
+        (out / "h9-compare.json").write_text(
+            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "summary": summary, "queries": rows}, indent=1) + "\n"
+        )
+        (out / "h9-compare.md").write_text(render_compare(rows, summary) + "\n" + (render_engine(engine) + "\n" if engine else ""))
+    return rows
+
+
 def sizes_summary(rows: list[dict], limits: tuple[int, ...] = LIMITS) -> dict:
     """How many queries have a largest clique above each limit L, of those that could be sized."""
     sized = [r["largest_clique_cells"] for r in rows if r.get("largest_clique_cells") is not None]
@@ -740,6 +858,12 @@ def main(argv: list[str] | None = None) -> int:
         help="no inference: the largest clique of every query, triangulated before inference",
     )
     p.add_argument(
+        "--compare-direct",
+        action="store_true",
+        dest="compare_direct",
+        help="hub form vs direct form of every query, one JVM each (R28, #2297); writes h9-compare.json and .md; the engine record is the hub form's",
+    )
+    p.add_argument(
         "--require-citable",
         action="store_true",
         help="refuse (exit 4) unless the core, the plug-in and the harness each have the commit of a clean checkout and a content hash: the run that sets L",
@@ -751,6 +875,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
+    if args.compare_direct and args.sizes:
+        p.error("--compare-direct and --sizes are different runs")
     if args.require_citable and args.allow_old_core:
         p.error("--require-citable is for the run that sets L; --allow-old-core is for a comparison: never both")
     if args.heavy:
@@ -777,6 +903,11 @@ def main(argv: list[str] | None = None) -> int:
     engine["largest_states"], engine["largest_states_where"] = states, states_where
     if refused:
         return refused
+    if args.compare_direct:
+        crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
+        if any(r["status"] == "different" for r in crows):
+            return 1
+        return 3 if any(r["status"] in ("neither", "failed") for r in crows) else 0  # an unchecked query is listed, not a failure
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1

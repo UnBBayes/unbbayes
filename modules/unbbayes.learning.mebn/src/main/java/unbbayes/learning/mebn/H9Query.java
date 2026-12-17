@@ -81,6 +81,97 @@ public final class H9Query {
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
+	/** One form of one query, as {@link #compare} runs it: the posterior, or why none (an out-of-memory error), and the size of the largest clique. */
+	private static final class Form {
+		double[] marginals;
+		long cells = -1;
+		String error;
+		double seconds;
+	}
+
+	private static Form answer(File h9dir, String theoryName, String caseName, int index, boolean hubCounts) throws Exception {
+		String before = System.getProperty("h9.hubcounts");
+		if (hubCounts) {
+			System.clearProperty("h9.hubcounts");
+		} else {
+			System.setProperty("h9.hubcounts", "false");
+		}
+		Form f = new Form();
+		long start = System.currentTimeMillis();
+		Prepared p = null;
+		try {
+			File dir = new File(h9dir, theoryName);
+			p = prepare(read(new File(dir, "theory.json")), theoryName, read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json")), index);
+			RoundTrip.Result r = RoundTrip.query(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+			f.marginals = r.marginals;
+			f.cells = r.largestCliqueCells;
+		} catch (OutOfMemoryError e) {
+			f.error = "OutOfMemoryError";
+			f.marginals = null;
+			if (p != null) { // the triangulation alone is far smaller than the tables: the size of what did not fit
+				try {
+					f.cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+				} catch (Throwable t) {
+					f.cells = -1;
+				}
+			}
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.hubcounts");
+			} else {
+				System.setProperty("h9.hubcounts", before);
+			}
+		}
+		f.seconds = (System.currentTimeMillis() - start) / 1000.0;
+		return f;
+	}
+
+	private static void putForm(JSONObject out, String name, Form f, JSONArray expected) {
+		out.put(name + "_largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells).put(name + "_seconds", f.seconds);
+		if (f.error != null) {
+			out.put(name + "_error", f.error);
+		} else {
+			double worst = 0;
+			for (int i = 0; i < expected.length(); i++) {
+				worst = Math.max(worst, Math.abs(expected.getDouble(i) - f.marginals[i]));
+			}
+			out.put(name + "_vs_learner", worst);
+		}
+	}
+
+	/**
+	 * One query answered by the hub-count form (the default) and then by the direct form ({@code h9.hubcounts=false}) in this JVM, for the hub-vs-direct
+	 * comparison of R28 (#2297): the largest clique of each form, the difference of each posterior to the learner's, and, when both answered, the
+	 * measured difference between the two ({@code hub_vs_direct}, the worst over the states). A form that runs out of memory has an
+	 * {@code *_error} and no difference; the query is then unchecked, never counted as agreeing. {@code onHub} gets the record after the hub half
+	 * (the driver keeps it if the direct half is killed by the memory cap).
+	 */
+	public static JSONObject compare(File h9dir, String theoryName, String caseName, int index, java.util.function.Consumer<JSONObject> onHub) throws Exception {
+		File dir = new File(h9dir, theoryName);
+		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
+		JSONObject query = fx.getJSONArray("queries").getJSONObject(index);
+		JSONArray expected = query.getJSONArray("expected");
+		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(query)).put("pruner", RoundTrip.pruner());
+		Form hub = answer(h9dir, theoryName, caseName, index, true);
+		putForm(out, "hub", hub, expected);
+		if (onHub != null) {
+			onHub.accept(new JSONObject(out.toString()));
+		}
+		double[] hubMarginals = hub.marginals;
+		hub = null;
+		System.gc(); // the hub form's tables are not needed for the direct half
+		Form direct = answer(h9dir, theoryName, caseName, index, false);
+		putForm(out, "direct", direct, expected);
+		if (hubMarginals != null && direct.marginals != null) {
+			double worst = 0;
+			for (int i = 0; i < hubMarginals.length; i++) {
+				worst = Math.max(worst, Math.abs(hubMarginals[i] - direct.marginals[i]));
+			}
+			out.put("hub_vs_direct", worst);
+		}
+		return out;
+	}
+
 	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
 	public static JSONObject sizes(File h9dir, String theoryName, String caseName, int index) throws Exception {
 		File dir = new File(h9dir, theoryName);
@@ -186,8 +277,17 @@ public final class H9Query {
 			}
 			System.exit(0);
 		}
+		if (args.length == 5 && args[0].equals("--compare")) {
+			// the last "H9D" line is the whole record; the first is the hub half alone, which stays if the direct half is killed from outside
+			JSONObject both = compare(new File(args[1]), args[2], args[3], Integer.parseInt(args[4]), hubHalf -> {
+				System.out.println("H9D " + hubHalf);
+				System.out.flush();
+			});
+			System.out.println("H9D " + both);
+			System.exit(0);
+		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX]");
+			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --compare H9DIR THEORY CASE INDEX");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));
