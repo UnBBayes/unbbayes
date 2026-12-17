@@ -479,3 +479,14 @@ def test_require_citable_and_allow_old_core_are_refused_together(tmp_path: Path,
     with pytest.raises(SystemExit) as e:
         h9_run.main([str(tmp_path), "--out", str(tmp_path), "--require-citable", "--allow-old-core"])
     assert e.value.code == 2
+
+
+def test_the_engine_record_always_says_whether_an_old_core_was_allowed(monkeypatch):
+    info = {f"{k}_{f}": v for k in ("core", "plugin", "harness") for f, v in (("commit", "abc"), ("digest", "d" * 64))}
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(min_fill=False), **info})
+    engine, _ = h9_run.check_engine(allow_old_core=True)
+    assert engine["allow_old_core"] is True and engine["citable"] is False and any("R30" in w for w in engine["not_citable"])
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(), **info})
+    engine, _ = h9_run.check_engine()
+    assert engine["allow_old_core"] is False and engine["citable"] is True and engine["not_citable"] == []
+    assert h9_run.not_citable({**info, "allow_old_core": True}) != []

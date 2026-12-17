@@ -337,6 +337,8 @@ def not_citable(info: dict) -> list[str]:
     what built them: the content digest is the proof of the classes, the commit says where they came from): a source built from a dirty checkout, or without a commit or a content
     hash (a class folder outside a git checkout has no commit; a jar has no commit and only its own sha256)."""
     out = []
+    if info.get("allow_old_core"):
+        out.append("old core allowed (--allow-old-core, R30): the core is not the frozen one")
     for k in ("core", "plugin", "harness"):
         commit = info.get(f"{k}_commit")
         if commit is None:
@@ -390,11 +392,11 @@ def check_engine(
     without #2109's min-fill or #2151's restarts; it is printed and recorded in the engine (and so in every report), never silent.
     """
     engine = engine_info(classpath, java)
+    engine["allow_old_core"] = bool(allow_old_core)  # always written, False included: R30 needs it shown, an absent key is not "not used"
     problems = engine_problems(engine)
     if allow_old_core:
         waived = [pr for pr in problems if any(tag in pr for tag in OLD_CORE_PROBLEMS)]
         if waived:
-            engine["allow_old_core"] = True
             print(
                 "WARNING --allow-old-core: " + "; ".join(waived) + " (comparison only, never a freeze run)",
                 file=sys.stderr,
