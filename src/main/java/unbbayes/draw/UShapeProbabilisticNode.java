@@ -485,7 +485,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	     	
 	     	if( STYPE_NONE == getShapeType() )
 	     	{
-	     		item = new JMenuItem("Belief bar");
+	     		item = new JMenuItem(resource.getString("popupBeliefBar"));
 	     		     		
 				item.addActionListener
 				(	
@@ -504,7 +504,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	     	else
 	     	if( STYPE_BAR == getShapeType() )
 	     	{
-	     		item = new JMenuItem("Default Shape");
+	     		item = new JMenuItem(resource.getString("popupDefaultShape"));
 		     		
 				item.addActionListener
 				(	

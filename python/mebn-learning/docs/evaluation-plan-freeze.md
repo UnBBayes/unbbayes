@@ -30,7 +30,9 @@ amendment concerns B1 only and changes nothing that H1 to H10 use.
 When version 1.4 was written, development runs of H9 had been seen (#2053, #2068, #2076) and no confirmatory data
 of H9 existed. Confirmatory data of H1, H2 and H6 existed; the amendment concerns H9 only. On the development run of
 `G-main/200`, 1 query of 1000 did not fit (h9-12 case-00 q3, largest clique 1,162,261,467 cells), and a query of
-387,420,489 cells peaked at 19.33 GB of resident memory, one process per query. These are development figures, not
+387,420,489 cells peaked at 19.33 GB of resident memory, one process per query [these two figures are unverified
+and not relied on: they don't come from the committed development cases, and their generation can't be identified;
+entry 48]. These are development figures, not
 L: L is the largest number of cells such that every development query at or under it stayed under 20.00 GB of peak
 physical footprint (reading R27) in the frozen harness's measurement, rounded down to two significant figures, and
 it is written in the run freeze.
@@ -640,7 +642,8 @@ and R15 and R16 in
       peak footprint, the peak RSS and the time. The rule is judged on the footprint.
     - A query that doesn't fit, or that `heavyrun` stops at 20 GB, is treated by R23. In the
       development run on `G-main/200` that was one query of 1000 (h9-12 case-00 q3, largest clique
-      1,162,261,467 cells).
+      1,162,261,467 cells) [unverified and not relied on: not from the committed development cases, where that
+      query has 6 cells; entry 48].
     - R23 makes H9 inconclusive if one registered query can't be built. So a size guard on the
       drawing of queries (a largest clique of at most a fixed number of cells, set from development
       measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
@@ -826,3 +829,209 @@ and R15 and R16 in
     - **Larger in the count form.** Any query whose largest clique is still larger in the count form than in the
       direct form is reported in its own row, with both sizes, whether or not it is under L. L is measured, never
       chosen to avoid such a query.
+44. **R37 (reading): which build ran, in the reports that set L and that register H9.** Ruled by the Org research
+    lead on 17 December 2026 at 02:22 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792741485). It adds to R30 (entry 37). Only
+    development runs had been seen. No confirmatory H9 data existed. The harness change is #2296 (pull request #2298).
+    - **Two fields per source.** For each of the three code sources (the core, the MEBN plug-in and the learning
+      harness), the engine block of the report that sets L and of the confirmatory H9 run carries, both written by
+      the harness:
+      - the commit of a clean checkout. A source reported as `+dirty`, or with no commit, makes the run not
+        citable;
+      - a content hash of the exact classes that ran: sha256 over the sorted list of each `.class` file's
+        relative path and sha256 (a jar is hashed as a file).
+    - **A citable run refuses to start** (`--require-citable`) if either field is missing for any source, or if any
+      source is `+dirty`. A development run may record `+dirty` and go on. It can't set L or count for H9.
+    - **Nothing by hand.** A commit or hash written into a freeze entry by hand doesn't count. Packing classes into
+      jars to get a hash is not enough, because the commit is lost.
+    - **The other fields stay.** R30's field (no `--allow-old-core`) and the pruner field (R31, R32) stay in the same
+      engine block.
+    - **Development evidence.** A development run from a clean checkout, with all three commits but no hash, can be
+      cited as development evidence. It can't set L.
+45. **H9 run freeze, part 1: the frozen harness.** Recorded by the Org research lead on 17 December 2026, before the
+    run that sets L and before any confirmatory H9 data. Plan version 1.4, pinned to `763ddcb18` (row 1.4 above).
+    Part 2, a later entry, records L and its run. Part 3 records the confirmatory cases.
+    - **The frozen commit.** Main at `08f75d254c21929e69d1b206a6a07b31fd06728f`. The core, the MEBN plug-in, the
+      exporter and the learning harness (Java and Python) are all built from a clean checkout of this commit. It
+      contains:
+      - #2151's seeded restarts (core `7dd6f3c78`), R30;
+      - #2093;
+      - R28's count form as the default (#2175, pull request #2195; R35, entry 42), with R36's two-state helpers and
+        guard (pull requests #2267 and #2275);
+      - R29's state check, R30's refusals and the `allow_old_core` field in the engine block (#2127, `ab2eda16a`);
+      - the size cap and its redraw (#2138, `f58d7a6e1`);
+      - R37's commit, hash and `--require-citable` (#2296, `186bccb55`);
+      - the comparison of the two forms (#2297, `08f75d254`).
+    - **One change allowed after this.** Between this commit and the confirmatory run, the code may change only in
+      `SIZE_CAP_CELLS` in `python/mebn-learning/src/mebn_learning/h9.py`, set to L by part 2. The freeze record and
+      the docs may change too. Part 3 shows this with the diff of the code between the two commits. Any other code
+      change means a new part 1, and L is measured again.
+    - **The run that sets L.** On the 20 development theories and cases committed under
+      `modules/unbbayes.learning.mebn/src/test/resources/h9` (R24's development seeds), with the frozen commit:
+      - **memory:** `python -m mebn_learning.h9_run ... --require-citable` with `heavyrun` at 20 GB. It runs all 1000
+        queries, each in its own JVM, in the count form, and gives each query's largest clique and peak physical
+        footprint (R27);
+      - **both forms:** `--compare-direct --require-citable` gives the count form against the direct form and
+        against the learner, for every query that fits in at least one form (R28 condition 5, R33);
+      - **the pruner** is the default, Bayes-ball. `pruner_forced` is null and no `-Dh9.pruner` is set (R31,
+        R32). The confirmatory run uses the same setting;
+      - **never** `--allow-old-core` or `--heavy`.
+    - **What part 2 quotes from the reports** of both runs:
+      - the three commits, equal to the frozen commit and not `+dirty`, and the three hashes;
+      - `allow_old_core` false and no "OLD CORE ALLOWED" line;
+      - `core_has_2151_restarts` true, and the triangulation constants;
+      - `pruner` `bayes-ball` with `pruner_forced` null;
+      - the largest state count, at most 10 (R29).
+      A report that fails any of these sets nothing (R30). The run is made again.
+    - **L and R28's acceptance** come from these two runs only:
+      - L by amendment 4's rule: the largest number of cells such that every development query at or under it
+        stayed under 20.00 GB of peak physical footprint, rounded down to two significant figures. It isn't set
+        past the largest measured query;
+      - R28's acceptance by its condition 5 and R33: a query the count form loses, by size or by an exception, out
+        of memory or the safety net, while the direct form answers, fails it (ruling of 17 December on pull request
+        #2307, https://github.com/UnBBayes/unbbayes/pull/2307#issuecomment-7794083197).
+      Earlier development runs are evidence only, and their figures aren't carried into the record.
+    - **Before the confirmatory run (part 3):**
+      - the confirmatory cases are drawn with the cap at L (#2138). Redraws, and queries not drawn (`max_attempts` or
+        `no_candidates`), are counted by kind (R25);
+      - R24's floor is checked on the queries actually drawn. A shortfall needs an amendment, which needs Rommel's
+        agreement, before any run;
+      - the frozen theories are scanned for #2192's pattern (R34), and the result is stated.
+46. **R38 (reading): which development cases set L.** Ruled by the Org research lead on 17 December 2026 at 05:51
+    UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7796641581), and applied at
+    05:55 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7796712159). No confirmatory H9 data
+    existed.
+    - **What had been seen.** Every earlier development size measurement of H9 had used uncommitted
+      work-in-progress cases from another worktree, with the same theory names and query keys as the committed
+      cases but different content. Run (1) of entry 45 on the committed cases had finished and been reported.
+      The rule doesn't depend on either result.
+    - **The rule.** Amendment 4's "frozen harness's development measurement" is made on the cases that the generator
+      at the frozen commit draws from R24's development seeds, without a cap, from a clean checkout:
+      - uncommitted cases never set L;
+      - committed cases count only if they are identical to that draw.
+    - **Applied.** At a clean `08f75d254`, the regenerated cases differed from the committed ones only in each case's
+      `selection` bookkeeping. The 20 theories were byte-equal and all 1000 queries were equal. Because the files
+      weren't byte-identical, the strict branch applied:
+      - the runs of entry 45 on the committed cases are superseded, kept as diagnostic evidence, never cited;
+      - both runs were made again at the frozen code on the regenerated cases;
+      - those cases replaced `resources/h9` as data only (#2325, pull request #2328).
+47. **R39 (reading): a finite L when every development query fits the budget.** Ruled by the Org research lead on
+    17 December 2026 at 07:35 UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7798773501).
+    No confirmatory H9 data existed. The development measurement of entry 45, as repeated under R38, had been seen.
+    - **The wording.** Amendment 4 defines L as "the largest number of cells such that every development query with
+      a largest clique at or under it stayed under 20.00 GB of peak physical memory, rounded down to two significant
+      figures".
+    - **The problem.** When every development query stays under 20.00 GB, the condition holds for every number of
+      cells. Read literally, the rule then gives no finite L.
+    - **The reading.** The largest number is taken over the sizes the measurement covers. L is the largest measured
+      largest clique, rounded down to two significant figures as the plan says.
+    - **Why it is the only defensible reading.**
+      - **It extrapolates nothing.** No query of a larger size was measured, so none "stayed under" the budget.
+      - **The alternatives can't be used:**
+        - no finite L leaves the cap undefined;
+        - a value from memory headroom would be a model the plan doesn't contain, chosen after the measurement was
+          seen;
+        - any other choice is an amendment, which needs Rommel's agreement.
+      - **Its cost is stated.** Larger confirmatory queries are redrawn and counted (#2138, R25).
+    - **Timing.** This is a choice made before part 3 and before any confirmatory draw. Part 2 (entry 48) applies it.
+48. **H9 run freeze, part 2: L and R28's acceptance.** Recorded by the Org research lead on 17 December 2026. No
+    confirmatory H9 data exist, and no confirmation seed exists. The evidence is committed under
+    `python/mebn-learning/docs/evidence/l-run-08f75d254/` (pull request #2342, merged as `d3175a811`), with `SHA256SUMS`.
+    - **Input.** The cases that a clean `08f75d254` regenerates from R24's development seeds (1 to 21 without 7).
+      The sha256 of all 261 files is in `h9dir-sha256.txt`. They equal `resources/h9` on main since pull request
+      #2328, file by file (checked by the research lead).
+    - **The runs**, both from a clean checkout of `08f75d254` with `--require-citable`, one JVM per query, under
+      `heavyrun` at 20 GB:
+      - run 1 (`run1-memory/`): the memory run on all 1000 queries in the count form;
+      - run 2 (`run2-compare/`): `--compare-direct`, both forms.
+    - **Fields quoted from both engine blocks** (entry 45; R30, R31, R32, R37):
+      - `core_commit`, `plugin_commit` and `harness_commit` are all `08f75d254c21929e69d1b206a6a07b31fd06728f`, none
+        `+dirty`;
+      - the digests are `core_digest` `7470ce6908f8a8a56c3d875477024b9dabbbbb138296600d3efe1038e4257b25`,
+        `plugin_digest` `e9ba35801f62ca2bb2660bcd8185c98e979f1e11d228e06283580bdb50d4461c` and `harness_digest`
+        `2c0cca569c66b25ba7e740f5a6a4e479e9467125a3d2c3d72e534cb89af36c73`;
+      - `citable` true, `not_citable` empty, `allow_old_core` false;
+      - `core_has_2151_restarts` true;
+      - `pruner` `bayes-ball`, `pruner_forced` null;
+      - `largest_states` 4 (R29's limit is 10).
+    - **Run 1.** All 1000 queries ok, with no safety net fired:
+      - largest clique 131,072 cells (two queries);
+      - largest peak physical footprint 1.28 GB;
+      - worst difference from the learner 4.17e-7.
+    - **L = 130,000 cells, by the frozen rule, with two development queries above it by design.**
+      - **The rule** (plan 1.4, §5, H9, "Size cap"): "L is fixed in the run freeze from the measurement of the
+        frozen harness on development data, each query in its own process as for the run: the largest number of
+        cells such that every development query with a largest clique at or under it stayed under 20.00 GB of peak
+        physical memory, rounded down to two significant figures."
+      - **The arithmetic:**
+        - **Every query stayed under the budget.** In run 1 every one of the 1000 development queries stayed under
+          20.00 GB, the highest at 1.28 GB.
+        - **So the rule's maximum is the largest measured clique.** Read literally, the condition then holds for any
+          number of cells, and the rule gives no finite L. By R39 (entry 47) the largest number is taken over the
+          measured sizes. That makes it the largest measured clique, 131,072 (2^17).
+        - **Rounded down.** Rounding 131,072 down to two significant figures gives 130,000.
+        - **No extrapolation.** Memory headroom isn't used to go further.
+      - **Above L by design.** The rounding down is the plan's own, a conservative step. So two development queries
+        in the count form, the form of the run (R35), have a largest clique above L: h9-10:case-00:2 and
+        h9-20:case-03:1, both with a hidden cause and evidence, at 131,072 cells. In the direct form, which isn't
+        run, seven are (those two and five of h9-10 that the count form brings down to 768 cells).
+      - **What the cap does with them.** Nothing, in the development set: development queries aren't registered,
+        drawn with the cap or redrawn. The cap acts only when the confirmatory cases are drawn (#2138). A confirmatory
+        query above 130,000 cells is redrawn by the rule that drew it, and counted by kind (R25). If it reaches the
+        maximum of attempts it is reported as not drawn, and R24's floor is checked on the queries actually drawn
+        (part 3). The sizing pass below found no query above L on 20 fresh development seeds.
+      - **Not 131,072.** Setting L at 131,072, or anywhere above 130,000, would set aside the plan's rounding, and
+        that needs an amendment with Rommel's agreement. None is proposed: the rounding costs the claim only cliques
+        between 130,000 and 131,072 cells, and the sizing pass shows no such query on fresh seeds.
+    - **R28's acceptance is met** (conditions 5 and 6, R33, and the ruling on #2307). Run 2 compared all 1000
+      queries:
+      - **Over the bar:** none.
+      - **Unchecked, direct-only, not built, or mismatched with the learner:** none. The count form never threw,
+        ran out of memory or hit the safety net.
+      - **Worst differences:** count against direct 3.58e-7, count against the learner 4.17e-7, direct against
+        the learner 1.88e-7.
+      - **Largest clique:** 131,072 cells in both forms. The largest footprint is 1.26 GB for the count form and
+        1.29 GB for the direct form.
+      The count form stays R28's default (R35, entry 42), even though no committed development query needs it to fit.
+      - **The two queries above L still count for the acceptance.** R28's acceptance tests whether the encoding is
+        exact. It isn't a test of the claim's range. R33 (entry 40) makes it cover every development query that fits
+        the 20.00 GB budget, which includes queries above L. Both queries above L agree:
+        - h9-10:case-00:2: count against the learner 5.0e-8, count against direct 0;
+        - h9-20:case-03:1: count against the learner 2.6e-8, count against direct 0.
+        Leaving them out would only remove two passing comparisons. The acceptance holds with or without them.
+    - **Own row (R36, entry 43).** The count form's largest clique is larger than the direct form's in 124 queries
+      and smaller in 138. The per-query sizes of both forms are in `run2-compare/h9-compare.json`.
+    - **R24's floor, checked by sizes only, before the run freeze.** The plan was posted beforehand on #2076
+      (comment 7796712159):
+      - **What was sized.** At a clean `08f75d254`, the next 20 development seeds that qualify under R24's rule
+        were drawn from 22 up. Seeds 22 to 41 were kept and none skipped (`sizing-seeds-22-41/seeds.json`). Each
+        query was sized by build and triangulation only.
+      - **Result.** The largest clique is 13,122 cells. None of the 1000 queries is above L, so the cap would cause
+        no redraw and no query "not drawn".
+      - **No change is proposed.** The check could only have led to an amendment proposal to Rommel.
+    - **Seeds.** Seeds 1 to 50 have been used in development: the development set, the sizing pass, and a trial
+      of the seed rule up to 50. None of them is used for confirmation. Confirmation seeds derive from the SHA of
+      the run-freeze commit (plan §1, rule 2).
+    - **Earlier figures and the readings they informed.** Several figures quoted while the harness was being
+      prepared came from the work-in-progress cases of entry 46, or from a generation that can't be identified:
+      - **The two figures** in this record's 1.4 note and in entry 34 (1,162,261,467 cells; 387,420,489 cells at
+        19.33 GB) are marked there as unverified and not relied on. On the committed cases the h9-12 query in
+        question has 6 cells in both forms, and every h9-12 query has at most 24 cells in the direct form.
+        Amendment 4's rule doesn't depend on them.
+      - **The observations behind R35 (entry 42) and R36 (entry 43)** came from the work-in-progress cases. Neither
+        rule depends on sizes:
+        - R35 follows from R28's text;
+        - R36 is an encoding, accepted here by run 2.
+        On the counting cases, no query is above 2^20 cells in either form, and the count form is larger in 124
+        queries and smaller in 138.
+      - **R28's sizing context** (the count of development queries the direct form fitted, discussed when R28 was
+        ruled) is superseded by run 2: the direct form fits all 1000.
+      - **R31's identity evidence** for the Bayes-ball pruner is being re-checked on the counting cases by the
+        MEBN Learning research lead. Part 3 cites that re-check before the confirmatory run. If R31 fails, the
+        pruner changes, and L is measured again.
+    - **Next (part 3).** After this entry merges:
+      - `SIZE_CAP_CELLS` in `python/mebn-learning/src/mebn_learning/h9.py` is set to 130,000 in its own pull request,
+        the only code change entry 45 allows;
+      - part 3 records that diff;
+      - part 3 records the confirmatory draw with the cap, with redraws and queries not drawn counted by kind (R25);
+      - part 3 records R24's floor on the queries drawn and the #2192 scan of the confirmatory theories (R34).

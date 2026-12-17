@@ -409,3 +409,309 @@ def test_a_pruner_that_is_not_bayes_ball_or_that_is_forced_is_refused_and_only_t
         capsys.readouterr()
     monkeypatch.setattr(h9_run, "engine_info", lambda classpath=None, java=None: _engine())
     assert h9_run.check_engine()[1] == 0
+
+
+def _write_classes(root: Path, files: dict[str, bytes]) -> None:
+    for rel, data in files.items():
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+
+
+def test_the_classes_digest_is_stable_and_changes_with_one_class(tmp_path: Path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    classes = {"x/A.class": b"one", "x/y/B.class": b"two", "C.class": b"three"}
+    _write_classes(a, classes)
+    _write_classes(b, dict(reversed(list(classes.items()))))  # another folder, another creation order
+    first = h9_run.folder_digest(str(a))
+    assert first is not None and len(first) == 64
+    assert h9_run.folder_digest(str(a)) == first == h9_run.folder_digest(str(b))
+    (b / "x" / "y" / "B.class").write_bytes(b"twp")  # one byte of one class
+    assert h9_run.folder_digest(str(b)) != first
+    (b / "x" / "y" / "B.class").write_bytes(b"two")
+    assert h9_run.folder_digest(str(b)) == first
+    (b / "x" / "A.class").rename(b / "x" / "Z.class")  # the same bytes under another name
+    assert h9_run.folder_digest(str(b)) != first
+
+
+def test_the_digest_ignores_what_is_not_a_class_and_a_file_is_not_a_folder(tmp_path: Path):
+    a = tmp_path / "a"
+    _write_classes(a, {"A.class": b"one"})
+    first = h9_run.folder_digest(str(a))
+    _write_classes(a, {"notes.txt": b"x", "META-INF/MANIFEST.MF": b"y"})
+    assert h9_run.folder_digest(str(a)) == first
+    assert h9_run.folder_digest(str(a / "A.class")) is None
+    assert h9_run.folder_digest(str(tmp_path / "missing")) is None
+
+
+def test_an_engine_is_citable_only_with_a_clean_commit_and_a_content_hash():
+    ok = {
+        f"{k}_{f}": v
+        for k in ("core", "plugin", "harness")
+        for f, v in (("commit", "abc"), ("digest", "d" * 64), ("sha256", None))
+    }
+    assert h9_run.not_citable(ok) == []
+    dirty = {**ok, "core_commit": "abc+dirty"}
+    assert any("core" in w and "dirty" in w for w in h9_run.not_citable(dirty))
+    nohash = {**ok, "plugin_digest": None}
+    assert any("plugin" in w and "content hash" in w for w in h9_run.not_citable(nohash))
+    jar = {
+        **ok,
+        "harness_commit": None,
+        "harness_digest": None,
+        "harness_sha256": "f" * 64,
+    }  # a jar has a hash and no commit
+    assert any("harness" in w and "no git commit" in w for w in h9_run.not_citable(jar))
+    assert not any("harness" in w and "hash" in w for w in h9_run.not_citable(jar))
+
+
+def test_the_engine_section_shows_the_digest():
+    md = h9_run.render_engine({**_engine(), "core_digest": "e" * 64})
+    assert "classes digest " + "e" * 64 in md
+
+
+def test_every_engine_says_whether_it_is_citable_and_heavy_requires_it(tmp_path: Path, monkeypatch, capsys):
+    info = {**_engine(), "core_commit": "abc+dirty", "plugin_commit": "abc", "harness_commit": "abc"}
+    for k in ("core", "plugin", "harness"):
+        info[f"{k}_digest"] = "d" * 64
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: dict(info))
+    engine, code = h9_run.check_engine()
+    assert code == 0 and engine["citable"] is False and engine["not_citable"]
+    assert "not citable" in h9_run.render_engine(engine)
+    engine, code = h9_run.check_engine(require_citable=True)
+    assert code == 4 and "dirty" in capsys.readouterr().err
+
+
+def test_require_citable_and_allow_old_core_are_refused_together(tmp_path: Path, capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9_run.main([str(tmp_path), "--out", str(tmp_path), "--require-citable", "--allow-old-core"])
+    assert e.value.code == 2
+
+
+def test_the_engine_record_always_says_whether_an_old_core_was_allowed(monkeypatch):
+    info = {f"{k}_{f}": v for k in ("core", "plugin", "harness") for f, v in (("commit", "abc"), ("digest", "d" * 64))}
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(min_fill=False), **info})
+    engine, _ = h9_run.check_engine(allow_old_core=True)
+    assert (
+        engine["allow_old_core"] is True
+        and engine["citable"] is False
+        and any("R30" in w for w in engine["not_citable"])
+    )
+    monkeypatch.setattr(h9_run, "engine_info", lambda *a, **k: {**_engine(), **info})
+    engine, _ = h9_run.check_engine()
+    assert engine["allow_old_core"] is False and engine["citable"] is True and engine["not_citable"] == []
+    assert h9_run.not_citable({**info, "allow_old_core": True}) != []
+
+
+def _f(form: str, **kw) -> dict:
+    base = {"key": "x", "form": form, "kind": "all_causes", "pruner": "bayes-ball", "seconds": 1.0}
+    return h9_run.classify_form(0, "H9F " + json.dumps({**base, **kw}) + "\n", "", 0)
+
+
+def _ok(form: str, cells: int, marginals: list[float]) -> dict:
+    return _f(form, largest_clique_cells=cells, vs_learner=1e-8, marginals=marginals)
+
+
+def _oom(form: str, cells) -> dict:
+    return _f(form, largest_clique_cells=cells, error="OutOfMemoryError", error_kind="out_of_memory")
+
+
+def test_compare_reports_the_measured_difference_when_both_forms_answer():
+    row = h9_run.classify_compare("t:c:0", _ok("hub", 10, [0.2, 0.8]), _ok("direct", 12, [0.2 + 3e-8, 0.8 - 3e-8]))
+    assert row["status"] == "compared" and abs(row["hub_vs_direct"] - 3e-8) < 1e-12
+    assert "marginals" not in row and row["hub_largest_clique_cells"] == 10 and row["direct_largest_clique_cells"] == 12
+    far = h9_run.classify_compare("t:c:1", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5 + 2e-6, 0.5 - 2e-6]))
+    assert far["status"] == "different"
+
+
+def test_compare_lists_a_hub_only_query_as_unchecked_with_both_sizes():
+    row = h9_run.classify_compare("h9-12:case-00:3", _ok("hub", 1769472, [1.0]), _oom("direct", 1162261467))
+    assert (
+        row["status"] == "unchecked"
+        and "hub_vs_direct" not in row
+        and "direct form did not fit" in row["unchecked_reason"]
+    )
+    ok = h9_run.classify_compare("a:b:0", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5, 0.5]))
+    s = h9_run.compare_summary([row, ok])
+    assert s["compared"] == 1 and s["worst_hub_vs_direct"] == 0
+    assert s["unchecked"] == [
+        {
+            "key": "h9-12:case-00:3",
+            "reason": row["unchecked_reason"],
+            "hub_largest_clique_cells": 1769472,
+            "direct_largest_clique_cells": 1162261467,
+        }
+    ]
+    md = h9_run.render_compare([row], h9_run.compare_summary([row]))
+    assert "h9-12:case-00:3" in md and "1,769,472" in md and "1,162,261,467" in md
+
+
+def test_compare_lists_a_query_neither_form_fits_as_unchecked_with_name_and_both_sizes():
+    row = h9_run.classify_compare("t:c:7", _oom("hub", 5_000_000_000), _oom("direct", 9_000_000_000))
+    assert row["status"] == "unchecked" and "neither form fit" in row["unchecked_reason"]
+    entry = h9_run.compare_summary([row])["unchecked"][0]
+    assert (
+        entry["key"] == "t:c:7"
+        and entry["hub_largest_clique_cells"] == 5_000_000_000
+        and entry["direct_largest_clique_cells"] == 9_000_000_000
+    )
+
+
+def test_a_direct_only_query_fails_the_acceptance():
+    row = h9_run.classify_compare("t:c:5", _oom("hub", 9), _ok("direct", 3, [1.0]))
+    assert row["status"] == "direct_only" and "R33" in row["reason"]
+    s = h9_run.compare_summary([row])
+    assert [u["key"] for u in s["direct_only"]] == ["t:c:5"] and s["unchecked"] == []
+    assert (
+        s["direct_only"][0]["hub_largest_clique_cells"] == 9 and s["direct_only"][0]["direct_largest_clique_cells"] == 3
+    )
+    assert "R33" in h9_run.render_compare([row], s)
+
+
+def test_a_form_that_throws_is_not_built_with_its_error_and_never_unchecked():
+    thrown = _f("direct", error="java.lang.IllegalStateException: boom #2273", error_kind="not_built")
+    row = h9_run.classify_compare("t:c:6", _ok("hub", 4, [1.0]), thrown)
+    assert row["status"] == "not_built" and "boom #2273" in row["reason"] and "direct form" in row["reason"]
+    s = h9_run.compare_summary([row])
+    assert s["unchecked"] == [] and len(s["not_built"]) == 1
+    both = h9_run.classify_compare("t:c:8", _oom("hub", 1), thrown)
+    assert both["status"] == "not_built"  # a throw is never hidden behind "did not fit"
+
+
+def test_a_jvm_without_a_record_is_out_of_memory_when_heavyrun_stopped_it_and_not_built_otherwise():
+    capped = h9_run.classify_form(h9_run.HEAVYRUN_EXIT_CAP, "", "", 0)
+    assert capped["error_kind"] == "out_of_memory" and "past 20.00 GB" in capped["error"]
+    assert h9_run.classify_form(1, "", "Exception in thread main: boom\n", 0)["error_kind"] == "not_built"
+    assert (
+        h9_run.classify_form(1, "", "java.lang.OutOfMemoryError: Java heap space\n", 0)["error_kind"] == "out_of_memory"
+    )
+
+
+def test_each_form_runs_in_its_own_jvm_hub_first(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_run(cmd, interval=0.1):
+        calls.append(cmd)
+        form = cmd[cmd.index("--form") + 1]
+        return (
+            0,
+            "H9F "
+            + json.dumps({"key": "x", "form": form, "largest_clique_cells": 4, "vs_learner": 0, "marginals": [1.0]})
+            + "\n",
+            "",
+            0,
+        )
+
+    monkeypatch.setattr(h9_run, "run_measured", fake_run)
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("t", "c", 0)])
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda args, *a, **k: ["java", *args])
+    rows = h9_run.compare_all(tmp_path, tmp_path / "out", Path("heavyrun.py"))
+    assert [c[c.index("--form") + 1] for c in calls] == ["hub", "direct"] and len(calls) == 2
+    assert rows[0]["status"] == "compared" and rows[0]["hub_vs_direct"] == 0
+
+
+def test_the_default_run_is_unchanged_without_the_flag(tmp_path: Path):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        h9_run.main([str(tmp_path), "--out", str(tmp_path), "--compare-direct", "--sizes"])
+    assert e.value.code == 2
+    assert "unchecked" not in h9_run.render([], "19g", 20.0)
+
+
+def _off(form: str, cells: int, marginals: list[float], vs: float) -> dict:
+    return _f(form, largest_clique_cells=cells, vs_learner=vs, marginals=marginals)
+
+
+def test_a_form_that_differs_from_the_learner_is_a_mismatch_whatever_the_other_form_did():
+    row = h9_run.classify_compare("t:c:9", _off("hub", 3, [0.5, 0.5], 4e-6), _oom("direct", 7))
+    assert (
+        row["status"] == "learner_mismatch" and "hub form differs from the learner" in row["reason"]
+    )  # a hub-only row is not unchecked
+    both = h9_run.classify_compare("t:c:10", _ok("hub", 3, [0.5, 0.5]), _off("direct", 3, [0.5, 0.5], 2e-6))
+    assert (
+        both["status"] == "learner_mismatch" and both["hub_vs_direct"] == 0
+    )  # they agree with each other, not with the learner
+    s = h9_run.compare_summary([row, both])
+    assert [u["key"] for u in s["learner_mismatch"]] == ["t:c:9", "t:c:10"] and s["unchecked"] == []
+    assert (
+        h9_run.classify_compare("t:c:11", _oom("hub", 1), _off("direct", 1, [1.0], 3e-6))["status"]
+        == "learner_mismatch"
+    )
+
+
+def test_unchecked_rows_whose_hub_form_passes_against_the_learner_are_counted():
+    rows = [
+        h9_run.classify_compare("a:b:0", _ok("hub", 1, [1.0]), _oom("direct", 9)),
+        h9_run.classify_compare("a:b:1", _oom("hub", 1), _oom("direct", 9)),
+    ]
+    s = h9_run.compare_summary(rows)
+    assert len(s["unchecked"]) == 2 and s["unchecked_hub_within_bar"] == 1
+    assert "1 of them have the hub form within the bar" in h9_run.render_compare(rows, s)
+
+
+def test_posteriors_of_different_lengths_are_never_compared_by_truncation():
+    row = h9_run.classify_compare("t:c:12", _ok("hub", 1, [0.5, 0.5]), _ok("direct", 1, [0.5, 0.25, 0.25]))
+    assert row["status"] == "different" and "2 and 3 states" in row["reason"] and "hub_vs_direct" not in row
+
+
+def test_a_hub_form_that_threw_where_the_direct_form_answered_is_also_listed_as_an_acceptance_failure():
+    thrown = _f("hub", error="java.lang.IllegalStateException: boom", error_kind="not_built")
+    row = h9_run.classify_compare("t:c:13", thrown, _ok("direct", 3, [1.0]))
+    assert row["status"] == "not_built" and row["r33_direct_only"] is True  # the R34 record and its exit code stay
+    s = h9_run.compare_summary([row])
+    assert [u["key"] for u in s["direct_only"]] == ["t:c:13"] and len(s["not_built"]) == 1
+    both = h9_run.classify_compare("t:c:14", thrown, _f("direct", error="x", error_kind="not_built"))
+    assert not both["r33_direct_only"] and h9_run.compare_summary([both])["direct_only"] == []  # both threw: R34 only
+
+
+def _run_main(tmp_path: Path, monkeypatch, hub: dict, direct: dict) -> int:
+    monkeypatch.setattr(h9_run, "check_engine", lambda *a, **k: (dict(_engine()), 0))
+    monkeypatch.setattr(h9_run, "largest_states", lambda d: (2, "x"))
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("t", "c", 0)])
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda args, *a, **k: ["java", *args])
+    results = {"hub": hub, "direct": direct}
+
+    def fake_run(cmd, interval=0.1):
+        rec = results[cmd[cmd.index("--form") + 1]]
+        return 0, "H9F " + json.dumps(rec) + "\n", "", 0
+
+    monkeypatch.setattr(h9_run, "run_measured", fake_run)
+    heavy = tmp_path / "heavyrun.py"
+    heavy.write_text("")
+    return h9_run.main([str(tmp_path), "--out", str(tmp_path / "out"), "--heavyrun", str(heavy), "--compare-direct"])
+
+
+def test_a_hub_only_query_far_from_the_learner_exits_1(tmp_path: Path, monkeypatch):
+    oom = {"largest_clique_cells": 9, "error": "OutOfMemoryError", "error_kind": "out_of_memory"}
+    far = {"largest_clique_cells": 3, "vs_learner": 4e-3, "marginals": [0.6, 0.4]}
+    assert (
+        _run_main(tmp_path, monkeypatch, far, oom) == 1
+    )  # unchecked against the direct form only, never against the learner
+    close = {**far, "vs_learner": 1e-8}
+    assert _run_main(tmp_path, monkeypatch, close, oom) == 0
+    rows = json.loads((tmp_path / "out" / "h9-compare.json").read_text())["queries"]
+    assert rows[0]["status"] == "unchecked"
+    thrown = {"error": "boom", "error_kind": "not_built"}
+    assert _run_main(tmp_path, monkeypatch, thrown, close) == 3
+
+
+def test_a_fired_safety_net_is_an_error_and_counts_as_not_fitting():
+    net = {"safety_net_fired": True}
+    hub = _f("hub", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation=net)
+    assert hub["error_kind"] == "safety_net" and "marginals" not in hub and "vs_learner" not in hub
+    row = h9_run.classify_compare("t:c:15", hub, _ok("direct", 3, [1.0]))
+    assert (
+        row["status"] == "direct_only" and "R33" in row["reason"] and "safety net" in row["reason"]
+    )  # hub safety net, direct answered
+    direct = _f("direct", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation=net)
+    row = h9_run.classify_compare("t:c:16", _ok("hub", 3, [1.0]), direct)
+    assert (
+        row["status"] == "unchecked" and "safety net" in row["unchecked_reason"]
+    )  # like a direct form that did not fit
+    quiet = _f(
+        "hub", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation={"safety_net_fired": False}
+    )
+    assert "error_kind" not in quiet and "marginals" in quiet

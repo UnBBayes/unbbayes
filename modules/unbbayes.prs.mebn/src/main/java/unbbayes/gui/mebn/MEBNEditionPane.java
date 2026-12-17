@@ -508,16 +508,13 @@ public class MEBNEditionPane extends JPanel {
     	tb2.setLayout(new BorderLayout()); 
     	
     	JLabel label = new JLabel(mFragName);
-    	label.setForeground(Color.BLACK);
+    	// the theme's colours for the MFrag title bar (#573)
     	label.setHorizontalAlignment(JLabel.CENTER);
     	label.setHorizontalTextPosition(JLabel.CENTER);
 //    	tb2.setBackground(MebnToolkit.getColor1());
     	tb2.add(label, BorderLayout.CENTER); 
-    	JButton jbtn = new JButton(); jbtn.setBackground(Color.white); 
-    	JButton jbtn2 = new JButton(); jbtn2.setBackground(Color.white); 
-    	jbtn = new JButton(iconController.getMFragIcon()); 
-    	jbtn2 =  new JButton(iconController.getMFragIcon()); 
-    	tb2.setBackground(new Color(255, 255, 255)); 
+    	JButton jbtn = new JButton(iconController.getMFragIcon()); 
+    	JButton jbtn2 =  new JButton(iconController.getMFragIcon()); 
 //    	tb2.add(jbtn, BorderLayout.LINE_END); 
 //    	tb2.add(jbtn2, BorderLayout.LINE_START); 
     	
@@ -541,7 +538,7 @@ public class MEBNEditionPane extends JPanel {
 
     	if(!isTableEditionPaneShow){
     		this.getGraphPanel().setTopComponent(titleMFragPane);
-    		this.getGraphPanel().setBackground(Color.white); 
+    		// no white frame around the MFrag canvas: the split pane keeps the theme's background (#573)
     	}
 
     }

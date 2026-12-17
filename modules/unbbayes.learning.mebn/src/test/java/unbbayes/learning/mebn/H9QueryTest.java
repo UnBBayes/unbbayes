@@ -95,4 +95,107 @@ public class H9QueryTest {
 		assertTrue(r.largestCliqueCells > 0);
 		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
 	}
+
+	/** R28's comparison (#2297): each form is answered on its own, within 1e-6 of the learner, and the two posteriors agree. */
+	@Test
+	public void eachFormIsAnsweredOnItsOwnAndTheTwoPosteriorsAgree() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		JSONObject hub = H9Query.form(dir, "h9-05", "case-00", 0, true);
+		JSONObject direct = H9Query.form(dir, "h9-05", "case-00", 0, false);
+		assertEquals("hub", hub.getString("form"));
+		assertEquals("direct", direct.getString("form"));
+		assertTrue(hub.toString(), hub.getDouble("vs_learner") <= 1e-6 && direct.getDouble("vs_learner") <= 1e-6);
+		assertTrue(hub.toString(), hub.getLong("largest_clique_cells") > 0 && direct.getLong("largest_clique_cells") > 0);
+		assertTrue(!hub.has("error") && !direct.has("error"));
+		assertEquals("the form switch is restored", null, System.getProperty("h9.hubcounts"));
+		assertTrue("the triangulation report is in the record (the safety net is visible)", hub.has("triangulation") && direct.has("triangulation"));
+		if (!hub.isNull("triangulation")) {
+			assertTrue(hub.toString(), !hub.getJSONObject("triangulation").getBoolean("safety_net_fired"));
+		}
+		for (int i = 0; i < hub.getJSONArray("marginals").length(); i++) {
+			assertEquals(hub.getJSONArray("marginals").getDouble(i), direct.getJSONArray("marginals").getDouble(i), 1e-6);
+		}
+	}
+
+	/** A query that cannot be built is not "did not fit" (R34): the form's record says {@code not_built} with its error, not {@code out_of_memory}. */
+	@Test
+	public void aFormThatCannotBeBuiltIsNotBuiltAndNotOutOfMemory() throws Exception {
+		File tmp = java.nio.file.Files.createTempDirectory("h9cmp").toFile();
+		File dir = new File(tmp, "h9-05");
+		dir.mkdirs();
+		File src = new File("src/test/resources/h9/h9-05");
+		for (String name : new String[] { "theory.json", "case-00.json" }) {
+			String text = new String(java.nio.file.Files.readAllBytes(new File(src, name).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+			if (name.startsWith("case")) {
+				JSONObject fx = new JSONObject(text);
+				fx.getJSONArray("queries").getJSONObject(0).put("attr", "NoSuchAttribute");
+				text = fx.toString();
+			}
+			java.nio.file.Files.write(new File(dir, name).toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		}
+		for (boolean hub : new boolean[] { true, false }) {
+			JSONObject r = H9Query.form(tmp, "h9-05", "case-00", 0, hub);
+			assertEquals(r.toString(), "not_built", r.getString("error_kind"));
+			assertTrue(r.toString(), !r.getString("error").contains("OutOfMemory") && !r.has("marginals"));
+		}
+	}
+
+	/** R31: the pruning input of a query goes to the core's pruner and to a second one; the same pruner twice gives the same removed set, in both forms. */
+	@Test
+	public void thePrunerIdentityProbeComparesTwoPrunersOnTheSameInput() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		String before = System.getProperty("h9.oldpruner");
+		System.setProperty("h9.oldpruner", "unbbayes.util.dseparation.impl.MSeparationUtilityIncludingSeparators");
+		try {
+			for (boolean hub : new boolean[] { true, false }) {
+				JSONObject r = H9Query.prune(dir, "h9-02", "case-00", 0, hub, 60000L);
+				assertEquals(r.toString(), "identical", r.getString("status"));
+				assertEquals(r.toString(), hub ? "hub" : "direct", r.getString("form"));
+				assertTrue(r.toString(), r.getInt("nodes") > 0 && r.getJSONObject("new").getInt("removed") > 0);
+				assertEquals(r.toString(), r.getJSONObject("new").getString("removed_sha256"), r.getJSONObject("old").getString("removed_sha256"));
+				assertEquals(r.toString(), r.getInt("nodes"), r.getJSONObject("new").getInt("removed") + r.getJSONObject("new").getInt("kept"));
+			}
+			assertEquals("the probe is removed afterwards", null, RoundTrip.pruneProbe);
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.oldpruner");
+			} else {
+				System.setProperty("h9.oldpruner", before);
+			}
+		}
+	}
+
+	/** Without a second pruner the record has the core's pruner only; a pruner that removes another set is reported as different. */
+	@Test
+	public void theProbeSaysWhenThereIsNoSecondPrunerAndWhenTheSetsDiffer() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		String before = System.getProperty("h9.oldpruner");
+		try {
+			System.clearProperty("h9.oldpruner");
+			assertEquals("no_old_pruner", H9Query.prune(dir, "h9-02", "case-00", 0, true, 1000L).getString("status"));
+			System.setProperty("h9.oldpruner", NeverRemoves.class.getName());
+			JSONObject r = H9Query.prune(dir, "h9-02", "case-00", 0, true, 60000L);
+			assertEquals(r.toString(), "different", r.getString("status"));
+			assertEquals(r.toString(), 0, r.getJSONObject("old").getInt("removed"));
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.oldpruner");
+			} else {
+				System.setProperty("h9.oldpruner", before);
+			}
+		}
+	}
+
+	/** A d-separation utility that removes nothing: the set of a pruner that differs from the core's. */
+	public static class NeverRemoves extends unbbayes.util.dseparation.impl.MSeparationUtilityIncludingSeparators {
+		public static NeverRemoves newInstance() {
+			return new NeverRemoves();
+		}
+
+		@Override
+		public java.util.Set<unbbayes.prs.INode> getAllDSeparatedNodes(java.util.Set<unbbayes.prs.INode> considered, java.util.Set<unbbayes.prs.INode> from,
+				java.util.Set<unbbayes.prs.INode> separators) {
+			return new java.util.HashSet<unbbayes.prs.INode>();
+		}
+	}
 }

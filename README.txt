@@ -91,7 +91,9 @@ raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the r
 python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
 descriptor still names an older jar of its module). The first feature of a plug-in
 raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
-plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+plug-ins' descriptors as they are: revert what the tool changes there. The copies of the core descriptor in
+modules/*/plugins/unbbayes.core are for the IDE launchers (UnBBayesMainDelegator); CoreDescriptorCopiesTest keeps
+them equal to the core's descriptor apart from their pinned version (#2310). Regenerate tools/plugin-check/descriptor-baseline.txt
 with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
 PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
 

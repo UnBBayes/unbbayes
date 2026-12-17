@@ -61,7 +61,7 @@ A program that needs several plug-ins names them all, separated by commas and no
 (`plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference`): it runs
 on the first one's installed download, with the plug-in jars of the others added to the class path (#416).
 The script takes the program from the page's ```` ```java title="LearnFromData.java" ```` block, compiles it
-against that plug-in's installed download (`unbbayes-*.jar`, `lib/*` and every jar in `plugins/`), runs it
+against that plug-in's installed download (`unbbayes.jar` in a release download or `unbbayes-<version>.jar` in a build, `lib/*` and every jar in `plugins/`), runs it
 from the repository root, and compares what it prints with the page's ```` ```text title="Output" ```` block.
 It prints `OK` or `FAIL` with a diff per page and exits 1 if any page fails. Its files go into
 `target/api-tutorials/<page>/`. CI runs it in the `plugins` job, after the module tests that check the GUI
@@ -73,3 +73,15 @@ tutorial pages (`*PageTest`).
 repository with the poms and with each other. It runs as `PluginDescriptorCheckTest` in the core's tests; the
 drifts that exist today are in `descriptor-baseline.txt`. See "Checking the plug-in descriptors against the
 poms" in `modules/README.md`.
+
+## Extension check (source files)
+
+`unbbayes.tools.ExtensionConnectionCheck` (issue #1249) needs no build either. JPF **silently leaves out** an
+extension that uses a parameter its extension point does not declare, or that breaks a parameter's multiplicity: the
+panel, menu entry or algorithm is just not offered, and every other test stays green (pull request #645 lost three
+Noisy-MAX tabs that way). The check registers the core's shipped `plugins/unbbayes.core/plugin.xml` with the
+descriptors of one `plugins` folder at a time (the core's, and each module's) in a JPF registry, as UnBBayes does
+at start, and reports each extension that is not connected to its point, with the reason (the undeclared parameter,
+or the multiplicity). It runs as `ExtensionConnectionCheckTest` in the core's tests; `extension-baseline.txt` lists
+the known cases (none today) and can only shrink. To run it by hand, with the test classes on the class path:
+`java unbbayes.tools.ExtensionConnectionCheck <repository root>`.

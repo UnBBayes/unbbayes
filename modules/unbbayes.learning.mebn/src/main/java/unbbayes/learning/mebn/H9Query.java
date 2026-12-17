@@ -81,6 +81,85 @@ public final class H9Query {
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
+	/** One form of one query, as {@link #form} runs it: the posterior, or why none (an out-of-memory error), and the size of the largest clique. */
+	private static final class Form {
+		double[] marginals;
+		long cells = -1;
+		String error;
+		/** {@code out_of_memory}: the form did not fit; {@code not_built}: the build or the inference threw, which is not a size question (R34). */
+		String errorKind;
+		double seconds;
+	}
+
+	private static Form answer(File h9dir, String theoryName, String caseName, int index, boolean hubCounts) throws Exception {
+		String before = System.getProperty("h9.hubcounts");
+		if (hubCounts) {
+			System.clearProperty("h9.hubcounts");
+		} else {
+			System.setProperty("h9.hubcounts", "false");
+		}
+		Form f = new Form();
+		long start = System.currentTimeMillis();
+		Prepared p = null;
+		try {
+			File dir = new File(h9dir, theoryName);
+			p = prepare(read(new File(dir, "theory.json")), theoryName, read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json")), index);
+			RoundTrip.Result r = RoundTrip.query(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+			f.marginals = r.marginals;
+			f.cells = r.largestCliqueCells;
+		} catch (OutOfMemoryError e) {
+			f.error = "OutOfMemoryError";
+			f.errorKind = "out_of_memory";
+			f.marginals = null;
+			if (p != null) { // the triangulation alone is far smaller than the tables: the size of what did not fit
+				try {
+					f.cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+				} catch (Throwable t) {
+					f.cells = -1;
+				}
+			}
+		} catch (Exception | StackOverflowError e) {
+			f.error = e.toString();
+			f.errorKind = "not_built";
+			f.marginals = null;
+		} finally {
+			if (before == null) {
+				System.clearProperty("h9.hubcounts");
+			} else {
+				System.setProperty("h9.hubcounts", before);
+			}
+		}
+		f.seconds = (System.currentTimeMillis() - start) / 1000.0;
+		return f;
+	}
+
+	/**
+	 * One form of one query in this JVM (R28 comparison, #2297; R33, R34): {@code hub} is the default exporter, otherwise the direct form
+	 * ({@code h9.hubcounts=false}). The record has the largest clique, the posterior, its difference to the learner's and the time; a form that runs
+	 * out of memory has {@code error_kind: out_of_memory} (and the size of its triangulation, when that fits), any other exception {@code error_kind:
+	 * not_built} with the error, which is not a size question. The driver starts one JVM per form, so one form's memory never counts against the
+	 * other's, and compares the two posteriors itself.
+	 */
+	public static JSONObject form(File h9dir, String theoryName, String caseName, int index, boolean hubCounts) throws Exception {
+		File dir = new File(h9dir, theoryName);
+		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
+		JSONObject query = fx.getJSONArray("queries").getJSONObject(index);
+		JSONArray expected = query.getJSONArray("expected");
+		Form f = answer(h9dir, theoryName, caseName, index, hubCounts);
+		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("form", hubCounts ? "hub" : "direct")
+				.put("kind", kind(query)).put("pruner", RoundTrip.pruner()).put("seconds", f.seconds)
+				.put("largest_clique_cells", f.cells < 0 ? JSONObject.NULL : f.cells)
+				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
+		if (f.error != null) {
+			return out.put("error", f.error).put("error_kind", f.errorKind);
+		}
+		double worst = 0;
+		for (int i = 0; i < expected.length(); i++) {
+			worst = Math.max(worst, Math.abs(expected.getDouble(i) - f.marginals[i]));
+		}
+		return out.put("vs_learner", worst).put("marginals", new JSONArray(f.marginals));
+	}
+
 	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
 	public static JSONObject sizes(File h9dir, String theoryName, String caseName, int index) throws Exception {
 		File dir = new File(h9dir, theoryName);
@@ -158,6 +237,61 @@ public final class H9Query {
 	 * {@code H9Query --engine} prints the engine this JVM runs on (one {@code H9E {json}} line); {@code H9Query H9DIR THEORY CASE INDEX} answers one query; {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
 	 * inference, of every query of every case in one JVM, one {@code H9S {json}} line each (a query that cannot be built prints its error).
 	 */
+	/**
+	 * R31's pruner identity for one query in one form: the pruning input of the SSBN, the nodes the core's pruner removes and the nodes the old
+	 * route-enumerating pruner ({@code -Dh9.oldpruner=CLASS}) removes, with the old one bounded to {@code boundMillis}.
+	 */
+	public static JSONObject prune(File h9dir, String theoryName, String caseName, int index, boolean hubCounts, long boundMillis) throws Exception {
+		String before = System.getProperty("h9.hubcounts");
+		if (hubCounts) {
+			System.clearProperty("h9.hubcounts");
+		} else {
+			System.setProperty("h9.hubcounts", "false");
+		}
+		JSONObject out = new JSONObject().put("key", key(theoryName, caseName, index)).put("form", hubCounts ? "hub" : "direct");
+		final JSONObject[] result = new JSONObject[1];
+		try {
+			File dir = new File(h9dir, theoryName);
+			Prepared p = prepare(read(new File(dir, "theory.json")), theoryName, read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json")), index);
+			RoundTrip.pruneProbe = ssbn -> {
+				try {
+					result[0] = PrunerIdentity.compare(ssbn, boundMillis);
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+			};
+			try {
+				RoundTrip.query(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
+				out.put("status", "not_pruned");
+			} catch (RuntimeException e) {
+				boolean done = false;
+				for (Throwable t = e; t != null && !done; t = t.getCause()) {
+					done = t instanceof RoundTrip.ProbeDone;
+				}
+				if (!done) {
+					throw e;
+				}
+			}
+			if (result[0] != null) {
+				for (String k : result[0].keySet()) {
+					out.put(k, result[0].get(k));
+				}
+			}
+		} catch (Exception | StackOverflowError e) {
+			out.put("status", "not_built").put("error", e.toString());
+		} catch (OutOfMemoryError e) {
+			out.put("status", "out_of_memory");
+		} finally {
+			RoundTrip.pruneProbe = null;
+			if (before == null) {
+				System.clearProperty("h9.hubcounts");
+			} else {
+				System.setProperty("h9.hubcounts", before);
+			}
+		}
+		return out;
+	}
+
 	public static void main(String[] args) throws Exception {
 		if (args.length == 1 && args[0].equals("--engine")) {
 			System.out.println("H9E " + engine());
@@ -186,8 +320,20 @@ public final class H9Query {
 			}
 			System.exit(0);
 		}
+		if ((args.length == 6 || args.length == 7) && args[0].equals("--prune") && (args[1].equals("hub") || args[1].equals("direct"))) {
+			long bound = (args.length == 7 ? Long.parseLong(args[6]) : 120L) * 1000L;
+			JSONObject out = prune(new File(args[2]), args[3], args[4], Integer.parseInt(args[5]), args[1].equals("hub"), bound);
+			System.out.println("H9P " + out);
+			System.out.flush();
+			Runtime.getRuntime().halt(0); // the old pruner's thread may still be running after a time out
+		}
+		if (args.length == 6 && args[0].equals("--form") && (args[1].equals("hub") || args[1].equals("direct"))) {
+			JSONObject out = form(new File(args[2]), args[3], args[4], Integer.parseInt(args[5]), args[1].equals("hub"));
+			System.out.println("H9F " + out);
+			System.exit(0);
+		}
 		if (args.length != 4) {
-			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX]");
+			System.err.println("usage: H9Query --engine | H9Query H9DIR THEORY CASE INDEX | H9Query --sizes H9DIR [THEORY-PREFIX] | H9Query --form hub|direct H9DIR THEORY CASE INDEX");
 			System.exit(2);
 		}
 		JSONObject out = run(new File(args[0]), args[1], args[2], Integer.parseInt(args[3]));

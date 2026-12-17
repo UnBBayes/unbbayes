@@ -314,6 +314,44 @@ def _sha256(path: str) -> str | None:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
+def folder_digest(path: str) -> str | None:
+    """The content digest of a folder of classes, ``None`` for anything else: the sha256 over the lines ``<relative path>\\0<sha256 of the file>\\n``
+    of every ``.class`` file below ``path``, in the order of the sorted relative paths (``/`` as the separator). It depends on the bytes of the
+    classes and on where they sit in the folder, not on the folder's location, the time stamps or the other files in it; one changed class changes it."""
+    import hashlib
+
+    root = Path(path)
+    if not root.is_dir():
+        return None
+    lines = sorted(
+        (f.relative_to(root).as_posix(), hashlib.sha256(f.read_bytes()).hexdigest())
+        for f in root.rglob("*.class")
+        if f.is_file()
+    )
+    digest = hashlib.sha256()
+    for rel, h in lines:
+        digest.update(f"{rel}\0{h}\n".encode())
+    return digest.hexdigest()
+
+
+def not_citable(info: dict) -> list[str]:
+    """What stops an engine record from being cited as the run that set L (the commit is the checkout's ``HEAD`` where the classes sit, not proof of
+    what built them: the content digest is the proof of the classes, the commit says where they came from): a source built from a dirty checkout, or without a commit or a content
+    hash (a class folder outside a git checkout has no commit; a jar has no commit and only its own sha256)."""
+    out = []
+    if info.get("allow_old_core"):
+        out.append("old core allowed (--allow-old-core, R30): the core is not the frozen one")
+    for k in ("core", "plugin", "harness"):
+        commit = info.get(f"{k}_commit")
+        if commit is None:
+            out.append(f"{k}: no git commit (not a class folder in a clean checkout)")
+        elif commit.endswith("+dirty"):
+            out.append(f"{k}: the checkout is dirty ({commit})")
+        if not (info.get(f"{k}_digest") or info.get(f"{k}_sha256")):
+            out.append(f"{k}: no content hash")
+    return out
+
+
 def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
     """The engine the JVM runs on, from ``H9Query --engine``, with the commit of each code source (a ``target/classes`` folder's git HEAD, or a jar's sha256)."""
     cmd = mtheory.java_command(["--engine"], classpath, java, main_class=H9_QUERY_CLASS)
@@ -328,6 +366,7 @@ def engine_info(classpath: str | None = None, java: str | None = None) -> dict:
         src = info[f"{k}_source"]
         info[f"{k}_commit"] = _git_state(src)
         info[f"{k}_sha256"] = _sha256(src)
+        info[f"{k}_digest"] = folder_digest(src)
         info[f"{k}_source"] = _private(src)  # after the commit is read: the report must not carry the home folder
     return info
 
@@ -347,7 +386,7 @@ OLD_CORE_PROBLEMS = (
 
 
 def check_engine(
-    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False
+    classpath: str | None = None, java: str | None = None, allow_old_core: bool = False, require_citable: bool = False
 ) -> tuple[dict, int]:
     """The engine of the JVM that will run, and 0, or the refusal (exit 4, printed) when it cannot run H9. Shared by every mode that sizes or runs queries.
 
@@ -355,16 +394,26 @@ def check_engine(
     without #2109's min-fill or #2151's restarts; it is printed and recorded in the engine (and so in every report), never silent.
     """
     engine = engine_info(classpath, java)
+    engine["allow_old_core"] = bool(
+        allow_old_core
+    )  # always written, False included: R30 needs it shown, an absent key is not "not used"
     problems = engine_problems(engine)
     if allow_old_core:
         waived = [pr for pr in problems if any(tag in pr for tag in OLD_CORE_PROBLEMS)]
         if waived:
-            engine["allow_old_core"] = True
             print(
                 "WARNING --allow-old-core: " + "; ".join(waived) + " (comparison only, never a freeze run)",
                 file=sys.stderr,
             )
             problems = [pr for pr in problems if pr not in waived]
+    reasons = not_citable(engine)
+    engine[
+        "citable"
+    ] = not reasons  # every report says whether its engine can be cited (R37), a run without the flag too
+    engine["not_citable"] = reasons
+    if require_citable:
+        # the run that sets L: every source a commit of a clean checkout and a content hash (#2127 freeze); never a dirty or unhashed build
+        problems = problems + [f"not citable: {w}" for w in reasons]
     if problems:
         print(
             f"{ENGINE_REFUSAL}: "
@@ -418,7 +467,9 @@ def render_engine(info: dict) -> str:
         rev = info.get(f"{k}_commit") or (
             f"sha256 {info[f'{k}_sha256']}" if info.get(f"{k}_sha256") else "no commit known"
         )
-        return f"`{where}` ({rev})"
+        cite = "" if info.get("citable", True) else "; **not citable: " + "; ".join(info.get("not_citable", [])) + "**"
+        digest = f", classes digest {info[f'{k}_digest']}" if info.get(f"{k}_digest") else ""
+        return f"`{where}` ({rev}{digest}){cite if k == 'core' else ''}"
 
     return "\n".join(
         [
@@ -541,6 +592,223 @@ def run_all(
             + "\n"
             + (render_engine(engine) + "\n" if engine else "")
             + render_references(refs, theories)
+        )
+    return rows
+
+
+def classify_form(code: int, out: str, err: str, rss: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
+    """One form of one query from its own JVM (``H9Query --form hub|direct``): the record of the JVM and its footprint.
+
+    A JVM stopped by heavyrun's cap or killed without a record is ``out_of_memory`` (the form did not fit); a JVM that ended without a record for
+    another reason, or whose record says ``not_built``, is ``not_built`` with its error (R34). A record whose triangulation fired the wall-clock safety net
+    is ``safety_net``: no answer, treated like a form that did not fit (a hub one beside a direct answer is an R33 failure).
+    """
+    total, _one = parse_heavyrun(err)
+    row: dict = {"peak_footprint_gb": None if total is None else round(total, 2), "peak_rss_gb": round(rss / GB, 2)}
+    line = next((ln for ln in out.splitlines() if ln.startswith("H9F ")), None)
+    if line is not None:
+        row.update(json.loads(line[4:]))
+        if (row.get("triangulation") or {}).get("safety_net_fired") and "marginals" in row:
+            # the triangulation's wall-clock safety net fired: its order depends on the machine, so this answer is not a measurement of the form
+            del row["marginals"]
+            row.pop("vs_learner", None)
+            row.update(error="the triangulation's wall-clock safety net fired", error_kind="safety_net")
+    elif code == HEAVYRUN_EXIT_CAP or "OutOfMemoryError" in err or code == 137:
+        row.update(
+            error=f"heavyrun stopped it: footprint past {limit_gb:.2f} GB"
+            if code == HEAVYRUN_EXIT_CAP
+            else "OutOfMemoryError",
+            error_kind="out_of_memory",
+        )
+    else:
+        last = ([ln for ln in err.strip().splitlines() if not ln.startswith("heavyrun:")] or [f"exit code {code}"])[-1][
+            :200
+        ]
+        row.update(error=last, error_kind="not_built")
+    return row
+
+
+def classify_compare(key: str, hub: dict, direct: dict) -> dict:
+    """One row of the hub-vs-direct comparison (R28, #2297) from the two forms' records, each measured in its own JVM.
+
+    ``status``: ``compared`` (both answered; ``hub_vs_direct`` is the measured worst difference over the states), ``different`` (past the bar),
+    ``learner_mismatch`` (a form that answered differs from the learner's posterior by more than the bar), ``unchecked`` (the hub form answered and the direct form did not fit, or neither fit; ``unchecked_reason`` says why; both sizes
+    are in the row), ``direct_only`` (the direct form answered and the hub form did not fit: **an R33 acceptance failure**), ``not_built`` (a form's
+    build or inference threw; its error is in ``reason``: not a size question, R34). An unchecked query is never counted as agreeing.
+    """
+    row: dict = {"key": key, "kind": hub.get("kind") or direct.get("kind")}
+    for name, f in (("hub", hub), ("direct", direct)):
+        row[f"{name}_largest_clique_cells"] = f.get("largest_clique_cells")
+        row[f"{name}_peak_footprint_gb"] = f.get("peak_footprint_gb")
+        row[f"{name}_seconds"] = f.get("seconds")
+        for k in ("vs_learner", "error", "error_kind"):
+            if k in f:
+                row[f"{name}_{k}"] = f[k]
+    row["pruner"] = hub.get("pruner") or direct.get("pruner")
+    hub_ok, direct_ok = "marginals" in hub, "marginals" in direct
+    thrown = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("error_kind") == "not_built"]
+    off = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("vs_learner", 0) > BAR]
+    if off:  # an answer that is not the learner's posterior is wrong whatever the other form did
+        row["status"] = "learner_mismatch"
+        row["reason"] = "; ".join(
+            f"{n} form differs from the learner by {(hub if n == 'hub' else direct)['vs_learner']:.3g} (bar {BAR:g})"
+            for n in off
+        )
+        if hub_ok and direct_ok and len(hub["marginals"]) == len(direct["marginals"]):
+            row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
+    elif hub_ok and direct_ok:
+        if len(hub["marginals"]) != len(direct["marginals"]):
+            row["status"] = "different"
+            row["reason"] = f"the posteriors have {len(hub['marginals'])} and {len(direct['marginals'])} states"
+        else:
+            row["hub_vs_direct"] = max((abs(a - b) for a, b in zip(hub["marginals"], direct["marginals"])), default=0.0)
+            row["status"] = "compared" if row["hub_vs_direct"] <= BAR else "different"
+    elif thrown:
+        row["r33_direct_only"] = (
+            direct_ok and "hub" in thrown
+        )  # the hub form threw where the direct form answered: also an R33 failure
+        row["status"] = "not_built"
+        row["reason"] = "; ".join(f"{n} form: {(hub if n == 'hub' else direct).get('error')}" for n in thrown)
+    elif direct_ok:
+        row["status"] = "direct_only"
+        row["reason"] = (
+            f"the direct form answered and the hub form did not fit: {hub.get('error')} (R33: the hub form must fit wherever the direct form does)"
+        )
+    elif hub_ok:
+        row["status"] = "unchecked"
+        row["unchecked_reason"] = f"the direct form did not fit: {direct.get('error')}"
+    else:
+        row["status"] = "unchecked"
+        row["unchecked_reason"] = f"neither form fit: hub {hub.get('error')}; direct {direct.get('error')}"
+    return row
+
+
+def compare_summary(rows: list[dict]) -> dict:
+    """Counts, the worst measured differences and the lists (name, reason and both sizes) of a comparison."""
+    done = [r for r in rows if "hub_vs_direct" in r]
+
+    def worst(field: str) -> float | None:
+        values = [r[field] for r in rows if field in r]
+        return max(values) if values else None
+
+    def listed(status: str, reason_field: str) -> list[dict]:
+        return [
+            {
+                "key": r["key"],
+                "reason": r[reason_field],
+                "hub_largest_clique_cells": r.get("hub_largest_clique_cells"),
+                "direct_largest_clique_cells": r.get("direct_largest_clique_cells"),
+            }
+            for r in rows
+            if r["status"] == status
+        ]
+
+    return {
+        "queries": len(rows),
+        "compared": len(done),
+        "above_bar": [r["key"] for r in done if r["hub_vs_direct"] > BAR],
+        "worst_hub_vs_direct": worst("hub_vs_direct"),
+        "worst_hub_vs_learner": worst("hub_vs_learner"),
+        "worst_direct_vs_learner": worst("direct_vs_learner"),
+        "unchecked": listed("unchecked", "unchecked_reason"),
+        "unchecked_hub_within_bar": sum(
+            1 for r in rows if r["status"] == "unchecked" and r.get("hub_vs_learner", 1) <= BAR
+        ),
+        "learner_mismatch": listed("learner_mismatch", "reason"),
+        "direct_only": listed("direct_only", "reason")
+        + [
+            {
+                "key": r["key"],
+                "reason": "the direct form answered and the hub form threw (R34 not_built, R33 acceptance failure): "
+                + r["reason"],
+                "hub_largest_clique_cells": r.get("hub_largest_clique_cells"),
+                "direct_largest_clique_cells": r.get("direct_largest_clique_cells"),
+            }
+            for r in rows
+            if r.get("r33_direct_only")
+        ],
+        "not_built": listed("not_built", "reason"),
+    }
+
+
+def render_compare(rows: list[dict], summary: dict) -> str:
+    def lines(items: list[dict]) -> list[str]:
+        return [
+            f"- `{u['key']}`: {u['reason']}; hub largest clique {_cells(u['hub_largest_clique_cells'])} cells, direct {_cells(u['direct_largest_clique_cells'])} cells"
+            for u in items
+        ] or ["none"]
+
+    out = [
+        "# Hub form vs direct form (R28)",
+        "",
+        (
+            f"{summary['queries']} queries; **{summary['compared']} compared** (both forms answered): worst hub vs direct "
+            f"{summary['worst_hub_vs_direct']}, worst hub vs learner {summary['worst_hub_vs_learner']}, worst direct vs learner {summary['worst_direct_vs_learner']}. "
+            f"Past the bar of {BAR:g}: {', '.join(summary['above_bar']) or 'none'}."
+        ),
+        "",
+        f"## Differs from the learner's posterior ({len(summary['learner_mismatch'])})",
+        "",
+        *lines(summary["learner_mismatch"]),
+        "",
+        f"## R33 acceptance failures: the direct form answered and the hub form did not fit ({len(summary['direct_only'])})",
+        "",
+        *lines(summary["direct_only"]),
+        "",
+        (
+            f"## Unchecked against the direct form: the direct form did not fit, or neither did ({len(summary['unchecked'])}; "
+            f"{summary['unchecked_hub_within_bar']} of them have the hub form within the bar of the learner)"
+        ),
+        "",
+        *lines(summary["unchecked"]),
+        "",
+        f"## Not built (R34): a form threw, which is not a size question ({len(summary['not_built'])})",
+        "",
+        *lines(summary["not_built"]),
+        "",
+    ]
+    return "\n".join(out)
+
+
+def compare_all(
+    h9dir: Path,
+    out: Path,
+    heavyrun: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    only: list[str] | None = None,
+    xmx: str = XMX,
+    limit_gb: float = PEAK_LIMIT_GB,
+    engine: dict | None = None,
+) -> list[dict]:
+    """Every query that is listed, the hub form and then the direct form, each in its own JVM, one JVM at a time under heavyrun (the memory rules of :func:`run_all`)."""
+    rows: list[dict] = []
+    for theory, case, q in list_queries(h9dir, only):
+        key = f"{theory}:{case}:{q}"
+        forms = {}
+        for form in ("hub", "direct"):  # each form in its own JVM: one form's memory never counts against the other's
+            jvm = mtheory.java_command(
+                ["--form", form, str(h9dir), theory, case, str(q)],
+                classpath,
+                java,
+                main_class=H9_QUERY_CLASS,
+                jvm_options=(f"-Xmx{xmx}",),
+            )
+            code, so, se, rss = run_measured(heavyrun_command(heavyrun, f"{key} {form}", jvm, limit_gb))
+            forms[form] = classify_form(code, so, se, rss, limit_gb)
+        row = classify_compare(key, forms["hub"], forms["direct"])
+        rows.append(row)
+        print(f"{key}: {row['status']} hub vs direct {row.get('hub_vs_direct', '-')}", flush=True)
+        out.mkdir(parents=True, exist_ok=True)
+        summary = compare_summary(rows)
+        (out / "h9-compare.json").write_text(
+            json.dumps(
+                {"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "summary": summary, "queries": rows}, indent=1
+            )
+            + "\n"
+        )
+        (out / "h9-compare.md").write_text(
+            render_compare(rows, summary) + "\n" + (render_engine(engine) + "\n" if engine else "")
         )
     return rows
 
@@ -689,12 +957,29 @@ def main(argv: list[str] | None = None) -> int:
         help="no inference: the largest clique of every query, triangulated before inference",
     )
     p.add_argument(
+        "--compare-direct",
+        action="store_true",
+        dest="compare_direct",
+        help="hub form vs direct form of every query, one JVM each (R28, #2297); writes h9-compare.json and .md; the engine record is the hub form's",
+    )
+    p.add_argument(
+        "--require-citable",
+        action="store_true",
+        help="refuse (exit 4) unless the core, the plug-in and the harness each have the commit of a clean checkout and a content hash: the run that sets L",
+    )
+    p.add_argument(
         "--allow-old-core",
         action="store_true",
         help="compare with a core that lacks #2109/#2151 (logged and recorded in the report); a freeze run never sets it",
     )
     p.add_argument("--theory-prefix", help="with --sizes: only the theories whose folder starts with this")
     args = p.parse_args(argv)
+    if args.compare_direct and args.sizes:
+        p.error("--compare-direct and --sizes are different runs")
+    if args.require_citable and args.allow_old_core:
+        p.error("--require-citable is for the run that sets L; --allow-old-core is for a comparison: never both")
+    if args.heavy:
+        args.require_citable = True  # the --heavy run is the freeze run (R37): its engine must be citable
     if args.allow_old_core and args.heavy:
         p.error("--allow-old-core is for a comparison; the --heavy run of the freeze never uses it")
     states, states_where = largest_states(args.h9dir)
@@ -702,7 +987,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{STATES_REFUSAL}: {states} states at {states_where}", file=sys.stderr)
         return 5
     if args.sizes:
-        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+        engine, refused = check_engine(args.classpath, args.java, args.allow_old_core, args.require_citable)
         if refused:
             return refused
         rows = run_sizes(
@@ -713,10 +998,16 @@ def main(argv: list[str] | None = None) -> int:
     if not args.heavyrun or not args.heavyrun.is_file():
         p.error("--heavyrun PATH (the org's core/heavyrun.py) is required: the 20 GB is judged on its footprint")
     only = heavy_queries() if args.heavy else args.only
-    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core)
+    engine, refused = check_engine(args.classpath, args.java, args.allow_old_core, args.require_citable)
     engine["largest_states"], engine["largest_states_where"] = states, states_where
     if refused:
         return refused
+    if args.compare_direct:
+        crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
+        if any(r["status"] in ("different", "direct_only", "learner_mismatch") for r in crows):
+            return 1  # past the bar, or the direct form fit where the hub form did not (R33)
+        # an unchecked query is listed, not a failure
+        return 3 if any(r["status"] == "not_built" for r in crows) else 0
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
     if any(r["status"] == "different" for r in rows):
         return 1

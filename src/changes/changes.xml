@@ -9,6 +9,15 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="491">
+				The Edit the Learned Network dialog opens sized to the whole learned network (at least 550 x 470, at most the screen), over the UnBBayes window instead of on its own frame, and its "All arcs must be directed." message comes from the English and Portuguese bundles.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2287">
+				MCP server: the gallery's networks (child, hailfinder, insurance, sachs, win95pts) are bundled with the Claude Desktop extension and open by name; a file that cannot be opened gets an error naming the networks folder and the bundled networks.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2286">
+				MCP server: create_network's result matches its output schema: defaultTables lists node names and defaultTableReasons gives the reason per node (the entries were {node, reason} objects, which Claude Desktop rejected). A schema test covers a result of every tool.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="151">
 				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
 			</action>
@@ -44,6 +53,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="236">
 				The Portuguese tooltip of the compile button no longer says "junction tree" (the button compiles with whichever algorithm is selected); it reads "Compilar rede bayesiana", like the English one.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="203">
+				The graph's right-click menus (resize to fit text, change color, align, distribute, line size and shape, invert edge, belief bar) take their labels from the GUI resource bundles, so they follow the language (English and Portuguese) and can be translated.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2091">
 				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
