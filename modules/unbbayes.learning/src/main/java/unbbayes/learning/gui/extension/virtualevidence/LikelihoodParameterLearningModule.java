@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
@@ -17,6 +18,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
 import unbbayes.io.OwnerAwareFileExtensionIODelegator;
+import unbbayes.learning.LearningWindows;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
 import unbbayes.learning.virtualevidence.VirtualEvidenceParameterLearning;
 import unbbayes.prs.Graph;
@@ -54,7 +56,7 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 	public LikelihoodParameterLearningModule() {
 		super();
 
-		this.setName("Likelihood parameter learning");
+		this.setName(LearningWindows.text("likelihoodParameterLearningName"));
 
 		// This module is a wizard started from the Tools menu: it asks for the network and the
 		// data itself (see #runWizard(File)). It must not claim any file type, or File > Open
@@ -130,7 +132,8 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
-			JOptionPane.showMessageDialog(getUnbbayesFrame(), e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+			JOptionPane.showMessageDialog(getUnbbayesFrame(), e.getMessage(), resource.getString("error"),
+					JOptionPane.ERROR_MESSAGE);
 		}
 
 		// free
@@ -164,7 +167,7 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 			// choose the net file
 			String[] nets = io.getSupportedFileExtensions(true);
 			JFileChooser chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
-			chooser.setDialogTitle("Open network to train");
+			chooser.setDialogTitle(LearningWindows.text("openNetworkToTrain"));
 			chooser.setDialogType(JFileChooser.OPEN_DIALOG);
 			chooser.setMultiSelectionEnabled(false);
 			SimpleFileFilter filter = new SimpleFileFilter(nets, io.getSupportedFilesDescription(true));
@@ -212,7 +215,7 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		File dataFile = null;
 		String[] nets = new String[] { "csv" };
 		JFileChooser chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
-		chooser.setDialogTitle("Open training data");
+		chooser.setDialogTitle(LearningWindows.text("openTrainingData"));
 		chooser.setDialogType(JFileChooser.OPEN_DIALOG);
 		chooser.setMultiSelectionEnabled(false);
 		SimpleFileFilter filter = new SimpleFileFilter(nets, "CSV data files");
@@ -254,16 +257,18 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		if (skipped.isEmpty()) {
 			return;
 		}
-		StringBuilder message = new StringBuilder(skipped.size() + " cell(s) of the training data were skipped:\n");
+		StringBuilder message = new StringBuilder(
+				MessageFormat.format(LearningWindows.text("skippedCellsMessage"), skipped.size()));
 		int shown = Math.min(skipped.size(), 10);
 		for (int i = 0; i < shown; i++) {
 			message.append("\n").append(skipped.get(i));
 		}
 		if (shown < skipped.size()) {
-			message.append("\n... and ").append(skipped.size() - shown).append(" more.");
+			message.append("\n")
+					.append(MessageFormat.format(LearningWindows.text("skippedCellsAndMore"), skipped.size() - shown));
 		}
-		JOptionPane.showMessageDialog(getUnbbayesFrame(), message.toString(), "Training data",
-				JOptionPane.WARNING_MESSAGE);
+		JOptionPane.showMessageDialog(getUnbbayesFrame(), message.toString(),
+				LearningWindows.text("skippedCellsTitle"), JOptionPane.WARNING_MESSAGE);
 	}
 
 	/**
