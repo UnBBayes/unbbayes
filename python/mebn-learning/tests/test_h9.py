@@ -368,9 +368,8 @@ def test_a_case_that_reaches_the_world_attempt_bound_is_reported_as_not_drawn(tm
     assert w["total"]["cases_not_drawn"] == 10 and w["total"]["cases_drawn"] == 0 and w["total"]["accepted_share"] == 0
     assert "10 not drawn" in capsys.readouterr().out
     assert (
-        "not drawn" in (tmp_path / "worlds.md").read_text()
-        or "| h9-01 | 0 | 10 |" in (tmp_path / "worlds.md").read_text()
-    )
+        "| h9-01 | 0 | 10 |" in (tmp_path / "worlds.md").read_text()
+    )  # the row, not the header, which says "not drawn" anyway
 
 
 def test_h9_parameters_are_the_registered_ones():
@@ -397,5 +396,6 @@ def test_h9_parameters_are_the_registered_ones():
         return int(hashlib.sha256(f"{run_freeze_commit}:{data_set}".encode()).hexdigest()[:8], 16)
 
     base = seed_base("9f8e15b6edff677264c057b1878773aafb67aca9", "H9/theories")
-    assert base == 3822548701  # entry 50: S = H9/theories; none of base .. base + 19 is a development seed (1 to 1000)
-    assert not any(1 <= base + i <= 1000 for i in range(40))
+    assert (
+        base == 3822548701
+    )  # entry 50: S = H9/theories (the formula as recorded; part 4 lists the seeds it skips, no code here does)
